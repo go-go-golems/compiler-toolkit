@@ -202,6 +202,13 @@ export class Pretty {
   indent(stream: Word, current: boolean, amount: number) { this.tape(stream)?.indent(current, amount); }
   tab(stream: Word, mode: TabKind, target: number, step: number) { this.tape(stream)?.tab(mode, target, step); }
 
+  /** Finish the token before the next conditional newline can trim its data.
+   * An enclosing block still captures a nested WRITE with :pretty nil. */
+  literal(stream: Word, text: string) {
+    this.streams.write(stream, text);
+    if (text.endsWith(' ')) this.tapes.get(stream)?.keepSpaces();
+  }
+
   /** Case conversion and justification need completed text, including
    * any nested printer layout. Keep the actual stream for Lisp callbacks. */
   field<T>(stream: Word, run: () => T) {

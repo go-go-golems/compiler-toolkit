@@ -2,7 +2,7 @@ import { structureStart } from './structures.ts';
 import { numberKey, numeric } from './arithmetic.ts';
 import { arrayInfo, isStringElement, rowMajorRef } from './arrays.ts';
 import type { Heap, Word } from './heap.ts';
-import { upcase } from './strings.ts';
+import { upcase } from './characters.ts';
 import { isPathname, pathnameKey } from './pathnames.ts';
 import { COUNT, isTable, tableTest, type TableTest } from './table-storage.ts';
 import type { World } from './world.ts';

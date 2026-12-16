@@ -246,6 +246,45 @@ try {
 
 The [guide](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/design-doc/01-building-lisp-stream-protocols-and-portable-file-operations.md) covers the component interfaces. The [evidence](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) accounts for 1,184 I/O programs and measures five ways of supplying the same input.
 
+### Reading printed data back
+
+Use `WITH-STANDARD-IO-SYNTAX` for both sides of a data file. In an existing
+session with a file provider, this expression returns `32` and `123` even when
+the pretty printer breaks immediately after the Space character.
+
+```lisp
+(with-standard-io-syntax
+  (with-open-file (out "data.sexp" :direction :output
+                                   :if-exists :supersede
+                                   :if-does-not-exist :create)
+    (write (list #\Space 123) :stream out :readably t :pretty t :right-margin 2))
+  (let ((*read-eval* nil))
+    (with-open-file (in "data.sexp")
+      (let ((copy (read in))) (values (char-code (first copy)) (second copy))))))
+```
+
+The reader, symbol printer, `FORMAT`, character predicates, and generated text
+operations use one-to-one ASCII case pairs. Other Unicode scalars retain their
+case. For example, reading `ß` and `SS` interns distinct symbols. Non-ASCII
+letters are uncased in CTK, so `STRING-CAPITALIZE` and `~:(...~)` both start
+a new word at the next ASCII alphanumeric character. With readtable case
+`:invert`, the escaped printer quotes a package prefix to keep its letters
+out of the following symbol's case decision. Physical pathname components
+also use this rule. Reading `aß` with `:case :common` yields `Aß`, and
+reconstructing the pathname with `:case :common` recovers `aß`.
+
+When choosing other numeric settings, match `*READ-BASE*` to `*PRINT-BASE*`
+and keep `*READ-DEFAULT-FLOAT-FORMAT*` the same at both ends. Printer radix
+markers make exact numbers explicit. The default float format also determines
+whether a printed float needs an explicit format marker. Test numeric-looking
+symbol names in the same file as those numbers.
+
+The [layout tape](src/world/pretty-layout.ts) preserves a literal blank in
+character syntax before removing separator blanks at a conditional line break.
+Custom `Printer.emit` text targets receive `'literal'` as the second argument
+for escaped characters. Plain text sinks may ignore it. The [file tests](test/readability.test.ts)
+exercise the VM and native executor.
+
 ## Selecting host services
 
 Each session has its own platform. The default implementation reports CTK 0.1.0.
@@ -1115,7 +1154,9 @@ compiled.decode(machine.invoke('run', compiled.encode(9n)));
 // { values: [9n, 10n, 'NIL', 10n], specials: {} }
 ```
 
-The source reader accepts trusted single-package input, semicolon comments, parentheses, unescaped ASCII names, keywords, decimal integers, quoted atoms, nested or dotted lists, characters and string literals. Names fold to uppercase. A module contains fixed-arity `defun` definitions and `defparameter` declarations with literal initial values. Use `compileSource(text, { file, entry })` for a named file and entry point. The default entry is `main`. A final expression becomes a zero-argument entry, so `compileSource("(values 1 :ok)")` works directly.
+The source reader accepts trusted single-package input, semicolon comments, parentheses, unescaped ASCII names, keywords, decimal integers, quoted atoms, nested or dotted lists, characters and string literals. Names and entry points fold ASCII letters to uppercase. The closed compiler
+and live reader share [character names](src/world/characters.ts), including
+the `U+` spelling for unnamed non-graphic characters. A module contains fixed-arity `defun` definitions and `defparameter` declarations with literal initial values. Use `compileSource(text, { file, entry })` for a named file and entry point. The default entry is `main`. A final expression becomes a zero-argument entry, so `compileSource("(values 1 :ok)")` works directly.
 
 | Area | Supported source |
 |---|---|

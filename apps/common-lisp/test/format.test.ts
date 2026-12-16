@@ -22,7 +22,9 @@ test('nested FORMAT controls preserve the right argument cursor and escape desti
       [`(format nil "~@{~V,#^~A~}" 0 1 1 2)`, '1'],
       [`(format nil "~A:~1,#,3^X~A" 1 2)`, '1:'],
       [`(format nil "~(~A~^!~)?" 'abc)`, 'abc'],
-      [`(format nil "~:(~A foo-bar~) ~@(word~) ~:@(ß~)" "élève")`, 'Élève Foo-Bar Word SS'],
+      // CLHS 22.3.8.1 uses STRING-CAPITALIZE and corresponding character
+      // case pairs. CTK classifies é, è and ß as uncased.
+      [`(format nil "~:(~A foo-bar~) ~@(word~) ~:@(ß~)" "élève")`, 'éLèVe Foo-Bar Word ß'],
       [`(format nil "~8,3,1,'🌍@A" "🐾X")`, '🌍🌍🌍🌍🌍🌍🌍🐾X'],
       [`(format nil "x~
   y~:

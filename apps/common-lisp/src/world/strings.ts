@@ -9,17 +9,9 @@ import type { Registration } from './primitives.ts';
 import { integerValue } from './bounds.ts';
 import { list } from './list.ts';
 import { range, sequence } from './sequences.ts';
-import { characterName, graphic, namedCharacter } from './characters.ts';
+import { alpha, alnum, characterName, downcase, graphic, lower, namedCharacter, upcase, upper } from './characters.ts';
 import type { World } from './world.ts';
 
-// The closed compiler and live world both use Unicode scalar indices and
-// ASCII casing. In particular, casing never changes string length.
-const upper = (c: string) => 'A' <= c && c <= 'Z';
-const lower = (c: string) => 'a' <= c && c <= 'z';
-const alpha = (c: string) => upper(c) || lower(c);
-const alnum = (c: string) => alpha(c) || ('0' <= c && c <= '9');
-export const upcase = (c: string) => lower(c) ? c.toUpperCase() : c;
-const downcase = (c: string) => upper(c) ? c.toLowerCase() : c;
 const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export function digitWeight(c: string, base: number) {
   const weight = digits.indexOf(upcase(c));

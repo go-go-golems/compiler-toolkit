@@ -1,3 +1,5 @@
+import { namedCharacter, upperText } from './world/characters.ts';
+
 /** Reader for the ordinary, single-package Common Lisp subset. No read-time evaluation. */
 export type TextLiteral = { character: string } | { string: string };
 export interface Datum {
@@ -29,8 +31,6 @@ export function read(text: string, file: string): Datum[] {
     else column++;
     return c;
   };
-  const names = new Map([['SPACE', ' '], ['NEWLINE', '\n'], ['LINEFEED', '\n'], ['TAB', '\t'],
-    ['RETURN', '\r'], ['PAGE', '\f'], ['BACKSPACE', '\b'], ['RUBOUT', '\x7f']]);
   const more = () => cursor < input.length && !/[\s();"']/.test(input[cursor]);
   while (cursor < input.length) {
     const at = file + ':' + line + ':' + column;
@@ -54,7 +54,7 @@ export function read(text: string, file: string): Datum[] {
       take();
       if (!/[\s();"']/.test(input[start])) while (more()) take();
       const name = input.slice(start, cursor).join('');
-      const value = cursor === start + 1 ? name : names.get(name.toUpperCase());
+      const value = cursor === start + 1 ? name : namedCharacter(name);
       if (!value) throw Error(at + ': unsupported token #\\' + name);
       tokens.push({ at, text: '', literal: { character: value } });
     } else {
@@ -91,7 +91,7 @@ export function read(text: string, file: string): Datum[] {
     if (/^[+-]?\d+$/.test(text)) return { at, value: BigInt(text) };
     if (!/^1[+-]$/.test(text) && !/^:?[A-Za-z!$%&*+\/<=>?@^_~-][A-Za-z0-9!$%&*+.\/<=>?@^_~-]*$/.test(text))
       throw Error(at + ': unsupported token ' + text);
-    return { at, value: text.toUpperCase() };
+    return { at, value: upperText(text) };
   }
   while (i < tokens.length) forms.push(next());
   return forms;

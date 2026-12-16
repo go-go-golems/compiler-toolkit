@@ -1,0 +1,22 @@
+.gate.d/75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts
+.gate.d/77-coefficients.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/77-coefficients.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts, 76-registry.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/76-registry.ts, 77-coefficients.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/77-coefficients.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/020-readability for ctk-cl-020-readability on tree 68616a945e82ba15 (HEAD d21fcaf + changes): 4 demands, 4 items before listing
+  required    cl/readability-probe                x64
+  required    cl/readability                      x64
+  required    cl/readability-floats               x64
+  required    cl/readability-coefficients         x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/readability, cl/readability-floats)
+submitted r1: test ctk-cl/020-readability: 4 items, expected about 2 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/020-readability (r1) on tree 68616a945e82ba15 after 0:25: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/readability,cl/readability-probe,cl/readability-floats,cl/readability-coefficients: part of test's plan
+  (judged by the expectations it was submitted with, config ab91151b5851; this checkout is tree a1bc80abe9225e93)
+pass  cl/readability-probe @x64            laptop    ok 1
+pass  cl/readability @x64                  laptop    checks-off 18, checks-on 18
+pass  cl/readability-floats @x64           laptop    ok 1
+pass  cl/readability-coefficients @x64     laptop    ok 1
+removed .gate.d/75-readability.local.ts
+removed .gate.d/77-coefficients.local.ts

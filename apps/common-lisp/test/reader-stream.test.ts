@@ -170,7 +170,8 @@ test('READ on a terminal waits for required characters only and preserves a subs
     if (wait) throw Error('requested another terminal chunk after a complete object');
     return null;
   });
-  check('(let ((x (read))) (values (symbol-name (first x)) (second x)))', '"Α"', '2');
+  // Reading applies CTK's one-character case rule. Greek alpha is uncased.
+  check('(let ((x (read))) (values (symbol-name (first x)) (second x)))', '"α"', '2');
   assert.deepEqual(requests, [true, true, true, true, false]);
   chunks.push('hello ', 'world ');
   check('(values (read) (read))', 'HELLO', 'WORLD');

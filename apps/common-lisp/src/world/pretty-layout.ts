@@ -6,6 +6,7 @@ export type Layout = { margin: number, lines: number, miser: number };
 type Mark =
   | { kind: 'open', prefix: string, suffix: string, perLine: boolean, size: number }
   | { kind: 'close' }
+  | { kind: 'keep' }
   | { kind: 'line', mode: BreakKind, size: number }
   | { kind: 'tab', mode: TabKind, target: number, step: number }
   | { kind: 'indent', current: boolean, amount: number }
@@ -59,6 +60,7 @@ export class LayoutTape {
     this.fields.push(() => fill(measure()));
   }
   text(text: string) { this.marks.push({ kind: 'text', text }); }
+  keepSpaces() { this.marks.push({ kind: 'keep' }); }
   open(prefix: string, suffix: string, perLine = false) {
     // Record affixes through the same stream as other text. This advances
     // its intercepted column before Lisp callbacks can observe it.
@@ -146,6 +148,11 @@ export class LayoutTape {
           if (i && !newline(true)) return;
           put(piece);
         }
+      } else if (m.kind === 'keep') {
+        // Already measured and counted by put. Subsequent separator spaces
+        // can still be dropped by a taken conditional break.
+        if (spaces) emit(repeat(' ', spaces));
+        spaces = 0;
       } else if (m.kind === 'open') {
         let prefix = frame?.prefix ?? '';
         if (m.perLine) prefix += repeat(' ', column - width(prefix) - width(m.prefix)) + m.prefix;

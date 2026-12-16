@@ -1,0 +1,108 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts, 76-registry.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/76-registry.ts, 90-events.ts (2 .local: this worktree's own)
+r9492 cl/readability-probe @x64 (job j9498 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j9498/log, its last 105 lines:
+    | #gate node_modules ready
+    | #gate cl/readability-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/scripts/01-round-trip.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j9498/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T09:05:37.526Z
+    | #gate enforced: 538 of the tree's 9686 files (its declared inputs), traced
+    | INVOCATIONS vm 0
+    | vm layout file "(#\\ \n 123)"
+    | PATH local "aß" common "Aß" restored "aß" equal T
+    | PATH local "aſ" common "Aſ" restored "aſ" equal T
+    | PATH local "Aİ" common "aİ" restored "Aİ" equal T
+    | PATH local "aé" common "Aé" restored "aé" equal T
+    | PATH local "MiXß" common "MiXß" restored "MiXß" equal T
+    | PATH local "file" common "FILE" restored "file" equal T
+    | LAYOUT 32 32
+    | CASE ß ß ß ß ß NEUTRAL
+    | CASE é é é é é NEUTRAL
+    | CASE İ İ İ İ İ NEUTRAL
+    | CASE µ µ µ µ µ NEUTRAL
+    | CASE ſ ſ ſ ſ ſ NEUTRAL
+    | CASE ς ς ς ς ς NEUTRAL
+    | CASE-BLOCK "éLèVe Foo-Bar Word ß" STRING-CAPITALIZE "éLèVe Foo-Bar" UPCASE #\ß
+    | COLLISION NIL
+    | TOKEN UPCASE NIL bad NIL
+    | TOKEN UPCASE T bad NIL
+    | TOKEN DOWNCASE NIL bad |NIL|
+    | TOKEN DOWNCASE T bad |NIL|
+    | TOKEN invert nil bad nil
+    | TOKEN invert t bad nil
+    | TOKEN PRESERVE NIL bad NIL
+    | TOKEN PRESERVE T bad NIL
+    | GRAPH T same T shared T
+    | GRAPH NIL same T shared T
+    | RADIX NIL matched errors NIL
+    | RADIX T matched errors NIL
+    | UNPAIRED 16-to-10 10
+    | FLOAT SINGLE-FLOAT T signs T
+    | FLOAT DOUBLE-FLOAT T signs T
+    | UNPAIRED DOUBLE-to-SINGLE SINGLE-FLOAT
+    |
+    | INVOCATIONS native 4709
+    | native layout file "(#\\ \n 123)"
+    | PATH local "aß" common "Aß" restored "aß" equal T
+    | PATH local "aſ" common "Aſ" restored "aſ" equal T
+    | PATH local "Aİ" common "aİ" restored "Aİ" equal T
+    | PATH local "aé" common "Aé" restored "aé" equal T
+    | PATH local "MiXß" common "MiXß" restored "MiXß" equal T
+    | PATH local "file" common "FILE" restored "file" equal T
+    | LAYOUT 32 32
+    | CASE ß ß ß ß ß NEUTRAL
+    | CASE é é é é é NEUTRAL
+    | CASE İ İ İ İ İ NEUTRAL
+    | CASE µ µ µ µ µ NEUTRAL
+    | CASE ſ ſ ſ ſ ſ NEUTRAL
+    | CASE ς ς ς ς ς NEUTRAL
+    | CASE-BLOCK "éLèVe Foo-Bar Word ß" STRING-CAPITALIZE "éLèVe Foo-Bar" UPCASE #\ß
+    | COLLISION NIL
+    | TOKEN UPCASE NIL bad NIL
+    | TOKEN UPCASE T bad NIL
+    | TOKEN DOWNCASE NIL bad |NIL|
+    | TOKEN DOWNCASE T bad |NIL|
+    | TOKEN invert nil bad nil
+    | TOKEN invert t bad nil
+    | TOKEN PRESERVE NIL bad NIL
+    | TOKEN PRESERVE T bad NIL
+    | GRAPH T same T shared T
+    | GRAPH NIL same T shared T
+    | RADIX NIL matched errors NIL
+    | RADIX T matched errors NIL
+    | UNPAIRED 16-to-10 10
+    | FLOAT SINGLE-FLOAT T signs T
+    | FLOAT DOUBLE-FLOAT T signs T
+    | UNPAIRED DOUBLE-to-SINGLE SINGLE-FLOAT
+    |
+    | SBCL layout file "(#\\Space\n 123)"
+    | PATH local "aß" common "Aß" restored "aß" equal T
+    | PATH local "aſ" common "Aſ" restored "aſ" equal T
+    | PATH local "Aİ" common "aİ" restored "Aİ" equal T
+    | PATH local "aé" common "AÉ" restored "aé" equal T
+    | PATH local "MiXß" common "MiXß" restored "MiXß" equal T
+    | PATH local "file" common "FILE" restored "file" equal T
+    | LAYOUT 32 32
+    | CASE ß ß ß ß ß NEUTRAL
+    | CASE é É É É É BOTH
+    | CASE İ İ İ İ İ NEUTRAL
+    | CASE µ µ µ Μ µ NEUTRAL
+    | CASE ſ ſ ſ S ſ NEUTRAL
+    | CASE ς ς ς ς ς NEUTRAL
+    | CASE-BLOCK "Élève Foo-Bar Word ß" STRING-CAPITALIZE "Élève Foo-Bar" UPCASE #\LATIN_SMALL_LETTER_SHARP_S
+    | COLLISION NIL
+    | TOKEN UPCASE NIL bad NIL
+    | TOKEN UPCASE T bad NIL
+    | TOKEN DOWNCASE NIL bad NIL
+    | TOKEN DOWNCASE T bad ("A" "a" "MiX" "AA" "SS" "ß" "é" "A.b" "123" "2.0" "")
+    | TOKEN invert nil bad NIL
+    | TOKEN invert t bad ("A" "a" "MiX" "AA" "SS" "ß" "é" "A.b" "123" "2.0" "")
+    | TOKEN PRESERVE NIL bad NIL
+    | TOKEN PRESERVE T bad NIL
+    | GRAPH T same T shared NIL
+    | GRAPH NIL same T shared NIL
+    | RADIX NIL matched errors ((2 (0 -1 16 255 12345678912345678901234567890 -19/255 FACE 100.0 2.0 SS Z 1.25 1.0d-7 0.5d0 1.0e8)))
+    | RADIX T matched errors ((2 (0 -1 16 255 12345678912345678901234567890 -19/255 FACE 100.0 2.0 SS Z 1.25 1.0d-7 0.5d0 1.0e8)))
+    | UNPAIRED 16-to-10 10
+    | FLOAT SINGLE-FLOAT T signs T
+    | FLOAT DOUBLE-FLOAT T signs T
+    | UNPAIRED DOUBLE-to-SINGLE SINGLE-FLOAT
+    |

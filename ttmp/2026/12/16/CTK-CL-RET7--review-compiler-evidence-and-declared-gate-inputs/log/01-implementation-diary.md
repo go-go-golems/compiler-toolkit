@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: Trace declared test inputs from the Git tree through execution and evidence reuse.
 LastUpdated: 2026-12-16T03:40:35.881382538-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Prevent a changed ticket script from inheriting a result for the previous program.
+WhenToUse: Review a Gate path rule or investigate stale compiler evidence.
 ---
 
 # Implementation diary
@@ -92,4 +92,56 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8598 r8755 --json /tmp/ctk-cl-ret7-evidence-earlier.json
 python3 ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/scripts/01-project.py /tmp/ctk-cl-ret7-evidence-{earlier,ledger}.json >ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/sources/01-projection.txt
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/51-lineage.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --also cl/proof-lineage --suites cl/proof-lineage; npm run -s gate -- unlink 51-lineage.local.ts
+```
+
+## Step 2 — Define agreement between copied, selected and hashed files
+
+The baseline landed as `9f48efc`. I wrote the implementation guide before changing the gate client and uploaded it to the requested reMarkable folder. I then checked the cloud listing.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Resolved six source references with docmgr, documented the initial experiment and request audit, specified ordered input matching for inert subtrees and accounted for the status command. Specified a new digest label so deletion cannot recreate a key from the omitted-input implementation.
+
+### Why
+
+Fixing hashing without repairing change selection would leave inconsistent planning. Fixing only planning would still allow a shared old job to supply the answer.
+
+### What worked
+
+Docmgr doctor passed. The reMarkable cloud list included `CTK-CL-RET7 Preserving the identity of compiler test inputs`.
+
+### What didn't work
+
+During cross-worktree review `rg '^Title|^Summary|^WhatFor' ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/design-doc/01-choosing-a-native-compilation-unit-and-measuring-repeated-compiler-work.md` in this worktree returned `No such file or directory`. RET6 lives on a sibling branch at this point. The same inspection succeeded from `/tmp/ctk-cl-ret6-units`.
+
+### What I learned
+
+The executor already uses the correct positive and negative selectors for enforced work. The fix belongs at the common Git input and path-selection boundary.
+
+### What was tricky to build
+
+The status display counts a close tree as an earlier proof. The same input membership rule must guard that shortcut.
+
+### What warrants a second pair of eyes
+
+Ensure the npm synthetic file and ordinary non-inert workspace semantics are unchanged. Check the old-format deletion case.
+
+### What should be done in the future
+
+Implement the index, matcher and status changes, and exercise a temporary Git repository, both workers and the interrupted historical replay.
+
+### Code review instructions
+
+Review sections 3 and 4 of the design against the actual membership functions in tools/gate/inputs.ts.
+
+### Technical details
+
+```sh
+docmgr task check --ticket CTK-CL-RET7 --id 5y7u && docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/design-doc/01-preserving-the-identity-of-executable-ticket-inputs-in-gate.md --file-note "tools/gate/inputs.ts:Resolved inputs, inclusion, execution copy and fingerprint" --file-note "tools/gate/select.ts:Reachability and workspace ownership" --file-note "tools/gate/cache.ts:Git tree records" --file-note "tools/gate/src/inputs.ts:Client fingerprint assembly" --file-note "tools/gate/src/cli.ts:Attribution of nearby verdicts" --file-note "tools/gate/test/toy.test.ts:End-to-end request reuse and nearby status" && docmgr doctor --ticket CTK-CL-RET7
+remarquee upload bundle /tmp/ctk-cl-ret7-evidence/ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/design-doc/01-preserving-the-identity-of-executable-ticket-inputs-in-gate.md --name "CTK-CL-RET7 Preserving the identity of compiler test inputs" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep RET7
 ```

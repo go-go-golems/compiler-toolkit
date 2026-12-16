@@ -199,3 +199,60 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-contr
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1d36da4 --no-supersede --also cl/scalar-probe,cl/scalar-lowered --suites cl/scalar-probe,cl/scalar-lowered; npm run -s gate -- unlink 50-scalar.local.ts
 docmgr task check --ticket CTK-CL-022 --id gctm
 ```
+
+## Step 4 — Extend the existing CTK and SBCL workers to measure complete deployed functions
+
+The implementation is in `462e514`. I combined the diagnostic and evidence fixes at `f7a7ac1`, opened a separate checkpoint worktree, and tested the measurement path without timing.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Preserved the first app check on `1a658fc38ac5134c`. That tree ran the 812 existing cases in both modes before the new eleven cases were added. Requested the complete revised application, workbench and historical studies separately.
+- Reused CL-016's process protocol and calibration, now exposing the source, independent checksum callback and calibrated request to both experiments. Replaced the private V8 field serialization with the real compiled-file codec from CL-017. Original CL-016 file sizes remain historical.
+- Included the original AFFINE-NORM case, a second equivalent local program, an integer line raster, a nested simplex sum, a parallel recurrence, a final-iteration promotion and a heap-write control. Six execution policies compare VM, ordinary guards, loops, deferred compilation, baseline Mid and SBCL.
+
+### Why
+
+Each measurement needs to distinguish the incremental compiler cost, time in the linked target and the number of service requests. The visible write and user call must not be optimized merely to make the measured code faster.
+
+### What worked
+
+[First complete probe](../sources/03-paired.txt) on `b6770530dfb10993` passed every unclocked request including SBCL. The two norm functions both returned 11,184,896 at 256. The local expression went from 1,798 invocations to one. The call through AFFINE-NORM stayed at 2,054. The nested loop went from 197,894 invocations to one. These counts are observations, not timing claims.
+
+### What didn't work
+
+The first remote combined command printed `gate: 87-review.local.ts: suite cl/native-paired: declared already (in 64-paired.local.ts); a later file changes it with suite.replace`. The older historical replay still had the aggregate suite linked in that checkout. Its submission was already independent. I separated the next measurement checkout so its local files could not overlap.
+
+### What I learned
+
+The late-guard control must start with a fixnum. Subtracting from a literal beyond the fixnum boundary would have tested immediate rejection. Subtract n−1 from the greatest positive fixnum, then add one n times.
+
+### What was tricky to build
+
+The paired worker module used to execute the whole CL-016 run on import. Moving the driver under its main guard permits both workloads to use one subprocess implementation and an identical reporting protocol.
+
+### What warrants a second pair of eyes
+
+Check the independent formulas and the exact number of calls in the separately calibrated batch. The instrumented profiles run in other processes.
+
+### What should be done in the future
+
+Repeat the legacy and new workers through the independent client. Only after the unclocked correctness request passes, submit the isolated uu measurement.
+
+### Code review instructions
+
+Compare `03-workload.lisp` and `03-paired.py` with `41-ctk.mjs`. A grep for CHECK in the probe pairs each source with the worker's observed answers and native counters.
+
+### Technical details
+
+```sh
+git merge --no-ff a8b1d1a -m 'Use verified native frame diagnostics and the corrected Gate client for loop qualification'
+git worktree add -b ctk-cl/022-qualify /tmp/ctk-cl-022-qualify HEAD && cd /tmp/ctk-cl-022-qualify && npm ci --offline --no-fund --no-audit
+npm run -s gate -- plan checkpoint --base a8b1d1a >ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/cl022-plan.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base a8b1d1a --no-supersede
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh a8b1d1a
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a8b1d1a --no-supersede --also cl/region-paired --suites cl/region-paired; npm run -s gate -- unlink 53-paired.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/52-regions.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base a8b1d1a --no-supersede --also cl/regions,cl/native-paired,cl/region-paired,cl/scalar-probe,cl/scalar-lowered --suites cl/regions,cl/native-paired,cl/region-paired,cl/scalar-probe,cl/scalar-lowered; npm run -s gate -- unlink 53-paired.local.ts; npm run -s gate -- unlink 64-paired.local.ts; npm run -s gate -- unlink 52-regions.local.ts; npm run -s gate -- unlink 50-scalar.local.ts
+```

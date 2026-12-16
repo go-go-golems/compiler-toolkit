@@ -1,0 +1,66 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 64-paired.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+plan checkpoint on tree 6ddb01c7d551 against e888dc4: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/common-lisp, packages/run; documents of apps/common-lisp, packages/run; outside the workspaces .gated-prepare.lock, README.md, apps/README.md, …
+  request 1: checkpoint worktree: 48 demands, 48 items, about 361 core-minutes; expected about 20 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/packages/run                       x64        1 item       18 s on 2  5eaa18441aece709?
+    required    test/packages/run                       arm64      1 item       18 s on 2  7831703c7b878c3f?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/c                             x64        1 item    3.0 min on 4  1cec0330f3b732ac?
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/common-lisp                   x64        1 item       18 s on 2  21cebf697a59a121?
+    required    test/apps/common-lisp                   arm64      1 item       18 s on 2  69feeefe01454e78?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/scheme                        x64        1 item       18 s on 2  ec753a60305a0f8d?
+    required    test/apps/scheme                        arm64      1 item       18 s on 2  08d521a5ff0e94f4?
+    required    test/apps/elixir                        x64        1 item       18 s on 2  d1db4325ee952b52?
+    required    test/apps/elixir                        arm64      1 item       18 s on 2  9bc2cca2159e434e?
+    required    test/apps/halide                        x64        1 item       18 s on 2  9ef86071379d21a7?
+    required    test/apps/halide                        arm64      1 item       18 s on 2  7b8485f7a09efd0e?
+    required    test/apps/wasm                          x64        1 item    1.0 min on 4  35bcf3e6a331ed97?
+    required    test/apps/wasm                          arm64      1 item    1.0 min on 4  de223bd72d3659ba?
+    required    test/apps/js                            x64        1 item   19.0 min on 4  30b1f55434e9b0f1?
+    required    test/apps/js                            arm64      1 item   19.0 min on 4  3c855bfd8bd45d60?
+    required    test/apps/qjs                           x64        1 item    3.0 min on 2  4c1aa7c6bf036071?
+    required    test/apps/workbench                     x64        1 item    6.0 min on 2  e2dde644fdab76a2?
+    required    test/tools/bench                        x64        1 item       18 s on 2  4b791b931f8e5a14?
+    required    test/tools/bench-js                     x64        1 item       18 s on 2  4585445f3d873800?
+    required    test/tools/gate                         x64        1 item    1.0 min on 2  838f57338c556e3e?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/packages/run                  x64        1 item       12 s on 1  41aa829f8fdf619c?
+    required    typecheck/apps/c                        x64        1 item       12 s on 1  5c8d01e5a9142086?
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  220054e1406fae0c?
+    required    typecheck/apps/scheme                   x64        1 item       12 s on 1  9bf6ea5ab8a715ed?
+    required    typecheck/apps/elixir                   x64        1 item       12 s on 1  ee205f08952bef8e?
+    required    typecheck/apps/halide                   x64        1 item       12 s on 1  40927ae1bf39f076?
+    required    typecheck/apps/wasm                     x64        1 item       12 s on 1  e4fad7e89aec535f?
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  94b4b48c66d54b31?
+    required    typecheck/apps/qjs                      x64        1 item       12 s on 1  c96b457b58065a1b?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  5e10e915e7e85ce2?
+    required    typecheck/tools/bench                   x64        1 item       12 s on 1  5ba16fb0250ae516?
+    required    typecheck/tools/bench-js                x64        1 item       12 s on 1  9388b2ef8ff08661?
+    why: apps/js's package ladder (the measure of its progress): real npm packages against node, interpreted and compiled whole
+    required    ladder/js                               x64        1 item    5.5 min on 1  06d4e07cb21bd461?
+    required    ladder/js                               arm64      1 item    5.5 min on 1  ef4b2fdb662a4765?
+    why: for a compiler change: the spec suites natively and the benchmarks' checksums
+    required    spec/native                             x64        1 item       36 s on 2  42a4d6d29fc81c61?
+    required    spec/native                             arm64      1 item       36 s on 2  246244c732486225?
+    required    bench                                   x64        1 item    1.6 min on 2  99f91864a7841911?
+    required    bench                                   arm64      1 item    1.6 min on 2  0589681e02041645?
+    why: the JS kernels' outputs against node 22's on every JS build (CTK-JS-008); at `test`, apps/js's own tests compile whole programs on every engine
+    required    bench-js                                x64        1 item    1.0 min on 2  4822c050aa0bc7d4?
+    required    bench-js                                arm64      1 item    1.0 min on 2  ced6d0fed4190f87?
+    why: the representative real-world programs, natively, not round-tripped
+    required    realworld/doom engine=native            x64        1 item    1.0 min on 2  7fafee1b9f81cb39?
+    required    realworld/lua engine=native             x64        1 item       36 s on 2  543773c88f7b584b?
+    required    realworld/sqlite engine=native          x64        1 item    1.0 min on 2  ef442fd523984fe8?
+    required    realworld/zstd engine=native            x64        1 item    7.0 min on 2  cfdc44aebd407904?
+    why: apps/js's programs under the collector's stress mode (CTK-JS-005) (g.join in 37-suites-js-gc.ts)
+    required    stress/js-gc                            x64        1 item    9.0 min on 2  284bb069e0a10c45?
+    required    stress/js-gc                            arm64      1 item    9.0 min on 2  d1912b79eaf051f0?
+    why: the real programs' outputs against node 22's on every JS build (CTK-JS-016) (g.join in 45-bench-js-programs.ts)
+    required    bench-js-programs                       x64        1 item   20.0 min on 2  617ed099aebdf213?
+    required    bench-js-programs                       arm64      1 item   20.0 min on 2  db08649f0afe680d?
+  left out for their engine (--engines interp,rv32emu): 8 suites
+  --also test/apps/scheme: checkpoint takes it already
+  --also typecheck/apps/scheme: checkpoint takes it already

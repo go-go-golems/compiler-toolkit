@@ -231,3 +231,39 @@ test('a native type predicate that reorders a class cannot redirect an assignmen
   assert(visits > 0);
   heap.verify();
 });
+
+test('the relocated counter preserves its old cell across collecting callbacks, replacement, throw and restart', t => {
+  const source = new Session();
+  const file = source.compile(`
+    (defun make-counter (n)
+      (lambda (notify)
+        (incf n)
+        (unwind-protect
+             (values n (funcall notify n))
+          (note-finish n))))
+    (defparameter *seen* nil)
+    (defun note-finish (x) (push x *seen*))
+    (defparameter *next* (make-counter 40))`, 'counter.lisp');
+  source.close();
+  const { s, heap, check } = fixture(t, true);
+  const events: RegionEvent[] = [];
+  const backend = native(nativeWindow).observe(event => {
+    if (event.file === 'counter.lisp') events.push(event);
+    heap.collect();
+  });
+  s.use(backend).load(file);
+  events.length = 0;
+  s.use();
+  check('(funcall *next* (lambda (x) (car (list (1+ x)))))', '41', '42');
+  check('(defun make-counter (n) (lambda (notify) (funcall notify (- n))))', 'MAKE-COUNTER');
+  check("(catch 'stop (funcall *next* (lambda (x) (throw 'stop (values x :stop)))))", '42', ':STOP');
+  check('*seen*', '(42 41)');
+  s.use(backend);
+  check(`(restart-case
+             (funcall *next* (lambda (x) (invoke-restart 'finish (list x))))
+           (finish (xs) (values xs *seen*)))`, '(43)', '(43 42 41)');
+  assert.equal(events.filter(e => e.id === 2 && e.entry === 0).length, 3);
+  assert.equal(events.filter(e => e.op === 'resume').length, 3);
+  assert.equal(events.filter(e => e.op === 'cleanup').length, 1);
+  heap.verify();
+});

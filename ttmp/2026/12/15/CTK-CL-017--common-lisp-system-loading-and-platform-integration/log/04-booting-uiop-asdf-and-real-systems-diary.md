@@ -914,3 +914,78 @@ bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integra
 git diff --check
 docmgr doctor --ticket CTK-CL-017
 ```
+
+## Step 16 — Close the integrated VM run on both architectures
+
+The x86-64 direct `TEST-OP` returned the final verdict for `r8590` while I was working on compiler diagnostics. Both targets passed. I updated the [ASDF chapter](../reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md) from `eebb92d` with the remaining full job log and the Gate record.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Archived all 251 returned lines for job `j8591`, verified both compressed files against the original input and regenerated the [action table](../sources/25-test-op-counts.txt). I then reproduced all three count tables and checked the chapter links.
+
+### Why
+
+This is the direct VM path on the integrated compiler, distinct from the historically successful eager VM tests. The shared verdict covers both AArch64 and x86-64 under a single submitted source tree.
+
+### What worked
+
+The [r8590 verdict](../sources/28-vm-integrated.txt.gz) passed both items on tree `9d95395d1137c6a6`. The [x86-64 log](../sources/28-direct-vm-x64.txt.gz) and [AArch64 log](../sources/28-direct-vm-arm64.txt.gz) each have two passes, 43 compile and 43 load events per pass, all three upstream group announcements, the successful summary and both ASDF completions.
+
+### What didn't work
+
+A previous link inspection used `Path.is_file()` for every chapter reference. It reported `../scripts/sample/` and raised `AssertionError` because that valid link targets a directory. The corrected check uses `Path.exists()`. It found no missing paths among the 67 links in this revision. Both command bodies appear below.
+
+### What I learned
+
+A two-target outcome is meaningful only once both jobs have completed. The exact action counts agree across these VM runs even though their character subsets are sampled independently.
+
+### What was tricky to build
+
+Gate reports the active checkout separately from the submitted tree. I used the tree in the verdict and retained the entire request ledger to preserve that distinction.
+
+### What warrants a second pair of eyes
+
+Review the difference between direct ASDF compilation and explicit eager loading. One invocation compiles the library once in each mode. The eager variant also observes a reader-feature change after its initial load.
+
+### What should be done in the future
+
+Complete the direct native request when its remaining x86-64 result is available.
+
+### Code review instructions
+
+Compare the two `28-direct-vm-*.txt.gz` entries at the bottom of the action table. The commands below use the CL-017 worktree.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-ppcre-upstream
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8590 cl/asdf-ppcre-upstream@x64 --tail 1400
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-direct-vm-last.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-direct-vm-x64.txt.gz; grep -q '^r8590 cl/asdf-ppcre-upstream @x64 .*its items passed' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-vm-integrated.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-vm-integrated.txt.gz; grep -q '^PASS  test ctk-cl/017-asdf (r8590) on tree 9d95395d1137c6a6' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/25-test-op-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test-op-counts.txt
+for check in 25-test-op 28-ppcre 29-rt; do bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/$check-evidence.sh | cmp - ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/$check-counts.txt || exit 1; echo "$check verified";done
+python3 - <<'PY'
+from pathlib import Path
+import re
+chapter=Path('ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md')
+links=re.findall(r'\]\(([^ )#]+)',chapter.read_text())
+missing=[link for link in links if not (chapter.parent / link).is_file()]
+print(len(links), 'links', missing)
+assert not missing
+PY
+python3 - <<'PY'
+from pathlib import Path
+import re
+chapter=Path('ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md')
+links=re.findall(r'\]\(([^ )#]+)',chapter.read_text())
+missing=[link for link in links if not (chapter.parent / link).exists()]
+print(len(links), 'links', missing)
+assert not missing
+PY
+docmgr doctor --ticket CTK-CL-017
+git diff --check
+```

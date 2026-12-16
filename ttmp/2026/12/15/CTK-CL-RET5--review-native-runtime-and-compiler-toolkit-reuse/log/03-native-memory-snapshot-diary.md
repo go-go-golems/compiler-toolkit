@@ -93,3 +93,59 @@ Compare the output with `apps/scheme/src/values.ts` and inspect the size update 
 docmgr doc add --ticket CTK-CL-RET5 --doc-type log --title "Native memory snapshot diary"
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/68-snapshot.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/review-snapshot
 ```
+
+## Step 2 — Expose one owned snapshot operation and test cross-page transfers
+
+The owning object is the persistent native instance. The new method accepts explicit byte counts, returns only the requested bytes and leaves the source module unchanged. I tried a page offset fault to confirm that ordinary scalar checks cannot substitute for tests of the copy itself.
+
+### Prompt Context
+
+See Step 1 for the request. Probe commit `7fcff2a` measured baseline reads. Implementation commit `8415440` added the host, client, documentation and tests.
+
+### What I did
+
+- Added `snapshot(offset, length): DataView` in `packages/run/src/native/instance.ts`. It checks the instance is open, and delegates to `native/snapshot.ts` for one bounded read protocol.
+- Extended `host.c` with a decimal request and bounded hexadecimal reply. The host looks up the instance and an exposed linear memory, then checks the live size. Each reply carries up to `CTKW_PAGE` bytes.
+- Added Run tests for independent copies, release, growth from zero, empty reads, boundary overlap, malformed input and private memory. Published a typed Scheme example in `packages/run/README.md`.
+- Pointed `gate/68-snapshot.ts` at `scripts/21-results.mjs` to exercise the actual native protocol on the two Scheme routes. Captured both a deliberately broken and a corrected run.
+
+### Why
+
+A complete snapshot can be much larger than a JavaScript string when hex encoded. The native machine already uses a 65,536-byte page and the reader used the same buffer size. Bounding replies by one page keeps temporary storage bounded and exercises multiple reads from a pipe on large replies. Each command validates the whole remaining range so an oversized read fails before allocating its destination. A separate binary protocol would duplicate the host framing and complicate the existing scalar call path.
+
+### What worked
+
+Local Gate passed all ten selected items on tree `a921c5c9fdc65cac`, with 23 tests in each Run mode and a clean Run type check. Both Scheme routes produced `(1/3 1/1180591620717411303424 5/2)` on the original snapshot, an exact prefix and a reconstructed span. The owned view still decoded correctly after another invocation and after close.
+
+### What didn't work
+
+- `npm run -s gate -- plan test --base eb52f45 --suites test/packages/run,typecheck/packages/run,cl/review-snapshot | tail -27` initially printed `error: unable to create temporary file: Read-only file system` and `fatal: updating files failed`. The plan needs Git's shared object store. Repeating the same plan with sandbox escalation succeeded.
+- I deliberately replaced `offset + copied` with `offset` in the request. The first Gate command below failed three of nine items on tree `c6f39b36af3259ee`. Both Run modes read `184666684668n` where `-1162209624804426500n` was expected. Scheme read `(0 . 0)`. I restored the advancing offset before the next run. See [recorded diagnostics](../sources/21-fault-diagnostics.txt).
+- `rg -l '21-results.mjs' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log |xargs -n1 grep -l 'byteReads'` returned 123 because the earlier planted-fault log lacked that string. The successful log was identified, checked and copied separately.
+
+### What I learned
+
+Both routes had the same counts on this fixture. An entire copy of 131,072 bytes caused 262,195 request and response bytes. A prefix of 68,208 caused 136,465. The 2,088-byte span caused 4,202. Wire counts derive from the concrete ASCII lines, including the request, prefix and newline.
+
+### What was tricky to build
+
+A range can start one byte into the source. The first read ends after 65,536 copied bytes here, independently of the guest's page boundaries. The test writes a word split across the transport boundary. The new request checks integer types in JavaScript, including offsets at the 32-bit exclusive end. The host independently checks the instance and uses `length <= size - offset` after checking `offset <= size`.
+
+### What warrants a second pair of eyes
+
+Confirm the host accepts any name for a memory export, rejects a function named memory, and reacquires the instance after growth. A new caller must get address and extent from the guest contract. A profiled range cannot be assumed valid on other inputs.
+
+### What should be done in the future
+
+Compare a guest-computed UTF-8 result area with these copies. Run the final ticket driver through the remote two-architecture suite and reserve uu for timings.
+
+### Code review instructions
+
+Read `packages/run/src/native/snapshot.ts` and `host.c` together. Then inspect `test/instance.test.ts` and [the local results](../sources/21-local-result.txt). The coordinator owns the integrated checkpoint.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites test/packages/run,cl/review-snapshot
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites test/packages/run,typecheck/packages/run,cl/review-snapshot
+```

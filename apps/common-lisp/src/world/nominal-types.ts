@@ -1,6 +1,12 @@
+import { entries, list, optional, replace, row, value, type Read, type Ref } from './wire.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { World } from './world.ts';
+
+const nominalState = row({
+  marker: optional(value), tag: optional(value), parents: entries(value, list(value)),
+  classes: entries(value, value), pending: entries(value, value),
+});
 
 /** An ordered direct-superclass relation supplies all constraints. Both
  * nominal types and detachable classes use CLHS 4.3.5.1 for a total order. */
@@ -56,6 +62,26 @@ export abstract class NominalTypes {
   private readonly orders = new Map<Word, readonly Word[]>();
   private readonly pending = new Map<Word, Word>();
   private readonly generics = new Set<Word>();
+
+  saveTypes(ref: Ref) {
+    return nominalState.write({
+      marker: this.marker, tag: this.tag, parents: this.parents, classes: this.classes, pending: this.pending,
+    }, ref);
+  }
+
+  restoreTypes(data: unknown, read: Read) {
+    const state = nominalState.read(data, read);
+    this.marker = state.marker;
+    this.tag = state.tag;
+    replace(this.parents, state.parents);
+    replace(this.classes, state.classes);
+    replace(this.pending, state.pending);
+    this.orders.clear();
+    // Generic function membership is re-established by the function owner.
+    this.generics.clear();
+    for (const cls of [...this.classes.values(), ...this.pending.values()])
+      if (!this.isClass(cls)) throw Error('invalid class identity in image');
+  }
 
   abstract of(value: Word): Word;
 

@@ -10,7 +10,7 @@ export type Signature = {
 export type Specializer = { cls: Word } | { eql: Word };
 export type Method = {
   object: Word; signature: Signature; qualifiers: Word[]; specializers: Specializer[];
-  body: Word | ((args: Word[]) => Word[]); captures: Word[];
+  body: Word | ((args: Word[]) => Word[]); direct?: boolean;
   owner?: Generic; inline?: boolean; initargs?: boolean;
 };
 export type Generic = {

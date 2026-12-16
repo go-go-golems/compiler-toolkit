@@ -157,3 +157,114 @@ docmgr task check --ticket CTK-CL-017 --id su8e
 remarquee upload bundle /tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/01-loading-versioned-compiled-files-and-complete-lisp-systems.md --name "CTK-CL-017 Building a Lisp system with portable code and restorable state" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 remarquee cloud ls /ai/2026/12/15/Compiler-Toolkit/Common-Lisp | grep -F 'CTK-CL-017 Building'
 ```
+
+## Step 3 — Separate program installation from invocation and restore identity
+
+I followed the collector and program tables to identify what a saved session owns. A restoration that re-executes code would conceal drops in the namespace and repeat user effects. A byte copy of the heap would preserve stale hashes and code addresses.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- In `36fe3d0` imported the file owner's `183f811` frame implementation. Gate `39cc9051381e534d` exercised Unicode framing, owner counts and EQ hashing in ordinary and stress sessions. The observer is `scripts/40-observe.mjs`.
+- `04a3aa4` names primitive and binder code, separates pool publication from execution, retains the verified Core with the program, and adds reindexing of Lisp hash tables. Preserved the existing source path that publishes its entry frame before calling the native linker.
+- Integrated typed Core from `c88370b` in `35cda1a` and initial ASDF, pathname and platform dependencies in `f836d75`. Extracted their positional field grammar in `46f8e95`. Replaced the first independent draft of the image field helpers with this shared grammar.
+- Implemented a checked identity table, kernel registration lookup, toplevel cell, symbol and package state, cyclic graph relocation and raw numeric handling. Roots hold reservations until all edges link.
+
+### Why
+
+A negative host procedure code is meaningful only inside its own machine. An EQ hash is derived from a session-specific word. A symbol may be present in several packages yet have only one home. These three identities require separate reconstruction rules.
+
+### What worked
+
+Before the later platform additions a fresh kernel had 960 arena objects and 1,156 symbols. 122 host closures lacked a direct installed entry. Forced collection produced the same observed bootstrap order, but the EQ hashes differed. I chose names over relying on the order. Gate `2b6d7c5cdb86bca8` passed three pool, identity and rehash tests per mode and the typecheck. `c779f33b04d6252f` passed after the namespace additions. `6c26cfe2e4f084a6` passed the six file and three image tests per mode. `10417dcd99cf0190` passed six image tests in each mode plus typechecking.
+
+### What didn't work
+
+No failed Gate requests during this step. An exploratory search for `invalid Core record|invalid Core list|invalid Core string` in the application tests returned no matches. I verified the changed helper messages using the file suite.
+
+### What I learned
+
+The first usable representation of an app-wide field codec existed in the parallel file branch. Its read, write and map operations apply to both Core and symbol metadata. No general serializer for arbitrary JS functions is needed.
+
+### What was tricky to build
+
+Use a reservation before following each mutable field. Immutable ratios and complex components can be installed by numeric level after allocating their constituents. Hold aliases via the same image number even if the value is also a separate symbol value.
+
+### What warrants a second pair of eyes
+
+Review the original binding check after restoring a primitive whose symbol was redefined. Check the last limb sign and the weak package index retire callback when both an old and a new package object exist in the destination.
+
+### What should be done in the future
+
+Persist generic and class state, bind streams, install restored pools and exercise separate processes and native code.
+
+### Code review instructions
+
+Read world/machine.ts installPool and the ordered phases in world/image-arena.ts. Compare the graph tests in test/image.test.ts with sources/40-objects.log.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/68-state.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image-owners; npm run -s gate -- unlink 68-state.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts; npm run -s gate -- unlink 62-files.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+```
+
+## Step 4 — Restore direct and historical class storage and callable method owners
+
+A class name can be rebound while an old instance still points at a previous layout. Copying only the newest table would either index the wrong vector or lose the old slots before UPDATE-INSTANCE-FOR-REDEFINED-CLASS runs. Commit `cbdef61` records the live descriptor graph, including pending shared initialization.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Merged the array verifier at `97357ee`, host and calendar work at `c79a085`, portable units at `113e924` and nested file entry points at `5160767`.
+- Traced nominal identities, structure storage, conditions, layout chains and shared cells. Kept weak removal indices weak by filtering dead method handles.
+- Replaced host closures over slot names with Machine.binders. A single named registration per accessor kind sees one traced slot symbol in the closure. JS kernel methods retain stable keys. Generic ownership is linked only after all method records exist. Added focused CLOS coverage to the ticket suite.
+
+### Why
+
+Reinstalling a Lisp class from its source would run its initializers. Recreating its current methods would discard previous methods held independently by Lisp.
+
+### What worked
+
+The new direct/effective field test moved all words and then changed a shared cell. The old layout saw the update, while an unrelated slot with exactly the same initial value stayed unchanged. Local Gate tree `001797275870f324` passed typechecking, 7 image tests per mode and 54 class, condition and generic tests per mode. The aggregate rerun is separate.
+
+### What didn't work
+
+`git merge --no-ff 3efc474 -m 'Integrate portable compiled files and optional wire field handling'` reported `CONFLICT (content): Merge conflict in apps/common-lisp/src/index.ts`. Combined the new runtime export of CompiledFile with the platform type exports. The initial broad run below reported `test/generics.test.ts(20,80): error TS2353: Object literal may only specify known properties, and 'captures' does not exist in type 'SystemMethod'.` The stale test also raised `Error: unknown heap handle` under forced collection. Moved its traced capture to the actual binder and retained every ownership assertion. See `sources/41-captures.txt`. A log lookup using `while read path; do echo $path; tail -2 $path/log|cut -c1-160;done` in zsh reported `zsh:1: command not found: tail` and `zsh:1: command not found: cut`. Using `dir` as the loop variable fixed it. A duplicate Gate label reused the earlier object probe filename. Moved the new evidence to `sources/cl17-object-model.txt` and recovered the earlier file from HEAD.
+
+### What I learned
+
+A shared slot has independent identity from its contents. The CLOS codec numbers host cells within the owning table, independently of the Lisp arena. Immutable layouts can share a mutable cell.
+
+### What was tricky to build
+
+The object's attached collector callback closes over the kernel method record in the destination. Restoring that record in place preserves the traced edges. Other saved methods receive a fresh callback.
+
+### What warrants a second pair of eyes
+
+Review the fixed order of the version and class tables and the separate treatment of detached methods. Compare the argument list passed to a named binder with the extra invocation argument used by a Lisp DEFMETHOD.
+
+### What should be done in the future
+
+Exercise both the reader state and full object protocols through a complete session round trip. Finish the overlapping full application test and record the aggregate outcome.
+
+### Code review instructions
+
+Read class-wire.ts before class-layouts.ts, then generic-wire.ts and generics.ts. Compare test/generics.test.ts with the earlier method lifetime assertions.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp,test/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp,cl/image-objects; npm run -s gate -- unlink 69-image.local.ts
+```

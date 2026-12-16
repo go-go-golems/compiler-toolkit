@@ -39,7 +39,7 @@ export function textCursor(text: string) {
     return true;
   }
   function release() { text = ''; previous = undefined; }
-  return { peek, take, unread, seek, release, offset: () => units, position: () => scalars };
+  return { peek, take, unread, seek, release, remaining: () => text.slice(units), offset: () => units, position: () => scalars };
 }
 
 export type TextCursor = ReturnType<typeof textCursor>;

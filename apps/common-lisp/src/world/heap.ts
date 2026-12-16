@@ -92,6 +92,37 @@ export class Heap extends Documented<HeapStats> {
     }
   }
 
+  /** @internal Host metadata needs an explicit image owner. */
+  owners() { return this.metadata.keys(); }
+
+  /** @internal Numeric payloads contain raw bits, not tagged references. */
+  limbs(w: Word) {
+    const { offset, length } = this.entry(w, 'integer');
+    return Array.from(this.arena.subarray(offset + 1, offset + 1 + length), String);
+  }
+  /** @internal Preserve all limb boundaries without parsing a giant decimal integer. */
+  fromLimbs(limbs: Word[]) {
+    const top = limbs[limbs.length - 1];
+    if (top === undefined || (limbs.length === 1 && BigInt.asIntN(63, top) === top) ||
+        (limbs.length > 1 && top === limbs[limbs.length - 2] >> 63n))
+      throw Error('invalid integer limbs in image');
+    return this.make('integer', limbs);
+  }
+
+  /** @internal Both components already have their final identities. */
+  fromParts(kind: 'ratio' | 'complex', a: Word, b: Word) {
+    if (kind === 'ratio') {
+      const n = this.integerValue(a), d = this.integerValue(b);
+      const [p, q] = normalize(n, d);
+      if (q <= 1n || n !== p || d !== q) throw Error('invalid ratio in image');
+    } else {
+      const real = (w: Word) => ['integer', 'fixnum', 'ratio', 'float'].includes(this.kind(w));
+      const format = (w: Word) => this.kind(w) === 'float' ? this.floatFormat(w) : undefined;
+      if (!real(a) || !real(b) || b === 0n || format(a) !== format(b)) throw Error('invalid complex in image');
+    }
+    return this.make(kind, [a, b]);
+  }
+
   /** Membership only. Unreachable objects remain allocated until the next collection. */
   alive(w: Word): boolean { return this.table.has(w); }
 

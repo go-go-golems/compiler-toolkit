@@ -1,0 +1,15 @@
+#gate node_modules ready
+#gate cl/image-owners: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/40-observe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/56db17-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:45:31.222Z
+#gate enforced: 471 of the tree's 8779 files (its declared inputs), traced
+{"kind":"KernelSession","label":"initial","stress":false,"objects":960,"packages":4,"symbols":1156,"withoutHome":69,"primitives":761,"programs":0,"types":{"record":164,"closure":793,"pair":2,"string":1},"attached":{"package":1,"readtable":1,"symbol":69,"stream":6,"generic":38,"method":60,"record:PPRINT-DISPATCH-TABLE":1,"class":1},"hostUninstalled":122}
+{"kind":"KernelSession","label":"initial","stress":true,"objects":960,"packages":4,"symbols":1156,"withoutHome":69,"primitives":761,"programs":0,"types":{"record":164,"closure":793,"pair":2,"string":1},"attached":{"package":1,"readtable":1,"symbol":69,"stream":6,"generic":38,"method":60,"record:PPRINT-DISPATCH-TABLE":1,"class":1},"hostUninstalled":122}
+same bootstrap order? true
+same name, same EQ bucket hash? false
+{"kind":"Session","label":"initial","stress":false,"objects":1069,"packages":5,"symbols":1276,"withoutHome":136,"primitives":761,"programs":31,"types":{"record":166,"closure":825,"pair":24,"string":15,"vector":31,"integer":7,"float":1},"attached":{"package":2,"readtable":1,"symbol":136,"stream":6,"generic":38,"method":60,"record:PPRINT-DISPATCH-TABLE":1,"class":1,"program":31},"hostUninstalled":122}
+same name, same EQ bucket hash? false
+{"kind":"Session","label":"after user data","stress":false,"objects":1083,"packages":6,"symbols":1294,"withoutHome":140,"primitives":761,"programs":33,"types":{"record":171,"closure":829,"pair":24,"string":15,"vector":35,"integer":7,"float":1,"cell":1},"attached":{"package":3,"readtable":1,"symbol":140,"stream":6,"generic":40,"method":62,"record:PPRINT-DISPATCH-TABLE":1,"class":2,"program":33,"layout":1},"hostUninstalled":124}
+{"kind":"Session","label":"initial","stress":true,"objects":1069,"packages":5,"symbols":1276,"withoutHome":136,"primitives":761,"programs":31,"types":{"record":166,"closure":825,"pair":24,"string":15,"vector":31,"integer":7,"float":1},"attached":{"package":2,"readtable":1,"symbol":136,"stream":6,"generic":38,"method":60,"record:PPRINT-DISPATCH-TABLE":1,"class":1,"program":31},"hostUninstalled":122}
+same bootstrap order? true
+same name, same EQ bucket hash? false
+{"kind":"Session","label":"after user data","stress":true,"objects":1083,"packages":6,"symbols":1294,"withoutHome":140,"primitives":761,"programs":33,"types":{"record":171,"closure":829,"pair":24,"string":15,"vector":35,"integer":7,"float":1,"cell":1},"attached":{"package":3,"readtable":1,"symbol":140,"stream":6,"generic":40,"method":62,"record:PPRINT-DISPATCH-TABLE":1,"class":2,"program":33,"layout":1},"hostUninstalled":124}

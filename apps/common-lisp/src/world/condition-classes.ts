@@ -1,6 +1,8 @@
 import { text } from './array-text.ts';
 import { checkSlot, classForm, decodeDefinition, definition, definitionEdges, fieldEdges, fields, slotNames, suppliedValue, type Definition, type Fields } from './class-forms.ts';
 import type { MacroRuntime } from './expand.ts';
+import { classFields } from './class-wire.ts';
+import { entries, list as sequence, replace, row, value, type Read, type Ref } from './wire.ts';
 import { fault, typeFault } from './faults.ts';
 import type { MethodTable } from './generics.ts';
 import type { Word } from './heap.ts';
@@ -10,6 +12,12 @@ import { unpack } from './list.ts';
 import type { World } from './world.ts';
 
 type ConditionLayout = Fields & { report?: Word; locals?: Word };
+
+function state() {
+  return row({
+    unbound: value, definitions: entries(value, classFields().definition), installed: entries(value, sequence(value)),
+  });
+}
 
 const standardSlots: [string, string[]][] = [
   ['SIMPLE-CONDITION', ['FORMAT-CONTROL', 'FORMAT-ARGUMENTS']],
@@ -32,14 +40,18 @@ export class ConditionClasses {
   private readonly definitions = new Map<Word, Definition>();
   private readonly layouts = new Map<Word, ConditionLayout>();
   private readonly methods: MethodTable;
+  private readonly reader: (slot: Word) => Word;
+  private readonly writer: (slot: Word) => Word;
   private readonly installed = new Map<Word, Word[]>();
   private readonly release: () => void;
-  private readonly unbound: Word;
+  private unbound: Word;
 
   constructor(world: World, machine: Machine, macros: MacroRuntime, methods: MethodTable) {
     this.methods = methods;
     this.world = world;
     this.machine = machine;
+    this.reader = machine.binder((slot, [obj]) => [this.bound(obj, slot)], 'CONDITION-READER');
+    this.writer = machine.binder((slot, [v, obj]) => [this.write(obj, slot, v)], 'CONDITION-WRITER');
     this.unbound = world.uninterned('UNBOUND-SLOT');
     this.release = world.heap.roots(() => this.roots());
     const { nil } = world;
@@ -51,12 +63,27 @@ export class ConditionClasses {
         d.access.set(world.cl(name + '-' + field), { write: false, slot });
       }
       if (name === 'SIMPLE-CONDITION')
-        d.defaults.set(world.keyword('FORMAT-ARGUMENTS'), machine.procedure(() => [nil]));
+        d.defaults.set(world.keyword('FORMAT-ARGUMENTS'), machine.procedure(() => [nil], 'DEFAULT-FORMAT-ARGUMENTS'));
       this.register(world.cl(name), d);
     }
     machine.define('MAKE-CONDITION', [1], ([name, ...args]) => [this.make(name, args)]);
     machine.define('CTK:INSTALL-CONDITION', [3], args => [this.install(args)]);
     macros.macro('DEFINE-CONDITION', (s, args) => classForm(s, args, true));
+  }
+
+  save(ref: Ref) {
+    const installed = new Map<Word, Word[]>();
+    for (const [name, handles] of this.installed)
+      installed.set(name, handles.filter(obj => this.world.heap.alive(obj)));
+    return state().write({ unbound: this.unbound, definitions: this.definitions, installed }, ref);
+  }
+
+  restore(data: unknown, read: Read) {
+    const saved = state().read(data, read);
+    this.unbound = saved.unbound;
+    replace(this.definitions, saved.definitions);
+    replace(this.installed, saved.installed);
+    this.layouts.clear();
   }
 
   close(): void {
@@ -86,9 +113,7 @@ export class ConditionClasses {
     const installed: Word[] = [];
     for (const [fn, { write, slot }] of d.access) {
       const specializers = write ? [w.types.requireClass(w.t), cls] : [cls];
-      installed.push(this.methods.builtin(fn, specializers, args => {
-        return [write ? this.write(args[1], slot, args[0]) : this.bound(args[0], slot)];
-      }, { captures: [slot] }));
+      installed.push(this.methods.builtin(fn, specializers, (write ? this.writer : this.reader)(slot)));
     }
     this.installed.set(name, installed);
   }

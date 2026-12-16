@@ -47,9 +47,9 @@ export function installCalls(world: World, machine: Machine, { one, test }: Regi
     });
   }
 
-  const constant = machine.binder(value => [value]);
+  const constant = machine.binder(value => [value], 'CONSTANTLY');
   const complement = machine.binder((predicate, args) =>
-    [(machine.call(predicate, args)[0] ?? nil) === nil ? world.t : nil]);
+    [(machine.call(predicate, args)[0] ?? nil) === nil ? world.t : nil], 'COMPLEMENT');
   one('CONSTANTLY', 1, ([value]) => constant(value));
   one('COMPLEMENT', 1, ([predicate]) => complement(predicate));
 

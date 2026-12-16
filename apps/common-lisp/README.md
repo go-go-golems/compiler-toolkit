@@ -223,6 +223,65 @@ try {
 
 The [guide](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/design-doc/01-building-lisp-stream-protocols-and-portable-file-operations.md) covers the component interfaces. The [evidence](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) accounts for 1,184 I/O programs and measures five ways of supplying the same input.
 
+## Selecting host services
+
+Each session has its own platform. The default implementation reports CTK 0.1.0.
+Unknown site, host instance and release information return NIL. A host can supply
+these details explicitly. No environment variables or local configuration files
+are consulted.
+
+```ts
+const session = new Session()
+session.evaluate('(lisp-implementation-type)')
+
+const host = session.platform()
+  .identify('SHORT-SITE-NAME', 'build')
+  .install(session.world.intern('BUILD-ID'), 0, () => [session.world.heap.string('local')])
+  .modules(name => name === 'DEMO' ? ['package.lisp', 'demo.lisp'] : undefined)
+  .doc(({ params }) => ({ summary: params.moduleLookup ? 'Module lookup enabled' : 'Explicit paths only' }))
+
+const description = host.describe()
+const summary = host.help().summary
+session.close()
+```
+
+Inspection returns detached facts and leaves the resolver untouched. Trusted
+hosts can install a synchronous function on an interned symbol or its SETF name
+in the same World. Its arity is a count or `[minimum, maximum?]`. The machine checks argument count and
+retains the argument words during the call. Use `heap.scope` to retain new words
+across further allocations. Return one packet of zero or more words.
+`(provide :demo)` adds `"DEMO"` to the dynamic `*modules*` list once. `(require :demo)`
+consults the list with case-sensitive string equality. For an absent name it
+resolves paths once and calls LOAD on each in order using the current session.
+Passing paths directly to REQUIRE replaces the lookup. The loaded module calls
+PROVIDE when ready. Install a filesystem provider for actual loads.
+
+### Time
+
+The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns
+all nine components. A supplied zone counts rational hours west of Greenwich
+in whole seconds. The calendar uses integer arithmetic across Gregorian cycles,
+including years beyond the host date range. Two-digit years occupy the century
+starting 50 years before the session's current year. FILE-WRITE-DATE uses the
+same epoch, January 1, 1900.
+
+The three clock callbacks and delay use integer microseconds. The Unix clock
+drives civil time. The elapsed and process CPU clocks drive the corresponding
+internal time functions, with `INTERNAL-TIME-UNITS-PER-SECOND` set to 1,000,000.
+The Node defaults use Date.now(), process.hrtime.bigint(), process.cpuUsage()
+and a synchronous Atomics.wait(). Hosts without a CPU clock or a blocking
+wait primitive must supply the corresponding callback before use.
+
+```ts
+let micros = 0n
+session.platform()
+  .clock('unix', () => micros)
+  .clock('elapsed', () => micros)
+  .clock('cpu', () => 0n)
+  .delay(us => { micros += us })
+session.evaluate('(sleep 1/3) (get-internal-real-time)') // 333334
+```
+
 ## Recovering before unwind
 
 A condition carries data. A handler runs while the signaling function's dynamic

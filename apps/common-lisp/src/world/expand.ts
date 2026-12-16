@@ -117,7 +117,7 @@ export class MacroRuntime {
     for (const name of [...builtin, 'QUASIQUOTE']) {
       const id = name === 'QUASIQUOTE' ? ctk.intern(name) : world.cl(name);
       world.symbol(id).macro.set(machine.procedure(checked(name, 2, ([form, handle]) =>
-        scoped(e => [e.bootstrap(name, form, this.site(handle))]))));
+        scoped(e => [e.bootstrap(name, form, this.site(handle))])), 'BOOTSTRAP/' + name));
     }
 
     this.definition = ctk.intern('DEFINE-EXPANDER');
@@ -178,7 +178,7 @@ export class MacroRuntime {
         const s = new Syntax(world, keep);
         const ctx = new Expansion(s, this).places(this.site(handle));
         return [generate(s, s.items(form).slice(1), ctx)];
-      }))));
+      })), 'MACRO/' + name));
   }
 
   private site(handle = this.world.nil): Site {

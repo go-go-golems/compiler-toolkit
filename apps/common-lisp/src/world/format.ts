@@ -9,6 +9,7 @@ import { formatCompiler, type Block, type Directive, type FormatOp, type FormatP
 import type { Word } from './heap.ts';
 import { list, unpack } from './list.ts';
 import type { Machine } from './machine.ts';
+import { entries, text as source, value, type Read, type Ref } from './wire.ts';
 import type { Pretty } from './pretty.ts';
 import { displayChar, literalChar } from './printer.ts';
 import type { Streams } from './streams.ts';
@@ -62,6 +63,23 @@ export class Formatter {
   private readonly io: Streams;
   private readonly pretty: Pretty;
   private readonly print: Write;
+  private readonly plans = new Map<Word, FormatPlan>();
+
+  private track(key: Word, plan: FormatPlan) {
+    this.plans.set(key, plan);
+    this.world.heap.attach(key, () => [], () => this.plans.delete(key));
+  }
+
+  save(ref: Ref) {
+    const controls = new Map<Word, string>();
+    for (const [key, plan] of this.plans) controls.set(key, plan.control);
+    return entries(value, source).write(controls, ref);
+  }
+
+  restore(data: unknown, read: Read) {
+    for (const [key, control] of entries(value, source).read(data, read))
+      this.track(key, formatCompiler(control).get('plan'));
+  }
 
   constructor(w: World, m: Machine, macros: MacroRuntime, io: Streams, pretty: Pretty, print: Write) {
     this.world = w;
@@ -84,17 +102,15 @@ export class Formatter {
     });
     // A loaded FORMATTER creates a new closure in that world. Only its
     // pure plan survives calls. Releasing the capture drops the host entry.
-    const plans = new Map<Word, FormatPlan>();
     const make = m.binder((key, [stream, ...args]) => {
       const cursor = new Args(args);
-      this.run(io.output(stream), plans.get(key)!.body, cursor);
+      this.run(io.output(stream), this.plans.get(key)!.body, cursor);
       return [list(h, args.slice(cursor.index))];
-    });
+    }, 'FORMATTER');
     m.define('CTK:FORMATTER', 1, ([source]) => {
       const plan = this.compile(source);
       const key = h.allocate('record', []);
-      plans.set(key, plan);
-      h.attach(key, () => [], () => plans.delete(key));
+      this.track(key, plan);
       return [make(key)];
     });
     macros.macro('FORMATTER', (s, [control]) => {

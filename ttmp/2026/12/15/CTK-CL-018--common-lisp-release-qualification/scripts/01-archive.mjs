@@ -27,7 +27,7 @@ export function withArchive(cache, visit) {
   }
 }
 
-export function filesystem(cache) {
+export function filesystem(cache, report=console.log) {
   return withArchive(cache, dir => {
     // The plain WASI tree has no mtime. Import files through the real Lisp
     // provider so compile-and-load sees the time of each initial write.
@@ -50,7 +50,7 @@ export function filesystem(cache) {
       }
     }
     collect('');
-    console.log('TREE',digest,count);
+    report('TREE',digest,count);
     return fs;
   });
 }

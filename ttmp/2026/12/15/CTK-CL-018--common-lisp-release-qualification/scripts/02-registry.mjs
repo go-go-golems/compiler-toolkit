@@ -23,9 +23,9 @@ function readerKeys(s) {
   return keys;
 }
 
-export function withRegistry(args, inspect) {
+export function withRegistry(args, inspect, report=console.log) {
   const {previous} = registry(args);
-  const files = filesystem(args[0]);
+  const files = filesystem(args[0],report);
   const s = new Session().files(files).readEval();
   try {
     const {world:w} = s, h=w.heap;
@@ -33,6 +33,10 @@ export function withRegistry(args, inspect) {
     s.debug(stop=>console.log('STOP',stop.describe().type,
       JSON.stringify(stop.frames().describe().slice(0,6).map(({name,file,start,end})=>[name,file,start,end]))));
     s.evaluate('(setf *default-pathname-defaults* #p"/")');
+    // Start every profile at the counter used in the SplitMix64 known-answer
+    // test. Explicit requests for a fresh state still call the normal seed source.
+    s.evaluate('(setf *random-state* #S(random-state :counter 0))');
+    report('RNG','SplitMix64',0);
     s.evaluate('(load "gclload1.lsp")');
     console.log('BOOT',s.describe().programs,h.describe().usedWords);
     s.evaluate('(in-package :cl-test)');
@@ -56,8 +60,8 @@ export function withRegistry(args, inspect) {
     assert.deepEqual(common,[...previous.keys()]);
     for (const id of reader.values()) assert(previous.has(id),id);
     const digest=ids=>createHash('sha256').update(ids.join('\n')).digest('hex');
-    console.log('REGISTERED',entries.size,'SHARED',common.length,'BY-CHARACTER',reader.size,'EXTRA',extra);
-    console.log('DIGEST-RAW',digest(raw),'DIGEST-COMMON',digest(common));
+    report('REGISTERED',entries.size,'SHARED',common.length,'BY-CHARACTER',reader.size,'EXTRA',JSON.stringify(extra));
+    report('DIGEST-RAW',digest(raw),'DIGEST-COMMON',digest(common));
     s.debug(undefined);
     return inspect({s,previous,entries,extra});
 

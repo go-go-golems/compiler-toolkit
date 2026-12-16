@@ -160,6 +160,25 @@ For native measurements, `Session.use(native(nativeWindow))` is called after reg
 
 The [independent parser](../scripts/03-ledger.py) reads the old 21,829-name inventory. It inserts the additional name immediately after `DISASSEMBLE.ERROR.2` by source order. It rejects a missing, repeated or reordered completion, a changed disposition or an inaccurate chapter total. It checks every chapter's invocation sum and the SHA-256 of the completed JSON rows. The driver also compares the number of successful results against the remaining pending set. Use `--partial` to inspect progress during execution. Only complete logs can produce evidence files. A successful collection job means that it obtained results. Read the ledger for the Lisp verdicts.
 
+### Recover an entire ordered ledger across the Gate log boundary
+
+The Gate worker writes the entire log to its job directory. Its ordinary remote log service, `tools/gate/src/hostd.ts` in `tail()`, returns at most 5,000 lines and at most the last MiB. The interrupted VM run already occupied 1,182,938 bytes before the characters chapter finished. Compressing that log and then base64 encoding it took 140,880 bytes. An arbitrary larger `--tail` argument cannot retrieve a complete original run. The harness therefore streams diagnostic progress as it runs, then gzip-compresses the same markers and emits a single line with a SHA-256 of the uncompressed bytes. The candidate does not need a second storage service. CTK-CL-017 used the same transport for cross-host images.
+
+```text
+ordinary progress  → START, optional NATIVE, RESULT for each original symbol
+                   → CHAPTER after collection and heap verification
+                   → END only after comparing the RT pending set
+same marker bytes  → SHA-256, gzip, base64 → final LEDGER-GZIP line
+independent check  → verify digest, decode fields, rejoin inventory
+                   → check every count and order, hash the RESULT payloads again
+```
+
+Retrieve one host and engine per call. For example, capture `gate log REQUEST cl/rt-native@arm64` in a file in this ticket. Run `python3 scripts/03-ledger.py --packed --save candidate-native-arm64 LOG` from the ticket root. The TSV includes an explicit omitted row for each LOAD context case. The JSON preserves the original diagnostic strings. A truncated report cannot pass the whole-ledger check. For a local worker log one may run the same parser with `--partial` to identify an interrupted call. Do not count that prefix as a completed profile.
+
+For the integrated profiles the runner sets `*RANDOM-STATE*` once before `gclload1.lsp`. The zero counter is the existing SplitMix64 known-answer vector from `apps/common-lisp/test/random-state.test.ts`. It was chosen before comparing any complete profile. It makes default draws reproducible without changing the source, the random algorithm or explicit fresh states requested by `(make-random-state t)`. Keeping each process's independently initialized state would make a difference in the random FORMAT inputs hard to distinguish from a backend discrepancy. The randomized exploratory runs remain useful evidence.
+
+Each `NATIVE` marker counts selections at function entry. The invocation count in `RESULT` records requests that actually invoked generated machine instructions. Some selected entries need only a host operation and a return. Exact accounting for both counters is essential in those cases. The early diagnostics used the TSV label `native_entries` for the invocation count alone. The complete candidate tables distinguish `native_invocations` and `native_entries`. In chapter summaries `entered` counts cases with at least one invocation. The `entries` field counts individual selections. A chapter also reports the number of retained programs, cumulative linked and released code units, live native bytes, live Lisp heap words and the process peak RSS, in KiB on Linux. A peak RSS value cannot demonstrate a leak on its own.
+
 ### Debugger design exposed by the first chapters
 
 The first ordered execution found `STEP` missing from `MACRO-FUNCTION` and ten unbound variables in a session created without a REPL. A fresh `World` should create the special variables, leaving `Repl.submit` responsible for advancing their values. The [history of input forms](https://www.lispworks.com/documentation/HyperSpec/Body/v_pl_plp.htm) and the [history of result packets](https://www.lispworks.com/documentation/HyperSpec/Body/v_sl_sls.htm) are independent of the function bindings on the same symbols. A user may also attach a REPL to an image that already has history.

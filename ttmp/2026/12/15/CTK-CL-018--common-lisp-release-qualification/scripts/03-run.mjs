@@ -2,12 +2,21 @@
 // for RT's evaluation or comparison predicates. This is an observation job.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { native } from '@go-go-golems/ctk-common-lisp';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
 import { withRegistry } from './02-registry.mjs';
 
 const [mode,selection,...args]=process.argv.slice(2);
 assert(['vm','native'].includes(mode));
+// hostd.tail returns at most 5000 lines or 1 MiB. Stream progress on
+// each call and return the same markers in one compressed line on success.
+const transcript=[];
+function report(...fields) {
+  const line=fields.join(' ');
+  transcript.push(line+'\n');
+  console.log(line);
+}
 withRegistry(args,({s,previous,entries})=>{
   const {world:w}=s, h=w.heap;
   const rt=w.package('REGRESSION-TEST');
@@ -33,17 +42,19 @@ withRegistry(args,({s,previous,entries})=>{
   }
   assert.equal(active.size,entries.size-2);
   assert(allowed.size);
-  console.log('PROFILE',mode,process.arch,process.version,selection,allowed.size);
+  report('PROFILE',mode,process.arch,process.version,selection,allowed.size);
   if (mode==='native') s.use(native(nativeWindow));
   let out='',chapter,number=0,start,passed=0,entered=0;
   const digest=createHash('sha256'),failedHere=new Set();
   s.output(text=>{out+=text});
   function finish() {
     if (!chapter) return;
-    const end=s.describe();
     const live=h.collect();
     h.verify();
-    console.log('CHAPTER',JSON.stringify({chapter,number,passed,entered,
+    const end=s.describe();
+    report('CHAPTER',JSON.stringify({chapter,number,passed,entered,
+      programs:end.programs,linked:end.native.linked,released:end.native.released,liveBytes:end.native.liveBytes,
+      peakKiB:process.resourceUsage().maxRSS,entries:end.native.entries-start.native.entries,
       instructions:end.instructions-start.instructions,calls:end.calls-start.calls,
       invocations:end.native.invocations-start.native.invocations,
       objects:live.objects,words:live.usedWords,allocations:live.allocations-start.heap.allocations}));
@@ -56,16 +67,19 @@ withRegistry(args,({s,previous,entries})=>{
       start=s.describe();
     }
     // START without a completed row identifies an interrupted evaluation.
-    console.log('START',id);
-    const before=s.describe().native.invocations;
+    report('START',id);
+    const before=s.describe().native;
     out='';
     let answer;
     try { answer=s.call(run,record.symbol); }
     catch (e) {
-      console.log('ESCAPE',JSON.stringify({id,message:e.message,stack:e.stack}));
+      report('ESCAPE',JSON.stringify({id,message:e.message,stack:e.stack}));
       throw e;
     }
-    const calls=s.describe().native.invocations-before;
+    const after=s.describe().native;
+    const calls=after.invocations-before.invocations;
+    const selected=after.entries-before.entries;
+    if (selected) report('NATIVE',selected);
     assert(answer.length===1 && (answer[0]===record.symbol||answer[0]===w.nil),id);
     const ok=answer[0]===record.symbol;
     if (calls) entered++;
@@ -77,12 +91,16 @@ withRegistry(args,({s,previous,entries})=>{
     // packet. Retain all of it, without letting newlines imitate ledger rows.
     const line=JSON.stringify(ok?row:[...row,out]);
     digest.update(line+'\n');
-    console.log('RESULT',line);
+    report('RESULT',line);
   }
   finish();
   const [remaining]=s.evaluate('(rt:pending-tests)');
   const failed=new Set();
   for (let p=remaining;p!==w.nil;p=h.get(p,1)) failed.add(h.get(p,0));
   for (const {symbol} of allowed.values()) assert.equal(failedHere.has(symbol),failed.has(symbol));
-  console.log('END',active.size-failed.size,allowed.size,digest.digest('hex'));
-});
+  report('END',active.size-failed.size,allowed.size,digest.digest('hex'));
+},report);
+const raw=Buffer.from(transcript.join(''));
+const packed=gzipSync(raw).toString('base64');
+assert(packed.length < (1<<20),'receipt larger than the remote log tail');
+console.log('LEDGER-GZIP',createHash('sha256').update(raw).digest('hex'),packed);

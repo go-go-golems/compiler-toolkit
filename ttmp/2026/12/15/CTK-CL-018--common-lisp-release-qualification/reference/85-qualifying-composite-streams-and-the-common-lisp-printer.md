@@ -337,3 +337,55 @@ Construct a custom table with a Lisp function for a single symbol. Each call inc
 This check uses the current image machinery. Persisting a separate layout tree would couple the wire format to the local optimizer and could preserve a stale choice of margin or callback. Storing source and reconstructing the inspectable plan while resolving dynamic settings at execution already supplies the required behavior.
 
 The [restoration test](../../../../../../apps/common-lisp/test/format.test.ts) produced `(x x)`, two calls, `(x\n x)` and four calls in that order. The calls are cumulative. [Both local checking modes](../sources/87-restored-log.txt) passed all 62 tests. The second execution of the saved formatter uses the same compiled control and the new right margin. The default binding still renders `:TICK` after the dynamic extent ends.
+
+## Probe carries at a width boundary
+
+The explicit precision test in [format-numbers.test.ts](../../../../../../apps/common-lisp/test/format-numbers.test.ts) already exercises `~,2E` on `99999/10000`. A field with an omitted precision follows a different path through `realField`. When `~6E` leaves room for the decimal point and one fractional digit, rounding `9.9999` can increase the integral digit count. [Section 22.3.3.2](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) constrains the number of digits before the decimal point through `k` and requires the exponent to describe the rounded fraction. A candidate like `10.e+0` has the correct magnitude but two digits before the point at the default `k = 1`.
+
+Use the existing [Lisp diagnostic](../scripts/87-fields.lisp) with its [paired driver](../scripts/87-fields.mjs) to examine values below a carry, above it, and at a boundary where the exponent changes length. Include negative input, scaled output and explicit precision. Values near `9.9999` are intentionally away from the midpoint at one decimal place so the implementation's rounding-tie choice cannot explain the observation. Test the width just sufficient for one fractional digit and the adjacent narrower and wider widths. An isolated free-width sample cannot exercise the path that derives the precision from a width.
+
+### Normalize the rounded coefficient before deciding field overflow
+
+The [first run](../sources/87-carry-log.txt) and [scale extension](../sources/87-scale-log.txt) confirm the discrepancy. Both the SBCL reference and CTK render `~6E` on `9.9999` as `10.e+0`. The same two implementations differ on `~6,1E`. CTK already normalizes the explicit precision and returns `1.0e+1`. SBCL returns `10.0e+0`. For `~6,,1,1,'*E` on `9.9999e9` the omitted-precision path of each implementation misses the two-digit exponent required by the carry. The pre-change CTK result `10.e+9` conceals the supplied overflow rule.
+
+The supported inputs for this correction are the existing finite real arguments of `~E`, or `~G` when it selects exponential output, with an explicit or inferred decimal precision. The [exponential-format rule](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) fixes the location of the significant digits relative to the point through `k`, the fourth parameter. Positive `k` specifies that many significant digits in the whole part. When `k = 0` they begin directly after the point. Negative `k` requires `-k` zeros between the point and the first significant digit. The exponent must describe the rounded result. The format may use more than the requested width if the required representation does not fit and the caller omitted the overflow character. Preserve the existing choice of ties to even.
+
+Let `p` be the number of places after the point. For a nonzero argument the scaled magnitude before rounding lies below `10^k`. Multiplying it by `10^p` before the integer rounding step yields a coefficient at most `10^(p+k)`. The required condition `p+k >= 1` leaves at least one significant position even at zero and negative scales. If the rounded coefficient has one more digit than the allowed `p+k`, it must equal the power of ten at the bound. Removing one trailing zero divides it by ten exactly. Increment the exponent by one to compensate. This preserves the real value of the rounded result, including a possible change in the number of exponent digits.
+
+```text
+p = explicit fractional places, or places permitted by width
+if precision was inferred for an exponential field:
+    p = max(p, 1 - k)
+digits = decimal digits of round-even(abs(x) × 10^(p - exponent))
+if exponential and x is nonzero and length(digits) > p + k:
+    remove one trailing zero from digits
+    exponent = exponent + 1
+place the point p positions from the right
+apply the omitted-precision rules for trailing zeros
+check exponent width, overflow, optional leading zero and padding
+```
+
+The simplest literal fix would copy the carry branch from the explicit-precision path. It would duplicate the exact division to detect the carry and perform another division after increasing the exponent. Reuse the string of decimal digits that [`realField`](../../../../../../apps/common-lisp/src/world/format-numbers.ts) needs in either case. Its length detects overflow at the scale boundary, so one exact rounding serves both uses. This decision also prevents the fixed-point path from interpreting `~3F` on `9.9999` as an exponential field. Its expected output remains `10.`.
+
+Add tests at the initial `9.91` control, at the carry, at the transitions `9 → 10` and `−10 → −9` in the exponent, and at scales `−1, 0, 1, 2`. Those four scales test a fractional prefix, the first fractional position, the default integral position and an additional integral position. Include an explicit precision and an omitted one for each. Check both the compact overflow marker and a narrow field where no overflow marker was supplied.
+
+### Check the affected registry without changing the archive
+
+The existing [inventory](../../../13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv) contains 56 fixed-point names and 26 exponential names in the printer chapter, including generated `FORMATTER` names. It has no corresponding `FORMAT.G.` group. Exercise `~G`'s exponential branch in the application unit tests. For the two archived groups, reuse the registered symbols from [02-registry.mjs](../scripts/02-registry.mjs), select the names by directive and use the same `DO-TEST` calls as the earlier controlled experiment. Run once on the VM and once after `s.use(native(nativeWindow))`. Count the invocations of generated code separately from RT successes. Include both sides of a failure in the captured Lisp text.
+
+The complete chapter runs preceding this correction still describe the tree on which they were started. A focused post-change exercise avoids repeating the unrelated randomized printer tests and establishes the effect on all 82 historical `~F` and `~E` cases before the integrated release run. Its rows must never be spliced into a pre-change ordered run.
+
+### Measured effects of normalization
+
+Compare the paired runs [before](../sources/87-scale-log.txt) and [after](../sources/87-rounded-log.txt). Both sampled 32 control and argument pairs and eight subnormal or near-normal argument calculations per implementation. All 32 SBCL field observations were identical across the two runs. CTK changed 13 field observations. Each change involved an omitted precision and a carry. The other 19, which include explicit precision and fixed-point controls, stayed the same. These counts measure the selected examples only.
+
+| Control | Argument | SBCL | CTK before | CTK after |
+|---|---|---|---|---|
+| `~6e` | `9.9999` | `10.e+0` | `10.e+0` | `1.0e+1` |
+| `~6,1e` | `9.9999` | `10.0e+0` | `1.0e+1` | `1.0e+1` |
+| `~6,,1,1,'*e` | `9.9999e9` | `10.e+9` | `10.e+9` | `******` |
+| `~6,,,0e` | `9.9999` | `1.0e+1` | `1.0e+1` | `0.1e+2` |
+| `~6,,,-1e` | `9.9999` | `0.1e+2` | `0.1e+2` | `.01e+3` |
+| `~7,,,2e` | `9.9999` | `100.e-1` | `100.e-1` | `10.0e+0` |
+
+For the overflow row the final exponent needs two digits, but the call specifies one. Using the earlier exponent would also evade the requested scale. For the negative-scale row the first nonzero digit is now at the second fractional position. An additional whole-part zero cannot fit in this field. The [unit tests](../../../../../../apps/common-lisp/test/format-numbers.test.ts) cover both this narrow field and the adjacent width with room for a leading zero.

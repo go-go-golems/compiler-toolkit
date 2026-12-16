@@ -42,3 +42,30 @@ test('narrow fields retain a digit and distinguish explicit precision from an om
   assert.equal(field(1, 'F', 3n), '1.0');
   assert.equal(field(1, 'E', 6n), '1.0e+0');
 });
+
+test('exponential carries preserve the requested scale and use the final exponent width', () => {
+  const field = (coefficient: bigint, divisor: bigint, ...p: (bigint | string | undefined)[]) =>
+    realField([coefficient, divisor], 'E', p, false, false, 'single');
+  assert.equal(field(991n, 100n, 6n), '9.9e+0');
+  assert.equal(field(99999n, 10000n, 5n), '1.e+1');
+  assert.equal(field(99999n, 10000n, 6n), '1.0e+1');
+  assert.equal(field(99999n, 10000n, 7n), ' 1.0e+1');
+  assert.equal(field(-99999n, 10000n, 7n), '-1.0e+1');
+  for (const [k, d, w, expected] of [
+    [-1n, 2n, 7n, '0.01e+3'], [0n, 1n, 6n, '0.1e+2'],
+    [1n, 1n, 6n, '1.0e+1'], [2n, 2n, 7n, '10.0e+0'],
+  ] as const) {
+    for (const precision of [d, undefined])
+      assert.equal(field(99999n, 10000n, w, precision, undefined, k), expected);
+  }
+  assert.equal(field(99999n, 10000n, 5n, undefined, undefined, 0n), '.1e+2');
+  assert.equal(field(99999n, 10000n, 6n, undefined, undefined, -1n), '.01e+3');
+  assert.equal(field(99999n, 10000n, 5n, undefined, undefined, -1n, '*'), '*****');
+  assert.equal(field(9999900000n, 1n, 6n), '1.e+10');
+  assert.equal(field(9999900000n, 1n, 7n), '1.0e+10');
+  assert.equal(field(99999n, 10n ** 14n, 6n), '1.0e-9');
+  assert.equal(field(99999n, 10n ** 14n, 7n), ' 1.0e-9');
+  for (const precision of [undefined, 1n])
+    assert.equal(field(9999900000n, 1n, 6n, precision, 1n, 1n, '*'), '******');
+  assert.equal(realField([9999900000n, 1n], 'G', [7n, 1n], false, false, 'single'), '1.0e+10');
+});

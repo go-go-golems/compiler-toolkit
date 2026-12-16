@@ -157,12 +157,9 @@ export function realField(value: Real, code: string, p: Parameters, colon: boole
   const sign = negative(value) ? '-' : at ? '+' : '';
   const format = isFloat(value) ? value.format : 'single';
   const e = magnitude(n, d);
-  const decimal = (places: number, shift: number, minimum = 1) => {
-    const digits = String(scaled(n, d, shift + places));
-    return point(digits, digits.length - places, minimum);
-  };
   if (code === '$') {
-    const field = decimal(count(p[0], 2), 0, count(p[1], 1));
+    const places = count(p[0], 2), digits = String(scaled(n, d, places));
+    const field = point(digits, digits.length - places, count(p[1], 1));
     const pad = repeat(character(p[3]), count(p[2]) - field.length - sign.length);
     return (colon ? sign + pad : pad + sign) + field;
   }
@@ -185,34 +182,42 @@ export function realField(value: Real, code: string, p: Parameters, colon: boole
   const k = scientific ? count(p[3], 1, true) : code === 'G' ? 0 : count(p[2], 0, true);
   let exp = scientific ? (compact?.exponent ?? e) - k + 1 : -k;
   const marker = scientific ? character(p[6], format === defaultFormat ? 'e' : format === 'double' ? 'd' : 'f') : '';
-  const size = () => Math.max(String(Math.abs(exp)).length, exponentWidth);
+  const rounded = (places: number) => {
+    let digits = String(scaled(n, d, places - exp));
+    // A carry at the scale boundary can only produce 10^(places+k).
+    // Move the trailing zero into the exponent without rounding again.
+    if (scientific && n && digits.length > places + k) {
+      exp++;
+      digits = digits.slice(0, -1);
+    }
+    return point(digits, digits.length - places);
+  };
   let fraction: string;
   let tooWide = false;
   if (compact) {
     const pos = compact.exponent + 1 - exp;
     fraction = point(compact.digits, pos);
-    const room = fieldWidth - sign.length - (scientific ? size() + 2 : 0);
-    if (fraction.endsWith('.') && (fraction.length < room || !n)) fraction += '0';
+    const room = () => fieldWidth - sign.length -
+      (scientific ? Math.max(String(Math.abs(exp)).length, exponentWidth) + 2 : 0);
     // Omit the zero before the decimal point when that saves one more
     // significant digit. Only round if the remaining field still won't fit.
-    if (fraction.length - Number(fraction.startsWith('0.')) > room) {
-      const places = Math.max(0, room - Math.max(0, n ? pos : 0) - 1);
-      fraction = decimal(places, -exp);
+    if (fraction.length - Number(fraction.startsWith('0.')) > room()) {
+      // Leave at least one significant digit after the scale prefix.
+      const places = Math.max(0, scientific ? 1 - k : 0, room() - Math.max(0, n ? pos : 0) - 1);
+      fraction = rounded(places);
       if (places) fraction = fraction.replace(/(\.\d*?[1-9])0+$|(\.0)0+$/, '$1$2');
-      if (fraction.length > room && !fraction.startsWith('0.') && fraction.endsWith('.0'))
-        fraction = fraction.slice(0, -1);
     }
+    // The exponent may have gained or lost a digit at the carry.
+    if (fraction.endsWith('.') && (fraction.length < room() || !n)) fraction += '0';
+    if (fraction.length > room() && !fraction.startsWith('0.') && fraction.endsWith('.0'))
+      fraction = fraction.slice(0, -1);
   } else {
     if (scientific && (k >= precision + 2 || k <= -precision)) {
       tooWide = true;
       precision = Math.max(precision, k - 1, 1 - k);
     }
     const places = precision - (scientific ? Math.max(0, k - 1) : 0);
-    fraction = decimal(places, -exp);
-    if (scientific && n && magnitude(scaled(n, d, places - exp), 1n) >= places + k) {
-      exp++;
-      fraction = decimal(places, -exp);
-    }
+    fraction = rounded(places);
   }
   let exponent = '';
   if (scientific) {

@@ -273,3 +273,60 @@ python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/88-oracle.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-oracle && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-oracle; npm run -s gate -- unlink 88-oracle.local.ts
 npm run -s gate -- plan test --base 1821c24 --suites cl/rt-vm-printing,cl/rt-native-printing && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/rt-vm-printing,cl/rt-native-printing
 ```
+
+## Step 5 — Restore a nested printer and probe the decimal carry at a width boundary
+
+The file and stream control is in `09e1a9b`. Commit `166c444` adds an independent cold-image observation. The long ordered groups still run with the implementation they captured before the decimal carry experiment.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+I read the existing image checks before choosing a new case. I saved a formatter containing an iteration and a fill break together with a custom print table and a Lisp callback. I closed the writer, restored the image, collected the heap and rendered the same two symbols at two margins. Then I extended the SBCL and CTK driver to include carries and scales next to the disputed `FORMAT.E.6` case. I documented the result and the derivation of the carry criterion before modifying the runtime.
+
+### Why
+
+A saved plan should consult current special bindings and each callback should run once per value. The width experiment tests an independent property. A numeric string can round to the intended magnitude yet violate the directive's explicit scale, and that difference can prevent detection of a real exponent overflow.
+
+### What worked
+
+The [restoration suite](../sources/87-restored.txt) passed 62 tests in each local checking mode and the typecheck. The wide and narrow renders made two calls each. The table retained its nominal type, including when inspected using the expected type of a new Lisp error. The [first carry probe](../sources/87-carry-log.txt) and [scale extension](../sources/87-scale-log.txt) completed on both implementations. The latter reproduced the missing overflow in CTK and SBCL with `~6,,1,1,'*e` and `9.9999e9`.
+
+### What didn't work
+
+Before the correction both implementations printed `10.e+0` for `~6e` and `9.9999`. CTK returned `1.0e+1` when a single fractional place was specified. SBCL printed `10.0e+0`. The first remote run `r8814` had two outcomes and a [queued AArch64 item](../sources/87-restored-queue.txt) when I moved to the next check.
+
+I tried `tail -3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-hosts.txt|cut -c1-100` in the CL-018 worktree. It reported `tail: cannot open 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-hosts.txt' for reading: No such file or directory`. I repeated the check in the correct CL-017 worktree. `tail -5 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-{carry,restored-hosts}.txt|cut -c1-155` reported `tail: option used in invalid context -- 5`, and `tail -n 5` with the same files worked.
+
+### What I learned
+
+The typed dispatch table, callback closure and formatter source already survive restoration. Their current layout need not appear in the image. The arithmetic probe shows why a reference implementation is an observation and why the scale must be checked independently against [CLHS 22.3.3.2](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm).
+
+### What was tricky to build
+
+The shorter and longer exponent can each change how much space remains for an optional zero. An input near the scale boundary exercises a different path from a value with an exact one-digit coefficient.
+
+### What warrants a second pair of eyes
+
+Follow `test/format.test.ts` from `writer.close()` to the first render in the restored session. Compare the `~6e` and `~6,1e` rows in the two captured logs before reviewing the carry rule.
+
+### What should be done in the future
+
+Apply the same single-rounding carry rule to both precision paths. Rerun the original fixed-point and exponential cases without conflating the two qualification trees.
+
+### Code review instructions
+
+The applied guide describes the precondition and integer bound under “Normalize the rounded coefficient before deciding field overflow”. The following commands were submitted through Gate from tmux. The diagnostic and scale probes print both implementations' answers even when they differ.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/qual-printing,typecheck/apps/common-lisp; npm run -s gate -- unlink 85-streams.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing,typecheck/apps/common-lisp && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1821c24 --no-supersede --suites cl/qual-printing,typecheck/apps/common-lisp; npm run -s gate -- unlink 85-streams.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8814 >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-restored-queue.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-restored-queue.txt|cut -c1-180
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+tar -xOzf /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/printer/format/format-e.lsp | sed -n '330,462p'
+```

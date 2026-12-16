@@ -410,3 +410,55 @@ Read the [comparison](../reference/52-scanner-and-capacity.md), [intervals](../s
 ### Technical details
 
 The first marked index was 3 at default capacity and 262 at 524,288 words. The first collection moved 39,245 or 39,272 words respectively, with many fewer moved on subsequent collections. The aggregate compaction timer cannot assign a duration exclusively to relocation.
+
+## Step 8: Specify a charged preparation control
+
+**Commit (capacity comparison)** — `0f33549`. The first REPORT compaction dominated the observed maxima in all 16 workers. The coordinator requested a direct intervention after the checked primer to test whether moving that relocation earlier helps.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 5.
+
+**Assistant interpretation** — Keep the VM and portable scanner fixed, varying only one explicit post-primer collection and the two prior starting capacities.
+
+**Inferred user intent** — Learn whether the existing collector can meet service needs through preparation alone.
+
+### What I did
+
+Created a [third experiment design](../reference/53-moving-the-first-collection-before-service.md) before changing any worker. Kept the balanced schedule and established an accounting boundary that charges the intervention once.
+
+### Why
+
+An explicit collection calls `compact` directly. It can move the first relocation out of service, but it will not trigger allocator growth. Testing both capacities distinguishes those two mechanisms.
+
+### What worked
+
+The first STATS request provides a precise intervention point after checked responses and before either measured block. The baseline pipe controller can remain unchanged.
+
+### What didn't work
+
+No setup error. A comparison built from the previous campaign's automatic rows would confound the new intervention with image identity and processor slot. Both conditions must run together.
+
+### What I learned
+
+The most interesting result is whether the maximum follows first movement, even after charging for preparation and checking the work.
+
+### What was tricky to build
+
+PING leads in two of four workers per condition. Placing the intervention immediately before REPORT would change when the worker was ready. The first STATS command is shared by all orders.
+
+### What warrants a second pair of eyes
+
+Review phase overlap and the distinct final forced collection, which must never count toward service or preparation.
+
+### What should be done in the future
+
+Share the existing instrumented worker between the prior campaign and this control, rerun both check configurations and audit both archives.
+
+### Code review instructions
+
+Read the previous compaction table and the charged time formula together.
+
+### Technical details
+
+The full comparison uses the existing 16-worker crossover with two cases per capacity and two capacities per case.

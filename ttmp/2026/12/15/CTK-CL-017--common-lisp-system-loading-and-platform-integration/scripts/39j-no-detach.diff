@@ -1,0 +1,12 @@
+diff --git a/apps/common-lisp/src/world/host-call.ts b/apps/common-lisp/src/world/host-call.ts
+--- a/apps/common-lisp/src/world/host-call.ts
++++ b/apps/common-lisp/src/world/host-call.ts
+@@ -142,7 +142,7 @@ export class HostCalls {
+       for (const resource of borrowed) resource.uses--;
+       this.active--;
+       this.retained -= retained;
+-      detach();
++      if (!retained) detach(); // forced leak in this experiment only
+       if (pending) throw pending.cause;
+     }
+   }

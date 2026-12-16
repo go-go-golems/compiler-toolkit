@@ -25,10 +25,28 @@ RelatedFiles:
       Note: Apropos search and interactive inspection
     - Path: repo://apps/common-lisp/src/world/platform.ts
       Note: Session-owned host providers, module resolution and terminal recording
+    - Path: repo://apps/common-lisp/src/world/tracing.ts
+      Note: TIME expansion and TRACE observations
     - Path: repo://apps/common-lisp/test/sqlite.ts
       Note: Live handle, callback and restore integration tests
+    - Path: repo://apps/common-lisp/test/tracing.test.ts
+      Note: Stress GC, identity and values through recursive TRACE output
     - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs
       Note: Paired ANSI tests and standard package census
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39g-alien.lisp
+      Note: Independent SBCL callback adapter
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39h-runs.py
+      Note: Balanced worker driver and full answer checks
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39h-workload.lisp
+      Note: Shared SQLite query, nested rollback and scan
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39i-report.py
+      Note: Validate the timing rotation and regenerate its measurements
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff
+      Note: Controlled missing root detach experiment
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-release.mjs
+      Note: Weak observations of seven Lisp objects across nested SQLite callbacks
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-method.md
+      Note: Measured boundaries, workload and counter definitions
 ExternalSources: []
 Summary: Platform services, module resolution and scoped foreign call ownership.
 LastUpdated: 2026-12-15T22:41:29.396250159-05:00
@@ -1010,4 +1028,57 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8520
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8520
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8520 cl/ffi-vm@x64 --tail 14 |cut -c1-165
+```
+
+## Step 19 — Prove actual collection independently of host activity counters
+
+After committing the comparative workers in `26a098d`, I submitted the balanced run to uu. While the scheduler waited for a quiet CPU group, I added an independent check of callback root release. This uses a different Gate job and separate forced collections outside the timed workload.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added `39j-release.mjs` and `gate/67-release.ts`. A Lisp program executes nested SQLite queries on one connection and calls a registered `WATCH` observer in each visitor. The observer checks the argument kinds, records the numeric identities of seven objects and forces a collection. The outer and inner callbacks each contribute a closure, one row and one label vector. They share the same database handle.
+
+### Why
+
+A zero active-call counter alone cannot prove the heap stopped retaining callback closures. `Heap.alive` checks object table membership after a collection. Rooting an observer's own list of watched objects would have kept them alive. Numeric handles outside the heap's registered roots work here because the allocator assigns fresh identities monotonically.
+
+### What worked
+
+The positive control places all seven objects in `*HELD*`. All seven survived the first post-call collection despite the database being closed. Clearing the variable released them all. Normal completion, explicit stop, THROW, RETURN-FROM and ERROR each left zero survivors. The final run covered VM and native compilation with checks disabled and enabled.
+
+### What didn't work
+
+The intentional negative experiment applied `39j-no-detach.diff` to `HostCalls.invoke`. Calls with callbacks returned to zero active calls and retained visitors while their heap root providers remained registered. Gate reported `AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:` followed by `5 !== 0` at `39j-release.mjs:74:14`. The EXIT trap restored the source. `git diff --exit-code -- apps/common-lisp/src/world/host-call.ts` verified the reversal. One preliminary editing command for the analysis script failed in the orchestration layer with `SyntaxError: Unexpected string` before invoking a shell. I corrected the quoted replacement text.
+
+### What I learned
+
+The negative experiment showed why two observations are useful. Idle bookkeeping and actual callback reachability can differ even when the connection was closed and every call returned.
+
+### What was tricky to build
+
+The observer runs during a live call, so its GC must retain the outer closure and row while executing the inner callback. After returning to the host only Lisp references count. The result of the operation is a keyword, so the session result slot cannot hold the watched row by accident.
+
+### What warrants a second pair of eyes
+
+The database handle remains an ordinary, inert Lisp record after close. Retaining that record in `*HELD*` must never preserve the underlying connection. The probe checks the host's independent idle invariant before checking heap reachability.
+
+### What should be done in the future
+
+Record the measured CPU state, calibrated wall and CPU times, packet totals and source loading costs directly from the uu output once the timing rotation completes.
+
+### Code review instructions
+
+Read `39j-release.mjs` with `39j-objects.txt`, `39j-leaked-objects.txt` and `39j-verified-objects.txt`. The contents of `39j-no-detach.diff` are deliberately absent from the production files.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-release.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-release; npm run -s gate -- unlink 67-release.local.ts
+git diff --exit-code -- apps/common-lisp/src/world/host-call.ts && git apply --check ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff && git apply ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff && ( trap 'git apply -R ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff' EXIT; npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-release.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-release; npm run -s gate -- unlink 67-release.local.ts ) && git diff --exit-code -- apps/common-lisp/src/world/host-call.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-release.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-release; npm run -s gate -- unlink 67-release.local.ts
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/05-environment-and-synchronous-native-calls-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-release.mjs:Weak observations of seven Lisp objects across nested SQLite callbacks' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff:Controlled missing root detach experiment'
 ```

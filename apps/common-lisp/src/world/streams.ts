@@ -31,6 +31,7 @@ export type State = {
   port: Port; open: boolean; column: number; last?: string;
 };
 type Item = string | bigint;
+export type Input = 'LISTEN' | 'PEEK-CHAR' | 'PEEK-AVAILABLE' | 'READ-CHAR' | 'READ-CHAR-NO-HANG' | 'READ-ELEMENT' | 'READ-BYTE';
 // Gray instances own their state as Lisp slots. The walker visits one
 // without registering another descriptor or retaining the instance.
 type Endpoint = Port | { kind: 'gray'; word: Word };
@@ -334,14 +335,17 @@ export class Streams {
     return c;
   }
 
-  private receive(word: Word, consume: boolean, wait: boolean, binary?: boolean) {
+  private receive(word: Word, op: Input) {
     const h = this.world.heap;
-    return this.walk<Item | null | undefined>(word, (x, p, state, visit) => {
-      let value: Item | null | undefined;
+    const consume = op !== 'PEEK-CHAR' && op !== 'PEEK-AVAILABLE' && op !== 'LISTEN';
+    const wait = op !== 'READ-CHAR-NO-HANG' && op !== 'PEEK-AVAILABLE' && op !== 'LISTEN';
+    const binary = op === 'READ-ELEMENT' || op === 'LISTEN' ? undefined : op === 'READ-BYTE';
+    return this.walk<Item | true | null | undefined>(word, (x, p, state, visit) => {
+      let value: Item | true | null | undefined;
       switch (p.kind) {
         case 'two-way': case 'echo':
           value = visit(p.input);
-          if (p.kind === 'echo' && consume && value != null) {
+          if (p.kind === 'echo' && consume && value != null && value !== true) {
             if (!p.replay) this.send(p.output, value);
             p.replay = false;
           }
@@ -354,7 +358,12 @@ export class Streams {
           }
           return;
       }
-      if (p.kind === 'gray') return this.gray.read(x, consume, wait, binary);
+      if (p.kind === 'gray') {
+        // A negative LISTEN does not establish EOF. Never drop a pending
+        // constituent or inspect a later one until this one reaches EOF.
+        if (op === 'LISTEN') return this.gray.test(x, op) ? true : null;
+        return this.gray.read(x, op);
+      }
       if (binary !== undefined && binary !== (p.kind === 'file' && !!p.cursor.file.bytes))
         streamError(x, binary ? 'expected a binary input stream' : 'expected a character input stream');
       switch (p.kind) {
@@ -377,22 +386,14 @@ export class Streams {
     });
   }
 
-  peek(word: Word) { return this.receive(word, false, true, false) as string | undefined; }
-  peekAvailable(word: Word) { return this.receive(word, false, false, false) as string | null | undefined; }
-  take(word: Word) { return this.receive(word, true, true, false) as string | undefined; }
-  poll(word: Word) { return this.receive(word, true, false, false) as string | null | undefined; }
-  available(word: Word) {
-    return this.walk<boolean>(word, (x, p, _state, visit) => {
-      if (p.kind === 'gray') return this.gray.test(x, 'LISTEN');
-      if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.input);
-      if (p.kind === 'concatenated') {
-        for (let i = p.index; i < p.streams.length; i++) if (visit(p.streams[i])) return true;
-        return false;
-      }
-      return this.receive(x, false, false) != null;
-    });
+  peek(word: Word) { return this.receive(word, 'PEEK-CHAR') as string | undefined; }
+  peekAvailable(word: Word) { return this.receive(word, 'PEEK-AVAILABLE') as string | null | undefined; }
+  take(word: Word) { return this.receive(word, 'READ-CHAR') as string | undefined; }
+  poll(word: Word) { return this.receive(word, 'READ-CHAR-NO-HANG') as string | null | undefined; }
+  available(word: Word) { return this.receive(word, 'LISTEN') != null; }
+  readElement(word: Word, binary = false) {
+    return this.receive(word, binary ? 'READ-BYTE' : 'READ-ELEMENT') as Item | undefined;
   }
-  readElement(word: Word, binary?: boolean) { return this.receive(word, true, true, binary) ?? undefined; }
   line(word: Word) {
     if (this.directGray(word)) return this.gray.line(word);
     let line = '';

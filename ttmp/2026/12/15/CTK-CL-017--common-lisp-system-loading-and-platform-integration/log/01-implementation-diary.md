@@ -268,3 +268,65 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp,cl/image-objects; npm run -s gate -- unlink 69-image.local.ts
 ```
+
+## Step 5 — Reconnect an idle session, the reader and its execution resources
+
+The saved counter now returns 43 in a fresh session with no call to its initializer. The image has an explicit host boundary and an explicit program entry. The transfer test uses the same bytes under a different execution backend.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Committed `14baaa0` for stream, readtable, formatter and printer restoration. Joined the platform and ASDF branches in `9bb495c` and `f20759a`, the common native build code in `2e2089e` and the hardened loader in `d141419`.
+- Added `2c405d0` for session images and `4df7939` for host signature matching and the original-function guard. Joined the resource leases in `e059ae5` and the pathname correction in `b415126`.
+- Split the heap mark phase out of compaction. World roots contribute to the saved strong graph. A separate host retain can keep an object alive during a save without moving its weak referent to the destination.
+- Restored ASDF registrations at `3a2d393`. Integrated the optional Gray protocol at `6f20f29` and made both the bootstrap summary and the saved digest list aware of optional libraries.
+
+### Why
+
+Host pointers, compiled machine code and closures over old JavaScript objects cannot be moved to another process. The session must recover its Lisp identity graph and give its verified functions to the new runtime. A registry also needs to distinguish a trusted replacement for a kernel operation from the operation itself.
+
+### What worked
+
+- Gate `1242665f48d8d5bd` passed nine image checks per mode, including the unread chunk and the concatenation suffix. The first complete session test passed both executions even in the initial failed typecheck run. After the repair, `97c463d3b0305966` passed 16 and `558f39152232d02b` passed 18 per mode plus typechecking.
+- Actual REQUIRE loaded a file once, then survived restoration with no file provider. An open file prevented export. After closing it the restored pathname remained available. A platform binding with fixed arity two was accepted for a saved two-to-two signature. One argument and two-or-more arguments were both rejected.
+- Local Gate `d4a61e44d74327af` passed separate Node producer and consumer processes in all four backend combinations. The test verified the gzip transport and digest on 43,916 compressed bytes. The stress consumer collected 1,337 times. The ASDF export captured 16,149 image identities including immediate values, 1,043 programs and 4,500,322 total bytes. The later ASDF change also records cache history. `53d35f4aff57d2b0` passed typechecking, 19 checks per mode, and the ASDF image exercise after Gray integration.
+
+### What didn't work
+
+The outstanding aggregate run from Step 4 completed with 704 checks passing and the old captures test failing once in each mode. Its final unlink reported `gate: no .local link 69-image.local.ts in .gate.d/ (none)` because a focused request had removed that link after submission. The test had already been migrated and verified independently. `cl17-session.txt` reported a typecheck failure. `sources/42-check.log` records `error TS2341: Property 'world' is private and only accessible within class 'Machine'.` at the five accesses. Made the internal machine's existing owner readonly and accessible to its serializer. `git merge --no-ff c9d95e36 -m 'Integrate the full set of standard environment entry points'` reported `CONFLICT (content): Merge conflict in apps/common-lisp/src/world/machine.ts`. The next merge command for 64fe4da reported `error: Merging is not possible because you have unmerged files.` Preserved hostCode and the richer code inspection, committed and retried. The repeated merge reported `CONFLICT (content): Merge conflict in apps/common-lisp/src/index.ts`. Retained runtime exports and host types once each. `git merge --no-ff 223f68e -m 'Include the generic stream protocol and aggregate constant identity fix'` reported `CONFLICT (content): Merge conflict in apps/common-lisp/README.md`. Kept both new sections and separated their headings.
+
+### What I learned
+
+An image loader can restore the program pool without ever calling its entry. A later explicit start resolves the saved name against its current definition. Registering a host operation must not overwrite the original trusted identity checked by a native arithmetic region.
+
+### What was tricky to build
+
+Readtable wrappers have an independent serial for ordinary and dispatch operations. Their original handlers and their callable identities survive, but an arbitrary external function cannot be serialized. A closed file needs descriptive fields without a descriptor. A consumed concatenation prefix can already contain dead handles and must not be traversed.
+
+### What warrants a second pair of eyes
+
+Check the order of collection, live owner filtering and the single assignment of shared cells. Check that startup summaries use only automatically loaded modules and digest validation includes optional ones. Verify that an escaped host continuation is rejected before producing bytes.
+
+### What should be done in the future
+
+Run both architecture transfers with a matching final kernel, repeat the aggregate application test and measure cold, warm, edited and restored systems on uu.
+
+### Code review instructions
+
+Start with world/image.ts, then the saved component methods and Heap.imageLiveness. Reproduce with scripts/43-process.mjs and 44-live-system.mjs through ticket Gate config 70. Read the full negative verdict in sources/cl17-class.txt as well as the repaired checks.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image-process,cl/image-system,cl/image-stress,cl/image-emit; npm run -s gate -- unlink 70-image-transfer.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites cl/image-emit,cl/image-process,cl/image-stress,cl/image,cl/image-objects,typecheck/apps/common-lisp; npm run -s gate -- unlink 70-image-transfer.local.ts
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites typecheck/apps/common-lisp,cl/image,cl/image-system;
+```

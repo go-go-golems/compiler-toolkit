@@ -429,3 +429,18 @@ test('restoring modules loaded with REQUIRE preserves them without a new file ca
       ['1','NIL','"/meter.lisp"']);
   } finally { fresh.close(); }
 });
+
+test('optional stream modules preserve bootstrap identity whether required before or after restore', () => {
+  for (const loaded of [false,true]) {
+    const src = `(require :ctk-gray)
+      (defclass sample-source (ctk.gray:fundamental-character-input-stream) ())
+      (defvar *source* (make-instance 'sample-source))`;
+    const s = restore(savedSession(loaded ? src : 'nil'));
+    try {
+      if (!loaded) s.evaluate(src);
+      assert.deepEqual(printed(s, `(require :ctk-gray)
+        (values (typep *source* 'stream) (stream-element-type *source*) (close *source*))`),
+        ['T','CHARACTER','T']);
+    } finally { s.close(); }
+  }
+});

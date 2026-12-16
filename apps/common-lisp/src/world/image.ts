@@ -11,6 +11,7 @@ import type { Generics } from './generics.ts';
 import { reindexTable } from './hash-tables.ts';
 import type { Word } from './heap.ts';
 import { decodeArena, encoder } from './image-arena.ts';
+import { startupModules } from './library.ts';
 import { sources } from './library-sources.ts';
 import type { Machine } from './machine.ts';
 import type { Directory, Part, Path } from './pathnames.ts';
@@ -65,10 +66,10 @@ const pathname = row<Path>({ logical: flag, host: part, device: part, directory,
 const translations = entries(text, list(row({ from: pathname, to: pathname })));
 const nullableText = scalar(v => v === null ? null : text.read(v, noWords));
 const section = scalar(x => x); // Each owner validates its own record.
-const library = list(row({ sha256: text, units: id, literals: id, initializers: id }));
+const library = list(row({ units: id, literals: id, initializers: id }));
 type Library = ReturnType<typeof library.read>;
 const data = row({
-  entry: optional(row<Entry>({ package: text, name: text })), library,
+  entry: optional(row<Entry>({ package: text, name: text })), digests: list(text), library,
   names: section, nominal: section, structures: section, layouts: section,
   conditions: section, generics: section, tables: section, reading: section, pretty: section,
   formatters: section, streams: section, translations, docs: entries(value, nullableText),
@@ -100,7 +101,7 @@ export function saveImage(rt: Runtime, library: Library, entry?: Entry) {
   const out = encoder(w, bindings(rt), live), { ref } = out;
   const units = machine.definitions();
   const payload = data.write({
-    entry, library, names: w.saveNames(ref, include), nominal: w.types.saveTypes(ref, live),
+    entry, digests: sources.map(s => s.sha256), library, names: w.saveNames(ref, include), nominal: w.types.saveTypes(ref, live),
     structures: w.structures.save(ref), layouts: classes.layouts.save(ref, include, live),
     conditions: conditions.classes.save(ref, live), generics: generics.save(ref, include),
     tables: w.readtables.save(ref, include), reading: reading.save(ref, include),
@@ -149,7 +150,8 @@ export function restoreImage(rt: Runtime, [arena, body]: unknown[]) {
   platform.assertIdle();
   const restored = decodeArena(w, bindings(rt), arena, (read, objects) => {
     const saved = data.read(body, read);
-    if (saved.library.length !== sources.length || sources.some((s, i) => s.sha256 !== saved.library[i].sha256))
+    if (saved.library.length !== startupModules.length || saved.digests.length !== sources.length ||
+        sources.some((s, i) => s.sha256 !== saved.digests[i]))
       throw Error('image requires a different Lisp library');
     if (!/^\d+$/.test(saved.exits)) throw Error('invalid control identity in image');
     verifyArrays(h, objects.filter(word => h.kind(word) === 'array'));

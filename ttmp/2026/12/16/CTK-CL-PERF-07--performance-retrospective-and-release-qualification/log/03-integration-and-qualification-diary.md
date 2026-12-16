@@ -539,3 +539,70 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/13-audit.py | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/13-timings.tsv
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/15-manifest.py | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/15-inputs.tsv
 ```
+
+## Step 8: Distinguish stack planning from execution
+
+Commit `3c0dc12` froze the complete registry comparison and the first passive census instrument. Both architectures completed that census in `r11108`. It provides a useful negative result. A native invocation need not involve a function with a stack plan. The next experiment distinguishes unused plans from entry guards that declined work.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Captured the packed transcripts behind `cl/stack-scope` on both hosts. I used the CL-018 reader and the current ticket's existing sample verifier to compare the three chapters by name with `r10823`.
+- Added the original census script and Gate definition to the input manifest. Preserved the two positive controls and all raw scope results.
+- Counted entries, continuations and returned chains by wrapping `Executable.resume` only for units in which the existing planner created a stack layout. The wrapper leaves `substitutable`, observer policy and the requested operations intact. Gate `r11126` checked the positive path. I submitted `r11130` against the same chapter list.
+
+### Why
+
+All 21,828 active registry samples in each optional native profile had zero stack runs. This could reflect either the available shapes in the program population or a problem reaching completed plans. Comparing raw invocations alone cannot discriminate these causes.
+
+### What worked
+
+In the first three chapters each host executed 2,894 cases without failures. All 2,894 dispositions, all counter rows and all active sample identities matched the full run. There were 1,834,070 native invocations across 2,875 cases. I counted 17,778 units, 32,925 functions and 2,103 named functions, including 1,438 in the captured or variable-arity partition and five already specialized. The 660 remaining functions produced nine plans. Nine selection callbacks ran. The separate DESCEND control entered its planned executable once and returned one chain on each host.
+
+### What didn't work
+
+The plan count alone did not explain why no stack segment was entered. Adding a regular `Native.observe` callback would disable the optimization. I left the regular observer unset. No compiler default changed.
+
+### What I learned
+
+Counting at the stage graph answers a compile-time question. A callback on a returned executable answers an execution question. The two measurements must remain separate, just as passive assembly inspection must remain separate from evaluating an IR.
+
+### What was tricky to build
+
+A counter captured by a surviving executable could pin its input graph. The table holds numbers and copied names. The closure bound to `resume` holds the original callable and the per-unit counter map. The test observer only runs in this ticket.
+
+### What warrants a second pair of eyes
+
+Review the conditional classification of the 660 named functions. They satisfy one preliminary shape screen. They are not necessarily eligible, and the nine layouts cannot be extrapolated to the rest of the suite. The later measurement must preserve path selection as well as semantic results.
+
+### What should be done in the future
+
+Compare the completed dispatch census with `r11108`. Record any path change due to instrumentation before interpreting its counts.
+
+### Code review instructions
+
+Start at `scripts/19-scope.py`. The reader sends each original log through CL-018's digest and inventory verifier, then uses the approved ticket's case-level sample audit. Inspect `sources/19-scope.txt`. Compare `scripts/18-scope.mjs` with `3c0dc12` for the exact second intervention.
+
+### Technical details
+
+```sh
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/19-scope.py > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/19-scope.txt
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/15-manifest.py > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/15-inputs.tsv
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base b53b352 --no-supersede --also cl/scope-probe --suites cl/scope-probe
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base b53b352 --no-supersede --also cl/stack-scope --suites cl/stack-scope
+```
+
+The original command used the three selected chapters of the pinned data. Its Gate result was `PASS` on tree `1c961392fd30aa21` after 27:03.

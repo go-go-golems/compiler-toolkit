@@ -7,7 +7,9 @@ const [backend,series,scale,policy]=process.argv.slice(2);
 assert(['vm','native'].includes(backend));
 assert.equal(series,'cohort');
 assert(['release','retain'].includes(scale));
-assert(['default','small'].includes(policy));
+assert(['default','small','pressure','reuse','pool'].includes(policy));
+const diagnostic = ['reuse','pressure','pool'].includes(policy)
+  ? await import('./41-pressure.mjs') : null;
 const log=console.log;
 let base, endpoint, final, complete, peak=0, checkpoints=0;
 sample(); // Warm the same reader and its compiler before the worker starts.
@@ -24,7 +26,8 @@ console.log=(kind,line,...rest)=>{
     const second=sample();
     globalThis.gc();
     const collected=sample();
-    for(const [step,details] of Object.entries({first,second,collected}))
+    const extra=diagnostic?.followup(policy);
+    for(const [step,details] of Object.entries({first,second,collected,...extra}))
       log('PAGES',JSON.stringify({backend,scale,policy,step,...details}));
   } else if (kind==='END') complete=JSON.parse(line);
   log(kind,line,...rest);

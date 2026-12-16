@@ -132,3 +132,133 @@ Read [the host probe](../scripts/40-probe.mjs), [the mapping reader](../scripts/
 ### Technical details
 
 The calibration and measurements use no elapsed-time counters. The scoped `cl/rss-vm` and `cl/rss-native` suites run the original 797-edit worker under both default and small semi-space settings. The [outer module](../scripts/40-churn.mjs) checks final counter equality and restores the original console sink after the archived driver completes.
+
+## Step 3: Reconstruct the historical endpoints and isolate JS allocator behavior
+
+The original retained schedule in r10636 reduced JS heap usage by about 32 MiB as the retained closures were drained. Its post-release total RSS stayed close to the peak. I reproduced a similar transition before any Lisp program ran and chose the allocation size from that observation.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Separate Linux accounting from V8's own counters and test whether an unrelated allocation can reuse the pages.
+
+**Inferred user intent** Avoid a production heap change based on a misleading reading of host memory.
+
+**Commit (instrumentation)** `98afe62` — streaming memory and allocator observations of the archived workload.
+
+### What I did
+
+The following Gate requests used `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate` from this worktree, in separate tmux sessions. Logs for each demand came from `bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-save.sh REQUEST STAGE SUITE@ARCH …`. Stage is 40 or 41. Pass just the part of a suite name following `cl/rss-`.
+
+```sh
+gate test --base e544e74 --no-supersede --also cl/rss-vm,cl/rss-native --suites cl/rss-vm,cl/rss-native
+gate test --base e544e74 --no-supersede --also cl/rss-js --suites cl/rss-js
+gate test --base e544e74 --no-supersede --also cl/rss-trace --suites cl/rss-trace
+gate test --base e544e74 --no-supersede --also cl/rss-pressure --suites cl/rss-pressure
+```
+
+- Recovered the historical phase series with `python3 scripts/40-history.py >sources/40-history.tsv`, using only existing PERF-05 logs. The active cohort remains 43 functions. During the retained peak the 668 extra closures correspond to 711 active-plus-retained functions and exactly that many native windows.
+- Submitted r10983 for both backends. Changed the table to report live code bytes as a measurement. The ownership checks require the live window and program counts, not a compiler-specific amount of machine code.
+- Added the JS-only experiment r10988, summarized by `python3 scripts/41-js.py r10988 >sources/41-js.tsv`. Added r10996 for a filtered diagnostic probe. Only recognized allocation labels and counts can enter the returned records, never unfiltered V8 traces.
+- Extended the wrapper with an optional endpoint hook for ordinary and last-resort collections, with and without a controlled JS allocation. The original CL-018 and PERF-05 files are unchanged.
+
+### Why
+
+The historical equality of Lisp counters made it important to see if memory outside Lisp could reproduce the gap. Extra glibc capacity, actual JS objects and reusable V8 pages all need separate evidence.
+
+### What worked
+
+- The x64 r10980 control added exactly 33,558,528 RSS bytes for the touched 32 MiB plus a page, matching glibc direct allocation growth. The empty reading matched the kernel's rollup. The first and second readings differed by five pages on x64 and none on arm64.
+- r10988 passed on both hosts. Keeping 4,096 arrays of 1,024 doubles through a GC increased used old space from 8.00 to 40.23 MiB on x64. Two ordinary collections after release left just 8.01 MiB there. RSS remained at 145.44 MiB. The last-resort request reduced RSS to 90.71 MiB, including a 50.67 MiB decline in anonymous writable 256–511 KiB extents.
+- The arm64 JS-only worker reproduced this behavior with a different Node version. Glibc arena and directly mapped sizes did not change during either synthetic experiment.
+
+### What didn't work
+
+These were inspection issues. None were application failures.
+
+- `tail -7 ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/40-{pages,compare}.txt` gave `tail: option used in invalid context -- 7`. Used `tail -n 7`.
+- `zcat sources/41-js-r10988-arm64.txt.gz | cut -c1-230 | tail -13` while its transfer was in progress gave `gzip: sources/41-js-r10988-arm64.txt.gz: unexpected end of file`. The finished artifact passed decompression and all row checks.
+- From the ticket root `grep -n 'phases\|sample\|checkpoint\|console.log\|release\|run\|gc\|trim' ../../../15/CTK-CL-018*/scripts/91-churn.mjs` gave `zsh:1: no matches found: ../../../15/CTK-CL-018*/scripts/91-churn.mjs`. The path from the ticket root begins with `../../15`. `ls -lh sources/*r10996*` before transfer similarly gave `zsh:1: no matches found: sources/*r10996*`.
+- `cat sources/40-history.tsv | head -n 7` produced the seven requested lines and `cat: write error: Broken pipe`. Read small sections directly with `head`.
+
+### What I learned
+
+An observed decline in V8 physical bytes under ordinary GC can coexist with no decline in Linux RSS. Requesting last-resort collection also changes new space and large objects. A total before-and-after difference alone would overestimate its relevance to retention.
+
+### What was tricky to build
+
+To distinguish available JS capacity from changes in total live memory, the application needs both a branch that goes directly to the pressure request and a separate one that first grows the calibrated allocation. Both branches must return to CL-018's validation of active closures and close cleanly.
+
+### What warrants a second pair of eyes
+
+Review the gap between schedules at matched phases. Avoid interpreting all of a worker's RSS decline as bytes attributable to old closures.
+
+### What should be done in the future
+
+Verify all archived rows, compare fresh workers with the historical endpoints and inspect any direct pool metric the runtime supplies.
+
+### Code review instructions
+
+Read [the JS-only control](../scripts/41-probe.mjs), [the V8 counter probe](../scripts/41-trace.mjs) and [the application follow-up](../scripts/41-pressure.mjs) after the main wrapper.
+
+### Technical details
+
+The x64 worker uses Node v24.18.0 and arm64 uses v26.8.1. The JS-only growth happens after initializing the measurement addon. It includes neither Lisp execution nor any CTK executable-window churn. Each raw worker sample reports bytes. Derived tables use MiB.
+
+## Step 4: Locate the resident classes and measure V8's page reuse directly
+
+The small semi-space setting produced the intended physical reduction. The gap between native schedules actually widened. I used that result to narrow the interpretation, then confirmed a direct V8 pool counter with synchronized synthetic observations.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Separate the absolute process cost of a V8 configuration from the extra cost of having reached the retained peak.
+
+**Inferred user intent** Report measurements that help prioritize compiler and runtime work.
+
+### What I did
+
+- Retrieved the complete r10983 logs and ran `python3 scripts/40-read.py r10983 >sources/40-compare.tsv`. The script checks worker identity, packet arithmetic, window and program populations, final release, cross-schedule normalized Lisp counts, and the mapping sums against the emitted totals.
+- Used the r10996 x64 counter names to filter GC events in a separate parent process. `gate test --base e544e74 --no-supersede --also cl/rss-pool-js --suites cl/rss-pool-js` returned r11004. The arm64 worker used its own advertised `--no-memory-pool` treatment. Archived the [JS control](../sources/41-pool-js.tsv) with `python3 scripts/41-js.py r11004 pool-js >sources/41-pool-js.tsv`.
+- Added an assertion to require fresh x64 event counters for each subsequent marker. Submitted `gate test --base e544e74 --no-supersede --also cl/rss-pool --suites cl/rss-pool` as r11007 after both hosts passed the short control. The separate untraced pressure and reuse experiment is r10999.
+- Changed `40-save.sh` to write each transfer to its own partial output and check the gzip stream before the final rename. This prevents reading the partial file encountered in Step 3.
+
+### Why
+
+Each worker's resident total contains the common cost of running Node. The difference between workers after the same number of edits isolates the influence of the retention schedule under that configuration. Young-generation occupancy can be a significant part of the former without explaining the latter.
+
+### What worked
+
+The 16 r10983 workers passed. All ended the live stage with 387 additional Lisp words and 129 additional objects. The native x64 gap was 27.14 MiB immediately after trim. The first streaming sample placed 25.39 MiB of additional RSS in anonymous writable mappings. The V8 physical figure was 1.25 MiB lower for retention. Reducing both native workers' reported physical new space from 128 to 2 MiB lowered the absolute resident figures but left a 45.26 MiB gap. The x64 VM gap, by contrast, declined from 26.21 to 5.62 MiB.
+
+The x64 r11004 order check found zero pooled chunks with the arrays live, 138 just after release, 139 after an ordinary repeat and zero after the explicit request. Physical old space fell from 43.75 to 9.25 MiB on release. The 34.50 MiB decrease is consistent with 138 chunks at about 256 KiB each.
+
+### What didn't work
+
+The advertised arm64 disabling flag was accepted but the 32 MiB release still showed 146.02 MiB RSS after another ordinary collection. The flag name is insufficient evidence that the relevant mechanism was disabled. The verbose probe did not supply useful pooled counts on either runtime. Only the x64 name-value trace supplied the observed triple.
+
+### What I learned
+
+V8's physical heap accounts for a different population of pages than the process's total resident set. The released chunks can remain resident while leaving a named space. The x64 synthetic case places the pool growth immediately after release.
+
+### What was tricky to build
+
+V8 writes many fields. The streaming monitor uses the child stdout arrangement already used by Gate. It retains only the pool counts, their ordinal and parsed workload records. Separate workers keep that filtering cost out of the process whose mappings we measure.
+
+### What warrants a second pair of eyes
+
+Check the pairing of markers with the immediately preceding collection, and the exact distinction between virtual extent sizes and resident bytes. Compaction and page pooling can move in the same run.
+
+### What should be done in the future
+
+Compare the native monitoring endpoint with r10999 and assess the residual gap. Ensure scope stays limited to a diagnostic ticket.
+
+### Code review instructions
+
+Read [the matched replay checker](../scripts/40-read.py) and [the streaming monitor](../scripts/41-pool.mjs) alongside [the design and initial findings](../reference/40-resident-memory-ownership-and-control-experiments.md).
+
+### Technical details
+
+All experiments use Gate's native host configuration. The VM label refers to the application's bytecode execution choice inside a Node process. The instrumentation adds no Gate interpreter or RV32 emulator request.

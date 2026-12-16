@@ -11,10 +11,10 @@ import sys
 
 home = Path(__file__).resolve().parent.parent/'sources'
 MIB = 1 << 20
-request = sys.argv[1]
 
-def observations(backend,arch):
-    name = home/f'40-{backend}-{request}-{arch}.txt.gz'
+
+def observations(request,suite,arch,group=40):
+    name = home/f'{group}-{suite}-{request}-{arch}.txt.gz'
     with gzip.open(name,'rt') as f:
         assert next(f).strip().endswith('its items passed')
         events = None
@@ -25,7 +25,7 @@ def observations(backend,arch):
             if action=='START':
                 assert events is None
                 events=defaultdict(list)
-            if action in ('START','RESIDENCY','SAMPLE','PAGES','END','MATCHED'):
+            if action in ('START','RESIDENCY','SAMPLE','PAGES','CHUNKS','END','MATCHED'):
                 events[action].append(json.loads(message))
             if action=='MATCHED':
                 yield events
@@ -57,9 +57,14 @@ def profile(events,arch,backend):
         assert r['host']['windows']-first['host']['windows']==n['linked']-n['released']==(total if backend=='native' else 0)
     residency, = events['RESIDENCY']
     assert (point['edits'],point['packets'])==(residency['edits'],residency['packets'])
-    assert [row['step'] for row in events['PAGES']]==['first','second','collected']
-    a,b,c=events['PAGES']
-    for row in [a,b,c]:
+    steps=['first','second','collected']
+    if matched['policy']=='reuse':
+        steps+=['grown','dropped']
+    if matched['policy'] in ['reuse','pressure','pool']:
+        steps+=['ordinary','pressure']
+    assert [row['step'] for row in events['PAGES']]==steps
+    a,b,c=events['PAGES'][:3]
+    for row in events['PAGES']:
         assert all(row[k]==matched[k] for k in ('backend','scale','policy'))
         for k,v in row['total'].items():
             assert sum(rec[k] for rec in row['groups'].values())==v
@@ -69,13 +74,13 @@ def profile(events,arch,backend):
     assert (now['usedWords']-boot['usedWords'],now['objects']-boot['objects'])==(
         matched['addedWords'],matched['addedObjects'])
     work = dict(node=start['node'],words=matched['addedWords'],objects=matched['addedObjects'],
-        programs=point['programs'],windows=point['host']['windows'],code=point['native']['liveBytes'])
+        programs=point['programs'],windows=point['host']['windows'])
     values=dict(preTrim=residency['control']['rss'],trimmed=t['rss'],first=a['total']['rss'],
         observation=a['total']['rss']-t['rss'],repeat=b['total']['rss']-a['total']['rss'],
         postGC=c['total']['rss'],postGCphysical=c['heap']['physical'],
         anon=a['total']['anon'],dirty=a['total']['dirty'],lazy=a['total']['lazy'],
         huge=a['total']['huge'],swap=a['total']['swap'],lisp=now['capacityWords']*8,
-        array=point['host']['arrayBuffers'],**h,**{f'libc.{k}':v for k,v in a['libc'].items() if k!='blocks'})
+        codeLive=point['native']['liveBytes'],array=point['host']['arrayBuffers'],**h,**{f'libc.{k}':v for k,v in a['libc'].items() if k!='blocks'})
     for key in ['new_space','old_space','large_object_space','code_space','trusted_space']:
         for prefix,num in zip(['size','used','physical'],a['spaces'][key]):
             values[key+'.'+prefix]=num
@@ -87,27 +92,29 @@ def profile(events,arch,backend):
     assert values['rw.rss']+sum(v for k,v in values.items() if k.startswith('mapped.'))==values['first']
     return meta,work,values,rw
 
-def compare(arch,backend):
+def compare(request,arch,backend):
     rows={}
     controls=[]
-    for raw in observations(backend,arch):
+    for raw in observations(request,backend,arch):
         (_,_,policy,scale),work,values,bins=profile(raw,arch,backend)
         assert (policy,scale) not in rows
         rows[policy,scale]=values,bins
         controls.append(work)
     assert list(rows)==[('default','release'),('default','retain'),('small','retain'),('small','release')]
     assert all(w==controls[0] for w in controls),controls
-    print(arch,backend,controls[0])
-    print('MiB','default.release','default.retain','default.delta','small.release','small.retain','small.delta',
-          'change.in.delta',sep='\t')
+    common = controls[0]
     (a,ab),(b,bb),(d,db),(c,cb)=rows.values()
     def emit(key,u,v,w,x):
-        print(key,*[round(q/MIB,4) for q in (u,v,v-u,w,x,x-w,(x-w)-(v-u))],sep='\t')
+        print(arch,backend,*common.values(),key,*[round(q/MIB,4) for q in (u,v,v-u,w,x,x-w,(x-w)-(v-u))],sep='\t')
     for field in a:
         emit(field,a[field],b[field],c[field],d[field])
     for key in sorted(set(ab)|set(bb)|set(cb)|set(db),key=lambda k:int(k[3:])):
         emit(key+'.rss',*[m.get(key,{}).get('rss',0) for m in [ab,bb,cb,db]])
 
-for arch in ['x64','arm64']:
-    for backend in ['native','vm']:
-        compare(arch,backend)
+if __name__=='__main__':
+    print('arch','backend','node','added.words','added.objects','programs','windows','MiB',
+          'default.release','default.retain','default.delta','small.release','small.retain','small.delta',
+          'change.in.delta',sep='\t')
+    for arch in (sys.argv[2:] or ['x64','arm64']):
+        for backend in ['native','vm']:
+            compare(sys.argv[1],arch,backend)

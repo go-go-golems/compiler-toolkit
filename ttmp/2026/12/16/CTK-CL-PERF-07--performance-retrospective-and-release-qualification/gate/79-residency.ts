@@ -19,8 +19,43 @@ export default (g: GateConfig) => {
     argv:[...NODE,'--expose-gc',own+'40-pages.mjs','calibrate'],
     jobs:1,minutes:1,timeout:10,tiers:ALL,expect:{ok:at(1)},
   });
+  g.suite({
+    name:'cl/rss-js',what:'Observe a measured JS growth and release without any Lisp application',cwd:'.',report:'exit',workspaces,
+    inputs:{paths:[own+'40-pages.*',own+'41-probe.mjs'],tools:NATIVE_TOOLS,npm:true},arch:['x64','arm64'],
+    argv:[...NODE,'--expose-gc',own+'41-probe.mjs'],
+    jobs:1,minutes:1,timeout:10,tiers:ALL,expect:{ok:at(1)},
+  });
+  g.suite({
+    name:'cl/rss-trace',what:'Probe V8 pooled page counts on the JS-only release',cwd:'.',report:'exit',workspaces,
+    inputs:{paths:[own+'41-trace.mjs'],tools:NATIVE_TOOLS,npm:true},arch:['x64','arm64'],
+    argv:[...NODE,own+'41-trace.mjs'],
+    jobs:1,minutes:1,timeout:10,tiers:ALL,expect:{ok:at(1)},
+  });
+  g.suite({
+    name:'cl/rss-pool-js',what:'Probe direct V8 chunk observations and the no-pool control',
+    cwd:'.',report:'exit',workspaces,inputs:{paths:[own+'41-pool.mjs',own+'41-probe.mjs',own+'40-pages.*'],
+      tools:NATIVE_TOOLS,npm:true},arch:['x64','arm64'],argv:[...NODE,own+'41-pool.mjs','probe'],
+    jobs:1,minutes:1,timeout:10,tiers:ALL,expect:{ok:at(1)},
+  });
   const paths=[...history,prior+'90-observe.mjs',prior+'91-churn.mjs',prior+'96-memory.mjs',
     own+'40-pages.*',own+'40-churn.mjs'];
+  const treat=(scale:string,policy:string)=>[node,own+'40-churn.mjs','native','cohort',scale,policy].join(' ');
+  g.suite({
+    name:'cl/rss-pressure',what:'Measure JS reuse and last-resort collection after Lisp release',
+    cwd:'.',report:'exit',workspaces,inputs:{paths:[...paths,own+'41-pressure.mjs'],tools:NATIVE_TOOLS,npm:true},
+    arch:['x64','arm64'],argv:['bash','-ec',[treat('retain','pressure'),treat('release','pressure'),
+      treat('release','reuse'),treat('retain','reuse')].join(' && ')],
+    jobs:1,minutes:7,timeout:20,tiers:ALL,expect:{ok:at(1)},
+  });
+  const monitor=(scale:string)=>[...NODE,own+'41-pool.mjs',scale].join(' ');
+  g.suite({
+    name:'cl/rss-pool',what:'Observe native V8 chunk count on x64 and test the memory-pool switch on arm64',
+    cwd:'.',report:'exit',workspaces,inputs:{paths:[...paths,own+'41-pressure.mjs',own+'41-pool.mjs'],
+      tools:NATIVE_TOOLS,npm:true},arch:['x64','arm64'],
+    argv:['bash','-ec',monitor('release')+' && '+monitor('retain')],
+    // Two of the four fresh native workers used by cl/rss-native.
+    jobs:1,minutes:4,timeout:20,tiers:ALL,expect:{ok:at(1)},
+  });
   for(const backend of ['vm','native']) {
     const run=(scale:string,small=false)=>[node,small ? '--max-semi-space-size=1' : '',
       own+'40-churn.mjs',backend,'cohort',scale,small ? 'small' : 'default'].join(' ');

@@ -376,3 +376,66 @@ Start with [the paired results](../sources/06-pair.tsv), [the host state](../sou
 ### Technical details
 
 The allocated x64 sample held 54.270 versus 16.790 MiB of V8 data, 7.966 versus 16.466 MiB of array backing, and 210.160 versus 154.023 MiB of RSS. The arm64 RSS sample changed from 205.828 to 141.863 MiB. These are post-V8-GC observations in separate diagnostics. They are not maxima or samples taken during the timing intervals.
+
+## Step 7: Decide using independent Lisp workloads, ownership and the final checkpoint
+
+The final default uses compact TypeScript scanning. The Node addon is available to applications that can amortize initialization. A synchronous checked generated leaf can publish initialized pairs and cells. The normal compiler still allocates through the existing service. A final per-kind census showed a larger source of temporary allocations in the generic visitor.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Demonstrate useful changes on real Lisp operations while keeping ownership and recovery behavior observable.
+
+**Inferred user intent** Select a sound default without conflating artificial collector stress, application performance and memory remaining after release.
+
+**Commit (API and controls)** `c4d4e2a` — opt-in Node host and per-position baseline pairing.
+
+### What I did
+
+- Ran `bash ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/scripts/06-paired.sh perf05-programs programs` and repeated it with `perf05-programs-b`. Gate checks r10734 and r10764 preceded timing requests r10737 and r10776. Checked every workload's returned value, deployment mode, code release, source digest and workload order.
+- Used `bash ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/scripts/08-recovery.sh` to replay CL-018. It links both suites with the two original release drivers. A temporary local copy changes only the heap import and the relative fixture locations. The checks themselves run unchanged. Gate r10742 passed all eight demands.
+- Sent `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 9b64a50 --no-supersede` after removing all ticket links. Gate r10757 ran on tree `425b0f1b21dede66`. No application code changed after submission.
+- Added `scripts/10-census.mjs` as a diagnostic instrument around the internal allocation and compaction functions, using the same observation point as CL-016. Linked `gate/57-heap-census.ts` and sent `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --no-supersede --suites cl/heap-census`. Both r10802 demands passed. Removed the temporary link and read the two logs with `python3 scripts/10-census.py r10802`.
+- Reran the residency reader with per-process backing, executable window counts, external bytes, no-op deltas, allocator trim and nonanonymous bytes. Added a detailed [decision report](../reference/01-storage-experiment-controls-and-adoption-decision.md), corrected the design to describe the actual exchange window and linked both to the ticket.
+
+### Why
+
+The measured list traversal and repeated peaks are direct tests of the representation. They reveal little about the cost of Lisp dispatch, parsing, nonlocal exits or compilation. Actual programs and recovery paths are required to interpret the benefit.
+
+### What worked
+
+- r10757 passed 411 items in 5 minutes 9 seconds, including 881 Common Lisp tests on each host with checks off and on. Workbench passed 56 with both settings. Gate reported 287 with five skipped. Both typechecks passed.
+- CL-018 observed all 25 service kinds and 43 interrupted cleanups with specialization enabled and disabled. The debugger control covered three distinct outcomes over 43 rounds, including nested evaluation. Pressure delivery and successful recovery repeated 43 times per profile.
+- Each CL-016 deployment made 20,572 measured allocations and 16 collections. The diagnostic census accounted for all 78,098 allocated and released words by kind and verified movement against the heap after every collection. The generic visitor alone accounted for 48,896 words.
+- `docmgr doctor --ticket CTK-CL-PERF-05 --stale-after 30` passed. Both the [quiet](../sources/07-programs.tsv) and [repeat](../sources/09-repeat.tsv) tables preserve individual positions.
+
+### What didn't work
+
+The native warmup in the 16-element CL-016 prelude slowed by paired medians of 15.5 and 5.4 percent. The VM parser and native visitor and byte-array losses from the first run did not repeat under the heavier load. Neighbor activity reached 8.9 percent in r10776. I kept its data separate. The primary observations show similar aggregate application time and a large reduction in the large-population test. Defaulting to the C scanner would have slowed setup-inclusive measurements by 11 percent in the VM and 4 percent in native execution.
+
+### What I learned
+
+Closures accounted for 36,868 of 78,098 allocated words. The generic visitor produced 7,168 closures. A follow-up should locate their producers and escape paths before specializing a new allocator. Less than one percent of the allocated words moved. Most cost cannot be inferred from arena movement alone.
+
+The candidate's x64 native retained process still had 27.44 to 31.55 MiB more RSS after trim than the early release control. Anonymous pages accounted for nearly all of the difference. Both processes retained 43 native code windows with equal live code bytes. No single owner was established for the remaining pages.
+
+### What was tricky to build
+
+Generated controls and the installed program must use the same Lisp program and lexical behavior. Both diagnostics and timed executions check actual results independently. For census purposes a JS map records every live handle but contributes no registered Lisp roots. Insertion order lets the probe determine which words should have moved independently of the index's slot changes.
+
+### What warrants a second pair of eyes
+
+Review `src/world/heap-scan.c` alongside the JS frontier protocol. Verify that no provider is reached with a borrowed native pointer. Compare startup, program work, cold compiler work and measured allocation separately in the two CL-016 sweeps.
+
+### What should be done in the future
+
+The coordinator handles combined integration with the new suspended execution and deployment policies. Further study should identify generic dispatch allocations, the native warmup regression and the anonymous residual. The checked leaf is experimental and has no automatic compiler call site.
+
+### Code review instructions
+
+Read the [decision report](../reference/01-storage-experiment-controls-and-adoption-decision.md), then compare [the census](../sources/10-census.tsv), [recovery](../sources/08-recovery.txt) and [checkpoint](../sources/09-checkpoint.txt). Timing jobs used the routed uu helper. All behavioral verdicts came from Gate.
+
+### Technical details
+
+The timing scripts rotate three collectors through every position in fresh processes. The census and residency probes are separate instrumented executions. Timer state text has trailing spaces removed. Gate fetch configuration banners and a failed empty log capture remain local in the ticket's ignored `sources/dist` directory. The saved demand logs and JSONL records contain the measurements.

@@ -9,6 +9,10 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/node-heap.ts
+      Note: Opt-in Node traversal
+    - Path: repo://apps/common-lisp/src/world/heap-scan.c
+      Note: Field and index validation
     - Path: repo://apps/common-lisp/src/world/heap.ts
       Note: Identity and layout
     - Path: repo://apps/common-lisp/src/world/image-arena.ts
@@ -21,6 +25,8 @@ RelatedFiles:
       Note: Recovery and failure paths
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md
       Note: Retention evidence
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/reference/01-storage-experiment-controls-and-adoption-decision.md
+      Note: Implementation results and measurements
 ExternalSources: []
 Summary: Control live storage and resident cost with compact metadata, bounded allocation and an exact collector.
 LastUpdated: 2026-12-16T10:25:09.000319518-05:00
@@ -31,6 +37,8 @@ WhenToUse: Use with the frame maps from PERF-04 or to start the independent rete
 # Allocating and tracing Lisp objects across the native runtime and its host
 
 **CTK-CL-PERF-05** · Milestone C • memory · [Performance roadmap](../../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/design-doc/01-making-common-lisp-programs-fast-to-build-start-and-run.md)
+
+**Implementation result.** [The experiment report](../reference/01-storage-experiment-controls-and-adoption-decision.md) contains controls, results and replay instructions. The compact portable heap is the default, and Node hosts may opt into native field scanning. The checked allocation leaf is an explicit internal experiment. The sections below identify what the compiler can rely on today.
 
 ## What does a large process mean?
 
@@ -103,32 +111,36 @@ Backing stores can appear in several counters. Do not sum overlapping categories
 
 ## Part II. Replace expensive metadata experimentally
 
-The simplest change is to preserve the existing arena and compact `Map<Word, Entry>` values into numeric columns. Use a handle-to-slot map plus typed offset, kind and length arrays indexed by a dense local slot. Maintain a live extent and allocation-order traversal. Derive widths from the supported word and length limits. Do not truncate a potentially larger offset to 32 bits. Compare memory at identical live counts and lookup costs on pair traversal.
+The simplest change is to preserve the existing arena and compact `Map<Word, Entry>` values into numeric columns. The first experiment used a handle-to-slot map plus typed offsets and kind bytes indexed by a dense local slot. Adjacent offsets supply the length. Maintain a live extent and allocation-order traversal. Derive widths from the supported word and length limits. Do not truncate a potentially larger offset to 32 bits. Compare memory at identical live counts and lookup costs on pair traversal.
 
-A table addressed directly by global serial can grow with past allocations or unrelated worlds. Reject it. If the remaining map dominates profile cost, prototype a packed sparse handle index with full-key comparisons and explicit deletion. Demonstrate a benefit on alternating worlds and repeated peaks before replacing the simpler map. Keep side metadata sparse. Do not allocate an empty JS descriptor for every cons cell.
+A table addressed directly by global serial can grow with past allocations or unrelated worlds. Reject it. The second experiment replaced the map with numeric buckets and full-key comparisons. A slot remains allocated until collection. Rebuild the index once from survivors after deleting records. The [measured rotation](../sources/06-pair.tsv) shows the repeated peak benefit. Cross-world identity remains subject to direct tests. Keep side metadata sparse. Do not allocate an empty JS descriptor for every cons cell.
 
 When moving compacted metadata, update each surviving handle's local slot and preserve its original identity. Reusing a local slot must not admit a stale handle. Continue walking objects in physical allocation order when sliding payloads. A hash iteration order that differs from physical order can overwrite an unread record.
 
 ## Part III. Give generated code a bounded allocation path
 
-Use the precise frame maps from [PERF-04](../../CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/design-doc/01-calling-lisp-functions-and-resuming-the-runtime-from-native-frames.md). The heap owner supplies an exclusive allocation range, a checked allowance of distinct handles from the existing serial authority and space to publish corresponding descriptors. Run currently admits a bounded exchange window. A general heap pointer cannot be smuggled into a word slot. Extend the verified memory view and native bridge with explicit extents and resource ownership. Validate layout, offset arithmetic, alignment and access width in the shared runtime.
+An ordinary compiler integration will need the precise frame maps from [PERF-04](../../CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/design-doc/01-calling-lisp-functions-and-resuming-the-runtime-from-native-frames.md). The bounded leaf needs only Run's existing verified exchange window. Reusing it avoids introducing a second memory ABI or exposing a movable arena pointer. The TS owner reserves serials and descriptor space, then publishes after validation. This is the internal API implemented by [Heap](../../../../../../apps/common-lisp/src/world/heap.ts).
 
-```text
-before borrowing:
-    owner applies pressure allowance and capacity limits
-    publish frame maps and bind arena, descriptors and handles
-during a proven pair allocation:
-    require space for header, two fields and a descriptor
-    validate and keep both inputs live
-    initialize the object and its descriptor
-    publish the new handle and committed cursor together
-on exhaustion or service:
-    publish roots, committed objects and the exact continuation
-    end the borrow before any collection, growth or callback
-    let the existing heap owner service the pending allocation
+```ts
+construct(kind: 'pair' | 'cell', count: number, frame: BigInt64Array,
+          invoke: (frame: BigInt64Array) => void): Word | undefined
 ```
 
-Permit no collection or reentrant call while native code holds a movable backing store. Earlier committed allocations must be visible to the service. A failed reservation resumes before the pending allocation. Do not replay a store or issue a handle twice. Stress collection should force the normal service path so it still exercises every allocation.
+The supported input is a known positive number of complete fixed-layout records and a private frame large enough to contain them. The trusted synchronous producer writes every field. It cannot enter Lisp, suspend or rely on work being committed partway through the batch. The result is the last record's handle. A caller must establish ownership before the next operation that can allocate. An unavailable window returns `undefined` before invocation, leaving ordinary allocation in charge of pressure.
+
+```text
+if stress, space, reserve or rearm requires a heap service:
+    decline before invoking the producer
+reserve fresh serials and fill header lanes
+invoke the linked leaf in the private frame
+for every record in allocation order:
+    compare the complete header with its assigned handle
+    verify each reference is pre-existing or an exact earlier record
+copy the validated range, publish each descriptor and advance the cursor
+return the last handle
+```
+
+The frame never aliases the arena. No native pointer remains live through a service call. Serial numbers consumed before a producer failure are not reused. Preflight declines in stress mode, keeping service-path coverage for each allocation. The [working example](../scripts/04-native.mjs) constructs a list by loading the previous reserved header as the next tail. Its measured cold-start cost rules out enabling this automatically.
 
 [The existing reservation](../../../../../../apps/common-lisp/src/world/heap.ts) distinguishes armed, delivering and eligible phases. An outer drive shares its allowance with nested work. A refusal may need memory to signal a Lisp condition. Preserve the delivery reserve and the current rearm test, including collection before refusal. Test exact-fit and just-over-limit requests with a handler that releases live data and one that does not.
 
@@ -140,16 +152,16 @@ Begin with the existing collector over compact metadata, then implement the nati
 seed work with active roots and protected allocation inputs
 while pending words or pending host owners exist:
     visit each newly discovered identity once
-    scan the strong suffix defined by its object kind
     enqueue edges from reachable host metadata
-freeze membership after both queues drain
+    scan the strong suffix defined by its object kind
+freeze membership after the shared queue drains
 for each live weak object:
     clear a dead collectable referent according to current heap rules
 slide survivors in physical order and update offsets
 retire unreachable metadata once and update accounting
 ```
 
-Use the same reachability routine with persistent world roots for [image writing](../../../../../../apps/common-lisp/src/world/image-arena.ts). Image liveness excludes transient session roots and must not free objects still used by the source Session. Host `attach(owner, edges, retire)` callbacks are synchronous and cannot allocate Lisp objects during collection. Preserve this constraint. Retire code leases only after the complete graph is known. The native experiment replaces the production scan only after exact agreement. Keep independent graph fixtures for testing.
+Use the same reachability routine with persistent world roots for [image writing](../../../../../../apps/common-lisp/src/world/image-arena.ts). Image liveness excludes transient session roots and must not free objects still used by the source Session. Host `attach(owner, edges, retire)` callbacks are synchronous and cannot allocate Lisp objects during collection. Preserve this constraint. Retire code leases only after the complete graph is known. The default mark uses TypeScript. [NativeHeap](../../../../../../apps/common-lisp/src/node-heap.ts) instead asks a [Node addon](../../../../../../apps/common-lisp/src/world/heap-scan.c) to advance the same logical traversal up to each metadata callback. The heap resumes in JS for all weak, relocation and finalizer decisions. Reuse the independent graph fixtures for both scanners.
 
 ## Acceptance evidence
 
@@ -169,7 +181,7 @@ The first independent change starts at `9b64a50`. [The checked PERF-01 scalar ru
 
 ### Matched workload
 
-Use [the CL-018 exposure](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/90-observe.mjs) to size a large heap. One independent list per retained definition, each with the 256 items in the scalar suite, gives 668 × 256 = 171,008 live pairs. Interleave a dead pair before each live one. The arena starts with exactly enough capacity for both. Every survivor moves on collection. The witness is a list of known length and sum, with a single forward chain from the current head. Use the same three peak and release cycles as the prior repeated cohort. Each cycle has an allocation, sweep, read and release observation. Distinct diagnostic processes collect V8 and OS counters while the timed processes avoid explicit host GC. Reuse the full CL-018 retention and allocator comparison as a separate system control with its original edit order.
+Use [the CL-018 exposure](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/90-observe.mjs) to size a large heap. Scaling by 256 items per retained definition gives 668 × 256 = 171,008 live pairs in one chain. Interleave a dead pair before each live one. The arena starts with exactly enough capacity for both. Every survivor moves on collection. The witness is a list of known length and sum, with a single forward chain from the current head. Use the same three peak and release cycles as the prior repeated cohort. Each cycle has an allocation, sweep, read and release observation. Distinct diagnostic processes collect V8 and OS counters while the timed processes avoid explicit host GC. Reuse the full CL-018 retention and allocator comparison as a separate system control with its original edit order.
 
 For end-to-end validation, compile an actual list constructor and reader once, then invoke it with the same 256 elements per call for the smaller 43-file active cohort in both deployments. Assert the returned sum, list length and actual native invocations. Rotate the three independent processes through every order position, using identical worker sources in the control and candidate timing requests. Report per-process variation and avoid claiming causality from fluctuations within that range.
 
@@ -205,4 +217,4 @@ The suspended-frame integration now has an agreed boundary. A synchronous native
 
 The proposed native scanner takes a separate step. The TS heap supplies checked roots, an offset sentinel, kind ids, a generated first-strong table, the current buckets and bounded traversal scratch. It retains the ownership and retirement callbacks. Encode reachable metadata owners in the work queue at their normal discovery points. The native loop yields before dispatching an owner, so no pointer into native storage survives a JS callback. A resumed invocation checks extents again. All moved offsets, weak clearing, metadata retirement and pressure handling remain with one owner.
 
-Use Run's existing Node addon builder as in `src/node-foreign.ts`. Keep this experiment outside the default host. Exercise malformed extents, unsuccessful full-key probes, repeated owners, callbacks with application roots and VM/native execution of a Lisp function creating a long reachable list. Compare with the Typescript implementation on the same loaded artifact in matching order. Native adoption requires application evidence including module preparation and coverage costs.
+Use Run's existing Node addon builder as in `src/node-foreign.ts`. Keep this experiment outside the default host. Exercise malformed extents, unsuccessful full-key probes, repeated owners, callbacks with application roots and VM/native execution of a Lisp function creating a long reachable list. Compare with the TypeScript implementation in separate processes compiling the same source in matching order. Native adoption requires application evidence including module preparation and coverage costs.

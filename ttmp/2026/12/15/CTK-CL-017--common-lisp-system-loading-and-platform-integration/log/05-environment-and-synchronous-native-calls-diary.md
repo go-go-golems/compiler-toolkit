@@ -610,3 +610,57 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8324
 npm install --ignore-scripts --offline --no-audit --no-fund --package-lock-only
 ```
+
+## Step 12 — Share the octet array checks and verify condition payloads
+
+SQLite reached `99600f7`. I fast-forwarded the local branch to the combined `fd1299c`, including `d647bf2`, which adds specialized octet storage and new image and unit versions. The ABI now has a second user of the same element check. The investigation also caught a diagnostic problem that ordinary value and error-class assertions missed.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+- Sent both T vectors and specialized `(UNSIGNED-BYTE 8)` arrays through a displaced, fill-pointer-limited view. During the native scan, Lisp mutates the backing vector. The second callback must still see the original byte. A later independent scan must see the mutation.
+- Added assertions that a rejected datum fails TYPEP with its own TYPE-ERROR-EXPECTED-TYPE. Covered negative sleep durations, impossible dates, offset range and precision, negative universal time, invalid octets, text and multidimensional arrays.
+- Used `checkElement(w, 'OCTET', item)` from the shared array implementation on the foreign path. Removed the independent integer-range predicate. Added bounded Lisp type specifiers to the civil time and duration checks.
+
+### Why
+
+Saying a rejected negative value requires REAL, or a rejected octet 256 requires UNSIGNED-BYTE, leaves an interactive caller with a type the rejected value already satisfies. The handler case can expose that contradiction without matching a particular diagnostic string.
+
+### What worked
+
+The revised tests pass all 10 platform and 5 C binding tests in each checks mode, including the VM and native callbacks under forced collection. TypeScript also passes. The same copy and handle code serves specialized and general arrays.
+
+### What didn't work
+
+The first focused run failed two new assertions. The platform log shows `AssertionError [ERR_ASSERTION]: (sleep -1)`. The C ABI log shows `AssertionError [ERR_ASSERTION]: #(256)`. Both emitted `actual: [ 'T' ]` and `expected: [ 'NIL' ]`. See `sources/39-constraints-2.txt` and `sources/39-constraints-3.txt`. A file search with `rg -n 'seed|RANDOM-STATE' apps/common-lisp/src/world/*random*` returned `zsh:1: no matches found: apps/common-lisp/src/world/*random*`. Searching the tree located the library-defined state and its test fixture.
+
+### What I learned
+
+Tests that catch the condition type alone can pass while datum metadata remains misleading. Reusing the array check makes the condition for an out-of-range octet identical to the condition produced by array assignment.
+
+### What was tricky to build
+
+Time zone validity has two parts. A rational hour count must be in [-24,24]. The computed offset in seconds must also be an integer. For an invalid fraction, the second check reports the exact rational seconds as the datum. Similarly, a combination of valid date parts can put the derived universal time before the epoch.
+
+### What warrants a second pair of eyes
+
+Check the typed and general views in `apps/common-lisp/test/foreign.test.ts` and follow them to `checkElement`. The owner of a displaced array stays reachable while allocating an error condition.
+
+### What should be done in the future
+
+Finish the merged-tree paired environment sweep and collect the Gate verdicts from both worker architectures.
+
+### Code review instructions
+
+Read the two red logs next to `sources/39-boundaries-3.txt` and `sources/39-boundaries-4.txt`. Re-run the second command group below under Gate to verify the corrected path.
+
+### Technical details
+
+```sh
+git merge --ff-only fd1299c
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi,cl/platform; npm run -s gate -- unlink 67-foreign.local.ts; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi,cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-foreign.local.ts; npm run -s gate -- unlink 66-platform.local.ts
+```

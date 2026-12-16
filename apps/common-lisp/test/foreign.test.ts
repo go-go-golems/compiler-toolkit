@@ -110,6 +110,10 @@ test('all fixed-width signed and unsigned boundaries are checked in the generate
       (handler-case (ctk-probe:sum 0 #2A((1))) (type-error () :rank))
       (handler-case (ctk-probe:byte-length (string (code-char 0))) (error () :nul)))`),
       [':OVERFLOW',':OCTET',':NEGATIVE',':RANK',':NUL']);
+    for (const vector of ['#(256)', '#(-1)', '#(water)', '"water"', '#2A((1))']) {
+      assert.deepEqual(run(`(handler-case (ctk-probe:sum 0 ${vector})
+        (type-error (e) (typep (type-error-datum e) (type-error-expected-type e))))`), ['NIL'], vector);
+    }
     h.verify();
   } finally { s.close(); }
 });
@@ -121,9 +125,11 @@ for (const mode of ['vm', 'native']) test('C callbacks operate on bounded copies
     module.install(s);
     const show = printer(s.world);
     const run = (src: string) => s.evaluate(src).map(x => show.print(x));
-    assert.deepEqual(run(`(let* ((h (ctk-probe:reserve 5))
-                              (v (vector 99 1 2 255 7))
-                              (view (make-array 4 :displaced-to v :displaced-index-offset 1 :fill-pointer 3))
+    for (const type of ['T', '(UNSIGNED-BYTE 8)']) {
+      assert.deepEqual(run(`(let* ((h (ctk-probe:reserve 5))
+                              (v (make-array 5 :element-type '${type} :initial-contents '(99 1 2 255 7)))
+                              (view (make-array 4 :element-type '${type} :displaced-to v
+                                                 :displaced-index-offset 1 :fill-pointer 3))
                               (seen nil))
       (unwind-protect
           (values (ctk-probe:visit h view
@@ -131,8 +137,9 @@ for (const mode of ['vm', 'native']) test('C callbacks operate on bounded copies
                       (setf (aref v 2) 100)
                       (push (list sum byte (ctk-probe:value h)) seen)
                       (= byte 2)))
-                  (reverse seen) (ctk-probe:sum -1 view))
-        (ctk-probe:release h)))`), ['8','((6 1 5) (8 2 5))','355']);
+                  (reverse seen) (ctk-probe:sum -1 view) (array-element-type view))
+        (ctk-probe:release h)))`), ['8','((6 1 5) (8 2 5))','355',type]);
+    }
     assert.deepEqual(run(`(let ((h (ctk-probe:reserve 7)))
       (unwind-protect
           (catch 'done

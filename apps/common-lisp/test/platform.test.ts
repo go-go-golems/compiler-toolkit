@@ -110,7 +110,12 @@ test('the clock and scheduler share exact microsecond units without sampling on 
     assert.deepEqual(run('(get-universal-time)'), ['2208988799']);
     assert.deepEqual(run('(values (sleep 1/3) (sleep 0.125d0) (sleep 0) (sleep 1/1000000000))'),
       ['NIL','NIL','NIL','NIL']);
-    assert.deepEqual(run('(handler-case (sleep -1) (type-error () :negative))'), [':NEGATIVE']);
+    for (const call of ['(sleep -1)', '(sleep -1/3)', '(sleep -0.5d0)', '(encode-universal-time 0 0 0 29 2 2100)',
+      '(encode-universal-time 0 0 0 1 1 -1)', '(decode-universal-time 0 25)', '(decode-universal-time 0 1/7)',
+      '(encode-universal-time 0 0 0 1 1 1900 -1)']) {
+      assert.deepEqual(run(`(handler-case ${call}
+         (type-error (e) (typep (type-error-datum e) (type-error-expected-type e))))`), ['NIL'], call);
+    }
     assert.deepEqual(delays, [333334n,125000n,0n,1n]);
     assert.deepEqual(run('(decode-universal-time 0 1/3600)'), ['59','59','23','31','12','1899','6','NIL','1/3600']);
     assert.deepEqual(run('(decode-universal-time 0 -11/2)'), ['0','30','5','1','1','1900','0','NIL','-11/2']);

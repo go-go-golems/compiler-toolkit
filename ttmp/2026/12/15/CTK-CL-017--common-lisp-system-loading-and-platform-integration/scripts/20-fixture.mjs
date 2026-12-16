@@ -31,7 +31,7 @@ export function fixture(inputs, run) {
       const source = name === 'sample' ? new URL('sample', import.meta.url) : join(process.argv[2], name);
       cpSync(source, join(dir, name), { recursive: true });
     }
-    run(world, dir);
+    run(world, dir, files);
   } finally {
     files.close();
     rmSync(dir, {recursive:true});

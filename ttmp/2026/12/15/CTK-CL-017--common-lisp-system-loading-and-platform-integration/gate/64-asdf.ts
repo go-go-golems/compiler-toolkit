@@ -30,6 +30,7 @@ export default (g: GateConfig) => {
     });
     g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
   }
+  suite('resume', '24-resume', 'Restore a live ASDF system and invalidate same-date source and ASD edits');
   suite('edges', '22-edges', 'Compare ASDF graph invalidation to direct expansion-provider reuse');
   suite('sample', '21-sample', 'Exercise ASDF discovery, compilation, repeated loads and content-sensitive edits');
   suite('alexandria', '23-libraries', 'Compile Alexandria and run upstream RT in both test modes', ['alexandria']);

@@ -680,8 +680,9 @@ verdict also requires the upstream assertions and result summary.
 
 [SystemFacts](src/system-facts.ts) checks the ordered transitive files
 that ASDF reports for each standard Lisp compilation. The record next
-to a translated `.ctkfasl` binds the registry and revision, port digest,
-reader settings, implementation features, input hashes, producer
+to a translated `.ctkfasl` binds the registry, host revision, compiled
+file runtime version, port digest, reader settings, implementation
+features, input hashes, producer
 objects and output hash. An edit in the same filesystem timestamp
 interval can still invalidate the expansion in a consumer. An
 EVAL-WHEN branch that runs only during compilation restricts reuse to

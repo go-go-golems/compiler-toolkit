@@ -3,6 +3,9 @@ import { native } from '@go-go-golems/ctk-common-lisp';
 import { fixture } from './20-fixture.mjs';
 
 const upstream = process.argv.includes('--upstream');
+const sweep = process.argv.includes('--sweep');
+const fileTests = process.argv.includes('--files');
+const testOperation = upstream && !sweep && !fileTests;
 const backend = process.argv.includes('--native') ? native((await import('@go-go-golems/ctk-run/window')).nativeWindow) : undefined;
 
 const name = process.argv[3];
@@ -29,8 +32,11 @@ function run({ app, session, show }) {
     assert.deepEqual(got, expected);
   }
   try {
-    app.load(upstream ? 'cl-ppcre/test' : name);
+    // TEST-OP discovers and loads its own dependencies. The independent
+    // groups exercise explicit eager loading before calling the suites.
+    if (!testOperation) app.load(upstream ? 'cl-ppcre/test' : name);
     const before = session.describe().native.invocations;
+    if (testOperation) app.perform('test-op', name);
     if (alex) {
       check('(alexandria:iota 4 :start 3)', ['(3 4 5 6)']);
       check("(alexandria:flatten '(a (b (c d) e)))", ['(A B C D E)']);
@@ -52,23 +58,36 @@ function run({ app, session, show }) {
                (list (cl-ppcre:scan scan "a") (cl-ppcre:scan scan "bbaab") (cl-ppcre:scan scan "zzz")))`,
             ['(0 2 NIL)']);
       if (upstream) {
-        // This probe prevents an unavailable READ method from causing the
-        // upstream DO-TESTS handler to retry the same input forever.
+        // Confirm the same binary stream + Gray reader used by DO-TESTS.
         check(`(with-open-file (input "/cl-ppcre/test/perltestdata" :element-type 'flex:octet)
                  (let ((s (flex:make-flexi-stream input :external-format '(:latin-1 :eol-style :lf))))
                    (integerp (first (read s)))))`, ['T']);
         check('cl-ppcre-test::*tests-to-skip*', ['(636 638 662 790 1439)']);
-        if (process.argv.includes('--sweep')) {
+        if (sweep) {
           check('(cl-ppcre-test::test-optimized-test-functions :verbose t)', ['T']);
-          return;
+        } else {
+          if (fileTests) {
+            check('(cl-ppcre-test::simple-tests)', ['T']);
+            check('(cl-ppcre-test::perl-test)', ['T']);
+          } else {
+            assert.ok(app.actions().describe().some(e => e.operation === 'test-op' && e.component === 'cl-ppcre/test' && e.outcome === 'done'));
+            assert.match(output, /Optimized test functions/);
+            assert.match(output, /All tests passed\./);
+            assert.doesNotMatch(output, /Some tests failed/);
+          }
+          // The independent SBCL oracle counts exact records for the
+          // pinned files. DO-TESTS emits a dot before every tenth READ,
+          // including the final attempt to read the end of the file.
+          const counts = [
+            ['Running tests in file "perltestdata"', 1629, 5],
+            ['Simple tests from file "simple"', 80, 0],
+          ];
+          for (const [title, count, skipped] of counts) {
+            const progress = output.split(title)[1]?.match(/^[\s.]*/)?.[0].replace(/\s/g, '');
+            assert.equal(progress, '.'.repeat(Math.floor((count + 1) / 10)), title);
+            console.log(title, count, 'forms,', skipped, 'upstream skips,', count - skipped, 'checked');
+          }
         }
-        app.perform('test-op', name);
-        assert.ok(app.actions().describe().some(e => e.operation === 'test-op' && e.component === 'cl-ppcre/test' && e.outcome === 'done'));
-        assert.match(output, /Running tests in file "perltestdata"/);
-        assert.match(output, /Optimized test functions/);
-        assert.match(output, /Simple tests from file "simple"/);
-        assert.match(output, /All tests passed\./);
-        assert.doesNotMatch(output, /Some tests failed/);
       }
     }
     if (backend) {

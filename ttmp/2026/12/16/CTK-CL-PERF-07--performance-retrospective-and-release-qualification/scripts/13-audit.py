@@ -21,6 +21,8 @@ auditors = {
     'calls': 'CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/scripts/08-summary.py',
     'products': 'CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/scripts/03-summary.py',
     'revisions': 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/22-revisions.py audit',
+    'revisions-repeat': 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/22-revisions.py audit',
+    'boundary': 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/25-summary.py',
 }
 
 
@@ -41,7 +43,10 @@ def audit(study):
     server, = re.findall(r'gate code ([a-f0-9]+) ', status)
     log = records.with_suffix('.log').read_text()
     assert 'submitted ' + request + ': timing timing/' + label + ':' in log
-    assert 'on tree ' + snapshot + ' (HEAD ' + commit in log
+    head = commit.rstrip('+')
+    pending = commit.endswith('+')
+    assert 'on tree ' + snapshot + ' (HEAD ' + head + (' + changes)' if pending else ')') in log
+    assert 'from HEAD ' + head + (' (+changes)' if pending else ' on ') in status
     assert re.search(r'^  required +bench/timed +x64$', log, re.M)
     assert 'uu: ' in log and '1 items run' in status
     state = records.with_suffix('.state.txt').read_text()

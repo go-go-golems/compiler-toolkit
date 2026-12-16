@@ -1,0 +1,86 @@
+
+added 40 packages in 2s
+e544e74901ab2017a9bd5227f1cbe05d695703b6
+.gate.d/57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts
+.gate.d/50-deployment.local.ts -> ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts
+.gate.d/75-events.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts
+.gate.d/85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts
+.gate.d/91-churn.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts
+.gate.d/92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-deployment.local.ts -> ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 73-jvm.ts, 75-events.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 90-events.ts, 91-churn.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts, 92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts (6 .local: this worktree's own)
+test worktree for ctk-perf07-16-pressure on tree 22c6da2f963e6eba (HEAD e544e74): 23 demands, 23 items before listing
+  required    cl/deployment                       x64
+  required    cl/deployment                       arm64
+  required    cl/format                           x64
+  required    cl/perf-events                      x64
+  required    cl/perf-events                      arm64
+  required    cl/qual-printing                    x64
+  required    cl/qual-printing                    arm64
+  required    cl/churn-vm-single                  x64
+  required    cl/churn-vm-single                  arm64
+  required    cl/churn-vm-cohort                  x64
+  required    cl/churn-vm-cohort                  arm64
+  required    cl/churn-native-single              x64
+  required    cl/churn-native-single              arm64
+  required    cl/churn-native-cohort              x64
+  required    cl/churn-native-cohort              arm64
+  required    cl/fault-recovery                   x64
+  required    cl/fault-recovery                   arm64
+  required    cl/fault-load                       x64
+  required    cl/fault-load                       arm64
+  required    cl/fault-native                     x64
+  required    cl/fault-native                     arm64
+  required    cl/fault-sqlite                     x64
+  required    cl/fault-sqlite                     arm64
+  --also cl/format: test takes it already
+  --also cl/deployment: test takes it already
+  --also cl/perf-events: test takes it already
+  --also cl/qual-printing: test takes it already
+  --also cl/fault-recovery: test takes it already
+  --also cl/fault-load: test takes it already
+  --also cl/fault-native: test takes it already
+  --also cl/fault-sqlite: test takes it already
+  --also cl/churn-vm-single: test takes it already
+  --also cl/churn-vm-cohort: test takes it already
+  --also cl/churn-native-single: test takes it already
+  --also cl/churn-native-cohort: test takes it already
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: tree 22c6da2f963e6eba is there
+bling: tree 22c6da2f963e6eba is there
+submitted r10954: test worktree: 23 items, expected about 20 min (measured times)
+[1:01] r10954: 0 of 23 items have an outcome; 3 jobs running, 20 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[2:00] r10954: 0 of 23 items have an outcome; 5 jobs running, 18 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[3:00] r10954: 4 of 23 items have an outcome; 5 jobs running, 14 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[4:03] r10954: 8 of 23 items have an outcome; 4 jobs running, 11 queued, 0 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[5:04] r10954: 10 of 23 items have an outcome; 2 jobs running, 11 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[6:00] r10954: 10 of 23 items have an outcome; 2 jobs running, 11 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[7:03] r10954: 10 of 23 items have an outcome; 4 jobs running, 9 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[8:00] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[9:04] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[10:00] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[11:02] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[12:04] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[13:04] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[14:07] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[15:02] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[16:05] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[17:05] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[18:05] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[19:04] r10954: 15 of 23 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[20:01] r10954: 17 of 23 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[21:01] r10954: 17 of 23 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[22:01] r10954: 17 of 23 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[23:01] r10954: 17 of 23 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[24:03] r10954: 17 of 23 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[25:04] r10954: 17 of 23 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[26:08] r10954: 17 of 23 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[27:02] r10954: 17 of 23 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[28:02] r10954: 17 of 23 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[29:04] r10954: 19 of 23 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[30:07] r10954: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[31:01] r10954: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[32:05] r10954: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[33:05] r10954: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+gate: the connection closed

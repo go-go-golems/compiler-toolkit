@@ -298,3 +298,89 @@ python3 -B ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compil
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/scripts/08-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-calls.jsonl | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-calls.tsv
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-products.jsonl | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-products.tsv
 ```
+
+## Step 5: Join the deployment verdicts and investigate call suspension
+
+The six timing records were preserved in `2bae4e0`. The deployment and pressure probes completed during the longer registry runs. Three questions determined the follow-up study.
+
+> what's the biggest point to address, do you think?
+>
+> is it the GC / allocation?
+>
+> what does "reconstructing the suspended lisp calls" mean?
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Reconnected after a second interruption. `r10901` passed 49 deployment items, `r10954` passed 23 pressure items and `r11012` passed four combined checks. Captured logs from the existing requests.
+- Recovered all 54 workers from `r11010`. Added the controlled repeat to `scripts/12-time.sh` and launched `r11056` from the same `bbaaf7c` with the same temporary data. The restored VM results had a different direction from the cold builds.
+- Read the call records from `r10991`. Committed four matched leaf programs at `60420fe`. `r11040` checked all 16 answers per engine on uu and all CTK engines on bling. Requested the timing in `r11047`. The separate sustained service study has its own diary.
+- Merged `cf46597` as `3026aa7` after reviewing scope. Reproduced four memory tables. The README and parent report index are at `96fd556`.
+
+### Why
+
+One pair allocation in the recursive example coincides with a transition to the language machine, two primitive calls and a return through the published frames. An allocation counter alone cannot explain the delay. Process residency requires a different control.
+
+### What worked
+
+The four native cohort checks, two per architecture, each performed 4,129 edits and checked 26,534 result packets. They opened and released 8,258 images and closed with zero live native bytes and zero programs. FORMAT recorded 25 passing driver tests, 281 exact pairs and 42 other pairs out of 323. The known character case difference remains visible.
+
+In the first release rotation the integrated build saved a paired median 5.377 s over the original. All six pairs improved. The release manifest `c13fa9448d57309f5603c12c4530219bf0c2d15d8fe88c32396869e07f2265c5` agrees with the offline installation check. The restored VM used 3.54 MiB more peak memory at the paired median.
+
+### What didn't work
+
+Attached clients returned `gate: the connection closed`. A separate `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r10833` query met “The automatic permission approval review did not finish before its deadline. Do not assume the action is unsafe based on the timeout alone. You may retry once, or ask the user for guidance or explicit approval.” The tmux waits on the original requests worked. No replacement jobs were submitted.
+
+`python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/13-audit.py revisions` returned `AssertionError` at `assert 'on tree ' + snapshot + ' (HEAD ' + commit in log`. Gate spells a snapshot with changes as `bbaaf7c+` in the records, `bbaaf7c + changes` in the launch log, and `bbaaf7c (+changes)` in the status receipt. The reader now checks all three. The seven available studies replayed after the correction.
+
+`cat ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/scripts/07-calls.mjs` reported `No such file or directory`. The script is `07-calls.py` and delegates to CL-022 and the CL-016 worker. Fourteen-line log excerpts omitted the Alexandria conclusion. The updated capture uses Gate's documented 200-line diagnostic window. End-of-line blank space was trimmed from display logs. The first text-generation call for this entry returned `SyntaxError: Unexpected identifier 's'` before writing the file. Template literals fixed the quoting.
+
+### What I learned
+
+The worker timed 44.16 ms of Lisp collection within 1,655.737 ms CPU for the allocating case. Its timers exclude V8's own collection. Two x86-64 memory controls attributed about 27 MiB of a post-edit difference to reusable local V8 pages. These results do not justify changing production heap flags.
+
+### What was tricky to build
+
+The number of active native frames includes the leaf. Callers resume after their call while the leaf still owns its operands at the primitive operation. Machine frames become roots before block identity allocation. Replaying source to recreate the stack would duplicate effects.
+
+### What warrants a second pair of eyes
+
+Compare `publishStack` and `Machine.adopt` with `scripts/24-boundary.py`. Check the difference between changing one primitive and measuring the allocator in isolation. Inspect [the V8 controls](../reference/40-resident-memory-ownership-and-control-experiments.md) and their residuals.
+
+### What should be done in the future
+
+Reconcile the registries, the repeated release experiment and individual service observations before choosing defaults.
+
+### Code review instructions
+
+Compare the two end records per cohort. Check that the clean installation and the integrated timing worker report the same release manifest. The underlying programs and reference inputs are pinned in the ticket scripts.
+
+### Technical details
+
+The launches appear in Steps 3 and 4. Reconnected via `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait ID` in tmux in the corresponding worktrees for `r10818`, `r10823`, `r10833`, `r10894`, `r10901`, `r10954`, `r11012` and `r11010`. Retrieved `clperf07-revisions.jsonl` and the CPU-state file from `ctk-uu/results/` after the timing passed.
+
+```sh
+set -e; bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/14-receipts.sh ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate r10901 deploy; bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/14-receipts.sh ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate r10954 pressure; echo done
+tmux new-session -d -s 'ctk-clperf07-24-boundary' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --no-supersede --also cl/boundary-check,cl/boundary-reference --suites cl/boundary-check,cl/boundary-reference ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/24-boundary.log 2>&1'
+tmux new-session -d -s 'clperf07-boundary' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$PWD/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources" tools/bench/uu.sh clperf07-boundary ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-boundary.log 2>&1'
+tmux new-session -d -s 'clperf07-revisions-repeat' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh bbaaf7c clperf07-revisions-repeat revisions ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-revisions-repeat.log 2>&1'
+set -euo pipefail; cd ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification
+python3 -B scripts/40-read.py r10983 | cmp - sources/40-compare.tsv
+python3 -B scripts/40-read.py r11021 | cmp - sources/40-repeat.tsv
+python3 -B scripts/41-read.py r10999 r11007 r11018 | cmp - sources/41-comparison.tsv
+python3 -B scripts/41-read.py r11021 r11021 | cmp - sources/41-repeat.tsv
+echo verified
+```

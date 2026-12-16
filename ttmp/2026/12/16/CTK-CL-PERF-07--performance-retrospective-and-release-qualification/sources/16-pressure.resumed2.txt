@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-deployment.local.ts -> ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 73-jvm.ts, 75-events.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 90-events.ts, 91-churn.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts, 92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts (6 .local: this worktree's own)
+[1:00] r10954: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+PASS  test worktree (r10954) on tree 22c6da2f963e6eba after 42:20: 23 items, 23 run, 0 shared, 0 already proven
+  narrowed to --suites cl/format,cl/deployment,cl/perf-events,cl/qual-printing,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite,cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort: part of test's plan
+pass  cl/deployment @x64                   uu        ok 1
+pass  cl/deployment @arm64                 bling     ok 1
+pass  cl/format @x64                       uu        ok 1
+pass  cl/perf-events @x64                  uu        ok 1
+pass  cl/perf-events @arm64                bling     ok 1
+pass  cl/qual-printing @x64                uu        checks-off 63, checks-on 63
+pass  cl/qual-printing @arm64              bling     checks-off 63, checks-on 63
+pass  cl/churn-vm-single @x64              uu        ok 1
+pass  cl/churn-vm-single @arm64            bling     ok 1
+pass  cl/churn-vm-cohort @x64              uu        ok 1
+pass  cl/churn-vm-cohort @arm64            bling     ok 1
+pass  cl/churn-native-single @x64          uu        ok 1
+pass  cl/churn-native-single @arm64        bling     ok 1
+pass  cl/churn-native-cohort @x64          uu        ok 1
+pass  cl/churn-native-cohort @arm64        bling     ok 1
+pass  cl/fault-recovery @x64               uu        ok 1
+pass  cl/fault-recovery @arm64             bling     ok 1
+pass  cl/fault-load @x64                   uu        ok 1
+pass  cl/fault-load @arm64                 bling     ok 1
+pass  cl/fault-native @x64                 uu        ok 1
+pass  cl/fault-native @arm64               bling     ok 1
+pass  cl/fault-sqlite @x64                 uu        ok 1
+pass  cl/fault-sqlite @arm64               bling     ok 1

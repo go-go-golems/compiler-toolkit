@@ -11,6 +11,10 @@ Owners: []
 RelatedFiles:
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/design-doc/01-choosing-when-and-how-much-common-lisp-code-to-compile.md
       Note: Design and implementation guide
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/log/02-compiler-throughput-implementation-diary.md
+      Note: Implementation diary and reproduction steps
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/reference/01-choosing-and-measuring-the-native-preparation-unit.md
+      Note: Implementation report and evidence
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/design-doc/01-making-common-lisp-programs-fast-to-build-start-and-run.md
       Note: Project roadmap
 ExternalSources: []
@@ -37,6 +41,8 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-03--compiler-through
 ## Working records
 
 - [Implementation checklist](tasks.md)
+- [Implementation and matched measurements](reference/01-choosing-and-measuring-the-native-preparation-unit.md)
+- [Implementation diary](log/02-compiler-throughput-implementation-diary.md)
 - [Design diary](log/01-design-diary.md)
 - [Changelog](changelog.md)
 

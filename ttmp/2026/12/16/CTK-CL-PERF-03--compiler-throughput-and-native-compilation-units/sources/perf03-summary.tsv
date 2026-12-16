@@ -1,0 +1,258 @@
+v24.18.0 x64 4622c43+ perf03-install d7913057f5955fc19fe5f3cfcab08e20b8d3e4208e0c68427d8c5764333c48e3 35 workers
+Matched images by order {0: '2c4ba991df5aeba38008fa754f9bd8f32d9100ab65dea134ff5ff2e3719a2f92', 1: 'f839e4589a10d8bdd623009720a91bee40f458de382e50e7eb81af95b9b78a09', 2: '676002105133edca61bc4a53cd6dc9eea41fd8755ce6c6e7b30a51040ce0e8d7', 3: 'bcca9a57d0a86a3f29ac172516bfa7d2d5816ebe47e904532c43865c037e9c37', 4: '580c3de8ddd3fc79275d9d3ecca1cc789f1b32f5e2a82b109c52679b92c0de0d', -1: '602166327b328d0205e3e925b1c8c76f02675c1475a8287db9f917f6e031e7d2'}
+metric	build
+boot_ms	212.375 [194.815, 272.618]
+compile_ms	16.289 [16.1073, 22.392]
+encode_ms	3.83241 [3.73665, 4.89294]
+load_ms	21.1317 [18.4111, 27.0961]
+save_ms	39.4039 [33.9665, 62.4025]
+close_ms	0.11153 [0.07403, 0.12283]
+portable_bytes	24576 [24576, 24576]
+image_bytes	347148 [347145, 347153]
+peak_MiB	145.559 [142.02, 146.055]
+metric	vm	separate	group	entry	lean
+process_ms	1844.73 [1693.4, 2024.03]	2312.24 [2179.93, 2618.44]	2171.08 [1905.81, 2293.35]	2301.62 [2190.56, 2452.35]	2152.81 [1944.51, 2361.39]
+peak_MiB	145.305 [142.754, 146.066]	199.797 [198.48, 204.816]	200.289 [198.52, 202.312]	204.309 [201.27, 206.059]	201.02 [198.234, 202.562]
+restore_cpu_ms	194.217 [181.93, 242.883]	1172.36 [1144.91, 1331.13]	1150.16 [1012.98, 1242.88]	205.27 [188.517, 242.178]	1158.68 [1033.16, 1276.62]
+through_first_ms	226.402 [213.346, 280.467]	1402.2 [1326.46, 1558.89]	1249.69 [1111.18, 1340.25]	512.935 [489.384, 643.471]	1275.24 [1130.97, 1393.84]
+through_all_ms	732.664 [644.129, 819.448]	1460.5 [1384.76, 1633.85]	1306.46 [1159.99, 1395.07]	1423.25 [1411.82, 1645.18]	1347.58 [1186.35, 1468.87]
+batch_us_per_call	5290.07 [4698.93, 6274.01]	37.5532 [31.0057, 43.3387]	32.5823 [28.1618, 36.2888]	27.4342 [21.997, 145.829]	41.2276 [32.7279, 66.0042]
+batch_invocations_per_call	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]
+restore_ms	194.281 [182.01, 242.926]	1400.51 [1325.04, 1551.23]	1247.85 [1109.6, 1338.45]	205.318 [188.557, 242.256]	1273.13 [1129.16, 1391.51]
+first_ms	32.1214 [30.9594, 37.5406]	1.72775 [1.41299, 7.66012]	1.80069 [1.58602, 1.92988]	307.617 [300.827, 401.215]	1.89423 [1.73879, 2.32989]
+others_ms	506.262 [429.389, 571.539]	58.3072 [55.1683, 74.9644]	56.06 [48.8095, 56.9585]	917.363 [886.844, 1001.71]	64.2009 [55.3742, 75.0302]
+batch_ms	338.565 [300.732, 401.537]	2.40341 [1.98437, 2.77367]	2.08527 [1.80236, 2.32248]	1.75579 [1.40781, 9.33306]	2.63857 [2.09459, 4.22427]
+edit_ms	5.5793 [5.48876, 6.35885]	5.3573 [5.09422, 5.58531]	5.22115 [5.01704, 5.60623]	5.46198 [5.02837, 5.79556]	5.40919 [5.12734, 5.95961]
+replace_ms	7.65471 [6.91298, 9.05209]	7.90247 [7.22569, 11.2339]	7.31957 [7.05242, 8.23787]	7.49541 [6.91315, 8.58314]	8.46505 [7.04984, 9.34435]
+close_ms	0.33257 [0.31432, 0.479008]	0.331819 [0.31228, 0.566059]	0.327009 [0.307969, 0.348379]	0.370349 [0.337419, 0.540689]	0.401429 [0.325219, 0.434269]
+ready_linked	0 [0, 0]	8 [8, 8]	1 [1, 1]	0 [0, 0]	1 [1, 1]
+ready_released	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+ready_liveBytes	0 [0, 0]	118400 [118400, 118400]	56104 [56104, 56104]	0 [0, 0]	56104 [56104, 56104]
+ready_rss	1.41627e+08 [1.36843e+08, 1.41877e+08]	2.08716e+08 [2.07335e+08, 2.13979e+08]	2.0897e+08 [2.07114e+08, 2.11354e+08]	1.41881e+08 [1.36073e+08, 1.41881e+08]	2.09474e+08 [2.06291e+08, 2.11091e+08]
+ready_used	3303 [3301, 3304]	3303 [3301, 3304]	3303 [3301, 3304]	3303 [3301, 3304]	3303 [3301, 3304]
+first_linked	0 [0, 0]	8 [8, 8]	1 [1, 1]	1 [1, 1]	1 [1, 1]
+first_released	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+first_liveBytes	0 [0, 0]	118400 [118400, 118400]	56104 [56104, 56104]	13776 [13776, 13776]	56104 [56104, 56104]
+first_rss	1.48615e+08 [1.44445e+08, 1.48705e+08]	2.08716e+08 [2.07335e+08, 2.13979e+08]	2.09232e+08 [2.07376e+08, 2.11354e+08]	1.56824e+08 [1.51015e+08, 1.56824e+08]	2.09474e+08 [2.06291e+08, 2.11091e+08]
+first_used	3303 [3301, 3304]	3303 [3301, 3304]	3303 [3301, 3304]	3303 [3301, 3304]	3303 [3301, 3304]
+called_linked	0 [0, 0]	8 [8, 8]	1 [1, 1]	8 [8, 8]	1 [1, 1]
+called_released	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+called_liveBytes	0 [0, 0]	118400 [118400, 118400]	56104 [56104, 56104]	118400 [118400, 118400]	56104 [56104, 56104]
+called_rss	1.51839e+08 [1.48115e+08, 1.52809e+08]	2.0924e+08 [2.0786e+08, 2.14503e+08]	2.09494e+08 [2.07639e+08, 2.11616e+08]	2.13185e+08 [2.08687e+08, 2.13709e+08]	2.10522e+08 [2.07602e+08, 2.1214e+08]
+called_used	3308 [3306, 3309]	3308 [3306, 3309]	3308 [3306, 3309]	3308 [3306, 3309]	3308 [3306, 3309]
+held_linked	0 [0, 0]	8 [8, 8]	1 [1, 1]	8 [8, 8]	1 [1, 1]
+held_released	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+held_liveBytes	0 [0, 0]	118400 [118400, 118400]	56104 [56104, 56104]	118400 [118400, 118400]	56104 [56104, 56104]
+held_rss	1.52363e+08 [1.49426e+08, 1.53072e+08]	2.09502e+08 [2.08122e+08, 2.14503e+08]	2.09756e+08 [2.07901e+08, 2.11878e+08]	2.13971e+08 [2.10784e+08, 2.15806e+08]	2.10784e+08 [2.07602e+08, 2.1214e+08]
+held_used	3308 [3306, 3309]	3308 [3306, 3309]	3308 [3306, 3309]	3308 [3306, 3309]	3308 [3306, 3309]
+partial_linked	0 [0, 0]	8 [8, 8]	1 [1, 1]	8 [8, 8]	1 [1, 1]
+partial_released	0 [0, 0]	1 [1, 1]	0 [0, 0]	1 [1, 1]	0 [0, 0]
+partial_liveBytes	0 [0, 0]	104624 [104624, 104624]	56104 [56104, 56104]	104624 [104624, 104624]	56104 [56104, 56104]
+partial_rss	1.52363e+08 [1.49426e+08, 1.53162e+08]	2.09502e+08 [2.08122e+08, 2.14766e+08]	2.09756e+08 [2.07901e+08, 2.11878e+08]	2.13971e+08 [2.10784e+08, 2.15806e+08]	2.10784e+08 [2.07864e+08, 2.12402e+08]
+partial_used	3304 [3302, 3305]	3304 [3302, 3305]	3304 [3302, 3305]	3304 [3302, 3305]	3304 [3302, 3305]
+replaced_linked	0 [0, 0]	8 [8, 8]	1 [1, 1]	8 [8, 8]	1 [1, 1]
+replaced_released	0 [0, 0]	8 [8, 8]	1 [1, 1]	8 [8, 8]	1 [1, 1]
+replaced_liveBytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+replaced_rss	1.52363e+08 [1.49426e+08, 1.53162e+08]	2.09502e+08 [2.08122e+08, 2.14766e+08]	2.10018e+08 [2.08163e+08, 2.1214e+08]	2.14233e+08 [2.11046e+08, 2.16068e+08]	2.10784e+08 [2.07864e+08, 2.12402e+08]
+replaced_used	3286 [3284, 3287]	3286 [3284, 3287]	3286 [3284, 3287]	3286 [3284, 3287]	3286 [3284, 3287]
+closed_linked	0 [0, 0]	8 [8, 8]	1 [1, 1]	8 [8, 8]	1 [1, 1]
+closed_released	0 [0, 0]	8 [8, 8]	1 [1, 1]	8 [8, 8]	1 [1, 1]
+closed_liveBytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+closed_rss	1.52363e+08 [1.49688e+08, 1.53162e+08]	2.09502e+08 [2.08122e+08, 2.14766e+08]	2.10018e+08 [2.08163e+08, 2.1214e+08]	2.14233e+08 [2.11046e+08, 2.16068e+08]	2.10784e+08 [2.07864e+08, 2.12402e+08]
+closed_used	3286 [3284, 3287]	3286 [3284, 3287]	3286 [3284, 3287]	3286 [3284, 3287]	3286 [3284, 3287]
+pair	metric	order differences	median [low, high]
+group minus separate	restore_ms	-416.163,13.4099,-43.1636,-269.555,-303.377	-269.555 [-416.163, 13.4099]
+group minus separate	through_first_ms	-416.305,13.7976,-43.2749,-269.534,-309.199	-269.534 [-416.305, 13.7976]
+group minus separate	through_all_ms	-422.664,10.3094,-49.2018,-271.777,-327.389	-271.777 [-422.664, 10.3094]
+group minus separate	batch_us_per_call	-8.63373,0.987969,-7.13859,-7.2092,-1.26438	-7.13859 [-8.63373, 0.987969]
+group minus separate	process_ms	-637.628,64.3099,-65.8306,-352.427,-325.09	-325.09 [-637.628, 64.3099]
+group minus separate	partial_liveBytes	-48520,-48520,-48520,-48520,-48520	-48520 [-48520, -48520]
+group minus separate	peak_MiB	-1.27734,-5.29688,2.25,2.32812,1.32031	1.32031 [-5.29688, 2.32812]
+lean minus group	restore_ms	19.558,-28.3392,-171.957,260.558,25.2802	19.558 [-171.957, 260.558]
+lean minus group	through_first_ms	19.7912,-28.2456,-172.148,261.178,25.5514	19.7912 [-172.148, 261.178]
+lean minus group	through_all_ms	26.3559,-19.4617,-164.906,280.149,41.1197	26.3559 [-164.906, 280.149]
+lean minus group	batch_us_per_call	4.56606,9.23389,0.516109,33.422,9.2503	9.23389 [0.516109, 33.422]
+lean minus group	process_ms	38.6928,-45.7782,-168.348,401.575,-140.539	-45.7782 [-168.348, 401.575]
+lean minus group	partial_liveBytes	0,0,0,0,0	0 [0, 0]
+lean minus group	peak_MiB	4.04297,2.29297,-2.76953,0.210938,-2.05469	0.210938 [-2.76953, 4.04297]
+entry minus group	restore_ms	-900.302,-1146.37,-1121.52,-942.396,-1005.59	-1005.59 [-1146.37, -900.302]
+entry minus group	through_first_ms	-574.782,-845.799,-815.837,-643.279,-606.217	-643.279 [-845.799, -574.782]
+entry minus group	through_all_ms	263.253,16.7447,30.9752,280.065,338.72	263.253 [16.7447, 338.72]
+entry minus group	batch_us_per_call	-2.24205,113.835,-8.76589,109.654,-14.2918	-2.24205 [-14.2918, 113.835]
+entry minus group	process_ms	296.626,-53.6761,130.537,451.374,159	159 [-53.6761, 451.374]
+entry minus group	partial_liveBytes	48520,48520,48520,48520,48520	48520 [48520, 48520]
+entry minus group	peak_MiB	6.78906,1.87109,1.99609,5.25,0.980469	1.99609 [0.980469, 6.78906]
+group minus vm	restore_ms	915.316,1154.67,1144.83,888.027,1035.29	1035.29 [888.027, 1154.67]
+group minus vm	through_first_ms	884.781,1125.51,1115.43,852.196,1001.78	1001.78 [852.196, 1125.51]
+group minus vm	through_all_ms	427.329,750.945,715.289,383.556,487.015	487.015 [383.556, 750.945]
+group minus vm	batch_us_per_call	-6245.85,-4666.94,-4969.38,-5257.49,-5410.58	-5257.49 [-6245.85, -4666.94]
+group minus vm	process_ms	61.0797,550.836,470.633,-64.2157,345.123	345.123 [-64.2157, 550.836]
+group minus vm	partial_liveBytes	56104,56104,56104,56104,56104	56104 [56104, 56104]
+group minus vm	peak_MiB	55.7656,54.2148,56.2461,57.4961,54.3086	55.7656 [54.2148, 57.4961]
+profile	phase	pass	runs	changed	self_ms
+build	boot	stage/cl.read	37	37	53.0995
+build	boot	stage/resolved	39	39	31.8417
+build	boot	stage/cl.verify-bytecode	39	39	8.6061
+build	boot	stage/cl.expand-head	46	46	5.3608
+build	boot	stage/bytecode	39	39	4.2362
+build	boot	stage/core	117	117	2.4364
+build	boot	stage/expansion	1	1	0.4135
+build	boot	stage/plan	1	1	0.1552
+build	boot	stage/clauses	1	1	0.0961
+build	boot	stage/syntax	40	40	0.0484
+build	compile	stage/resolved	9	9	9.6338
+build	compile	stage/cl.read	10	10	1.8158
+build	compile	stage/bytecode	9	9	1.6259
+build	compile	stage/cl.verify-bytecode	9	9	0.777
+build	compile	stage/core	9	9	0.5977
+build	compile	stage/cl.expand-head	10	10	0.3297
+build	compile	stage/syntax	9	9	0.0056
+build	load	stage/cl.verify-bytecode	9	9	0.7776
+build	load	stage/bytecode	9	9	0.7312
+build	load	stage/core	9	9	0.0067
+separate	restore	stage/allocate+emit	8	8	229.0602
+separate	restore	pass/cleanup/simplify	16	16	140.9362
+separate	restore	stage/window.assemble	8	8	109.0249
+separate	restore	stage/window.loader	1	1	82.2081
+separate	restore	lowering/select-x64	8	8	79.8292
+separate	restore	stage/mid	8	8	54.4887
+separate	restore	pass/function/final-simplify	16	7	50.0503
+separate	restore	pass/0:legalize	32	0	45.8065
+separate	restore	pass/verify-ssa	96	0	41.5069
+separate	restore	pass/function/initial-gvn	16	8	35.9929
+separate	restore	module/module/inline	8	8	35.6445
+separate	restore	pass/verify-mid	64	0	26.4712
+separate	restore	stage/cl.verify-bytecode	40	40	24.5641
+separate	restore	stage/cl.verify-sites	8	8	17.8615
+separate	restore	stage/window.target	8	8	17.1439
+separate	restore	pass/fold-loads	16	0	16.5557
+separate	restore	pass/4:branches	32	8	14.8692
+separate	restore	pass/2:unroll	32	0	11.953
+separate	restore	pass/3:retdup	16	0	11.3951
+separate	restore	stage/flow	8	8	11.1673
+separate	restore	stage/transfers	8	8	8.2949
+separate	restore	pass/function/licm	16	0	8.0646
+separate	restore	pass/1:hoist	32	0	6.6887
+separate	restore	stage/bytecode	40	40	4.6139
+separate	restore	pass/function/unswitch	16	0	4.312
+separate	restore	pass/dce	16	16	4.1946
+separate	restore	stage/sites	8	8	3.0513
+separate	restore	pass/cleanup/tre	16	0	1.7761
+separate	restore	module/3:retdup	8	0	1.1473
+separate	restore	pass/function/sr	16	0	1.1077
+separate	restore	stage/kernel	8	8	1.0561
+separate	restore	stage/window.open	8	8	1.0429
+separate	restore	stage/verified	8	8	0.0977
+separate	restore	pass/function/idiom	16	0	0.0746
+separate	restore	pass/function/promote	16	0	0.0707
+separate	restore	stage/core	40	40	0.048
+separate	edit	stage/cl.read	2	2	2.8786
+separate	edit	stage/resolved	1	1	1.5949
+separate	edit	stage/cl.expand-head	1	1	1.3573
+separate	edit	stage/core	1	1	0.2107
+separate	edit	stage/bytecode	1	1	0.1604
+separate	edit	stage/cl.verify-bytecode	1	1	0.1335
+separate	edit	stage/syntax	1	1	0.0085
+separate	replace	stage/cl.read	14	14	2.3422
+separate	replace	stage/cl.expand-head	7	7	1.2432
+separate	replace	stage/resolved	7	7	0.9962
+separate	replace	stage/bytecode	7	7	0.2325
+separate	replace	stage/cl.verify-bytecode	7	7	0.1913
+separate	replace	stage/core	7	7	0.1659
+separate	replace	stage/syntax	7	7	0.0072
+group	restore	stage/allocate+emit	1	1	215.3437
+group	restore	pass/cleanup/simplify	16	16	142.2874
+group	restore	stage/window.loader	1	1	90.6427
+group	restore	lowering/select-x64	1	1	72.0522
+group	restore	stage/cl.group-mid	1	1	63.351
+group	restore	pass/verify-mid	64	0	61.3522
+group	restore	pass/verify-ssa	96	0	52.7102
+group	restore	pass/function/final-simplify	16	7	35.3853
+group	restore	pass/2:unroll	32	0	32.7325
+group	restore	pass/0:legalize	32	0	31.7702
+group	restore	pass/function/initial-gvn	16	8	30.7351
+group	restore	stage/cl.verify-sites	8	8	29.5341
+group	restore	stage/cl.verify-bytecode	40	40	23.4759
+group	restore	stage/window.assemble	1	1	22.3963
+group	restore	pass/1:hoist	32	0	16.4285
+group	restore	stage/flow	8	8	16.3625
+group	restore	stage/window.target	1	1	15.3357
+group	restore	pass/function/unswitch	16	0	13.4098
+group	restore	pass/4:branches	32	8	11.9597
+group	restore	pass/fold-loads	16	0	9.2707
+group	restore	stage/transfers	8	8	8.397
+group	restore	pass/function/licm	16	0	8.1911
+group	restore	pass/3:retdup	16	0	7.9223
+group	restore	module/module/inline	1	1	7.0576
+group	restore	stage/bytecode	40	40	4.6979
+group	restore	pass/dce	16	16	4.3395
+group	restore	stage/sites	8	8	3.0627
+group	restore	pass/cleanup/tre	16	0	2.2874
+group	restore	module/3:retdup	1	0	1.34
+group	restore	pass/function/sr	16	0	1.2389
+group	restore	stage/kernel	8	8	1.0793
+group	restore	stage/verified	8	8	0.1255
+group	restore	stage/window.open	1	1	0.1142
+group	restore	pass/function/idiom	16	0	0.0768
+group	restore	pass/function/promote	16	0	0.0598
+group	restore	stage/core	40	40	0.0478
+group	edit	stage/cl.read	2	2	1.7899
+group	edit	stage/resolved	1	1	1.1026
+group	edit	stage/cl.expand-head	1	1	0.9044
+group	edit	stage/core	1	1	0.0927
+group	edit	stage/bytecode	1	1	0.0804
+group	edit	stage/cl.verify-bytecode	1	1	0.0699
+group	edit	stage/syntax	1	1	0.0053
+group	replace	stage/cl.read	14	14	1.8452
+group	replace	stage/cl.expand-head	7	7	0.9084
+group	replace	stage/resolved	7	7	0.771
+group	replace	stage/cl.verify-bytecode	7	7	0.1227
+group	replace	stage/bytecode	7	7	0.1181
+group	replace	stage/core	7	7	0.0982
+group	replace	stage/syntax	7	7	0.0038
+lean	restore	stage/allocate+emit	1	1	211.9545
+lean	restore	pass/cleanup/simplify	16	16	113.6284
+lean	restore	stage/window.loader	1	1	86.8588
+lean	restore	lowering/select-x64	1	1	82.5209
+lean	restore	pass/verify-mid	64	0	54.73
+lean	restore	stage/cl.group-mid	1	1	51.8785
+lean	restore	pass/verify-ssa	96	0	48.0455
+lean	restore	pass/0:legalize	32	0	35.0121
+lean	restore	pass/2:unroll	32	0	34.9
+lean	restore	stage/cl.verify-sites	8	8	30.2997
+lean	restore	pass/function/initial-gvn	16	8	29.8617
+lean	restore	stage/flow	8	8	29.5216
+lean	restore	pass/function/final-simplify	16	7	28.878
+lean	restore	stage/window.assemble	1	1	23.734
+lean	restore	stage/cl.verify-bytecode	40	40	22.8361
+lean	restore	module/module/inline	1	1	17.6471
+lean	restore	stage/window.target	1	1	15.7413
+lean	restore	pass/4:branches	32	8	12.4771
+lean	restore	pass/1:hoist	32	0	12.2757
+lean	restore	pass/fold-loads	16	0	11.5893
+lean	restore	stage/transfers	8	8	7.9851
+lean	restore	pass/dce	16	16	5.1903
+lean	restore	stage/bytecode	40	40	4.4988
+lean	restore	stage/sites	8	8	2.7711
+lean	restore	pass/3:retdup	16	0	2.271
+lean	restore	pass/cleanup/tre	16	0	1.6536
+lean	restore	module/3:retdup	1	0	1.1695
+lean	restore	stage/kernel	8	8	0.9082
+lean	restore	stage/window.open	1	1	0.1267
+lean	restore	stage/verified	8	8	0.1054
+lean	restore	stage/core	40	40	0.0502
+lean	edit	stage/cl.read	2	2	1.8256
+lean	edit	stage/resolved	1	1	1.009
+lean	edit	stage/cl.expand-head	1	1	0.8335
+lean	edit	stage/core	1	1	0.0871
+lean	edit	stage/bytecode	1	1	0.0802
+lean	edit	stage/cl.verify-bytecode	1	1	0.0606
+lean	edit	stage/syntax	1	1	0.0059
+lean	replace	stage/cl.read	14	14	1.9888
+lean	replace	stage/cl.expand-head	7	7	1.093
+lean	replace	stage/resolved	7	7	0.8059
+lean	replace	stage/bytecode	7	7	0.1487
+lean	replace	stage/cl.verify-bytecode	7	7	0.1379
+lean	replace	stage/core	7	7	0.1156
+lean	replace	stage/syntax	7	7	0.0037
+replay {'functions': 16, 'normal': [['function/licm', 16, 16, 0], ['function/idiom', 16, 16, 0], ['function/promote', 16, 16, 0], ['function/unswitch', 16, 16, 0], ['function/sr', 16, 16, 0]], 'lean': [['function/licm', 16, 0, 0], ['function/idiom', 16, 0, 0], ['function/promote', 16, 0, 0], ['function/unswitch', 16, 0, 0], ['function/sr', 16, 0, 0]]}

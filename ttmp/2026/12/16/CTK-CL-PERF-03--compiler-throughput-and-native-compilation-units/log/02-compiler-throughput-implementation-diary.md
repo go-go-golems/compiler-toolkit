@@ -249,3 +249,72 @@ See [the controller](../scripts/04-drive.py), [worker](../scripts/04-worker.mjs)
 Use `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --suites cl/installation-trace` while the local measurement configuration is linked. The timed path requests a full rotation for each policy and separate profiler workers.
 
 [Request r10649](../sources/04-trace.txt) passed the complete correctness trace on uu and bling in 14 s, with two newly executed items. I used the declared timing variant only after both hosts agreed.
+
+## Step 5: Measure the cost of grouping and of retaining one old definition
+
+I committed the worker and controls at `4622c43`. Both timed trials used that implementation with receipt files and documentation changing in the worktree. I captured both runs because sibling activity varied. Repeating all policies and keeping the original run limits the risk of selecting an attractive result from one pass.
+
+### Prompt Context
+
+**User prompt** — Same implementation, diary and project report request as Step 1.
+
+**Assistant interpretation** — Compare the completed policies on matched inputs, include unfavorable findings and establish a reviewable performance claim.
+
+**Inferred user intent** — Give a maintainer the evidence to choose an installation unit, identify the costs of a long-lived old closure and understand whether an optional transform should be omitted.
+
+### What I did
+
+- Submitted `PATH="/tmp/ctk-perf03-policy/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf03-policy/ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/sources tools/bench/uu.sh perf03-install` and repeated it with label `perf03-repeat`. [r10652](../sources/05-time.txt) and [r10661](../sources/06-time.txt) passed on uu. Each rotation moves every policy through every order position. Each recorded worker has a distinct process. Timing covers both ordinary launches and separate profiler launches.
+- Ran the following reductions on recorded data, then inspected the ranges and signs of paired differences before writing the [technical report](../reference/01-choosing-and-measuring-the-native-preparation-unit.md).
+
+```sh
+python3 ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/scripts/05-summary.py ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/sources/perf03-install.jsonl > ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/sources/perf03-summary.tsv
+python3 ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/scripts/05-summary.py ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/sources/perf03-repeat.jsonl > ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/sources/perf03-repeat-summary.tsv && python3 ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/scripts/07-combine.py > ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/sources/perf03-combined.tsv
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate/52-release.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --suites cl/last-owner
+```
+
+- Added a separate last-owner correctness control and retained the complete logs on both architectures. Removed the three temporary Gate links before requesting the final focused checkpoint.
+- Used `docmgr task check` to record the implemented steps, related the application, Run and experiment code to the report and ran `docmgr doctor --ticket CTK-CL-PERF-03 --stale-after 30` successfully. The coordinator handles integration and publication.
+
+### Why
+
+Final release alone does not address the interval between replacing most definitions and dropping the last old function. The compiler can save bytes initially but retain more during that interval.
+
+### What worked
+
+- The grouped library saved 104.0 ms at the median of paired restore differences. The VM finished the complete consumer faster in nine pairs. On-entry compilation had the best native latency to the first answer, then lost to the group in nine pairs after first use of all the selected operations.
+- [r10674](../sources/07-final-owner.txt) checked the replacement and collection path. AArch64 used 69,616 bytes grouped and 540,608 separate with all closures alive. With one closure left, the grouped code occupied all 69,616 bytes and the separate code 67,576. Both released everything at the end.
+
+### What didn't work
+
+The edited schedule skipped five optional passes that had produced no changes in replay. It lost in six restore pairs, with a median difference of +22.4 ms. No job failed in these measurements. The first timed rotation showed enough sibling activity to justify repeating the entire protocol.
+
+### What I learned
+
+Installation and retirement are coupled. A group prepared for throughput can remain mapped longer. Latency to the first answer can also favor a different deployment than full use of the selected module.
+
+### What was tricky to build
+
+The delayed entry policy compiles during the workload. Looking at restore alone would count work the on-entry policy has yet to perform as saved work. Separate totals through first and full use make that distinction observable.
+
+### What warrants a second pair of eyes
+
+Review the paired reducer and the workload's fixed arithmetic. The complete consumer includes a short editing session and a mixed batch. Its comparison with the VM need not extrapolate to a long-lived worker.
+
+### What should be done in the future
+
+Carry the fixed grouped selector into PERF-06 to measure the part of repeated compilation that a trusted local native product can actually avoid.
+
+### Code review instructions
+
+Read the [report](../reference/01-choosing-and-measuring-the-native-preparation-unit.md), [combined reduction](../scripts/07-combine.py), [last-owner probe](../scripts/06-last.mjs) and [original evidence](../sources/perf03-combined.tsv). Check that the all, one and zero closure samples are taken after roots change and the collector runs.
+
+### Technical details
+
+Gate receipt trailing whitespace was trimmed. The server reported a different Gate build than this tree and ran its existing scheduler and executors. No deploy was requested. Final focused checkpoint command:
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 9b64a50 --suites test/packages/run,test/apps/common-lisp,typecheck/apps/common-lisp,typecheck/packages/run
+```
+
+[Checkpoint r10677](../sources/08-checkpoint.txt) passed all 390 required items on tree `5fdf402d61101591`. Both hosts reported 869 Common Lisp tests per mode and 27 Run tests per mode. The x86-64 type checks passed for both workspaces.

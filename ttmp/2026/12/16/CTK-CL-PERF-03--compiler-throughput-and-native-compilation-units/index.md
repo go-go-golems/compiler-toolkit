@@ -1,7 +1,7 @@
 ---
 Title: Compiler throughput and native compilation units
 Ticket: CTK-CL-PERF-03
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -19,7 +19,7 @@ RelatedFiles:
       Note: Project roadmap
 ExternalSources: []
 Summary: Cut unnecessary preparation by measuring entry demand, transformation costs and shared object construction.
-LastUpdated: 2026-12-16T10:25:04.742131228-05:00
+LastUpdated: 2026-12-16T12:21:13.894229158-05:00
 WhatFor: Compiler throughput and native compilation units
 WhenToUse: Use for improving compile-to-first-answer cost and sustained editing workflows.
 ---
@@ -49,3 +49,9 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-03--compiler-through
 ## Reader copy
 
 `CTK-CL-PERF-03 Compilation policy and throughput.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
+
+## Project report
+
+[Grouping native code without merging Lisp object lifetimes](reference/02-grouping-native-code-without-merging-lisp-object-lifetimes.md) is available in full in go-go-parc at `fc16e57` under `Projects/2026/12/16/PROJECT REPORT - CTK-CL-PERF-03 - Grouping native code without merging Lisp object lifetimes.md`.
+
+Grouped restoration saved a median 104 ms across ten paired orders. Retaining one old closure retains its group. Keep the ordinary pass plan and select groups by measured use and lifetime.

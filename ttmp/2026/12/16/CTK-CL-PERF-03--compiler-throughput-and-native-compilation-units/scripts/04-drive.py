@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 
 ticket = Path(__file__).resolve().parents[1]
-fixture = Path('ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-workload.lisp')
+fixture = ticket.parent / 'CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-workload.lisp'
 policies = ['vm', 'separate', 'group', 'entry', 'lean']
 worker = ticket/'scripts/04-worker.mjs'
 

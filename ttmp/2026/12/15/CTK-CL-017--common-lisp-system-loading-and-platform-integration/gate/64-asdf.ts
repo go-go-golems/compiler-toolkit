@@ -19,13 +19,18 @@ export default (g: GateConfig) => {
   function suite(entry: string, script: string, what: string, args: string[] = [], reference = false) {
     const name = 'cl/asdf-' + entry;
     const argv = [...NODE, scripts + script + '.mjs', '{thirdParty}/' + data, ...args];
+    const native = args.includes('--native'), upstream = args.includes('--upstream');
     const workspaces = ['apps/common-lisp','packages/toolkit','packages/mid'];
+    if (native) workspaces.push('packages/run', 'packages/backend');
     const paths = [...new Set([scripts + '20-*', scripts + script.slice(0, 2) + '-*', scripts + 'sample/*'])];
+    if (upstream) paths.push(scripts + '12-*');
     g.suite({
       name, what, cwd: '.', report: 'exit',
-      argv: reference ? argv : ['bash', '-ec', '"$@" && TK_CHECKS=1 "$@"', 'two-modes', ...argv],
-      arch: reference ? ['x64'] : ['x64','arm64'], jobs: 1, minutes: 2, timeout: 20, fetch: [data], workspaces,
-      inputs: { paths, tools: reference ? NATIVE_TOOLS : ['node'], npm: true },
+      argv: reference || args.includes('--sweep') ? argv : ['bash', '-ec', '"$@" && TK_CHECKS=1 "$@"', 'two-modes', ...argv],
+      arch: reference ? ['x64'] : ['x64','arm64'], jobs: 1,
+      minutes: upstream ? 60 : native ? 6 : 2,
+      timeout: upstream ? 240 : 20, fetch: [data], workspaces,
+      inputs: { paths, tools: reference || native ? NATIVE_TOOLS : ['node'], npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });
     g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
@@ -35,6 +40,12 @@ export default (g: GateConfig) => {
   suite('sample', '21-sample', 'Exercise ASDF discovery, compilation, repeated loads and content-sensitive edits');
   suite('alexandria', '23-libraries', 'Compile Alexandria and run upstream RT in both test modes', ['alexandria']);
   suite('cl-ppcre', '23-libraries', 'Compile CL-PPCRE and check the scanner and capture packets', ['cl-ppcre']);
+  suite('native-alexandria', '23-libraries', 'Compile Alexandria and its RT suite to native', ['alexandria', '--native']);
+  suite('native-cl-ppcre', '23-libraries', 'Compile CL-PPCRE and its scanner to native', ['cl-ppcre', '--native']);
+  suite('character-sweep', '23-libraries', 'Exercise the upstream optimized character tests independently',
+    ['cl-ppcre', '--upstream', '--sweep']);
+  suite('ppcre-upstream', '23-libraries', 'Run the complete upstream CL-PPCRE tests on the VM', ['cl-ppcre', '--upstream']);
+  suite('native-ppcre-upstream', '23-libraries', 'Run the complete upstream CL-PPCRE tests natively', ['cl-ppcre', '--upstream', '--native']);
   suite('reference', '23-reference', 'Compare ASDF pathnames and both upstream test operations on SBCL', [], true);
   suite('boot', '20-port', 'Observe real ASDF method dispatch in an isolated source registry');
 };

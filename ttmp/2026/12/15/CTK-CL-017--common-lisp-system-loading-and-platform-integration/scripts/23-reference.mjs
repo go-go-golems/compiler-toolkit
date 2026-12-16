@@ -1,20 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { reference } from './20-reference.mjs';
 import { fixture } from './20-fixture.mjs';
 
 const roots = ['cl-alexandria','cl-ppcre','trivial-gray-streams','flexi-streams'];
 fixture(roots, (_, dir) => {
-  const source = file => readFileSync(join(dir, 'cl-asdf', file), 'utf8');
-  const script = source('make-asdf.sh');
-  const parts = ['header_lisp','driver_lisp','defsystem_lisp'].flatMap(key =>
-    script.match(new RegExp('^'+key+'="([^"]+)"','m'))[1].split(' '));
-  writeFileSync(join(dir, 'asdf.lisp'), parts.map(source).join(''));
-  const read = file => readFileSync(new URL(file, import.meta.url));
-  writeFileSync(join(dir, 'check.lisp'), read('23-reference.lisp'));
-  const output = execFileSync('sbcl', ['--noinform', '--no-sysinit','--no-userinit','--disable-debugger',
-    '--script','check.lisp'], { cwd: dir, encoding:'utf8' });
+  const output = reference(dir, '23-reference.lisp');
   console.log(output);
   assert.ok(output.includes('DIRECTORY "more/file.txt" "inside/"'));
   assert.match(output, /ASDF 3\.3\.7\.3/);

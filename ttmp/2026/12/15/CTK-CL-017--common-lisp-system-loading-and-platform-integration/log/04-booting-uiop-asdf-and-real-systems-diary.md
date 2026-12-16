@@ -381,3 +381,111 @@ Inspect the literal packets, the candidate key, and the order printed in `source
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-edges
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-edges,cl/asdf-interface,typecheck/apps/common-lisp
 ```
+
+## Step 7 — Reattach ASDF capabilities with no source bootstrap during restore
+
+`f794ef4` archived the executable dependency and library experiments. The new image service from `2c405d0` was merged as `f9da543`. `bec2323` separates host reattachment from running the bootstrap.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Added `systems(...).resume()` for the existing restore callback. Boot and resume use the same code that installs the filesystem, compile listener and named session operations.
+- Moved the per-World identities of installed definitions into a Lisp hash table. Each image also preserves the originating World identity for compile-only evidence, the actual port digest and registry signature.
+- Renamed cl-asdf away before restoration in the private fixture to prove the callback requires no source installation.
+
+### Why
+
+ASDF serializes component-operation times in Lisp. A separate JS-only map would lose the content identity for installed definitions. In particular, an ASD edited without a timestamp change could leave stale component structure in an image.
+
+### What worked
+
+`712231d9b92a0bcf` passed locally in both modes. The ASDF images measured 4,509,050 and 4,509,055 bytes. The restored operation compiled no files and returned 43, 44. Editing the macro and then the ASD triggered the expected actions. Remote `r8261` passed all 16 requested items on uu and bling, including the negative control, sample edits, restoration, library packets, both Alexandria test modes and the SBCL comparison.
+
+### What didn't work
+
+No failures in this step.
+
+### What I learned
+
+The existing traced image graph already captures ordinary Lisp tables. Saving that state in a second host registry would duplicate ownership.
+
+### What was tricky to build
+
+The setup callback runs while the fresh kernel cannot accept evaluation. It can install named functions. The existing definition cells are matched to these names during relocation. Restored code then sends the saved registry signature and input key with each operation.
+
+### What warrants a second pair of eyes
+
+The build revision remains a caller-controlled reproducibility input. The saved registry must refer to the same physical source and artifact roots.
+
+### What should be done in the future
+
+Check real stream dependencies, full native library tests and concurrent publication.
+
+### Code review instructions
+
+Review `connect()` and `resume()` in systems.ts. Follow the two edits in `scripts/24-resume.mjs` and the actual evidence in `sources/24-resume.txt`.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-resume,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-boot,cl/asdf-sample,cl/asdf-edges,cl/asdf-resume,cl/asdf-alexandria,cl/asdf-cl-ppcre,cl/asdf-reference,typecheck/apps/common-lisp
+```
+
+## Step 8 — Switch all application compilation to native and start the CL-PPCRE suite
+
+The fixture first loads UIOP and ASDF in the VM. Before the first application operation it selects `native(nativeWindow)`. That selection applies to the application, its dependencies and the tests compiled by RT.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Ran the Alexandria upstream operation and CL-PPCRE scanner packets using both native checks modes.
+- Merged the Lisp Gray protocol `223f68e` at `d37a30d` and the I/O path `e6dcf27` at `3b40f85`. Applied the version-checked implementation branches to the private Trivial Gray Streams copy only.
+- Submitted native Alexandria and the CL-PPCRE TEST-OP for the VM and native strategy on both remote architectures. Started an independent optimized-character sweep using the upstream entry point and verbose probability output.
+
+### Why
+
+Successful compilation of CL-PPCRE does not establish that its test suite can read the Perl fixtures through actual Flexi Streams. The native checks also need evidence that runtime invocations entered generated code.
+
+### What worked
+
+Local Gate `5fb88506efeff39e` passed. Each checks mode ran the two 250-test Alexandria batches. The native invocation counters totalled 5,798,868 and 5,798,569 respectively, and 44,726 for each scanner run. The first Perl record was read using a Flexi Stream and TEST-OP began exercising the upstream file. The separate sweep entered the first probability. These are intermediate observations for CL-PPCRE.
+
+### What didn't work
+
+`git merge --no-ff e6dcf27 -m 'Integrate Gray stream I/O for CL-PPCRE upstream tests'` reported `CONFLICT (content): Merge conflict in apps/common-lisp/src/world/streams.ts`. The save method acquired both an image liveness filter and a prohibition on active output captures. I kept both and ran `git add apps/common-lisp/src/world/streams.ts && git diff --cached --check -- apps/common-lisp/src/world/streams.ts && git commit --no-edit`. A log-inspection command using `tail -4` on two files returned `tail: option used in invalid context -- 4`. `tail -n 4` read both correctly.
+
+### What I learned
+
+The Perl test input contains 1,629 forms. Five intentional upstream skips leave 1,624 checks. A short sequence of records near 300 has unusually large regular expressions. A page of ten progress dots need not correspond to the same amount of work as another page.
+
+### What was tricky to build
+
+Upstream DO-TESTS catches a body error and then reads the next record. A missing stream implementation can repeatedly fail before advancing. The fixture consumes a complete form using the same external format before starting the unmodified TEST-OP.
+
+### What warrants a second pair of eyes
+
+The 25-native summary is from the pre-Gray scanner run. It cannot establish the later result of the upstream CL-PPCRE operation. The full operation requires the test-system method and all three upstream group summaries.
+
+### What should be done in the future
+
+Collect the long-running suite results, including all unanticipated failures and upstream exclusions.
+
+### Code review instructions
+
+Trace the private port in `scripts/12-gray-port.mjs`, the checks in `scripts/23-libraries.mjs` and the progress evidence in `sources/25-native-summary.txt`.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-native-alexandria,cl/asdf-native-cl-ppcre
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-ppcre-upstream,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-ppcre-upstream,cl/asdf-native-ppcre-upstream,cl/asdf-native-alexandria
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-character-sweep
+```

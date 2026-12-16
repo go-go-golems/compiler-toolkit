@@ -367,3 +367,69 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 docmgr doctor --ticket CTK-CL-018
 git diff --check
 ```
+
+## Step 6 — Show two changes in observed values beneath a stable failure label
+
+The replay work in `cb3ec5b` found 14 reports with differences beyond simple job paths or printed object tokens. Two original pairs permit controlled tests of package mutation and random-state consumption. Gate r9118 on tree `ab96d9fa58624ee8` ran all eight sequences as j9119.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I retrieved and verified the single 540,207-byte JSON packet and checked all eight selections, the archive and order digests and the execution flags against the primary measurement. I compared the reports for repeated identical histories, with the independent isolated measurements from r9080 and with the whole ordered run from r9067. I recorded the first float in each RT report and the displayed tokens that match READ-SYMBOL.24's output pattern.
+
+### Why
+
+Seeing a random number or a package symbol in one report leaves open whether the observed differences were caused by execution history. Adding one recorded predecessor to an otherwise identical process tests that particular change directly.
+
+### What worked
+
+Each target had two identical reports when run first and two different but mutually identical reports when preceded by the selected case. In each experiment the first-only report matched the prior independent isolated run. FORMAT.E.1 before FORMAT.E.2 changed its first reported input from `-1.820981898805896d158` to `-8.72474820395183d-71`. Running READ-SYMBOL.24 before APROPOS-LIST.ERROR.2 added 88 matching printed tokens and removed none. The target mismatches stayed mismatches. All four evidence summaries reproduced exactly, 53 reference links resolved and the ticket doctor passed.
+
+### What didn't work
+
+No execution failure. Neither two-entry sequence reproduced the entire ordered report. That negative result limits the causal claim to the exact history tried.
+
+### What I learned
+
+Deleting the preceding file-creation test in the earlier experiment changed a verdict. Here, deleting the preceding random-state consumer or symbol creator changed the observed inputs or values while preserving the verdict.
+
+### What was tricky to build
+
+The pinned exponent test prints only inputs involved in a discrepancy. The first reported float may occur after several successful inputs. The reader creates 1,000 candidate names with two letters and zero to three digits on either side. The token count concerns only names matching that shape and containing X in the displayed APROPOS-LIST result. The regular-expression probe accepted `006WX`, `DX28`, `XO` and `92XX90` and rejected `9Y3`.
+
+### What warrants a second pair of eyes
+
+Use the digest-checked raw frame for actual reports. Inspect `reader/reader-test.lsp`, `environment/apropos-list.lsp` and `printer/format/format-e.lsp` in the pinned archive before generalizing the result to another implementation.
+
+### What should be done in the future
+
+Join the ordered reference to the candidate profiles using `73-compare.py` at integration. Preserve the original history or state the change when interpreting a discrepancy.
+
+### Code review instructions
+
+Read the values table in reference/70. Reproduce `76-history-summary.txt` with `76-inspect.py` and compare the two booleans for repeats with the two booleans for prior independent runs.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-history
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9118
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9118 cl/sbcl-rt-history@x64 --tail 290
+p=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/76-history-log.txt; a=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/76-history-log.txt.gz; grep -q '^r9118 cl/sbcl-rt-history @x64 .*its items passed' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk18-sbcl-log.X6PVZt/ && ls -l "$a" | awk '{print $5,$NF}'
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/76-inspect.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/76-history-log.txt.gz > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/76-history-summary.txt
+(cd ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification && python3 scripts/71-ledger.py sources/74-ordered-log.txt.gz sources/74-stock-log.txt.gz --compare sources/74-local-ordered.txt.gz --save | cmp - sources/71-ledger.txt && python3 scripts/72-inspect.py sources/72-effects-log.txt.gz --save 72-effect-records | cmp - sources/72-effects-summary.txt && python3 scripts/75-compare.py sources/75-printer-log.txt.gz sources/75-other-log.txt.gz --save | cmp - sources/75-fresh-summary.txt && python3 scripts/76-inspect.py sources/76-history-log.txt.gz | cmp - sources/76-history-summary.txt)
+python3 - <<'PY'
+from pathlib import Path
+import re
+chapter=Path('ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/70-measuring-the-complete-pinned-rt-suite-on-sbcl.md')
+links=re.findall(r'\]\(([^ )#]+)',chapter.read_text())
+missing=[link for link in links if not (chapter.parent / link).is_file()]
+print(len(links), 'links', missing)
+assert not missing
+PY
+docmgr doctor --ticket CTK-CL-018
+git diff --check
+```

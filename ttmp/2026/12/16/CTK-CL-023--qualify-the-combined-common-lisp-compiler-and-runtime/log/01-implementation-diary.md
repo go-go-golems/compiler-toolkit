@@ -1,0 +1,98 @@
+---
+Title: Implementation diary
+Ticket: CTK-CL-023
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: Joint qualification of compilation, execution, bounded storage, transport and deployment
+LastUpdated: 2026-12-16T04:49:10.447375163-05:00
+WhatFor: Establish the evidence for the combined Common Lisp application
+WhenToUse: Before changing activation, recovery or compiler behavior and before making release claims
+---
+
+# Implementation diary
+
+
+## Step 1 — Freeze the reference and define the combined deployment study
+
+The component studies converge at the same public session. I created a separate branch for the combined product, before merging any of them.
+
+I used the CL-018 branch at `1e9ec88` as the starting point. The native x64 RT request was still in progress. I kept each completed registry result separate from this new study.
+
+### Prompt Context
+
+**User request (verbatim)**
+
+ok, the goal is to create an industrial-grade lisp compiler. continue following the roadmap and for whatever tickets ahead of you Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+
+As you then go trough the tickets and work (in parallel subagents or serially), before you start a ticket, make sure to flesh out the design document in full with all the gained new knowledge, and then start working on them, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+After each ticket is done,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+
+Do add some "retrospective" tickets in there that are used to assess and refactor and tighten up things and take a step back, to stay in line with building a powerful reusable toolkit, using common lisp as a pressure point to make the thing coherent, elegant, reusable, consistent, around a set of sound core components.
+
+Leverage the fact that we can so easily define IRs and compiler passes and different approaches to be bold and not hesitate to run experiments and try different avenues.
+
+ Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Continuation (verbatim)**
+
+continue
+
+### What I did
+
+- Compared the product paths with `d088918` and reviewed the six heads against their common ancestor `8df03f6`.
+- Traced the public compilation, image and receiver APIs, the ownership lifecycle and the arithmetic lowerer. Wrote a design covering a real interaction between those subsystems.
+- Checked the ticket with docmgr and uploaded the guide before integration.
+
+### Why
+
+The earlier compiler can remain an independent comparison even while the new worktree combines activation, recovery and compilation changes.
+
+### What worked
+
+Git found no product differences between the specified CL-018 commits. Docmgr reported all checks passed. The reMarkable listing confirmed `CTK-CL-023 Qualifying the integrated Common Lisp compiler and runtime` under `/ai/2026/12/16/Compiler-Toolkit/Common-Lisp`.
+
+### What didn't work
+
+The inspection `rg -n 'Space 123|#\\\\Space|right-margin' apps/common-lisp/test/*pretty*` in the CL-020 tree reported `zsh:1: no matches found: apps/common-lisp/test/*pretty*`. Searching the actual `*test.ts` files identified `readability.test.ts`. The Git ancestor command used the plain `git merge-base HEAD "$c"` fallback because this Git does not support the attempted `--short` switch on that command.
+
+### What I learned
+
+The earlier scalar experiment's aggregate performance depends heavily on whether an inner call crosses the machine interface. The release comparison must retain the helper workload.
+
+### What was tricky to build
+
+A held closure has an identity even after its source name is reassigned. Testing the named entry alone could miss incorrect replacement of a saved function.
+
+### What warrants a second pair of eyes
+
+Check the matching of enabled CTK and SBCL names, and the receiver-side capacity calculation in the proposed study.
+
+### What should be done in the future
+
+Merge the product paths, verify the public client in Gate and submit the long controls as soon as the intended runtime is settled.
+
+### Code review instructions
+
+Read the guide through section 5, then inspect CL-019’s bounded drive, RET6’s frame choice and CL-022’s private exit. Check the matrix method against the packed CL-018 observations.
+
+### Technical details
+
+```sh
+git worktree add -b ctk-cl/023-integrated /tmp/ctk-cl-023-integrated 1e9ec88
+cd /tmp/ctk-cl-023-integrated
+npm ci --offline --no-fund --no-audit
+docmgr ticket create --ticket CTK-CL-023 --title "Qualify the combined Common Lisp compiler and runtime" --topics frontend,testing && docmgr doc add --ticket CTK-CL-023 --doc-type design-doc --title "Validating deployment and language behavior after compiler and runtime integration" && docmgr doc add --ticket CTK-CL-023 --doc-type log --title "Implementation diary"
+docmgr task add --ticket CTK-CL-023 --text "Reconstruct independent baselines, document the supported domain and deliver the full guide before combining work" && docmgr task add --ticket CTK-CL-023 --text "Integrate compiler, runtime and Gate changes in a separate worktree and identify the exact product tree" && docmgr task add --ticket CTK-CL-023 --text "Exercise measured cross-feature interactions with the same program from source, compiled file and restored image" && docmgr task add --ticket CTK-CL-023 --text "Run the inherited regression sets and checkpoint, then reconcile all four ordered registries by test name" && docmgr task add --ticket CTK-CL-023 --text "Verify real ASDF systems, stream and host applications, recovery under churn and distribution checks on both hosts" && docmgr task add --ticket CTK-CL-023 --text "Measure compilation and program cost on the integrated compiler against the frozen comparisons" && docmgr task add --ticket CTK-CL-023 --text "Publish the qualified scope, limitations, reproduction procedure and deep technical review"
+git diff --exit-code d088918 HEAD -- apps packages tools .gate.d package.json package-lock.json
+docmgr task check --ticket CTK-CL-023 --id gr93 && docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/design-doc/01-validating-deployment-and-language-behavior-after-compiler-and-runtime-integration.md --file-note "apps/common-lisp/src/world/session.ts:Load and restore a receiving session" --file-note "apps/common-lisp/src/world/machine.ts:Coordinate activation and recovery" --file-note "apps/common-lisp/src/world/native.ts:Observe native graph selection and execution" --file-note "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/15-matrix.py:Regenerate and compare ordered results" --file-note "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh:Exercise installed applications and the upstream test operation" --file-note "ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh:Select the inherited studies" && docmgr doctor --ticket CTK-CL-023
+remarquee upload bundle /tmp/ctk-cl-023-integrated/ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/design-doc/01-validating-deployment-and-language-behavior-after-compiler-and-runtime-integration.md --name "CTK-CL-023 Qualifying the integrated Common Lisp compiler and runtime" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep 023
+```

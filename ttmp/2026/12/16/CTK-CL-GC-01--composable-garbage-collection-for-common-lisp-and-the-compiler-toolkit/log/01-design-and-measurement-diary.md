@@ -394,3 +394,73 @@ remarquee upload bundle ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collect
 ```
 
 The reMarkable receipt is [12-reader.txt](../sources/12-reader.txt). The archive reader requires the sibling PERF-07 ticket.
+
+## Step 6: Publish the measurement report
+
+Commit `8145d7c` records the checked guide and its delivery. I wrote a separate article following one program registration through exact marking, the controlled trials and the remaining proof obligations for the young collector.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Design a small collector grammar and measure its assumptions against real Common Lisp heaps. Keep the experiment in the ticket and deliver a technical guide on reMarkable.
+
+**Inferred user intent**
+
+Determine how to compare and reuse sound collectors with explicit boundaries between plan construction, execution and inspection.
+
+### What I did
+
+I created [Why a Lisp collector scans installed programs](../reference/01-why-a-lisp-collector-scans-installed-programs.md) and copied the same body into the dated project directory of go-go-parc. The vault commit after rebase is `1607010`.
+
+### Why
+
+The implementation guide is organized by the order of a future change. An article can develop the narrower question of how an installed program affects the response time of a long running service.
+
+### What worked
+
+The article body was identical in the ticket and vault at publication. The normal push updated `origin/main` from `3a18c84` to `1607010`. Both local and remote tracking heads reported `1607010`.
+
+### What didn't work
+
+The first `git push origin main` after vault commit `ae9d731` reported `! [rejected] main -> main (fetch first)` and `error: failed to push some refs to 'ssh://github.com/go-go-golems/go-go-parc'`. I fetched the two new upstream commits. Their six reports under December 15 were disjoint from my article. I rebased my sole unpublished commit and retried without force.
+
+### What I learned
+
+The best evidence for a change is the agreement between the trace, the paired service experiments and the control that retains duplicate references. The additional packed representation did not improve the case for changing representation.
+
+### What was tricky to build
+
+I kept the user-visible article independent of the remote execution details, kept those commands with this diary and included the archive reader in both documents.
+
+### What warrants a second pair of eyes
+
+Review the distinction between an observed host edge and a production barrier and the denominator used for survival. The remaining work list is intentionally open.
+
+### What should be done in the future
+
+Carry the measurements forward to the installation and retirement experiments in section 9 of the guide.
+
+### Code review instructions
+
+Read the article alongside `sources/03-study.tsv`, `sources/06-repeat-pairs.tsv` and `sources/10-pairs.tsv`. `git show --stat 1607010` in the vault shows one changed file.
+
+### Technical details
+
+```sh
+cd ../go-go-parc
+git push origin main
+git fetch origin main
+git log --oneline --left-right --max-count=7 main...origin/main
+git diff --name-only main...origin/main
+git rebase origin/main
+git diff --check origin/main..HEAD
+git diff --stat origin/main..HEAD
+git push origin main
+git rev-parse --short HEAD
+git rev-parse --short origin/main
+```

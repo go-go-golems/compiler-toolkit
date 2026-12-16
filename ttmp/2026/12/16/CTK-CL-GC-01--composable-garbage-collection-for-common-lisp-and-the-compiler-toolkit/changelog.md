@@ -19,3 +19,7 @@ Reproduce the installed-name experiment on a second image, separate preparation 
 ## 2026-12-16
 
 Delivered the ten-section collector design guide to /ai/2026/12/16/Compiler-Toolkit/Common-Lisp on reMarkable. Production collector work remains open.
+
+## 2026-12-16
+
+Publish the collector study as a technical report in go-go-parc at 1607010.

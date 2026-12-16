@@ -58,5 +58,6 @@ Prepare an owned list of stable program names before considering a nursery. A re
 - [Archived trace totals](sources/03-study.tsv) and [timing and index receipts](sources/08-receipts.txt) identify the observations and the separate replay.
 - [Runnable study builder](scripts/01-study.mjs) and [proposed caller contract](scripts/11-api.ts) have different jobs. Only the former runs against real traces.
 - [reMarkable delivery](sources/12-reader.txt) records the guide in `/ai/2026/12/16/Compiler-Toolkit/Common-Lisp`.
+- [Why a Lisp collector scans installed programs](reference/01-why-a-lisp-collector-scans-installed-programs.md) is the project report. Its go-go-parc edition is `Projects/2026/12/16/PROJECT REPORT - CTK-CL-GC-01 - Why a Lisp collector scans installed programs.md`, commit `1607010`.
 
 The investigation and guide are complete. The remaining tasks describe implementation and qualification work. No default has changed.

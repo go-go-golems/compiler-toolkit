@@ -1,0 +1,24 @@
+#gate node_modules ready
+#gate cl/scheme-snapshot: bash -c node --conditions=ctk-source --stack-size=4000 --test test/publication.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/publication.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/bcf9af-j3/enforce/apps/scheme on CPUs 0,1,2,3; whole; 2026-12-16T03:03:59.762Z
+#gate enforced: 275 of the tree's 8666 files (its declared inputs), traced
+✔ direct forwards a shared pair through nested calls on WebAssembly and native re-entry (1191.162211ms)
+✔ checked forwards a shared pair through nested calls on WebAssembly and native re-entry (131.530473ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2343.151957
+✔ direct forwards a shared pair through nested calls on WebAssembly and native re-entry (281.853601ms)
+✔ checked forwards a shared pair through nested calls on WebAssembly and native re-entry (196.079866ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1257.912277

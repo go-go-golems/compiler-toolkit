@@ -8,12 +8,22 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/scheme/src/heap.ts
+      Note: Compiler-generated copying collector
+    - Path: repo://apps/scheme/test/publication.test.ts
+      Note: Scheme, native snapshot and WebAssembly alias checks
+    - Path: repo://packages/mid/src/opt/gcroots.ts
+      Note: Root placement and repair
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/11-scheme-publication.mjs
+      Note: Program counters and stress observations
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/12-programs.mjs
+      Note: Source cases and expected observations
 ExternalSources: []
-Summary: "Measure precise root publication, forwarding and tail transfer with real Scheme programs."
+Summary: Measure precise root publication, forwarding and tail transfer with real Scheme programs.
 LastUpdated: 2026-12-15T21:53:48.953315224-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Reproduce the Scheme side of the native publication review.
+WhenToUse: When changing root placement, tail transfer or native instance memory reads.
 ---
 
 # Scheme publication and tail transfer diary
@@ -142,4 +152,57 @@ Compare `sources/11-calibrate-job.txt` and `sources/12-select-job.txt`. Inspect 
 ```sh
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/scheme-roots
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/scheme-roots
+```
+
+## Step 3 — Decode shared objects from the stateful native host
+
+The Wasm selection and stress controls landed in `1c9b795`. I merged the stateful native host change `8415440` as `57509ed` and used its explicit-range snapshot in a Scheme regression test. The test makes one branch enter a second procedure and observe a mutation through an alias.
+
+### Prompt Context
+
+See Step 1 for the user request. The held-out comparison needs the identical client source and collector policy on both native and WebAssembly instances.
+
+### What I did
+
+- Added `apps/scheme/test/publication.test.ts` for the two compiler routes, plus ticket suite `gate/67-scheme-snapshot.ts`. Added a caller and ownership notes to the Scheme README.
+- Checked the Scheme `eq?` result before decoding, compared printed text and then read the two pair fields separately to verify their object identities.
+- Ran each instance twice to exercise re-entry and kept cleanup in `finally`. Renamed this log from prefix 03 to 05 because the parallel transport checkout also started with prefix 03.
+
+### Why
+
+A decoder can print equal values even when a collector has incorrectly duplicated an object. An alias test inside Scheme and a direct equality test between the two words in each memory show more than the printed text alone. This avoids comparing raw address placement between backends.
+
+### What worked
+
+Local Gate tree `09ba0a9b409e337c` passed Scheme type checking and both checks modes, two tests each. The Node test runner reported 2,343.15 ms and 1,257.91 ms for the new file locally. Both runs decoded `((42) (42))` and retained one shared pair.
+
+### What didn't work
+
+`rg -n 'global.addr|tableFunctions|GlobalEscapes|\.mods' packages/mid/test/{opt,alias}.test.ts` referenced a missing `alias.test.ts` during the separate audit. Searching `packages/mid/test` directly located the alias tests in `opt.test.ts`. No Scheme test failed.
+
+### What I learned
+
+The snapshot returns an owned `DataView`. Prefix reads are necessary for the current decoder because encoded references use absolute addresses. The fixed test layout guarantees that all data are in its initial pages.
+
+### What was tricky to build
+
+Calling `main` resets the instance heap and can reuse the previous addresses. Snapshotting immediately keeps each result paired with the exact instance contents at return. The test reads the new view before each call to `main` can run again.
+
+### What warrants a second pair of eyes
+
+The two paths intentionally demand different call behavior. The later pass over the branch fixture will check actual call-site counts after optimization.
+
+### What should be done in the future
+
+The coordinator is handling the separate Mid tail index and reachability findings. My remaining work is the native profile comparison and the two-host evidence.
+
+### Code review instructions
+
+Start with `apps/scheme/test/publication.test.ts`. The setup shares one compiler graph between the direct and checked branches. Inspect the new `snapshot` operation in `packages/run/src/native/instance.ts`.
+
+### Technical details
+
+```sh
+git merge --no-edit 8415440
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/67-scheme-snapshot.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/scheme-snapshot,typecheck/apps/scheme
 ```

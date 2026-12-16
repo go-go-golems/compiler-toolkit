@@ -153,3 +153,28 @@ console.log(decode(result as bigint), vm.invoke('__reclaimed', [])[0]);
 Pass heap options as the fourth argument to `compile` or the second argument to `lower`. Sizes are positive multiples of eight bytes. The root stack defaults to one 64 KiB page. The active heap grows as needed up to `heapBytes`, which defaults to the largest aligned capacity leaving room for a copy of the entire heap in 32-bit linear memory. The copy buffer starts just after the occupied heap. A bounded heap must fit each live graph and the allocations until the next poll. Straight-line allocation and host calls finish without collection. A large retained list, a deep non-tail call chain or a burst larger than the available space can still trap.
 
 Use `stress: true` to collect on every procedure entry with a nonempty heap and poison discarded bytes. The zero-argument exports `__collections` and `__reclaimed` count collections and reclaimed bytes modulo 2³² since entering `main`. `__copied` reports the last live byte count including headers. Host port state and host input buffers are outside the linear-memory bound.
+
+### Read a native heap result
+
+A Scheme pair result is a tagged address in the current instance. Use [Run's native instance](../../packages/run/README.md) on a supported Linux host for trusted modules with no host services. Read a **prefix beginning at zero** so the decoder can use absolute addresses. In this example the active heap, its copy area, the root stack and the fixed data all fit in the initial memory. Arbitrary programs may grow memory beyond the initial size.
+
+```ts
+import { compiler, decode } from '@go-go-golems/ctk-scheme';
+import { PAGE } from '@go-go-golems/ctk-run';
+import { nativeInstance } from '@go-go-golems/ctk-run/instance';
+
+const g = compiler("(let ((p (list 42))) (list p p))", {
+  heap: { heapBytes: 4096, rootBytes: 1024 },
+});
+const app = g.get('checked'); // or g.get('direct')
+const vm = nativeInstance(app.program);
+try {
+  const [raw] = vm.invoke('main', [], { params: [], results: ['i64'] });
+  const memory = vm.snapshot(0, app.program.module.mems[0]!.limits.min * PAGE);
+  console.log(decode(raw, memory)); // ((42) (42))
+} finally {
+  vm.close();
+}
+```
+
+A snapshot owns its copy. Capture it after the call and before invoking `main` again. Printing a list loses sharing information. The [native re-entry test](test/publication.test.ts) also compares the two references within each result after collection.

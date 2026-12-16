@@ -1,0 +1,16 @@
+.gate.d/79-residency.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-residency.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-07-residency for ctk-perf07-residency on tree 91745295068c184d (HEAD e9ae0c7 + changes): 2 demands, 2 items before listing
+  required    cl/rss-probe                        x64
+  required    cl/rss-probe                        arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 91745295068c184d in 4.7 s
+uu: copied tree 91745295068c184d in 11.3 s
+submitted r10951: test ctk/cl-perf-07-residency: 2 items, expected about 2 min (configured times: no run of these suites measured yet)
+[1:01] r10951: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-07-residency (r10951) on tree 91745295068c184d after 1:20: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/rss-probe: part of test's plan
+  (judged by the expectations it was submitted with, config b04a79836dcf; this checkout is tree 79f78061ef398bae)
+pass  cl/rss-probe @x64                    uu        ok 1
+pass  cl/rss-probe @arm64                  bling     ok 1

@@ -402,6 +402,9 @@ try {
   regions, direct steps, successful guarded calls, misses, kernel outcomes, requests
   by operation, Lisp words transferred, linked and released units and image bytes.
   The timing of a workload depends on the cost and frequency of its machine operations.
+  Wrap compilation or loading in `tk.instrument` to see `cl.read`, `cl.expand-head`,
+  `cl.verify-bytecode`, `cl.verify-sites`, graph stages, Mid passes and link stages.
+  Use a separate uninstrumented run for elapsed times.
   See [mixed calls](test/native-machine.test.ts) and [guard tests](test/numeric.test.ts).
 
 ## Closed Mid compilation

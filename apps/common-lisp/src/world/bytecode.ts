@@ -240,7 +240,7 @@ export function compileBytecode(core: CoreProgram): Bytecode {
   }
   const bindings = core.bindings.map(b => ({ ...b, indirect: b.assigned && b.captured }));
   const program = { bindings, literals, functions: core.lambdas.map(fn => lower(fn, literal, bindings)) };
-  verifyBytecode(program);
+  tk.stage('cl.verify-bytecode', () => verifyBytecode(program));
   return program;
 }
 

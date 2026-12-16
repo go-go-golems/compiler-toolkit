@@ -1,4 +1,4 @@
-import { Documented } from '@go-go-golems/compiler-toolkit';
+import { Documented, tk } from '@go-go-golems/compiler-toolkit';
 import { installCompilation } from './compiler-symbols.ts';
 import { Conditions, type Prompt } from './conditions.ts';
 import type { Debugger } from './debugger.ts';
@@ -146,7 +146,8 @@ export class KernelSession extends Documented {
   private read(source: string, file: string, mode?: FileMode) {
     const input = this.source(source, file);
     try {
-      for (let form = input.read(); form; form = input.read()) {
+      const read = () => tk.stage('cl.read', () => input.read());
+      for (let form = read(); form; form = read()) {
         this.result = [];
         const values = this.process(form, new Environment(), mode);
         if (!mode) this.result = values;
@@ -162,7 +163,7 @@ export class KernelSession extends Documented {
     return heap.scope(keep => {
       const syntax = new Syntax(world, keep);
       const expansion = new Expansion(syntax, macros);
-      const form = expansion.head(input, env);
+      const form = tk.stage('cl.expand-head', () => expansion.head(input, env));
       const group = (forms: readonly Occurrence[], inner: Environment, phase?: FileMode) => {
         let packet = [nil];
         for (const child of forms) packet = this.process(child, inner, phase);

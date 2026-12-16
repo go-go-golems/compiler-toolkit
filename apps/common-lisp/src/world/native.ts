@@ -1,4 +1,4 @@
-import { Documented } from '@go-go-golems/compiler-toolkit';
+import { Documented, tk } from '@go-go-golems/compiler-toolkit';
 import { mid, type MidPlan, type MidProgram } from '@go-go-golems/ctk-mid';
 import type { Backend, Executable, FormGraph, FormStages, Original, RegionEvent } from './backend.ts';
 import { kernel } from './kernel.ts';
@@ -43,7 +43,7 @@ export class Native extends Documented<{ plan: string }> implements Backend {
       .node('flow', ['bytecode'], nativeFlow)
       .node('sites', ['flow', 'kernel'], (flow, proof) => nativeSites(flow, world, proof, select))
       .node('mid', ['sites', 'kernel'], (sites, proof) => {
-        verifySites(sites, world, proof);
+        tk.stage('cl.verify-sites', () => verifySites(sites, world, proof));
         return lowerNative(sites, world, selected);
       });
     g.stages().get('kernel').doc({ summary: 'Prove an optional integer entry interval and its operator dependencies.' });

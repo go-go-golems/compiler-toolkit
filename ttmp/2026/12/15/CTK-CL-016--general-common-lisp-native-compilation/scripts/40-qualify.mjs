@@ -36,7 +36,7 @@ if (process.argv.includes('--sbcl')) {
   const stages = new Set();
   const file = tk.instrument({ after(e) { if (e.kind === 'stage') stages.add(e.name); } },
     () => compiler.compile(source, '40-program.lisp'));
-  assert(stages.has('core') && stages.has('bytecode'));
+  for (const stage of ['core', 'bytecode', 'cl.read', 'cl.expand-head', 'cl.verify-bytecode']) assert(stages.has(stage), stage);
   console.log('compiled', file.describe(), [...stages]);
   compiler.close();
 
@@ -55,7 +55,10 @@ if (process.argv.includes('--sbcl')) {
     try {
       if (link) session.use(native(link).plan(plan).specialize(select));
       tk.instrument({ after(e) { if (e.kind === 'stage') seen.add(e.name); } }, () => session.load(file));
-      if (link) for (const stage of ['flow', 'sites', 'mid']) assert(seen.has(stage), stage);
+      if (link) for (const stage of ['flow', 'sites', 'mid', 'cl.verify-sites']) assert(seen.has(stage), stage);
+      if (link === nativeWindow) for (const stage of ['window.target', 'window.assemble', 'window.open'])
+        assert(seen.has(stage), stage);
+      if (label === 'general') assert(seen.has('window.loader'));
       session.use(); // VM drivers ensure that only the definitions are counted.
       const before = session.describe().native;
       for (const { form, value } of cases) {

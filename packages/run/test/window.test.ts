@@ -209,3 +209,20 @@ test('a custom Mid plan cannot widen a previously valid store past its declared 
   plan.run(unit.ir);
   assert.throws(() => nativeWindow(unit, [1, 3]), /next: i64.store requires fixed/);
 });
+
+test('window stages expose target and link work and release a new image on observer failure', () => {
+  const before = mappings(), names: string[] = [];
+  assert.throws(() => tk.instrument({ after(e) {
+    if (e.kind !== 'stage') return;
+    names.push(e.name);
+    if (e.name === 'window.loader' || e.name === 'window.open') assert.equal(e.result, undefined);
+    if (e.name === 'window.open') {
+      assert.equal(mappings(), before + 1);
+      throw Error('observer stopped');
+    }
+  } }, () => nativeWindow(kernels(), [1, 3])), /observer stopped/);
+  assert.equal(mappings(), before);
+  assert(names.includes('window.target'));
+  assert(names.indexOf('window.assemble') > names.indexOf('window.target'));
+  assert(names.indexOf('window.open') > names.indexOf('window.assemble'));
+});

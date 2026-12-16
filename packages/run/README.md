@@ -72,6 +72,8 @@ The [window checker](src/native/window-image.ts) validates a private copy before
 - Integer constants, comparisons, arithmetic without traps, shifts, rotations, signed and unsigned high products, overflow predicates, integer conversions and `select` are supported. Control uses typed block arguments, jumps, branches, dense zero-based switches and returns.
 - Calls, imports, traps, global state, data and element segments, tables, tags, memory growth and dynamic addresses are excluded.
 
+Use `tk.instrument` to observe `window.target`, `window.assemble`, the first `window.loader` build in a process, and `window.open` for each acquired image. A failed observer releases a newly opened image before propagating the failure.
+
 The [loader](src/native/window.c) calls the generated ABI array entry without installing guest signal handlers. It clears the borrowed address before returning to JavaScript. Native code runs with the privileges and stack of the Node process. The frontend is responsible for termination and practical stack usage. Use the separate host for programs requiring guest traps or persistent state.
 
 ## Commands

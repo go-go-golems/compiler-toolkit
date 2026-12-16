@@ -80,7 +80,9 @@ export function withWindowImage<T>(program: MidProgram, words: readonly number[]
   verifyWindow(unit, widths);
   if (process.platform !== 'linux' || (process.arch !== 'x64' && process.arch !== 'arm64'))
     throw new Error('native window requires Linux x64 or arm64');
-  const { asm } = compileMid(unit.module, unit.ir, { target: hostTarget(), features: unit.features, verify: true, vectorize: false });
+  const { asm } = tk.stage('window.target', () => compileMid(unit.module, unit.ir, {
+    target: hostTarget(), features: unit.features, verify: true, vectorize: false,
+  }));
   // compileMid mutates its private Mid in target preparation. Recheck the
   // operations it selected from before assembling or opening the image.
   verifyWindow(unit, widths);
@@ -89,12 +91,21 @@ export function withWindowImage<T>(program: MidProgram, words: readonly number[]
   try {
     // The loader can still hold an unlinked file. Never reuse its dlopen name.
     const path = join(dir, randomUUID() + '.so');
-    assembleSo(asm, path);
+    tk.stage('window.assemble', () => assembleSo(asm, path));
     const bytes = statSync(path).size;
-    const load = loader ??= createRequire(import.meta.url)(buildWindowLoader(dir)) as Load;
+    if (!loader) tk.stage('window.loader', () => { loader = createRequire(import.meta.url)(buildWindowLoader(dir)) as Load; });
+    const load = loader!;
     return use(() => {
-      const handle = load(path, counts);
-      return { bytes, invoke: (i, frame) => handle.invoke(i, frame), close: () => handle.close() };
+      let handle!: ReturnType<Load>;
+      try {
+        // The instrument observes the phase, never the private loader handle.
+        // If its after-hook throws, nobody else can release this new reference.
+        tk.stage('window.open', () => { handle = load(path, counts); });
+        return { bytes, invoke: (i, frame) => handle.invoke(i, frame), close: () => handle.close() };
+      } catch (cause) {
+        handle?.close();
+        throw cause;
+      }
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

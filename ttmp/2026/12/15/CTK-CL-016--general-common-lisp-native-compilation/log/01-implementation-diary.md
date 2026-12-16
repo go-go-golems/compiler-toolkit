@@ -301,3 +301,54 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
 docmgr task check --ticket CTK-CL-016 --id de0x,66wh
 ```
+
+## Step 6 — Measure stage work and retain fewer temporary packet stores
+
+The program checks landed at `08cad47`. I merged the measured emitter implementation at `b666679` and the final emitter diary at `2122b4d`. I then added bounded instrumentation to the specific compiler and loader phases that were missing from a stage trace.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I observed `tk.instrument` with the workload before relying on it. I added `tk.stage` around the top-level reader, head expansion, verification of the schedule and site map, native target preparation, assembly, first loader build and image opening. Anonymous loader handles are never returned to observers. A failing completion observer closes its new image. I added live mapping and stage assertions plus the public README description.
+
+### Why
+
+An end-to-end compile includes both Lisp work and linker work. The existing stage instrument observes nested passes with total and self time. No new timing framework is necessary.
+
+### What worked
+
+Local tree `c32d900c6a1ef6a2` passed 11/11. After making the loader stage's result opaque and asserting actual phases, `r7722` passed 20/20 including the desktop and ARM workload checks and 20 Run tests per mode per host. The optimized emitter reduced standard-plan static stores from 244 to 196 over six modules. It held loads at 82, Wasm shrank from 4,843 to 4,421 bytes and the counts of attributed assembly lines fell from 795 to 742 and 948 to 858.
+
+### What didn't work
+
+The declared branch probes passed. The emitter worktree's intentional missing store caused seven failures in `sources/36-omit-miss.txt`. See `log/05-mid-diary.md`. During earlier code navigation I looked for `packages/toolkit/src/graph.ts`, which does not exist. `rg -n 'class StageGraph' packages/toolkit/src` located `stages.ts` and the call to `stageStep`.
+
+### What I learned
+
+The standard plan did not remove the original packet stores because the intermediate memory is observable in Mid. The emitter knows the packet stack and the exact branch that needs the old operands, so it can delay writes within a basic block.
+
+### What was tricky to build
+
+An instrument observes the result of a completed stage. Publish a void result for the loader and native handle, and keep ownership inside Run until the open stage completes. The test throws from the completion hook and counts mappings after unwind.
+
+### What warrants a second pair of eyes
+
+The compiler instrumentation is scoped. Observer events have an overhead. Use the uninstrumented measurements to compare programs, and the profile run only for attribution. Static assembly lines are not a latency metric.
+
+### What should be done in the future
+
+Pair the Lisp sources with the existing SBCL worker and measure current policies in fresh processes.
+
+### Code review instructions
+
+Compare `native-mid.ts` to `sources/35-projected.txt`, and `packages/run/src/native/window-image.ts` to the observer test in `packages/run/test/window.test.ts`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/63-workloads.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-policies,typecheck/apps/common-lisp,typecheck/packages/run,test/packages/run; npm run -s gate -- unlink 63-workloads.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/63-workloads.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e888dc4 --no-supersede --suites cl/native-policies,typecheck/apps/common-lisp,typecheck/packages/run,test/packages/run; npm run -s gate -- unlink 63-workloads.local.ts
+```

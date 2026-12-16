@@ -1,4 +1,5 @@
-import { artifactBytes } from './artifact.ts';
+import { artifactBytes, frameHeader, headerLength } from './artifact.ts';
+import { integerValue } from './bounds.ts';
 import type { FileSystem } from './file-system.ts';
 import type { Word } from './heap.ts';
 import { options } from './path-operations.ts';
@@ -6,6 +7,7 @@ import { namestring, pathname, type Path } from './pathnames.ts';
 import { accessFile, streamError, type ByteFile } from './stream-file.ts';
 import type { Streams } from './streams.ts';
 import { CompiledFile } from './unit.ts';
+import { fileFormat } from './unit-wire.ts';
 
 export type FileContext = { file: string; path: Word; truename: Word; print: boolean };
 export interface FileRuntime {
@@ -74,6 +76,39 @@ export function publish(fs: FileSystem, path: string[], bytes: Uint8Array) {
   }
 }
 
+/** A borrowed stream need not be seekable. Let READ-SEQUENCE perform
+ * dispatch and keep Lisp calls outside the host file error translator. */
+function streamBytes(io: Streams, stream: Word) {
+  const { world: w, machine: m } = io, h = w.heap;
+  return h.scope(keep => {
+    // Balance the maximum scratch words and the number of full-block
+    // reads at the artifact limit. A short read can require further calls.
+    const block = Math.ceil(Math.sqrt(artifactBytes));
+    const buffer = keep(h.filled('octet-vector', block, 0n));
+    function read(n: number) {
+      const [end = w.nil] = m.call(w.cl('READ-SEQUENCE'), [buffer, stream, w.keyword('END'), h.integer(BigInt(n))]);
+      const count = Number(integerValue(w, end));
+      if (count < 0 || count > n) streamError(stream, 'invalid compiled file read count');
+      return count;
+    }
+    function fill(bytes: Uint8Array, at: number) {
+      while (at < bytes.length) {
+        const n = read(Math.min(block, bytes.length - at));
+        if (!n) streamError(stream, 'incomplete compiled file read');
+        for (let i = 0; i < n; i++) bytes[at++] = Number(h.integerValue(h.get(buffer, i)));
+      }
+    }
+    const header = new Uint8Array(headerLength(fileFormat));
+    fill(header, 0);
+    const { total } = accessFile(stream, () => frameHeader(fileFormat, header));
+    const bytes = new Uint8Array(total);
+    bytes.set(header);
+    fill(bytes, header.length);
+    if (read(1)) streamError(stream, 'wrong artifact length');
+    return bytes;
+  });
+}
+
 /** Pathname-based operations own their handles. A supplied stream keeps its
  * cursor and lifetime. Only provider and decoding operations translate host
  * failures into Lisp conditions. Lisp execution can cross this boundary. */
@@ -134,10 +169,11 @@ export function installFileLoader(io: Streams, runtime: FileRuntime, path: PathA
       const file = io.file(x), original = file ? path.merged(x) : undefined;
       info = { file: original ? namestring(original) : '<stream>', print,
         path: original ? keep(pathname(w, original)) : nil, truename: file?.truename ?? nil };
-      if (file?.bytes) {
-        if (file.bytes !== 1 || file.signed) streamError(x, 'compiled file requires unsigned octets');
-        const bytes = accessFile(x, () => readBytes(file.handle, io.position(x)!));
-        io.seek(x, 'end');
+      const element = w.types.streamElement(keep(io.element(x)));
+      if (element && element !== 'character') {
+        if (element.bits !== 8n || element.signed) streamError(x, 'compiled file requires unsigned octets');
+        const bytes = file ? accessFile(x, () => readBytes(file.handle, io.position(x)!)) : streamBytes(io, x);
+        if (file) io.seek(x, 'end');
         input = accessFile(x, () => CompiledFile.decode(bytes));
       } else input = x;
     } else {

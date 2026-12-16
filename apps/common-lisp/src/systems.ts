@@ -1,6 +1,8 @@
 import { Collection, Documented } from '@go-go-golems/compiler-toolkit';
 import { asdfSource } from './asdf.ts';
-import { bytes, digest } from './system-facts.ts';
+import { bytes, digest, SystemFacts, type Evidence } from './system-facts.ts';
+import type { Word } from './world/heap.ts';
+import { unpack } from './world/list.ts';
 import { segment, type FileSystem } from './world/file-system.ts';
 import { type Session } from './world/session.ts';
 
@@ -38,9 +40,9 @@ function directory(path: string) {
 function literal(value: string) { return '"' + value.replace(/["\\]/g, '\\$&') + '"'; }
 
 type Configuration = { bootstrap: string; sources: string[]; artifacts: string; revision: string };
-export type SystemEvent = Readonly<{
+export type SystemEvent = Readonly<Evidence & {
   id: string; operation: string; component: string; outcome: 'done' | 'failed' | 'current' | 'stale';
-  input?: string; output?: string; cause?: string; key?: string; previous?: string;
+  input?: string; output?: string;
 }>;
 
 export class SystemAction extends Documented<SystemEvent> {
@@ -51,7 +53,10 @@ export class SystemAction extends Documented<SystemEvent> {
     this.doc(({ params }) => ({ summary: params.operation + ' ' + params.component + ' ' + params.outcome }));
   }
   protected settings() { return this.describe(); }
-  describe(): SystemEvent { return { ...this.event }; }
+  describe(): SystemEvent {
+    const { inputs } = this.event;
+    return { ...this.event, inputs: inputs?.map(([path, sha]) => [path, sha] as const) };
+  }
 }
 
 /** One live ASDF installation, using the session's Lisp compiler and the
@@ -117,10 +122,30 @@ export class Systems extends Documented<Configuration> {
                         (asdf:initialize-source-registry
                           '(:source-registry ${registry} :ignore-inherited-configuration))
                         (asdf:initialize-output-translations
-                          '(:output-translations (t #P${cache}) :ignore-inherited-configuration))`);
-      session.platform().install(world.findPackage('CTK')!.intern('%SYSTEM-EVENT'), 3, ([op, name, ok]) => {
-        this.record({ operation: world.heap.text(op), component: world.heap.text(name),
-          outcome: ok === world.nil ? 'failed' : 'done' });
+                          '(:output-translations (t ${cache}) :ignore-inherited-configuration))`);
+      const [id] = session.evaluate('(uiop:implementation-identifier)');
+      const policy = digest(JSON.stringify([config, world.heap.text(id), digest(source), digest(methods)]));
+      const facts = new SystemFacts(files, config.artifacts, policy, !!config.revision);
+      const names = world.package('CTK');
+      const text = (word: Word) => world.heap.text(word);
+      const optional = (word: Word) => word === world.nil ? undefined : text(word);
+      session.files(facts.files);
+      session.onCompile(e => facts.compiled(e.input, e.compileOnly, e.output));
+      session.platform().install(names.intern('%SYSTEM-ACTION'), 7, ([check, op, name, inFile, outFile, dependencies, features]) => {
+        const operation = text(op), component = text(name), input = optional(inFile), output = optional(outFile);
+        const action = { operation, component, input, output,
+          dependencies: unpack(world, dependencies).map(text), features: unpack(world, features).map(text) };
+        if (check === world.nil) {
+          facts.begin(action);
+          return [world.nil];
+        }
+        const { current, ...evidence } = facts.check(action);
+        if (operation === 'compile-op' || !current)
+          this.record({ operation, component, input, output, ...evidence, outcome: current ? 'current' : 'stale' });
+        return [current ? world.t : world.nil];
+      });
+      session.platform().install(names.intern('%SYSTEM-DONE'), 1, ([ok]) => {
+        this.record({ ...facts.end(ok !== world.nil), outcome: ok === world.nil ? 'failed' : 'done' });
         return [world.nil];
       });
       session.evaluate(methods, 'ctk-asdf.lisp');
@@ -141,9 +166,48 @@ export function systems(session: Session, files: FileSystem, asdf = '/cl-asdf/')
   return new Systems(session, files, asdf);
 }
 
+// The planner resolves conditional edges, generated dependencies and
+// user methods. Traverse that graph solely to collect the ordered inputs,
+// including provider objects and the .asd file behind a prepare operation.
 const methods = `
-(defmethod asdf:perform :around ((op asdf:test-op) (component asdf:system))
+(defun ctk::%system-inputs (op component)
+  (let ((seen (make-hash-table :test 'equal)) (files nil))
+    (labels ((visit (o c)
+               (let ((key (cons o c)))
+                 (unless (gethash key seen)
+                   (setf (gethash key seen) t)
+                   (asdf/plan:map-direct-dependencies o c #'visit)
+                   (dolist (file (asdf:input-files o c))
+                     (when file (pushnew (namestring file) files :test #'equal)))))))
+      (visit op component))
+    (nreverse files)))
+
+(defun ctk::%system-visit (check kind op c)
+  (let* ((compilep (equal kind "compile-op"))
+         (input (unless (equal kind "test-op") (first (asdf:input-files op c))))
+         (output (when compilep (first (asdf:output-files op c)))))
+    (ctk::%system-action check kind (asdf:component-name c)
+                         (and input (namestring input)) (and output (namestring output))
+                         (cond (compilep (ctk::%system-inputs op c))
+                               (input (list (namestring input))))
+                         (list* (symbol-name (readtable-case *readtable*))
+                                (symbol-name *read-default-float-format*)
+                                (write-to-string *read-base* :base 10)
+                                (mapcar #'symbol-name *features*)))))
+
+${[
+  ['define-op', 'system'], ['compile-op', 'cl-source-file'],
+  ['load-op', 'cl-source-file'], ['test-op', 'system'],
+].map(([kind, type]) => {
+  const params = `((op asdf:${kind}) (c asdf:${type}))`;
+  return `
+(defmethod asdf:perform :around ${params}
+  (ctk::%system-visit nil "${kind}" op c)
   (let ((ok nil))
     (unwind-protect (multiple-value-prog1 (call-next-method) (setf ok t))
-      (ctk::%system-event "test-op" (asdf:component-name component) ok))))
+      (ctk::%system-done ok))))
+${kind === 'test-op' ? '' : `
+(defmethod asdf:operation-done-p :around ${params}
+  (and (call-next-method) (ctk::%system-visit t "${kind}" op c)))`}`;
+}).join('\n')}
 `;

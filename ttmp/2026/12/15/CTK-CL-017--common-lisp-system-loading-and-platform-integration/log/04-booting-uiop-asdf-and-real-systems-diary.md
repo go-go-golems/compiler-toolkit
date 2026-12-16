@@ -209,3 +209,65 @@ Inspect `installCompilation` and the final test in `test/compiler-interface.test
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-boot
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-boot,typecheck/apps/common-lisp
 ```
+
+## Step 4 — Attach real action inputs and verify SAMPLE across Worlds
+
+The systems entry in `3b4e0dc` now has working compiler dependencies. ASDF supplies component selection, dependencies, action order and standard methods. The host contributes a digest predicate that can make a nominally current operation stale.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Merged the validated artifact codec `3efc474` as `64b9408`. Merged nested file operations `4bf6ae8` as `3e4e539`.
+- Collected actual declared files through ASDF/PLAN:MAP-DIRECT-DEPENDENCIES and ASDF:INPUT-FILES. Added CALL-NEXT-METHOD preserving operation guards and completion observers for DEFINE-OP, COMPILE-OP, LOAD-OP and TEST-OP.
+- Added a host policy digest, ordered content hashes, per-world compile-only scope and a byte-for-byte check of a trusted sidecar against current inputs and object SHA. Reused bounded reads and same-directory publication from the file loader. An undeclared read or a compile action with no observed compilation prevents publication.
+- Added memory-provider tests for source, artifact, policy, ordered dependency, feature and metadata changes, undeclared reads and passive inspection.
+
+### Why
+
+Two writes can occur in a single universal-time second. A changed macro can affect a consumer even if the consumer bytes have never changed.
+
+### What worked
+
+`cl/asdf-interface,typecheck/apps/common-lisp` passed on `560706c5d7715732`. On `12c73c289a6ccdea` the real registry loaded SAMPLE, cold returned 41 and 42, repeat returned 43 and 44, and a fresh World loaded three objects with no compiler calls and returned 41 and 42. A timestamp-preserving edit to OPS recompiled OPS and READER. The edited and newly built programs returned 42 and 44. Truncating READER rebuilt only READER. Editing the ASD at the same timestamp reloaded its definition and rebuilt every component. A new policy invalidated the original artifacts.
+
+### What didn't work
+
+- `git merge --no-ff 3efc474 -m 'Merge validated compiled-file encoding for ASDF-managed artifacts'` produced `CONFLICT (content): Merge conflict in apps/common-lisp/src/index.ts`. I retained the new value export for CompiledFile, ArtifactLimits, the platform types and Arity, then ran `git add apps/common-lisp/src/index.ts && git diff --cached --check -- apps/common-lisp/src/index.ts && git commit --no-edit`.
+- `cl/asdf-cold` before the file implementation, tree `5f424eebab990ea2`, reported `Error while trying to load definition for system sample from pathname /sample/sample.asd: UNDEFINED-FUNCTION LOAD`. After the merge, `cl/asdf-cold,typecheck/apps/common-lisp` on `a336fad3a02f24b4` ran the whole source but repeated compilation. The assertion showed `actual: [ '41', '42' ], expected: [ '43', '44' ]`.
+- A pathname output designator selected `/cache/package.ctkfasl` for `/sample/package.lisp`. UIOP/CONFIGURATION:RESOLVE-ABSOLUTE-LOCATION applies WILDEN only to non-pathname designators. Supplying the cache as a string produced `/cache/sample/package.ctkfasl`.
+- The first attempt to append this step to the diary raised `SyntaxError: Unexpected identifier 'Merge'` in the tool invocation. I used a multiline string for the quoted commands.
+
+### What I learned
+
+UIOP reserves a temporary object in the output directory. A blanket rule against additional reads incorrectly considered this an undeclared input. Only the exact output path reported by COMPILE-FILE should be excluded from the read set.
+
+### What was tricky to build
+
+The Lisp operation may nest inside another operation. The host holds a stack of active actions and pops it from UNWIND-PROTECT. Failed actions supply evidence but no valid record.
+
+### What warrants a second pair of eyes
+
+The sidecar validates consistency within a caller-controlled directory. The revision supplied to artifacts must change when compiler settings or external expansion policies change.
+
+### What should be done in the future
+
+Validate a nested system with repeated basenames and compare the conservative dependency policy with narrower evidence.
+
+### Code review instructions
+
+Start with `scripts/21-sample.mjs`, `apps/common-lisp/src/systems.ts` and `apps/common-lisp/src/system-facts.ts`.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-interface,typecheck/apps/common-lisp
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-cold
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-cold,typecheck/apps/common-lisp
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-sample,typecheck/apps/common-lisp
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-sample,typecheck/apps/common-lisp
+```
+
+Final local check `608963780559e6d5` passed the three requested items including the directory-preserving translation. `sources/21-verdict.txt` contains the scoped verdict and `sources/21-sample.txt` records actual actions and keys.

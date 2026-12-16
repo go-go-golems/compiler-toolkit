@@ -239,3 +239,104 @@ Read world/calendar.ts, src/host.ts and the cross-check in scripts/32-calendar.m
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
 ```
+
+## Step 5 — Record terminal interaction and guard image creation
+
+After `985e0d29099fde284760b6365d72861b2224ff90`, the remaining standard platform names include DRIBBLE. A public transcript must remain live across calls and be closed when its session ends.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added a terminal observer at the two physical endpoints in world/streams.ts. Platform opens its transcript through the actual Lisp OPEN, holds the stream in a heap root, and closes it using the file cursor. Added platform.assertIdle(), a detached dribble flag, and platform.record(text) for REPL input lines and printed results. An ordinary Session.close commits an open transcript before the stream system aborts other outstanding files.
+
+### Why
+
+Wrapping the dynamic standard streams would interfere with user bindings and miss writes through older aliases. At the terminal leaves, a replayed character and a peek have separate code paths from a new consumed character. The interactive client processes its own lines and result strings outside these streams.
+
+### What worked
+
+[Local Gate 58e0bfd6577ad8c0](../sources/33-dribble.txt) passed type checking, the SBCL calendar check and [five tests per mode](../sources/33-dribble-results.txt). The transcript retained Unicode, appended to its original file, switched files, survived collection and recorded a two-line REPL form just once. Opening without a provider signaled a Lisp FILE-ERROR as expected.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+An existing recording is closed when another starts. This is an implementation choice allowed by [DRIBBLE](https://www.lispworks.com/documentation/HyperSpec/Body/f_dribbl.htm). The OPEN path uses explicit APPEND and CREATE options, as the existing APPEND default rejects a missing file.
+
+### What was tricky to build
+
+A read request can pull a whole chunk, including characters the caller never consumes. The transcript writes just the characters returned by the terminal cursor, so later characters can appear in a different transcript.
+
+### What warrants a second pair of eyes
+
+Check that Session.close still runs Streams.dispose if finishing a transcript raises a file error. Interactive hosts with their own input loops should record their UI through platform.record().
+
+### What should be done in the future
+
+Extend the same idle check to synchronous foreign calls and open handles.
+
+### Code review instructions
+
+Read the DRIBBLE test with world/streams.ts, world/repl.ts and world/platform.ts. Verify the open file count falls to zero on an explicit stop.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+```
+
+## Step 6 — Complete inspection and package search through live object protocols
+
+Commit `cb79800a551f13bb3e84cb67105446151c9469dd` handled DRIBBLE. This step completes the remaining five environment operations, making 23 substantive bindings in the platform branch. File loading and compilation have their own owner.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added APROPOS-LIST and APROPOS to package operations using the existing spelling, package resolution, inherited symbols, case rules and binding cells. Added ROOM, DISASSEMBLE and INSPECT beside DESCRIBE. The command loop navigates and edits CLOS slots, conses, arrays and symbol bindings through established Lisp functions. Machine.functionCode borrows the verified program and function while the closure is live.
+
+### Why
+
+The existing Lisp object system already owns slot access, SETF and acceptable value types. A private editor would diverge from those rules. Sharing the bytecode pool gives disassembly literal values and instruction spans from the actual loaded code.
+
+### What worked
+
+[Gate 242b75cbe28a466b](../sources/34-verified.txt) passed type checking and [eight tests in both checks modes](../sources/34-verified-results.txt), including a CLOS instance containing a vector of lists. The query stream navigated to the second cons, changed its car to 42, read it back, navigated up the path and replaced the vector element. Durations were 7.13 s and 7.23 s. Submitted remote r8215 for both CPU architectures and the SBCL comparison.
+
+### What didn't work
+
+The first focused Gate command failed in the APROPOS fixture. [The assertion](../sources/34-inspection-results.txt) reported `actual: [ '3', 'T', 'T' ], expected: [ '2', 'T', 'T' ]`. The reader had already interned :PROBE-TARGET in KEYWORD. I counted all three matching identities and explicitly checked that the inherited identity occurs once. Normalized trailing spaces in the saved assertion. `rg -n 'define\(.READ.|READ-EVAL|function read' apps/common-lisp/src/world/reading.ts |head -18` reported `rg: apps/common-lisp/src/world/reading.ts: IO error for operation on apps/common-lisp/src/world/reading.ts: No such file or directory (os error 2)`. The file is read.ts.
+
+### What I learned
+
+[APROPOS](https://www.lispworks.com/documentation/HyperSpec/Body/f_apropo.htm) returns zero values. [DISASSEMBLE](https://www.lispworks.com/documentation/HyperSpec/Body/f_disass.htm) compiles a lambda expression without installing a definition. [ROOM](https://www.lispworks.com/documentation/HyperSpec/Body/f_room.htm) has three detail levels. [INSPECT](https://www.lispworks.com/documentation/HyperSpec/Body/f_inspec.htm) permits an implementation-specific interactive protocol.
+
+### What was tricky to build
+
+A command can allocate, transfer control, mutate the object under inspection or reach an earlier object via a cycle. A traced path keeps ancestors live. Each command is rooted only while processed and the path is released on every exit.
+
+### What warrants a second pair of eyes
+
+DISASSEMBLE reports the common verified code even when an executable is attached to it. Host functions display their identity. The query reader binds *READ-EVAL* to NIL and reads replacement data literally.
+
+### What should be done in the future
+
+Probe the Node-API and SQLite behavior before relying on those features for foreign calls.
+
+### Code review instructions
+
+Read world/inspection.ts together with world/output.ts and the three focused tests. Compare scope handling in world/packages.ts with the adjacent package iterators.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/platform,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+```

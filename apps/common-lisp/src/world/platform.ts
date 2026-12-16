@@ -7,6 +7,7 @@ import { checked, type Arity } from './primitives.ts';
 import { unpack } from './list.ts';
 import type { Machine } from './machine.ts';
 import { spelling } from './package-macros.ts';
+import type { Streams } from './streams.ts';
 import type { World } from './world.ts';
 
 const defaults = {
@@ -17,19 +18,23 @@ const defaults = {
 export type HostField = keyof typeof defaults;
 export type ModulePaths = (name: string) => string | readonly string[] | undefined;
 type Identity = Record<HostField, string | undefined>;
-type Settings = { identity: Identity; moduleLookup: boolean };
+type Settings = { identity: Identity; moduleLookup: boolean; dribble: boolean };
 
 /** Per-session capabilities. Only execution reads provider callbacks. */
 export class Platform extends Documented<Settings> {
+  declare private readonly streams: Streams;
   declare private readonly world: World;
+  private transcript?: { file: Word; release: () => void };
   declare private readonly machine: Machine;
   private readonly identity: Identity = { ...defaults };
   private locate?: ModulePaths;
   private readonly times = { ...clocks };
   private sleep = delay;
 
-  constructor(w: World, m: Machine) {
+  constructor(io: Streams) {
     super();
+    const { world: w, machine: m } = io;
+    this.streams = io;
     this.world = w;
     this.machine = m;
     const { heap: h, nil } = w;
@@ -44,6 +49,16 @@ export class Platform extends Documented<Settings> {
     }
 
     installCalendar(w, m, kind => this.times[kind](), us => this.sleep(us));
+    m.define('DRIBBLE', [0, 1], ([path]) => {
+      this.stopTranscript();
+      if (path !== undefined) {
+        const [file] = m.call(w.cl('OPEN'), [path, w.keyword('DIRECTION'), w.keyword('OUTPUT'),
+          w.keyword('IF-EXISTS'), w.keyword('APPEND'), w.keyword('IF-DOES-NOT-EXIST'), w.keyword('CREATE')]);
+        this.transcript = { file, release: h.roots(() => [file]) };
+        io.record = text => io.write(file, text);
+      }
+      return [nil];
+    });
     const modules = w.cl('*MODULES*');
     w.symbol(modules).special = true;
     if (!m.bound(modules)) m.assign(modules, nil);
@@ -72,6 +87,23 @@ export class Platform extends Documented<Settings> {
     });
   }
 
+  /** Record an interaction outside the Lisp stream system, e.g. a REPL input line. */
+  record(text: string) { this.streams.record?.(text); }
+
+  private stopTranscript() {
+    if (!this.transcript) return;
+    const { file, release } = this.transcript;
+    this.streams.record = this.transcript = undefined;
+    try { this.streams.close(file); }
+    finally { release(); }
+  }
+
+  assertIdle() {
+    if (this.transcript) throw Error('DRIBBLE transcript is open');
+  }
+
+  close() { this.stopTranscript(); }
+
   /** Install trusted synchronous host code in this machine's function namespace. */
   install(symbol: Word, arity: Arity, procedure: (args: Word[]) => Word[]): this {
     const w = this.world, fn = w.symbol(symbol);
@@ -86,5 +118,5 @@ export class Platform extends Documented<Settings> {
   identify(field: HostField, value?: string): this { this.identity[field] = value; return this; }
   modules(locate?: ModulePaths): this { this.locate = locate; return this; }
   protected settings() { return this.describe(); }
-  describe(): Settings { return { identity: { ...this.identity }, moduleLookup: !!this.locate }; }
+  describe(): Settings { return { identity: { ...this.identity }, moduleLookup: !!this.locate, dribble: !!this.transcript }; }
 }

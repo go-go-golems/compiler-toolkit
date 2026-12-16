@@ -82,7 +82,7 @@ export class KernelSession extends Documented {
     this.classes = new Classes(world, this.machine, this.macros, this.generics, this.conditions.classes);
     this.customLiteral = installLoadForms(world, this.machine, this.generics, this.classes);
     installCompilation(this.macros, this.conditions);
-    this.platformServices = new Platform(world, this.machine);
+    this.platformServices = new Platform(this.streams);
     this.release = world.heap.roots(() => this.result);
     this.paths.installCompiler({
       compile: (info, source, save) => this.nested(() => this.conditions.compiling(() =>
@@ -141,8 +141,10 @@ export class KernelSession extends Documented {
     this.release = undefined;
     this.listeners.clear();
     this.result = [];
-    try { this.streams.dispose(); }
-    finally {
+    try {
+      try { this.platformServices.close(); }
+      finally { this.streams.dispose(); }
+    } finally {
       this.conditions.close();
       this.classes.close();
       this.generics.close();

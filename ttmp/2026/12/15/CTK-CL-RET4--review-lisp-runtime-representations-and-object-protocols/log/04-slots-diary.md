@@ -151,3 +151,71 @@ CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gat
 Each row contains the SHA-256 of the generated source, VM and case identifiers, checksum, heap allocations and words, collection count, retained objects and words, elapsed milliseconds and a separate collection interval. Only the isolated timing request reads a clock.
 
 The second local run passed, `r1` tree `a1192d8f5a25b4b2` in 27 s with both new tests in both modes. The current class supplies its shared cell and the set of existing names. A new local on an older condition appears unbound, and trying to write it reaches the existing `missing condition slot` diagnostic. The old shared value died after replacing its only owner. These are observations of the existing implementation.
+
+## Step 3 — Calibrate on the isolated timing host
+
+The first pilot found a genuine constraint in the workload. A standard shared slot retains its value across a redefinition. Its condition counterpart gets a new cell. I changed the order of the workload so both versions exercise matching inputs, leaving the final write until all redefinitions have completed.
+
+### Prompt Context
+
+**User prompt** See step 1.
+
+**Assistant interpretation** Measure only equivalent observations, and report real costs separately from correctness.
+
+**Inferred user intent** Base the representation decision on repeatable, controlled measurements.
+
+**Commit** `e94cea6` — Probe inherited condition slots and measure costs before sharing layouts.
+
+### What I did
+
+I sent two timing requests in tmux, inspected the failed job and used the corrected pilot for sizing. Each of the following commands ran from `/tmp/ctk-cl-ret4-slots`.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/tmp/ctk-cl-ret4-slots/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret4-slots/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-pilot; rc=$?; npm run -s gate -- unlink 92-slots-timing.local.ts; exit $rc
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7491 --job j7492
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/tmp/ctk-cl-ret4-slots/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret4-slots/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-sizing-pilot; rc=$?; npm run -s gate -- unlink 92-slots-timing.local.ts; exit $rc
+```
+
+### Why
+
+The earlier CL-015 benchmark used 256 iterations as a pilot and sized each phase relative to the longest pilot interval. Here the smallest warm observation in each phase determines the repeat count for every width and both families, preserving a matched comparison.
+
+### What worked
+
+The second pilot `r7493`, job `j7494`, tree `329dc22fcb19b381` passed on uu. The held batch of 256 conditions used 512, 1024, 2560 and 4608 words. The corresponding standard objects used 1536, 1792, 2560 and 3584. Every held instance was collected once released.
+
+### What didn't work
+
+The first timing request, `r7491`, tree `b383f58d0d26d16c`, failed in `scripts/20-slots.mjs:73:16` with
+
+```text
+AssertionError [ERR_ASSERTION]: revise
+
+65280 !== 256
+```
+
+The final write stored 255, making the next 256 reads total 65280. The two-iteration test ended at 1, the same as the shared initializer. The revised small test uses three iterations so its terminal write is 2. I discarded the incomplete pilot rows.
+
+### What I learned
+
+A fresh receiver does not reset a shared class slot. Constructing fresh instances was insufficient to make these two workloads comparable.
+
+### What was tricky to build
+
+Timing a single publication or first access mostly measures cold work. I kept those observations separate. The warm pilot's longest interval was 55.983454 ms. Dividing this by the shortest warm interval for each phase, then rounding up, yielded 4 sweeps for publishing, 18 for construction, 4 for revising, 27 for reads and 29 for writes. Five repeated phase measurements permit the median to tolerate two outliers.
+
+### What warrants a second pair of eyes
+
+The standard workload with local slots supplies an initarg and allocates a temporary validation witness. Compare live objects after collection separately from total allocations.
+
+### What should be done in the future
+
+Use these same counts and this same driver with both revisions.
+
+### Code review instructions
+
+Inspect `20-ret4-slots-sizing-pilot.jsonl` filtering on `round === 1`. Each row records the actual workload count.
+
+### Technical details
+
+The driver reads `Heap.describe()` before and after the measured call. The explicit post-call collection is outside the elapsed interval, recorded separately in `collectMs`. Startup, compilation and root checks are outside that interval as well.

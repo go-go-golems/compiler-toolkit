@@ -7,6 +7,8 @@ const [, , revision, label] = process.argv;
 const pilot = label?.endsWith('-pilot');
 const now = revision ? () => performance.now() : () => 0;
 const batch = 1 << 8; // Same one-byte sweep as CL-015. Pilot sizes the full run.
+// ceil(slowest warm pilot / fastest warm pilot for each phase), r7493.
+const sweeps = { publish: 4, construct: 18, revise: 4, 'read-many': 27, 'write-many': 29 };
 const widths = [0, 1, 4, 8]; // Empty, singleton, standard record crossover, twice that.
 const families = ['condition', 'standard'];
 
@@ -89,15 +91,18 @@ function study(family, width) {
     const held = roots.slice();
     measure('release', 0, held.length, () => { roots.length = 0; return held.length; });
     for (const obj of held) assert(!h.alive(obj));
-    const phases = ['publish', 'construct', 'read-many', 'write-many', 'revise'];
+    const phases = ['publish', 'construct', 'revise', 'read-many', 'write-many'];
     for (const phase of phases) {
       const access = phase.endsWith('-many');
       if (access) build();
-      // A fresh receiver for each phase keeps the zero-local shared slot
-      // initialized to 1 until writes, and leaves no stale standard receiver.
+      // Revise before writing. Standard classes preserve the shared cell
+      // through redefinition, even when no instance survives.
       if (revision) run(phase, -1, batch, roots[0]);
-      const count = revision ? batch : 2;
-      run(phase, 1, count, roots[0]);
+      // Three probe iterations separate the terminal write from the initial one.
+      const count = !revision ? 3 : pilot ? batch : batch * sweeps[phase];
+      // Five paired samples give a median robust to two atypical observations.
+      const rounds = revision && !pilot ? 5 : 1;
+      for (let round = 1; round <= rounds; round++) run(phase, round, count, roots[0]);
       roots.length = 0;
     }
   } finally {

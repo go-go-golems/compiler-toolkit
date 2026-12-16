@@ -9,14 +9,26 @@ DocType: log
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts
+      Note: Both toolkit modes on both hosts
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-observe.mjs
       Note: History-derived exposure and independent process counters
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-probe.mjs
       Note: Probe real overlap, retirement and closure
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/91-churn.mjs
       Note: Single-name and compiled-file live set controls
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs
+      Note: Nested handlers and finite arena recovery
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/93-load.mjs
+      Note: Positioned read interruption
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/94-native.mjs
+      Note: All suspendable kinds, guard invalidation and pending cleanup
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/95-sqlite.mjs
+      Note: Nested C row ownership and transfer packets
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-pilot-raw.txt
       Note: Initial dual-architecture observations
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/94-first-local.txt
+      Note: Preserved first missing service observation
 ExternalSources: []
 Summary: Reproducible observations of ownership turnover, resource pressure and recovery in live sessions.
 LastUpdated: 2026-12-16T01:52:48.092081347-05:00
@@ -154,4 +166,115 @@ for arch in x64 arm64; do for suite in endurance-probe churn-pilot; do ttmp/2026
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort; npm run -s gate -- unlink 91-churn.local.ts
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8828
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-observe.mjs:History-derived exposure and independent process counters' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-probe.mjs:Probe real overlap, retirement and closure' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/91-churn.mjs:Single-name and compiled-file live set controls' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-pilot-raw.txt:Initial dual-architecture observations'
+```
+
+## Step 3 — Exercise suspension, cleanup and ordinary continuation under faults
+
+The ownership probe and replacement drivers are commit `5ec3104`. I submitted the long matrix as r8828 before starting four smaller fault suites. Each suite runs through Gate in tmux. Two separate Node invocations test toolkit checks off and on. A fresh session isolates each family. Every repeated attempt in one family must reuse its actual world, including the next ordinary request.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--ground-the-exposure-and-fault-matrix-in-real-owners).
+
+### What I did
+
+Built `92-session.mjs` on the existing Session, World, Heap, printer and native builder. Added a nested handler fixture, ordinary and duplicate-name restart choices, an explicit ABORT, an unhandled condition, and a repeatable finite heap budget. Added a real root-relative Linux file provider, split the inner load after a complete form and retained the original handle's read and close paths. Added a compact control-flow and guard corpus compiled in four variants.
+
+### Why
+
+Reopening a session after a failure would mask leaked handlers, bindings and code owners. A single handler would miss relative search order. A missing-file example would skip positioned reads on a real descriptor. An observer limited to nonzero machine-code calls would miss immediate services whose pending state must also survive collection.
+
+### What worked
+
+Local x64 Gate ran all three suites in both checks modes. The final debugger trial made 129 stops per profile, with 129 protected cleanups, exact handler order and no additional program owners. The arena budget derived from a warm run was 4,096 words. Each of 43 refusals ran a small allocating cleanup, then the next pressure call completed. LOAD opened and closed 172 handles per profile, including 43 interrupted reads. Each resumed request saw the expected package, readtable and pathname. The native service fixture reached every currently suspendable opcode with the built-in choices and with specialization disabled.
+
+### What didn't work
+
+- `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/fault-native; npm run -s gate -- unlink 92-faults.local.ts` failed in `94-native.mjs` at the complete opcode comparison. The diagnostic in [94-first-local.txt](../sources/94-first-local.txt) reads `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:` with `-   'function',` in the diff. The observation has `"missing":["function"]`. This was a coverage gap. Every function cell in that fixture was bound. I added `(handler-case #'absent (undefined-function () :undefined))`. The rerun reached the actual function-cell guard and condition handler.
+- A file lookup, `head -28 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/6*sqlite*.ts`, printed `zsh:1: no matches found: ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/6*sqlite*.ts`. A content search located `67-foreign.ts` and `74-query.ts`.
+
+### What I learned
+
+The host heap reservation reports `92-budget.lisp:339: heap word limit exceeded`. Neither the Lisp STORAGE-CONDITION handler nor the debugger ran on that path. There is enough headroom for this bounded fixture's cleanup. This does not establish recovery from arbitrary system out-of-memory conditions. A bound operator usually stays in generated code. An unbound function cell forces the guard to request a service at the original PC.
+
+### What was tricky to build
+
+The observer must save the old arithmetic callable in a persistent root while the private world changes its function cell. It restores the original even if an assertion fails. The observer itself can abort a service. The interruption is armed only after PROTECT and before SCOPE. A separate Lisp exit supplies the same saved-value witness on unobserved paths. The source uses 3 so addition and multiplication produce distinct integers. Replacing the arithmetic callable never repeats the preceding visible store.
+
+### What warrants a second pair of eyes
+
+Review the exact 26-entry operation list against `apps/common-lisp/src/world/native-abi.ts`. The test records both event and physical invocation counts. A large service count alone supplies no proof of native execution. A successful LOAD after interruption checks that both the prefix and body executed exactly once on that subsequent request.
+
+### What should be done in the future
+
+Run the synchronous nested C case against cached SQLite, then combine the four suites across both release hosts and reconcile the full endurance records.
+
+### Code review instructions
+
+Open [92-recovery.mjs](../scripts/92-recovery.mjs), [93-load.mjs](../scripts/93-load.mjs) and [94-native.mjs](../scripts/94-native.mjs) with their sibling Lisp sources. Follow the direct Session.call on the subsequent request. Check the raw logs for the cleanup packet and native service counts.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort; npm run -s gate -- unlink 91-churn.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8828
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/fault-recovery; npm run -s gate -- unlink 92-faults.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/fault-recovery; npm run -s gate -- unlink 92-faults.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/fault-load; npm run -s gate -- unlink 92-faults.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/fault-native; npm run -s gate -- unlink 92-faults.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/fault-native; npm run -s gate -- unlink 92-faults.local.ts
+```
+
+## Step 4 — Exercise nested database calls and unwind through C
+
+The same two-engine fixture now exercises a real SQLite amalgamation. The first local Gate run completed all four profiles. I submitted the combined fault matrix as r9050 for x64 and arm64. No production code has changed.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--ground-the-exposure-and-fault-matrix-in-real-owners).
+
+### What I did
+
+Reused `sqlite(directory).get('module')` and evaluated `sqliteSource` in fresh sessions. Each outer query visits ordered rows of a small in-memory table. Each row calls SQLite again for the aggregate. The callback can complete, request early termination, signal a Lisp error with the current row, or cross both native invocations by throwing a two-value packet. An observation in the protected cleanup collects again before closing the handle. Every test follows that transfer with a new query on a fresh database.
+
+### Why
+
+The 3-row fixture distinguishes completion from stopping at the first row. The first returned string includes two different-width Unicode code points. The follow-up query executes `sqlite_version()` and checks `3.54.1` instead of accepting a printed message as evidence of database operation. Reusing the earlier CL-017 fixture alone would test only one of each exit and would not expose accumulation over repeated callbacks.
+
+### What worked
+
+Local x64 VM and native sessions in both checks modes each reached 172 completed protected calls and 688 observations. In [95-first-local.txt](../sources/95-first-local.txt) counts progress from `[1,2,1]` at the outer row through `[1,3,2]` at the inner row to `[1,1,0]` in cleanup. Each count includes the observing host call. At idle they are `[0,0,0]`. After the full series there are still 35 programs and 21 descriptors in each profile. The native record has 11,137 invocations after loading the definitions.
+
+### What didn't work
+
+A source discovery command, `rg -n '(inputs:|workspaces:)' tools/gate/src/config*.ts |head -8`, reported `zsh:1: no matches found: tools/gate/src/config*.ts`. I switched to searching the directory with an explicit `--glob '*.ts'`. The test itself had no local failure.
+
+### What I learned
+
+The observation in cleanup can still see one handle and one host call even though both SQLite callbacks have unwound. Checking for zero there would misdescribe the ownership protocol. After explicit close, the host returns to idle and the transfer values remain valid.
+
+### What was tricky to build
+
+The host diagnostic operation is itself a counted call. A separate condition observer is unnecessary. The test directly checks the Lisp row error message and exported arrays, then checks every callback lease and the next request. The Gate configuration requires the cached SQLite files using the existing precondition script. Local suite logs support reserving four minutes for SQLite and two minutes for the other cases as scheduling estimates.
+
+### What warrants a second pair of eyes
+
+Check that the C source is from the pinned amalgamation and that this fixture exercises a synchronous callback inside a second synchronous callback on the same database handle.
+
+### What should be done in the future
+
+Collect the two-host verdict and raw rows. Preserve the compressed ownership history separately from its summaries.
+
+### Code review instructions
+
+Review [95-sqlite.lisp](../scripts/95-sqlite.lisp) with [95-sqlite.mjs](../scripts/95-sqlite.mjs). Compare the host counts with the contribution of COLLECT-ROW itself on each path.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/fault-sqlite; npm run -s gate -- unlink 92-faults.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite; npm run -s gate -- unlink 92-faults.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9050
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts:Both toolkit modes on both hosts' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs:Nested handlers and finite arena recovery' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/93-load.mjs:Positioned read interruption' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/94-native.mjs:All suspendable kinds, guard invalidation and pending cleanup' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/95-sqlite.mjs:Nested C row ownership and transfer packets' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/94-first-local.txt:Preserved first missing service observation'
+docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
 ```

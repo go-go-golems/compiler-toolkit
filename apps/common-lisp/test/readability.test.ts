@@ -165,4 +165,34 @@ next line"))
           (and (equal name common) (equal (namestring path) (namestring copy))
                (with-open-file (in copy) (string= (read-line in) local)))))`);
   });
+
+  test(mode + ' paired radices preserve exact values and names that look numeric', t => {
+    const pass = fixture(t, mode === 'native');
+    pass(`(with-standard-io-syntax
+      (let ((items (list 0 -1 16 255 12345678912345678901234567890 -19/255 #c(15 31)
+                         (intern "FACE") (intern "1E2") (intern "2.0") (intern "Z") (intern "10.")
+                         1.25f0 1.0d-7 0.5d0 1.0f8)))
+        (loop for base from 2 to 36 always
+          (let ((*read-base* base))
+            (and (equal items (disk items :base base :radix nil))
+                 (equal items (disk items :base base :radix t)))))))`);
+    pass(`(with-standard-io-syntax
+      (let ((items (list 0 -255 -19/255 #c(15 31))))
+        (loop for base from 2 to 36 always
+          (equal items (disk items :base base :radix t)))))`);
+  });
+
+  test(mode + ' finite Lisp floats preserve their format, exact values and signed zero', t => {
+    const pass = fixture(t, mode === 'native');
+    pass(`(with-standard-io-syntax
+      (let ((xs (list 0.0f0 -0.0f0 0.0d0 -0.0d0 1.25f0 1.25d0
+                      1.0f-3 1.0d-3 1.0d7 1.0f7 1.23456789d100
+                      least-positive-single-float least-positive-double-float
+                      most-positive-single-float most-positive-double-float)))
+        (loop for type in '(single-float double-float) always
+          (let* ((*read-default-float-format* type)
+                 (copy (disk xs :pretty t :right-margin 2)))
+            (and (equal xs copy) (equal (mapcar #'float-sign xs) (mapcar #'float-sign copy))
+                 (equal (mapcar #'type-of xs) (mapcar #'type-of copy)))))))`);
+  });
 }

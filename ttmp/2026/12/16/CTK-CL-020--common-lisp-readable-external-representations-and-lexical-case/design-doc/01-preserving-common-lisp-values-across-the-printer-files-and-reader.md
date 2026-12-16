@@ -311,6 +311,21 @@ Treating every name containing a non-ASCII scalar as opaque is simpler but ignor
 
 The [corrected comparison](../sources/09-path-after.txt) reports equality on all six names for the VM, native program and SBCL. CTK preserves the uncased accented character in `Aé`. The corresponding live test constructs each directory, name and type from the same local component, writes a UTF-8 file there, reconstructs the components using common case, compares namestrings and reads the expected contents from the rebuilt pathname.
 
+## Numerical experiment across every binary exponent
+
+The [two-value probe](../sources/10-number-pilot-job.txt) established that a Lisp-defined vector is rooted by its dynamic symbol, that the host can populate its cells with exact heap floats, and that the reader returns a simple vector with the requested precision. Its two cases were negative single zero and the smallest positive double subnormal. The [full matrix](../scripts/02-float-files.mjs) applies that procedure to the entire range of finite binary orders. This deliberately exercises the reader only on the return path. Initializing from decimal literals first would allow a reader defect to alter the reference value.
+
+For precision `p`, least normal exponent `emin` and largest exponent `emax`, the smallest positive value has exponent `emin − p + 1`. At each order `e` from that exponent through `emax`, the spacing is `2^(max(emin, e) − p + 1)`. The test selects the first value, its successor and the final value before the next order. The lowest orders have fewer than three independent positions. A set removes repeats. To avoid overflowing at the top order, compute the final normal sample as `2^e × (2 − 2^(1 − p))`. Include both signs, the two signed zeros and the nearest representable value and its two neighbors around each fixed/scientific transition.
+
+| Format | Precision | Normal exponent range | Binary orders tested | Signed values including zero |
+|---|---:|---:|---:|---:|
+| single | 24 | −126 through 127 | 277 | 1,670 |
+| double | 53 | −1022 through 1023 | 2,098 | 12,596 |
+
+[The full run](../sources/11-number-job.txt) compared 14,266 values in each of the four combinations of execution engine and default reader precision. That is 57,064 exact format-and-value comparisons. The observed input and output signs include negative zero. No value required a tolerance. This covers every exponent order with targeted significands. It does not exhaust the bit patterns of either format.
+
+[Routine tests](../../../../../../apps/common-lisp/test/readability.test.ts) exercise all output bases in the two marker modes, explicitly tagged integers and ratios against a standard decimal reader, and signed float controls on a narrow layout. The [local run](../sources/12-paired.txt) passed 18 tests per checking mode. The larger independent matrix remains a ticket experiment to avoid adding its data generation to every package test.
+
 ## Implementation and qualification sequence
 
 1. Start with the existing ticket probe on the named base. Inspect the raw file spelling, first character code, symbol identity, shared cell identities and float format. Record the commands and the job transcript together.

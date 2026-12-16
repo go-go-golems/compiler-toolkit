@@ -273,6 +273,12 @@ out of the following symbol's case decision. Physical pathname components
 also use this rule. Reading `aß` with `:case :common` yields `Aß`, and
 reconstructing the pathname with `:case :common` recovers `aß`.
 
+When choosing other numeric settings, match `*READ-BASE*` to `*PRINT-BASE*`
+and keep `*READ-DEFAULT-FLOAT-FORMAT*` the same at both ends. Printer radix
+markers make exact numbers explicit. The default float format also determines
+whether a printed float needs an explicit format marker. Test numeric-looking
+symbol names in the same file as those numbers.
+
 The [layout tape](src/world/pretty-layout.ts) preserves a literal blank in
 character syntax before removing separator blanks at a conditional line break.
 Custom `Printer.emit` text targets receive `'literal'` as the second argument

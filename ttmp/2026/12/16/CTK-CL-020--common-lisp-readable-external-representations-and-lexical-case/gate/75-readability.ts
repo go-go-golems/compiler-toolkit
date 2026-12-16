@@ -19,7 +19,7 @@ export default (g: GateConfig) => {
     name: suite, what: 'Round-trip readable Lisp values through UTF-8 files on the VM and native executor',
     cwd: 'apps/common-lisp', report: 'node-test', argv: ['bash', '-ec', run + '\nTK_CHECKS=1 ' + run],
     arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 20, workspaces,
-    inputs: { tools: NATIVE_TOOLS, npm: true }, expect: { 'checks-off': at(14), 'checks-on': at(14) }, tiers: ALL,
+    inputs: { tools: NATIVE_TOOLS, npm: true }, expect: { 'checks-off': at(18), 'checks-on': at(18) }, tiers: ALL,
   });
   g.join('test', { suites: [suite], when: 'reached', strength: 'required', why: what });
   const clients = 'cl/readability-clients';
@@ -32,4 +32,15 @@ export default (g: GateConfig) => {
     inputs: { tools: NATIVE_TOOLS, npm: true }, expect: { 'checks-off': at(117), 'checks-on': at(117) }, tiers: ALL,
   });
   g.join('test', { suites: [clients], when: 'reached', strength: 'required', why: what });
+  const numbers = 'cl/readability-floats';
+  g.suite({
+    name: numbers, what: 'Exchange signed float edges at every binary exponent through both reader defaults',
+    cwd: '.', report: 'exit', argv: [...NODE, scripts + '02-float-files.mjs'],
+    arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 20, workspaces,
+    inputs: { paths: [scripts + '02-*'], tools: NATIVE_TOOLS, npm: true }, expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: [numbers], when: 'reached', strength: 'required', why: what });
+  // The application already includes the client and focused tests in both
+  // checking modes. Add only the independent file experiments at checkpoint.
+  g.join('checkpoint', { suites: [numbers, name], when: 'reached', strength: 'required', why: what });
 };

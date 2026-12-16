@@ -342,3 +342,60 @@ Inspect `common` and the test named `physical :common components reopen the orig
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability,cl/readability-clients,cl/readability-probe,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability,cl/readability-clients,cl/readability-probe,typecheck/apps/common-lisp; npm run -s gate -- unlink 75-readability.local.ts
 cp /home/manuel/.cache/ctk-gate/gated/local-jobs/3d1295-j3/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/09-path-after.txt
 ```
+
+## Step 6 — Verify integer syntax and both floating precisions independently of source parsing
+
+The physical filename fix in `eea7aa7` closes the demonstrable pathname loss. I added regular tests for all output bases and the finite float controls, then injected exact binary floats into a live Lisp vector to remove the initial decimal parser from the experiment.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+The small probe put single negative zero and the minimum double subnormal into a globally rooted vector using `Heap.float` and `Heap.set`. Each execution mode wrote it, closed the file and read it twice under matching defaults. The full version in [02-float-files.mjs](../scripts/02-float-files.mjs) spans every representable nonzero binary exponent, both signs, signed zeros and neighbors at the CLHS fixed/scientific transitions. Added separate executable Gate definitions for the expanded comparison and for observation of selected original RT chapters. Scheduled the latter in both engines.
+
+### Why
+
+An initial parse through CTK could hide the same error on both sides. The heap injection probe supplies already-binary values. The reader's only opportunity to reconstruct those values is the output file itself. A list with potential numbers as symbols tests both escaping and recognition at each base.
+
+### What worked
+
+[The pilot](../sources/10-number-pilot-job.txt) verified a two-value live vector and signed-zero preservation before scaling it up. [The complete observation](../sources/11-number-job.txt) includes 1,670 singles and 12,596 doubles per profile. With two execution engines and two matching default formats this is 57,064 strict format and value comparisons. [The focused tests](../sources/12-paired.txt) passed typechecking and 18 tests in each mode on local x86-64. [The checkpoint plan](../sources/14-plan.txt) selected 8 items including dependent workbench tests and the independent file experiments.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+The subnormal spacing is constant below the least normal exponent. Some first, next and last positions in the smallest orders coincide, so set-based deduplication keeps the report count accurate. Both signed zeros are inserted outside the set.
+
+### What was tricky to build
+
+Multiplying the largest power of two by two before subtracting an ulp overflows. For the last value in each normal order the actual computation first forms the coefficient `2 − 2^(1-p)` and then scales it by the order's leading power.
+
+### What warrants a second pair of eyes
+
+The experiment spans all exponent orders and boundary significands, not every possible float. It deliberately does not alter the CL-018 reference reader, original fixture statuses or production arithmetic.
+
+### What should be done in the future
+
+Follow the remote checkpoint and both original chapter runs through completion and verify their per-name evidence using the CL-018 ledger checker.
+
+### Code review instructions
+
+Check the formula in the [guide](../design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md) against the script and read the mode and precision fields in the JSON output.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability-floats && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability-floats; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/754b85-j2/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/10-number-pilot-job.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability-floats && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability-floats; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/031618-j2/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/11-number-job.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability,typecheck/apps/common-lisp; npm run -s gate -- unlink 75-readability.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/76-registry.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability-rt-vm,cl/readability-rt-native && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability-rt-vm,cl/readability-rt-native; npm run -s gate -- unlink 76-registry.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan checkpoint --base 8df03f6
+docmgr task check --ticket CTK-CL-020 --id uu2i && docmgr changelog update --ticket CTK-CL-020 --entry 'Reopened physical Unicode files in eea7aa7, checked all 35 bases and compared 14,266 exact floats per execution engine and reader default. Both local checking modes passed.'
+```

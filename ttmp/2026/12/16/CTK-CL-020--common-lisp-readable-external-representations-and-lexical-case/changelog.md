@@ -19,3 +19,7 @@ Protected completed character literals from conditional whitespace removal. Both
 ## 2026-12-16
 
 Adopted one-to-one case conversion and protected the package prefix in inversion mode. Rechecked both runtime and generated clients. Recorded physical pathname losses as a new independent counterexample.
+
+## 2026-12-16
+
+Reopened physical Unicode files in eea7aa7, checked all 35 bases and compared 14,266 exact floats per execution engine and reader default. Both local checking modes passed.

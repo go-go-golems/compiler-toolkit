@@ -2,7 +2,7 @@ import type { KernelSession } from './session.ts';
 import type { CompiledFile } from './unit.ts';
 
 export type LibraryModule = {
-  name: string; requires: readonly string[];
+  name: string; module?: string; requires: readonly string[];
   functions: readonly string[]; macros: readonly string[];
   file: string; text: string; sha256: string;
 };

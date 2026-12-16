@@ -8,7 +8,7 @@ const read = (file: string) => readFileSync(new URL(file, root), 'utf8');
 
 /** Build input only. The runtime never opens library source files. */
 export function embedLibrary() {
-  const entries: Pick<LibraryModule, 'name' | 'requires' | 'functions' | 'macros'>[] =
+  const entries: Pick<LibraryModule, 'name' | 'module' | 'requires' | 'functions' | 'macros'>[] =
     JSON.parse(read('lib/manifest.json'));
   const sources = entries.map(entry => {
     if (!/^[a-z][a-z0-9-]*$/.test(entry.name)) throw Error('invalid library module name');

@@ -1,0 +1,40 @@
+.gate.d/63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree e479e37ac2d9 against 54feebc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 6 demands, 6 items, about 7 core-minutes; expected about 2 min on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  435414f1608bb8fc?
+    why: File phase and artifact regression checks (g.join in 63-file-transfer.local.ts)
+    required    cl/portable-files                       x64        1 item    2.0 min on 1  34266c25ce7baacc?
+    required    cl/portable-files                       arm64      1 item    2.0 min on 1  3b562a5106fb5732?
+    why: Transfer CTK Lisp file bytes across hosts and compare file phases with SBCL (g.join in 63-file-transfer.local.ts)
+    required    cl/file-sbcl                            x64        1 item    1.0 min on 1  934475b3c26bf1ac?
+    required    cl/file-receive                         x64        1 item    1.0 min on 1  d282962f3ed63774?
+    required    cl/file-receive                         arm64      1 item    1.0 min on 1  35a3adc06ebff633?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/017-files for ctk-cl-017-files on tree 7fb1c2745f9705ee (HEAD 4bf6ae8 + changes): 6 demands, 6 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/portable-files                   x64
+  required    cl/portable-files                   arm64
+  required    cl/file-sbcl                        x64
+  required    cl/file-receive                     x64
+  required    cl/file-receive                     arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 7fb1c2745f9705ee in 1.7 s
+uu: copied tree 7fb1c2745f9705ee in 7.3 s
+submitted r8238: test ctk-cl/017-files: 6 items, expected about 4 min (measured, and configured for 4 of 6 demands not measured yet)
+[1:01] r8238: 3 of 6 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 1 of 3 demands not measured yet)
+PASS  test ctk-cl/017-files (r8238) on tree 7fb1c2745f9705ee after 1:17: 6 items, 6 run, 0 shared, 0 already proven
+  narrowed to --suites cl/portable-files,typecheck/apps/common-lisp,cl/file-receive,cl/file-sbcl: part of test's plan
+  (judged by the expectations it was submitted with, config 5d1c0bd779c2; this checkout is tree cfac5dead2879ce5)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/portable-files @x64               uu        checks-off 41, checks-on 41
+pass  cl/portable-files @arm64             bling     checks-off 41, checks-on 41
+pass  cl/file-sbcl @x64                    uu        ok 1
+pass  cl/file-receive @x64                 uu        ok 1
+pass  cl/file-receive @arm64               bling     ok 1
+removed .gate.d/63-file-transfer.local.ts

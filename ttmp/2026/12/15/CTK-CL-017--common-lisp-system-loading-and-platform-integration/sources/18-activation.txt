@@ -1,0 +1,26 @@
+.gate.d/62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree 5d8188022b13 against 54feebc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 3 demands, 3 items, about 2 core-minutes; expected about 1 min on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  1404daa3e459ed2b?
+    why: Gray stream operations (g.join in 62-gray.local.ts)
+    required    cl/gray                                 x64        1 item    1.0 min on 1  45ece45ce468cf83?
+    required    cl/gray                                 arm64      1 item    1.0 min on 1  50fd448f826391ed?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-files for ctk-cl-017-files on tree 5e71265e94c2633a (HEAD 37f69ce + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/gray                             x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/gray)
+submitted r1: test ctk-cl/017-files: 2 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/017-files (r1) on tree 5e71265e94c2633a after 0:03: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/gray,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 0717ea0834b3; this checkout is tree 5780bc7ef023eca1)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/gray @x64                         laptop    checks-off 9, checks-on 9
+removed .gate.d/62-gray.local.ts

@@ -288,6 +288,20 @@ host-side collection, `platform.reap()` drains that queue. Session close
 releases every remaining handle. Active calls and live handles prevent
 image creation.
 
+### Gray streams
+
+The bundled module `(require :ctk-gray)` loads the `CTK.GRAY` classes and
+stream methods into the current world. This module is available before host
+module lookup. Ordinary CLOS subclasses participate in stream predicates.
+
+```lisp
+(require :ctk-gray)
+(defclass source (ctk.gray:fundamental-character-input-stream) ())
+(let ((s (make-instance 'source)))
+  (values (typep s 'stream) (stream-element-type s) (close s)))
+;; T, CHARACTER, T
+```
+
 ### Time
 
 The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns

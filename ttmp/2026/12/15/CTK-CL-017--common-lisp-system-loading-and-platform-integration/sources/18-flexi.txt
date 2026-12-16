@@ -1,0 +1,28 @@
+.gate.d/62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree 2384ec9c483c against 54feebc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 2 demands, 2 items, about 6 core-minutes; expected about 3 min on idle hosts (configured times)
+    why: Check implementation hooks and upstream Gray stream behavior (g.join in 62-gray.local.ts)
+    required    cl/flexi                                x64        1 item    3.0 min on 1  e22e6fff42cf2772?
+    required    cl/flexi                                arm64      1 item    3.0 min on 1  3629d4ca47354992?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-files for ctk-cl-017-files on tree d7b8910b52166d76 (HEAD 37f69ce + changes): 1 demands, 1 items before listing
+  required    cl/flexi                            x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/flexi)
+submitted r1: test ctk-cl/017-files: 1 items, expected about 3 min (configured times: no run of these suites measured yet)
+FAIL  test ctk-cl/017-files (r1) on tree d7b8910b52166d76 after 0:23: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/flexi: part of test's plan
+  (judged by the expectations it was submitted with, config 7799ce9fdf7f; this checkout is tree cffebe4e668039d3)
+FAIL  cl/flexi @x64                        laptop    ok 0 (1 failed)
+      cl/flexi on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/log
+      cl/flexi/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/flexi @x64  cl/flexi  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/flexi@x64
+removed .gate.d/62-gray.local.ts

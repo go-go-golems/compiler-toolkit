@@ -164,6 +164,11 @@ The results are `2`, `4`, `30`, `90`, `2` and `3`. AREF and CHAR see capacity. E
   (values out (reduce #'+ out) (aref #2A((1 2) (3 4)) 1 0)))
 ```
 
+A reader accepts 257 simultaneously active reads. A top-level literal with
+rank 255 and a nonempty innermost dimension needs one dispatch, 255 list
+levels and a read for the innermost element. The same recursion budget
+applies to user reader macros. `ARRAY-RANK-LIMIT` is the exclusive bound 256.
+
 - [Array operations](src/world/arrays.ts) support rank zero, empty axes, adjustment, chained views, fill pointers and generalized assignment. The actual element types are T, CHARACTER, BIT, `(unsigned-byte 8)` and the empty type NIL. Characters occupy scalar positions. Bits and octets occupy tagged words. An octet array accepts only integers from 0 through 255. Its specialized element type lets a bivalent stream distinguish a byte buffer from a character buffer.
 - [Sequences](src/world/sequences.ts) support finite proper lists and vectors, directional search and filtering, overlap-safe replacement, callbacks, sorting and merging. [Type checks](src/world/types.ts) use physical dimensions, including the spare capacity of a vector.
 - [Compiled literals](src/world/unit.ts) retain inactive slots and backing relationships across loading. Printed forms show visible data. Use the compiled file API to preserve shared storage.

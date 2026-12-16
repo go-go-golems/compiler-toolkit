@@ -1,0 +1,45 @@
+#gate node_modules ready
+#gate cl/rt-boundaries: sbcl --noinform --no-sysinit --no-userinit --disable-debugger --script ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/e61f93-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T06:02:51.764Z
+#gate enforced: 3 of the tree's 9218 files (its declared inputs), traced
+IMPLEMENTATION SBCL 2.2.9.debian
+LOOP (6 5 -1 0)
+REJECTED (OR PROGRAM-ERROR TYPE-ERROR) SIMPLE-TYPE-ERROR
+REJECTED (AND SIMPLE-ERROR TYPE-ERROR) SIMPLE-TYPE-ERROR
+REJECTED (AND TYPE-ERROR SIMPLE-CONDITION) SIMPLE-TYPE-ERROR
+REJECTED (AND SIMPLE-CONDITION TYPE-ERROR) SIMPLE-TYPE-ERROR
+Unhandled TYPE-ERROR in thread #<SB-THREAD:THREAD "main thread" RUNNING
+                                  {1001348003}>:
+  The value
+    129
+  is not of type
+    (MOD 129)
+
+Backtrace for: #<SB-THREAD:THREAD "main thread" RUNNING {1001348003}>
+0: (SB-KERNEL:%MAKE-ARRAY (1 1 1 1 1 1 1 1 1 1 1 1 ...) 137 6 :ELEMENT-TYPE NIL :INITIAL-ELEMENT NIL :INITIAL-CONTENTS (((((#))))) :ADJUSTABLE NIL :FILL-POINTER NIL :DISPLACED-TO NIL :DISPLACED-INDEX-OFFSET 0)
+1: (SB-IMPL::SHARP-A #<SB-IMPL::STRING-INPUT-STREAM {7897B897EF43}> #<unused argument> 255)
+2: (SB-IMPL::READ-MAYBE-NOTHING #<SB-IMPL::STRING-INPUT-STREAM {7897B897EF43}> #\#)
+3: (SB-IMPL::%READ-PRESERVING-WHITESPACE #<SB-IMPL::STRING-INPUT-STREAM {7897B897EF43}> T (NIL) T)
+4: (SB-IMPL::%READ-PRESERVING-WHITESPACE #<SB-IMPL::STRING-INPUT-STREAM {7897B897EF43}> T (NIL) NIL)
+5: (READ #<SB-IMPL::STRING-INPUT-STREAM {7897B897EF43}> T NIL NIL)
+6: (SB-IMPL::%READ-FROM-STRING #<(SIMPLE-ARRAY CHARACTER (516)) #255A(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((... {10015CF21F}> T NIL 0 NIL NIL)
+7: ((LAMBDA NIL :IN "/home/manuel/.cache/ctk-gate/gated/local-jobs/e61f93-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp"))
+8: (SB-INT:SIMPLE-EVAL-IN-LEXENV (LET* ((RANK 255) (TEXT (CONCATENATE (QUOTE STRING) (FORMAT NIL "#~DA" RANK) (MAKE-STRING RANK :INITIAL-ELEMENT #\() "x" (MAKE-STRING RANK :INITIAL-ELEMENT #\))))) (FORMAT T "RANK ~D~%" (ARRAY-RANK (READ-FROM-STRING TEXT)))) #<NULL-LEXENV>)
+9: (EVAL-TLF (LET* ((RANK 255) (TEXT (CONCATENATE (QUOTE STRING) (FORMAT NIL "#~DA" RANK) (MAKE-STRING RANK :INITIAL-ELEMENT #\() "x" (MAKE-STRING RANK :INITIAL-ELEMENT #\))))) (FORMAT T "RANK ~D~%" (ARRAY-RANK (READ-FROM-STRING TEXT)))) 3 NIL)
+10: ((LABELS SB-FASL::EVAL-FORM :IN SB-INT:LOAD-AS-SOURCE) (LET* ((RANK 255) (TEXT (CONCATENATE (QUOTE STRING) (FORMAT NIL "#~DA" RANK) (MAKE-STRING RANK :INITIAL-ELEMENT #\() "x" (MAKE-STRING RANK :INITIAL-ELEMENT #\))))) (FORMAT T "RANK ~D~%" (ARRAY-RANK (READ-FROM-STRING TEXT)))) 3)
+11: ((LAMBDA (SB-KERNEL:FORM &KEY :CURRENT-INDEX &ALLOW-OTHER-KEYS) :IN SB-INT:LOAD-AS-SOURCE) (LET* ((RANK 255) (TEXT (CONCATENATE (QUOTE STRING) (FORMAT NIL "#~DA" RANK) (MAKE-STRING RANK :INITIAL-ELEMENT #\() "x" (MAKE-STRING RANK :INITIAL-ELEMENT #\))))) (FORMAT T "RANK ~D~%" (ARRAY-RANK (READ-FROM-STRING TEXT)))) :CURRENT-INDEX 3)
+12: (SB-C::%DO-FORMS-FROM-INFO #<FUNCTION (LAMBDA (SB-KERNEL:FORM &KEY :CURRENT-INDEX &ALLOW-OTHER-KEYS) :IN SB-INT:LOAD-AS-SOURCE) {1001361F8B}> #<SB-C::SOURCE-INFO {1001361F53}> SB-C::INPUT-ERROR-IN-LOAD)
+13: (SB-INT:LOAD-AS-SOURCE #<SB-SYS:FD-STREAM for "file /home/manuel/.cache/ctk-gate/gated/local-jobs/e61f93-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp" {1001337C33}> :VERBOSE NIL :PRINT NIL :CONTEXT "loading")
+14: ((LABELS SB-FASL::LOAD-STREAM-1 :IN LOAD) #<SB-SYS:FD-STREAM for "file /home/manuel/.cache/ctk-gate/gated/local-jobs/e61f93-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp" {1001337C33}> NIL)
+15: (SB-FASL::CALL-WITH-LOAD-BINDINGS #<FUNCTION (LABELS SB-FASL::LOAD-STREAM-1 :IN LOAD) {7897B897F82B}> #<SB-SYS:FD-STREAM for "file /home/manuel/.cache/ctk-gate/gated/local-jobs/e61f93-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp" {1001337C33}> NIL #<SB-SYS:FD-STREAM for "file /home/manuel/.cache/ctk-gate/gated/local-jobs/e61f93-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp" {1001337C33}>)
+16: (LOAD #<SB-SYS:FD-STREAM for "file /home/manuel/.cache/ctk-gate/gated/local-jobs/e61f93-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp" {1001337C33}> :VERBOSE NIL :PRINT NIL :IF-DOES-NOT-EXIST :ERROR :EXTERNAL-FORMAT :DEFAULT)
+17: ((FLET SB-IMPL::LOAD-SCRIPT :IN SB-IMPL::PROCESS-SCRIPT) #<SB-SYS:FD-STREAM for "file /home/manuel/.cache/ctk-gate/gated/local-jobs/e61f93-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp" {1001337C33}>)
+18: ((FLET SB-UNIX::BODY :IN SB-IMPL::PROCESS-SCRIPT))
+19: ((FLET "WITHOUT-INTERRUPTS-BODY-11" :IN SB-IMPL::PROCESS-SCRIPT))
+20: (SB-IMPL::PROCESS-SCRIPT "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp")
+21: (SB-IMPL::TOPLEVEL-INIT)
+22: ((FLET SB-UNIX::BODY :IN SB-IMPL::START-LISP))
+23: ((FLET "WITHOUT-INTERRUPTS-BODY-3" :IN SB-IMPL::START-LISP))
+24: (SB-IMPL::%START-LISP)
+
+unhandled condition in --disable-debugger mode, quitting

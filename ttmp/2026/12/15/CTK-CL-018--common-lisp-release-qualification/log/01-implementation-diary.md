@@ -246,3 +246,66 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial /home/manuel/.cache/ctk-gate/gated/local-jobs/6b6b01-j2/log
 python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial /home/manuel/.cache/ctk-gate/gated/local-jobs/c1e54a-j2/log
 ```
+
+## Step 4 — Reproduce the maximum-rank boundary and classify reference differences
+
+The debugger work landed as `1821c24`. A fresh application of the unmodified drivers confirmed that all five missing symbol and evaluation cases now match. I traced a different failure in MAKE-ARRAY.28 to the reader's recursion budget.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Applied the independent ledger checker to the six chapters and preserved rows and failure diagnostics.
+- Replayed the arithmetic indices and compound condition requests as authored examples on SBCL 2.2.9.debian. Read the archive's notes on the ambiguous condition case.
+- Added a nonempty maximum-rank round trip with collection and heap verification. Updated both negative nesting boundaries and the manual.
+
+### Why
+
+A rank limit counts axes. A reader activation also needs the outer dispatch form and the last operand. Raising the limit arbitrarily would not express this relationship.
+
+### What worked
+
+The six-chapter audit completed 5,213 cases with 5,208 matches. Local Gate tree `263c718774797323` passed all 41 reader and array tests in each checking mode plus type checking. The corrected reference script read rank 128 at its own maximum.
+
+### What didn't work
+
+- My first SBCL script requested CTK's rank 255 and got `The value 129 is not of type (MOD 129)` from SBCL. I read the reference's own `ARRAY-RANK-LIMIT` and checked its last supported rank.
+- The first CTK test raised `Error: <string>:260: reader nesting limit exceeded`, the same defect as the upstream expression. The old budget admitted the outer dispatch and all 255 list levels. It had no space left for the element.
+
+### What I learned
+
+CL-014D already diagnosed the arithmetic indices. The reference implementation and CTK agree with each other and disagree with the expected values in the archive. This is different from an internal inconsistency between reading and array allocation.
+
+### What was tricky to build
+
+The common cursor handles terminal delimiters and ordinary operands. Keeping its single recursion guard covers both host-defined reader functions and built-in macros.
+
+### What warrants a second pair of eyes
+
+Check that the rank and nesting tests still include a negative control and that the physical reader stack supports the reported maximum in both architectures.
+
+### What should be done in the future
+
+Audit signed-zero hashes, standard method and condition precedence and the recognizable subtype returned by TYPE-OF.
+
+### Code review instructions
+
+Start with `sources/04-language.json` and `05-sbcl.txt`. Compare the failing and successful tests, then inspect the definition of `nestingLimit` in `src/world/reader.ts`.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --save 04-language /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j2/log
+# cl18-types
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm-types --suites cl/rt-vm-types
+# cl18-boundaries
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/55-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-boundaries --suites cl/rt-boundaries; npm run -s gate -- unlink 55-reference.local.ts
+# cl18-sbcl-limit
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/55-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-boundaries --suites cl/rt-boundaries; npm run -s gate -- unlink 55-reference.local.ts
+# cl18-rank-before
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/56-reader.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-reader --suites cl/qual-reader; npm run -s gate -- unlink 56-reader.local.ts
+# cl18-rank
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/56-reader.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-reader,typecheck/apps/common-lisp --suites cl/qual-reader,typecheck/apps/common-lisp; npm run -s gate -- unlink 56-reader.local.ts
+```

@@ -1,0 +1,73 @@
+#gate node_modules ready
+#gate cl/qual-reader: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/array-integration.test.ts test/reader.test.ts test/reader-cursor.test.ts test/reader-stream.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/array-integration.test.ts test/reader.test.ts test/reader-cursor.test.ts test/reader-stream.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T06:03:15.908Z
+#gate enforced: 533 of the tree's 9220 files (its declared inputs), traced
+✔ ranked literals infer missing dimensions and preserve shared contents through reader, printer and file (8245.461876ms)
+✖ the largest supported rank round-trips a nonempty literal at the reader boundary (18.197851ms)
+✔ the reader bounds label-driven expansion before allocating rectangular storage (27.937817ms)
+✔ a zero-size array cannot expand a small descriptor past the Lisp string limit (11.755978ms)
+✔ element upgrading, wildcard rank and physical dimensions agree across predicates and constructors (4522.602108ms)
+✔ logical text reaches mutation, integer parsing, name lookup, formatting and condition reports (3920.784448ms)
+✔ logical equality and visible printing disregard inactive references but preserve content cycles (2563.632169ms)
+✔ bound callback captures survive collections without adding permanent host procedures (2757.232338ms)
+✔ the bit array operations cover all Boolean inputs and write full logical shapes (7255.719382ms)
+✔ the empty element type permits empty strings without introducing a readable NIL element (1991.463866ms)
+✔ a complete list does not consult the next stream chunk and positions count UTF-16 units (147.074844ms)
+✔ copied classes include escapes, string delimiters, whitespace and independent dispatch definitions (25.355157ms)
+✔ suppression skips semantic failures, disabled eval, skipped graphs and repeated arrays (43.098339ms)
+✔ each standard character can acquire escape, whitespace and quote syntax without sharing edits (246.204654ms)
+✔ the host and Lisp must both permit read-time evaluation, even during recursive reads (1371.702204ms)
+✔ a recursive reader shares pending labels while a different stream gets its own definitions (4261.920582ms)
+✔ both direct and dispatch closures survive a copied readtable and are reclaimed on replacement (2894.627837ms)
+✔ a macro returning no values skips a token, a nonlocal exit leaves the stream usable (71.316434ms)
+✔ character and token boundaries agree with readtable macros, bounded Unicode strings and EOF (185.47255ms)
+✔ readers preserve signed zero, radix, logical strings and the caller’s feature and float bindings (126.612667ms)
+✔ source spans include characters consumed directly by the Lisp callback (2474.334878ms)
+✔ saved ordinary and dispatch readers are independently callable, including after replacement (3581.84404ms)
+✔ suppression invokes custom functions in the suppressed context without interning skipped data (67.597459ms)
+✔ READ on a terminal waits for required characters only and preserves a subsequent form (83.027438ms)
+✔ nested independent READ shadows labels, recursive READ-DELIMITED-LIST shares them (38.678022ms)
+✔ changing the syntax table during a read changes the next token without altering existing graph labels (66.85441ms)
+✔ READ-FROM-STRING respects leftmost keyword values and strict malformed input checks (152.138544ms)
+✔ explicit host readtable selection roots copied Lisp entries until the reader is closed (2297.054967ms)
+✔ successive reads resolve in the current package and retain separate UTF-16 occurrences (43.572745ms)
+✔ package separators survive escaping and external references check visibility (15.321518ms)
+✔ readtable callbacks are synchronous and copied syntax can be inspected without reading (48.496853ms)
+✔ feature selection consumes skipped forms without resolving symbols or leaking labels (51.128179ms)
+✔ quotation records synthetic head ranges and nested comma depth (12.122059ms)
+✔ radix, ratios, decimal points, exponent markers and complex components survive stress collection (53.21393ms)
+✔ circular pairs, vector padding, repeated strings and fresh symbols keep graph topology (11.217659ms)
+✔ labels end with the form, and malformed input cannot reserve unbounded vectors or stack (6.034547ms)
+✔ standard syntax preserves escaped names, package status, case, strings and Unicode characters (69.255388ms)
+✔ repeated identities in dotted tails and complex components survive readable output (7.649481ms)
+✔ a form can change syntax, skip typed literals or share a pending label across recursive callbacks (23.316683ms)
+✔ macro recursion reaches the documented boundary and implicit padding is cumulative (47.560533ms)
+✔ the graph scan needs labels only for repeated identities (40.350187ms)
+ℹ {"shape":"proper list","allPairs":4,"labels":0,"characters":9,"text":"(A B C D)"}
+ℹ {"shape":"shared tail","allPairs":5,"labels":1,"characters":20,"text":"((A . #1=(B C)) #1#)"}
+ℹ {"shape":"self loop","allPairs":1,"labels":1,"characters":12,"text":"#1=(A . #1#)"}
+ℹ tests 41
+ℹ suites 0
+ℹ pass 40
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38868.394414
+
+✖ failing tests:
+
+test at test/array-integration.test.ts:43:1
+✖ the largest supported rank round-trips a nonempty literal at the reader boundary (18.197851ms)
+  Error: <string>:260: reader nesting limit exceeded
+      at Reader.invalid (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:137:37)
+      at Reader.object (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:326:42)
+      at Reader.sequence (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:392:26)
+      at Reader.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:298:31)
+      at Reader.object (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:341:27)
+      at Reader.sequence (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:392:26)
+      at Reader.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:298:31)
+      at Reader.object (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:341:27)
+      at Reader.sequence (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:392:26)
+      at Reader.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7c35cd-j2/enforce/apps/common-lisp/src/world/reader.ts:298:31)

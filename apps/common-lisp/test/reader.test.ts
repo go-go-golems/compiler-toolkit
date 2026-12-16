@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { arrayRankLimit } from '../src/world/arrays.ts'
 import { Heap } from '../src/world/heap.ts'
 import { World } from '../src/world/world.ts'
 import { reader } from '../src/world/reader.ts'
@@ -160,7 +161,7 @@ test('labels end with the form, and malformed input cannot reserve unbounded vec
     ['#2r2', /invalid digit/], ['1/0', /zero denominator/], ['#c(A 3)', /real components/],
     ['#99999999999999999999(1)', /safe integer/], ['#999999999(1)', /padding budget/],
     ['#999999999*1', /padding budget/], ['#1(1 2)', /number of vector elements/],
-    ['('.repeat(256) + ')'.repeat(256), /nesting limit/],
+    ['('.repeat(arrayRankLimit + 1) + ')'.repeat(arrayRankLimit + 1), /nesting limit/],
   ] as const) assert.throws(() => reader(w, text, 'broken.lisp').read(), pattern, text)
   assert.equal(w.heap.collect().objects, 0)
 })
@@ -212,10 +213,10 @@ test('a form can change syntax, skip typed literals or share a pending label acr
 test('macro recursion reaches the documented boundary and implicit padding is cumulative', () => {
   const w = new World()
   w.readtable.macro('@', r => r.next())
-  const nested = reader(w, '@'.repeat(255) + '1')
+  const nested = reader(w, '@'.repeat(arrayRankLimit) + '1')
   assert.equal(nested.read()!.value, w.heap.integer(1n))
   assert.equal(nested.read(), undefined)
-  assert.throws(() => reader(w, '@'.repeat(256) + '1').read(), /nesting limit/)
+  assert.throws(() => reader(w, '@'.repeat(arrayRankLimit + 1) + '1').read(), /nesting limit/)
   const page = 65536 / 8
   assert.throws(() => reader(w, '(#' + (page + 1) + '*0 #2(1))').read(), /padding budget/)
 })

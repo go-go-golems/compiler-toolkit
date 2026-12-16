@@ -1,0 +1,7 @@
+{
+  "LOOP.1.40": "Test LOOP.1.40 failed\nForm: (LOOP FOR X FROM 1 TO 5 DO (PROGN) FINALLY (RETURN X))\nExpected value:\n          5\nActual value:\n          6\n",
+  "LOOP.1.41": "Test LOOP.1.41 failed\nForm: (LOOP FOR X FROM 1 BELOW 5 DO (PROGN) FINALLY (RETURN X))\nExpected value:\n          4\nActual value:\n          5\n",
+  "LOOP.1.42": "Test LOOP.1.42 failed\nForm: (LOOP FOR X FROM 10 DOWNTO 0 DO (PROGN) FINALLY (RETURN X))\nExpected value:\n          0\nActual value:\n          -1\n",
+  "LOOP.1.43": "Test LOOP.1.43 failed\nForm: (LOOP FOR X FROM 10 ABOVE 0 DO (PROGN) FINALLY (RETURN X))\nExpected value:\n          1\nActual value:\n          0\n",
+  "MAKE-CONDITION.4": "Test MAKE-CONDITION.4 failed\nForm: (LET* ((TP (QUOTE (AND SIMPLE-ERROR TYPE-ERROR))) (C (MAKE-CONDITION TP))) (OR (NOT (AND (SUBTYPEP (QUOTE SIMPLE-ERROR) TP) (SUBTYPEP (QUOTE TYPE-ERROR) TP) (SUBTYPEP TP (QUOTE CONDITION)))) (NOTNOT-MV (TYPEP C TP))))\nExpected value:\n          T\nActual value:\n          #<TYPE-ERROR> [TYPE-ERROR (AND SIMPLE-ERROR TYPE-ERROR), expected SYMBOL]\n"
+}

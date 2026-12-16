@@ -84,9 +84,9 @@ test('class objects, type algebra, condition ancestry and nominal structures agr
     ['T', 'T', 'T', 'T', 'T', 'NIL', 'T', 'STANDARD-CLASS', 'SYMBOL', 'NIL', 'T']);
   for (const order of [
     ['VECTOR', 'ARRAY', 'SEQUENCE', 'T'],
-    ['READER-ERROR', 'PARSE-ERROR', 'STREAM-ERROR', 'ERROR', 'SERIOUS-CONDITION', 'CONDITION', 'T'],
-    ['SIMPLE-ERROR', 'SIMPLE-CONDITION', 'ERROR', 'SERIOUS-CONDITION', 'CONDITION', 'T'],
-    ['SIMPLE-WARNING', 'SIMPLE-CONDITION', 'WARNING', 'CONDITION', 'T'],
+    ['READER-ERROR', 'PARSE-ERROR', 'STREAM-ERROR', 'ERROR', 'SERIOUS-CONDITION', 'CONDITION', 'STANDARD-OBJECT', 'T'],
+    ['SIMPLE-ERROR', 'SIMPLE-CONDITION', 'ERROR', 'SERIOUS-CONDITION', 'CONDITION', 'STANDARD-OBJECT', 'T'],
+    ['SIMPLE-WARNING', 'SIMPLE-CONDITION', 'WARNING', 'CONDITION', 'STANDARD-OBJECT', 'T'],
   ]) {
     const expected = order.map(name => w.types.requireClass(w.cl(name)));
     assert.deepEqual(w.types.classPrecedence(expected[0]), expected);

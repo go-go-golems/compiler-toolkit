@@ -97,8 +97,9 @@ export interface ReaderInput {
 
 type Label = { value?: Word; pending?: Word }
 const dot = Symbol('dotted tail')
-// The gate exercises the complete nesting budget, including recursive macro invocation.
-const nestingLimit = arrayRankLimit
+// A maximum-rank nonempty literal needs one #nA dispatch, one list
+// per dimension and one final read of its element (or closing delimiter).
+const nestingLimit = 1 + (arrayRankLimit - 1) + 1
 
 /** Cursor and temporary roots belong to a single input. Close it when stopping before EOF. */
 export class Reader extends Documented {

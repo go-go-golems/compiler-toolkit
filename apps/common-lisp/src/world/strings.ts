@@ -1,4 +1,4 @@
-import { arrayDimension, isStringElement, makeArray, rowMajorRef, rowMajorSet } from './arrays.ts';
+import { arrayDimension, checkElement, isStringElement, makeArray, rowMajorRef, rowMajorSet } from './arrays.ts';
 import { fault, typeFault } from './faults.ts';
 import { isString, stringLength } from './array-text.ts';
 import { comparison } from '../text-forms.ts';
@@ -6,7 +6,9 @@ import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import { standardNames } from './names.ts';
 import type { Registration } from './primitives.ts';
-import { sequence } from './sequences.ts';
+import { integerValue } from './bounds.ts';
+import { list } from './list.ts';
+import { range, sequence } from './sequences.ts';
 import { characterName, graphic, namedCharacter } from './characters.ts';
 import type { World } from './world.ts';
 
@@ -41,23 +43,33 @@ function holds(relation: Relation, order: number) {
  * The caller roots all arguments across allocations until results are live. */
 export function installStrings(world: World, { one, test, text }: Registration): void {
   const { heap: h, nil } = world;
-  const char = (x: Word) => h.characterValue(x);
+  const char = (x: Word) => {
+    checkElement(world, 'CHARACTER', x);
+    return h.characterValue(x);
+  };
   const string = (x: Word) => isString(h, x);
   const key = (name: string) => world.keyword(name);
   const point = (c: string, fold = false) => (fold ? upcase(c) : c).codePointAt(0)!;
   const radix = (x?: Word) => {
     if (x === undefined) return 10;
-    const base = Number(h.integerValue(x));
-    if (base < 2 || base > digits.length) throw Error('expected a radix from 2 through 36');
+    const base = Number(integerValue(world, x));
+    if (base < 2 || base > digits.length)
+      typeFault(world, x, list(h, [world.cl('INTEGER'), h.integer(2n), h.integer(BigInt(digits.length))]),
+        'expected a radix from 2 through 36');
     return base;
   };
 
   test('CHARACTERP', 1, ([x]) => h.kind(x) === 'character');
-  one('CHARACTER', 1, ([x]) => h.character(text(x)));
+  one('CHARACTER', 1, ([x]) => {
+    if (h.kind(x) === 'character') return x;
+    const input = view(x);
+    if (input.length !== 1) typeFault(world, x, 'CHARACTER', 'expected one character');
+    return h.character(input.get(0));
+  });
   one('STRING', 1, ([x]) => string(x) ? x : h.string(text(x)));
   for (const op of ['CHAR-CODE', 'CHAR-INT']) one(op, 1, ([x]) => h.integer(BigInt(point(char(x)))));
   one('CODE-CHAR', 1, ([x]) => {
-    const cp = h.integerValue(x);
+    const cp = integerValue(world, x);
     return cp < 0n || cp > 0x10ffffn || (cp >= 0xd800n && cp <= 0xdfffn)
       ? nil : h.character(String.fromCodePoint(Number(cp)));
   });
@@ -79,7 +91,7 @@ export function installStrings(world: World, { one, test, text }: Registration):
   test('GRAPHIC-CHAR-P', 1, ([x]) => graphic(char(x)));
   test('STANDARD-CHAR-P', 1, ([x]) => char(x) === '\n' || (' ' <= char(x) && char(x) <= '~'));
   one('DIGIT-CHAR', [1, 2], ([x, base]) => {
-    const n = Number(h.integerValue(x));
+    const n = Number(integerValue(world, x));
     const limit = radix(base);
     return n >= 0 && n < limit ? h.character(digits[n]) : nil;
   });
@@ -96,7 +108,9 @@ export function installStrings(world: World, { one, test, text }: Registration):
     if (kind === 'NIL') return makeArray(world, [arrayDimension(world, args[0])], kind, {
       initialElement: options.get(initial),
     });
-    return h.makeString(Number(h.integerValue(args[0])), options.get(initial) ?? h.character('\0'));
+    const c = options.get(initial) ?? h.character('\0');
+    checkElement(world, 'CHARACTER', c);
+    return h.makeString(arrayDimension(world, args[0]), c);
   });
 
   // Existing strings support direct scalar indexing. Convert only symbol and
@@ -125,20 +139,14 @@ export function installStrings(world: World, { one, test, text }: Registration):
       return result;
     });
   }
-  function range(length: number, start?: Word, end?: Word) {
-    const a = start === undefined ? 0 : Number(h.integerValue(start));
-    const b = end === undefined || end === nil ? length : Number(h.integerValue(end));
-    if (a < 0 || a > b || b > length) throw Error('string range out of bounds');
-    return [a, b];
-  }
   const start = key('START'), end = key('END');
   for (const prefix of ['', 'N']) for (const action of ['UPCASE', 'DOWNCASE', 'CAPITALIZE']) {
     one(prefix + 'STRING-' + action, [1], args => {
       const x = args[0];
-      if (prefix && !string(x)) throw Error('expected a string');
+      if (prefix && !string(x)) typeFault(world, x, 'STRING', 'expected a string');
       const input = view(x);
       const options = parseKeywords(world, args, 1, [start, end]);
-      const [a, b] = range(input.length, options.get(start), options.get(end));
+      const { start: a, end: b } = range(world, input, options.get(start), options.get(end));
       const result = prefix ? x : h.makeString(input.length, h.character('\0'));
       let inWord = false;
       for (let i = prefix ? a : 0; i < (prefix ? b : input.length); i++) {
@@ -168,8 +176,8 @@ export function installStrings(world: World, { one, test, text }: Registration):
     one(op, [2], args => {
       const x = view(args[0]), y = view(args[1]);
       const options = parseKeywords(world, args, 2, bounds);
-      const [a, b] = range(x.length, options.get(bounds[0]), options.get(bounds[1]));
-      const [c, d] = range(y.length, options.get(bounds[2]), options.get(bounds[3]));
+      const { start: a, end: b } = range(world, x, options.get(bounds[0]), options.get(bounds[1]));
+      const { start: c, end: d } = range(world, y, options.get(bounds[2]), options.get(bounds[3]));
       let i = a, j = c, order = 0;
       while (i < b && j < d) {
         order = point(x.get(i), fold) - point(y.get(j), fold);

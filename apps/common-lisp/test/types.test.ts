@@ -234,3 +234,44 @@ test('TYPE-OF returns a recognizable type for every visible representation inclu
       'T', 'T', 'NIL', 'T']);
   } finally { s.close(); }
 });
+
+test('TYPE-OF reports a recognizable subtype of each integer class and sign restriction', t => {
+  const s = stress();
+  t.after(() => s.close());
+  assert.deepEqual(run(s, `(let ((numbers (list 0 1 2 -1 most-positive-fixnum most-negative-fixnum
+                       (1+ most-positive-fixnum) (1- most-negative-fixnum) (expt 2 190))))
+    (values
+      (every (lambda (n)
+               (let ((actual (type-of n)))
+                 (and (typep n actual) (subtypep actual (class-of n))
+                      (every (lambda (required)
+                               (or (not (typep n required)) (subtypep actual required)))
+                             '(bit unsigned-byte signed-byte fixnum bignum integer)))))
+             numbers)
+      (type-of 0) (type-of 1)))`), ['T', 'BIT', 'BIT']);
+});
+
+test('method and condition class precedence agrees with nominal membership and dispatch', t => {
+  const s = stress();
+  t.after(() => s.close());
+  assert.deepEqual(run(s, `(define-condition user-error (error) ())
+    (defmethod custom ((x t)) :ordinary)
+    (defmethod custom ((x standard-object)) :object)
+    (let ((m (defmethod custom ((x method)) :method)) (c (make-condition 'user-error)))
+      (values (typep m 'standard-object) (subtypep 'standard-method 'standard-object)
+              (subtypep 'method 'standard-object) (custom m)
+              (typep c 'standard-object) (subtypep 'condition 'standard-object) (custom c)))`),
+    ['T','T','T',':METHOD','T','T',':OBJECT']);
+});
+
+test('SXHASH treats signed zero as similar without changing EQL key identity', t => {
+  const s = stress();
+  t.after(() => s.close());
+  assert.deepEqual(run(s, `(let ((h (make-hash-table :test 'eql)))
+    (setf (gethash 0d0 h) :plus (gethash -0d0 h) :minus)
+    (values (= (sxhash 0f0) (sxhash -0f0))
+            (= (sxhash #c(-0d0 0d0)) (sxhash #c(0d0 -0d0)))
+            (= (sxhash '(0f0)) (sxhash '(-0f0)))
+            (gethash 0d0 h) (gethash -0d0 h) (hash-table-count h)))`),
+    ['T','T','T',':PLUS',':MINUS','2']);
+});

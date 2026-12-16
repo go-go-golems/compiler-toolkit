@@ -121,7 +121,7 @@ export abstract class NominalTypes {
     };
     for (const op of ['DECLARATION', 'DYNAMIC-EXTENT', 'FTYPE', 'IGNORABLE', 'IGNORE', 'INLINE',
       'NOTINLINE', 'OPTIMIZE', 'SPECIAL', 'TYPE']) world.symbol(world.cl(op)).declaration = true;
-    group('STANDARD-OBJECT', 'CLASS', 'STREAM');
+    group('STANDARD-OBJECT', 'CLASS', 'STREAM', 'CONDITION', 'METHOD');
     group('METHOD', 'STANDARD-METHOD');
     group('GENERIC-FUNCTION', 'STANDARD-GENERIC-FUNCTION');
     group('FUNCTION', 'GENERIC-FUNCTION');

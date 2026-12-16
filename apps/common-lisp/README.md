@@ -107,6 +107,8 @@ A class and its current name are distinct. Removing a FIND-CLASS binding leaves 
 
 The metaclass of `GENERIC-FUNCTION`, `STANDARD-GENERIC-FUNCTION`, `METHOD`, `STANDARD-METHOD` and `METHOD-COMBINATION` is `BUILT-IN-CLASS`. Their representations are private to the runtime. They are valid method specializers. `STREAM` has metaclass `STANDARD-CLASS` and contributes an empty layout to user-defined [Gray streams](#gray-streams).
 
+Use `CLASS-OF` for dispatch and `TYPE-OF` for a type specifier. The latter can describe a narrower set of values. For example, `(type-of 1)` returns `BIT` and `(type-of 7)` returns a bounded integer specifier. Use `TYPEP` and `SUBTYPEP` to test the result. Conditions and methods are instances of `STANDARD-OBJECT` here, even when their representations have fixed layouts. See the [membership, dispatch and identity tests](test/types.test.ts).
+
 A slot initializer or a `SATISFIES` check can run Lisp and change the receiver's layout. An assignment resolves its destination again after such a change. `SHARED-INITIALIZE` retains its original names and keyword associations, then looks up the current initializer, allocation and constraints for each chosen name. The [condition tests](test/condition-classes.test.ts) cover a separate case. A condition retains the names of its allocated fields, so a later inherited slot reorder cannot swap stored values. The condition and standard class protocols share [effective field construction](src/world/class-forms.ts).
 
 For a literal instance produced by a macro, supply a MAKE-LOAD-FORM method. This example saves the local slots while leaving class slots under control of the receiving world's definitions.
@@ -142,6 +144,8 @@ The first packet contains `NIL`, `0.2d0` and `#C(-3/5 4/5)`. Equality compares t
 
 Each [arithmetic primitive](src/world/arithmetic.ts) checks its arguments and returns an ordered packet. On an arithmetic condition the operator and the original operands remain available to Lisp handlers. The [reader](src/world/reader.ts) rounds decimal input directly to the destination and checks `*READ-DEFAULT-FLOAT-FORMAT*` at each use. `Reader.bindings(lookup)` supplies the runtime lookup. The printer writes explicit `f` and `d` markers. SHORT and SINGLE use binary32. LONG and DOUBLE use binary64. The public floating domain is finite.
 
+For real `EXP` and approximate real powers of nonzero bases, the runtime keeps representable subnormal answers and signals `FLOATING-POINT-UNDERFLOW` when the result rounds to zero. Arithmetic such as `SCALE-FLOAT` retains its separate inexact tiny-result checks. See the [exponential boundary tests](test/complex.test.ts).
+
 The [numeric reference review](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/reference/01-exact-numeric-observations-and-reviewed-ansi-matrix.md) records 663 selected matches, including 509 additions to the two earlier batches. Through the numeric work, the union reached 2,175 distinct matches. Some expressions use reviewed helper definitions. Supplemental generated tests and elementary function comparisons are separate. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/design-doc/01-computing-with-exact-real-and-complex-numbers-in-a-live-lisp-runtime.md) for limits on transcendental precision, underflow and exact argument range.
 
 ## Sharing array storage and transforming sequences
@@ -163,6 +167,11 @@ The results are `2`, `4`, `30`, `90`, `2` and `3`. AREF and CHAR see capacity. E
   (map-into out #'1+ #(1 2 3))
   (values out (reduce #'+ out) (aref #2A((1 2) (3 4)) 1 0)))
 ```
+
+A reader accepts 257 simultaneously active reads. A top-level literal with
+rank 255 and a nonempty innermost dimension needs one dispatch, 255 list
+levels and a read for the innermost element. The same recursion budget
+applies to user reader macros. `ARRAY-RANK-LIMIT` is the exclusive bound 256.
 
 - [Array operations](src/world/arrays.ts) support rank zero, empty axes, adjustment, chained views, fill pointers and generalized assignment. The actual element types are T, CHARACTER, BIT, `(unsigned-byte 8)` and the empty type NIL. Characters occupy scalar positions. Bits and octets occupy tagged words. An octet array accepts only integers from 0 through 255. Its specialized element type lets a bivalent stream distinguish a byte buffer from a character buffer.
 - [Sequences](src/world/sequences.ts) support finite proper lists and vectors, directional search and filtering, overlap-safe replacement, callbacks, sorting and merging. [Type checks](src/world/types.ts) use physical dimensions, including the spare capacity of a vector.

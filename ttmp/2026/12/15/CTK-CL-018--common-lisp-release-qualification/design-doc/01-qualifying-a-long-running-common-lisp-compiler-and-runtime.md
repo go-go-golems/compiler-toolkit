@@ -180,6 +180,53 @@ STEP macro expands once to a call on a lexical thunk
 
 The suspension must use `Conditions.pause` and `Restarts.offer`. An opaque exception into the host would unwind the stack before the user could inspect it. Native specialization uses the same passive observer query to determine whether an operator call must remain visible. Never signal or execute user code from that query. Test reentrant debugger evaluation under collection, a traced callee, multiple values and an abrupt exit followed by another ordinary call.
 
+### Classify divergences before changing a language rule
+
+The [six-chapter replay](../sources/04-language.txt) after implementing STEP and binding the history variables visited 5,213 cases. All 1,145 symbol and 326 evaluation cases matched. All 1,423 control-flow and 805 object cases also matched. The five remaining differences are informative.
+
+- `LOOP.1.40` through `LOOP.1.43` inspect the index in `FINALLY`. The archive expects `(5 4 0 1)`. Both CTK and the [independent SBCL probe](../sources/05-sbcl.txt) produce `(6 5 -1 0)`. The [arithmetic iteration rule](https://www.lispworks.com/documentation/HyperSpec/Body/06_abaa.htm) describes advancing the index to the termination point. Retain the implementation and record four differences. Undoing the last increment would change parallel driver groups and contradict existing tests.
+- `MAKE-CONDITION.4` requests `(and simple-error type-error)`. The archive marks the test with both `:make-condition-with-compound-name` and `:ansi-spec-problem`. [MAKE-CONDITION](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_cnd.htm) accepts a condition type specifier. SBCL 2.2.9 rejects the compound type. The CTK constructor can already choose a declared class satisfying the entire request. The two specified parent names alone give no such class. Replacing the result by an unrelated built-in type would violate the observable membership requirement. In particular [SIMPLE-TYPE-ERROR](https://www.lispworks.com/documentation/HyperSpec/Body/e_smp_tp.htm) does not require `SIMPLE-ERROR` in its precedence list.
+- `MAKE-ARRAY.28` revealed a genuine off-by-one error. The largest supported rank is `ARRAY-RANK-LIMIT - 1`. The dispatching macro, one list per axis and a terminal read require `1 + (limit - 1) + 1` simultaneously active reads. The previous budget had no room for the last element. The revised budget accepts a complete rank-255 literal and still rejects the next recursive depth. Run [the maximum-rank integration test](../../../../../../apps/common-lisp/test/array-integration.test.ts) together with [the hostile nesting tests](../../../../../../apps/common-lisp/test/reader.test.ts). The reference run uses its own exclusive limit, 129. Using the CTK limit for SBCL produced the wrong experiment.
+
+## Relate observed values to their representations
+
+Start with `(type-of 7)`. The machine tag tells the garbage collector and the dispatcher that the value is a fixnum. A program can ask an additional question. Does the reported type preserve the information that the number is an unsigned byte? A signed fixnum class alone cannot establish that fact. The original `TYPE-OF.1` checks membership and computable subtype relationships throughout its universe. The archived relaxed variant tests a weaker set of relationships. Keep the stronger observation. The [TYPE-OF contract](https://www.lispworks.com/documentation/HyperSpec/Body/f_tp_of.htm) explains the containment and recognition requirements.
+
+```text
+integer word ─── nominal classifier ─── class ─── applicable methods
+            └── TYPE-OF
+                  0 or 1           → BIT
+                  positive fixnum  → (INTEGER 0 most-positive-fixnum)
+                  positive bignum  → (INTEGER (most-positive-fixnum))
+                  negative         → nominal integer subtype
+```
+
+The diagram uses constant names for their values. Parentheses around a lower endpoint exclude that endpoint. Returning an integer singleton for every negative number would allocate extra lists without establishing another built-in class relationship here. Look in `src/world/types.ts` for the specifier builder and `test/types.test.ts` for the tests with collection during allocation. Check both values returned by `SUBTYPEP`. The second value establishes whether the answer is known.
+
+`src/world/nominal-types.ts` defines the superclass graph. In this implementation `CONDITION` and `METHOD` both lead to `STANDARD-OBJECT`. That graph determines method order and type relations. The representation of a method remains fixed even though a generic function can select a `STANDARD-OBJECT` method for it. Adding a special case in `TYPEP` would leave generic dispatch and class precedence inconsistent. Compare the descriptions of [STANDARD-OBJECT](https://www.lispworks.com/documentation/HyperSpec/Body/t_std_ob.htm), [STANDARD-METHOD](https://www.lispworks.com/documentation/HyperSpec/Body/t_std_me.htm) and the [metaclass rules](https://www.lispworks.com/documentation/HyperSpec/Body/04_caa.htm).
+
+A hash code and a key identity also serve separate operations. The [SXHASH contract](https://www.lispworks.com/documentation/HyperSpec/Body/f_sxhash.htm) covers similarity across images. `src/world/hashing.ts` uses the same zero contribution for both signs, including components of complex numbers and nested lists. Two colliding zero keys can still occupy separate entries in an `EQL` table. Test the lookups and the count, since comparing only the hashes cannot show this.
+
+An uncaught host exception ended a run in `CHARACTER.2`. The name supplied to `CHARACTER` contained several characters. The Lisp handler could not inspect the failing object. The corrected path uses the string designator view and its active length, then sends the original datum to `typeFault` on a length mismatch. The other character operations share array element checks. The substring and comparison operators use the existing sequence range function, whose only input requirement on the view is its length. This avoids another copy of integer and index checks. See `src/world/strings.ts`, `src/world/sequences.ts` and `test/world-strings.test.ts`.
+
+`sources/06-types-escape.txt` preserves eight mismatches and the interruption. `sources/06-types.tsv` records all 3,446 names in the new six-chapter run with zero mismatches. The run used an x64 VM and a fresh registry. It covers hash tables, packages, structures, types and classes, strings and characters. The targeted tests ran separately with checks off and on. These receipts make no assertion about the native backend or the state inherited by a chapter in a complete run.
+
+### Distinguish number generation from field rendering
+
+The archived `FORMAT.E` tests generate inputs by sampling exponents from a logarithmic interval. An error while computing the number can look like a formatting failure in the harness. Evaluate each producer before counting field mismatches. The [EXP and EXPT definitions](https://www.lispworks.com/documentation/HyperSpec/Body/f_exp_e.htm) and the [underflow condition](https://www.lispworks.com/documentation/HyperSpec/Body/e_floa_3.htm) provide the language context. The trapping policy here is an implementation choice.
+
+```lisp
+(let* ((small least-positive-single-float)
+       (candidate (exp (+ 1/4 (log small)))))
+  (values (float-precision candidate)
+          (= small candidate)
+          (= candidate (float (rationalize candidate) candidate))))
+```
+
+The reference and the corrected implementation produce a positive result with one significant bit. The mathematical factor exp(1/4) is strictly between 1 and 1.5. Rounding to nearest at the bottom of the format still gives one unit. The old tiny-result check for a function such as sine asked whether the **input** was zero. That test is unsuitable for a real exponential, which has no finite zero. Check for a host result of zero, then use the existing explicit conversion policy in `src/world/real.ts` for narrowing. The same rule applies to approximate real `EXPT` after handling zero, integer exponent and complex cases. Globally relaxing the arithmetic rule would also affect `SCALE-FLOAT` and rational arithmetic.
+
+`scripts/87-fields.lisp` observes the logarithm, sum, exponential, print and rationalization in sequence. Compare `sources/87-before-log.txt` with `sources/08-exp.txt`. Five of the eight CTK samples originally failed in `EXP`. All eight now complete and round-trip. SBCL and CTK can print different decimal strings that recover the same value. `test/complex.test.ts` separately checks rounded zero at half the least subnormal and below, both formats, exact subnormal units and the lower side of the normal range. `sources/08-numbers.txt` records the 663 historical numeric comparisons.
+
 ## Read the current evidence correctly
 
 The [upstream ANSI tests](https://github.com/sbcl/ansi-test) are a source of executable examples. Registration identifies named tests and their expected values. The local harness supplies any helper definitions needed to execute an expression. A differential run executes a chosen input under another implementation, such as SBCL, and compares the observations. A semantic obligation can require many such cases, and a single case can exercise many obligations.

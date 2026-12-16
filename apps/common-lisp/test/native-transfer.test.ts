@@ -83,7 +83,7 @@ test('branch demand reads either lexical, skips an overwritten binding and insta
   assert('inputs' in entry);
   assert.deepEqual(entry.inputs.locals.map(([id]) => id), [p, x, y]);
   assert.equal(entry.inputs.args.length + entry.inputs.functions.length + entry.inputs.packets.length, 0);
-  const target = native(web).compile(bytecodeCompiler(w, form), w, () => false);
+  const target = native(web).compile(bytecodeCompiler(w, form), w, { resolve: () => undefined, matches: () => false });
   t.after(() => target.close());
   for (const [flag, expected] of [[w.t, 6n], [w.nil, 8n]] as const) {
     const slots = new Map([[p, flag], [x, 6n], [y, 8n], [z, w.nil]]);
@@ -104,7 +104,7 @@ test('one reads the primary even when projection writes only a count, including 
   const code = graph.get('bytecode').functions[1];
   const pc = code.instructions.findIndex(op => op.op === 'call') + 1;
   assert.equal(code.instructions[pc].op, 'one');
-  const target = native(web).compile(graph, w, () => false);
+  const target = native(web).compile(graph, w, { resolve: () => undefined, matches: () => false });
   t.after(() => target.close());
   for (const packet of [[6n, w.nil, w.t], [], [w.t, 8n], []]) {
     const stack = [packet];

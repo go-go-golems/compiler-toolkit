@@ -59,9 +59,11 @@ export interface FrameLayout {
   /** At each offset: word and modified flag (0 or 1). A word not present
    * on entry must be added to the frame's lexical restoration list. */
   readonly locals: ReadonlyMap<number, number>;
-  /** At each offset: current callee (zero for missing), original primitive
-   * flag (0 or 1). The evaluated callee must still equal the current one. */
+  /** Current callee (zero for missing) and permission to substitute (0 or 1).
+   * The evaluated callee must still equal the current one. */
   readonly functions: ReadonlyMap<Word, number>;
+  /** Guard these names against exact Lisp closures. Other lanes guard primitives. */
+  readonly targets?: ReadonlyMap<Word, Word>;
   /** Each packet stores its count followed by capacity words. An incoming
    * untouched packet has count -1, with its primary or NIL in the first word.
    * The rest of that packet, if any, remains owned by the machine. */
@@ -72,6 +74,8 @@ export interface FrameLayout {
 export interface LoopSummary {
   readonly points: number;
   readonly calls: number;
+  /** Number of distinct Lisp helper names, included in the call sites above. */
+  readonly helpers: number;
   readonly backEdges: number;
 }
 

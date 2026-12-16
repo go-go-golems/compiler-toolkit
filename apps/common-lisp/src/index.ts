@@ -195,7 +195,7 @@ export { CompiledFile } from './world/unit.ts';
 export type { ArtifactLimits } from './world/artifact.ts';
 export { Repl } from './world/repl.ts';
 export { EntryPlan, onEntry } from './world/backend.ts';
-export type { Activation, Backend, Deployment, EntrySelector, Executable, FormGraph, FormStages, Original, ProgramEntry, RegionEvent, Request } from './world/backend.ts';
+export type { Activation, Backend, Deployment, EntrySelector, Executable, FormGraph, FormStages, Linkage, ProgramEntry, RegionEvent, Request } from './world/backend.ts';
 export { Native, native } from './world/native.ts';
 export type { NativeLink } from './world/native.ts';
 export type { FrameLayout, FunctionSites, LoopSummary, NativeFlow, NativeFunction, NativePoint, NativeSites, Specialization, Specialize } from './world/native-abi.ts';

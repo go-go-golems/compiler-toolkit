@@ -24,7 +24,7 @@ test('publishing a pool for restored closures performs no top-level calls', () =
   try {
     h.scope(keep => {
       const pool = keep(h.allocate('vector', graph.get('bytecode').literals));
-      m.installPool(pool, graph);
+      m.installPools(new Map([[pool, graph]]));
       h.collect();
       assert.deepEqual(m.definitions().pools.map(p => p.pool), [pool]);
       assert.equal(m.describe().instructions, 0);

@@ -53,7 +53,7 @@ def observe(engine,name,n,result):
         print('CHECK',engine,name,n,count,result['checksum'],result.get('counters',{}),flush=True)
 
 
-def execute(engine,artifact,r,profile=False):
+def execute(engine,artifact,r,observe,profile=False):
     with worker(engine,'program',artifact,r,profile,source,expected) as (meta,send):
         emit(meta,'load',**send('LOAD'))
         emit(meta,'loaded',**send('COLLECT'))
@@ -78,14 +78,19 @@ def execute(engine,artifact,r,profile=False):
         emit(meta,'retained',**send('COLLECT'))
 
 
-for r in range(1 if check or pilot else len(engines)):
-    with TemporaryDirectory(prefix='ctk-cl22-') as tmp:
-        order = ['vm','sbcl'] if r%2==0 else ['sbcl','vm']
-        files = {e:build(e,Path(tmp),r,source=source) for e in order}
-        for engine in engines[r:]+engines[:r]:
-            execute(engine,files['sbcl' if engine=='sbcl' else 'vm'],r)
-if not check:
-    with TemporaryDirectory(prefix='ctk-cl22-profile-') as tmp:
-        artifact = build('vm',Path(tmp),0,True,source)
-        for engine in ['ordinary','combined','baseline']:
-            execute(engine,artifact,0,True)
+def run(engines,profiles,observe):
+    for r in range(1 if check or pilot else len(engines)):
+        with TemporaryDirectory(prefix='ctk-cl22-') as tmp:
+            order = ['vm','sbcl'] if r%2==0 else ['sbcl','vm']
+            files = {e:build(e,Path(tmp),r,source=source) for e in order}
+            for engine in engines[r:]+engines[:r]:
+                execute(engine,files['sbcl' if engine=='sbcl' else 'vm'],r,observe)
+    if not check:
+        with TemporaryDirectory(prefix='ctk-cl22-profile-') as tmp:
+            artifact = build('vm',Path(tmp),0,True,source)
+            for engine in profiles:
+                execute(engine,artifact,0,observe,True)
+
+
+if __name__ == '__main__':
+    run(engines,['ordinary','combined','baseline'],observe)

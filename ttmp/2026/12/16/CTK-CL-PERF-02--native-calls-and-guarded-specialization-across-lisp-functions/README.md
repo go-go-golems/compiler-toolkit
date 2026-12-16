@@ -6,5 +6,7 @@ Start with [Keeping arithmetic calls in native code across live definitions](des
 
 - [CTK-CL-PERF-02 overview and dependencies](index.md)
 - [Implementation tasks](tasks.md)
-- [Engineering log](log/01-design-diary.md)
+- [Design diary](log/01-design-diary.md)
+- [Guarded call implementation diary](log/02-guarded-call-implementation-diary.md)
+- [RET8 ownership decision, experiments and results](reference/01-ret8-review-of-arithmetic-helper-boundaries-costs-and-qualification.md)
 - [Changelog](changelog.md)

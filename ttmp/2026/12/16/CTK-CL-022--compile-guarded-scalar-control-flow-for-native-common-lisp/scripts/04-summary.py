@@ -12,7 +12,12 @@ out = here.parent/'sources'
 path = Path(sys.argv[1]) if len(sys.argv)>1 else out/'cl022-guarded.jsonl'
 rows = [json.loads(line) for line in path.read_text().splitlines()]
 digest = hashlib.sha256((here/'03-workload.lisp').read_bytes()).hexdigest()
-engines = ['vm','ordinary','combined','entry','baseline','sbcl']
+# The two complete designs share builders, arithmetic oracles and clocks.
+# Require an exact engine matrix for either and its own mechanism contracts.
+helpers = any(r['engine']=='helper' for r in rows)
+control, candidate, entry, baseline = (('combined','helper','helper-entry','helper-baseline') if helpers else
+                                       ('ordinary','combined','entry','baseline'))
+engines = ['vm',control,candidate,entry,baseline,'sbcl']
 rounds = range(len(engines))
 # Recompute each mathematical answer by direct enumeration, independently
 # of the formulas in the sweep and the two compilers.
@@ -46,7 +51,7 @@ for i in rounds:
     for e in engines[i:]+engines[:i]:
         wanted.append(('time',i,'program',e))
 wanted.append(('profile',0,'compiler','vm'))
-wanted.extend(('profile',0,'program',e) for e in ['ordinary','combined','baseline'])
+wanted.extend(('profile',0,'program',e) for e in [control,candidate,baseline])
 assert list(runs)==wanted
 print(*identity, digest, len(rows),'rows,',len(runs),'workers,',sorted({r['version'] for r in rows}))
 stats, setup, timings = {}, {}, {}
@@ -99,7 +104,13 @@ for (mode,i,role,engine),records in runs.items():
                     assert c['kernelHits']==count==c['invocations']==c['regions']
                     assert r['requests']['done']==count
                 elif name=='numeric':
-                    assert c['kernelHits']==n*count and c['invocations']>n*count
+                    if helpers and engine!=control and not (engine==entry and r is a):
+                        assert c['kernelHits']==count==c['invocations']==c['regions']
+                        assert c['kernelMisses']==0 and r['requests']['done']==count
+                    else:
+                        assert c['kernelHits']==n*count and c['invocations']>n*count
+                        if helpers and engine==entry:
+                            assert c['linked']==2 and c['kernelMisses']==1
                 elif name=='promote' and engine!='ordinary':
                     assert c['kernelMisses']==count and c['kernelHits']==0
                 else:
@@ -139,17 +150,17 @@ for name,n in cases:
     values = {(i,e):timings[i,e,name,n] for i in rounds for e in engines}
     key = name+'-'+str(n)
     table([key],values,engines)
-    for e,base in [('combined','ordinary'),('combined','vm'),('combined','sbcl'),('entry','combined'),('baseline','combined')]:
+    for e,base in [(candidate,control),(candidate,'vm'),(candidate,'sbcl'),(entry,candidate),(baseline,candidate)]:
         for field in ['wall_us','cpu_us']:
             ratio = [values[i,e][field]/values[i,base][field] for i in rounds]
             print('ratio',key,e+'/'+base,field,extent(ratio),sep='\t')
     # Include the entire extra load cost of the shared program in this
     # single-workload scenario. This is a cost model, not a latency promise.
-    for base in ['ordinary','vm']:
+    for base in [control,'vm']:
         differences, savings, positive = [], [], []
         for i in rounds:
-            difference = 1000*(setup[i,'combined']['load_ms']-setup[i,base]['load_ms'])
-            saved = values[i,base]['wall_us']-values[i,'combined']['wall_us']
+            difference = 1000*(setup[i,candidate]['load_ms']-setup[i,base]['load_ms'])
+            saved = values[i,base]['wall_us']-values[i,candidate]['wall_us']
             differences.append(difference)
             savings.append(saved)
             if saved>0:

@@ -1,0 +1,62 @@
+r10693 cl/stack @x64 (job j10695 on uu): 1 item did not pass
+  cl/stack: fail: cl/stack on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/log / cl/stack/checks-off on uu: 10 passed, expected at least 12; 2 failed: checks-off/test/native-stack.test.ts: fail: native restores suspended callers before one effect, a block exit and cleanup: verify-ssa: fn1: 2 problems / cl/stack/checks-on on uu: no record with key "checks-on" (expected at least 12 passed); the reco
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10695/log, its last 59 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/stack: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/native-stack.test.ts
+    | TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/native-stack.test.ts
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/apps/common-lisp on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T16:32:33.394Z
+    | #gate enforced: 548 of the tree's 10440 files (its declared inputs), traced
+    | ✔ native computes a branching recursive tree in one native entry (477.768537ms)
+    | ✔ native returns zero and several values through a verified indirect call (200.502609ms)
+    | ✔ native resumes after a full segment with the pending operands intact (79.234668ms)
+    | ✔ native observes replaced definitions and invokes the previously chosen closure (71.706265ms)
+    | ✖ native restores suspended callers before one effect, a block exit and cleanup (28.364043ms)
+    | ✔ native leaves all observable region events with the machine (75.980231ms)
+    | ✔ WebAssembly computes a branching recursive tree in one native entry (49.703655ms)
+    | ✔ WebAssembly returns zero and several values through a verified indirect call (86.251742ms)
+    | ✔ WebAssembly resumes after a full segment with the pending operands intact (37.854139ms)
+    | ✔ WebAssembly observes replaced definitions and invokes the previously chosen closure (40.071682ms)
+    | ✖ WebAssembly restores suspended callers before one effect, a block exit and cleanup (32.082731ms)
+    | ✔ WebAssembly leaves all observable region events with the machine (24.632709ms)
+    | ℹ tests 12
+    | ℹ suites 0
+    | ℹ pass 10
+    | ℹ fail 2
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 2115.188612
+    |
+    | ✖ failing tests:
+    |
+    | test at test/native-stack.test.ts:82:3
+    | ✖ native restores suspended callers before one effect, a block exit and cleanup (28.364043ms)
+    |   Error [TkError]: verify-ssa: fn1: 2 problems
+    |     i64.store (i64.store) in stack0_pc30_82 uses %52, which does not dominate it
+    |     %593 (i64.add) in stack0_pc30_82 uses %52, which does not dominate it
+    |       at Pass.body (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/std/passes.ts:72:13)
+    |       at Pass._run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/pass.ts:170:52)
+    |       at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/pass.ts:162:54
+    |       at withBy (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/context.ts:13:12)
+    |       at step (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/instrument.ts:110:38)
+    |       at Pass._apply (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/pass.ts:162:17)
+    |       at Pass.applyTo (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/pass.ts:143:10)
+    |       at applyPass (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/value.ts:383:15)
+    |       at Module.apply (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/function.ts:513:5)
+    |       at lowerNative (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/apps/common-lisp/src/world/native-mid.ts:260:14)
+    |
+    | test at test/native-stack.test.ts:82:3
+    | ✖ WebAssembly restores suspended callers before one effect, a block exit and cleanup (32.082731ms)
+    |   Error [TkError]: verify-ssa: fn1: 2 problems
+    |     i64.store (i64.store) in stack0_pc30_82 uses %52, which does not dominate it
+    |     %593 (i64.add) in stack0_pc30_82 uses %52, which does not dominate it
+    |       at Pass.body (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/std/passes.ts:72:13)
+    |       at Pass._run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/pass.ts:170:52)
+    |       at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/pass.ts:162:54
+    |       at withBy (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/context.ts:13:12)
+    |       at step (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/instrument.ts:110:38)
+    |       at Pass._apply (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/pass.ts:162:17)
+    |       at Pass.applyTo (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/pass.ts:143:10)
+    |       at applyPass (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/value.ts:383:15)
+    |       at Module.apply (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/packages/toolkit/src/function.ts:513:5)
+    |       at lowerNative (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10695/enforce/apps/common-lisp/src/world/native-mid.ts:260:14)

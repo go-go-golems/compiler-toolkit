@@ -156,7 +156,7 @@ interface LoopEmission {
 
 // Bound one synchronous speculation to one complete code-space scan, the
 // longest linear traversal exercised by the CL-PPCRE workload (CL-022, section 3).
-const attempts = 0x110000;
+export const attempts = 0x110000;
 
 export function emitLoop(b: AnyBuilder, code: Code, layout: FrameLayout, plan: LoopPlan, out: LoopEmission) {
   const c = new MidControl(b);

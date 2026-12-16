@@ -28,7 +28,7 @@ export interface Executable {
 /** Machine-owned facts for one synchronous installation. A backend may
  * borrow the current definition to derive a proof, never to root its pool. */
 export interface Linkage {
-  resolve(name: Word): { target: Word; id: number; core: CoreProgram } | undefined;
+  resolve(name: Word): { target: Word; id: number; core: CoreProgram; program: Bytecode } | undefined;
   /** Test a known Lisp closure, or the installed primitive when omitted. */
   matches(name: Word, current: Word, expected?: Word): boolean;
 }
@@ -139,9 +139,22 @@ export interface Activation {
   readonly stack: Word[][];
 }
 
+/** State published by a generated call chain. A suspended caller has
+ * consumed its callee and arguments and is waiting for the result packet.
+ * The innermost activation still owns all operands of its next operation. */
+export interface SuspendedFrame {
+  readonly target: Word;
+  readonly pc: number;
+  readonly args: Word[];
+  readonly slots: Map<number, Word>;
+  readonly stack: Word[][];
+  readonly controls: readonly { start: number; depth: number; locals: number }[];
+}
+
 /** One completed region, stopping immediately before the operation at pc.
  * Word counts include Lisp values in both directions, not raw metadata. */
 export interface Request {
+  readonly chain?: { frames: readonly SuspendedFrame[]; calls: number; peak: number; full: boolean };
   readonly pc: number;
   /** Did this region enter generated code before requesting the service? */
   readonly invoked: boolean;

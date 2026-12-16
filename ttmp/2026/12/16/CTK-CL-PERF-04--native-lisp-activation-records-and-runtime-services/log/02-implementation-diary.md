@@ -83,3 +83,63 @@ Review the accepted and rejected masking examples in the two new Run tests, then
 ```sh
 tmux new-session -d -s 'pf04-01-window' -c '/tmp/ctk-perf04-frames' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base de5728f --no-supersede --also typecheck/packages/run,test/packages/run --suites typecheck/packages/run,test/packages/run ) >/tmp/ctk-perf04-frames/ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/sources/01-window.log 2>&1'
 ```
+
+## Step 2: Compile and publish a bounded chain of Lisp calls
+
+Implemented optional nested calls in the same verified window that already carries the machine's activation. The first run found a real unreachable-edge defect, fixed before this commit.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Let generated callers and callees share a bounded execution stack and publish precise state at service exits.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Added `Native.stack(words)`, the contextual setting and build-time selection. Brought the checked layout from `1d883cc` into the lowering.
+- Computed the member and service maps from verified bytecode. Used existing arithmetic lowering, a single indexed frame array, the existing machine dispatcher and a transactional synchronous handoff.
+- Added twelve assertions at test-case granularity across Linux native and WebAssembly execution.
+
+### Why
+
+Nested calls often need actual runtime services. Replaying a function would repeat observable behavior. Physical native frames alone would not let the Lisp debugger and collector find values when a service executes.
+
+### What worked
+
+`r10697` passed type checking and all 12 cases per mode on both hosts. An input of 8 generated 66 recursive pushes, reached depth 8, published one frame and issued one invocation. A smaller array forced two exact handoffs. Verified indirect calls returning multiple values, zero values, redefinition, cleanup and region observers.
+
+### What didn't work
+
+`ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base de5728f --no-supersede --also typecheck/apps/common-lisp,cl/stack --suites typecheck/apps/common-lisp,cl/stack` failed in `r10693` with `verify-ssa: fn1: 2 problems`, `i64.store (i64.store) in stack0_pc30_82 uses %52, which does not dominate it`. All paths through the tested body suspended, leaving an unreachable return switch. Created it and scheduled the return continuations only when reaching a generated DONE.
+
+### What I learned
+
+A reachable call does not imply a generated return. The machine may resume every such callee.
+
+### What was tricky to build
+
+After publication the parent PC must point beyond the call, with its already consumed operands gone. The leaf PC must still point to the exact service. A control key only becomes necessary when a service can expose the block.
+
+### What warrants a second pair of eyes
+
+Check restoration of block keys, direct and indirect callable identity and the exit through the normal cleanup stack. Check code and stack memory for wider packets.
+
+### What should be done in the future
+
+Exercise collection and recursive reentry inside a service, verify negative inputs and measure the cost of grouping. Keep this mode explicit until evidence supports enabling it.
+
+### Code review instructions
+
+Read `native-stack.ts` then `native-stack-mid.ts`. Follow `Native.compileGroup` to `Machine.adopt`. Compare [the failure](../sources/r10693.txt) with [the repeated command](../sources/03-reachable.log).
+
+### Technical details
+
+Reproduction uses `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/gate/76-stack.ts`, then the command in the failure note. The two configurations exercise `mid.standard` with the processor and `mid.baseline` with WebAssembly.

@@ -1,4 +1,4 @@
-import { EntryPlan, InstallPlan, type Backend, type Deployment, type Executable, type FormGraph, type FormStages, type Linkage } from './backend.ts';
+import { EntryPlan, InstallPlan, type Backend, type Deployment, type Executable, type FormGraph, type FormStages, type Linkage, type Request } from './backend.ts';
 import { fromCore, type Bytecode, type Code, type Instruction } from './bytecode.ts';
 import { effect } from './native-abi.ts';
 import type { Context, CoreProgram } from './core.ts';
@@ -116,6 +116,7 @@ export class Machine {
   private readonly installed = new Map<Word, Word>();
   private readonly native = {
     linked: 0, released: 0, bytes: 0, liveBytes: 0,
+    stackRuns: 0, stackCalls: 0, stackPeak: 0, stackFull: 0, stackPublished: 0,
     entries: 0, regions: 0, invocations: 0, steps: 0, fast: 0, misses: 0, kernelHits: 0, kernelMisses: 0,
     wordsIn: 0, wordsOut: 0, requests: {} as Partial<Record<Instruction['op'], number>>,
   };
@@ -652,7 +653,7 @@ export class Machine {
       const target = this.world.symbol(name).function.reference;
       if (target === undefined || this.world.heap.kind(target) !== 'closure') return;
       const def = this.definition(target);
-      if (def) return { target, id: def.id, core: def.unit.core };
+      if (def) return { target, id: def.id, core: def.unit.core, program: def.unit.program };
     },
     matches: (name, current, expected) => {
       if (expected === undefined) return this.installed.get(name) === current && !this.observeCall?.(current);
@@ -788,6 +789,55 @@ export class Machine {
     }
   }
 
+  /** Adopt a suspended segment. No call is replayed. All frames become
+   * collector roots before allocating any observable block identities. */
+  private adopt(root: Frame, chain: NonNullable<Request['chain']>) {
+    const { frames, calls, peak, full } = chain;
+    const { heap } = this.world;
+    const base = this.frames.length - 1;
+    const dynamic = this.dynamic.length;
+    let f = root;
+    for (const [i, state] of frames.entries()) {
+      const { target, args, slots, stack, pc } = state;
+      if (i) {
+        const def = this.definition(target);
+        if (!def) throw Error('missing native call target');
+        const { id, unit: { program, executable } } = def;
+        const code = program.functions[id];
+        const supplied = new Map(code.required.map((slot, j) => [slot, args[j]]));
+        f = { executable, id, code, program, pool: heap.get(target, 1), pc, stack, args: supplied,
+          slots, locals: [], dynamic, controls: [] };
+        this.frames.push(f);
+      } else {
+        f.stack = stack;
+        f.slots = slots;
+      }
+      f.pc = pc + Number(i + 1 < frames.length);
+      f.locals = [...slots.keys()];
+    }
+    for (const [i, state] of frames.entries()) {
+      const frame = this.frames[base + i];
+      for (const { start, depth, locals } of state.controls) {
+        const op = frame.code.instructions[start];
+        if (op.op === 'scope') frame.controls.push({ kind: 'scope', depth, locals, dynamic });
+        else if (op.op === 'block') {
+          const key = heap.integer(++this.exitSerial);
+          frame.slots.set(op.id, key);
+          frame.controls.push({ kind: 'block', key, depth, locals, dynamic, pc: op.pc, context: op.context });
+        } else throw Error('unexpected native control region');
+      }
+    }
+    this.calls += calls;
+    this.depth = Math.max(this.depth, base + peak);
+    const stats = this.native;
+    stats.stackRuns++;
+    stats.stackCalls += calls;
+    stats.stackPeak = Math.max(stats.stackPeak, peak);
+    stats.stackFull += Number(full);
+    stats.stackPublished += frames.length;
+    return f;
+  }
+
   private drive(start: () => Packet | undefined): Packet {
     const floor = this.frames.length, dynamic = this.dynamic.length;
     const previous = this.floor, outer = this.running;
@@ -802,13 +852,14 @@ export class Machine {
       catch (cause) { throw this.dispatchFault(cause); }
       if (direct !== undefined) return direct;
       for (;;) {
-        const frame = this.frames[this.frames.length - 1];
+        let frame = this.frames[this.frames.length - 1];
         const { executable } = frame;
         const entry = frame.pc;
         let op = frame.code.instructions[entry];
         try {
           if (executable) {
             const request = executable.resume(frame.id, frame);
+            if (request.chain) frame = this.adopt(frame, request.chain);
             const service = frame.code.instructions[request.pc];
             if (!service || effect(frame.program, service) === 'direct') throw Error('expected native service point');
             op = service;

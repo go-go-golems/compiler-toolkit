@@ -1,7 +1,7 @@
 ---
 Title: Native calls and guarded specialization across Lisp functions
 Ticket: CTK-CL-PERF-02
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -15,7 +15,7 @@ RelatedFiles:
       Note: Project roadmap
 ExternalSources: []
 Summary: Remove repeated host transitions for arithmetic helpers whose live definitions can be proved and guarded.
-LastUpdated: 2026-12-16T10:25:03.070959829-05:00
+LastUpdated: 2026-12-16T12:12:24.370491584-05:00
 WhatFor: Native calls and guarded specialization across Lisp functions
 WhenToUse: Start with observed interprocedural calls and stop at the first unsupported effect.
 ---
@@ -45,3 +45,9 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-02--native-calls-and
 ## Reader copy
 
 `CTK-CL-PERF-02 Guarded calls and specialization.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
+
+## Project report
+
+[Compiling calls across live Common Lisp function bindings](reference/02-compiling-calls-across-live-common-lisp-function-bindings.md) is available in full in go-go-parc at `eda7ca4` under `Projects/2026/12/16/PROJECT REPORT - CTK-CL-PERF-02 - Compiling calls across live Common Lisp function bindings.md`.
+
+The matched helper rotation, alternative typed calls and fixed-work memory controls passed their correctness checks. Integration also reran the private experiment under the grouped linker in r10739.

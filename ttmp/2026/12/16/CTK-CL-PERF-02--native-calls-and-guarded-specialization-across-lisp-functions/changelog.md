@@ -19,3 +19,7 @@ Compared private calls in r10616, tested the full application in r10624, establi
 ## 2026-12-16
 
 Checkpoint r10663 passed 393 of 393 items on the application branch at 0d063e4 with the four ticket suites. The linked RET8 review records the final contract and measured alternatives.
+
+## 2026-12-16
+
+Published the full project report in go-go-parc at eda7ca4. The matched helper rotation, alternative typed calls and fixed-work memory controls passed their correctness checks. Integration also reran the private experiment under the grouped linker in r10739.

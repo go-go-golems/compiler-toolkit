@@ -15,6 +15,8 @@ RelatedFiles:
       Note: Create the private production-only source workspace
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts
       Note: Historical and candidate Gate jobs
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts
+      Note: Offline pinned ASDF registration
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md
       Note: Design and phase-specific release evidence
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-imports.mjs
@@ -31,6 +33,8 @@ RelatedFiles:
       Note: Detached earlier compiler installation
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs
       Note: Version checks, source rebuild and state continuation
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-consumer.mjs
+      Note: Cross-installation system loading and action evidence
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-native-hosts.txt
       Note: Toolchain versions and Linux native evidence
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-results.txt
@@ -39,6 +43,10 @@ RelatedFiles:
       Note: Unmodified compressed 8a0833b artifacts
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt
       Note: Unmodified compressed 5ba799b artifacts
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-arm64.txt
+      Note: Installed application AArch64 observations
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-results.txt
+      Note: Installed application x64 observations
 ExternalSources: []
 Summary: Source packaging, installation isolation, application upgrade and compatibility rehearsals.
 LastUpdated: 2026-12-16T00:49:53.313742062-05:00
@@ -299,4 +307,63 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 log=$(rg -l -F '#gate cl/install-upgrade:' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log | xargs -r ls -t | head -1) && rg -v '^HISTORY ' "$log" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-candidate-results.txt
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/08-private-deployment-and-compatibility-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts:Historical and candidate Gate jobs' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-prepare.sh:Detached earlier compiler installation' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs:Version checks, source rebuild and state continuation' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt:Unmodified compressed 5ba799b artifacts' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt:Unmodified compressed 8a0833b artifacts'
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md --file-note 'apps/common-lisp/docs/install.md:Operator installation instructions' --file-note 'apps/common-lisp/scripts/stage.ts:Private lock projection and staged source writer' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs:Two-root setup, toolchain checks and dependency controls' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-consumer.mjs:Compiled application and session transfer checks' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs:Historical and current Lisp artifact readers'
+```
+
+## Step 5 — Qualify dependent ASDF systems through the installed API
+
+Commit `ef4ca1b` preserved the old image disagreement and matching controls. The installed source workspace also needs to support real system definitions, incremental builds and application continuations. Gate exercised an ASDF provider and dependent client in multiple isolated Node processes.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--define-the-private-installation-and-its-release-evidence).
+
+### What I did
+
+Reused the CTK-CL-017 pinned corpus descriptor. [84-systems.ts](../gate/84-systems.ts) only checks for the provisioned source tree. It performs no download. [84-systems.mjs](../scripts/84-systems.mjs) provides the two clean roots and a separate data directory. The provider defines a macro. A second ASDF system specifies `:depends-on` and compiles an application function that expands that macro. The checked consumer selects native compilation for application spans, uses the VM for ASDF, checks every entry's native counter delta, and records only completed compile and load actions. Extended the guide with the dependency diagram, the action and value table and the new /3 identity decision before the next implementation step.
+
+### Why
+
+A correct unchanged reload, reuse from another installation and resumption of an initialized world have distinct behavior. Only a genuine system dependency exercises the loader's compilation inputs. Testing a change at the same write date checks content-sensitive invalidation across system boundaries.
+
+### What worked
+
+The x64 [local Gate record](../sources/84-results.txt) and [AArch64 worker log](../sources/84-arm64.txt) agree. Cold and same-session calls returned 41, 42, 43, 44. The same saved application resumed at 45 and continued to 46, 47 with zero completed compile or load actions. A fresh installation reused both files, loaded both systems and returned 41 and 42. A same-length, same-date provider macro edit required recompiling both components. The client action listed both system definitions and both sources. Deliberately truncating only the client product forced only the client compile and load actions. Both incremental paths and a clean build returned 42 and 44. The [equal-source transfer](../sources/82-arm64.txt) and [earlier release rehearsal](../sources/83-arm64.txt) workers on bling also passed.
+
+### What didn't work
+
+No implementation failures. At this step the x64 remote requests were queued on uu. Gate reported `queued 9.8 min, rank 0: would delay j8549, which starts on uu in about 0 s` for r8766. That is scheduler state. The verdict belongs to the original request, so I left the client waiting in tmux.
+
+### What I learned
+
+Identical source manifests across architectures do not imply identical session images. The first saved ASDF image was 4,515,699 bytes on local x64 and 4,515,678 on bling. Each installation resumed the exact bytes it received. The correctness checks compare state, action sets and application output.
+
+### What was tricky to build
+
+The image callback uses `app.resume()` to reconnect services before the stored world becomes active. The warm-session path boots a new ASDF world, so cache reuse is visible as zero compiles but two completed load actions. Switching the artifact directory to an empty one after the repair gives a separate clean-build comparison.
+
+### What warrants a second pair of eyes
+
+Check the completion filters and the distinction between the system name and the file component name. Confirm that the selected native policy sees `/sample/` source spans and the action log records all transitive inputs. The cache revision uses the distribution digest because the compilation policy is identical across these checks.
+
+### What should be done in the future
+
+Run the /3 deployment matrix once the new production image identity is available. Record final remote verdicts independently from local controls.
+
+### Code review instructions
+
+Begin with [client.asd](../scripts/84-example/client.asd), [provider.asd](../scripts/84-example/provider.asd), [macros.lisp](../scripts/84-example/macros.lisp) and [logic.lisp](../scripts/84-example/logic.lisp). Follow the external worker from [84-systems.mjs](../scripts/84-systems.mjs) to [84-consumer.mjs](../scripts/84-consumer.mjs).
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-systems; npm run -s gate -- unlink 84-systems.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/install-systems; npm run -s gate -- unlink 84-systems.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8772
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8766 cl/install-artifacts@arm64 --tail 84
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8769 cl/install-upgrade@arm64 --tail 28
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8772 cl/install-systems@arm64 --tail 48
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8766 |tail -11
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts |head -15
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/08-private-deployment-and-compatibility-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts:Offline pinned ASDF registration' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-consumer.mjs:Cross-installation system loading and action evidence' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-results.txt:Installed application x64 observations' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-arm64.txt:Installed application AArch64 observations'
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/client.asd:Depends-on edge under test' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-consumer.mjs:Native application with VM ASDF and cache repair' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-revision-results.txt:Initial state disagreement between CTK-IMAGE/2 producers'
 ```

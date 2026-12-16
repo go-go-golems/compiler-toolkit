@@ -31,6 +31,12 @@ RelatedFiles:
       Note: Compiled application and session transfer checks
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs
       Note: Historical and current Lisp artifact readers
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-consumer.mjs
+      Note: Native application with VM ASDF and cache repair
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/client.asd
+      Note: Depends-on edge under test
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-revision-results.txt
+      Note: Initial state disagreement between CTK-IMAGE/2 producers
 ExternalSources: []
 Summary: Runtime workspace closure, repeatable private source distribution, independent process tests and rollback.
 LastUpdated: 2026-12-16T00:49:54.584696396-05:00
@@ -216,6 +222,20 @@ Commit `f6fc0494b9427e78724f742453fc9ab062d4ec21` changed the initial world. The
 
 The [comparison log](../sources/83-revision-results.txt) records both digests and the failed assertion. The same predicates agree on each of the [original historical](../sources/83-confirm-old-results.txt) and [original candidate](../sources/83-confirm-candidate-results.txt) matched pairs. This means the image contract needs to identify changes in the initial world as well as changes in its serialized layout. Compiled code still runs correctly in the destination world. A new image marker can preserve the working compiled-file route while refusing the incompatible saved environment.
 
+#### Correct the image selector
+
+The implementation decision after the failed comparison is to advance the image identity to `CTK-IMAGE/3`. A mandatory new marker uses the existing framing check. Trying to repair the saved world in place would need a rule for every overwritten binding and relation, including user modifications that a repair must respect. A marker refuses the incompatible image before reconstruction and lets the application choose a source rebuild or a matched rollback.
+
+Keep the two earlier pairs and generate a third from the reviewed /3 source revision. In the new external regression, independently compare the compiled-file runtime and the image identity. All three installations still use the same FASL framing. The table below specifies which consumers can use a particular product.
+
+| Producer label | Compiled runtime | Image | Intended consumers |
+|---|---|---|---|
+| `5ba799b` | core/1 | /1 | Both products on the /1 installation |
+| `8a0833b` | core/2 | /2 | Compiled code on /2 and /3, image on /2 |
+| Current release | core/2 | /3 | Compiled code on /2 and /3, image on /3 |
+
+For a compatible compiled file, load actual bytes in an empty session and invoke the named function natively. For a compatible image, resume and compare both the application results and fresh-world predicates. For a different runtime, require the existing compiled-file revision diagnostic. For a different image marker, require the existing destination format diagnostic. Reopen each preserved matching pair after the mismatch checks.
+
 #### Reproduce with an exact revision
 
 Run the following from a fresh detached candidate worktree containing the ticket scripts, with the installed offline development cache available. Record `git rev-parse HEAD` and the staging manifest digest. For the original candidate verify that `git diff 8a0833b -- apps/common-lisp packages package.json package-lock.json LICENSE` has no changes relevant to the installation. Use the existing Gate client and a tmux session. Replace the local paths with the actual paths on the build machine. Both modes use the same [Gate definition](../gate/83-compatibility.ts).
@@ -261,6 +281,48 @@ To regenerate the historical fixture, start with a fresh detached historical wor
 ASDF is itself a Common Lisp program. The existing [Systems implementation](../../../../../../apps/common-lisp/src/systems.ts) takes a host filesystem and an explicit grant for read-time evaluation. It reassembles and validates the bootstrap from the upstream file list. Copy the existing pinned `cl-asdf` tree into an isolated application-data directory. Gate must fail clearly if it is absent. The source installation does not bundle this optional external corpus.
 
 Use a provider system that defines a macro, plus a second system whose definition depends on the provider. The client expands that macro into compiled code. A successful provider load alone does not establish that the client sees the correct expansion. Change the provider's definition and check the returned answer and the recorded actions. Compare the new answer with a clean build. Use a separately selected native client to demonstrate the installed backend when compiling all of ASDF would dominate a correctness probe. Identify that selection explicitly. Use the existing image manager's `resume()` path when restoring a booted ASDF world. Rebooting on restoration could repeat initialization.
+
+[84-systems.mjs](../scripts/84-systems.mjs) builds both clean installations. It copies the pinned ASDF tree and the [two system definitions](../scripts/84-example/client.asd) into a third location granted to the Lisp runtime with `nodeFiles`. Each process receives an absolute host directory and the same source manifest digest. Paths inside Lisp are relative to the grant, so the source names in the compiler are independent of the two installation paths.
+
+```text
+/sample/provider.asd                     /sample/client.asd
+         │ defines                             │ defines
+         ▼                                     ▼
+      provider ◄────────── depends-on ─────── client
+         │ compile and load                    │ compile with macro
+         ▼                                     ▼
+    macros.lisp  ─── provider:advance ──► logic.lisp
+                                               │ invoke
+                                               ▼
+                                          client:next
+```
+
+[84-consumer.mjs](../scripts/84-consumer.mjs) selects native compilation for source spans beginning with `/sample/`. It leaves the upstream ASDF bootstrap on the VM. This is a deliberate choice for a deployment correctness check. It keeps the system planner unchanged, exercises the native application code, and avoids paying to compile the entire loader on each clean installation. A VM-only test would omit the installed native backend. A native-only global policy is covered separately in the system-loading qualification.
+
+```js
+const files = nodeFiles(dataDirectory)
+const app = systems(session.readEval(), files)
+  .sources('/sample').artifacts('/cache/', sourceManifestDigest)
+const events = []
+app.observe(event => events.push(event))
+app.load('client')
+const compiled = events.filter(e => e.operation === 'compile-op' && e.outcome === 'done')
+const loaded = events.filter(e => e.operation === 'load-op' && e.outcome === 'done')
+```
+
+The application calls `app.resume()` in the image restore callback to reconnect the host service to the already loaded ASDF definitions. A new session instead uses `app.load('client')` to bootstrap, plan and perform actions. The release manifest digest is sufficient here because the selected compiler policy stays fixed. If the application changes pass selection or another build setting, include that setting in the cache revision too. [Systems.artifacts](../../../../../../apps/common-lisp/src/systems.ts) accepts the revision as a string.
+
+| Operation | Completed compile actions | Completed load actions | Observed values |
+|---|---|---|---|
+| Cold session in A | macros, logic | macros, logic | 41, 42 |
+| Same session again | None | None | 43, 44 |
+| Image entry in B, then reload | None | None | 45 then 46, 47 |
+| New session in B with existing cache | None | macros, logic | 41, 42 |
+| Edit the provider at the same write date | macros, logic | macros, logic | 42, 44 |
+| Truncate only the compiled client | logic | logic | 42, 44 |
+| Clean build in A with an empty cache | macros, logic | macros, logic | 42, 44 |
+
+The initial run in A had toolkit checks off. The two processes in B had checks on. The provider edit changes the macro increment from one to two without changing source length or the Common Lisp write date. The driver verifies that the client action records both `.asd` files and both Lisp sources among its hashed inputs. Rebuilding only the macro definition would leave the client using the earlier increment, which the values would reveal. A clean session and a new cache independently confirm the edited application. See the [x64 record](../sources/84-results.txt) and the [AArch64 worker](../sources/84-arm64.txt).
 
 ### Evidence and review order
 

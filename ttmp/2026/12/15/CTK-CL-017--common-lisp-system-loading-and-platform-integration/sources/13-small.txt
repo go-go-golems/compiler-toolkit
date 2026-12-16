@@ -1,0 +1,28 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 62-octet.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 63-transcode.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-transcode.ts, 73-jvm.ts, 90-events.ts (4 .local: this worktree's own)
+plan test on tree 6805fcf38f7d against 54feebc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp, packages/run; documents of apps/common-lisp, packages/run
+  package-lock.json: apps/common-lisp
+  request 1: test worktree: 2 demands, 2 items, about 240 core-minutes; expected about 2 h on idle hosts (configured times)
+    why: Check implementation hooks and upstream Gray stream behavior (g.join in 62-gray.local.ts)
+    required    cl/flexi-files-mac_chars                x64        1 item   120.0 min on 1  9c38694ddc40ed6c?
+    required    cl/flexi-files-russian                  x64        1 item   120.0 min on 1  37120225d3be07be?
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 62-octet.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 63-transcode.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-transcode.ts, 73-jvm.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-files for ctk-cl-017-files on tree 0a5cf4b82e04d81e (HEAD 906443f + changes): 2 demands, 2 items before listing
+  required    cl/flexi-files-mac_chars            x64
+  required    cl/flexi-files-russian              x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/017-files: 2 items, expected about 2 h (configured times: no run of these suites measured yet)
+[1:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[2:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[3:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[4:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[5:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[6:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/017-files (r1) on tree 0a5cf4b82e04d81e after 6:39: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/flexi-files-russian,cl/flexi-files-mac_chars: part of test's plan
+  (judged by the expectations it was submitted with, config 598f22fbf07f; this checkout is tree e953f4c86bd943d7)
+pass  cl/flexi-files-mac_chars @x64        laptop    ok 1
+pass  cl/flexi-files-russian @x64          laptop    ok 1

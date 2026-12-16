@@ -128,13 +128,13 @@ def command_lines(p, engine, trial, position):
     return dict(ready=ready, blocks=result, closed=json.loads(read(b'END ')))
 
 
-def consumer(root, engine, trial, position):
+def consumer(root, engine, trial, position, worker=here/'50-ctk.mjs', arguments=()):
     if engine == 'sbcl':
         if trial == 'measure':
             (root/'measure').touch()
         cmd = ['sbcl','--noinform','--no-sysinit','--no-userinit','--disable-debugger','--script',str(here/'50-sbcl.lisp')]
     else:
-        cmd = ['node','--conditions=ctk-source','--stack-size=4000',str(here/'50-ctk.mjs'),engine,trial]
+        cmd = ['node','--conditions=ctk-source','--stack-size=4000',str(worker),engine,trial,*arguments]
     with subprocess.Popen(cmd, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
         packet = command_lines(p, engine, trial, position)
         p.stdin.close()

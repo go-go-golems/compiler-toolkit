@@ -1,0 +1,66 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/017-asdf for ctk-cl-017-asdf on tree 20d86ed5459006a7 (HEAD d685b50 + changes): 14 demands, 14 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/asdf-interface                   x64
+  required    cl/asdf-interface                   arm64
+  required    cl/asdf-resume                      x64
+  required    cl/asdf-resume                      arm64
+  required    cl/asdf-edges                       x64
+  required    cl/asdf-edges                       arm64
+  required    cl/asdf-sample                      x64
+  required    cl/asdf-sample                      arm64
+  required    cl/asdf-events                      x64
+  required    cl/asdf-events                      arm64
+  required    cl/asdf-native-events               x64
+  required    cl/asdf-native-events               arm64
+  required    cl/asdf-events-reference            x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 20d86ed5459006a7 in 2.3 s
+uu: copied tree 20d86ed5459006a7 in 11.5 s
+submitted r8332: test ctk-cl/017-asdf: 14 items, expected about 30 min (measured, and configured for 4 of 14 demands not measured yet)
+  ctk-cl-017-asdf has 2 other active tests (r8285 ctk-cl/017-asdf, r8311 ctk-cl/017-asdf: 10 items to go): each runs to its own end
+[1:00] r8332: 0 of 14 items have an outcome; 2 jobs running, 12 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 4 of 14 demands not measured yet)
+[2:02] r8332: 1 of 14 items have an outcome; 2 jobs running, 11 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 4 of 13 demands not measured yet)
+[3:00] r8332: 1 of 14 items have an outcome; 3 jobs running, 10 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 4 of 13 demands not measured yet)
+[4:04] r8332: 2 of 14 items have an outcome; 3 jobs running, 9 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 4 of 12 demands not measured yet)
+[5:01] r8332: 3 of 14 items have an outcome; 3 jobs running, 8 queued, 0 provisional item reports in running jobs; about 25 min more (measured, and configured for 4 of 11 demands not measured yet)
+[6:04] r8332: 5 of 14 items have an outcome; 2 jobs running, 7 queued, 0 provisional item reports in running jobs; about 25 min more (measured, and configured for 4 of 9 demands not measured yet)
+[7:04] r8332: 5 of 14 items have an outcome; 3 jobs running, 6 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 4 of 9 demands not measured yet)
+[8:02] r8332: 6 of 14 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 4 of 8 demands not measured yet)
+[9:00] r8332: 6 of 14 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 4 of 8 demands not measured yet)
+[10:00] r8332: 8 of 14 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 6 demands not measured yet)
+[11:03] r8332: 8 of 14 items have an outcome; 3 jobs running, 3 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 1 of 6 demands not measured yet)
+[12:01] r8332: 9 of 14 items have an outcome; 2 jobs running, 3 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 1 of 5 demands not measured yet; some of its jobs have run past their estimates)
+[13:03] r8332: 10 of 14 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 1 of 4 demands not measured yet)
+[14:05] r8332: 10 of 14 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 1 of 4 demands not measured yet)
+[15:01] r8332: 10 of 14 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 1 of 4 demands not measured yet)
+[16:02] r8332: 10 of 14 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 1 of 4 demands not measured yet)
+[17:02] r8332: 10 of 14 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 9 min more (measured, and configured for 1 of 4 demands not measured yet)
+[18:04] r8332: 10 of 14 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 8 min more (measured, and configured for 1 of 4 demands not measured yet)
+[19:01] r8332: 10 of 14 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 7 min more (measured, and configured for 1 of 4 demands not measured yet)
+[20:04] r8332: 10 of 14 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured, and configured for 1 of 3 demands not measured yet)
+[21:01] r8332: 13 of 14 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[22:06] r8332: 13 of 14 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[23:01] r8332: 13 of 14 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[24:01] r8332: 13 of 14 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[25:01] r8332: 13 of 14 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet)
+[26:01] r8332: 13 of 14 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/017-asdf (r8332) on tree 20d86ed5459006a7 after 26:14: 14 items, 14 run, 0 shared, 0 already proven
+  narrowed to --suites cl/asdf-events,cl/asdf-native-events,cl/asdf-interface,cl/asdf-resume,cl/asdf-events-reference,cl/asdf-sample,cl/asdf-edges,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 0a0982d4e9d2; this checkout is tree 4fa552a1f85a66b5)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/asdf-interface @x64               uu        ok 1
+pass  cl/asdf-interface @arm64             bling     ok 1
+pass  cl/asdf-resume @x64                  uu        ok 1
+pass  cl/asdf-resume @arm64                bling     ok 1
+pass  cl/asdf-edges @x64                   uu        ok 1
+pass  cl/asdf-edges @arm64                 bling     ok 1
+pass  cl/asdf-sample @x64                  uu        ok 1
+pass  cl/asdf-sample @arm64                bling     ok 1
+pass  cl/asdf-events @x64                  uu        ok 1
+pass  cl/asdf-events @arm64                bling     ok 1
+pass  cl/asdf-native-events @x64           uu        ok 1
+pass  cl/asdf-native-events @arm64         bling     ok 1
+pass  cl/asdf-events-reference @x64        uu        ok 1

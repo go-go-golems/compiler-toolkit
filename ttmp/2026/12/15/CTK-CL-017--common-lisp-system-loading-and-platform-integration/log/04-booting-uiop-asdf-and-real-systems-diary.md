@@ -604,3 +604,68 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-native-ppcre-upstream
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-ppcre-files,cl/asdf-interface,typecheck/apps/common-lisp
 ```
+
+## Step 11 — Prove cache invalidation across file probes and restored Worlds
+
+Commit `d66e8bc` separated the complete ASDF test operation from the independently callable upstream groups. `73eb56b` adds real observer and restoration checks. `76f07cc` fixes an undeclared-input omission found through the new experiment, and `9eac25e` explains these mechanisms in a dedicated reference chapter.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Verified a real PERFORM method with a caught THROW and a subsequent three-value packet. The observer saw `done, failed, done`. Checked that mutations of callback or query descriptions do not change history.
+- Added missing-object and missing-record cases for READER, and attempted restoration with a changed artifact root. Recorded the first full successful sequence in `sources/29-trace.txt`. Restricted Gate input globs to the files imported by each diagnostic, so editing the inline method example alone cannot invalidate every expensive library check.
+- Added a separate source containing `#.(if (probe-file "/cache/build-flag") 1 0)` to the private ASDF experiment and reproduced a wrong result. Narrowed the metadata lookup exception to the actual destination and its parents. The post-compile callback still identifies UIOP's temporary.
+- Wrote the [reference chapter](../reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md), linked it from the application README and related seven source and test files via docmgr. Reread the draft for terminology and code consistency, corrected the call order and the distinction between measured extra work and a candidate's predicted savings, and verified the linked files and digest prefixes against the traces.
+
+### Why
+
+A compiled program can depend on a file's existence even when it never reads the bytes. A lookup in the artifact directory has the same language semantics as one in the source directory. A blanket exclusion obscured this case.
+
+### What worked
+
+Both toolkit check modes passed the expanded SAMPLE and restoration tests on tree `085471fe14f2a062`. The corrected existence check now observes the flag in both modes. Both local demands on `39d6a011a6ec61b1` passed, and all 15 demands in r8402 passed on `e5508a16dc511692`. The earlier event workload after the startup library correction passed all 14 of r8332's demands. On each machine the native caller exercised more than four thousand native invocations per phase. The two native Alexandria demands of r8285 passed with 250/250 twice in both modes, while the other demands of that request keep their own verdicts. The reference had 40 valid relative links and 16 matching digest prefixes at initial publication, and `docmgr doctor --ticket CTK-CL-017` reported `All checks passed`.
+
+### What didn't work
+
+The original `29-presence` command on tree `dc378608e8bec1c9` failed two checks. The unit assertion reported `actual: 'no record'` and `expected: 'undeclared reads /cache/build-flag'`. The system-level assertion reported `actual: [ '9', '0' ]` and `expected: [ '9', '1' ]`. A diagnostic loop with `for f in .../scripts/2?.*.mjs .../scripts/2?-*.mjs` encountered `zsh:1: no matches found: ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/2?.*.mjs`. The second pattern alone matched the files. The earlier r8311 sweep failed only the two image-related demands on both machines. The original native x64 CL-PPCRE demand in r8285 also reproduced `FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory` after the second load, with 4,044.9 MB retained.
+
+### What I learned
+
+A macro can observe contents through OPEN, existence through PROBE-FILE and directory membership through DIRECTORY. Output bookkeeping must suppress only the lookups the publisher itself requires. Defining the whole artifact tree as irrelevant was too broad.
+
+### What was tricky to build
+
+The compiler learns the temporary name after UIOP has already probed it. Removing just that one observed name when COMPILE-FILE reports completion preserves the remaining evidence.
+
+### What warrants a second pair of eyes
+
+The system still assumes a stable input set within one build and truthful declarations of external compiler settings. The guard does not attempt to infer effects of arbitrary host functions. The same limitation is explicit in the reference.
+
+### What should be done in the future
+
+Collect the long file and character checks by individual demand. Keep the prior native failures visible.
+
+### Code review instructions
+
+Read `src/system-facts.ts` from `observe` through `end` and compare `sources/29-presence-evidence.txt` to `scripts/22-edges.mjs`. For the library checks, `sources/29-native-libraries.txt` records the real packets, native invocations and the pre-fix x64 failure.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-resume,cl/asdf-sample
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-boot,cl/asdf-edges
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-edges
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-sample,cl/asdf-edges,cl/asdf-events,cl/asdf-boot,cl/asdf-resume,cl/asdf-reference,cl/asdf-events-reference,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8359
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-ppcre-upstream@x64 --tail 28
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-alexandria@arm64 --tail 72
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-alexandria@arm64 --tail 650
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-alexandria@x64 --tail 650
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8332 cl/asdf-native-events@arm64 --tail 350
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8332 cl/asdf-native-events@x64 --tail 350
+docmgr doc add --ticket CTK-CL-017 --doc-type reference --title "How CTK runs ASDF and validates a Lisp build"
+docmgr doctor --ticket CTK-CL-017
+```

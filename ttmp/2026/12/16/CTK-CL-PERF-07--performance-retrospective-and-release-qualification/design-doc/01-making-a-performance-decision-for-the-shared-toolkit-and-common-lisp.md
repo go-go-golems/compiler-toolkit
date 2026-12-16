@@ -164,3 +164,30 @@ Provide reproducible commands, manifest, Gate receipts, per-name changes, worklo
 
 - Cross-machine speed ratios need independent controlled timing infrastructure for each host.
 - Future language conformance work should use its own case-by-case disposition review.
+
+## 2026-12-16 revision for the ordered registry
+
+The unit of comparison is a completed upstream RT execution in one world, in registration order. Run the existing [CL-018 whole-registry suites](../../../15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts) on uu and bling for the application VM and `native(nativeWindow)`. This establishes four independent observations. A separate, optional request uses the same two native profiles and `native(nativeWindow).stack(8192)`. Its 8,192 i64 words provide 65,536 bytes of private frame storage, one WebAssembly page. This fixes a reproducible experimental input. The executable also needs metadata and ordinary exchange lanes. The budget is neither a measured optimum nor the application's default.
+
+### Preserve the evaluator and identify the path
+
+The [existing runner](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/03-run.mjs) already owns RT registration, the LOAD context, each call to `DO-TEST`, the live pending predicate, chapter reconciliation and the two hashes. Make that loop callable with a backend and per-case reporting function. Its CLI still selects the existing deployment by default. A second copy could silently change execution order or fail to preserve state between chapters. A region observer disables the experimental stack, so sample `session.describe().native` immediately before and after a case instead. Include the stack measurements in the packed transcript, alongside each result. Keep the upstream result row unchanged.
+
+The comparison accepts complete packed Gate log tails from a single request per configuration. Verify the request, suite, host and successful job, then run [the original ledger and matrix](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/15-matrix.py) and [the CL-023 comparison](../../CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/scripts/02-compare.py). Check the fixed inputs independently for both archived controls. Preserve the CTK-only name and the two named omissions in every projection. Refuse to qualify a partial log, chapter smoke run, missing profile, or changed order. Keep each request's raw logs separate. A successful Gate observation only shows that the evaluator completed. Review changes in status and full failure text by name, even when aggregate counts agree.
+
+```text
+r8844  ────┐
+r10231 ────┼── verify each packed transcript ── join by profile and name
+candidate ─┘                                 │
+optional native stack ── same guards ─────────┤
+                                              ├── disposition, original failure payload
+                                              └── calls, stack coverage and resource reports
+```
+
+For the optional stack request distinguish `stackRuns` from `stackCalls`. A segment can publish a service before admitting any nested call. `stackPublished` counts frames returned to the machine, `stackFull` counts capacity exits, and `stackPeak` is the process maximum so far. A difference in that maximum does not give the current test's peak. Retain case names even if all counters are zero. A deployment enabled on the command line is insufficient evidence of exercised code. Include an independent named recursive function to validate the counter when a chapter does not take this path.
+
+### Feasibility and acceptance
+
+The four original observations took 177 minutes 26 seconds together in r8844 and about 136.5 minutes in r10231. These are historical wall intervals for concurrent work. Two more native workers mean 43,656 additional evaluations if all expected names remain eligible. Gate scheduling times are planning estimates. The stack path has no full-registry timing yet. Start with the 75 active cases of `system-construction`, the smallest complete chapter in r8844, on both architectures. Compare actual case outcomes with the archived slice and run negative controls for identity, omissions, changed failure text and incomplete stack records. The small check cannot establish preservation of global state across all chapters.
+
+Run the full four-profile comparison on the integrated candidate. Keep the optional observation separate and review its scope from the recorded case counters before deciding whether it merits a qualification claim. The VM and native workers both finish registration before selecting a backend. This tests execution of code compiled by those workers and leaves the existing bootstrap scope intact. Report differences in coverage, time, memory and machine counters independently of language results.

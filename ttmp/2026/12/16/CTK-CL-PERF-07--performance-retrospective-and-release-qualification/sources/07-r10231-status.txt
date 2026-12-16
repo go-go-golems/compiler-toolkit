@@ -1,0 +1,6 @@
+PASS after 136.5 min  test ctk-cl/023-profiles on 7e93cbdfee467f22 (r10231)
+  4 items run
+  narrowed to --suites cl/rt-vm,cl/rt-native: part of test's plan
+  (judged by the expectations it was submitted with, config 1d14e2bcb5b7; this checkout is tree f3754293580d987e)
+  from HEAD 7fdf658 (+changes) on ctk-cl/023-profiles, worktree /tmp/ctk-cl-023-profiles
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

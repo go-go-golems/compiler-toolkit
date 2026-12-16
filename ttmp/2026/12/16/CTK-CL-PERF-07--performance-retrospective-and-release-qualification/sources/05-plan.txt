@@ -1,0 +1,8 @@
+plan test on tree fb41d683103c against 1895ff6: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp, packages/run; documents of apps/common-lisp, packages/run
+  request 1: test worktree: 2 demands, 2 items, about 424 core-minutes; expected about 3 h 30 min on idle hosts (configured times)
+    why: Collect an upstream RT verdict for every active case in order, native (g.join in 73-stack.local.ts)
+    required    cl/rt-native                            x64        1 item   212.0 min on 1  ac886f50cce88ccf?
+    required    cl/rt-native                            arm64      1 item   212.0 min on 1  fbbde96da1d15658?
+  --also cl/rt-native: test takes it already
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also

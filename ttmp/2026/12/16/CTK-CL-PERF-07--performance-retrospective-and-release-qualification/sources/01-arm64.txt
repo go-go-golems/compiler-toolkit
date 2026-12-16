@@ -1,0 +1,15 @@
+r10751 cl/registry-sample @arm64 (job j10753 on bling): 1 item did not pass
+  cl/registry-sample: fail: cl/registry-sample on bling: exited 1; log /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10753/log / cl/registry-sample/ok on bling: 0 passed, expected at least 1; 1 failed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j10753/log, its last 12 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/registry-sample: python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/03-smoke.py /home/manuel/ctk-arm64/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv -- node --conditions=ctk-source --stack-size=4000
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10753/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T16:42:38.190Z
+    | #gate enforced: 570 of the tree's 10509 files (its declared inputs), traced
+    | RECURSION CONTROL [ 8192, 1, 1, 1, 0, 2 ]
+    | vm arm64 v26.8.1 system-construction expected 75 completed 75 matched 75 failed 0 invoked 0 selected 0 current None
+    | vm arm64 v26.8.1 all expected 21828 completed 21828 matched 21818 failed 10 invoked 0 selected 0 current None
+    | Traceback (most recent call last):
+    |   File "/home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10753/enforce/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/03-smoke.py", line 40, in <module>
+    |     assert list(observed.items()) == list(expected.items()) and len(expected) == 75
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    | AssertionError

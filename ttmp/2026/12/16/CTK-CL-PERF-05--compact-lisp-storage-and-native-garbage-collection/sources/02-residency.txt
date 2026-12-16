@@ -1,0 +1,24 @@
+.gate.d/96-memory.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-heap.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/51-heap.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 96-memory.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts (2 .local: this worktree's own)
+test ctk/cl-perf-05 for ctk-perf05-memory on tree 4f27faee033f9b8e (HEAD 9b1bb29 + changes): 4 demands, 4 items before listing
+  required    cl/residency-vm                     x64
+  required    cl/residency-vm                     arm64
+  required    cl/residency-native                 x64
+  required    cl/residency-native                 arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 4f27faee033f9b8e in 4.6 s
+uu: copied tree 4f27faee033f9b8e in 10.9 s
+submitted r10557: test ctk/cl-perf-05: 4 items, expected about 6 min (measured times)
+[1:00] r10557: 2 of 4 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[2:00] r10557: 2 of 4 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[3:00] r10557: 2 of 4 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[4:00] r10557: 2 of 4 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[5:03] r10557: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test ctk/cl-perf-05 (r10557) on tree 4f27faee033f9b8e after 5:13: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/residency-vm,cl/residency-native: part of test's plan
+  (judged by the expectations it was submitted with, config e85d0b6d4f3f; this checkout is tree 521c67d20f397c6c)
+pass  cl/residency-vm @x64                 uu        ok 1
+pass  cl/residency-vm @arm64               bling     ok 1
+pass  cl/residency-native @x64             uu        ok 1
+pass  cl/residency-native @arm64           bling     ok 1

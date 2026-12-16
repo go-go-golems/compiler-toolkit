@@ -136,3 +136,60 @@ Compare the control code at `9b1bb29` to this checkpoint, and read [the comparis
 ### Technical details
 
 The initial candidate stores one byte of kind and one double precision integer word offset per reserved slot plus a sentinel. Bounds remain full JS safe integers. Timing per phase is the median of cycles within each fresh process. The complete three-peak row sums all measured windows in each process before comparison.
+
+## Step 3: Resolve stable handles through arena headers
+
+The remaining map accounted for most of the metadata. A packed lookup uses a bucket to identify a possible slot, then compares the complete signed word in the corresponding header. Rebuilding from surviving slots avoids tombstones. This reduced resident memory further, but the first measurements reveal a lookup and application time risk.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Compare a compact index with both previous layouts.
+
+**Inferred user intent** Reduce retained memory without sacrificing application execution.
+
+**Commit (prior candidate)** `e88831f` — dense descriptor columns.
+
+### What I did
+
+- Replaced the remaining full-key map with numeric buckets and full-key equality. Added heap tests for alternate-world allocations, equal folded keys, retries after an interrupted metadata callback, weak cleanup on each side of a target and a persistent image snapshot.
+- Collected the same controls via the ticket's `cl/heap-population` and `tools/bench/uu.sh perf05-sparse`. Retrieved the independent retained and released CL-018 controls from r10557.
+- Ran `python3 scripts/02-results.py stock:r10548 columns:r10566 sparse:r10610`. The first sparse measurement precedes the new unit tests. They require their own later Gate verdict.
+
+### Why
+
+A header already contains the full handle. Storing the same identity in a map retained a second representation in V8. The new index keeps a slot number instead. Each probe validates the original header before accepting it.
+
+### What worked
+
+r10610 passed on both hosts. x64 reported a median 16.784 MiB live V8 heap and 16.466 MiB of backing storage at the peak versus 54.224 and 7.966 MiB for the stock implementation. On arm64 the corresponding numbers were 16.586 and 16.466 versus 54.039 and 7.966. r10557 passed all four residency items in 5 minutes 13 seconds.
+
+### What didn't work
+
+- `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r10557 "cl/residency-vm@x64 arm64" --tail 2000` returned `gate: r10557 has no demand cl/residency-vm@x64 arm64 (cl/residency-vm@x64, cl/residency-vm@arm64, cl/residency-native@x64, cl/residency-native@arm64)`. A zsh scalar kept the two intended architecture names together. Supplying the four complete demand names separately collected all 16 sessions.
+- Timing r10614 passed all arithmetic checks, but the VM sample slowed by a median paired factor of 1.141 and traversal by 1.230. Neighbors in CPU 11's group were busy up to 11.6 percent, so repeat before interpreting marginal differences. The three peak samples included both gains and a loss.
+
+### What I learned
+
+The allocated population's measured host heap increase was now only about 0.12 MiB. Metadata moved into 8.5 MiB of typed storage. Transient tracing can still consume considerable memory.
+
+### What was tricky to build
+
+Hash collisions can arise from a different full identity at the same lookup location. The new test toggles the same bit in both halves of a handle. A lookup that accepts equal folded hashes without comparing the actual word would silently accept this false identity.
+
+### What warrants a second pair of eyes
+
+Inspect the index load bound and the width of encoded slots. Exercise shrink and reuse. Check that the time cost is reduced by a measured improvement in lookup or marking before deploying this design.
+
+### What should be done in the future
+
+Use the dense slots for exact marking and exploit locality of repeated access to the same object. Preserve full identity checks and revalidate the application controls.
+
+### Code review instructions
+
+Read `bucket`, `entry` and `compact` in `heap.ts`. Compare [the timings and diagnostic rows](../sources/02-results.tsv) against the matching worker records.
+
+### Technical details
+
+Open addressing uses at most half the bucket array. The capacity and the typed value width are separate choices. A compact 32-bit slot plus one is used only when every stored id fits, with exact doubles for larger capacities.

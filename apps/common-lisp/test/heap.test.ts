@@ -399,3 +399,70 @@ test('a prepared reservation is passive between drives and only its owner can re
   fill();
   h.verify();
 });
+
+test('compaction preserves sparse world identities and rejects an alias with equal folded halves', () => {
+  const h = new Heap({ verify: true }), other = new Heap({ verify: true });
+  const keep: Word[] = [];
+  h.roots(() => keep);
+  // Use every possible byte length, including empty storage. Another heap
+  // interleaves identities. Each successive vector is one word longer.
+  for (let n = 0; n < 1 << 8; n++) {
+    const foreign = other.allocate('vector', []);
+    const w = h.filled('vector', n, h.integer(BigInt(n)));
+    keep.push(w);
+    const alias = w ^ (1n << 4n) ^ (1n << 36n);
+    for (const x of [foreign, alias]) {
+      assert.equal(h.alive(x), false);
+      assert.throws(() => h.length(x), /unknown heap handle/);
+    }
+  }
+  while (keep.length) {
+    const dead = keep.splice(Math.floor(keep.length / 2));
+    h.collect();
+    for (const w of dead) assert.equal(h.alive(w), false);
+    keep.forEach((w, i) => {
+      assert.equal(h.length(w), i);
+      if (i) assert.equal(h.get(w, i - 1), h.integer(BigInt(i)));
+    });
+  }
+  // A new allocation after a completely empty population remains independent.
+  assert.equal(h.length(h.allocate('vector', [])), 0);
+});
+
+test('a failed trace cannot contaminate retries, image reachability or weak cleanup', () => {
+  const h = new Heap({ initialWords: 16, verify: true });
+  const symbol = 5n; // Symbol tag, distinct from NIL.
+  h.allocate('cell', [nil]);
+  const earlier = h.allocate('weak', [nil]);
+  const pair = h.cons(symbol, nil);
+  const later = h.allocate('weak', [pair]);
+  h.set(earlier, 0, pair);
+  let fail = true;
+  const retired: Word[] = [];
+  h.attach(symbol, function* () {
+    yield pair;
+    if (fail) throw Error('interrupted side traversal');
+  }, () => retired.push(symbol));
+  h.attach(pair, () => [symbol], () => retired.push(pair));
+  const remove = h.worldRoots(() => [symbol]);
+  h.roots(() => [earlier, later]);
+  assert.throws(() => h.collect(), /interrupted side traversal/);
+  assert.equal(retired.length, 0);
+  fail = false;
+  const live = h.imageLiveness();
+  assert.ok(live(pair));
+  assert.equal(live(earlier), false);
+  assert.equal(h.collect().objects, 3);
+  assert.equal(h.get(earlier, 0), pair);
+  assert.equal(h.get(later, 0), pair);
+  remove();
+  assert.equal(h.imageLiveness()(pair), false);
+  assert.equal(h.collect().objects, 2);
+  assert.ok(live(pair)); // The original snapshot retained membership, not ownership.
+  assert.equal(h.alive(pair), false);
+  assert.equal(h.get(earlier, 0), nil);
+  assert.equal(h.get(later, 0), nil);
+  h.collect();
+  assert.deepEqual(new Set(retired), new Set([pair, symbol]));
+  assert.equal(retired.length, 2);
+});

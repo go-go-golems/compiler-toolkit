@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { memFS } from '@go-go-golems/ctk-run/wasi';
+import { memoryFiles, Session } from '../src/index.ts';
+import { bytes, SystemFacts } from '../src/system-facts.ts';
+import { systems } from '../src/systems.ts';
+
+const action = {
+  operation: 'compile-op', component: 'consumer', input: '/source', output: '/cache/consumer.ctkfasl',
+  dependencies: ['/system.asd', '/macro', '/cache/macro.ctkfasl', '/source'], features: ['CTK'],
+};
+
+function setup() {
+  const fs = memFS({ 'system.asd': 'definition', macro: 'macro bytes', 'cache/macro.ctkfasl': 'provider',
+    source: 'user', 'cache/consumer.ctkfasl': 'object', extra: 'undeclared' });
+  const files = memoryFiles(fs);
+  const fresh = (revision = 'compiler-1') => new SystemFacts(files, '/cache/', revision, true);
+  const app = fresh();
+  const complete = (compileOnly = false) => {
+    app.begin(action);
+    app.compiled(action.input, compileOnly);
+    return app.end(true);
+  };
+  return { fs, app, files, fresh, complete };
+}
+
+test('a record binds the translated object, compiler policy, features and ordered producer bytes', () => {
+  const { app, fs, complete, fresh, files } = setup();
+  try {
+    assert.equal(app.check(action).current, false);
+    const built = complete();
+    assert.deepEqual(built.inputs!.map(([p]) => p), action.dependencies);
+    assert.equal(fresh().check(action).current, true);
+    assert.equal(fresh('compiler-2').check(action).current, false);
+    assert.equal(app.check({ ...action, features: ['CTK', 'DEBUG'] }).current, false);
+    assert.equal(app.check({ ...action, dependencies: action.dependencies.slice().reverse() }).current, false);
+    for (const path of [...action.dependencies, action.output, action.output + '.inputs']) {
+      const saved = fs.read(path)!;
+      fs.write(path, 'edited');
+      assert.equal(app.check(action).current, false, path);
+      fs.write(path, saved);
+      assert.equal(app.check(action).current, true, path);
+    }
+  } finally { files.close(); }
+});
+
+test('a compile-only effect belongs to its world and an undeclared read prevents reuse', () => {
+  const { app, fresh, complete, files } = setup();
+  try {
+    complete(true);
+    assert.equal(app.check(action).current, true);
+    assert.equal(fresh().check(action).cause, 'compile-only effects');
+    app.begin(action);
+    bytes(app.files, '/extra');
+    app.compiled(action.input, false);
+    assert.equal(app.end(true).cause, 'undeclared reads /extra');
+    assert.equal(app.check(action).current, false);
+    app.begin(action);
+    app.compiled(action.input, false);
+    app.end(false);
+    assert.equal(app.check(action).current, false);
+  } finally { files.close(); }
+});
+
+test('system configuration and action inspection perform no bootstrap or file I/O', () => {
+  const files = memoryFiles(memFS()), session = new Session();
+  try {
+    const app = systems(session, files).sources('/one', '/two/').artifacts('/out', 'v1')
+      .observe(() => assert.fail('unexpected event')).doc(({ params }) => ({ summary: params.sources[0] }));
+    app.describe().sources.pop();
+    assert.equal(app.help().summary, '/one/');
+    assert.deepEqual(app.describe().sources, ['/one/', '/two/']);
+    assert.deepEqual(app.actions().describe(), []);
+    assert.throws(() => app.sources('/../outside'), /invalid file path component/);
+    assert.throws(() => app.boot(), /missing ASDF source/);
+    assert.equal(session.world.findPackage('ASDF'), undefined);
+  } finally { session.close(); files.close(); }
+});

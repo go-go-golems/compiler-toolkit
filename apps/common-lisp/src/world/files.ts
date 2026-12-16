@@ -16,7 +16,7 @@ export { memoryFiles, type FileRequest, type FileSystem } from './file-system.ts
 
 // Resolve :UP only at the point of physical use. A provider never receives
 // user-controlled separators, traversal instructions or wildcard segments.
-function coordinates(p: Path, directoriesOnly = false) {
+export function coordinates(p: Path, directoriesOnly = false) {
   if (p.logical || (p.host && !marked(p.host, 'UNSPECIFIC')) || (p.device && !marked(p.device, 'UNSPECIFIC')))
     throw Error('unsupported physical host or device');
   const path: string[] = [];

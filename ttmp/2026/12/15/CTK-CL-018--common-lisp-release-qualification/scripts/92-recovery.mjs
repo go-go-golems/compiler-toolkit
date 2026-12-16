@@ -67,7 +67,17 @@ for (const backend of backends) {
     warm(ctx);
     const before = await measure(s);
     const signals = [];
-    s.debug(stop=>signals.push(stop.describe().type));
+    // CL-019 delivers the failed vector request to Lisp before the host
+    // declines it. The Lisp handler observes it once, then the debugger.
+    s.debug(stop=>{
+      const { type, frames } = stop.describe();
+      assert.equal(type,'STORAGE-CONDITION');
+      assert.equal(stop.report(),'heap word limit exceeded');
+      assert.ok(frames.some(frame=>frame.name==='PRESSURE' && frame.file==='92-budget.lisp'));
+      h.collect();
+      h.verify();
+      signals.push(type);
+    });
     let initial,final;
     for (let cycle=0;cycle<plan.files;cycle++) {
       h.collect();
@@ -81,23 +91,24 @@ for (const backend of backends) {
       h.verify();
       initial ??= {n,error,snapshot,used:h.describe().usedWords};
       assert.match(error,/heap word limit exceeded/);
-      assert.deepEqual(snapshot,[':TOP',String(stores),'0','(:INSIDE '+stores+')']);
+      assert.equal(signals.length,cycle+1);
+      assert.deepEqual(snapshot,[':TOP',String(stores),String(cycle+1),'(:INSIDE '+stores+')']);
       assert.deepEqual(call('PRESSURE',integer(small)),[String(small)]);
       final = call('SNAPSHOT');
-      assert.deepEqual(final,[':TOP',String(stores+1),'0','(:INSIDE '+(stores+1)+')']);
+      assert.deepEqual(final,[':TOP',String(stores+1),String(cycle+1),'(:INSIDE '+(stores+1)+')']);
     }
     const after = await measure(s);
     emit('PRESSURE',backend,{maxWords,cycles:plan.files,initial,signals,final,
       used:[before,after].map(v=>v.heap.usedWords),invocations:after.native.invocations-before.native.invocations});
-    assert.deepEqual(signals,[]);
+    assert.equal(signals.length,plan.files);
     assert.equal(after.programs,before.programs);
     assert.equal(h.describe().maxWords,maxWords);
     const positive = ctx.display(ctx.load('92-limit.lisp'));
     const following = call('SNAPSHOT');
     emit('STORAGE',backend,{positive,following});
-    assert.deepEqual(positive,['STORAGE-CONDITION','1']);
-    assert.deepEqual(following,[final[0],final[1],'1',final[3]]);
-    assert.deepEqual(signals,[]);
+    assert.deepEqual(positive,['STORAGE-CONDITION',String(plan.files+1)]);
+    assert.deepEqual(following,[final[0],final[1],String(plan.files+1),final[3]]);
+    assert.equal(signals.length,plan.files);
     return {signals,snapshot:initial.snapshot,final,positive,following};
   },{heap:{maxWords}});
   reference ??= {debug,pressure};

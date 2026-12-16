@@ -160,3 +160,70 @@ remarquee upload bundle /tmp/ctk-cl-023-integrated/ttmp/2026/12/16/CTK-CL-023--q
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1e9ec88 --no-supersede --also cl/deployment,typecheck/apps/common-lisp --suites cl/deployment,typecheck/apps/common-lisp; npm run -s gate -- unlink 50-deployment.local.ts
 git ls-tree 68463ac apps/common-lisp/src apps/common-lisp/test packages tools/gate .gate.d package.json package-lock.json >ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/sources/00-product.txt && git diff --check 1e9ec88 68463ac -- apps packages tools .gate.d && docmgr task check --ticket CTK-CL-023 --id sl6f
 ```
+
+## Step 3 — Check the registry comparison and revise the bounded storage expectation
+
+Implementation `a35fe4f` started the long application runs. I imported the frozen ordered runs from `ddce3ec` into `8c97b7b` and exercised the comparison against deliberate changes. The compiler sources remain at `68463ac`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Started r9935 (six upstream operations), r9928 (four full registries), r9998 (historical feature suites), r9948 (deployment applications), r9942 (combined checkpoint), r10134 (individual and combined controls) and the Flexi Streams rerun in isolated Gate configurations. Only ticket evidence and Gate links differ across the product trees.
+- Wrote [the comparison](../scripts/02-compare.py) using the existing receipt reader and [a mutation test](../scripts/02-negative.py). It checks each registration in order, test results and diagnostics. Invocation totals may change.
+- Replaced the previous assertion of no Lisp condition on vector exhaustion in the CL-018 recovery study. The CL-019 experiment made this particular vector allocation visible as a storage condition. Its original witness still lives in CL-019 and the previous qualification in `ddce3ec`.
+- Captured the local [comparison](../sources/02-join.txt) and [debugger and recovery](../sources/02-recovery.txt) results.
+
+### Why
+
+Totals do not detect a lost pass if a different test begins passing. The same issue applies to a fixed number of cleanup actions when a refusal fails to reach Lisp or reaches it twice.
+
+### What worked
+
+Local r1 on tree `a8ea44e7ce2c2e26` passed both items. The oracle rejected changed generator state and a reordered set of names, detected exchanged outcomes with unchanged totals and detected an edited failure report. An extra native invocation did not affect the answer. VM and native completed both modes of the recovery exercise. Across 43 refusal cycles the code delivered 43 conditions, ran the following small operations and retained 87 stores. A subsequent caught preflight made 44 signals without another debugger stop.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+A debugger stop is a useful place to force collection. The pressure frame with its source and the observed condition must remain meaningful until the debugger returns. The cycle compares heap usage again after recovery.
+
+### What was tricky to build
+
+I retained the original profiles and candidate in separate temporary directories so a partial download cannot overwrite any reference file. Partial comparisons say that a final verdict is withheld.
+
+### What warrants a second pair of eyes
+
+Confirm that every observed difference in detailed results is reviewed by name, even when all four candidate counts agree.
+
+### What should be done in the future
+
+Replay the churn and fault studies on hardware. Collect and reconcile the packed records and every upstream completion marker.
+
+### Code review instructions
+
+Inspect the assertions in `scripts/02-compare.py` and `scripts/02-negative.py`. Then compare the updated `92-recovery.mjs` assertions with `02-recovery.txt` and the old qualification.
+
+### Technical details
+
+```sh
+git merge --no-ff --no-stat ddce3ec -m "Merge the four frozen ordered registry references for combined Common Lisp qualification"
+git worktree add -b ctk-cl/023-upstream /tmp/ctk-cl-023-upstream a35fe4f && cd /tmp/ctk-cl-023-upstream && npm ci --offline --no-fund --no-audit
+bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh combined 1e9ec88
+git worktree add -b ctk-cl/023-profiles /tmp/ctk-cl-023-profiles a35fe4f && cd /tmp/ctk-cl-023-profiles && npm ci --offline --no-fund --no-audit
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1e9ec88 --no-supersede --also cl/rt-vm,cl/rt-native --suites cl/rt-vm,cl/rt-native; npm run -s gate -- unlink 52-observe.local.ts
+git worktree add -b ctk-cl/023-inherited /tmp/ctk-cl-023-inherited a35fe4f && cd /tmp/ctk-cl-023-inherited && npm ci --offline --no-fund --no-audit
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 1e9ec88
+git worktree add -b ctk-cl/023-deploy /tmp/ctk-cl-023-deploy a35fe4f && cd /tmp/ctk-cl-023-deploy && npm ci --offline --no-fund --no-audit
+bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh deploy 1e9ec88
+npm run -s gate -- plan checkpoint --base 1e9ec88
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 1e9ec88 --no-supersede
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/51-entry.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/52-regions.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/gate/62-diagnostics.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/77-coefficients.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1e9ec88 --no-supersede --also cl/deployment,cl/entry,cl/regions,cl/region-paired,cl/storage-probe,cl/storage-demand,cl/storage-full,cl/storage-literal,cl/storage-historical,cl/storage-exits,cl/storage-owners,cl/storage-dispose,cl/readability-probe,cl/readability-floats,cl/readability-coefficients,cl/diagnostic-focused,cl/diagnostic-observe,cl/diagnostic-observe-sbcl,cl/diagnostic-schema-native,cl/diagnostic-schema-vm,cl/diagnostic-schema-sbcl --suites cl/deployment,cl/entry,cl/regions,cl/region-paired,cl/storage-probe,cl/storage-demand,cl/storage-full,cl/storage-literal,cl/storage-historical,cl/storage-exits,cl/storage-owners,cl/storage-dispose,cl/readability-probe,cl/readability-floats,cl/readability-coefficients,cl/diagnostic-focused,cl/diagnostic-observe,cl/diagnostic-observe-sbcl,cl/diagnostic-schema-native,cl/diagnostic-schema-vm,cl/diagnostic-schema-sbcl; npm run -s gate -- unlink 77-coefficients.local.ts; npm run -s gate -- unlink 75-readability.local.ts; npm run -s gate -- unlink 77-owners.local.ts; npm run -s gate -- unlink 70-pressure.local.ts; npm run -s gate -- unlink 62-diagnostics.local.ts; npm run -s gate -- unlink 53-paired.local.ts; npm run -s gate -- unlink 52-regions.local.ts; npm run -s gate -- unlink 51-entry.local.ts; npm run -s gate -- unlink 50-deployment.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/51-compare.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1e9ec88 --no-supersede --also cl/join-control,cl/fault-recovery --suites cl/join-control,cl/fault-recovery; npm run -s gate -- unlink 92-faults.local.ts; npm run -s gate -- unlink 51-compare.local.ts
+git worktree add -b ctk-cl/023-streams /tmp/ctk-cl-023-streams a35fe4f && cd /tmp/ctk-cl-023-streams && npm ci --offline --no-fund --no-audit
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1e9ec88 --no-supersede --also cl/tgs,cl/flexi,cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-mac_chars,cl/flexi-files-hebrew,cl/flexi-files-russian,cl/flexi-files-xjt,cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be --suites cl/tgs,cl/flexi,cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-mac_chars,cl/flexi-files-hebrew,cl/flexi-files-russian,cl/flexi-files-xjt,cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be; npm run -s gate -- unlink 62-gray.local.ts
+```

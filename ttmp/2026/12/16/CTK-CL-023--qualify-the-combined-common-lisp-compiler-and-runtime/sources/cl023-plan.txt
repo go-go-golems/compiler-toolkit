@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+plan checkpoint on tree 0e29ec971498 against 1e9ec88: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/common-lisp, tools/gate; documents of apps/common-lisp, tools/gate
+  request 1: checkpoint worktree: 7 demands, 7 items, about 16 core-minutes; expected about 6 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/common-lisp                   x64        1 item       18 s on 2  d6131a395f2036b3?
+    required    test/apps/common-lisp                   arm64      1 item       18 s on 2  75f3ad45f1db1c3c?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/workbench                     x64        1 item    6.0 min on 2  1bd18b9a2ea07ade?
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/tools/gate                         x64        1 item    1.0 min on 2  5cf3adb57bdbe1f8?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  1543314147d0e7b7?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  e50c55db92cb836f?
+    required    typecheck/tools/gate                    x64        1 item       12 s on 1  fbc4c0933873b95b?

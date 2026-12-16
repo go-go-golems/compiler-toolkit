@@ -1,0 +1,23 @@
+#gate node_modules ready
+sha256 ok: sqlite-amalgamation-3540100.zip
+sha256 ok: sqlite-src-3540100.zip
+extracted already: /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1
+#gate cl/sqlite: bash -ec node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/38-sqlite.mjs "$1" && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/38-sqlite.mjs "$1" cl/sqlite /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1/0/sqlite-amalgamation-3540100
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/4280e7-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:31:40.911Z
+#gate enforced: 522 of the tree's 8922 files (its declared inputs), traced
+SQLite 3.54.1 x64 [ 'abi', 'c', 'module' ]
+Registered interface {
+  package: 'CTK-SQLITE',
+  names: [ 'OPEN-DATABASE', 'EXECUTE-SQL', 'CLOSE-DATABASE' ]
+}
+vm OK: rollback, NULL/empty/Unicode, nested rows under GC, stop, errors, THROW, RETURN-FROM, exact cleanup
+native OK: rollback, NULL/empty/Unicode, nested rows under GC, stop, errors, THROW, RETURN-FROM, exact cleanup
+Images OK: refuse open handle, require registration, inert old handle, fresh query and close
+SQLite 3.54.1 x64 [ 'abi', 'c', 'module' ]
+Registered interface {
+  package: 'CTK-SQLITE',
+  names: [ 'OPEN-DATABASE', 'EXECUTE-SQL', 'CLOSE-DATABASE' ]
+}
+vm OK: rollback, NULL/empty/Unicode, nested rows under GC, stop, errors, THROW, RETURN-FROM, exact cleanup
+native OK: rollback, NULL/empty/Unicode, nested rows under GC, stop, errors, THROW, RETURN-FROM, exact cleanup
+Images OK: refuse open handle, require registration, inert old handle, fresh query and close

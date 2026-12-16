@@ -1,0 +1,7 @@
+2026-12-15T10:00:00Z api GET /jobs 200 30ms
+2026-12-15T10:00:01Z ledger POST /orders 503 840ms
+incomplete record
+2026-12-15T10:00:02Z api GET /jobs 502 621ms
+2026-12-15T10:00:03Z worker GET /status 200 12ms
+2026-12-15T10:00:04Z ledger GET /orders 200 180ms
+2026-12-15T10:00:05Z api POST /jobs 201 249ms

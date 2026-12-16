@@ -1,22 +1,36 @@
 import assert from 'node:assert/strict';
+import { native } from '@go-go-golems/ctk-common-lisp';
 import { fixture } from './20-fixture.mjs';
+
+const upstream = process.argv.includes('--upstream');
+const backend = process.argv.includes('--native') ? native((await import('@go-go-golems/ctk-run/window')).nativeWindow) : undefined;
 
 const name = process.argv[3];
 const alex = name === 'alexandria';
 const inputs = alex ? ['cl-alexandria','cl-rt'] : ['cl-ppcre'];
-fixture(inputs, world => world(({ app, session, show }) => {
+const port = upstream ? (await import('./12-gray-port.mjs')).grayPort : undefined;
+if (upstream) inputs.push('trivial-gray-streams', 'flexi-streams');
+fixture(inputs, (world, dir) => {
+  port?.(dir);
+  world(run);
+});
+
+function run({ app, session, show }) {
   app.observe(e => {
     if (e.outcome !== 'current') console.log('ASDF', e.operation, e.component, e.outcome, e.input, e.output, e.cause);
   });
   let output = '';
-  session.output(chunk => { output += chunk; });
+  session.output(chunk => { output += chunk; process.stdout.write(chunk); });
+  app.boot();
+  if (backend) session.use(backend);
   function check(code, expected) {
     const got = show(code);
     console.log(name, code, JSON.stringify(got));
     assert.deepEqual(got, expected);
   }
   try {
-    app.load(name);
+    app.load(upstream ? 'cl-ppcre/test' : name);
+    const before = session.describe().native.invocations;
     if (alex) {
       check('(alexandria:iota 4 :start 3)', ['(3 4 5 6)']);
       check("(alexandria:flatten '(a (b (c d) e)))", ['(A B C D E)']);
@@ -37,8 +51,32 @@ fixture(inputs, world => world(({ app, session, show }) => {
       check(`(let ((scan (cl-ppcre:create-scanner "(a+)(b)?")))
                (list (cl-ppcre:scan scan "a") (cl-ppcre:scan scan "bbaab") (cl-ppcre:scan scan "zzz")))`,
             ['(0 2 NIL)']);
+      if (upstream) {
+        // This probe prevents an unavailable READ method from causing the
+        // upstream DO-TESTS handler to retry the same input forever.
+        check(`(with-open-file (input "/cl-ppcre/test/perltestdata" :element-type 'flex:octet)
+                 (let ((s (flex:make-flexi-stream input :external-format '(:latin-1 :eol-style :lf))))
+                   (integerp (first (read s)))))`, ['T']);
+        check('cl-ppcre-test::*tests-to-skip*', ['(636 638 662 790 1439)']);
+        if (process.argv.includes('--sweep')) {
+          check('(cl-ppcre-test::test-optimized-test-functions :verbose t)', ['T']);
+          return;
+        }
+        app.perform('test-op', name);
+        assert.ok(app.actions().describe().some(e => e.operation === 'test-op' && e.component === 'cl-ppcre/test' && e.outcome === 'done'));
+        assert.match(output, /Running tests in file "perltestdata"/);
+        assert.match(output, /Optimized test functions/);
+        assert.match(output, /Simple tests from file "simple"/);
+        assert.match(output, /All tests passed\./);
+        assert.doesNotMatch(output, /Some tests failed/);
+      }
+    }
+    if (backend) {
+      const calls = session.describe().native.invocations - before;
+      console.log('Post-load native invocations', calls);
+      assert.ok(calls > 0);
     }
   } finally {
-    console.log('Output', output);
+    if (backend) console.log('Native execution', session.describe().native);
   }
-}));
+}

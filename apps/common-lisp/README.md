@@ -403,6 +403,49 @@ expire at return. A resource disposer is synchronous and must not reenter
 Lisp. The [binding tests](test/foreign.test.ts) include nested calls, image
 restoration and a C constructor interrupted by a Lisp exit.
 
+### SQLite callbacks
+
+The [SQLite binding](src/node-sqlite.ts) takes the path to the reviewed
+SQLite 3.54.1 amalgamation containing `sqlite3.c` and `sqlite3.h`. Gate
+fetches and verifies that revision for the [integration tests](test/sqlite.ts).
+The host chooses the sources and compiles them once. Each invocation of
+`WITH-DATABASE` opens a separate private in-memory database.
+
+```ts
+import { Session, restore } from '@go-go-golems/ctk-common-lisp'
+import { sqlite, sqliteSource } from '@go-go-golems/ctk-common-lisp/node-sqlite'
+
+const addon = sqlite(directory).get('module')
+const s = new Session()
+addon.install(s)
+s.evaluate(sqliteSource, 'sqlite.lisp')
+const rows = s.evaluate(`
+  (ctk-sqlite:with-database (db)
+    (let ((seen nil))
+      (ctk-sqlite:exec db "select 1 as n union all select null"
+        (lambda (fields names) (push (list fields names) seen) nil))
+      (nreverse seen)))`)
+const image = s.image().save()
+s.close()
+
+const fresh = restore(image, session => addon.install(session))
+fresh.close()
+```
+
+`EXEC` visits each row in order with two copied vectors. SQL NULL becomes NIL,
+an empty string stays empty, and numbers arrive as text. A true primary return
+value stops the current batch and returns `:STOPPED`. Normal completion returns
+`:COMPLETE`. A Lisp nonlocal exit resumes after SQLite releases the statement.
+`WITH-DATABASE` uses `UNWIND-PROTECT` to close on both ordinary and nonlocal exits.
+The image preserves the Lisp functions and macros. A new process must register
+the same native declarations on restore. Open databases prevent a save.
+
+Use trusted SQL with NUL-free UTF-8 text. The `sqlite3_exec` interface returns
+NUL-terminated strings. Use `hex(blob)` for binary data. The binding disables
+extension loading and denies attachments, PRAGMA and file export via
+`VACUUM INTO`. The tests use rollback, nested queries during collection and
+cancellation, including a callback that transfers control across two native calls.
+
 ### Time
 
 The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns
@@ -564,6 +607,158 @@ try {
 - `LOAD-TIME-VALUE` compiles its expression in an empty lexical environment. A compiled file computes the primary result once per site per load. A closure can reuse the resulting object across calls. A second load evaluates the site again.
 - `file.encode()` produces a versioned `Uint8Array` containing Core, literal slots and ordered initializer actions. `CompiledFile.decode(bytes, { maxBytes, maxDepth, maxItems })` checks framing, schema, graph references, action dependencies and Core before any initializer runs. All three limits are optional. The receiving world resolves packages as needed and lowers Core after relocation. In-process files retain their verified bytecode. The checksum detects corruption. Only load artifacts from trusted sources with a matching runtime revision. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/design-doc/01-compiling-common-lisp-macros-and-top-level-forms-in-a-live-environment.md) for phase rules and lifetimes.
 
+## Loading systems with ASDF
+
+[Systems](src/systems.ts) is the Node entry for a trusted Linux build root.
+It boots UIOP and ASDF 3.3.7.3 from the source tree under `/cl-asdf/` in
+the supplied [filesystem](src/world/file-system.ts). It checks the SHA-256
+of the bootstrap assembled in upstream order and applies the
+[CTK implementation branches](src/asdf.ts). The caller stages the source
+trees and authorizes read-time evaluation. Loading an ASD, expanding a
+macro and running a test operation all execute Lisp.
+
+```ts
+import { Session } from '@go-go-golems/ctk-common-lisp';
+import { nodeFiles } from '@go-go-golems/ctk-common-lisp/node-files';
+import { systems } from '@go-go-golems/ctk-common-lisp/systems';
+
+const files = nodeFiles('/srv/my-private-build');
+const session = new Session().readEval();
+try {
+  const app = systems(session, files).sources('/sample');
+  app.load('sample');
+  console.log(app.actions().describe());
+} finally {
+  session.close();
+  files.close();
+}
+```
+
+The default artifact directory is `/cache/` in that provider. Without a
+revision, only the originating World and its restored images may reuse the
+records. Supply an explicit build revision to share artifacts across new
+sessions. Change it whenever the compiler, expansion policy, custom
+readtable or other host-provided compile inputs change.
+
+```ts
+const app = systems(session, files)
+  .sources('/cl-alexandria', '/cl-rt', '/cl-ppcre', '/event-report')
+  .artifacts('/objects', buildRevision)
+  .observe(e => journal.record(e))
+  .doc(({ params }) => ({ summary: params.sources.join(', ') }));
+
+const history = app.actions();
+console.log(history.describe());        // [] before the first operation
+app.load('event-report');
+app.perform('test-op', 'alexandria');
+const built = history.filter(a => {
+  const e = a.describe();
+  return e.operation === 'compile-op' && e.outcome === 'done';
+}).describe();
+```
+
+Configure a single installation per session. `boot()` installs the
+registry and output translations, binds the filesystem and selects the
+provider root as the default directory. `load` and `perform` call it
+automatically. The registry contains only the supplied directories and
+ignores inherited configuration. UIOP receives explicit directory settings
+for the provider. Process launch and host environment lookup are outside
+this port. The supplied session owns live definitions. The caller retains
+the provider and closes it after use.
+
+`actions()` is a live, ordered collection. `describe()` returns detached
+data and never discovers systems. Each synchronous event records a
+component and operation, input and output when present, the outcome,
+the current and previous keys when available, and the evidence used.
+`current` and `stale` report freshness checks that can occur more than
+once. Count `done` events to count completed operations. ASDF itself
+resolves dependent systems, conditional components, test methods and
+action order. Loading a test system installs its definitions. A test
+verdict also requires the upstream assertions and result summary.
+
+### Dependencies, cache integrity and concurrent publication
+
+[SystemFacts](src/system-facts.ts) checks the ordered transitive files
+that ASDF reports for each standard Lisp compilation. The record next
+to a translated `.ctkfasl` binds the registry and revision, port digest,
+reader settings, implementation features, input hashes, producer
+objects and output hash. An edit in the same filesystem timestamp
+interval can still invalidate the expansion in a consumer. An
+EVAL-WHEN branch that runs only during compilation restricts reuse to
+that World. An observed undeclared read prevents publication of reusable
+evidence. Supply any additional file dependencies to ASDF and encode
+external policy in the build revision. Arbitrary Lisp can inspect other
+state, so reserve reuse for systems with reproducible declared inputs.
+
+Use a private root and trusted writers. The SHA-256 comparison checks
+consistency. A writer that controls both the record and the object can
+forge matching bytes. The provider publishes each file by rename.
+The compiler records the hash of its own output before UIOP moves it,
+checks the selected inputs and destination on completion, and checks
+the actual open file against the planned bytes before use. If a
+competing writer replaces an object, a digest mismatch stops that
+operation. A later plan can rebuild a stale object or incomplete pair.
+Keep sources fixed for each operation, use independent output roots
+for concurrent builds with differing policy, and avoid in-place edits
+of open files. These checks do not provide a filesystem transaction.
+
+A first follow-up operation can legitimately rebuild inputs after a
+library such as CL-PPCRE adds a symbol to `*FEATURES*`. The
+[dependency experiment](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/22-edges.mjs)
+also demonstrates why a key containing only the directly expanded
+macro can miss a changed function invoked through SYMBOL-FUNCTION.
+
+### A report using two libraries
+
+[EVENT-REPORT](examples/event-report/event-report.asd) reads timestamped
+request lines, captures service, status and milliseconds with a
+CL-PPCRE scanner, then computes per-service counts, mean and median
+latency with Alexandria. The second return value lists rejected line
+numbers. Stage the [example directory](examples/event-report) as
+`/event-report/` alongside the two library trees above.
+
+```lisp
+(with-open-file (input "/event-report/events.txt")
+  (event-report:summarize input))
+;; (("api" 3 1 1 300 249) ("ledger" 2 1 1 510 510) ("worker" 1 0 0 12 12))
+;; (3)
+```
+
+The columns are service, request count, server errors, slow responses,
+mean and median. Editing the threshold in [rules.lisp](examples/event-report/rules.lisp)
+from 400 to 200 changes the slow response count for `api` to two.
+The [application check](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/26-application.mjs) exercises that edit
+and compares the packet to a forced SBCL rebuild.
+
+### Reattaching ASDF services to an image
+
+The image preserves Lisp definitions, registry configuration and
+installed input keys. The receiving process supplies the filesystem
+and reinstalls the named host operations inside the restore callback.
+
+```ts
+import { restore } from '@go-go-golems/ctk-common-lisp';
+import type { Systems } from '@go-go-golems/ctk-common-lisp/systems';
+
+let app!: Systems;
+const resumed = restore(bytes, fresh => {
+  app = systems(fresh.readEval(), files)
+    .sources('/sample').artifacts('/cache/', buildRevision).resume();
+});
+try {
+  app.load('sample');
+} finally {
+  resumed.close();
+}
+```
+
+Use the same source and artifact roots that produced the image.
+`resume()` installs capabilities without reading the ASDF tree or
+evaluating Lisp. The first subsequent action checks the saved registry
+identity. The [restoration check](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/24-resume.mjs) removes
+the bootstrap tree, preserves a live counter and recompiles an edited
+macro and its consumer after restoration.
+
 ## Saving a running Lisp session
 
 Use a compiled file when loading definitions should execute their top-level
@@ -594,6 +789,11 @@ The entry is optional. Each save visits the world at the time of that
 call. A restored session supports `evaluate`, `compile`, `load` and further
 images. The entry is a package and function name, so later rebinding applies.
 Use exact package and symbol spellings. Each session has independent storage.
+For a different entry use `session.call(fn, ...args)`. The function designator
+and arguments are live words of this session. A symbol observes its current
+function binding. A closure keeps the particular function that was captured.
+Both calls return the full packet of multiple values without compiling an
+extra wrapper. Retain values that must outlive the next submission.
 
 The host chooses IO, registered functions and an execution backend for the
 new session. For example, `restore(bytes, s => s.files(files).use(native(nativeWindow)))`

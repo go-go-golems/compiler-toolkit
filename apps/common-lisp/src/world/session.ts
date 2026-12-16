@@ -170,9 +170,10 @@ export class KernelSession extends Documented {
     };
   }
 
-  protected invokeEntry(entry: { package: string; name: string } | undefined, args: Word[]) {
+  /** Call a Lisp function designator without reading or compiling a wrapper. */
+  call(fn: Word, ...args: Word[]): readonly Word[] {
     return this.submit(() => {
-      this.result = this.machine.call(entryPoint(this.machine, entry), args);
+      this.result = this.machine.call(fn, args);
       return this.result.slice();
     });
   }
@@ -401,7 +402,9 @@ export class Session extends KernelSession {
   }
 
   /** Invoke the stored name in the current world, observing any redefinition. */
-  start(...args: Word[]): readonly Word[] { return this.invokeEntry(this.initialized.entry, args); }
+  start(...args: Word[]): readonly Word[] {
+    return this.call(entryPoint(this.runtime().machine, this.initialized.entry), ...args);
+  }
 
   override describe() {
     return { ...super.describe(), library: describeLibrary(this.initialized.library) };

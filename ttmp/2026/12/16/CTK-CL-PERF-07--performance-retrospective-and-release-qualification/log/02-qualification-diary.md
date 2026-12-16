@@ -8,7 +8,13 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/reference/01-running-and-reconciling-the-common-lisp-qualification-registries.md
+      Note: Procedure and decision
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/03-smoke.py
+      Note: Live system construction diagnostic
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/04-controls.py
+      Note: Missing profile and wrong omission controls
 ExternalSources: []
 Summary: Registry comparison tooling for the integrated Common Lisp candidate.
 LastUpdated: 2026-12-16T11:36:09.335262348-05:00
@@ -136,3 +142,61 @@ Compare `Machine`'s stack statistics with `profile().sample` and the chapter tab
 ### Technical details
 
 The full registration is still performed before enabling any native backend. A CLI run with an original profile has no new `samples` field in its JSON. The original result digest covers the same answer rows and the outer digest covers the entire transcript including measurements.
+
+## Step 3: Validate the archived joins and live chapter comparison
+
+**Commit** `fa3697c` — test(cl): reconcile release registries and verify deployment attribution by case
+
+I compared the actual short runs on both machines and kept the deployment limits visible. The tooling now separates the four ordinary observations from an optional independent two-profile request. The two full matrices were planned only. The coordinator will submit them on the integrated revision.
+
+### Prompt Context
+
+See Step 1. The user requested implementation and a detailed engineering diary. The coordinator requested exact launch and reconciliation commands together with the historical projection and costs.
+
+### What I did
+
+- Submitted `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1895ff6 --no-supersede --also cl/registry-sample --suites cl/registry-sample` and retained both per-host logs.
+- Submitted `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1895ff6 --no-supersede --also cl/registry-proof --suites cl/registry-proof`. Compared the two complete archived matrices and exercised the CL-018 and CL-023 controls.
+- Added malformed-sample controls. Submitted `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 1895ff6 --no-supersede --also cl/registry-proof,cl/registry-sample --suites cl/registry-proof,cl/registry-sample`. Unlinked `72-registry.local.ts` after collecting the checkpoint.
+- Probed the two-line capture format with `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r10231 cl/rt-native@arm64 --tail 2`. Verified that the header, END and packed digest are available in that response.
+- Ran only local Gate planning for the four ordinary observations and the two alternate profiles. Recorded both plans and the measured earlier request time.
+- Wrote the [operating procedure](../reference/01-running-and-reconciling-the-common-lisp-qualification-registries.md), including all six request inputs, comparison commands and the claim boundaries.
+
+### Why
+
+A candidate with the old aggregate count could still have changed any test's disposition. The prior checks use ordered identities, disposition, normalized reader keys, diagnostics, omissions and active counts. The new profile only adds deployment identity and coverage validation.
+
+### What worked
+
+- [r10771](../sources/02-smoke.txt) completed both items in 126 seconds. Every deployment matched the same 75 active cases and both omitted names on uu and bling.
+- [r10774](../sources/03-controls.txt) passed the archived proofs in 29 seconds. The comparison detected an omitted name turned into a success.
+- [r10790](../sources/06-checkpoint.txt) passed all three focused items in 93 seconds. The new controls also rejected a missing stack sample, a reordered sample and a changed word count.
+- The optional dry plan contained exactly two native items with distinct fingerprints from the regular profiles. The regular dry plan contained four items.
+
+### What didn't work
+
+The system construction sample did not demonstrate stack coverage. Every eligible RT name recorded zero runs. No new command failures occurred after correcting the first sample's omitted-row count.
+
+### What I learned
+
+The native workers selected 75 cases and invoked generated code for 72. Selection, execution, segment entry and nested calls require independent measurements. No path coverage can be inferred from a successful profile label.
+
+### What was tricky to build
+
+A packed observation already carries two independent hashes. I attached the optional samples to the existing chapter record, which is covered by the transcript hash. This leaves the original answer digest and per-name comparison unchanged. Each chapter's sample sequence must match the corresponding non-omitted projection, including cases that contributed zero calls.
+
+### What warrants a second pair of eyes
+
+Check the two submissions' underlying candidate revisions before interpreting differences, especially if binding or stack changes land in between. A change in the inherited Node version also changes the profile header compared by CL-023.
+
+### What should be done in the future
+
+When the final application and compiler are ready, execute the four ordinary workers. Keep the two stack workers distinct. Publish any changed failures by name and report how many names actually exercised a nested call. Only the coordinator is submitting the full runs.
+
+### Code review instructions
+
+Read `scripts/02-compare.py` from `main` to `project` and `coverage`. Inspect the malformed cases in `scripts/04-controls.py` and the actual registration sample in `scripts/03-smoke.py`. Compare the two `*-plan.txt` files before linking a long suite.
+
+### Technical details
+
+The archival control showed 97 names with changed invocation counts on each native architecture between r8844 and r10231. This is a useful positive control for preserving the distinction between language answers and generated code behavior. No elapsed time or object count gates conformance.

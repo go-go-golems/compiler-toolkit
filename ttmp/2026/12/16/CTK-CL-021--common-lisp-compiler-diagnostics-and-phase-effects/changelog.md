@@ -27,3 +27,7 @@ Run strict ASDF edits, fresh file loads and restored macro compiles on the VM an
 ## 2026-12-16
 
 Preserve full r9476 checkpoint verdict and ten diagnostic logs. Verified direct native invocation deltas on both architectures and the independent SBCL comparison.
+
+## 2026-12-16
+
+r9476 passed all 372 checkpoint items, including source diagnostics and strict ASDF rebuilds. Guide verified on reMarkable. Report in go-go-parc 796540c. Combined qualification tracked separately.

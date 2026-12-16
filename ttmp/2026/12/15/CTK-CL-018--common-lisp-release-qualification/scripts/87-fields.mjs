@@ -35,7 +35,8 @@ for (const [platform, log] of observations) {
   if (platform !== 'SBCL') assert.ok(log.includes('READER ' + nearest + ' -149\n'));
   const cases = log.split('\n').filter(line => line.startsWith('COEFFICIENT '));
   // 87-decimal-vm, 88-qualified-vm, 88-main-native and 88-qualified-native.
-  assert.equal(cases.length, 2 + 1 + 3 + 3);
+  // Two additional inputs from the seeded full VM run on arm64, Gate r8844.
+  assert.equal(cases.length, 2 + 1 + 3 + 3 + 2);
   const fractions = cases.map(row => row.split(' ').slice(5, 7));
   inputs ??= fractions;
   assert.deepEqual(fractions, inputs, platform);

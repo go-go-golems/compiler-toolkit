@@ -517,3 +517,16 @@ The [VM](../sources/88-qualified-vm.json) and [native](../sources/88-qualified-n
 - `FORMAT.E.26` compared against a nearby rational in both runs. Its argument lists differed. The paired experiment above explains the observed inputs without overriding the original RT status.
 
 The [82-case post-change selection](../sources/87-decimal.txt) confirmed the same fixed width outcomes after commit `78c1745`. It observed a different random result for `FORMAT.E.26` in one engine. This comparison cannot isolate an effect of the carry change on that entry because the runs did not pin the default random state. The fixed-argument probe provides the direct comparison for the recorded inputs. Preserve the three ordered groups as measurements of their own trees. The coordinated whole-registry result uses a separate tree and initial random state.
+
+### Replay the first seeded release observations
+
+The first seeded release profile (`r8844` VM on AArch64) returned different `FORMAT.E.26` arguments from those in the unseeded selections. Add the two reported single-precision inputs `1.6930574e-28` and `3.4565324e-28` to [the same deterministic fixture](../scripts/87-fields.lisp), requesting seven fractional places at output exponent −27. Confirm that the three readers produced identical exact fractions before comparing the independently rounded digits. Keep this additional source of examples outside the six earlier ledgers and label the host used by the fixed-argument probe.
+
+The [x64 replay](../sources/88-coeff-release-log.txt) made 1,105 native invocations over all of its controls. The script checked 11 equal input fractions on each execution path, covering the two new cases and all nine earlier ones. In every one of the 33 observations the exact coefficient was the one printed.
+
+| Seeded argument | Exact binary input | Rendered output in all three executions | Coefficient computed with `RATIONALIZE` |
+|---|---|---|---|
+| `1.6930574e-28` | `14065371 × 2^-116` | `0.1693057e-27` | `1693058` |
+| `3.4565324e-28` | `14357874 × 2^-115` | `0.3456532e-27` | `3456533` |
+
+For both inputs the positive scale multiplier in the coefficient check is `10^(7 - (-27)) = 10^34`. After multiplying each exact rational by this integer, the remainder is less than half of the denominator. The nearby fractions instead give remainders larger than half their denominators. The original seeded statuses remain in the release evidence. The controlled checks are cross-implementation evidence about the two values emitted by that profile.

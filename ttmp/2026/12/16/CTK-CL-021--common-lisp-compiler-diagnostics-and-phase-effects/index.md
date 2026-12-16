@@ -27,3 +27,4 @@ Track the Lisp-visible contract for `COMPILE` and `COMPILE-FILE`, including loca
 1. [The implementation guide](./design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md) explains the model and tests.
 2. [The diary](./log/01-compiler-diagnostics-and-phase-effects-diary.md) records the exact commands, failures and commits.
 3. [The tasks](./tasks.md) track implementation and [the changelog](./changelog.md) records milestones.
+4. [The checkpoint](./sources/06-checkpoint.txt) covers both architectures. [The observation counts](./sources/06-observations.txt) summarize the ten additional jobs and can be reproduced with [the counting script](./scripts/03-observations.sh).

@@ -403,3 +403,99 @@ docmgr changelog update --ticket CTK-CL-021 --entry "Run strict ASDF edits, fres
 docmgr doctor --ticket CTK-CL-021
 git diff --check
 ```
+
+## Step 6 — Verify the complete checkpoint and prepare the technical report
+
+The full configured checkpoint `r9476` passed all 372 scheduled items on tree `373ddf0034220a0a`. The submitted code and application assertions are in `243a2c4`. The ten ticket-specific jobs produced complete logs, including the invocation counts around the two generated functions. I archived each log and extended the intern guide with direct references to all ten jobs.
+
+I also prepared the project report “When a macro handles an error during Common Lisp compilation” for the coordinator. It follows the field-width example from the original parse failure through handler search, a strict ASDF operation, separate loading and restored compilation. The report is staged outside the compiler commit as requested. The coordinator owns vault publication and ticket closure.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Read the receipt for the complete checkpoint, pulled the ten job logs, compressed each with `gzip -nc` and compared each decompressed stream with its input.
+- Wrote a passive count script, regenerated the counts, added the checkpoint and evidence table to the guide, and closed the final implementation task.
+- Used the Obsidian vault writing and textbook authoring skills and the published CL-016 and RET5 examples. In a second pass I clarified the warning result, added the protected cleanup to the malformed expansion example and defined the event recorder before its trace. I verified the four vault aliases and relevant source paths.
+
+### Why
+
+The workload is small enough that an invocation count around an entire build could hide a missing native application test. Recording the generated functions independently, after every fresh load and restored edit, checks the effect of the selected backend at the intended entry points.
+
+### What worked
+
+Both architectures ran 802 Common Lisp tests per mode. The workbench ran 56 per mode on x86-64. Both workspace typechecks passed. Each architecture produced 64 direct CTK packets over two modes, plus 18 receipt histories per backend. The two x86-64 SBCL jobs produced 32 packets and five forced build histories. Every native sample showed `PACKET=20 UNPACK=10 SUMMARY=199` and every VM sample showed three zeros. The [archive count](../sources/06-observations.txt) reproduced exactly. All 79 guide links resolved.
+
+### What didn't work
+
+No checkpoint job failed. The client identified a server revision (`b24aba9e4bbc`) different from the local Gate source (`f00d4eacdefd`). The [submitted verdict](../sources/06-checkpoint.txt) retains the exact configuration and source tree. I used the original submitted tree when citing the result.
+
+### What I learned
+
+One set of receipts can support separate claims about action order, arithmetic, persistence and native activity. The direct invocation differences include callees and have no performance interpretation. The focused suite repeats application coverage and does not increase the count of distinct application tests.
+
+### What was tricky to build
+
+The scheduler lists 15 demands and 372 items. Each application item can execute several tests. I retained the scheduler, test and observation counts separately. The system's nine checks per mode include five original builds, the fresh file load and three restored operations.
+
+### What warrants a second pair of eyes
+
+Read the [job table](../design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md) alongside the [log summarizer](../scripts/03-observations.sh). The SBCL branch measures a forced build. It supplies a reference for each result and cold event history, while CTK's own action data establish cache behavior.
+
+### What should be done in the future
+
+The coordinator will review the report, move it into the dated go-go-parc project folder, publish it and close the ticket. The broader malformed-form audit and deferred diagnostics remain separate questions in the guide.
+
+### Code review instructions
+
+Start with the established compiler contract, reproduce the archived counts, then follow the malformed expansion tests. The final article path check below ran on the untracked staging file before handoff.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8df03f6 --no-supersede
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-schema-native@arm64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-observe@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-observe@arm64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-observe-sbcl@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-focused@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-focused@arm64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-schema-vm@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-schema-vm@arm64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-schema-sbcl@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9476 cl/diagnostic-schema-native@x64 --tail 300
+bash ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/scripts/03-observations.sh > ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/06-observations.txt
+bash ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/scripts/03-observations.sh | cmp - ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/06-observations.txt
+python3 - <<'PY'
+from pathlib import Path
+import re
+chapter=Path('ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md')
+links=re.findall(r'\]\(([^ )#]+)',chapter.read_text())
+missing=[link for link in links if not link.startswith("https://") and not (chapter.parent / link).exists()]
+print(len(links), 'links', missing)
+assert not missing
+PY
+python3 - <<'PY'
+from pathlib import Path
+import re
+article=Path('ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/article.md')
+body=article.read_text()
+assert body.startswith("---\n") and body.count("```")%2==0
+for note in re.findall(r'\[\[([^\]]+)\]\]',body):
+    candidates=[p for p in Path('/home/manuel/code/wesen/go-go-golems/go-go-parc/Projects/2026/12').glob('**/*.md') if ('aliases: ['+note+']') in p.read_text()]
+    print(note, len(candidates))
+    assert len(candidates)==1
+for path in re.findall(r'\x60((?:src|test|apps|scripts)/[^\x60]+)\x60',body):
+    base=Path('ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects') if path.startswith('scripts/') else Path('.') if path.startswith('apps/') else Path('apps/common-lisp')
+    assert (base/path).exists(), path
+for path in re.findall(r'\$ticket/(sources/[^"]+)',body):
+    assert (Path('ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects')/path).exists(), path
+print('References exist')
+PY
+docmgr task check --ticket CTK-CL-021 --id 49xd
+docmgr changelog update --ticket CTK-CL-021 --entry "Preserve full r9476 checkpoint verdict and ten diagnostic logs. Verified direct native invocation deltas on both architectures and the independent SBCL comparison."
+docmgr doctor --ticket CTK-CL-021
+git diff --check
+```

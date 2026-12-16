@@ -456,6 +456,35 @@ const calls = session.describe().native.invocations - before
 
 The assertion is zero native invocations on the VM and a positive difference on the native backend, separately for `PACKET`, `UNPACK` and `SUMMARY`. A difference includes any callees reached during the direct call. The test does not freeze an invocation count, the generated assembly or the number of internal regions. ASDF boot uses the VM before the initial backend selection. During image restoration the host selects the requested backend before reconnecting saved programs.
 
+## 12. Two-host verification
+
+The implementation reached [Gate checkpoint r9476](../sources/06-checkpoint.txt) on submitted tree `373ddf0034220a0a`. The full checkpoint selected 15 demands and expanded them into 372 items. Gate ran every item with no previous or shared results. Both the Common Lisp application and the dependent workbench passed their TypeScript checks. Common Lisp passed 802 tests in each mode on each architecture. The workbench passed 56 tests in each mode on x86-64. Item counts are units of scheduling, while the application counts are test cases.
+
+The following table links every job specific to this ticket. A CTK job runs once with toolkit checks off and once with checks on. The independent SBCL measurements run on x86-64. The focused suite includes tests already exercised by the application suite, so its 65 cases are not additional unique application tests.
+
+| Experiment | x86-64 | AArch64 | Unit observed per mode or reference run |
+|---|---|---|---|
+| Compiler and condition tests | [j9482](../sources/06-remote-focused-x64.txt.gz) | [j9483](../sources/06-remote-focused-arm64.txt.gz) | 65 passed tests |
+| CTK compiler returns and conditions | [j9484](../sources/06-remote-observe-x64.txt.gz) | [j9485](../sources/06-remote-observe-arm64.txt.gz) | 32 checked packets |
+| SBCL compiler returns and conditions | [j9486](../sources/06-remote-observe-sbcl-x64.txt.gz) | Not scheduled | 32 checked packets |
+| VM receipts | [j9487](../sources/06-remote-schema-vm-x64.txt.gz) | [j9488](../sources/06-remote-schema-vm-arm64.txt.gz) | 9 sets of direct calls and histories |
+| Native receipts | [j9489](../sources/06-remote-schema-native-x64.txt.gz) | [j9490](../sources/06-remote-schema-native-arm64.txt.gz) | 9 sets of direct calls and histories |
+| SBCL receipts | [j9491](../sources/06-remote-schema-sbcl-x64.txt.gz) | Not scheduled | 5 forced builds, packets and histories |
+
+On both native targets the logged differences around `PACKET`, `UNPACK` and `SUMMARY` were 20, 10 and 199 in every phase in both modes. On both VM targets each corresponding difference was zero. These measurements establish which kind of execution was active. They measure neither latency nor throughput.
+
+The [counting script](../scripts/03-observations.sh) reads the ten archived job logs without executing any application code. It reproduces [the observations](../sources/06-observations.txt), where counts cover the complete job and therefore combine the two CTK modes. To inspect the end of the native build, use the commands below from the ticket directory. Each target should show two occurrences of the restored load with no compilation, two fallback edits and two version 3 edits. The final version is represented by a first encoded value of 28,002,366,467.
+
+```sh
+bash scripts/03-observations.sh | cmp - sources/06-observations.txt
+for log in sources/06-remote-schema-native-*.txt.gz
+do
+  gzip -dc "$log" | grep -E 'CTK (restored|next-version)'
+done
+```
+
+For the full configured check, link the ticket as in section 10 and request `npm run -s gate -- checkpoint --base 8df03f6 --no-supersede` from the original ticket branch. The checked-in experiment is in `243a2c4`. The recorded checkpoint names its submitted content tree separately from the current worktree and reports that the shared Gate scheduler and executor had a different revision from the local tool sources. Keep the source tree, experiment identities and actual job records together when comparing a later run.
+
 ### Later
 
 - Native disassembly and linking generated machine instructions to source spans belong to a tooling review. They do not affect the Lisp diagnostic flags.

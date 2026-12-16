@@ -23,3 +23,7 @@ Signal resolver and declaration errors to the live caller. Added same-session re
 ## 2026-12-16
 
 Run strict ASDF edits, fresh file loads and restored macro compiles on the VM and native backends in both local modes. Check the SBCL reference on five source steps.
+
+## 2026-12-16
+
+Preserve full r9476 checkpoint verdict and ten diagnostic logs. Verified direct native invocation deltas on both architectures and the independent SBCL comparison.

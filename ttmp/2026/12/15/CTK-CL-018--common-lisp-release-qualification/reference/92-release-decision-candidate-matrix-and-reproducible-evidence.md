@@ -125,3 +125,36 @@ The [durability run](../sources/cl18-durability.txt), r9085, executed 16 items a
 The [stream application run](../sources/cl18-flexi.txt), r9102, executed 15 items. It includes the Gray stream portability package, Flexi Streams and the file conversion study. Check the [independent receipt](../sources/13-coverage.txt) for the scope of the last part. Eleven partitions on x64 cover 51 source cases. The target sets differ by partition. Their Cartesian products total 459 source and target pairs. Each pair was checked in eight ways, producing 3,672 verified answers.
 
 Multiplying 51 by a single destination count would give the wrong denominator. The Kafka partition alone contributed nine sources multiplied by nine targets and eight checks, or 648 answers. Each of the Unicode demo partitions contributed three times fifteen times eight, or 360. The [receipt auditor](../scripts/13-obligations.mjs) joins the individual results before comparing their totals. These tests supplement the file receiver, image restorer and character microtests. The file conversion partition counts are specific to the archived x64 requests.
+
+## Complete language run
+
+[Request r8844](../sources/cl18-profiles.txt) ran the four ordered workers from scratch on tree `89e9fb8c1e428066`. The verdict arrived after 177 minutes and 26 seconds. The two dimensions here are processor and deployment. See the [matrix](../sources/15-matrix.txt), [96 chapter records](../sources/15-chapters.tsv) and [153 names that need a qualification or a reference note](../sources/15-exceptions.tsv). Each of the 24 file groups is represented once in each worker. The language map treats those groups separately from the 26 chapters of the specification.
+
+| Profile | Runtime version | Matched | Disagreed | Peak KiB | Cases entering generated code |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [VM x64](../sources/15-vm-x64.txt) | Node 24.18.0 | 21,818 | 10 | 3,085,864 | 0 |
+| [VM arm64](../sources/15-vm-arm64.txt) | Node 26.8.1 | 21,818 | 10 | 2,910,512 | 0 |
+| [Native x64](../sources/15-native-x64.txt) | Node 24.18.0 | 21,818 | 10 | 3,850,908 | 21,795 |
+| [Native arm64](../sources/15-native-arm64.txt) | Node 26.8.1 | 21,818 | 10 | 3,154,528 | 21,795 |
+
+The four workers agreed on the status of every name and all ten diagnostics. The sum of active executions is 87,312. The number of distinct executed identities is 21,828. Every SBCL match also matched on CTK. All ten CTK mismatches occur among SBCL's 145 mismatches. The [fixed-argument study](85-qualifying-composite-streams-and-the-common-lisp-printer.md) is necessary to compare decimal rounding even after establishing this agreement.
+
+### Interpreting native coverage
+
+At each call to the original RT test, [the driver](../scripts/03-run.mjs) samples two different counters. A native entry selects a frame for the native implementation. A native invocation actually enters generated computation. Some instructions can immediately delegate to the runtime. A case may also complete entirely in a part of the system installed before selecting the backend. This pair of counters indicates the extent of execution during the observed case, without attributing every entry to the user's arithmetic.
+
+On each native worker, 21,817 cases had a native entry and 21,795 had a native invocation. Of the 33 cases with no generated invocation, 11 had no entry and the other 22 had an entry. The [scope table](../sources/15-native-scope.tsv) identifies every such case. Both native workers linked 54,396 program pools and released 54,113 by the last chapter observation. The remaining 283 accounted for 4,897,152 live bytes on x64 and 19,322,424 on arm64. These are live executable bytes at that observation. The much larger process peaks include the language implementation, compiler, runtime and application data.
+
+There is exactly one cross-host difference in the per-case invocation count. [GET-UNIVERSAL-TIME.3](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/environment/get-universal-time.lsp) repeatedly samples the clock until a whole-second value changes. At each iteration it checks monotonicity. The two native workers made 38,104 and 300,952 invocations while executing this case. The difference of 262,848 exactly accounts for the difference between the aggregate totals of 79,318,786 and 79,581,634. How many iterations elapse depends on the initial fraction of the second and the execution rate. A language test must accept both correct observations. The comparison has no value as a speed measurement.
+
+### Rebuild the tables from the archived receipts
+
+From the repository root run the following projection. The script first reads each raw Gate response, checks the request, worker, source registry, ordering and digests, and regenerates the per-case data. The first command writes the chapter, exception and invocation tables back under the ticket. The second command demonstrates the explicit request and folder form used for comparisons with a later candidate.
+
+```sh
+ticket=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification
+python3 "$ticket/scripts/15-matrix.py"
+python3 "$ticket/scripts/15-matrix.py" --receipts r8844 "$ticket/sources"
+```
+
+Keep new raw logs in a different directory. Within that directory use `15-vm-x64.gate.txt`, `15-vm-arm64.gate.txt` and the corresponding `native` names. A partial comparison accepts individual profile names after the options and explicitly withholds the complete matrix. The CL-018 SBCL reference stays fixed across repetitions, as do the original registry and name joins.

@@ -4,6 +4,7 @@ Pass one or more profile names for diagnostic output while the others run.
 With no arguments every supported profile is required. The join reports
 disagreements, not an edited outcome for any RT program.
 """
+import argparse
 from collections import Counter
 import csv
 import gzip
@@ -13,9 +14,16 @@ import subprocess
 import sys
 
 scripts = Path(__file__).resolve().parent
-out = scripts.parent / 'sources'
+control = scripts.parent / 'sources'
 profiles = ['vm-x64','vm-arm64','native-x64','native-arm64']
-selected = sys.argv[1:] or profiles
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--receipts', nargs=2, metavar=('REQUEST','DIR'),
+                    help='Use the named Gate request and write its projections beside its packed logs')
+parser.add_argument('profiles', nargs='*')
+args = parser.parse_args()
+request, directory = args.receipts or ('r8844',control)
+out = Path(directory).resolve()
+selected = args.profiles or profiles
 assert set(selected) <= set(profiles) and len(set(selected)) == len(selected)
 
 
@@ -35,11 +43,11 @@ def actual(diagnostic):
     return ' '.join(line.strip() for line in rest.strip().splitlines())
 
 
-ref = table(out/'71-reference.tsv')
-with gzip.open(out/'71-failures.json.gz') as stream:
+ref = table(control/'71-reference.tsv')
+with gzip.open(control/'71-failures.json.gz') as stream:
     reports = json.load(stream)
 assert len(ref) == 21829
-print('Profiles', *selected)
+print('Request',request,'profiles', *selected)
 print('SBCL',dict(Counter(row['ordered'] for row in ref.values())))
 print('SBCL ordered vs stock status differences',sum(row['ordered']!=row['stock'] for row in ref.values()))
 all_rows, all_chapters, all_reports = {}, {}, {}
@@ -49,10 +57,10 @@ for profile in selected:
     tag = '15-'+profile
     mode,arch = profile.split('-')
     source = out / (tag+'.gate.txt')
-    assert source.read_text().splitlines()[0].startswith('r8844 cl/rt-'+mode+' @'+arch+' (job ')
+    assert source.read_text().splitlines()[0].startswith(request+' cl/rt-'+mode+' @'+arch+' (job ')
     # Require the complete ordered proofs, including transcript and row hashes.
     # Regenerate the projection rather than trusting an edited TSV file.
-    subprocess.run([sys.executable,str(scripts/'03-ledger.py'),'--packed','--save',tag,str(source)],
+    subprocess.run([sys.executable,str(scripts/'03-ledger.py'),'--packed','--save',str(out/tag),str(source)],
                    check=True, stdout=subprocess.DEVNULL)
     lines = (out/(tag+'.txt')).read_text().splitlines()
     assert lines[2] == 'REGISTERED 21830 SHARED 21829 BY-CHARACTER 82 EXTRA ["DISASSEMBLE.ERROR.3"]'
@@ -76,6 +84,10 @@ for profile in selected:
           'cases invoking code',sum(c['entered'] for c in chapters),
           'linked',end['linked'],'released',end['released'],'live bytes',end['liveBytes'],
           'peak KiB',max(c['peakKiB'] for c in chapters))
+    if mode=='native':
+        passive = [r for r in data.values() if r['native_invocations']=='0']
+        print('No native invocation',len(passive),'of which no native entry',
+              sum(r['native_entries']=='0' for r in passive))
     print('SBCL and CTK',dict(Counter((r['ordered'],data[n]['result']) for n,r in ref.items())))
     sole = [n for n in failures if n not in reports]
     pairs = sorted(set(failures)&set(reports)&fixed)
@@ -101,6 +113,14 @@ if selected != profiles:
 for field in ['native_entries','native_invocations']:
     changed = [n for n in baseline if all_rows['native-x64'][n][field]!=all_rows['native-arm64'][n][field]]
     print('Cross-ISA differences in '+field,len(changed),changed[:5])
+with (out/'15-native-scope.tsv').open('w') as stream:
+    writer = csv.writer(stream, delimiter='\t',lineterminator='\n')
+    writer.writerow(['name','chapter','x64_entries','arm64_entries','x64_calls','arm64_calls'])
+    for n, row in all_rows['native-x64'].items():
+        arm = all_rows['native-arm64'][n]
+        calls = row['native_invocations'], arm['native_invocations']
+        if '0' in calls or calls[0]!=calls[1]:
+            writer.writerow([n,row['chapter'],row['native_entries'],arm['native_entries'],*calls])
 with (out/'15-chapters.tsv').open('w') as stream:
     keys = list(all_chapters[selected[0]][0])
     writer = csv.writer(stream, delimiter='\t',lineterminator='\n')

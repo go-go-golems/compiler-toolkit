@@ -1,4 +1,15 @@
-# ANSI Common Lisp coverage at the calling convention
+# Common Lisp language coverage
+
+## Ordered executions of the original tests
+
+The [CL-018 qualification](../../../ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/92-release-decision-candidate-matrix-and-reproducible-evidence.md) records the release candidate at `d088918`. The runner loads the original RT registry in a fresh Lisp world and calls each active test in order. The four profiles are the VM and native deployments on Linux x86-64 and AArch64. All four matched 21,818 of 21,828 executed tests. They agreed by identity and reported the same ten differences.
+
+- CTK registers 21,830 names and the driver omits `LOAD-PATHNAME.1` and `LOAD-TRUENAME.1`. SBCL shares 21,829 registrations with CTK, disables four additional cases and has one interrupted execution.
+- The [unmodified failures](../../../ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-x64.json) include four final loop indices, five field-width cases and a randomized exponential-format case. The [printer study](../../../ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md) compares fixed arguments and exact fractions.
+- Each native profile made a generated invocation during 21,795 cases. The [native scope table](../../../ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-scope.tsv) lists all 33 cases without one and the single case with a time-dependent call count.
+- The [reproduction procedure](../../../ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/92-release-decision-candidate-matrix-and-reproducible-evidence.md#rebuild-the-tables-from-the-archived-receipts) regenerates all tables from the four receipts. Test coverage is specific to the identified compiler. The earlier selections below answer narrower historical questions and do not increase these totals.
+
+## Historical calling convention tests
 
 The [offline tests](ansi.test.ts) execute 24 independently expressed [typed forms](ansi.ts) with CTK's Mid interpreter. Their inputs and expected sequences correspond to named tests by Paul Dietz in [SBCL's ANSI test tree](https://github.com/sbcl/ansi-test/tree/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/data-and-control-flow) at `b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b`. The [suite README](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/README) describes the conformance project. The [Common-Lisp.net survey](https://www.common-lisp.net/implementations/) shows how implementations report results.
 
@@ -40,9 +51,9 @@ npm run -s gate -- unlink 75-ansi-source.local.ts
 npm run -s gate -- unlink 74-inventory.local.ts
 ```
 
-## Full pinned registry
+## Initial static compilation inventory
 
-The [full inventory](../../../ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/index.md) accounts for all 21,829 registered names. After [list support](../../../ttmp/2026/12/13/CTK-CL-005--compile-quoted-lists-and-cons-cells-in-common-lisp/index.md), the compiler verified 232 original expressions plus 17 with specialized helpers. [Text support](../../../ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/index.md) raises those counts to 408 and 27 respectively. One accepted printed form lacks literal evidence. The remaining 21,393 names have a compiler refusal. Do not add the historic selections to these counts.
+The [full inventory](../../../ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/index.md) accounts for all 21,829 registered names. After [list support](../../../ttmp/2026/12/13/CTK-CL-005--compile-quoted-lists-and-cons-cells-in-common-lisp/index.md), the compiler verified 232 original expressions plus 17 with specialized helpers. [Text support](../../../ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/index.md) raises those counts to 408 and 27 respectively. One accepted printed form lacks literal evidence. The earlier static compiler declined the remaining 21,393 names in that experiment. Do not add the historic selections to these counts.
 
 Reproduce the measurement in a tmux session using the same third-party cache as above.
 

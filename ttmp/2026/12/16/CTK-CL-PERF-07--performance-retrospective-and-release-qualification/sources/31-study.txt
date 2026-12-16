@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-closures.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/30-closures.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-07-closures for ctk-perf07-closures on tree f12018eea2f930b4 (HEAD c2386d3 + changes): 2 demands, 2 items before listing
+  required    cl/closures                         x64
+  required    cl/closures                         arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree f12018eea2f930b4 in 5.7 s
+uu: copied tree f12018eea2f930b4 in 12.3 s
+submitted r10878: test ctk/cl-perf-07-closures: 2 items, expected about 3 min (measured times)
+[1:00] r10878: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[2:00] r10878: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test ctk/cl-perf-07-closures (r10878) on tree f12018eea2f930b4 after 3:49: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/closures: part of test's plan
+  (judged by the expectations it was submitted with, config 3b3c395da98f; this checkout is tree 35b4c1929f301553)
+pass  cl/closures @x64                     uu        ok 1
+pass  cl/closures @arm64                   bling     ok 1

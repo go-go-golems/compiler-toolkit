@@ -1,0 +1,28 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 58-native.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts, 60-inputs.ts, 62-mid-dispatch.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/62-mid-dispatch.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/016-mid for ctk-cl-016-mid on tree 32cb98ee640664a7 (HEAD 1bf183b + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/native-application               x64
+  required    cl/mid-packets                      x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/native-application, cl/mid-packets)
+submitted r1: test ctk-cl/016-mid: 3 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/016-mid (r1) on tree 32cb98ee640664a7 after 0:22: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/native-application,typecheck/apps/common-lisp,cl/mid-packets: part of test's plan
+  (judged by the expectations it was submitted with, config a410f35829f2; this checkout is tree f7928bf0d89c1129)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/native-application @x64           laptop    checks-off 20, checks-on 20
+pass  cl/mid-packets @x64                  laptop    ok 1
+{"sample":"packets","plan":"baseline","loads":8,"stores":20,"wasmBytes":362,"x64":46,"a64":57}
+{"sample":"packets","plan":"standard","loads":4,"stores":20,"wasmBytes":291,"x64":38,"a64":48}
+{"sample":"optional","plan":"baseline","loads":15,"stores":32,"wasmBytes":578,"x64":85,"a64":109}
+{"sample":"optional","plan":"standard","loads":11,"stores":32,"wasmBytes":499,"x64":76,"a64":98}
+{"sample":"guarded","plan":"baseline","loads":23,"stores":38,"wasmBytes":1020,"x64":196,"a64":213}
+{"sample":"guarded","plan":"standard","loads":23,"stores":38,"wasmBytes":983,"x64":198,"a64":216}
+{"sample":"kernel","plan":"baseline","loads":27,"stores":48,"wasmBytes":1531,"x64":256,"a64":271}
+{"sample":"kernel","plan":"standard","loads":24,"stores":48,"wasmBytes":1461,"x64":259,"a64":278}
+{"sample":"callback","plan":"baseline","loads":12,"stores":29,"wasmBytes":716,"x64":93,"a64":117}
+{"sample":"callback","plan":"standard","loads":12,"stores":29,"wasmBytes":596,"x64":86,"a64":106}
+{"sample":"nested","plan":"baseline","loads":11,"stores":32,"wasmBytes":748,"x64":101,"a64":133}
+{"sample":"nested","plan":"standard","loads":10,"stores":32,"wasmBytes":631,"x64":91,"a64":120}

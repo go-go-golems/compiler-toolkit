@@ -849,3 +849,62 @@ Read Platform.home and Platform.editor alongside the final test in platform.test
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
 ```
+
+## Step 16 — Observe actual calls and pass the complete pinned environment chapter
+
+The home and editor grant landed as `6eff865`. TIME, TRACE and UNTRACE now run through the ordinary macro compiler, execution services and output paths. All 209 registrations from the pinned environment chapter pass under both toolkit checks settings.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+- Expanded TIME into two lexical clock samples and a protected form. The cleanup sends elapsed and CPU differences to the dynamic trace stream.
+- Added a passive callee selector to the internal machine. It produces entry and return reporters only when a function is selected. The same selector excludes an observed primitive from a native fast path. Redirects through APPLY accumulate return reporters in reverse call order.
+- Added a Lisp-owned name selection cell and explicit return-packet roots. The helper supports SETF names, method changes, recursive calls, untracing and image restore.
+- Extended the registry sweep to all 209 entries. Set HOME to the synthetic guest root and supplied only an in-memory editor guard in the reference process. Added independent checks for ED and the three macros.
+- Ran a controlled negative experiment by removing the extra root just while reporting. The ticket patch describes that exact mutation. The same command restored it after the test. Verified restoration with `git apply --check`.
+
+### Why
+
+Call identity is significant for generic function maintenance. The callback must also cope with a dynamic output stream that executes arbitrary Lisp while a result packet is between frames. Using the existing call boundary and the normal roots avoids a second function namespace and a new image record.
+
+### What worked
+
+The four focused tests passed twice. VM and native runs verified timing deltas of 9 and 3 microseconds from synthetic providers, recursive calls, APPLY, method and writer names, identity, repeated trace requests, guarded primitive calls, transfer behavior and empty packets. A reentrant Gray reporter and a restored traced SETF definition passed. The complete registry check passed twice with 209 observed packets, zero setup failures and 191 original plus 18 generated registrations. 207 agree with SBCL. The two APROPOS extension differences remain archive-only. See `sources/39c-results.txt`.
+
+### What didn't work
+
+The first run failed both backend variants with `Error: cannot print record readably`, `type: 'PRINT-NOT-READABLE'`. The test harness was asking its readable printer to serialize the unneeded method object returned by DEFMETHOD. I evaluated that setup for its effect and kept independent observations of the actual generic function. The deliberate unrooted variant failed only the reporting stream test with `Error: unknown heap handle`. See `sources/39d-tracing-results.txt` and `sources/39e-negative.txt`.
+
+### What I learned
+
+A packet is temporarily outside both the callee stack and the receiving frame when output runs. Without a root, printing the trace itself succeeds, then a Gray method collects the packet and the caller receives invalid words. Keeping the packet through all return reporters removes that gap.
+
+### What was tricky to build
+
+The native backend inspects candidate function cells before executing a region. The selector therefore defers printing and all argument-dependent work until it actually receives the arguments. This also keeps passive guard inspection from generating an extra event.
+
+### What warrants a second pair of eyes
+
+The same closure is observed when reached indirectly through its function cell. Verify that an unrelated FLET function with the same spelling receives no output. Inspect saved names after image restoration and note the absence of persistent JS reporters.
+
+### What should be done in the future
+
+Collect r8495 and implement the isolated uu foreign-call measurement alongside the system measurements.
+
+### Code review instructions
+
+Read `src/world/tracing.ts`, `Machine.invoke` and the DONE case together. Compare the controlled mutation in `scripts/39e-unroot.diff` with the Gray stream test. Link both 74-inventory and 66-environment for the ANSI suite. The cross-host submission reused those active links while the local ANSI suite ran.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform-ansi,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-environment.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/tracing,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/tracing; npm run -s gate -- unlink 66-platform.local.ts
+git apply --check ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39e-unroot.diff && git apply ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39e-unroot.diff && ( npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/tracing; npm run -s gate -- unlink 66-platform.local.ts ); git apply -R ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39e-unroot.diff
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/platform,cl/tracing,cl/ffi,cl/sqlite,cl/platform-ansi,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-foreign.local.ts; npm run -s gate -- unlink 66-platform.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8495
+```

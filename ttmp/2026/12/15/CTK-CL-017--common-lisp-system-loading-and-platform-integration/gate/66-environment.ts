@@ -20,8 +20,8 @@ export default (g: GateConfig) => {
   });
   g.join('test', { suites: [probe], when: 'reached', strength: 'required', why: 'Check reference environmental services' });
   const name = 'cl/platform-ansi';
-  const what = 'Pair reviewed ANSI environmental cases with SBCL and check every standard function binding';
-  const command = NODE.join(' ') + ' ' + ticket + '/scripts/39-environment.mjs "$@"';
+  const what = 'Pair all 209 ANSI environmental cases with SBCL and check every standard function binding';
+  const command = 'HOME=/ ' + NODE.join(' ') + ' ' + ticket + '/scripts/39-environment.mjs "$@"';
   g.suite({
     name, what, cwd: '.', report: 'exit',
     argv: ['bash', '-ec', command + ' && TK_CHECKS=1 ' + command, name,

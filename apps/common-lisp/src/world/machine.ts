@@ -12,6 +12,7 @@ import { parseKeywords } from './keywords.ts';
 import type { World } from './world.ts';
 
 type Packet = Word[];
+type OnReturn = (values: Packet) => void;
 type Call = { fn: Word; args: Word[] };
 type Primitive = (args: Word[]) => Packet | Call;
 type Destination =
@@ -58,6 +59,7 @@ type Frame = {
   locals: number[];
   dynamic: number;
   controls: Control[];
+  reports?: OnReturn[];
 };
 
 function* roots(f: Frame): Iterable<Word> {
@@ -123,6 +125,9 @@ export class Machine {
   private floor = 0;
   private running = false;
   onFault?: (problem: LispFault) => never;
+  /** Selection is passive. The native identity check can ask whether a
+   * function requires observation without reporting a call to that function. */
+  observeCall?: (fn: Word) => ((args: Word[]) => OnReturn) | undefined;
 
   constructor(world: World) {
     this.world = world;
@@ -342,19 +347,32 @@ export class Machine {
     return supplied;
   }
 
+  /** Report only an actual return. During reentrant stream output its
+   * packet has not yet reached the receiving frame. */
+  private report(reports: OnReturn[], values: Packet) {
+    const release = this.world.heap.roots(() => values);
+    try { for (let i = reports.length - 1; i >= 0; i--) reports[i](values); }
+    finally { release(); }
+  }
+
   /** FUNCALL and APPLY redirect this loop without borrowing host stack space. */
   private invoke(fn: Word, args: Word[]): Packet | undefined {
     const { heap } = this.world;
-    let release: (() => void) | undefined;
+    let release: (() => void) | undefined, reports: OnReturn[] | undefined;
     try {
       for (;;) {
         if (heap.kind(fn) === 'symbol') fn = this.fn(fn);
         if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
         const id = Number(heap.integerValue(heap.get(fn, 0)));
         this.calls++;
+        const enter = this.observeCall?.(fn);
+        if (enter) (reports ??= []).push(enter(args));
         if (id < 0) {
           const value = this.host[-1 - id](args, fn);
-          if (Array.isArray(value)) return value;
+          if (Array.isArray(value)) {
+            if (reports) this.report(reports, value);
+            return value;
+          }
           fn = value.fn;
           args = value.args;
           // A computed continuation may introduce a fresh function and new
@@ -372,7 +390,7 @@ export class Machine {
         code.captures.forEach((slot, i) => slots.set(slot, heap.get(fn, i + 2)));
         const supplied = this.arguments(code, args);
         this.frames.push({ unit, id, code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
-          dynamic: this.dynamic.length, controls: [] });
+          dynamic: this.dynamic.length, controls: [], reports });
         this.depth = Math.max(this.frames.length, this.depth);
         return undefined;
       }
@@ -514,6 +532,7 @@ export class Machine {
       case 'done': {
         const packet = stack.pop()!;
         this.dynamic.length = f.dynamic;
+        if (f.reports) this.report(f.reports, packet);
         this.frames.pop();
         if (this.frames.length === this.floor) return packet;
         this.frames[this.frames.length - 1].stack.push(packet);
@@ -589,7 +608,8 @@ export class Machine {
     }
   }
 
-  private original = (symbol: Word, current: Word) => this.installed.get(symbol) === current;
+  private original = (symbol: Word, current: Word) =>
+    this.installed.get(symbol) === current && !this.observeCall?.(current);
 
   /** @internal A snapshot copies the live program roots and function documentation.
    * The descriptor references the graph's existing Core, never a source reader or a linker. */

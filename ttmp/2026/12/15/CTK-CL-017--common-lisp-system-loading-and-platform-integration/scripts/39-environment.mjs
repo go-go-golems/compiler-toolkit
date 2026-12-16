@@ -1,4 +1,4 @@
-// Named environmental clients for the functions installed by CL-017.
+// The complete environment chapter in upstream registry order.
 // Test identities, chapter order and the generated body proofs come from
 // the pinned registry. The CTK runtime executes original sources via RT.
 import assert from 'node:assert/strict'
@@ -9,14 +9,15 @@ import { fixtureFiles, fixtureSession, prepare, compare } from '../../CTK-CL-015
 const args = process.argv.slice(2)
 const { previous, read } = registry(args)
 const sources = [
-  'apropos', 'apropos-list', 'disassemble', 'environment-functions', 'room',
+  'apropos', 'apropos-list', 'describe', 'disassemble', 'environment-functions', 'room',
+  'time', 'trace', 'user-homedir-pathname',
   'decode-universal-time', 'encode-universal-time', 'get-universal-time',
-  'sleep', 'get-internal-time', 'documentation', 'inspect', 'dribble',
+  'sleep', 'get-internal-time', 'documentation', 'inspect', 'dribble', 'ed',
 ].map(name => 'environment/' + name + '.lsp')
 const names = [...previous].filter(([, r]) => r.chapter === 'environment')
 const approved = new Set(names.filter(([, r]) => sources.includes(r.file)).map(([id]) => id))
 const generated = new Set(names.filter(([, r]) => r.origin === 'generated-or-unlocated').map(([id]) => id))
-assert.equal(approved.size, 153)
+assert.equal(approved.size, 191)
 assert.equal(generated.size, 18)
 const inputs = read(approved, {
   driver: resolve(args[4]), mode: 'review', sandbox: true, timeout: 10 * 60_000,
@@ -47,7 +48,7 @@ for (const [id, file, raw, , , checked, producer, observed] of inputs.rows) {
   const [, ...expected] = packet.split('\t')[0].split(' ')
   entries.push({ id, site: producer ?? file, expected, history })
 }
-assert.equal(entries.length, approved.size + generated.size)
+assert.deepEqual(entries.map(e => e.id), names.map(([id]) => id))
 console.log('REFERENCE', entries.length - archiveOnly.length, 'ARCHIVE-ONLY', archiveOnly.length, 'ORIGINAL', approved.size, 'GENERATED', generated.size)
 
 const s = fixtureSession()
@@ -68,6 +69,10 @@ try {
     console.log('BINDINGS', group, total, 'UNBOUND', missing.length, ...missing)
     assert.deepEqual(missing, [])
   }
+  const additions = readValues(`(values (not (null (fboundp 'ed)))
+    (every (function macro-function) '(time trace untrace)))`)
+  assert.deepEqual(additions, ['T', 'T'])
+  console.log('ED, TIME, TRACE and UNTRACE present outside the function census')
   load('auxiliary/ansi-aux.lsp', [345, 393], [471, 474], [754, 760], [1029, 1068])
   load('auxiliary/random-aux.lsp', [13, 17])
   for (const file of sources) {

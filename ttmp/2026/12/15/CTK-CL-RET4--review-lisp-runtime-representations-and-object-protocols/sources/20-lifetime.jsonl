@@ -1,0 +1,12 @@
+{"gate":"r7525","arch":"x64","phase":"defined","allocations":1353,"objects":1082,"liveWords":3176,"definitions":11,"layouts":0,"slots":0,"sharedNames":0}
+{"gate":"r7525","arch":"x64","phase":"held","allocations":1356,"objects":1085,"liveWords":3195,"definitions":11,"layouts":1,"slots":5,"sharedNames":1}
+{"gate":"r7525","arch":"x64","phase":"first-edit","allocations":1385,"objects":1086,"liveWords":3200,"definitions":11,"layouts":1,"slots":5,"sharedNames":1}
+{"gate":"r7525","arch":"x64","phase":"second-edit","allocations":1414,"objects":1086,"liveWords":3200,"definitions":11,"layouts":1,"slots":5,"sharedNames":1}
+{"gate":"r7525","arch":"x64","phase":"released","allocations":1414,"objects":1083,"liveWords":3181,"definitions":11,"layouts":1,"slots":5,"sharedNames":1}
+{"gate":"r7525","arch":"x64","phase":"closed","allocations":1414,"objects":1076,"liveWords":3157,"definitions":0,"layouts":0,"slots":0,"sharedNames":0}
+{"gate":"r7525","arch":"arm64","phase":"defined","allocations":1352,"objects":1081,"liveWords":3173,"definitions":11,"layouts":0,"slots":0,"sharedNames":0}
+{"gate":"r7525","arch":"arm64","phase":"held","allocations":1355,"objects":1084,"liveWords":3192,"definitions":11,"layouts":1,"slots":5,"sharedNames":1}
+{"gate":"r7525","arch":"arm64","phase":"first-edit","allocations":1384,"objects":1085,"liveWords":3197,"definitions":11,"layouts":1,"slots":5,"sharedNames":1}
+{"gate":"r7525","arch":"arm64","phase":"second-edit","allocations":1413,"objects":1085,"liveWords":3197,"definitions":11,"layouts":1,"slots":5,"sharedNames":1}
+{"gate":"r7525","arch":"arm64","phase":"released","allocations":1413,"objects":1082,"liveWords":3178,"definitions":11,"layouts":1,"slots":5,"sharedNames":1}
+{"gate":"r7525","arch":"arm64","phase":"closed","allocations":1413,"objects":1075,"liveWords":3154,"definitions":0,"layouts":0,"slots":0,"sharedNames":0}

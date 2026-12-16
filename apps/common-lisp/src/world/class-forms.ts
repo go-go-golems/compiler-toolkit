@@ -24,16 +24,84 @@ export type Definition = {
 };
 export const definition = (): Definition => ({ slots: new Map(), defaults: new Map(), access: new Map() });
 
-export function fields(lineage: Definition[]) {
-  const slots = new Map<Word, Slot[]>();
+export type Effective = {
+  name: Word; keys: Set<Word>; types: Word[]; init?: Word;
+  shared?: Slot['shared']; index: number;
+};
+export type Fields = {
+  slots: ReadonlyMap<Word, Effective>; size: number;
+  defaults: ReadonlyMap<Word, Word>; initargs: Word[];
+};
+
+/** The first declaration in precedence order selects allocation. Other
+ * declarations can supply missing initializers, more keys and constraints.
+ * No part of this calculation calls Lisp or reads a shared cell's value. */
+export function fields(lineage: readonly Definition[]): Fields {
+  const slots = new Map<Word, Effective>(), defaults = new Map<Word, Word>();
+  const initargs = new Set<Word>();
+  let size = 0;
   for (const d of lineage) {
-    for (const slot of d.slots.values()) {
-      const declarations = slots.get(slot.name) ?? [];
-      declarations.push(slot);
-      slots.set(slot.name, declarations);
+    for (const { name, shared, init, type, keys } of d.slots.values()) {
+      let slot = slots.get(name);
+      if (!slot) {
+        slot = { name, shared, index: shared ? -1 : size++, types: [], keys: new Set() };
+        slots.set(name, slot);
+      }
+      slot.init ??= init;
+      if (type !== undefined) slot.types.push(type);
+      for (const key of keys) { slot.keys.add(key); initargs.add(key); }
     }
+    for (const [key, fn] of d.defaults) if (!defaults.has(key)) defaults.set(key, fn);
   }
-  return slots;
+  return { slots, size, defaults, initargs: [...initargs] };
+}
+
+export function slotNames(layout: Fields, localOnly: boolean) {
+  const names: Word[] = [];
+  for (const slot of layout.slots.values()) if (!localOnly || !slot.shared) names.push(slot.name);
+  return names;
+}
+
+export function suppliedValue(slot: Effective, supplied: Map<Word, Word>) {
+  for (const [key, value] of supplied) if (slot.keys.has(key)) return value;
+}
+
+export function checkSlot(w: World, slot: Effective, value: Word, message = 'invalid slot value') {
+  if (!slot.types.length) return;
+  // A SATISFIES predicate may replace a definition before later constraints run.
+  w.heap.scope(keep => {
+    keep(value);
+    for (const type of slot.types) keep(type);
+    for (const type of slot.types) if (!w.types.matches(value, type)) typeFault(w, value, type, message);
+  });
+}
+
+export function* definitionEdges(d: Definition) {
+  if (d.report !== undefined) yield d.report;
+  if (d.doc !== undefined) yield d.doc;
+  yield* d.defaults.keys();
+  yield* d.defaults.values();
+  yield* d.access.keys();
+  for (const slot of d.slots.values()) {
+    yield slot.name;
+    yield* slot.keys;
+    if (slot.init !== undefined) yield slot.init;
+    if (slot.type !== undefined) yield slot.type;
+    if (slot.doc !== undefined) yield slot.doc;
+    if (slot.shared?.value !== undefined) yield slot.shared.value;
+  }
+}
+
+export function* fieldEdges(layout: Fields) {
+  yield* layout.defaults.keys();
+  yield* layout.defaults.values();
+  yield* layout.initargs;
+  for (const slot of layout.slots.values()) {
+    yield slot.name;
+    yield* slot.types;
+    if (slot.init !== undefined) yield slot.init;
+    if (slot.shared?.value !== undefined) yield slot.shared.value;
+  }
 }
 
 /** Compile only executable subforms. Names, slot types and initialization

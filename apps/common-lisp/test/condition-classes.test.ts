@@ -6,6 +6,7 @@ import { reader } from '../src/world/reader.ts';
 import { Generics } from '../src/world/generics.ts';
 import { Machine } from '../src/world/machine.ts';
 import { MacroRuntime } from '../src/world/expand.ts';
+import { definition, fields, slotNames, suppliedValue } from '../src/world/class-forms.ts';
 import { ConditionClasses } from '../src/world/condition-classes.ts';
 import { printer } from '../src/world/printer.ts';
 import { Session } from '../src/world/session.ts';
@@ -285,5 +286,137 @@ test('redeclaring shared allocation inherits an initializer without sharing the 
     assert.deepEqual(show(s, `
       (setf (tick (make-condition 'inherits)) 99)
       (values (tick (make-condition 'counted)) (tick (make-condition 'subclass)))`), ['1', '99']);
+  } finally { s.close(); }
+});
+
+test('old condition locals keep their original offsets across inherited changes and current shared cells', () => {
+  const s = new Session(stress()), h = s.world.heap;
+  try {
+    s.evaluate(`
+      (define-condition history ()
+        ((a :accessor first-value :initform (list :a))
+         (b :accessor second-value :initform nil)
+         (cell :allocation :class :reader common :initform (list :old))))
+      (define-condition detail (history) ((own :initform :mine)))
+      (defparameter *older* (make-condition 'detail))`);
+    const [previous] = s.evaluate('(common *older*)');
+    s.evaluate(`
+      (define-condition history ()
+        ((cell :allocation :class :reader common :initform (list :new))
+         (b :accessor second-value :initform :b)
+         (c :initform :c)
+         (a :accessor first-value :initform :a)))
+      (defparameter *newer* (make-instance (find-class 'detail)))`);
+    h.collect();
+    assert(!h.alive(previous), 'retaining offsets must not pin old shared values');
+    assert.deepEqual(show(s, `
+      (values (first-value *older*) (second-value *older*) (slot-boundp *older* 'b)
+              (slot-value *older* 'own) (common *older*) (eq (common *older*) (common *newer*))
+              (slot-exists-p *older* 'c) (slot-boundp *older* 'c)
+              (slot-value *newer* 'c) (first-value *newer*) (second-value *newer*))`),
+      ['(:A)', 'NIL', 'T', ':MINE', '(:NEW)', 'T', 'T', 'NIL', ':C', ':A', ':B']);
+    assert.deepEqual(show(s, `
+      (setf (second-value *older*) (list :changed))
+      (slot-makunbound *older* 'a)
+      (values (handler-case (setf (slot-value *older* 'c) :bad) (program-error () :missing))
+              (second-value *older*) (slot-boundp *older* 'a) (first-value *newer*))`),
+      [':MISSING', '(:CHANGED)', 'NIL', ':A']);
+    s.evaluate("(define-condition history () ((b :reader second-value)))");
+    h.collect();
+    assert.deepEqual(show(s, `
+      (values (second-value *older*) (second-value *newer*) (slot-exists-p *newer* 'c))`),
+      ['(:CHANGED)', ':B', 'NIL']);
+  } finally { s.close(); }
+});
+
+test('condition readers, writers and handlers share ordered inherited keys and all slot type checks', () => {
+  const s = new Session(stress());
+  try {
+    s.evaluate(`
+      (define-condition problem (error)
+        ((n :initarg :n :type (integer 1 10) :initform 3 :accessor read-n))
+        (:report (lambda (c out) (format out "n=~A" (read-n c)))))
+      (define-condition specific (problem)
+        ((n :type (integer 2 20) :initarg :alias :writer set-n)))
+      (defparameter *problem* (make-instance 'specific :alias 7 :n 6 :alias 5))`);
+    assert.deepEqual(show(s, `
+      (values (handler-case (error *problem*) (specific (c) (list (read-n c) (princ-to-string c))))
+              (handler-case (set-n 15 *problem*) (type-error (c) (type-error-expected-type c)))
+              (handler-case (setf (read-n *problem*) 1) (type-error (c) (type-error-expected-type c)))
+              (read-n *problem*) (read-n (make-condition 'specific))
+              (slot-boundp (allocate-instance (find-class 'specific)) 'n))`),
+      ['(7 "n=7")', '(INTEGER 1 10)', '(INTEGER 2 20)', '7', '3', 'NIL']);
+  } finally { s.close(); }
+});
+
+test('field derivation is passive and combines declarations in precedence order', () => {
+  const base = definition(), child = definition(), cell = {};
+  base.slots.set(1n, { name: 1n, keys: [3n], init: 4n, type: 5n, shared: cell });
+  base.slots.set(6n, { name: 6n, keys: [], shared: cell });
+  base.defaults.set(3n, 4n).set(7n, 8n);
+  child.slots.set(1n, { name: 1n, keys: [2n, 3n], type: 9n });
+  child.defaults.set(3n, 10n);
+  assert.equal(fields([base]).size, 0);
+  const layout = fields([child, base]), slot = layout.slots.get(1n)!;
+  assert.equal(layout.size, 1);
+  assert.equal(slot.index, 0);
+  assert.equal(slot.init, 4n);
+  assert.deepEqual(slot.types, [9n, 5n]);
+  assert.equal(slot.shared, undefined);
+  assert.equal(layout.slots.get(6n)!.shared, cell);
+  assert.deepEqual(layout.initargs, [2n, 3n]);
+  assert.deepEqual([...layout.defaults], [[3n, 10n], [7n, 8n]]);
+  assert.deepEqual(slotNames(layout, true), [1n]);
+  assert.equal(suppliedValue(slot, new Map([[3n, 0n], [2n, 11n]])), 0n);
+  assert.deepEqual(cell, {});
+});
+
+test('a reentrant default preserves pending inherited lexical initializers only while needed', () => {
+  const s = new Session(stress()), h = s.world.heap;
+  try {
+    s.evaluate(`
+      (let ((saved (list :before)))
+        (define-condition antecedent ()
+          ((head :initform :first) (tail :initform saved))))
+      (defun replace-parent ()
+        (define-condition antecedent ()
+          ((tail :initform (list :after)) (head :initform :last)))
+        (list :changed))
+      (define-condition message (antecedent)
+        ((marker :initarg :marker)) (:default-initargs :marker (replace-parent)))
+      (defparameter *outer* (make-condition 'message))`);
+    h.collect();
+    assert.deepEqual(show(s, `
+      (let ((fresh (make-condition 'message :marker nil)))
+        (values (slot-value *outer* 'head) (slot-value *outer* 'tail) (slot-value *outer* 'marker)
+                (slot-value fresh 'head) (slot-value fresh 'tail) (slot-value fresh 'marker)))`),
+      [':FIRST', '(:BEFORE)', '(:CHANGED)', ':LAST', '(:AFTER)', 'NIL']);
+    const [retired] = s.evaluate("(slot-value *outer* 'tail)");
+    s.evaluate('(setf *outer* nil)');
+    h.collect();
+    assert(!h.alive(retired));
+    h.verify();
+  } finally { s.close(); }
+});
+
+test('condition storage keeps empty and singleton histories distinct after new declarations', () => {
+  const s = new Session(stress()), h = s.world.heap;
+  try {
+    s.evaluate(`
+      (define-condition small () ())
+      (defparameter *empty* (make-condition 'small))
+      (define-condition small () ((x :initform (list 1))))
+      (defparameter *one* (make-condition 'small))
+      (define-condition small () ((y :initform (list 2))))
+      (defparameter *other* (make-condition 'small))
+      (define-condition small () ((y :initform (list 3)) (x :initform nil)))
+      (defparameter *two* (make-condition 'small))`);
+    h.collect();
+    assert.deepEqual(show(s, `
+      (values (slot-boundp *empty* 'x) (slot-boundp *one* 'y) (slot-value *one* 'x)
+              (slot-value *other* 'y) (slot-boundp *other* 'x)
+              (slot-boundp *two* 'x) (slot-value *two* 'x) (slot-value *two* 'y)
+              (eq (class-of *two*) (find-class 'small)))`),
+      ['NIL', 'NIL', '(1)', '(2)', 'NIL', 'T', 'NIL', '(3)', 'T']);
   } finally { s.close(); }
 });

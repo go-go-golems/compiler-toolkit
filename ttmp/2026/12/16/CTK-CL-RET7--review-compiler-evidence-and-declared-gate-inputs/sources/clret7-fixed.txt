@@ -1,0 +1,18 @@
+.gate.d/50-proof.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/50-proof.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-proof.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/50-proof.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret7-evidence for ctk-cl-ret7-evidence on tree ff741c55bcb91c59 (HEAD cedf545 + changes): 2 demands, 2 items before listing
+  required    typecheck/tools/gate                x64
+  required    cl/proof-identity                   x64
+  --also cl/proof-identity: test takes it already
+  --also typecheck/tools/gate: test takes it already
+  --suites leaves out test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/proof-identity)
+submitted r1: test ctk-cl/ret7-evidence: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/ret7-evidence (r1) on tree ff741c55bcb91c59 after 0:04: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/proof-identity,typecheck/tools/gate: part of test's plan
+  (judged by the expectations it was submitted with, config a444a81457ab; this checkout is tree 752202994572c4d6)
+pass  typecheck/tools/gate @x64            laptop    ok 1
+pass  cl/proof-identity @x64               laptop    ok 1
+removed .gate.d/50-proof.local.ts

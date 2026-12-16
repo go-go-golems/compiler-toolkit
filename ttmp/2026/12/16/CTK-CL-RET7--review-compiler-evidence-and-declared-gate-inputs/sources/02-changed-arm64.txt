@@ -1,0 +1,7 @@
+r9519 cl/proof-edit @arm64 (job j9521 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j9521/log, its last 5 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/proof-edit: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/scripts/02-driver.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j9521/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T09:05:18.991Z
+    | #gate enforced: 3 of the tree's 9677 files (its declared inputs), traced
+    | OBSERVED other

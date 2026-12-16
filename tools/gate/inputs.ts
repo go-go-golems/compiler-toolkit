@@ -21,7 +21,7 @@
 // Globs: `*` is any run of characters within a path segment, `**` any number of segments; a pattern starting with `!`
 // takes paths away. A directory pattern without a glob (`src`) is the directory and everything in it.
 //
-// The fingerprint (`ctk-inputs/5`) is a hash of the tree's git object ids of the declared files, the data's pins and
+// The fingerprint (`ctk-inputs/6`) is a hash of the tree's git object ids of the declared files, the data's pins and
 // the declared tools' versions, and of how the suite is run: its definition as the configuration resolved it (argv,
 // lister, environment, cwd, report, engine, prefix; not its expectations, which the verdict applies to the records
 // afterwards, nor which .gate.d/ file declared it, nor what only schedules it: its timeout, minutes, worker counts
@@ -66,9 +66,9 @@ export interface Resolved {
   /** run through npm: every workspace's package.json is in its copy, and the workspace list (`dir=name`, sorted) is an
    * input (NPM) */
   npm?: string[];
-  /** why it is not run in a copy of its inputs (its selection then takes every change but the inert paths') */
+  /** why it is not run in a copy of its inputs (it takes all non-inert paths as well as its declarations) */
   unenforced?: string;
-  /** an unenforced suite: the paths it does not read even so (the configuration's `g.inert`) */
+  /** an unenforced suite: the paths it reads only by declaration (the configuration's `g.inert`) */
   inert?: string[];
   /** a hash of how it runs (its definition without expectations and scheduling hints): part of the fingerprint */
   definition?: string;
@@ -157,20 +157,27 @@ export function resolve(
 }
 
 const matchers = new Map<string, (p: string) => boolean>();
-/** whether a suite reads a path of the tree (an unenforced suite: every path but the inert ones) */
-export function reads(r: Resolved, path: string): boolean {
-  if (r.unenforced) return !(r.inert ?? []).some(p => path.startsWith(p));
-  if (path === NPM) return !!r.npm;
+/** Compile once per scan. Unenforced suites also read every non-inert path. */
+export function reader(r: Resolved): (path: string) => boolean {
   const k = r.globs.join('\0');
   let m = matchers.get(k);
   if (!m) matchers.set(k, (m = matcher(r.globs)));
-  return m(path);
+  const matches = m;
+  return path => {
+    if (r.unenforced && !(r.inert ?? []).some(p => path.startsWith(p))) return true;
+    return path === NPM ? !!r.npm : matches(path);
+  };
+}
+
+export function reads(r: Resolved, path: string): boolean {
+  return reader(r)(path);
 }
 
 /** the files of a tree a suite's copy holds: what it reads, and for npm every workspace's package.json */
 export function filesOf(r: Resolved, files: Iterable<string>): string[] {
   const npm = new Set((r.npm ?? []).map(x => `${x.slice(0, x.indexOf('='))}/package.json`));
-  return [...files].filter(f => reads(r, f) || npm.has(f));
+  const includes = reader(r);
+  return [...files].filter(f => includes(f) || npm.has(f));
 }
 
 // ------------------------------------------------------------------ the fingerprint
@@ -191,14 +198,14 @@ export interface FingerprintOptions {
 /** the fingerprint of a suite's inputs on a tree: 16 hex digits, and `?` when a part is not known (data without a pin,
  * no toolchain given): such a fingerprint is not comparable across trees */
 export function fingerprint(r: Resolved, tree: TreeIndex, pins: Record<string, string>, toolchain: ToolVersions | null, o: FingerprintOptions): string {
-  const h = createHash('sha256').update('ctk-inputs/5\0');
+  const h = createHash('sha256').update('ctk-inputs/6\0');
   const harness = new Set(HARNESS_FILES.map(f => (o.tool ? `${o.tool}/${f}` : f)));
   let unknown = false;
-  const sorted = [...tree].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  for (const [path, id] of sorted.filter(([p]) => reads(r, p))) h.update(`f ${path}\0${id}\0`);
+  const inputs = [...tree.keys()].filter(reader(r)).sort();
+  for (const path of inputs) h.update(`f ${path}\0${tree.get(path)}\0`);
   // how it runs: its definition and the harness
   if (r.definition) h.update(`s ${r.definition}\0`);
-  for (const [path, id] of sorted.filter(([p]) => harness.has(p))) h.update(`h ${path}\0${id}\0`);
+  for (const path of [...harness].sort()) if (tree.has(path)) h.update(`h ${path}\0${tree.get(path)}\0`);
   for (const x of o.extra ?? []) h.update(`x ${x}\0`);
   // npm: the workspace list, not the package.json files' other contents
   for (const w of r.npm ?? []) h.update(`n ${w}\0`);

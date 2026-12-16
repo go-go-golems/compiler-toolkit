@@ -213,3 +213,59 @@ The four strategy orders are `0132`, `1203`, `2310` and `3021`. Every method occ
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/review-snapshot
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base eb52f45 --no-supersede --suites test/packages/run,typecheck/packages/run,cl/review-snapshot
 ```
+
+## Step 4 — Qualify the persistent host on both architectures
+
+The remote request completed after a long queue on shared hosts. Both architectures ran the original scalar tests, the fixed leaf tests and the new transport cases. The Scheme workload used the same source on both routes and returned the same three exact values.
+
+### Prompt Context
+
+See Step 1. Commit `5955998` added the transfer review, the calibrated timing inputs and the analysis script. The production code is still `8415440`.
+
+### What I did
+
+- Followed Gate `r7965` through its final verdict and inspected both relevant logs.
+- Retained the [verdict](../sources/23-remote.txt), [instance test excerpts](../sources/23-package.txt) and [two-architecture output](../sources/23-representation.txt). The instance log contains the four relevant runs, omitting unrelated test files.
+- Unlinked the verdict suite and submitted timing `r7988` on tree `1498db6ed0c7249c` through the dedicated timing configuration. The measurement is pending.
+
+### Why
+
+A one-page response spans several pipe reads. CPU, operating system and Node versions influence those boundaries. Running the same test under x64 and AArch64 checks the observable operation on both supported targets.
+
+### What worked
+
+Gate `r7965` passed 19 of 19 on tree `91ca28b4889b8695`. Run reported 23 passing tests per checks mode per architecture. The x64 type check and both Scheme comparisons passed. The existing `instance.test.ts` took 3.151 s with checks off and 3.192 s with checks on at uu. The corresponding times on bling were 2.695 s and 2.714 s. The arithmetic and byte counts matched on Node 24.18.0 x64 and Node 26.8.1 arm64.
+
+### What didn't work
+
+No failures in the focused verdict. Total latency was 11 minutes 15 seconds, above the five-minute feature target. The scheduler reported zero active jobs for this request more than five minutes after submission, then a final queued job with ten minutes already elapsed. `explain r7965` at 3.8 minutes showed other jobs occupying both hosts and a concurrent timing reservation. Splitting this small source file would not remove that queue.
+
+### What I learned
+
+The standalone test suite costs seconds. Wall time spent waiting for scheduling is a separate metric, so I recorded it independently of compiler and program time.
+
+### What was tricky to build
+
+The server identified its Gate revision as `b24aba9e4bbc` and the client's as `f00d4eacdefd`. The server ran the current worktree's declared checks with its own deployed scheduler. I retained the distinction in the verdict.
+
+### What warrants a second pair of eyes
+
+Confirm that the coordinator's integrated checkpoint includes the shared Run consumers. This focused test does not cover every client.
+
+### What should be done in the future
+
+Keep the timing run isolated and verify result counts, ordering and clock state before interpreting its distribution.
+
+### Code review instructions
+
+Inspect `23-remote.txt` and `23-representation.txt` before the timing evidence. The compiler must produce the expected list on both routes regardless of its cost.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base eb52f45 --no-supersede --suites test/packages/run,typecheck/packages/run,cl/review-snapshot
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r7965
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7965 test/packages/run --tail 190 > ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/23-package.txt
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7965 cl/review-snapshot --tail 18 > ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/23-representation.txt
+npm run -s gate -- unlink 68-snapshot.local.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/69-snapshot-timing.ts && PATH="/tmp/ctk-cl-ret5-transport/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-transport/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh 23-ret5-snapshot; npm run -s gate -- unlink 69-snapshot-timing.local.ts
+```

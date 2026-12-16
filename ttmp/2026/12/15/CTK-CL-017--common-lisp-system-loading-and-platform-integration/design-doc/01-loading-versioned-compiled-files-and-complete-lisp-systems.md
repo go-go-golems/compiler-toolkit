@@ -25,7 +25,7 @@ ExternalSources: []
 Summary: Portable compiled files and stateful system loading
 LastUpdated: 2026-12-15T10:05:43.542897629-05:00
 WhatFor: Plan relocation, ASDF execution, synchronous callbacks and image recovery.
-WhenToUse: Read before revising the design and starting implementation.
+WhenToUse: Read before changing the file format, system loader, foreign call boundary or saved runtime.
 ---
 
 # Loading versioned compiled files and complete Lisp systems
@@ -36,7 +36,7 @@ A source file can define a macro that a second file uses when it is compiled. Th
 
 A **compiled file** contains code plus instructions for reconstructing its literal data. A **system** is a named collection of components, such as files, with rules for preparing, compiling, loading and testing them. An **image** records live state at a chosen instant. Loading a file executes initialization. Restoring an image should resume with the saved definitions and data, without repeating their initializers.
 
-Here is the worked example. These are proposed fixtures for an implementation that already provides the package and load-time facilities planned in CL-014B through CL-014D.
+The worked example lives in [scripts/sample](../scripts/sample/sample.asd). It exercises the package and load-time machinery in CL-014B and CL-014D. Read each heading in the listing as a different source file.
 
 ```lisp
 ;; sample.asd
@@ -61,11 +61,35 @@ The first two calls to `sample:next` in a freshly loaded system should return 41
 
 **Supported domain.** Build and load trusted, pinned Lisp systems on the qualified Linux x86-64 and AArch64 hosts, using the virtual machine (VM) and any native backend accepted by CL-016 and RET5. Support file compilation and loading through the Common Lisp APIs, a versioned artifact containing the compiler’s resolved language representation (Core), dependency-aware incremental builds, quiescent images for a matching runtime, and declared synchronous foreign calls with callbacks on the calling thread. A quiescent image has no outstanding calls, cleanup records or active external operations. Make every source root, output location, external library and startup policy explicit. Structural checks are necessary even for trusted build outputs because caches can be incomplete or corrupt. Executing arbitrary artifacts or system definitions from untrusted sources is outside the execution domain.
 
-This is a design reservation. At implementation entry refresh the CL-012 file model, CL-013 conditions, CL-014 package, stream, structure and initialization rules, CL-015 instance migration, and CL-016 native ownership after RET5. Reproduce the example under the installed reference Lisp and the current VM. If a prerequisite is missing, add the required operation in its owning subsystem before relying on it. Retain the blocking example in `scripts/` and amend this document before changing the loader.
+## What we can already demonstrate
+
+The implementation checkout starts at `7a2a98a`. Its compiler contains the functional changes of the native review. The earlier checkpoints continue independently. You can reproduce the following results with the probes in `6343645`, which modified only this ticket. The observation in each row matters more than the command's exit status.
+
+| Experiment | Observation | Consequence for the design |
+|---|---|---|
+| SBCL 2.2.9.debian, included ASDF 3.3.1, separate source and output directories | A clean build returns 41, 42. Editing ADVANCE and rebuilding cleanly returns 42, 44. | The two builds have distinct reference answers. |
+| Compile and install the three files in order in one CTK compiler session | The units have 11, 18 and 15 literal slots. The consumer has three templates, one with a destination. | The existing builder already captures the load-time computation. |
+| Close the compiler, then load its units into a separate session | VM and native agree with both reference answers. An independent VM gets 41 again. The native calls were genuine, with 15 invocations in each variant. | No live compiler heap needs to cross a process boundary. |
+| Change only the provider, install the old consumer | The old consumer still returns 41, 42. | The cache must account for compile-time effects. |
+| Ask CTK whether COMPILE-FILE and LOAD are callable and whether UIOP and ASDF exist | Four NIL values. The ASD reader reports `unknown package ASDF`. | Reading the system definition is already downstream of a missing bootstrap. |
+| Load the concatenated upstream ASDF source | All 40 parts were assembled. Evaluation stops at source offset 49,448 in `uiop/common-lisp.lisp`. | The upstream implementation feature test needs a real CTK port. |
+
+The [reference log](../sources/00-sample.log) contains actual compiler and VM values. The [archive probe](../sources/01-pins.log) records the successful loads of three package definitions. The [bootstrap probe](../sources/02-boot.log) records a detected blocker, not a passing ASDF build. It reports a feature list of `(:COMMON-LISP :CTK)`. The exposure of a host feature means the client may rely on that feature. Do not claim to be SBCL to select its code.
+
+### How to divide the implementation
+
+There are four work areas with independent ownership. They meet at already existing Session and Machine operations. A new intern should begin with the first one, then read about the others in order.
+
+1. **Compiled units and file operations.** Produce versioned bytes and use them from Lisp and the host. The owner of `world/unit.ts` defines what those bytes mean. The owner of `world/session.ts` makes nested file operations share the dynamic environment. The loader must work with the already available in-memory and rooted Linux providers.
+2. **Platform and foreign functions.** Supply the missing ordinary environment functions and a synchronous, explicitly installed C binding. Give every live external handle an owner and expose the lifetime to the image writer. The program should be able to stop a query by transferring to an outer CATCH.
+3. **System execution.** Bootstrap the pinned UIOP and ASDF in CTK. Implement CTK branches in the portability layer where needed. Use the actual ASDF dependency and action methods. Build the application and upstream systems. Keep their tests as executable clients of this work.
+4. **Restoration and end-to-end qualification.** Save the quiescent Lisp state, restore code and metadata into a new process, validate behavior across load modes, test the edited histories, and measure the costs. A full image can be developed independently with today's in-memory units. Only the integrated histories establish that it restores a built system.
+
+Do not copy a modified compiler from another worktree by hand. Integrate the provider changes as commits. A short, local Gate exercise can cover an independent part before the combined run. If an upstream system exposes a compiler defect, first keep the triggering source and add a minimal, independently checked regression in the owning subsystem.
 
 ## Follow a file through today's compiler
 
-At `ca43b40`, `apps/common-lisp/src/world/session.ts` exposes three operations. `evaluate` executes source in a live World. `compile` takes source and a logical filename and returns an in-memory `CompiledFile`. `load` takes one of those files and returns the final result packet. A session owns a World with packages, symbols, changeable definition cells and a collecting heap. The file holds no reference to that heap.
+At `7a2a98a`, `apps/common-lisp/src/world/session.ts` exposes three operations. `evaluate` executes source in a live World. `compile` takes source and a logical filename and returns an in-memory `CompiledFile`. `load` takes one of those files and returns the final result packet. A session owns a World with packages, symbols, changeable definition cells and a collecting heap. The file holds no reference to that heap.
 
 ```ts
 const build = new Session()
@@ -94,11 +118,11 @@ destination Session   v
     CompiledFile.instantiate
     for each template in order
         resolve names and allocate shells
-        link fields -> relocate -> verify Core
-        fromCore -> Machine.run -> installed definitions
+        relocate Core -> fill fields -> check structure shape
+        fromCore + saved bytecode -> Machine.run -> installed definitions
 ```
 
-Core uses process-independent numbers for binding and control IDs. Its Lisp literals, symbol names and global targets are world-local words. `unit.ts` currently replaces bigint leaves with literal slot numbers represented as bigints. A slot is the file-local identity of a literal. Slots are shared across all templates in a file. For a cyclic pair the builder reserves the slot before following its fields. During loading it allocates the pair before filling its references. `CompiledFile.instantiate` registers loaded words as roots, resolves names at point of use, calls `verifyCore` and visits units in order.
+Core uses process-independent numbers for binding and control IDs. Its Lisp literals, symbol names and global targets are world-local words. `unit.ts` currently replaces bigint leaves with literal slot numbers represented as bigints. A slot is the file-local identity of a literal. Slots are shared across all templates in a file. For a cyclic pair the builder reserves the slot before following its fields. During loading it allocates the pair before filling its references. `CompiledFile.instantiate` registers loaded words as roots, resolves names at point of use, and visits units in order. Today `link` supplies the relocated, already lowered bytecode with `fromCore(core).set('bytecode', bytecode)`. This bypasses a second lowering. The source compiler calls `verifyCore` from `compileBytecode` in `world/bytecode.ts`. A reader of external data must establish its own evidence before those data can run.
 
 Current tests in `apps/common-lisp/test/unit.test.ts` preserve cycles, repeated identities and independent loads under forced collection. Read `test/phases.test.ts` beside `world/session.ts` for phase decisions. Re-reading the original source during load could execute a user macro again. Copying raw heap addresses would confuse the two sessions. Retain the existing single instantiation path and add an external representation around its checked data.
 
@@ -126,9 +150,9 @@ action  0 = evaluate initializer Core for (list literal[1])
 unit    0 = define literal[0] with body using loadSlot[0]
 ```
 
-The runtime list is allocated per instantiation. Only the computation that produces it belongs in the file. Reuse CL-014D's proposed per-site load slots and structure metadata once verified. [LOAD-TIME-VALUE](https://www.lispworks.com/documentation/HyperSpec/Body/s_ld_tim.htm) requires the file compiler to process the initializer and arrange its evaluation in the load environment. Generate the action using the proper null lexical environment. The saved value must be reachable through every closure that uses it after instantiation returns. A read-only indication permits additional choices. Do not coalesce the two distinct mutable sites of a test that compares their identities.
+The runtime list is allocated per instantiation. Only the computation that produces it belongs in the file. Reuse `UnitBuilder.add`, `ordered` and `CompiledFile.instantiate`. The first two already emit a destination and order initializer templates. The last one publishes the primary value, substituting NIL for a zero-value result. [LOAD-TIME-VALUE](https://www.lispworks.com/documentation/HyperSpec/Body/s_ld_tim.htm) requires the file compiler to process the initializer and arrange its evaluation in the load environment. Generate the action using the proper null lexical environment. The saved value must be reachable through every closure that uses it after instantiation returns. A read-only indication permits additional choices. Do not coalesce the two distinct mutable sites of a test that compares their identities.
 
-For classes or structures with a [MAKE-LOAD-FORM](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_ld_.htm) method, compile its creation form and optional initialization form. Represent creation dependencies separately from references used only during initialization. Two instances can refer to each other during initialization once both exist. A cycle that requires constructing each instance first has no creation order. Diagnose it at action planning, identifying the involved slots. Never serialize the contents of a live JavaScript callback. Current `UnitBuilder.capture` explicitly rejects records, cells, closures and weak objects. Add type-specific reconstruction only for supported literal objects.
+For classes or structures with a [MAKE-LOAD-FORM](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_ld_.htm) method, compile its creation form and optional initialization form. Represent creation dependencies separately from references used only during initialization. Two instances can refer to each other during initialization once both exist. A cycle that requires constructing each instance first has no creation order. Diagnose it at action planning, identifying the involved slots. Never serialize the contents of a live JavaScript callback. At entry, `UnitBuilder.capture` already handles named structure records and their layout contracts. `world/load-forms.ts` handles user-defined construction through the existing generic protocol. Cells, live closures and weak references belong to the image problem. Do not add their process handles to the compiled-file format.
 
 ### Read and write at an actual trust boundary
 
@@ -155,6 +179,94 @@ load(file, destination):
 A package can be defined by an earlier action. Eagerly resolving every name before the first action would reject such a file. Keep structural validation separate from package lookup in execution order. A user initializer can perform external effects. A failed execution cannot generally be rolled back. Use a separate staging session for replaceable applications and publish it only after validation. A live interactive load reports its failing action and completed effects through the CL-013 condition mechanism.
 
 The Lisp-level [COMPILE-FILE](https://www.lispworks.com/documentation/HyperSpec/Body/f_cmp_fi.htm) interface must provide the output pathname and warning and failure indicators. [LOAD](https://www.lispworks.com/documentation/HyperSpec/Body/f_load.htm) has its own success result, dynamic path bindings, readtable and package behavior. Do not expose the host's borrowed result packet as its return value. Implement these operations through the stream and pathname facilities from CL-014C. When Lisp invokes the loader inside a running evaluation, use an internal phase operation on the current machine. The public Session rejects reentrant submissions.
+
+### Use a single authority for compiled code
+
+In a running compiler, `FormStages` has two properties. Core specifies the language program, including the lexical identity of a variable. Bytecode specifies an execution with explicit packet, stack and control instructions. Either can be structurally valid while meaning something different. For example, a valid bytecode edit might change a literal index. Verifying both parts separately would miss the inconsistency. Save only Core and its referenced literal graph to disk. Derive the bytecode from it. A simple dump of both current in-memory properties would save some lowering time, at the cost of maintaining two schemas and an equivalence condition.
+
+There is a subtle ordering constraint. The bytecode emitter can introduce a literal for NIL in TAGBODY. During file construction a bigint can be a slot number, including `1n`. In a live World the number `1n` itself represents NIL. Never lower slot-numbered Core and then interpret every numeric leaf as a slot reference. Instead, first map slots to live words, then request the bytecode stage. A destination with an incompatible environment must not be allowed to bypass name and type checks. Keep the fast in-memory path only when the compiler itself just produced the verified stages. Measure the path under `prepareLibrary` before changing it.
+
+```text
+file bytes                 opaque system manifest
+   |                               |
+check revision, lengths, digest <--+
+   |
+validate literal and Core records for every unit
+   |
+   +--> load slot references through the existing unit loader
+          |
+          +--> fromCore(relocated)
+                 |
+                 +--> compileBytecode -> verifyBytecode
+                           |
+               +-----------+--------------+
+               |                          |
+           Machine.run             Native.extend
+             (VM)          flow -> sites -> transfers -> Mid
+                                          |
+                                      nativeWindow
+```
+
+For example, in `(setq x x)` the left and right x may both be lexical references represented by integer binding indices. A global assignment has a symbolic target, represented in memory by a Word. Give these two cases different wire tags. The reader of a lambda must also know which fields are binding indices and which are symbols. Look at `apps/common-lisp/src/world/core.ts` for optional and keyword arguments, including supplied-p bindings. A plain recursive search for numbers cannot make the distinction.
+
+**Proposed host operations** keep the value in `CompiledFile`. The optional input policy is supplied by a bounded store or at decode time. Neither the format nor the loader should expose a raw modifiable copy of a live graph.
+
+```ts
+const source = build.compile(text, 'ops.lisp')
+const bytes = source.encode()
+const file = CompiledFile.decode(bytes)
+run.load(file)
+
+const observed = native(nativeWindow)
+  .observe(exit => record(exit.file, exit.pc))
+  .doc({ summary: 'Trace service boundaries while loading.' })
+const consumer = new Session().files(root).use(observed)
+consumer.load(file)
+
+const info = file.describe()
+const help = file.help()
+```
+
+The final two lines must never run user code or open files. Byte validation and structural verification happen as part of decoding. The host can require a digest in its own trusted manifest. Any policy for ignoring an old build belongs to the system planner. It cannot make a general LOAD silently compile some other file.
+
+**Read these components in order.**
+
+- `world/core.ts` defines the binding, lambda, expression and span grammars. `world/analyze.ts` checks their relationships. Extend the existing checker when it does not express a cross-reference invariant. Syntax at a byte boundary needs a separate shape check before entering that checker.
+- `world/unit.ts` already orders custom creation and initialization forms using `tk.std.scc`. Check the destination dependency ordering from the decoded data. If a product requires itself before creation, report the involved slot at decode. Cycles made of fields linked after allocation remain legal.
+- `world/bytecode.ts` owns the transition from Core and the instruction verifier. `world/native.ts` may attach executable code at load time only. Neither machine-specific opcodes nor the policy chosen for this run identify a source artifact.
+- `world/session.ts` processes EVAL-WHEN and macro side effects. Keep the nested implementation beneath `submit`. A caller in Lisp may be several machine frames down when it requests a second file.
+- `world/files.ts` and `world/path-operations.ts` resolve pathname designators. `world/stream-file.ts` defines ByteFile. `src/node-files.ts` walks components from an opened directory using Linux descriptors, refusing symbolic links and multi-link files. `world/file-system.ts` supplies the same operations over the memory implementation. Reuse this capability boundary for temporary files and publication.
+
+### Lisp-visible operations and the nested load
+
+Expand `KernelSession.fileScope` to install the pathname and truename appropriate to the active operation. Keep separate bindings for compiling and loading. A compiler handling `(eval-when (:compile-toplevel) (load ...))` can therefore see both. The reader must not consume the next form before the previous one has had the opportunity to change packages or reader macros. A file may also establish a dynamic handler around LOAD. Never start a second Session for that call.
+
+```text
+public host entry -> submit once
+Lisp primitive ----> nested operation within the current Machine
+                        |
+                        + retain enclosing packet and dynamic state
+                        + resolve source or compiled input using Paths
+                        + establish file bindings and local result storage
+                        + process source forms or instantiate a decoded unit
+                        + close owned streams and restore enclosing handles
+                        + return the Lisp operation's own values
+```
+
+[COMPILE-FILE-PATHNAME](https://www.lispworks.com/documentation/HyperSpec/Body/f_cmp__1.htm) and COMPILE-FILE must choose the same output, including when the caller gives a partial output pathname. Use an implementation-specific suffix so a directory can also contain files built by another Lisp. Exercise :OUTPUT-FILE, :PRINT, :VERBOSE and :EXTERNAL-FORMAT, diagnostic indicators and source path binding. Use the existing compiler condition machinery for warning and failure observations. Treat a source pathname, open character input and a compiled binary input according to the file or stream semantics of LOAD. Honor :IF-DOES-NOT-EXIST NIL. A stream supplied by the caller retains its owner. Match the external formats supported by the existing stream layer. A byte digest must always describe bytes before text decoding.
+
+The simple filesystem alternative is to overwrite a path in place. That permits a second reader to see a prefix. Prefer a complete temporary file followed by the provider's rename in the same directory. Use per-writer unique temporary names, exclusive creation and cleanup on abort. The host owns directory authority and resource limits. Bound temporary storage as well as the input. A single writer is sufficient for the controlled integration workload, but a failed write must never publish a partial artifact.
+
+**Regression matrix** uses the existing `test/unit.test.ts`, `test/phases.test.ts` and their successors. Test through the package entry point and through actual Lisp functions.
+
+| Input | Observation |
+|---|---|
+| Signed integers outside the JS safe range, an exact ratio, negative zero, package aliases, displaced arrays and a self-referencing pair | Exact values, sharing, home and cycle identity after two independent loads. |
+| A load-time site in a closure, a site returning no values and a pair of MAKE-LOAD-FORM instances | Initialization occurs per load. Each destination receives precisely its primary result. |
+| A program with TAGBODY, variables assigned across lambdas, optional and keyword arguments | Relocated operands refer to their original bindings and NIL remains NIL. |
+| An intentionally truncated artifact, bad digest, wrong revision, out-of-range reference or malformed control expression | The byte or structural decoder rejects it before any user initializer runs. |
+| A nested file that changes a package, changes its readtable binding and transfers to a surrounding CATCH | Outer state remains available and Lisp cleanup runs in the established order. |
+| Files built on one host and consumed in a new process on the other | A result comparison checks the portable boundary. Independent same-host round trips alone do not establish it. |
 
 ## Let ASDF plan the system
 
@@ -188,7 +300,49 @@ for action in ASDF plan:
 
 Macros can query arbitrary build state. Track declared inputs and any observed reads provided by the host. An undeclared dependency that cannot be reproduced must disqualify the action from cache reuse. Prefer conservative invalidation through the ordered dependency graph. Compare this with a candidate recording macro-provider digests and used exports. Retain selective invalidation only if clean builds and incremental builds agree after edits to macro bodies, exported names, reader features, constants and compiler policy. A filesystem timestamp alone cannot establish any of these facts.
 
-Start with SAMPLE, then pin real upstream workloads and their dependency closures through Gate fetch jobs. Record revisions, archive digests, licenses, ASDF/UIOP versions, features and test entry points. [Alexandria](https://alexandria.common-lisp.dev/) exercises utility definitions in a reusable system. The [CL-PPCRE definition](https://raw.githubusercontent.com/edicl/cl-ppcre/master/cl-ppcre.asd) includes conditional components and a separate test system depending on Flexi Streams. Pin the exact revision at implementation entry. Build the library, exercise matching and capture groups, then run its upstream tests with the real dependencies. Missing support for a test dependency is a visible gap even if loading the library works.
+After SAMPLE, exercise the pinned libraries in the table below. Preserve archive digests, licenses, ASDF/UIOP versions, features and test entry points in the report. [Alexandria](https://alexandria.common-lisp.dev/) exercises utility definitions in a reusable system. The [CL-PPCRE definition](https://raw.githubusercontent.com/edicl/cl-ppcre/master/cl-ppcre.asd) includes conditional components and a separate test system depending on Flexi Streams. Build the library, exercise matching and capture groups, then run its upstream tests with the real dependencies. Missing support for a test dependency is a visible gap even if loading the library works.
+
+### Exact system inputs and the first port
+
+[The ASDF distribution](https://asdf.common-lisp.dev/) contains its portability layer. `scripts/01-systems.json` lists the original archive size and SHA-256 digest from each Debian source manifest. `scripts/01-fetch.mjs` runs through `gate/61-pinned.ts`. The fetch verifies before extraction, uses a private temporary directory and publishes the complete dependent set by rename. A new pin changes the cache directory. Do not edit the shared inputs. Stage the required trees and any implementation port in a separate build root. Record the digest of the port with the system policy.
+
+| Source | Revision | License as recorded by the input | Reason to include |
+|---|---|---|---|
+| [ASDF and UIOP](https://deb.debian.org/debian/pool/main/c/cl-asdf/) | 3.3.7.3 | MIT/X Consortium in header.lisp | Actual portability code and system planner. |
+| [Alexandria](https://deb.debian.org/debian/pool/main/c/cl-alexandria/) | 8514d8e | Public domain / zero-clause MIT | Two source modules with non-serial dependencies. The test operation calls its suite in compiled and uncompiled modes. |
+| [RT](https://deb.debian.org/debian/pool/main/c/cl-rt/) | a6a7503 | MIT terms in rt.lisp, LGPL notice on rt.asd | The Alexandria tests use RT on implementations without SB-RT. |
+| [CL-PPCRE](https://deb.debian.org/debian/pool/main/c/cl-ppcre/) | a2ea581, system version 2.1.2 | BSD | Serial build with feature-dependent files, lexer and compiler closures. Its TEST-OP delegates to CL-PPCRE/TEST. |
+| [Flexi Streams](https://deb.debian.org/debian/pool/main/f/flexi-streams/) | 4951d57 | BSD-2-Clause | Upstream CL-PPCRE tests use the actual encoding and stream implementations. |
+| [Trivial Gray Streams](https://deb.debian.org/debian/pool/main/t/trivial-gray-streams/) | a7ead68 | MIT | The lower layer needs implementation-owned stream classes and dispatch. |
+
+Read `scripts/02-boot.mjs`. The make script for this revision specifies one header, the fifteen driver files and twenty-four system files ending with the footer. Concatenating them in exactly that order is the upstream bootstrap recipe. Reusing the recipe avoids treating an ASDF system description as input to a compiler before ASDF itself exists. Run the trusted source with read-time evaluation explicitly enabled and retain the host's previous policy afterward.
+
+1. Add a versioned CTK branch to the implementation check in `uiop/common-lisp.lisp`. Keep edits as a small, reproducible source patch or a checked transformation against this digest. Require a unique match at each edit. Include Linux, Unix and encoding features only for capabilities the selected platform actually provides. Add the implementation and architecture identifiers that the output translation code uses.
+2. Work through `uiop/os.lisp` and `uiop/filesystem.lisp`. Use the declared source directory, output directory and an explicit settings map. The map can be empty. Source discovery must not read the user's environment, home configuration or network. Route any required functions to the CTK pathname operations. Keep optional process launch unavailable unless the embedding program intentionally supplies it.
+3. Run the remaining driver, `upgrade.lisp` and `session.lisp`. Then follow the component model into `action.lisp`, `lisp-action.lisp` and `plan.lisp`. The last stages implement discovery, DEFSYSTEM, operation dispatch, registry and output translation. Add language regressions for new failures. A source change that skips an ordinary upstream method would invalidate the comparison.
+4. Start the source registry with explicit roots and ignore inherited configuration. Stage SAMPLE and load by system name. Ask ASDF for the action order. Instrument operations with an observer or ASDF methods that preserve CALL-NEXT-METHOD, including all returned values. Run an ASD with its own PERFORM method and conditional dependency to check that executable definitions really run.
+5. For Gray Streams, provide the CTK-specific fundamental classes and generics on top of the existing CLOS machinery. Connect built-in stream operations at the point where they otherwise require an internal stream. A Lisp-defined character or byte stream must accept normal READ, WRITE and CLOSE operations, including sequence operations. Test an independent user-defined stream before using Flexi Streams.
+
+A simpler design would run SBCL's ASDF to produce a static list of filenames. The reference run is useful to compare the order, but the SBCL and CTK feature sets already select different test systems in Alexandria. Methods in an ASD can also observe a package created at a previous step. A static external list cannot implement this contract. The CTK evidence must give the actual implementation version, action sequence, test outcomes and skipped or failed cases. A successful SBCL build is reference evidence only.
+
+### Which changes invalidate a consumer
+
+Use ASDF's own dependency graph. The build service supplies identity and storage. This table separates operations that are often confused when a cold run is compared with a warm one.
+
+| History | Compilation | Installation |
+|---|---|---|
+| Empty cache and World | Compile every required source in the ASDF plan. | Load the actions requested by the plan in order. |
+| New World, complete cache | Reuse verified artifacts with matching dependencies. | Execute their load-time effects in the new World. |
+| Same World, no changes | Retain prior completions when ASDF permits. | A repeated operation must not reset the counter. |
+| Only OPS changed, identical timestamp | Recompile OPS and invalidate the expansion in READER. | Establish the current macro before processing READER. |
+| Artifact removed or incomplete | Invalidate the affected build output. | Never execute an unverified partial object. |
+| Image restored | Reuse the saved state after compatibility checks. | Continue the already initialized list from 42. |
+
+Start with all transitive producer keys or the ordered prefix of completed prerequisites. Include the digest of the ASD, source bytes, configuration, source registry, reader and expansion policy, required compiler/runtime revision, and the effects the component depends on. Model compile-time side effects explicitly. A cached artifact that lacks required compile-only side effects cannot be substituted for the act of compilation in a new World without replayable evidence. Use a cache miss in that case. Store dependency evidence with the corresponding object and check both. The host is responsible for a trustworthy mapping from key to expected digest.
+
+Try a narrower alternative for a system with independent branches. Record which expansion providers were used, edit one provider and compare clean and incremental outputs, including actions, error observations and definition identities. If the simpler strategy performs extra work, report the count. If the narrower strategy miscompiles a program, retain the reproducer and the conservative default. A macro may call a function through FUNCALL, inspect the package graph or use a reader-installed function during compilation. The syntactic names in a source form are insufficient to establish that all dependencies were observed.
+
+For external code, start with familiar calls such as `(alexandria:iota 4 :start 3)`. In CL-PPCRE, exercise `SCAN` returning start, end and capture indices, `SCAN-TO-STRINGS` with unmatched groups and a compiled scanner reused on new text. Include a regexp that fails to match. Compare result packets with the reference. Then ask ASDF to run TEST-OP on each library. Preserve the upstream count and the invocation that produced it. The registered assertions, including skipped or expected-failure cases, belong in the record. An ordinary load or a count of files compiled is never a test count.
 
 ## Host interfaces and resource ownership
 
@@ -213,9 +367,28 @@ Loading a test system installs its definitions. Requesting the ASDF test operati
 
 The existing session is synchronous. In this proposal the outer host may await acquisition of pinned files before entering the VM. A Lisp call to COMPILE-FILE, LOAD or an ASDF action must complete synchronously on the current machine. `actions().describe()` reports recorded actions only. It cannot read an ASD file or execute Lisp to discover new actions during inspection. Observers receive detached action identities, causes of invalidation, paths and outcomes at the actual event.
 
+### Complete the environment observations from CL-015
+
+`DOCUMENTATION.FUNCTION.T.9` in the ANSI investigation exercised names the current implementation does not bind. There are 26 missing functions. An entry in `world/names.ts` only establishes symbol identity. A callable must perform the requested work. Use the same inventory after integration, with an independent behavioral test for every family.
+
+| Group | Operations | Owner and behavior |
+|---|---|---|
+| Files | COMPILE-FILE, COMPILE-FILE-PATHNAME, LOAD | The phase and file operations above. |
+| Modules | PROVIDE, REQUIRE | Share the dynamic *MODULES* binding. Requiring an already present name returns immediately. Explicit paths pass through the same Lisp LOAD. Give the host an intentional module lookup rule. See [module operations](https://www.lispworks.com/documentation/HyperSpec/Body/f_provid.htm). |
+| Clock and civil time | DECODE-UNIVERSAL-TIME, ENCODE-UNIVERSAL-TIME, GET-DECODED-TIME, GET-INTERNAL-REAL-TIME, GET-INTERNAL-RUN-TIME, SLEEP | Use the epoch already used by GET-UNIVERSAL-TIME. Return all nine decoded values. Distinguish elapsed time and process CPU. Express both internal clocks in INTERNAL-TIME-UNITS-PER-SECOND. Supply deterministic clock and delay functions for tests. |
+| Search | APROPOS, APROPOS-LIST | Case-insensitive substring search by symbol name using accessible symbols. Deduplicate by identity and print the selected bindings to the established output. |
+| Inspection | DISASSEMBLE, ROOM, INSPECT, DRIBBLE | Show actual code, heap statistics, object structure and terminal transcript activity. Use the existing output and stream interfaces. |
+| Host identification | LISP-IMPLEMENTATION-TYPE, LISP-IMPLEMENTATION-VERSION, LONG-SITE-NAME, MACHINE-INSTANCE, MACHINE-TYPE, MACHINE-VERSION, SHORT-SITE-NAME, SOFTWARE-TYPE, SOFTWARE-VERSION | Report the CTK implementation and explicitly configured host data. Allow unknown optional information to remain NIL. Never discover a site by reading credentials or process variables. |
+
+For [time encoding](https://www.lispworks.com/documentation/HyperSpec/Body/f_encode.htm) and [decoding](https://www.lispworks.com/documentation/HyperSpec/Body/f_dec_un.htm), use integer calendar arithmetic for Common Lisp years. A JS Date alone would introduce a finite year limit and its special treatment of small years. A deterministic UTC host policy is suitable for the build appliance. Honor explicit rational time zones and the Common Lisp sign convention. Check zero universal time, leap and century years, off-midnight zone conversion, short years, and values outside a JS Date's range. Test real and CPU counters by their units and monotonicity. Avoid an elapsed-time limit as a correctness assertion.
+
+[DISASSEMBLE](https://www.lispworks.com/documentation/HyperSpec/Body/f_disass.htm) can show verified instruction indices, source spans and operands for a compiled function. Machine already associates closures with code and documents the difference between host functions and program functions in `functionInfo`. Display a host primitive's identity if it has no Lisp body. [INSPECT](https://www.lispworks.com/documentation/HyperSpec/Body/f_inspec.htm) needs a bounded presentation of cyclic objects. [DRIBBLE](https://www.lispworks.com/documentation/HyperSpec/Body/f_dribbl.htm) must record both directions of interactive activity and release its file on termination or session close. Recording only strings passed to the Session's output callback would omit input, rebindings and some output devices.
+
+Plain Session construction should retain a useful working default. Reuse `Documented` for configurable host services with a narrow fluent surface. Configuration methods describe a capability, callbacks execute when the operation actually occurs and passive descriptions must not read the clock or force a pending IO operation. Keep Node-only process and C interfaces in a host entry point, as for `@go-go-golems/ctk-common-lisp/node-files`. The compiler toolkit still has no runtime dependency on a Lisp host.
+
 ### Foreign functions and callbacks
 
-A foreign function uses a calling convention outside Lisp. Start with reviewed, explicit C signatures for fixed-width scalars, pointers to bounded byte buffers, opaque resource handles and synchronous callbacks. Generate C bindings from these declarations in a host-only component. Build against the pinned library and Node headers on both target hosts. Reuse [Node-API](https://nodejs.org/api/n-api.html) for calling back into JavaScript from synchronous native code. Keep this separate from Mid's scalar native runner, which currently executes in another process. Sending it a JavaScript callback pointer would have no meaning.
+A foreign function uses a calling convention outside Lisp. Start with reviewed, explicit C signatures for fixed-width scalars, pointers to bounded byte buffers, opaque resource handles and synchronous callbacks. Generate C bindings from these declarations in a host-only component. Build against the pinned library and Node headers on both target hosts. Reuse [Node-API](https://nodejs.org/api/n-api.html) for calling back into JavaScript from synchronous native code. Keep this separate from Mid's scalar native runner, and from CL-016's `nativeWindow`. The latter is an in-process synchronous compiler target with a borrowed numeric array. It has no callback, resource or string ownership contract. Sharing that calling convention would violate the lifetime of its scratch array.
 
 Use a real in-memory SQLite database as the first client. Its [row callback contract](https://www.sqlite.org/c3ref/exec.html) supplies borrowed columns valid during a callback, and a nonzero return stops iteration. This provides a concrete way to exercise both normal processing and a Lisp exit. Translate SQL NULL separately from an empty string. Expose a Lisp wrapper that opens, queries and releases the [in-memory database](https://www.sqlite.org/inmemorydb.html) with UNWIND-PROTECT.
 
@@ -224,16 +397,106 @@ Use a real in-memory SQLite database as the first client. Its [row callback cont
 3. A transfer leaving the callback must stop the C operation through its documented cancellation mechanism. Return to the outer native binding, release temporary buffers and callback ownership, then deliver the pending transfer through the Lisp unwinder. Today `Machine.unwind` raises a `Crossing` when it reaches the nested call boundary. Catch it inside the callback wrapper, root its packet explicitly, and propagate it in the outer host primitive only after `sqlite3_exec` has returned. No host exception may escape across C frames. Running an outer cleanup while the C library still uses the resource could free it prematurely.
 4. Close handles deterministically and release host references. Test collection during a row, early exit, failures and a subsequent valid query. Verify the handle is never serialized or reused after close.
 
+#### From an API declaration to an owned callback
+
+A concrete C binding has a type signature, parameter lifetime and error convention. Prefer a small declaration grammar with typed arguments and a callback result. A generated wrapper performs integer and range checks against the C declaration, converts a buffer to an address and length for exactly one call, and maps an opaque handle to the binding that owns it. Use the already pinned `sqlite-3.54.1` source from Gate's C workloads. `apps/workbench/build/projects.ts` locates its amalgamation. The host should build and load the binding from reviewed declarations only. Lisp receives functions and handles, never a compiler command, arbitrary library path or numeric pointer.
+
+```text
+Lisp CALL -> Machine primitive -> C binding -> sqlite3_exec
+       |                                     |
+       |                       borrowed row buffers and SQL NULL
+       |                                     |
+       |                heap scope <- copy columns and labels
+       |                                     |
+       |                         Machine.call(row closure)
+       |                                     |
+       |                    save pending transfer, cancel walk
+       |                                     |
+       +-- unwind after C return <-- release temporaries and roots
+```
+
+The figure shows the cancellation branch. An ordinary callback returns a continue/stop decision. Key the pending state by call, so that a query inside a callback cannot overwrite the outer callback. The cheapest alternative is to accumulate a result array in C and invoke Lisp only after the statement completes. That changes early stopping, nested queries and the ordering of effects. It also removes the lifetime transition this experiment must test.
+
+An approved embedding can register this family of bindings with a session, call ordinary Lisp code and close them with the same owner. Expose counts of open handles, calls and retained callbacks as observations. Installation is explicit. A restore must receive a matching set of registered definitions. Do not allow a saved numeric identifier to regain authority over a new database. For tests use an independent C operation on a signed scalar and bytes, an SQLite read with Unicode, SQL NULL and empty strings, nested row calls, nonlocal exit and allocation stress. Check handle retirement, transfer values, cleanup count and subsequent use of the session in both backend modes. Include a database error and close during active use. A callback must not free a connection that still has a C frame.
+
 ### Restore an image without replaying effects
 
 A compiled system plus a manifest of startup actions is simpler than a saved heap. It cannot restore the mutated list containing 42 after two increments. Implement a snapshot of a quiescent World by walking its reachable graph with image-local object IDs. Include definition cells, packages, initialized load slots, shared mutable storage, closure environments, code pool descriptors and entry identity. Preserve weak semantics by establishing strong reachability before reconstructing weak edges. Reuse the literal graph machinery for compatible records. Store verified code templates rather than native addresses. Rebuild machine metadata and map host primitives by stable registered names. This requires retaining reconstructible templates for reachable closures, which the current machine's pool metadata does not promise.
 
 Require explicit save and restore hooks for resources such as streams and foreign bindings. An active SQLite connection cannot be restored from its numeric handle. Require it to close before saving and reopen through an authorized startup action if the application requests it. Refuse unregistered external resources at save time. Compare with the [SBCL image and foreign object documentation](https://www.sbcl.org/manual/) for platform concerns. Revalidate versions and package state, rebuild code, connect allowed resources and enter the saved top-level function only after verification. Test the third NEXT result from the opening example and prove the initializers did not execute a second time.
 
+#### What a live image actually owns
+
+A definition cell is a changeable association between a symbol and a value, function, macro or another definition. A closure can retain an earlier function after the global cell has been changed. Serializing only the current named definitions would lose such a closure. A class instance can have the same property with respect to its layout. The layout active when the instance was created may differ from the class's latest layout. Save the graph of objects at quiescence, including the identities shared by more than one of these roots.
+
+| Owner | Authoritative saved state | Rebuilt on restore |
+|---|---|---|
+| `world/heap.ts` | Live object kind, raw numeric fields and typed references, mutable and weak cells. | Arena offsets, fresh handles, collector metadata and free capacity. |
+| `world/world.ts` | Exact package names and aliases, interned and uninterned symbols, imports, shadows, exports, use relationships and cell contents. | Package indices, root registrations, constant protection and local identity versions. |
+| `world/machine.ts` | Reachable Lisp procedures, code descriptors, literal pools, closure captures and function documentation. | Map from fresh pool identities to code, primitive callables by registration and optional executable code. |
+| `world/class-layouts.ts`, `world/nominal-types.ts`, `world/structures.ts` | Class identities, inheritance and structure constraints, effective layouts, retained versions and pending changes. | Traced layout links and lookup indices. |
+| `world/generics.ts` and `world/method-combinations.ts` | Generic signatures, methods, specializers, qualifiers, combinations and bodies. | Dispatch tables and cache entries derived from the restored definitions. |
+| `world/readtables.ts`, `world/streams.ts`, host bindings | Lisp reader hooks, logical stream state, externally registered resource names and explicit startup instructions. | New host capabilities, standard IO endpoints and permitted resource providers. |
+
+The existing garbage collector already distinguishes raw fields and traced references in `layouts`. For example, the first field of a closure denotes code, while the remaining fields can retain a pool and captured cells. Integer limbs are arbitrary data even if their low bits resemble handles. `Heap.attach` adds metadata edges from owners, and `Heap.roots` establishes independent liveness. Reuse these distinctions. Do not retain an extra World indefinitely to explain its identity mapping.
+
+A program pool currently retains bytecode, with optional machine code, and has a heap attachment for the names embedded in instructions. It does not retain a reusable global file. For a matching runtime the simplest complete image can store the verified program in its own versioned representation, including all name edges. Alternatively keep validated Core per live pool and re-lower after reading it. Use the latter if reusing the typed file visitor avoids maintaining a second instruction grammar. Measure the extra retention and restore cost. In either case bind the correct pool and captures directly. Calling `Machine.run` on every restored pool would execute its top level again. Extract the pool installation work from `run` so callers can create a callable unit without invoking it. Reclaim generated code through the same mechanism used for ordinary session code.
+
+Host primitives require special treatment. `Machine.procedure` and `Machine.binder` currently encode negative host indices. These are local implementation details. Bind a primitive to a known built-in name or an explicit registration, and bind a closure built by a shared binder to that binder plus its actual captured word. Rebuild the bootstrap host callbacks in the destination. Check the identities and representation revision before trusting a previously saved procedure. Reject a user-installed opaque callback without a declared restoration policy. JSON serialization of arbitrary internal properties would drop functions and confuse Map entries with plain data. Use records owned by each component and explicitly list what is saved.
+
+```text
+save(session):
+    check idle machine, inactive file actions and registered resources
+    finish strong collection and clear dead weak targets
+    assign image IDs to symbols, packages, live handles and code pools
+    encode roots, metadata owners and typed edges in terms of image IDs
+    record runtime identity, host requirements and entry point
+    publish complete bytes
+
+restore(bytes, authorizedHost):
+    validate header, sections, bounds, tables, edge types and requirements
+    create a new session with the required host registrations
+    reserve package, symbol and object identities before following edges
+    connect fields and metadata through a temporary rooted index
+    verify and install code without running its top-level initializers
+    reconstruct lookup and reachability indices, then release temporary roots
+    verify the World and return the session to the host
+```
+
+There are two common mistakes to avoid. First, a host reference retained for the duration of the export is not automatically a saved application root. A temporary debugger object can otherwise keep data alive in the restored program. Second, a weak edge cannot decide which objects enter the image. Establish strong liveness and then restore a weak link only when its target has a corresponding live identity. A stress test needs both a cleared weak link and another whose target is also strongly reachable. A simple heap of lists alone misses both failures.
+
+The user-visible operations should be regular synchronous operations on a session or a small documented component. The following is a proposed caller. It advances the opening program twice and never invokes the entry point during inspection.
+
+```ts
+const saved = image(session)
+  .entry('SAMPLE', 'NEXT')
+  .doc({ summary: 'Preserve the counter after its second application.' })
+const plan = saved.describe()
+const bytes = saved.save()
+session.close()
+
+const fresh = restore(bytes, host)
+const result = fresh.evaluate('(sample:next)')  // 43
+```
+
+The simplest independent control is a new load of the same file. It returns 41. A second control increments an external count during initialization and records each callback. Restoration must leave that count unchanged. Run the producer and consumer in separate processes, retain an old function alongside a replacement, mutate a captured cell visible from two closures, and verify that a type or method redefinition takes effect after restoration. Use cyclic data, arrays sharing storage and a macro defined in the saved state. Exercise native-to-VM and VM-to-native restoration. Copying an address across processes, re-reading a source or silently falling back to the original environment would make these tests misleading.
+
+### Costs to report and the decision each informs
+
+The RET5 transfer study is a useful warning. Avoiding copies decreased CPU work but left the measured native route slower than bytecode on the selected applications. Do not turn on automatic native compilation for the system loader based on the availability of the target. Select a backend explicitly. Report separate phases with a checksum and action counts alongside each sample.
+
+- **Producer.** Count source bytes, forms and generated units, literal records, compile events, artifact bytes and compile elapsed and CPU time. Keep one-time compiler initialization visible. Include any compile-only computations.
+- **Consumer.** Count decode and structural checks, relocations and initializers, load duration, allocated words, collections, peak resident bytes and native linking costs. Distinguish loading an artifact from reusing an already installed function.
+- **Edited system.** Record which inputs changed, what the previous key was, the actual actions repeated, cache hits and the final observations. Compare to a clean build at the same edited revision. Report the conservative invalidation experiment alongside any narrower candidate.
+- **Saved image.** Measure export bytes, time and object count, import through readiness for the first call, and that call separately. Show the post-restore result and independent proof that initialization was not replayed.
+- **Foreign call.** Include row count, payload lengths, nested callbacks, successful and aborted transactions, peak retained handles and root release. Keep timing separate from forced collection runs.
+
+On uu, alternate the order of the modes so each occupies each position once. The number of positions determines a complete balanced cycle. Calibrate repeated steady-state batches to isolate timer resolution, leaving cold process samples distinct. Keep the individual rows and report spread, CPU assignment and sibling traffic. Compare SBCL using the same source, configuration, expected application behavior and comparable phases. Label the SBCL FASL and process-image measurements by their own implementation version. No time ratio can substitute for the behavior checks.
+
 ## Implementation and evidence
 
 - First build the Core wire visitor and data validator in the application beside `world/unit.ts`. Use the existing file tests plus cyclic graphs, deferred package creation, changed symbol homes, negative zero and large integers. Force collection after every reconstruction step. Exercise malformed lengths and references at the byte boundary before running any user actions.
-- Implement real pathname and stream entry points, then boot pinned UIOP and ASDF and record actions from clean, warm and edited builds. Add foreign integration and image restoration only when ordinary file and system histories are reproducible. Compare the VM and available native backend with the same fixtures.
+- Implement real pathname and stream entry points, then boot pinned UIOP and ASDF and record actions from clean, warm and edited builds. Require the integration run to include a restored application and a callback. Exercise each independently before combining it with the loader. Compare the VM and available native backend with the same fixtures.
 - Read the Gate user guide and feature playbook. Place workload sources under `scripts/`, per-host observations under `sources/` and local suites under `gate/`. Start with `npm run -s gate -- plan test --base <branch-base>` and request the planned test event. Link only the required numbered scripts and unlink them after use. Register pinned archives with `g.fetch`. Verify all reached suites at a two-host checkpoint.
 - Extend the timing workload configuration before using `tools/bench/uu.sh LABEL …` on uu. Separate a fresh process with no artifacts, a fresh process with artifacts, a repeated operation in the same session, an edited provider and a restored image. Record startup, compile and load durations, artifact and image bytes, rebuilt actions, peak resident memory and correctness outputs. Use identical inputs and report the variability across runs. A faster warm path must still observe edits and required initialization.
 

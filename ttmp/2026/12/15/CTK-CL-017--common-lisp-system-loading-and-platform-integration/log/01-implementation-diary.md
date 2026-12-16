@@ -102,3 +102,58 @@ for src in c/cl-asdf/cl-asdf_3.3.7.3-2 c/cl-alexandria/cl-alexandria_20240125.gi
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/61-pinned.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/system-pins; npm run -s gate -- unlink 61-pinned.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/61-pinned.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/asdf-before; npm run -s gate -- unlink 61-pinned.local.ts
 ```
+
+## Step 2 — Reconcile the file, environment and restore designs before implementation
+
+I used the implementation-entry observations from `6343645` to revise the guide. The bootstrap failure and the initializer result decide what to test first. I also corrected the previous description of when verification happens.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Traced the literal table, optional inputs and assigned targets, implicit TAGBODY NIL, the relocated graph, Machine.run, heap metadata, package cells and the native extension path.
+- Recorded the architecture, API examples, phase diagrams, wire and identity rules, pinned test systems, remaining standard names, callback lifetimes and performance experiment. Added direct references to the ANSI, ASDF and SQLite interfaces.
+- Ran docmgr doctor, marked the design task complete and uploaded the revised guide to reMarkable. Verified the remote listing.
+
+### Why
+
+A trusted in-memory unit already contains two stages. Accepting both in a file creates a consistency requirement. A single portable code authority removes it. An image also has to retain shared state that the file deliberately reconstructs.
+
+### What worked
+
+The 8,661-word Markdown guide passed docmgr doctor. The folder listing included `CTK-CL-017 Building a Lisp system with portable code and restorable state`.
+
+### What didn't work
+
+One speculative link for the internal time functions, `https://www.lispworks.com/documentation/HyperSpec/Body/f_g_inte.htm`, returned `Internal Error` in the web lookup. It is not used as a source. The shell commands in this step succeeded.
+
+### What I learned
+
+The current fast-path link installs a precomputed bytecode stage. An external reader can instead regenerate bytecode after relocation. Names in program metadata and value slots in the literal vector have different reachability owners.
+
+### What was tricky to build
+
+The reference loads SBCL-specific code in some systems. Only a CTK-native ASDF plan and the real RT and Gray Streams clients can establish that those systems work under this implementation.
+
+### What warrants a second pair of eyes
+
+Check the separation between portable file effects and image resumption. Read the visitor examples for numeric IDs and Word fields together with bytecode lowering.
+
+### What should be done in the future
+
+Divide the work into independent worktrees for files, platform and systems. Develop the runtime image and integrated workloads on the coordinating branch.
+
+### Code review instructions
+
+Follow the SAMPLE example, the first false cache hit and the trusted artifact boundary through the introduction. Compare the owner table in the image section with actual heap attachments.
+
+### Technical details
+
+```sh
+docmgr doctor --ticket CTK-CL-017 --stale-after 30
+docmgr task check --ticket CTK-CL-017 --id su8e
+remarquee upload bundle /tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/01-loading-versioned-compiled-files-and-complete-lisp-systems.md --name "CTK-CL-017 Building a Lisp system with portable code and restorable state" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/15/Compiler-Toolkit/Common-Lisp | grep -F 'CTK-CL-017 Building'
+```

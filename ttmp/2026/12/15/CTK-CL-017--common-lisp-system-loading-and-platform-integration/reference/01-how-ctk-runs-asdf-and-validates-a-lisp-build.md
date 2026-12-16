@@ -227,7 +227,7 @@ A second file exposes a less obvious dependency. This function uses `PROBE-FILE`
   #.(if (probe-file "/cache/build-flag") 1 0))
 ```
 
-Initially CTK ignored every file status query below the artifact root because UIOP checks its own output paths during a build. The [reproducer](../sources/29-presence-evidence.txt) exposed stale reuse. The first build saw a missing flag. Creating the flag and changing the other file from 7 to 9 produced `(9 0)` where a fresh build would produce `(9 1)`. The fix narrows the output exemption to the destination and its parent directories. The compiler's temporary is identified by its completion callback. Both builds now report `undeclared reads /cache/build-flag` and the second one observes the flag.
+Initially CTK ignored every file status query below the artifact root because UIOP checks its own output paths during a build. The [reproducer](../sources/29-presence-evidence.txt) exposed stale reuse. The first build saw a missing flag. Creating the flag and changing the other file from 7 to 9 produced `(9 0)` where a fresh build would produce `(9 1)`. The fix narrows the output exemption to the destination and its parent directories. The compiler's temporary is identified by its completion callback. Both builds now report `undeclared reads /cache/build-flag` and the second one observes the flag. The corrected experiment passed [locally](../sources/29-fixed.txt) and [on x86-64 and AArch64](../sources/29-real.txt) in both toolkit check modes.
 
 ### Publication and concurrent writers
 
@@ -351,7 +351,7 @@ before   ("api" 3 1 1 300 249)
 after    ("api" 3 1 2 300 249)
 ```
 
-The columns give service, request count, server errors, slow responses, mean and median. The [captured packets](../sources/27-report.txt) show both outcomes, including the other services and rejected line 3. The edited caller also ran after image restoration. The first build of this system compiled 43 sources. CL-PPCRE advertises `:CL-PPCRE` by modifying `*FEATURES*` at load time, so a second operation revalidated the reader state and compiled 43 files again. A third unchanged operation compiled zero. The threshold edit then rebuilt only RULES, PARSER and SUMMARY. An experiment that immediately edited the source after the first load would have attributed a reader-state change to the edit.
+The columns give service, request count, server errors, slow responses, mean and median. The [captured packets](../sources/27-report.txt) show both outcomes, including the other services and rejected line 3. The edited caller also ran after image restoration. [The two-host verdict](../sources/27-confirm.txt) and [selected native logs](../sources/29-native-libraries.txt) record these checks separately from the much longer CL-PPCRE character tests. The first build of this system compiled 43 sources. CL-PPCRE advertises `:CL-PPCRE` by modifying `*FEATURES*` at load time, so a second operation revalidated the reader state and compiled 43 files again. A third unchanged operation compiled zero. The threshold edit then rebuilt only RULES, PARSER and SUMMARY. An experiment that immediately edited the source after the first load would have attributed a reader-state change to the edit.
 
 ## 8. Reproducing and investigating a discrepancy
 

@@ -399,3 +399,74 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-externa
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan checkpoint --base 8df03f6
 docmgr task check --ticket CTK-CL-020 --id uu2i && docmgr changelog update --ticket CTK-CL-020 --entry 'Reopened physical Unicode files in eea7aa7, checked all 35 bases and compared 14,266 exact floats per execution engine and reader default. Both local checking modes passed.'
 ```
+
+## Step 7 — Observe file exchanges from the unchanged candidate on both hosts
+
+The product and independent test scripts at `5a1aa5f` entered checkpoint `r9492`. Its submitted tree was `865aa659ac60d654`. The independent probes have completed. The full checkpoint and local ordered chapter runs are tracked separately below.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Submitted the eight planner demands without superseding the long jobs already in the queue. Collected the scheduler explanation and the three independent probe logs. Added the text target contract for `PrintTarget.text` to the guide.
+
+### Why
+
+Generated Lisp code can reach the same runtime by distinct instruction sequences. A scalar test that passes on the development host is useful but does not establish the native boundary on a second instruction set.
+
+### What worked
+
+[ARM64](../sources/14-floats-arm64.txt) and [x86-64](../sources/14-floats-x64.txt) each returned 57,064 exact comparisons and 48 cumulative native invocations. [The x86-64 file experiment](../sources/14-probe.txt) reports no CTK token, graph, pathname or paired numeric mismatch. Its final native invocation count is 4,709.
+
+### What didn't work
+
+The first link check below appended shell syntax to the heredoc terminator and produced `SyntaxError: invalid syntax` at `PY; git diff --check; git diff --stat; date -u`. Rerunning with the terminator on its own line reported no missing local links. [Gate explain](../sources/14-explain.txt) confirmed that jobs were waiting on charged cores. I left them in place.
+
+### What I learned
+
+The service running this checkpoint reports Gate revision `b24aba9e4bbc`. The checkout contains `f00d4eacdefd`. These are scheduler and executor versions, separate from the application sources uploaded for this request.
+
+### What was tricky to build
+
+The log's native counter is cumulative inside a session. The second value 48 already includes the initial 25. The numerical denominator comes from the per-format compared counts.
+
+### What warrants a second pair of eyes
+
+The SBCL control printed a different result for the numeric-looking symbol `1E2` when reading base two. The ticket retains the original report and the local CTK test keeps its stronger identity check.
+
+### What should be done in the future
+
+Wait for the remaining application, dependent-workspace and typechecking verdicts. Compare the local ordered RT receipts with the release evidence using the same ledger verifier.
+
+### Code review instructions
+
+Read the implementation protocol after Decision 1 and the two architecture logs. The highlighted blank has a measured width already. Flushing it must not add to that width.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8df03f6 --no-supersede; npm run -s gate -- unlink 75-readability.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9492 >ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/14-explain.txt 2>&1; tail -26 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/14-explain.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9492 cl/readability-floats@arm64 --tail 18 >ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/14-floats-arm64.txt 2>&1; tail -26 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/14-floats-arm64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9492 cl/readability-floats@x64 --tail 18 >ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/14-floats-x64.txt 2>&1; tail -26 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/14-floats-x64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9492 cl/readability-probe@x64 --tail 132 >ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/14-probe.txt 2>&1; tail -26 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/14-probe.txt|cut -c1-180
+python3 - <<'PY'
+from pathlib import Path
+import re
+for document in [Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/index.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/log/01-implementation-diary.md')]:
+    links = [link for link in re.findall(r'\]\(([^)]+)\)',document.read_text()) if not link.startswith(('https://','http://','#'))]
+    pending = [link for link in links if not (document.parent / link.split('#')[0]).exists()]
+    print(document.name, len(links), pending)
+PY; git diff --check; git diff --stat; date -u
+python3 - <<'PY'
+from pathlib import Path
+import re
+for document in [Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/index.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/log/01-implementation-diary.md')]:
+    links = [link for link in re.findall(r'\]\(([^)]+)\)',document.read_text()) if not link.startswith(('https://','http://','#'))]
+    pending = [link for link in links if not (document.parent / link.split('#')[0]).exists()]
+    print(document.name, len(links), pending)
+PY
+git diff --check; git diff --stat; date -u
+```

@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts, 76-registry.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/76-registry.ts, 90-events.ts (2 .local: this worktree's own)
+r9492 cl/readability-floats @arm64 (job j9500 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j9500/log, its last 10 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/readability-floats: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/scripts/02-float-files.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j9500/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T08:58:35.068Z
+    | #gate enforced: 537 of the tree's 9686 files (its declared inputs), traced
+    | {"type":"single","orders":277,"nonzero":1668,"zeros":2}
+    | {"type":"double","orders":2098,"nonzero":12594,"zeros":2}
+    | {"mode":"vm","format":"single","compared":14266,"calls":0}
+    | {"mode":"vm","format":"double","compared":14266,"calls":0}
+    | {"mode":"native","format":"single","compared":14266,"calls":25}
+    | {"mode":"native","format":"double","compared":14266,"calls":48}

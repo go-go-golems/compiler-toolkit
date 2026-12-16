@@ -28,4 +28,5 @@ This [roadmap](../../14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index
 
 - [Run the disk experiment](scripts/01-round-trip.mjs) with [the shared Lisp source](scripts/01-round-trip.lisp) through [Gate](gate/75-readability.ts).
 - [Inspect pre-change observations](sources/02-observations.txt) for the VM, native compiler and SBCL.
+- Compare [post-change file results](sources/14-probe.txt) and inspect the expanded [float experiment](scripts/02-float-files.mjs) on [x86-64](sources/14-floats-x64.txt) and [AArch64](sources/14-floats-arm64.txt).
 - Follow the implementation guide for the supported domain, review criteria and reproduction commands.

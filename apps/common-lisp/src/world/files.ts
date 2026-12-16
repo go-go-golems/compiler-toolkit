@@ -1,6 +1,7 @@
 import { fault } from './faults.ts';
 import { segment, type FileRequest, type FileSystem } from './file-system.ts';
 import type { Word } from './heap.ts';
+import { parseKeywords } from './keywords.ts';
 import { list } from './list.ts';
 import type { Machine } from './machine.ts';
 import { installPathnames, options } from './path-operations.ts';
@@ -72,11 +73,31 @@ function listing(fs: FileSystem, p: Path): Path[] {
 
 export class Paths {
   private provider?: FileSystem;
+  readonly compilePath: (input: Word, output?: Word) => Path;
   files(provider?: FileSystem) { this.provider = provider; }
 
   constructor(w: World, machine: Machine, io: Streams) {
     const { of, defaults, physical } = installPathnames(w, machine, io);
     const h = w.heap, nil = w.nil;
+    for (const name of ['*LOAD-PATHNAME*','*LOAD-TRUENAME*','*LOAD-VERBOSE*','*LOAD-PRINT*',
+      '*COMPILE-FILE-PATHNAME*','*COMPILE-FILE-TRUENAME*','*COMPILE-VERBOSE*','*COMPILE-PRINT*']) {
+      const symbol = w.symbol(w.cl(name));
+      symbol.special = true;
+      if (!symbol.value.bound) symbol.value.set(nil);
+    }
+    // Path selection is independent of filesystem access. A closed file
+    // stream still designates its original path, just as for MERGE-PATHNAMES.
+    this.compilePath = (input, output) => {
+      const source = merge(of(input), defaults());
+      const dest = output === undefined ? undefined : of(output);
+      const base = source.logical && dest && !dest.logical ? physical(source) : source;
+      const target = { ...base, type: (dest?.logical ?? base.logical) ? 'CTKFASL' : 'ctkfasl' };
+      return dest ? merge(dest, target) : target;
+    };
+    machine.define('COMPILE-FILE-PATHNAME', [1], args => {
+      const output = parseKeywords(w, args, 1, [], true).get(w.keyword('OUTPUT-FILE'));
+      return [pathname(w, this.compilePath(args[0], output))];
+    });
     const resolve = (x: Word) => physical(merge(of(x), defaults()));
     function error(p: Path, message: string): never {
       fault(message, 'FILE-ERROR', { PATHNAME: pathname(w, p) });

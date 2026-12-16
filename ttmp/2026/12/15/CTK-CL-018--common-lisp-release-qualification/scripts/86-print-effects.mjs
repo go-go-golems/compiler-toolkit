@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { withRegistry } from './02-registry.mjs';
 
-withRegistry(process.argv.slice(2), ({ s, entries }) => {
+const [selection, ...args] = process.argv.slice(2);
+withRegistry(args, ({ s, entries, previous }) => {
   const w = s.world, run = w.package('REGRESSION-TEST').find('DO-TEST');
   let out = '';
   s.output(text => { out += text; });
@@ -25,6 +26,19 @@ withRegistry(process.argv.slice(2), ({ s, entries }) => {
     console.log('OBSERVE', JSON.stringify([name, answer[0] === symbol, out]));
     return answer[0] === symbol;
   }
+  if (selection === 'suffix') {
+    const start = 'FORMAT.A.58';
+    const names = [...entries.keys()].filter(name => previous.get(name)?.chapter === 'printer');
+    const index = names.indexOf(start);
+    assert(index >= 0);
+    for (const name of names.slice(index)) {
+      console.log('BEFORE', name);
+      observe(name);
+    }
+    console.log('SUFFIX', names.length - index);
+    return;
+  }
+  assert.equal(selection, 'effects');
   dispatch();
   const before = observe('PPRINT-FILL.4');
   const priority = observe('SET-PPRINT-DISPATCH.ERROR.4');

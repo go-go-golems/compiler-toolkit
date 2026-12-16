@@ -153,3 +153,60 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 grep -E '^RESULT \["(PRINT-STRUCTURE.1|SET-PPRINT-DISPATCH.ERROR.4|PPRINT-FILL.4|PPRINT-NEWLINE.ERROR.1|PRINT-UNREADABLE-OBJECT.(2|3)|FORMAT.R.8|FORMAT.D.28|FORMAT.D.29|FORMATTER.O.29)","fail",' /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j3/log > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-observations.txt
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-effects && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-effects; npm run -s gate -- unlink 86-print-effects.local.ts
 ```
+
+## Step 3 — Isolate persistent priority effects and recover the interrupted FORMAT suffix
+
+**Commits** `78bf1a7` documents the diagnostic and `8131fa1` checks the arguments and fixes the field lower bounds. I followed the before and after observations with a separate SBCL comparison.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Validated real priorities independently of table length, returned finite keyword member types for mode errors, preserved structure identifiers under PRINC, and handled the bodyless unreadable marker separators. Added one exact minimum calculation for integers and object fields. Replayed the interrupted printer suffix and isolated generation of tiny values from the real-value formatter.
+
+### Why
+
+An omitted argument, a negative lower bound and a positive request for storage are distinct conditions even when a single parameter occupies that position. The latter still has the same resource check. The suffix probe saves repeating all earlier random tests to learn whether another case interrupts evaluation.
+
+### What worked
+
+`5c562eef74606baf` reported typecheck and three successful observations. The original `IDENTITY` selection no longer appeared. `23ddec36a18c9cf6` reported typecheck and 58/58 both modes. The suffix started with `FORMAT.A.58` returning its registered symbol, then completed 1,164 observations, including seven discrepancies. The differential probe `571a1becfee21f83` used the same Lisp source in both implementations. See `87-before-log.txt`.
+
+### What didn't work
+
+The initial full I/O job `7647d9-j3` stopped at `FORMAT.A.58` with `/rt.lsp:9402: <eval>:0: FORMAT field exceeds string length limit`, after 2,338 completions and 118 mismatches. An original form requested `~-100000000000000000000a`. The separate float probe observed `FLOATING-POINT-UNDERFLOW` during `EXP` at both tested offsets for both least-positive floats. I sent the report and the reproduction to the arithmetic owner. The decision to count printer mismatches remains independent of that fix.
+
+Minor inspection issues included `ls .gate.d/*local.ts` reporting `zsh:1: no matches found: .gate.d/*local.ts` after unlink, and `rg -n 'formatCompiler|FormatPlan|FORMAT graph|~:@>' apps/common-lisp/{README.md,src/index.ts,test,docs}` reporting `rg: apps/common-lisp/docs: No such file or directory (os error 2)`. The API reference lives in the app README. The query `rg -n "case '\\\\n'|case '\\n'|case '%'" apps/common-lisp/src/world/format.ts` reported `rg: the literal "\\n" is not allowed in a regex`, so I used source ranges instead.
+
+### What I learned
+
+A correct two-argument dispatch method does not receive a call if its entry was erroneously replaced by a one-argument function. Seven remaining suffix discrepancies concentrate in nested literal blanks, a callback argument and single-segment justification. SBCL and the original expectations differ on several narrow decimal fields.
+
+### What was tricky to build
+
+The registration runner validates the same symbol names even when executing a selective experiment. A clean Gate exit for the suffix still recorded incorrect Lisp results. The ledger remains separate.
+
+### What warrants a second pair of eyes
+
+Inspect the ordered output of `86-effects-log.txt` and the `OBSERVE` lines in `86-suffix-sample.txt`. Verify the positive allocation limit and the behavior of a negative bignum in the local regressions.
+
+### What should be done in the future
+
+Resolve the seven remaining discrepancies, evaluate the zero-width numeric cases and replay both complete chapters without resetting shared state.
+
+### Code review instructions
+
+Inspect the code of `Formatter.params`, `minimum`, `Pretty.mode`, `CTK:UNREADABLE` and the original `SET-PPRINT-DISPATCH` form. The arithmetic owner can rerun `cl/print-fields` before merging any numerical changes.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j3/log --partial
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-effects,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-effects,typecheck/apps/common-lisp; npm run -s gate -- unlink 86-print-effects.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-suffix && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-suffix; npm run -s gate -- unlink 86-print-effects.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/qual-printing,typecheck/apps/common-lisp; npm run -s gate -- unlink 85-streams.local.ts
+grep -E '^OBSERVE .*false,|^SUFFIX|^#gate|^TREE|^REGISTERED|^DIGEST|^OBSERVE \["FORMAT(TER)?.A.58"' /home/manuel/.cache/ctk-gate/gated/local-jobs/bb0488-j2/log >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix-sample.txt
+```

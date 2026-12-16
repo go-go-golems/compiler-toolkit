@@ -1,0 +1,41 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 72-transfers.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/72-transfers.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/ret5-project for ctk-cl-ret5-review on tree 6643ffabd7f9e57c (HEAD 67a2a42 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 6643ffabd7f9e57c in 7.2 s
+submitted r7960: timing timing/ret5-project: 1 items, expected about 2 min (measured times)
+  ctk-cl-ret5-review has 1 other active timing (r7957 timing/ret5-skip: 1 items to go): each runs to its own end
+[1:02] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[2:00] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[3:02] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[4:00] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[5:00] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[6:01] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[7:02] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[8:02] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[9:06] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[10:06] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[11:01] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[12:05] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[13:04] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[14:05] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[15:01] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[16:05] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[17:03] r7960: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[18:04] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[19:04] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[20:01] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[21:02] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[22:04] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[23:08] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[24:06] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[25:05] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[26:04] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[27:05] r7960: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/ret5-project (r7960) on tree 6643ffabd7f9e57c after 27:45: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config eacffc9281d7; this checkout is tree 67c9c3f4e0230b7b)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j7961: at its start 12 cores of other work (j7815 front/js; j7951 test/apps/scheme; j7964 stress/js-gc; j7751 test/apps/wasm; j7749 test/apps/halide), load 19.27 19.24 18.19
+timed job j7961: at its end 13 cores of other work (j7817 test262/js; j7993 test/apps/js; j8036 ladder/js; j8047 realworld/zstd engine=native; j8040 bench), load 15.48 15.83 16.72
+results: /tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/ret5-project.jsonl, ret5-project.state.txt

@@ -196,3 +196,169 @@ CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gat
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/native-application,typecheck/apps/common-lisp
 if test -L .gate.d/72-transfers.local.ts; then PATH="/tmp/ctk-cl-ret5-review/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh ret5-project; else npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/72-transfers.ts && PATH="/tmp/ctk-cl-ret5-review/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh ret5-project; npm run -s gate -- unlink 72-transfers.local.ts; fi
 ```
+
+## Step 4 — Make function identities survive Mid transformations
+
+The Scheme comparison turned up a defect outside both Lisp implementations. Mid could drop a target referenced only by a tail operation. In another program, profiling by adding an import silently changed the destination. I treated both as correctness issues in shared code.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Reproduced wrong indices, incomplete effects, an invisible recursive cycle and accepted signature errors. Saved the red runs in `sources/42-tails-before.log` and `42-ref-before.log`.
+- In `9537e06` updated the existing Mid passes and verifier. The function-index walker includes references and direct tail calls. Effect analysis propagates both kinds of tail call. The recursion analysis sees the direct tail edge. Added eight permanent regression cases and executable clients with an observable store.
+- Checked the executable form with and without moving the indices, using serialization, native execution and WebAssembly as appropriate. Then ran the two language clients through Gate.
+
+### Why
+
+Each consumer must interpret a reference in the same function index space. An operation can affect the caller even when it does not return to that activation.
+
+### What worked
+
+`09146877acc3fedb` passed 27 items locally, including 110 Mid tests per mode. The executable inputs returned `[42,0,1,-2147483648,-2147483647]` with the expected memory effects. `368c6c84fb9771a2` passed 32 items with 103 Scheme and 28 Elixir tests per mode and their type checks.
+
+### What didn't work
+
+The first recursion test passed because the prospective inlinee already ended in a tail call. Moving the ordinary edge and testing from a separate caller made all seven original cases fail. The first removal assertion reported `2 !== 1`. The separate reference case also reported `2 !== 1`. See the commands below and the saved logs for the other assertions. The first selection with `--suites` only ran planned suites, so I used `--also` to reach the two other clients. `head -80 packages/run/src/web.ts` reported `No such file or directory`. The file is `packages/run/src/run/web.ts`.
+
+### What I learned
+
+The term of a block is a separate carrier of function identities from instructions in its body. Checking only body opcodes misses both the reachability constraint and the callee's effect.
+
+### What was tricky to build
+
+An unknown indirect target must contribute conservative effects even without a statically known index. The direct case can propagate the callee summary. The negative recursion test needs an otherwise profitable callee.
+
+### What warrants a second pair of eyes
+
+Check the correspondence between the rewriting cases in functions.ts and the verifier. Compare the pre-change and post-change indices under a removed definition and an inserted import.
+
+### What should be done in the future
+
+Exercise all the reached clients in a combined checkpoint.
+
+### Code review instructions
+
+Start with packages/mid/test/tail-references.test.ts. Follow one direct and one indirect case through functions.ts, opt/alias.ts, opt/inline.ts, gcroots.ts and verify.ts. Look at sources/43-tail-programs.log to see what actually ran.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/tail-references,typecheck/packages/mid; npm run -s gate -- unlink 74-tail-references.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/tail-references; npm run -s gate -- unlink 74-tail-references.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/tail-references,typecheck/packages/mid,test/packages/mid; npm run -s gate -- unlink 74-tail-references.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/tail-references,typecheck/packages/mid; npm run -s gate -- unlink 74-tail-references.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/tail-programs; npm run -s gate -- unlink 75-tail-programs.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/tail-references,cl/tail-programs,typecheck/packages/mid,test/packages/mid,test/apps/scheme,test/apps/elixir; npm run -s gate -- unlink 75-tail-programs.local.ts; npm run -s gate -- unlink 74-tail-references.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/tail-references,cl/tail-programs --also test/apps/scheme,test/apps/elixir,typecheck/apps/scheme,typecheck/apps/elixir; npm run -s gate -- unlink 75-tail-programs.local.ts; npm run -s gate -- unlink 74-tail-references.local.ts
+```
+
+## Step 5 — Isolate the contribution of each transfer choice
+
+A dense transfer, an empty native entry and the combination of the two incur different costs. A comparison between independent reservations would mix those costs with changes in CPU load. I added an experiment in which each strategy sees the same generated program within one reservation.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Retained the earlier independent reservations. `r7957` on `189326d` completed with 600 rows. Submitted `r7960` for `67a2a42` with the same protocol.
+- Committed `scripts/45-paired.mjs` and its Gate configuration in `ee579f0`. Configured each alternative through the existing Native graph. Compared full event traces and poisoned unneeded inputs in a separate functional run.
+- Submitted `r7986` with a cyclic order of five policies. Five rounds put each policy at each position once per workload. Count calibration follows CL-016's 1 ms scheduling allowance and 1% goal.
+
+### Why
+
+A low input count can coexist with a slow implementation. Both the time and the work done must be measured.
+
+### What worked
+
+Gate tree `6cf3b8a4547a09ef` passed. The combined strategy tolerated 14,692 poisoned cells. Physical calls fell from 2,208 to 1,165 with unchanged service histories. The larger parser dropped from 181,646 to 96,006 invocations when empty entries were skipped.
+
+### What didn't work
+
+`git diff --cached --check` reported `sources/ret5-skip.state.txt:3: trailing whitespace.` Trimmed line endings in the captured state log. Neighboring CPUs recorded 6.7–9.7% activity on the first timing. The 1.9166 combined/VM wall ratio describes that reservation only.
+
+### What I learned
+
+The observer describes logical requests, which include those supplied directly from metadata. It is not a counter of foreign function calls.
+
+### What was tricky to build
+
+A projected plan that still invokes empty entries needs an explicit empty set. Giving it a dense default would measure two independent changes in the same column.
+
+### What warrants a second pair of eyes
+
+Check that all variants change only the transfers property. In the short run, poison writes must exclude all live inputs and the raw markers.
+
+### What should be done in the future
+
+Check checksums and complete ordering on every record. Compute paired ratios, CPU time and ranges. Report the noise alongside the results.
+
+### Code review instructions
+
+Read the plan and checkingLink functions in scripts/45-paired.mjs. Compare the logical traces with the invocation counters in sources/45-exchange.log.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/76-exchange.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/exchange; npm run -s gate -- unlink 76-exchange.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/76-exchange.ts && PATH="/tmp/ctk-cl-ret5-review/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh ret5-factorial; npm run -s gate -- unlink 76-exchange.local.ts
+```
+
+## Step 6 — Integrate the shared changes and exercise a complete client
+
+The layout, transport and root-publication studies use the same vocabulary for only part of their work. I kept one shared slot allocator in Mid and the bounded result-copy operation in Run. The two languages still specify their own roots, transfers and control conventions.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Merged the Run implementation through `5955998` in `26fe7fb`, Scheme checks through `6b52cce` in `a738650` and the shared slot assignment through `01310d5` in `03c99ed`. Included Scheme's final evidence `d361ba4` in `0c87795`. See the contributors' separate diary files.
+- In `fed7d84` exercised the recursive visitor, changed class layout and methods, nested calls and nonlocal control, and reloaded code with an old closure still reachable. Added the combined study selection. Fixed the selection in `7a2a98a`.
+- Requested `r7994` (2,655 demands) and `r8054` (155 Lisp study demands) from a clean checkout in /tmp/ctk-cl-ret5-qualify.
+
+### Why
+
+The combined test needs evidence that a new generic method runs and that the previous entry is still safe for a retained closure. A benchmark of an isolated leaf answers neither question.
+
+### What worked
+
+Tree `732a44c552740dbc` agreed with SBCL on seven observations in VM and both native modes. The native variants released all 28 links. Observers counted 966 and 881 events for 523 and 471 invocations. The two-host Scheme study `r7971` checked 176 executions. The Run checks `r7965` passed 19 demands. The slot study `r7979` passed six. Its 197 functions and 4,124 point sets reduced reserved bytes from 24,256 to 23,376.
+
+### What didn't work
+
+A local planning probe without access to the common Git object store failed at `git -C /tmp/ctk-cl-ret5-qualify add -A` with `error: unable to create temporary file: Read-only file system` and `package-lock.json: failed to insert into database`. Ran the planner with permission to prepare its index. The first selection also matched `cl/flow-probe:` in a note. Anchored selection to required rows. The exact probe and submissions follow.
+
+### What I learned
+
+A root verifier can accept a stale but well-formed value. Scheme's injected stale reload and the separate Lisp activation-prefix test show why both execution and verification are necessary.
+
+### What was tricky to build
+
+Keep measurement-specific local configurations out of the combined source snapshot. A second checkout at the same source revision made the requests independent.
+
+### What warrants a second pair of eyes
+
+Review the normal and nonlocal visitor return values. A quoted multi-value packet and a zero-value packet must stay distinguishable across a nested callback.
+
+### What should be done in the future
+
+Read both complete verdicts and the timing evidence before accepting a default or closing the review.
+
+### Code review instructions
+
+Read scripts/46-visitor.lisp and the observers in 46-visitor.mjs. See sources/15-scheme-publication.md, sources/24-transfer-review.md and the slot study for independent evidence.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/77-visitor.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/visitor-sbcl,cl/visitor-resume; npm run -s gate -- unlink 77-visitor.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/87-review.ts && npm run -s gate -- plan test --base ff32cdc --also cl/flow-probe | sed -n '1,20p;/cl\/visitor/p;/cl\/flow-probe/p;/cl\/ansi-control/p'; npm run -s gate -- unlink 87-review.local.ts; git status --short
+npm run -s gate -- plan checkpoint --base ff32cdc --also test/packages/toolkit,typecheck/packages/toolkit && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base ff32cdc --no-supersede --also test/packages/toolkit,typecheck/packages/toolkit
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh
+```

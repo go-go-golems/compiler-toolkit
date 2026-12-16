@@ -6,6 +6,6 @@
 - [x] Run the live counter and forced collection across compile and redefinition <!-- t:6etj -->
 - [x] Qualify the first retrospective and assign follow-up work <!-- t:1nvd -->
 - [x] Complete CL-012 through CL-015 with file compilation and library evidence <!-- t:hhsn -->
-- [ ] Qualify CL-016 and review full native calls, exits and stack roots after the scalar pilot <!-- t:va35 -->
+- [x] Qualify CL-016 and review full native calls, exits and stack roots after the scalar pilot <!-- t:va35 -->
 - [ ] Deliver CL-017 ecosystem integration and CL-018 qualification with reports <!-- t:rm72 -->
 - [x] Repeat cross-host qualification from CL-012 after uu.local becomes reachable and record both native architectures <!-- t:ofqu -->

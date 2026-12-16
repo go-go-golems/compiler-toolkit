@@ -312,3 +312,55 @@ apt-get install --no-install-recommends sbcl
 ```
 
 The key SHA-256 was `3e03dacf222698c60b8e2f990b809ca1b3e104de127767864284e6c228f1fb39`. Verified the dashboard using `curl -fsS http://127.0.0.1:8731/api/state?window=15m` and a loopback-only bind.
+
+## Step 6 — Integrate the optional native compiler and fifth retrospective
+
+The native compiler and the resulting shared Mid and Run work are on the local integration branch at `19f0de3`. Full ordered language qualification is running on the system branch.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Checked the two completed publications against the vault and reMarkable receipts. Merged `4a79176` into the local branch after the two-host checkpoint and recorded the results in the index.
+
+### Why
+
+The fifth review modifies shared compiler and execution code. A language-specific regression replay alone cannot justify the change.
+
+### What worked
+
+r7994 passed 2,655 items and r8054 passed 155. `git diff --stat 4a79176..HEAD -- apps packages tools` printed no changes. The technical reports are on the go-go-parc main branch in `5472576` and `8396e3a`.
+
+### What didn't work
+
+An incidental search `rg -l '^{|\\}$'` in the review index reported `error: repetition quantifier expects a valid decimal`. I repeated the search with the literal string option. No rollout depended on it.
+
+### What I learned
+
+The measured exchange protocol improves transfer costs but the VM remains faster overall. On a complete registry, loading anonymous code during EVAL introduces a separate compiler workload. The next review should examine compile work and the lifetime of host resources independently.
+
+### What was tricky to build
+
+The release candidate was forked before the guide and review articles were complete. Keep proof identities tied to the source under test and compare the production trees after integration.
+
+### What warrants a second pair of eyes
+
+Avoid inferring formal conformance from the successful application runs. Inspect the standard package roles independently of the full RT results.
+
+### What should be done in the future
+
+Complete the two open tickets before making a release decision. Use a follow-up review to measure and simplify the construction of native executables.
+
+### Code review instructions
+
+See the RET5 sources directory and the status of each task in the adjacent ticket.
+
+### Technical details
+
+```sh
+git merge --no-ff 4a79176 -m 'Integrate CTK-CL-RET5 shared slot assignment, tail references and native transfers'
+git diff --stat 4a79176..HEAD -- apps packages tools
+docmgr task check --ticket CTK-CL-ROADMAP --id va35
+```

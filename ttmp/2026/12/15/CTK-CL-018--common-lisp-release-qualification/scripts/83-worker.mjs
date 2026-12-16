@@ -5,19 +5,21 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { Session, CompiledFile, native, printer, restore } from '@go-go-golems/ctk-common-lisp';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
 
-const [mode,before,after] = process.argv.slice(3);
-const revision = mode === 'upgrade' ? 2 : 1;
+const [target,...files] = process.argv.slice(3);
+const reader = Number(target);
+assert([1,2,3].includes(reader));
+const core = image => image === 1 ? 1 : 2;
 const source = readFileSync('state.lisp','utf8');
 const pkg = 'COMMON-LISP-USER', name = 'ADVANCE';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-console.log(mode,process.version,process.arch,'core and image',revision,'source',sha(source));
+console.log(process.version,process.arch,'core',core(reader),'image',reader,'source',sha(source));
 
 // The text representation is only for transport via Gate's local log.
 // Confirm the byte lengths, digests and actual wire markers independently.
 function specimen(bytes,rev) {
   const [fasl,image] = bytes;
   assert(fasl.subarray(0,11).equals(Buffer.from('CTK-FASL/1\0')));
-  assert(fasl.includes('ctk-cl-core/'+rev));
+  assert(fasl.includes('ctk-cl-core/'+core(rev)));
   assert(image.subarray(0,12).equals(Buffer.from('CTK-IMAGE/'+rev+'\0')));
   console.log('pair',rev,...bytes.map(b=>[b.length,sha(b)].join('/')));
   return bytes;
@@ -51,30 +53,44 @@ function state(s) {
     (subtypep 'method 'standard-object))`);
   return words.map(w=>p.print(w));
 }
-function check([fasl,image]) {
-  const cold = new Session();
-  let current;
-  try {
-    cold.use(native(nativeWindow));
-    cold.load(CompiledFile.decode(fasl));
-    const symbol = cold.world.package(pkg).find(name);
-    const n = cold.describe().native.invocations;
-    packet(cold,cold.call(symbol,cold.world.heap.integer(7n)),17);
-    const entries = cold.describe().native.invocations-n;
-    assert(entries > 0);
-    console.log('accepted compiled file 17, native entries',entries);
-    current = state(cold);
-    console.log('fresh STEP, histories, condition, method',JSON.stringify(current));
-  } finally { cold.close(); }
-  const warm = restore(image);
-  try {
-    packet(warm,warm.start(warm.world.heap.integer(7n)),22);
-    packet(warm,warm.start(warm.world.heap.integer(1n)),23);
-    console.log('accepted matching FASL 17, image 22 and 23, initialized once');
-    const resumed = state(warm);
-    console.log('resumed STEP, histories, condition, method',JSON.stringify(resumed));
-    assert.deepEqual(resumed,current);
-  } finally { warm.close(); }
+function exercise([fasl,image],producer) {
+  const match = core(producer)===core(reader);
+  let environment;
+  if (match) {
+    const cold = new Session();
+    try {
+      cold.use(native(nativeWindow));
+      cold.load(CompiledFile.decode(fasl));
+      const symbol = cold.world.package(pkg).find(name);
+      const n = cold.describe().native.invocations;
+      packet(cold,cold.call(symbol,cold.world.heap.integer(7n)),17);
+      const entries = cold.describe().native.invocations-n;
+      assert(entries > 0);
+      console.log('accepted compiled file 17, native entries',entries);
+      environment = state(cold);
+      console.log('fresh STEP, histories, condition, method',JSON.stringify(environment));
+      if (reader === 3) assert.deepEqual(environment,['T','(T T T T T T T T T T)','T','T']);
+    } finally { cold.close(); }
+  } else {
+    const message = 'invalid compiled file runtime revision';
+    assert.throws(()=>CompiledFile.decode(fasl),{message});
+    console.log('rejected',message);
+  }
+  if (producer === reader) {
+    const warm = restore(image);
+    try {
+      packet(warm,warm.start(warm.world.heap.integer(7n)),22);
+      packet(warm,warm.start(warm.world.heap.integer(1n)),23);
+      const resumed = state(warm);
+      console.log('resumed STEP, histories, condition, method',JSON.stringify(resumed));
+      assert.deepEqual(resumed,environment);
+      console.log('accepted matching image 22 and 23, initialized once');
+    } finally { warm.close(); }
+  } else {
+    const message = 'expected artifact format CTK-IMAGE/'+reader;
+    assert.throws(()=>restore(image),{message});
+    console.log('rejected',message);
+  }
 }
 function compile() {
   const s = new Session();
@@ -87,29 +103,25 @@ function compile() {
     const entries = s.describe().native.invocations - n;
     assert(entries > 0);
     console.log('rebuilt from source, advanced to 15, native entries',entries);
-    return specimen([fasl,Buffer.from(s.image().entry(pkg,name).save())],revision);
+    return specimen([fasl,Buffer.from(s.image().entry(pkg,name).save())],reader);
   } finally { s.close(); }
 }
-function reject([fasl,image]) {
-  const runtime = 'invalid compiled file runtime revision';
-  const format = 'expected artifact format CTK-IMAGE/'+revision;
-  assert.throws(()=>CompiledFile.decode(fasl),{message:runtime});
-  assert.throws(()=>restore(image),{message:format});
-  console.log('rejected unmatched pair',runtime,format);
-}
 
-if (mode === 'legacy') {
-  const saved = compile();
-  check(saved);
-  emit(saved);
-} else if (mode === 'upgrade') {
-  reject(read(before,1));
-  const rebuilt = compile();
-  check(rebuilt);
-  if (after) check(read(after,2));
-  else emit(rebuilt);
-} else {
-  assert.equal(mode,'rollback');
-  reject(read(after,2));
-  check(read(before,1));
+// The current pair has one independent producer per architecture. In a
+// rehearsal, test other releases before resuming any matching saved bytes.
+const revisions = [1,2,3,3];
+function retained(matching) {
+  assert.equal(files.length,revisions.length);
+  files.forEach((file,i)=>{
+    const producer = revisions[i];
+    if ((producer === reader) === matching) {
+      console.log('input',file);
+      exercise(read(file,producer),producer);
+    }
+  });
 }
+if (files.length) retained(false);
+const rebuilt = compile();
+exercise(rebuilt,reader);
+if (files.length) retained(true);
+else emit(rebuilt);

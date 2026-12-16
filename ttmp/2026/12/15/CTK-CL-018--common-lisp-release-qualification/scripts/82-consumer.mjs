@@ -55,7 +55,7 @@ if (operation === 'write') {
   const fasl = read('state.fasl'), image = read('state.img');
   if (operation === 'read') {
     refusals(fasl,'CTK-FASL/1',bytes=>CompiledFile.decode(bytes));
-    refusals(image,'CTK-IMAGE/2',bytes=>restore(bytes));
+    refusals(image,'CTK-IMAGE/3',bytes=>restore(bytes));
     const fresh = new Session();
     try {
       configure(fresh);

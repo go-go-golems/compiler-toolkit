@@ -25,6 +25,8 @@ RelatedFiles:
       Note: Exact production workspace targets and resolved versions
     - Path: repo://packages/run/src/native/build.ts
       Note: Node addon, native host compiler and headers
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/capture/83-capture.ts
+      Note: Reproducible producer for reviewed image pairs
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs
       Note: Two-root setup, toolchain checks and dependency controls
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-consumer.mjs
@@ -35,11 +37,19 @@ RelatedFiles:
       Note: Native application with VM ASDF and cache repair
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/client.asd
       Note: Depends-on edge under test
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-arm64.txt
+      Note: Current actual AArch64 products
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-x64.txt
+      Note: Current actual x86-64 products
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-revision-results.txt
       Note: Initial state disagreement between CTK-IMAGE/2 producers
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-evidence.txt
+      Note: Stage, install, relocation and ASDF on x86-64 and AArch64
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-fixed-node22.txt
+      Note: Offline /3 build and API use on pinned Node 22
 ExternalSources: []
 Summary: Runtime workspace closure, repeatable private source distribution, independent process tests and rollback.
-LastUpdated: 2026-12-16T00:49:54.584696396-05:00
+LastUpdated: 2026-12-16T06:47:09Z
 WhatFor: Build and exercise the installed Common Lisp compiler with its actual declared dependencies, including native execution and dependent systems.
 WhenToUse: Before changing deployment files, release evidence, artifact readers, or a dependency of the private Common Lisp application.
 ---
@@ -53,6 +63,20 @@ The deliverable here is an offline **source installation** of the private worksp
 The [parent guide](../design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md) calls for reproducible clean builds, a consumer that runs independently of the checkout, real artifact exchange, explicit release limits and a rollback rehearsal. My starting revision is `075da218f7c3d6d9e56793fea19ed791e65b6735`. Subsequent observations must name the actual tree they measure. This work supplies the installation portion of that qualification.
 
 **Supported input domain.** The producer is a trusted checkout with this repository layout, its npm version 3 lockfile and the Common Lisp runtime and supporting workspace sources at one revision. Its dependency closure consists of local npm workspaces with ordinary runtime dependencies and no registry-only, optional, peer or bundled runtime packages. Its consumer is a Linux x86-64 or AArch64 host with an appropriate Node release, npm, and a local C toolchain plus Node development headers for native operation. Document the exact versions observed. The application declares Node 22.18 or later. An installed 22.x release can supply direct evidence for that particular version. It cannot establish results on every intervening release. The installed program executes trusted Lisp source, trusted compiled files, images and host-supplied C bindings. The qualification data use the already pinned ASDF 3.3.7.3 tree and a reviewed provider and client. No registry publication, downloads or execution of unreviewed systems is part of the procedure.
+
+### Scope of the measured installation
+
+Use [the operator guide](../../../../../../apps/common-lisp/docs/install.md) for the ordinary install procedure. Gate ran the private source release on the following Linux configurations. The x64 and AArch64 remote workers each ran the complete initial installation, compiled-file and image transfer, dependency failure and ASDF cases. The separately provisioned Node 22 worker covered the private installation, public imports, REPL, generated C binding, native entry and image restore. A test of a particular 22.x release is not evidence for every 22.x release.
+
+| Host | Node | npm | GCC | GNU ld | Evidence |
+|---|---:|---:|---:|---:|---|
+| Local x86-64, pinned toolchain | 22.23.5 | 10.9.9 | 13.3.0 | 2.42 | [Offline consumer](../sources/84-fixed-node22.txt) |
+| uu x86-64 | 24.18.0 | 11.16.0 | 11.4.0 | 2.38 | [Worker output](../sources/84-final-evidence.txt) |
+| bling AArch64 | 26.8.1 | 11.19.0 | 13.3.0 | 2.42 | [Worker output](../sources/84-final-evidence.txt) |
+
+The private distribution for the /3 implementation used exactly 338 files on these configurations. Its `SHA256SUMS` digest was `e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7`. The earlier /2 source digest `f6f291a22c5fee21bc4575b3d68222acfe1c30ac9d1c6e06d87b5f1692eba9ac` belongs to an earlier snapshot. Identical file counts across these snapshots did not imply matching contents.
+
+The eleven release items in [r8794](../sources/84-final-verdict.txt) consisted of five suites on two hosts plus the Common Lisp type check on x64. The final [r8806](../sources/83-peer-verdict.txt) reran the upgrade case with both independently captured /3 pairs, in place of its preliminary one-host pair. This scope qualifies this delivery path. The larger compiler claim in the parent guide needs separate conformance, application and durability evidence.
 
 ### Why a private source workspace
 
@@ -176,7 +200,7 @@ An installed Lisp application has several kinds of state. A **FASL** is a compil
 | Input | Writer | Reader and obligation |
 |---|---|---|
 | Compiled file, CTK-FASL/1 and ctk-cl-core/2 | `session.compile(source, path).encode()` | `CompiledFile.decode(bytes)`, then `session.load(unit)` in another root. Verify array specialization and displacement, cyclic sharing and exactly one initialization. |
-| Session snapshot, CTK-IMAGE/2 | `session.image().entry(package, name).save()` after a stateful operation | `restore(bytes, configure)` in a fresh process, then `session.start(...)`. The next result must continue the saved state. Verify that the initializer did not run again. |
+| Session snapshot, CTK-IMAGE/3 | `session.image().entry(package, name).save()` after a stateful operation | `restore(bytes, configure)` in a fresh process, then `session.start(...)`. The next result must continue the saved state. Verify that the initializer did not run again. |
 | Native program | `native(nativeWindow)` on the producer | Recompile or restore through the consuming host's native backend. Verify invocation there, independent of the writer's mappings. |
 | System products | `systems(session.readEval(), files).sources(...).artifacts(cache, revision)` | Load a real provider and client with `:depends-on`. Check `actions().describe()` or `observe` to distinguish cold compile, reuse and changes. |
 
@@ -224,30 +248,37 @@ The [comparison log](../sources/83-revision-results.txt) records both digests an
 
 #### Correct the image selector
 
-The implementation decision after the failed comparison is to advance the image identity to `CTK-IMAGE/3`. A mandatory new marker uses the existing framing check. Trying to repair the saved world in place would need a rule for every overwritten binding and relation, including user modifications that a repair must respect. A marker refuses the incompatible image before reconstruction and lets the application choose a source rebuild or a matched rollback.
+Commit [`4b810d8`](../../../../../../apps/common-lisp/src/world/image.ts) advanced the image identity to `CTK-IMAGE/3`. A new marker uses the existing framing check. Trying to repair the saved world in place would need a rule for every overwritten binding and relation, including user modifications that a repair must respect. The new marker refuses the incompatible image before reconstruction and lets the application choose a source rebuild or a matched rollback. The reader also checks the expected built-in type graph.
 
-Keep the two earlier pairs and generate a third from the reviewed /3 source revision. In the new external regression, independently compare the compiled-file runtime and the image identity. All three installations still use the same FASL framing. The table below specifies which consumers can use a particular product.
+The external installation matrix uses the two earlier pairs plus a fresh one from each architecture. The current production inputs are those of `83a378b9c72eeb5bcd998f70b22e29918f173107`, the merge of the release implementation and private deployment recipe. The staging manifest at this point is `e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7`. Both hosts staged 338 files.
 
-| Producer label | Compiled runtime | Image | Intended consumers |
+Each cell records whether the real reader accepted the compiled file and the image. All producers use `CTK-FASL/1` framing. The table names the independent compiled runtime and image revisions.
+
+| Producer | [Reader /1](../sources/83-peer-1-results.txt) | [Reader /2](../sources/83-peer-2-results.txt) | [Readers /3 on both hosts](../sources/83-peer-evidence.txt) |
 |---|---|---|---|
-| `5ba799b` | core/1 | /1 | Both products on the /1 installation |
-| `8a0833b` | core/2 | /2 | Compiled code on /2 and /3, image on /2 |
-| Current release | core/2 | /3 | Compiled code on /2 and /3, image on /3 |
+| `5ba799b`, core/1, image /1 | Both | Neither | Neither |
+| `8a0833b`, core/2, image /2 | Neither | Both | Compiled only |
+| [uu x86-64](../sources/83-current-x64.txt), core/2, image /3 | Neither | Compiled only | Both |
+| [bling AArch64](../sources/83-current-arm64.txt), core/2, image /3 | Neither | Compiled only | Both |
 
-For a compatible compiled file, load actual bytes in an empty session and invoke the named function natively. For a compatible image, resume and compare both the application results and fresh-world predicates. For a different runtime, require the existing compiled-file revision diagnostic. For a different image marker, require the existing destination format diagnostic. Reopen each preserved matching pair after the mismatch checks.
+For a compatible compiled file the worker loads actual bytes in a fresh session and invokes the named function natively. For a compatible image it resumes the entry and compares both the application results and fresh-world predicates. For a different compiled runtime the worker requires the revision diagnostic. For a different image marker it requires the destination format diagnostic. It first exercises all nonmatching releases, then a clean source rebuild and then the retained matching pairs.
+
+Gate [r8791](../sources/83-capture-evidence.txt) ran a native producer on each host. The two 318,896-byte images have different SHA-256 digests. The size is incidental. The pair of digests identifies the original bytes in each receiver's log. Gate [r8806](../sources/83-peer-verdict.txt) read both pairs on both architectures, entered the named native function and restored each saved continuation. Every current world exhibited the STEP macro, ten bound history variables and both nominal edges. In particular, the /3 reader kept the earlier compiled-code route while rejecting the earlier image.
 
 #### Reproduce with an exact revision
 
-Run the following from a fresh detached candidate worktree containing the ticket scripts, with the installed offline development cache available. Record `git rev-parse HEAD` and the staging manifest digest. For the original candidate verify that `git diff 8a0833b -- apps/common-lisp packages package.json package-lock.json LICENSE` has no changes relevant to the installation. Use the existing Gate client and a tmux session. Replace the local paths with the actual paths on the build machine. Both modes use the same [Gate definition](../gate/83-compatibility.ts).
+Work in a fresh detached candidate checkout containing the final harness. Record `git rev-parse HEAD` and the staging digest. For this source snapshot use `git diff 83a378b -- apps/common-lisp packages package.json package-lock.json LICENSE` to review any changes since the producer revision. The historical checks use two separate Git worktrees. [83-prepare.sh](../scripts/83-prepare.sh) checks the pinned revision and verifies unchanged tracked contents outside this ticket. It supplies the packaging command and manual only if they are missing, and updates the ticket harness in each detached checkout. The packaged compiler and runtime come from that checkout's own sources and lock.
+
+Run this example in a tmux shell. Use the local path to the existing offline inputs. The ordinary [comparison suite](../gate/83-compatibility.ts) always requires every external pair.
 
 ```sh
 ticket=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification
-old=/tmp/ctk-cl-018-legacy
-jobs=/home/manuel/.cache/ctk-gate/gated/local-jobs
 candidate=$(pwd)
+old=/tmp/ctk-cl-018-legacy
+prior=/tmp/ctk-cl-018-prior
 npm ci --offline --ignore-scripts --no-audit --no-fund
 git worktree add --detach "$old" 5ba799ba60f330abedc09da7461226276cb8c810
-(cd "$old" && npm ci --offline --ignore-scripts --no-audit --no-fund)
+git worktree add --detach "$prior" 8a0833b0fab9805ca2916cb4534aefd2835c41c2
 
 run_install_case() (
   set -e
@@ -258,23 +289,44 @@ run_install_case() (
     npm run -s gate -- test --here --base 075da21 --no-supersede --suites "cl/install-$2"
 )
 run_install_case "$candidate" upgrade
-"$ticket/scripts/83-prepare.sh" "$old"
-run_install_case "$old" rollback
+for target in "$old" "$prior"
+do
+  (cd "$target" && npm ci --offline --ignore-scripts --no-audit --no-fund)
+  "$ticket/scripts/83-prepare.sh" "$target"
+  run_install_case "$target" rollback
+done
 ```
 
-For a fresh candidate production, preserve the checked-in pair first. Move `83-after.txt` to an external work directory **in the disposable checkout only**. With that file absent, `upgrade` verifies the historical refusal, builds the candidate, checks its own bytes and emits two `HISTORY` records. Use the full local worker log, since the summary does not contain the bytes. Confirm its tree and producer digest before selecting the log. Restore the candidate file from the verified records. The following commands show the extraction for a single local producer.
+The producer has its own explicitly linked [Gate configuration](../gate/capture/83-capture.ts). Keeping it separate avoids silently producing replacement bytes when a reviewed input is absent. To refresh /3 on the two hosts, run the next commands with an active Gate connection. The request ID printed by the first invocation identifies both output logs.
 
 ```sh
-run_install_case "$candidate" upgrade
-log=$(rg -l -F '#gate cl/install-upgrade:' "$jobs"/*/log | xargs -r ls -t | head -1)
-rg -v '^HISTORY ' "$log"
-rg '^HISTORY ' "$log" > "$ticket/sources/83-after.txt"
-run_install_case "$candidate" upgrade
-"$ticket/scripts/83-prepare.sh" "$old"
-run_install_case "$old" rollback
+gate=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate
+npm run -s gate -- link "$ticket/gate/capture/83-capture.ts"
+"$gate" test --base 075da21 --no-supersede --suites cl/install-capture
+npm run -s gate -- unlink 83-capture.local.ts
 ```
 
-To regenerate the historical fixture, start with a fresh detached historical worktree. Preserve both text files outside the disposable candidate checkout. Run [83-prepare.sh](../scripts/83-prepare.sh) against that historical tree. It checks the exact revision and a clean tracked diff, then copies only the deployment producer, the installation manual and the ticket harness. With no historical pair present, `run_install_case "$old" legacy` invokes the earlier compiler. Extract the records as above, selecting `#gate cl/install-legacy:` and writing `83-before.txt`. The initial candidate check consumes this file. The only material transferred back into the repository is the pair and its evidence. This is an engineering rehearsal against a known commit. No compatibility promise for published versions follows from the result.
+Set `request` to that specific producer ID. Review each log's source digest, platform, architecture and release manifest digest before selecting the pair. Capture both lines into a fresh evidence directory. The two `HISTORY` records contain the counted, hashed FASL and image.
+
+```sh
+out=$(mktemp -d)
+for arch in x64 arm64
+do
+  "$gate" log "$request" "cl/install-capture@$arch" --tail 40 > "$out/$arch.log"
+  sed -n 's/^    | \(HISTORY .*\)/\1/p' "$out/$arch.log" > "$out/83-current-$arch.txt"
+  wc -l "$out/83-current-$arch.txt"
+done
+```
+
+Preserve earlier evidence in version control before updating fixtures. Copy the reviewed text pairs to `$ticket/sources/`, then run the comparison on both architectures. Repeat `83-prepare.sh` and the two rollback jobs to refresh the historical reader checks as well.
+
+```sh
+npm run -s gate -- link "$ticket/gate/83-compatibility.ts"
+"$gate" test --base 075da21 --no-supersede --suites cl/install-upgrade
+npm run -s gate -- unlink 83-compatibility.local.ts
+```
+
+The same producer configuration can regenerate an earlier pair locally. Prepare the historical checkout, link `gate/capture/83-capture.ts` in it, and request `cl/install-capture` with `--here`. In the full local worker log, lines begin with `HISTORY ` without Gate's remote display prefix. Extract those two lines with `rg '^HISTORY ' "$log"`. The /1 target supplies `83-before.txt`. The /2 target supplies `83-after.txt`. The reader validates lengths, SHA-256 and markers before opening the bytes. Handle these files as executable products of trusted producers. The hashes identify the transferred data and do not establish provenance.
 
 ### Dependent system
 
@@ -323,6 +375,25 @@ The application calls `app.resume()` in the image restore callback to reconnect 
 | Clean build in A with an empty cache | macros, logic | macros, logic | 42, 44 |
 
 The initial run in A had toolkit checks off. The two processes in B had checks on. The provider edit changes the macro increment from one to two without changing source length or the Common Lisp write date. The driver verifies that the client action records both `.asd` files and both Lisp sources among its hashed inputs. Rebuilding only the macro definition would leave the client using the earlier increment, which the values would reveal. A clean session and a new cache independently confirm the edited application. See the [x64 record](../sources/84-results.txt) and the [AArch64 worker](../sources/84-arm64.txt).
+
+### Run the combined qualification
+
+Link just this ticket's four normal deployment definitions. The separate producer configuration lives below `gate/capture/`. Using the supplied sources requires the Node 22 pin locally for the optional older runtime and the pinned ASDF tree on each participating test host. A missing optional external corpus can be provisioned independently of the runtime installation. No fetch command here downloads a replacement.
+
+```sh
+ticket=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification
+gate=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate
+npm run -s gate -- link "$ticket/gate/81-install.ts" "$ticket/gate/82-artifacts.ts" \
+  "$ticket/gate/83-compatibility.ts" "$ticket/gate/84-systems.ts"
+"$gate" test --base 075da21 --no-supersede \
+  --suites cl/install-probe,cl/install-clean,cl/install-artifacts,cl/install-upgrade,cl/install-systems,typecheck/apps/common-lisp
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party \
+  npm run -s gate -- test --here --base 075da21 --no-supersede \
+  --suites cl/install-node22,cl/install-artifacts,cl/install-upgrade,cl/install-systems
+npm run -s gate -- unlink 81-install.local.ts 82-artifacts.local.ts 83-compatibility.local.ts 84-systems.local.ts
+```
+
+Keep local inputs intact until queued `--here` jobs have finished. During the transition to separately named local and peer captures, a queued job requested a file that had just been renamed. The [worker failure](../sources/84-final-missing.txt) records the missing path. The [subsequent local request](../sources/84-fixed-local.txt) uses both final filenames.
 
 ### Evidence and review order
 

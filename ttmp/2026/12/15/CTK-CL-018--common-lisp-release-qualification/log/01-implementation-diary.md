@@ -819,3 +819,63 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 { git rev-parse d088918 && git ls-tree d088918 -- apps/common-lisp apps/workbench packages/{run,toolkit,mid,backend} tools/gate package-lock.json package.json .gate.d && git diff --exit-code d088918 43f2844 -- apps packages tools .gate.d package.json package-lock.json && git diff --exit-code d088918 HEAD -- apps packages tools .gate.d package.json package-lock.json; } >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-candidate.txt
 docmgr doc add --doc-type reference --ticket CTK-CL-018 --title "Release decision, candidate matrix and reproducible evidence"
 ```
+
+## Step 14 — Reconcile three ordered profiles and the application and durability checks
+
+The precision study arrived in `02d3595` and was merged in `31d11b8`. I collected the packed x64 VM and ARM native ledgers and audited the separate independent deployment, churn and external stream runs against the same application sources.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Verified the gzip receipts and independent reference joins for two more completed jobs. Used the partial matrix mode that withholds the final four-profile reports until x64 native completes.
+- Preserved all eleven Flexi Streams file partition logs and the separately checked coverage. Recorded deployment and reliability claims in the release study with the limitations on allocation recovery.
+- Marked the deployment and long-lived workload tasks complete. Kept the registry task and release decision open.
+
+### Why
+
+A test runner can finish successfully with differing answers. Joining the names and reports is the necessary observation. For applications the major risk is silently missing a partition, conversion or phase of restoration.
+
+### What worked
+
+The [three-way comparison](../sources/15-three.txt) reports zero differing statuses and no shared discrepancy with a differing diagnostic. Each run has 21,818 matching cases from 21,828 executed. The ARM native invocation count is positive in 21,795 cases. Requests `r8998`, `r9085` and `r9102` passed 49, 16 and 15 items. The independent Flexi audit passed on `60562d6995be6edb` for 51 sources, 459 pairs and 3,672 answers.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+Most active names can invoke generated code even when the test harness is interpreted. The number with an invocation is lower than the number selected. Keep both counts visible.
+
+### What was tricky to build
+
+The final partition totals are a sum of products. The individual group sizes differ, so a simple multiple of the source count is insufficient.
+
+### What warrants a second pair of eyes
+
+Check the arm64 receipt and each selected profile's stack of rows. Keep the known arena refusal visible even though the defined fault scenarios pass.
+
+### What should be done in the future
+
+Reconcile the final x64 native profile and upstream application runs. Review the public description against these counts, publish and sign the scoped decision.
+
+### Code review instructions
+
+Inspect `15-three.txt` and the compact `.join.txt` files first. The two `.gate.txt` files contain compressed, digest-checked original ledgers. Do not rely on the console tail alone.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8844 cl/rt-vm@x64 --tail 12 >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-x64.gate.txt && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --packed --save 15-vm-x64 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-x64.gate.txt && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/73-compare.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-x64.tsv >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-x64.join.txt && head -19 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-x64.join.txt && python3 -c 'import json;print(list(json.load(open("ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-x64.json"))))'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8844 cl/rt-native@arm64 --tail 12 >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-arm64.gate.txt && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --packed --save 15-native-arm64 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-arm64.gate.txt && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/73-compare.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-arm64.tsv >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-arm64.join.txt && head -19 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-arm64.join.txt && python3 -c 'import json;print(list(json.load(open("ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-arm64.json"))))'
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/15-matrix.py vm-x64 vm-arm64 native-arm64 >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-three.txt && tail -10 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-three.txt
+bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh deploy
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --also cl/churn-vm-single,cl/churn-native-single,cl/churn-vm-cohort,cl/churn-native-cohort,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite --suites cl/churn-vm-single,cl/churn-native-single,cl/churn-vm-cohort,cl/churn-native-cohort,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite; npm run -s gate -- unlink 92-faults.local.ts; npm run -s gate -- unlink 91-churn.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --also cl/tgs,cl/flexi,cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-mac_chars,cl/flexi-files-hebrew,cl/flexi-files-russian,cl/flexi-files-xjt,cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be --suites cl/tgs,cl/flexi,cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-mac_chars,cl/flexi-files-hebrew,cl/flexi-files-russian,cl/flexi-files-xjt,cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be; npm run -s gate -- unlink 62-gray.local.ts
+set -o pipefail; for f in kafka tilton mac_chars hebrew russian xjt unicode_demo-utf8 unicode_demo-ucs2_le unicode_demo-ucs2_be unicode_demo-ucs4_le unicode_demo-ucs4_be; do echo "$f"; ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9102 "cl/flexi-files-$f@x64" --tail 96 | sed -E 's/[[:blank:]]+$//' >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/13-files-"$f".txt || break;done
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/63-receipts.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qualification-flexi --suites cl/qualification-flexi; npm run -s gate -- unlink 63-receipts.local.ts
+docmgr task check --ticket CTK-CL-018 --id z54a,idbw
+```

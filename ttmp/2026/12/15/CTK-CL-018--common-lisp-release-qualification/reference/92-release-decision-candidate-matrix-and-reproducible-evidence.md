@@ -112,3 +112,16 @@ npm run -s gate -- link "$system/gate/71-system-bench.ts"
 OUT="$PWD/$release/sources" tools/bench/uu.sh cl18-system-recheck
 npm run -s gate -- unlink 71-system-bench.local.ts
 ```
+
+
+## Deployment and fault results for the frozen compiler
+
+The [deployment run](../sources/cl18-deploy.txt), r8998, ran 49 items. It covered clean source installations, Node 22, independent artifact construction, receipt in a different process, upgrade scenarios, the ASDF resume path, a restored database query, host binding changes and real SQLite. Use the [installation procedure](08-building-and-qualifying-an-offline-common-lisp-source-installation.md) to reproduce the exact platform requirements. These are trusted application deployments. The ability to decode a file and execute its initialization forms implies the authority to run the application. The artifact version being tested here is the CL-018 version.
+
+The [durability run](../sources/cl18-durability.txt), r9085, executed 16 items across two architectures. Each host ran a single-definition and cohort replacement workload on both engines, and separate faults in recovery, load, native work and SQLite. All 16 passed. See the [ownership study](90-sustained-execution-ownership-and-fault-recovery.md) for what a passing workload means. In particular, the study documents a reproducible limit of the bounded allocator on this candidate. A positive test for the explicitly signalled Lisp condition does not establish that a real allocation refusal reaches that handler. CTK-CL-019 addresses this distinction on a separate branch.
+
+### External stream clients
+
+The [stream application run](../sources/cl18-flexi.txt), r9102, executed 15 items. It includes the Gray stream portability package, Flexi Streams and the file conversion study. Check the [independent receipt](../sources/13-coverage.txt) for the scope of the last part. Eleven partitions on x64 cover 51 source cases. The target sets differ by partition. Their Cartesian products total 459 source and target pairs. Each pair was checked in eight ways, producing 3,672 verified answers.
+
+Multiplying 51 by a single destination count would give the wrong denominator. The Kafka partition alone contributed nine sources multiplied by nine targets and eight checks, or 648 answers. Each of the Unicode demo partitions contributed three times fifteen times eight, or 360. The [receipt auditor](../scripts/13-obligations.mjs) joins the individual results before comparing their totals. These tests supplement the file receiver, image restorer and character microtests. The file conversion partition counts are specific to the archived x64 requests.

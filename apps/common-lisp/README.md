@@ -1137,15 +1137,23 @@ try {
 - `specialize` receives a `Specialization` once per candidate at build time. A `'call'`
   describes the original operator at a single PC. A `'kernel'` has an interval
   proof. A `'loop'` describes a complete [private loop](src/world/native-loop.ts)
-  by its function index, number of reachable `points`, guarded `calls` and
-  `backEdges`. The decisions are independent. For example,
+  by its function index, number of reachable `points`, guarded `calls`,
+  distinct Lisp `helpers` and `backEdges`. The decisions are independent. For example,
   `native(nativeWindow).specialize(c => c.kind !== 'loop')` retains ordinary
   call specialization while disabling the whole-loop optimization.
   Inspect `g.get('sites').functions[i].loop` to see a selected summary.
 - A selected loop carries direct lexical values and fixed-width result packets
   in Mid until completion. It can implement local `GO` and `RETURN-FROM`,
   including nested loops. It declines heap writes, escaping locals, cleanup
-  and calls outside the checked [primitive set](src/world/native-arithmetic.ts).
+  and calls without a proof. Calls can use the checked [primitive set](src/world/native-arithmetic.ts)
+  or the [integer kernel](src/world/kernel.ts) of an already installed fixed-arity
+  Lisp definition. The latter checks its actual closure, original operators,
+  pending activation, observers and input interval. An eager forward call
+  with no definition stays ordinary. New bindings apply even to old callers.
+  Use `native(nativeWindow).specialize(c => c.kind !== 'loop' || !c.helpers)`
+  to keep local loops while excluding loops that require helper proofs.
+  Pass the current backend's `linkage` as the third argument to `extend`
+  to inspect these candidates. A standalone graph has no live definitions.
   A successful invocation publishes the final locals and result once at `done`.
   Failed callee, tracing, numeric or iteration guards continue with the original
   arguments at PC zero. The speculation budget covers one full character range

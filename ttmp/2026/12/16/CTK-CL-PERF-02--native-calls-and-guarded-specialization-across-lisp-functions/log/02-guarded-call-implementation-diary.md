@@ -77,3 +77,51 @@ Read the [design revision](../design-doc/01-keeping-arithmetic-calls-in-native-c
 ### Technical details
 
 The starting revision is `9b64a50`. No tests have run on the feature branch yet.
+
+## Step 2: Integrate helper proofs with the checked private loop
+
+I ported the applicable application changes from `c453b95` and `7f79572`. The new machine interface is committed in `8d2a9ba`. A compiler graph now obtains a private memo of resolved arithmetic expressions and non-owning target words. It uses that same memo when rechecking the candidate layout.
+
+### Prompt Context
+
+See Step 1. The requested implementation needs to work with the parallel compilation-policy changes. I shared the linkage commit with that workstream to give both views of the image installer a common base.
+
+### What I did
+
+Ported only `apps/common-lisp` with `git diff ee47129 c453b95 -- apps/common-lisp | git apply` followed by `git diff c453b95 7f79572 -- apps/common-lisp | git apply`. Confirmed there are no remaining uses of `Original` or `installPool` inside the workspace.
+
+### Why
+
+A helper's body may contain primitive calls the caller does not otherwise reference. A verified helper adds those dependencies to the same transfer map as an ordinary kernel. This lets both entry and loop lowering use one arithmetic emitter.
+
+### What worked
+
+Both patches applied to the merged application. The first changed the machine and backend API, including native frame callers and image tests. The second added the private path and stage inspection metadata.
+
+### What didn't work
+
+No failed commands this step. The candidate still needs live-binding, path-count and timing validation.
+
+### What I learned
+
+The current transfer projection already packs all function cells for a private loop at entry. No special transfer opcode is needed for a hidden operator.
+
+### What was tricky to build
+
+The emitter can calculate an uncommitted integer value on a failed guard because all operations in the admitted IR are total. Only the success edge may publish that value. A committed operation with an effect could not use this protocol.
+
+### What warrants a second pair of eyes
+
+The conditional activation check on a helper and the distinction between a VM-only definition and an observed executable are the critical conditions.
+
+### What should be done in the future
+
+Check the proof with actual redefinition, trace and restore, then obtain matched cost data.
+
+### Code review instructions
+
+Start at `Machine.linkage`, `planLoop` and `frameLayout`. Follow the computed inputs into `pack` and `guardedCall`.
+
+### Technical details
+
+The affine expression inlines raw integer operations only after the compiler derives the exact symmetric interval. The outer loop still handles its own arithmetic overflow and backedge budget.

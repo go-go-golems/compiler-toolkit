@@ -3,6 +3,7 @@ import type { Activation, Linkage, Request } from './backend.ts';
 import type { Code } from './bytecode.ts';
 import type { Word } from './heap.ts';
 import type { Kernel } from './kernel.ts';
+import type { LoopPlan } from './native-loop.ts';
 import { header, type FrameLayout, type FunctionSites, type NativeFunction } from './native-abi.ts';
 import type { Inputs } from './native-transfer.ts';
 import type { World } from './world.ts';
@@ -10,7 +11,7 @@ import type { World } from './world.ts';
 /** Depth counts packets, not values. Only constructors executed inside the
  * region require static storage for secondary values. Calls can return any
  * number of values because an untouched packet stays on the activation. */
-export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): FrameLayout {
+export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel, loop?: LoopPlan): FrameLayout {
   let words: number = header.size;
   const args = new Map<number, number>(), functions = new Map<Word, number>();
   function pair<T>(map: Map<T, number>, key: T) {
@@ -22,7 +23,13 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
   for (const { id } of code.keys ?? []) pair(args, id);
   const groups = new Set<readonly number[]>();
   for (const name of kernel?.dependencies ?? []) pair(functions, name);
-  const widths: number[] = [];
+  const targets = loop?.helpers.size ? new Map<Word, Word>() : undefined;
+  if (targets && loop) for (const [name, helper] of loop.helpers) {
+    targets.set(name, helper.target);
+    for (const dep of helper.proof.dependencies) pair(functions, dep);
+  }
+  // A local RETURN-FROM can transfer a wider packet to a shallower stack.
+  const widths: number[] = loop ? [Math.max(1, loop.resultWidth)] : [];
   for (const { pc, depth, active } of fn.points.values()) {
     groups.add(active);
     const op = code.instructions[pc];
@@ -48,7 +55,7 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
     words += 1 + capacity;
     return { offset, capacity };
   });
-  return { words, args, locals, functions, packets };
+  return { words, args, locals, functions, targets, packets };
 }
 
 export function pack(world: World, linkage: Linkage, layout: FrameLayout, inputs: Inputs,
@@ -75,7 +82,7 @@ export function pack(world: World, linkage: Linkage, layout: FrameLayout, inputs
     const cell = world.symbol(name).function;
     const current = cell.bound ? cell.get() : 0n;
     data[offset] = current;
-    data[offset + 1] = linkage.matches(name, current) ? 1n : 0n;
+    data[offset + 1] = linkage.matches(name, current, layout.targets?.get(name)) ? 1n : 0n;
     if (current !== 0n) words++;
   }
   for (const { offset } of layout.packets) data[offset] = -1n;

@@ -1,7 +1,7 @@
 import { Documented, tk } from '@go-go-golems/compiler-toolkit';
 import { mid, type MidPlan, type MidProgram } from '@go-go-golems/ctk-mid';
 import type { Backend, Executable, FormGraph, FormStages, Linkage, RegionEvent } from './backend.ts';
-import { kernel } from './kernel.ts';
+import { kernel, kernelLookup } from './kernel.ts';
 import type { Specialize } from './native-abi.ts';
 import { nativeFlow } from './native-flow.ts';
 import { pack, publish } from './native-frame.ts';
@@ -37,20 +37,21 @@ export class Native extends Documented<{ plan: string }> implements Backend {
   /** Called at runtime after publishing a request, before its machine effect. */
   observe(callback?: (event: RegionEvent) => void) { this.observer = callback; return this; }
 
-  extend<N extends FormStages>(graph: FormGraph<N>, world: World) {
+  extend<N extends FormStages>(graph: FormGraph<N>, world: World, linkage?: Linkage) {
     const { selected, select } = this;
+    const lookup = kernelLookup(world, linkage);
     const g = graph
       .node('kernel', ['core'], core => kernel(world, core))
       .node('flow', ['bytecode'], nativeFlow)
-      .node('sites', ['flow', 'kernel'], (flow, proof) => nativeSites(flow, world, proof, select))
+      .node('sites', ['flow', 'kernel'], (flow, proof) => nativeSites(flow, world, proof, select, lookup))
       .node('transfers', ['sites'], transfers)
       .node('mid', ['sites', 'kernel'], (sites, proof) => {
-        const loops = tk.stage('cl.verify-sites', () => verifySites(sites, world, proof));
+        const loops = tk.stage('cl.verify-sites', () => verifySites(sites, world, proof, lookup));
         return lowerNative(sites, world, selected, loops);
       });
     g.stages().get('kernel').doc({ summary: 'Prove an optional integer entry interval and its operator dependencies.' });
     g.stages().get('flow').doc({ summary: 'Resolve packet depths, active roots and control edges at each reachable instruction.' });
-    g.stages().get('sites').doc({ summary: 'Assign activation lanes and select guarded calls, arithmetic kernels and private loops.' });
+    g.stages().get('sites').doc({ summary: 'Choose guarded operations, prove calls within loops and assign activation lanes.' });
     g.stages().get('transfers').doc({ summary: 'Plan the exchange with generated code at each resumption.' });
     g.stages().get('mid').output('Resumable Mid').doc({ summary: 'Check the maps and compile every function to Mid.' });
     return g;
@@ -58,7 +59,7 @@ export class Native extends Documented<{ plan: string }> implements Backend {
 
   compile<N extends FormStages>(graph: FormGraph<N>, world: World, linkage: Linkage): Executable {
     const observe = this.observer;
-    const g = this.extend(graph, world);
+    const g = this.extend(graph, world, linkage);
     const program = g.get('mid');
     const { functions } = g.get('sites');
     const entries = g.get('transfers');

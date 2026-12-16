@@ -159,7 +159,7 @@ test('observed calls, late redefinition and an unbound cell use the live machine
   hit('(late 3)', '5');
 });
 
-test('stateful loops, nonstandard symbols and incompatible packets stay on the ordinary path', t => {
+test('stateful loops and incompatible packets stay ordinary, a shadowed operator uses its own definition', t => {
   const { s, choices, define, check } = session(t);
   s.evaluate(`(defparameter *effects* 0)
     (defpackage :other (:use :cl) (:shadow :+) (:export :+))
@@ -172,12 +172,13 @@ test('stateful loops, nonstandard symbols and incompatible packets stay on the o
     (defun shadow (n) (let ((x 0)) (dotimes (i n x) (setq x (other:+ x i)))))
     (defun mismatched (n) (dotimes (i n (values)) (when (= i 1) (return (values 2 3)))))
     (defun defaulted (n &optional (x 1)) (dotimes (i n x) (incf x)))`);
-  assert.equal(choices.some(c => c.kind === 'loop'), false);
+  // OTHER:+ is not CL:+. Its own proved subtraction can run inside SHADOW.
+  assert.deepEqual(choices.filter(c => c.kind === 'loop').map(c => c.helpers), [1]);
   check('(let ((x (list 3))) (values (writer 4 x) (car x)))', '7','7');
   check('(values (cleanup 2) (count-special 3))', '2','5');
   check('(callback 3 (lambda (i) (incf *effects* i))) *effects*', '8');
   check('(funcall (capture 3))', '3');
-  check('(shadow 4)', '-6');
+  assert.equal(check('(shadow 4)', '-6')[0].kernel, 1);
   check('(mismatched 0)');
   check('(mismatched 2)', '2','3');
   check('(defaulted 4)', '5');

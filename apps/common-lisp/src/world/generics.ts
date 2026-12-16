@@ -1,3 +1,5 @@
+import { readGenerics, writeGenerics } from './generic-wire.ts';
+import type { Read, Ref } from './wire.ts';
 import { isString, text } from './array-text.ts';
 import { specialOperator } from './compiler-symbols.ts';
 import type { MacroRuntime } from './expand.ts';
@@ -15,11 +17,11 @@ import { functionName, Syntax } from './syntax.ts';
 import type { World } from './world.ts';
 
 type SystemMethod = {
-  optional?: number; rest?: boolean; keys?: Word[]; allowOtherKeys?: boolean; captures?: Word[];
+  optional?: number; rest?: boolean; keys?: Word[]; allowOtherKeys?: boolean;
   initargs?: boolean;
 };
 export interface MethodTable {
-  builtin(name: Word, specializers: Word[], body: (args: Word[]) => Word[], options?: SystemMethod): Word;
+  builtin(name: Word, specializers: Word[], body: Method['body'], options?: SystemMethod): Word;
   remove(method: Word): void;
   keywords(name: Word, required: Word[]): Set<Word> | undefined;
   call(name: Word, args: Word[]): Word[];
@@ -38,7 +40,6 @@ function* methodEdges(m: Method) {
   if (typeof m.body === 'bigint') yield m.body;
   yield* m.signature.keys ?? [];
   yield* m.qualifiers;
-  yield* m.captures;
   for (const spec of m.specializers) yield 'cls' in spec ? spec.cls : spec.eql;
 }
 
@@ -49,6 +50,7 @@ export class Generics implements MethodTable {
   private readonly world: World;
   private readonly machine: Machine;
   private readonly combinations: Combinations;
+  readonly builtins = new Map<string, Word>();
   private readonly functions = new Map<Word, Generic>();
   private readonly methods = new Map<Word, Method>();
   private readonly callable: (capture: Word) => Word;
@@ -60,7 +62,7 @@ export class Generics implements MethodTable {
     this.callable = machine.binder((fn, args) => this.dispatch(this.generic(fn), args), 'GENERIC-FUNCTION');
     this.combinations = new Combinations(macros, new MethodCalls(world, machine), x => this.method(x),
       body => this.create({ signature: { required: 0, optional: 0, rest: true, allowOtherKeys: false },
-        qualifiers: [], specializers: [], body, captures: [] }));
+        qualifiers: [], specializers: [], body }));
     this.protocol();
     this.definitions(macros);
   }
@@ -89,25 +91,49 @@ export class Generics implements MethodTable {
     const fn = this.callable(w.nil);
     h.set(fn, 1, fn);
     const g: Generic = { fn, name, methods: [], order: [], revision: 0, combination: [] };
-    const retire = w.types.registerGeneric(fn);
+    this.trackGeneric(g);
+    symbol.function.set(fn);
+    return g;
+  }
+
+  private trackGeneric(g: Generic) {
+    const { lookup, world } = this, { fn } = g;
+    const retire = world.types.registerGeneric(fn);
     this.functions.set(fn, g);
-    const { lookup } = this;
-    h.attach(fn, function* () { yield* edges(g); yield* lookup.references(g); }, () => {
+    world.heap.attach(fn, function* () { yield* edges(g); yield* lookup.references(g); }, () => {
       lookup.retire(g);
       retire();
       this.functions.delete(fn);
     });
-    symbol.function.set(fn);
-    return g;
   }
 
   private create(data: Omit<Method, 'object'>) {
     const w = this.world;
     const object = w.heap.allocate('record', [w.cl('STANDARD-METHOD')]);
     const m = { object, ...data };
-    this.methods.set(object, m);
-    w.heap.attach(object, () => methodEdges(m), () => { this.methods.delete(object); });
+    this.trackMethod(m);
     return m;
+  }
+
+  private trackMethod(m: Method) {
+    const { object } = m;
+    this.methods.set(object, m);
+    this.world.heap.attach(object, () => methodEdges(m), () => { this.methods.delete(object); });
+  }
+
+  save(ref: Ref) { return writeGenerics(this.functions.values(), this.methods.values(), ref); }
+
+  restore(data: unknown, read: Read) {
+    this.lookup.clear();
+    const { functions, methods } = readGenerics(this.world, data, read, this.methods);
+    this.functions.clear();
+    this.methods.clear();
+    for (const m of methods) {
+      // A kernel method already has the destination's traced metadata.
+      if (typeof m.body === 'function') this.methods.set(m.object, m);
+      else this.trackMethod(m);
+    }
+    for (const g of functions) this.trackGeneric(g);
   }
 
   private add(g: Generic, method: Method) {
@@ -126,18 +152,24 @@ export class Generics implements MethodTable {
     g.revision++;
   }
 
-  builtin(name: Word, specializers: Word[], body: (args: Word[]) => Word[], options: SystemMethod = {}) {
-    const { optional = 0, rest = false, keys, allowOtherKeys = false, captures = [] } = options;
+  builtin(name: Word, specializers: Word[], body: Method['body'], options: SystemMethod = {}) {
+    const { optional = 0, rest = false, keys, allowOtherKeys = false } = options;
     return this.world.heap.scope(keep => {
       keep(name);
       specializers.forEach(keep);
-      captures.forEach(keep);
+      if (typeof body === 'bigint') keep(body);
       keys?.forEach(keep);
       const g = this.ensure(name, true);
       keep(g.fn);
       const signature = { required: specializers.length, optional, rest, keys, allowOtherKeys };
-      const m = this.create({ body, captures, signature, initargs: options.initargs,
+      const m = this.create({ body, direct: typeof body === 'bigint', signature, initargs: options.initargs,
         qualifiers: [], specializers: specializers.map(cls => ({ cls })) });
+      if (typeof body === 'function') {
+        const w = this.world;
+        const key = JSON.stringify([w.symbol(name).name, ...specializers.map(cls => w.symbol(w.types.className(cls)!).name)]);
+        if (this.builtins.has(key)) throw Error('duplicate kernel method ' + key);
+        this.builtins.set(key, m.object);
+      }
       this.add(g, m);
       return m.object;
     });
@@ -253,7 +285,7 @@ export class Generics implements MethodTable {
       const qualifiers = s.items(q), specializers = this.specializers(specs);
       const g = this.ensure(functionName(w, source));
       if (!g.signature) g.parameters = required;
-      const method = this.create({ qualifiers, specializers, signature, body, captures: [], inline: inline !== nil });
+      const method = this.create({ qualifiers, specializers, signature, body, inline: inline !== nil });
       this.document(method.object, doc);
       this.add(g, method);
       return [method.object];

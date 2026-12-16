@@ -17,7 +17,8 @@ test('system methods are ordinary callable generic objects with traced captures 
     const fallback = table.builtin(name, [w.types.requireClass(w.t)], () => [w.nil]);
     assert.equal(table.overridden(name, [x], fallback), false);
     const word = h.string('traced');
-    const original = table.builtin(name, [integer], args => [word, ...args], { captures: [word] });
+    const capture = machine.binder((held, args) => [held, ...args], 'DESCRIBE-WORD');
+    const original = table.builtin(name, [integer], capture(word));
     const fn = machine.fn(name);
     h.scope(keep => {
       keep(original);

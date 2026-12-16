@@ -1,3 +1,5 @@
+import { definition, fields } from '../src/world/class-forms.ts';
+import { classFields } from '../src/world/class-wire.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Heap, Session, World } from '../src/index.ts';
@@ -142,4 +144,22 @@ test('a saved host closure is resolved against the new registration, never its o
     image.ref(host.procedure(()=>[a.nil]));
     assert.throws(()=>image.finish(),/unregistered/);
   } finally { host.close(); target.close(); }
+});
+
+test('direct and inherited class slots retain one shared cell across field relocation', () => {
+  const d = definition(), e = definition(), cell = { value: 4n };
+  d.slots.set(2n, { name: 2n, keys: [], shared: cell });
+  e.slots.set(6n, { name: 6n, keys: [], shared: { value: 4n } });
+  const layout = { owner: 8n, order: [10n], ...fields([d,e]) };
+  const before = classFields(), after = classFields();
+  const ref = (x: bigint) => Number(x), move = (i: number) => BigInt(i) + 12n;
+  const old = before.layout.write(layout, ref);
+  const current = before.definition.write(d, ref);
+  const copy = after.layout.read(old, move);
+  const direct = after.definition.read(current, move);
+  direct.slots.get(14n)!.shared!.value = 20n;
+  assert.equal(copy.slots.get(14n)!.shared!.value, 20n);
+  assert.equal(copy.slots.get(18n)!.shared!.value, 16n);
+  assert.equal(cell.value, 4n);
+  assert.throws(() => classFields().definition.read(current, move), /unknown shared slot/);
 });

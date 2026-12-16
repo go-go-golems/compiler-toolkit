@@ -330,3 +330,71 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites cl/image-emit,cl/image-process,cl/image-stress,cl/image,cl/image-objects,typecheck/apps/common-lisp; npm run -s gate -- unlink 70-image-transfer.local.ts
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites typecheck/apps/common-lisp,cl/image,cl/image-system;
 ```
+
+## Step 6 — Rebind the program in a new process and separate compilation costs from the calls
+
+The two producer hosts exercised fresh child processes, the VM, the native window and a forced-collection consumer. The independent cross-host consumption request is still running. Direct entry calls remove wrapper compilation from the per-call measurements.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Integrated Gray streams in `07081bb`, declared foreign signatures in `2ac8508`, typed availability in `07c9f82`, SQLite integration in `5ba799b` and ASDF client and cache work in `a3aa089`.
+- Committed `50f6ea3` for `KernelSession.call`, its shared entry path, direct redefinition tests, re-framed invalid payloads and transport. `43-verify.py` checks the exact digest and architecture in each archived compressed record.
+- Reproduced the octet issue, merged the array design as `b983782`, uploaded the addendum and verified its title with `remarquee cloud ls`. The library follows a text path for a vector incorrectly upgraded to T. The numeric store of 256 also succeeded on the old implementation.
+- Prepared a controller for VM, eager native, selected native and SBCL. Each one owns a temporary filesystem and three independent processes. Added `46-protocol.lisp` to observe ASDF's own component methods. Probed `wait4` and `save-lisp-and-die` before relying on the fresh process boundary. Added a native application selection through the existing Backend.compile extension point.
+
+### Why
+
+A fresh process reveals references into the original arena and host-only caches. Calling a name checks redefinition. Calling a retained closure distinguishes a historical binding from a new one. Inspecting only process time would confuse a faster application with a faster bootstrap or a hidden cache miss.
+
+### What worked
+
+- Gate r8292 passed all nine requested items on tree `e0da29f750f8e622`, including both emitters and both stress consumers. The records decoded to 330,326 bytes on x64 and 330,332 bytes on arm64. The transport asserts each producer's SHA-256 without requiring equal bytes across platforms.
+- Tree `85f7a44a09d4a1fe` passed type checking and all 21 image tests twice. A dynamic callee returned both live values across collection. The re-framed images failed at the intended library, entry, literal pool or closure validation.
+- The pilot saved a 39,622,672 byte SBCL process core and reported 43 after resuming from 42. The selected policy passed the complete correctness controller at `bb866c4be4d719e2`. The initial SAMPLE call crossed into generated code four times.
+- `npm run -s gate -- plan timing` selected one x64 timed item, independently of the suite link for the other transport work.
+
+### What didn't work
+
+- `git diff --cached --check` reported `log/01-implementation-diary.md:331: trailing whitespace.` Trimmed the reproduced command before `decd18c`.
+- `git merge --no-ff e6dcf27 -m 'Route stream operations through the extensible protocol and include Flexi coverage'` reported `CONFLICT (content): Merge conflict in apps/common-lisp/src/world/streams.ts`. Preserved both the image ownership test and the capture guard. A following merge before resolution reported `error: Merging is not possible because you have unmerged files.` Retried `git merge --no-ff 2d63588c -m 'Integrate the declared C ABI and validate its signatures before resuming calls'`. The README conflicted. Kept the two independent sections on the stream protocol and C bindings.
+- `rg -n 'timing\(|type.*Timing' tools/gate/src/config* |head -18` produced `no matches found: tools/gate/src/config*`. Used `tools/gate/docs/config-api.md`.
+- The first worker request below at `8159b46912d4687f` returned `Error: expected an absolute provider root` on both CTK jobs, followed by `BrokenPipeError: [Errno 32] Broken pipe` during cleanup. Passed the temporary absolute path from the controller and allowed an already closed pipe at cleanup. The SBCL observation failed with `AssertionError: ({'commit': 'local', 'label': 'check', 'engine': 'sbcl', 'role': 'restore', 'rotation': 0, 'order': 0, 'version': '2.2.9.debian'}, 'repeat', [['L', 'package', '0'], ['L', 'ops', '0'], ['L', 'reader', '0']], ())`. Preserved product stamps until the restored worker exits. See `sources/46-initial-*.txt`.
+- `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8292 cl/image-emit@x64 --tail 10` first reported `no fetch ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc (g.fetch)` after config 70 was unlinked. The measurement config now installs the pins itself if absent. `npm run -s gate -- plan test --base 7a2a98a --suites cl/system-sbcl` reached `error: unable to create temporary file: Read-only file system` during temporary indexing. Reran with Git directory write access. `npm run -s gate -- plan timing --label cl17-systems` reported `gate: unknown argument --label`. Removed the label from plan.
+- Diagnostic `tail -3` on a brace expansion of multiple logs reported `tail: option used in invalid context -- 3`. Used `tail -n 3`. Trying to read a path variable still being set during a concurrent upload reported `cat: undefined: No such file or directory`. Checked the actual filename once the upload command returned.
+
+### What I learned
+
+Changing a product stamp is visible to the resumed ASDF plan. A repeat-load test that mutates the filesystem between image save and restore no longer tests unchanged inputs. Use a separate role for a deterministic strictly newer edit.
+
+### What was tricky to build
+
+The caller can pass a borrowed result packet directly to call. The machine roots its function designator and arguments before executing the operation, and the Session owns the returned packet until the next submission. The API forbids reentrant public submissions even from a synchronous callback.
+
+### What warrants a second pair of eyes
+
+Review which Core span selects native lowering, and compare action lists, program counts and native entries across all roles. Old transfer records remain useful evidence only for their matching kernel. Reissue both directions after changing the octet layout.
+
+### What should be done in the future
+
+Run a balanced rotation on uu, then combine the ASDF image with a real database callback. Retain the consumer evidence for each layout.
+
+### Code review instructions
+
+Read `world/session.ts` beside `machine.ts`, then the last two cases of `test/image.test.ts`. Review the pilot's negative results before interpreting any timing table.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites cl/image-emit,cl/image-process,cl/image,cl/image-stress,typecheck/apps/common-lisp; npm run -s gate -- unlink 70-image-transfer.local.ts
+set -e; for arch in x64 arm64; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8292 cl/image-emit@$arch --tail 10 | sed -n "s/^.*| IMAGE /IMAGE /p" > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/43-$arch.txt; done; python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/43-verify.py
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites cl/image-receive,cl/image-system; npm run -s gate -- unlink 70-image-transfer.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/system-worker; npm run -s gate -- unlink 71-system-bench.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/system-vm,cl/system-native,cl/system-sbcl,typecheck/apps/common-lisp; npm run -s gate -- unlink 71-system-bench.local.ts
+npm run -s gate -- plan timing --label cl17-systems; CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/system-selected
+remarquee upload bundle /tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/02-specialized-octet-vectors-for-bivalent-gray-stream-i-o.md --name "CTK-CL-017 Octet arrays and the Gray stream protocol" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```

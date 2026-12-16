@@ -23,6 +23,12 @@ Pass attempt 1 compile 43 load 43 Perl/character/simple starts 1 1 1 success sum
 Native invocation delta 1128187339
 Pass attempt 2 compile 43 load 43 Perl/character/simple starts 1 1 1 success summaries 1 test/parent completions 1 1
 Native invocation delta 1131792505
+28-direct-native-x64.txt.gz
+r8359 cl/asdf-native-ppcre-upstream @x64 (job j8360 on uu): its items passed
+Pass attempt 1 compile 43 load 43 Perl/character/simple starts 1 1 1 success summaries 1 test/parent completions 1 1
+Native invocation delta 1128655594
+Pass attempt 2 compile 43 load 43 Perl/character/simple starts 1 1 1 success summaries 1 test/parent completions 1 1
+Native invocation delta 1131008376
 28-direct-vm-arm64.txt.gz
 r8590 cl/asdf-ppcre-upstream @arm64 (job j8592 on bling): its items passed
 Pass attempt 1 compile 43 load 43 Perl/character/simple starts 1 1 1 success summaries 1 test/parent completions 1 1

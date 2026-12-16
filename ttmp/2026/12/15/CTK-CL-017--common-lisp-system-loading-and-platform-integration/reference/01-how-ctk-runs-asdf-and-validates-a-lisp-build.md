@@ -360,7 +360,16 @@ The [overall verdict for `r8285`](../sources/25-full-remote.txt.gz) was a failur
 
 [The native reload experiment](../scripts/49-reload.mjs) keeps the eager load sequence and runs an actual scanner after each load. With the correction, [x86-64](../sources/49-reload-x64.txt) and [AArch64](../sources/49-reload-arm64.txt) both compiled 43 files, recompiled 43 files, then compiled zero. [The Gate verdict](../sources/cl17-reload.txt) used the ordinary JavaScript heap limit. This experiment checks retention across repeated builds. The direct `TEST-OP` jobs separately evaluate the upstream suite. A combined eager load followed by the complete native `TEST-OP` has not been repeated since the fix. The [local x86-64 VM job](../sources/25-eager-vm-local.txt.gz) did complete that sequence with both check settings.
 
-The [AArch64 native result](../sources/28-direct-native-arm64.txt.gz) has two completed direct passes, both with 43 compile and 43 load events. The harness boots ASDF on the VM, calls `session.use(backend)`, reads the invocation counter and requests `app.perform('test-op', 'cl-ppcre')`. After checking the scanner, stream and test results, it reads the counter again. The lines marked `Post-load native invocations` report that difference, 1,128,187,339 with checks off and 1,131,792,505 with checks on in this job. This interval includes execution of the library build, suite and probes. The numbers establish native activity and carry no information about elapsed time.
+[The native Gate request](../sources/28-native-fixed.txt.gz) on tree `bf100d2f7593166b` passed the complete direct `TEST-OP` on both targets. Each job ran twice, once per toolkit check mode. Each pass reported 43 compile events, 43 load events, entry into all three test groups, the upstream success message and completion of both ASDF test actions. The native request incorporated the executable lifetime correction in `1116b1c`. The integrated VM request ran later on a different tree.
+
+The harness boots ASDF on the VM, calls `session.use(backend)`, reads the invocation counter and requests `app.perform('test-op', 'cl-ppcre')`. After checking the scanner, stream and test results, it reads the counter again. The lines marked `Post-load native invocations` report that difference.
+
+| Target and raw observations | Checks off | Checks on |
+|---|---:|---:|
+| [x86-64, j8360](../sources/28-direct-native-x64.txt.gz) | 1,128,655,594 | 1,131,008,376 |
+| [AArch64, j8361](../sources/28-direct-native-arm64.txt.gz) | 1,128,187,339 | 1,131,792,505 |
+
+The interval includes execution of the library build, suite and probes. The test constructs random character subsets separately on each run. The numbers establish native activity and carry no information about elapsed time. The direct results give eight full upstream passes across two architectures, two execution engines and two check settings.
 
 Use [the event counter](../scripts/25-test-op-evidence.sh) to reproduce [the observed action counts](../sources/25-test-op-counts.txt). The script distinguishes entry into each test group from the single Lisp success summary and the two ASDF completions. A fatal error produces a partial row. An incomplete row describes how far execution progressed.
 

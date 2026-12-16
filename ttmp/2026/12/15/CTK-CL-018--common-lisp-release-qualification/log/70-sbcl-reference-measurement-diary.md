@@ -214,3 +214,77 @@ Compare the `stock` and `ordered` conditions in `71-rt.lisp` to rt.lsp lines 234
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-ordered,cl/sbcl-rt-stock
 python3 -c "import base64,gzip; print(gzip.decompress(base64.b64decode(base64.b64encode(gzip.compress(b'RT')),validate=True)))"
 ```
+
+## Step 4 — Measure all eligible entries while retaining the interrupted case
+
+The original ordered job on local tree `bcf8ac283b3cdcf1` stopped making progress at `START COPY-SEQ.19`. The earlier CL-014A investigation had reported the same reference operation. Instead of deleting the entry from the test set I used RT's public continuation mechanism. The revised jobs preserve the entry and mark it as interrupted. Commit `08b015c` remains the initial observation implementation.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Ran four fresh SBCL processes in r9048. The only difference between the two sequences was the original ENSURE-DIRECTORIES-EXIST.8 case. Repeated the pair in the opposite order.
+- Verified a timer on the same SBCL test thread with COPY-SEQ.18, .19 and .20. The helper only interrupts the repeated observation of COPY-SEQ.19, with a five-second interval from CL-014A's complete registration cost. It calls RT:CONTINUE-TESTING. The pending bit stays true. No synthetic Lisp result or assertion replaces the missing answer.
+- Ran both complete registry paths with the observer in place. Each job read the validated archive and the manifest afresh. The ordered path used RT::DO-ENTRY, the stock path used RT:DO-TESTS. Both used the same interruption policy. I also ran these jobs on the local SBCL release to expose package-version sensitivity.
+- Preserved the original Gate frames as compressed logs and decoded the exact RT failures. Added `73-compare.py` to join a single CTK profile to the primary SBCL reference while preserving all disabled, omitted and unobserved entries.
+- Submitted the independent discrepancy replays as r9080. Each selected test runs first in its own freshly registered process. The printer's 66 failures account for most of the diagnostic volume, so the printer has its own job. The other 80 primary discrepancies include the interrupted case. I also included the three extra identities found on the other SBCL release.
+
+### Why
+
+A stalled reference cannot prove either a system failure or a correct return packet. Continuing through RT itself preserves both the original disabled cases and the original comparison for every other entry. A comparison across releases checks how much depends on the chosen reference.
+
+### What worked
+
+The three-form local probe on `f6680c69b36e30dc` and remote j9068 left COPY-SEQ.19 pending and returned COPY-SEQ.18 and .20. Both complete paths agreed on all 21,829 name dispositions in each profile.
+
+- On uu, r9067 tree `50d98373278a11c8` passed all three collection demands. SBCL 2.1.11.debian attempted 21,823 eligible entries with 21,677 successes, 145 mismatches and one interruption. No expected-failure flags were set. Four OPEN cases were disabled by the archive and two loader cases were omitted.
+- Locally, tree `ee8814b80e1fcd8b` used SBCL 2.2.9.debian. Its two jobs agreed on 21,674 successes, 148 mismatches and the same interruption. The three additional names are SYMBOL-FUNCTION.ERROR.5, NSTRING-UPCASE.11 and NSTRING-DOWNCASE.11.
+- In r9048, four consumers failed twice without the directory prerequisite and passed twice with it. The observed file existence after each process agreed with that intervention.
+- The primary ordered frame contained 2,715,608 bytes of JSON. The encoded payload in the Gate log was 494,864 bytes. The stock control packet was 585,348 bytes in the log. Both SHA-256 checks matched after decompression.
+
+### What didn't work
+
+The initial unguarded local job on `bcf8ac283b3cdcf1` was still on COPY-SEQ.19 after several minutes. Its last marker was `START COPY-SEQ.19`. The original r8841 and local jobs remain open until the outer scheduler deadlines. A diagnostic `git log --oneline --all -- ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/*sequences*.tsv` hit `zsh:1: no matches found: ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/*sequences*.tsv` because those files were absent at the worktree base. I reviewed the historical CL-014A sequence scripts directly. The first `git diff --cached --check` reported `71-discrepancies.tsv:31: trailing whitespace.` because the timeout has no diagnostic. I used a dash in the digest column for that row.
+
+### What I learned
+
+Failure diagnostics can be bigger than Gate's entire tail budget. The single PRINT.BACKQUOTE.RANDOM.14 report occupies 1,338,208 UTF-8 bytes on uu. The printout is preserved exactly in the compressed failure JSON. Shortening that output would remove part of the mismatching form or packet.
+
+### What was tricky to build
+
+A naive condition around evaluation would also intercept RT's own error-handling cases. The timer checks the live RT name and dynamic in-test state, uses the test thread, and delegates the nonlocal exit to RT. The only exceptional outcome is the timed-out entry. The count of pending tests includes it.
+
+### What warrants a second pair of eyes
+
+The primary and secondary observations differ by host as well as by SBCL version. They show a reproducible difference under those profiles, without attributing it solely to an SBCL code change. A CTK case and SBCL case can both fail for different reasons. Inspect the packets before interpreting the comparison.
+
+### What should be done in the future
+
+Keep the early deadline failures separate. Validate the new fresh replays and investigate any changed disposition. Preserve all observed discrepancies, including those carrying notes about known implementation choices.
+
+### Code review instructions
+
+Start with `71-ledger.txt` and `71-discrepancies.tsv`. Reproduce the digest checks with `71-ledger.py`. Inspect `74-interrupt.lisp` against rt.lsp's CONTINUE-TESTING, then compare `72-effect-records.json` and `73-profile-comparison.txt`.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-ordered
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-effects
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9048 cl/sbcl-rt-effects@x64 --tail 170
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/72-inspect.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/72-effects-log.txt.gz --save 72-effect-records > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/72-effects-summary.txt
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-interrupt
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-ordered,cl/sbcl-rt-stock
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-interrupt,cl/sbcl-rt-ordered,cl/sbcl-rt-stock
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9067 cl/sbcl-rt-interrupt@x64 --tail 40
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9067 cl/sbcl-rt-ordered@x64 --tail 60
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9067 cl/sbcl-rt-stock@x64 --tail 65
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/71-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/57198e-j2/log /home/manuel/.cache/ctk-gate/gated/local-jobs/57198e-j3/log
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/71-ledger.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-local-ordered.txt.gz ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-local-stock.txt.gz > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-local-ledger.txt
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/71-ledger.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-ordered-log.txt.gz ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-stock-log.txt.gz --compare ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-local-ordered.txt.gz --save > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/71-ledger.txt
+for cohort in 04-language 06-types 88-context-vm 88-context-native; do python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/73-compare.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/$cohort.tsv || exit 1; done > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/73-profile-comparison.txt
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-fresh-printer,cl/sbcl-rt-fresh-other
+docmgr doctor --ticket CTK-CL-018
+```

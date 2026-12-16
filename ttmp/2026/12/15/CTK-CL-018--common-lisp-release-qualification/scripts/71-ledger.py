@@ -48,7 +48,9 @@ def check(data, mode, manifest):
         assert (name, state) == (expected['name'], expected['state'])
         assert expected_failure in ('0', '1')
         if state == 'pending':
-            assert result in ('pass', 'fail')
+            assert result in ('pass', 'fail', 'timeout')
+            if result == 'timeout':
+                assert name == 'COPY-SEQ.19'
         else:
             assert result == 'unrun'
             if state == 'disabled':
@@ -76,10 +78,21 @@ def save(ordered, stock):
             chapters.setdefault(chapter, Counter())[result] += 1
     with (sources / '71-chapters.tsv').open('w') as file:
         writer = csv.writer(file, delimiter='\t', lineterminator='\n')
-        writer.writerow(['chapter', 'registered', 'pass', 'fail', 'unrun'])
+        writer.writerow(['chapter', 'registered', 'pass', 'fail', 'timeout', 'unrun'])
         for name, counts in chapters.items():
-            writer.writerow([name, sum(counts.values()), counts['pass'], counts['fail'], counts['unrun']])
-    (sources / '71-failures.json').write_text(json.dumps(ordered['failures'], ensure_ascii=False, indent=2) + '\n')
+            writer.writerow([name, sum(counts.values()), counts['pass'], counts['fail'], counts['timeout'], counts['unrun']])
+    diagnostics = (json.dumps(ordered['failures'], ensure_ascii=False, indent=2) + '\n').encode()
+    (sources / '71-failures.json.gz').write_bytes(gzip.compress(diagnostics, mtime=0))
+    with (sources / '71-discrepancies.tsv').open('w') as file:
+        writer = csv.writer(file, delimiter='\t', lineterminator='\n')
+        writer.writerow(['name', 'chapter', 'notes', 'ordered', 'stock', 'diagnostic_bytes', 'diagnostic_sha256'])
+        for entry, row, control in zip(registry, ordered['rows'], stock['rows']):
+            name, state, notes, _, result = row
+            if state != 'pending' or result == control[-1] == 'pass':
+                continue
+            text = ordered['failures'].get(name, '').encode()
+            writer.writerow([name, entry['chapter'], notes, result, control[-1],
+                             len(text), sha256(text).hexdigest() if text else '-'])
     transcript = stock['transcript'].encode()
     (sources / '71-stock-transcript.txt.gz').write_bytes(gzip.compress(transcript, mtime=0))
     print('Stock transcript', len(transcript), 'bytes, sha256', sha256(transcript).hexdigest())
@@ -89,6 +102,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ordered', type=Path)
     parser.add_argument('stock', type=Path)
+    parser.add_argument('--compare', type=Path, help='A second SBCL profile in original order')
     parser.add_argument('--save', action='store_true')
     args = parser.parse_args()
     ordered = frame(args.ordered)
@@ -102,6 +116,16 @@ def main():
     print('Failures in both', len(failed & control))
     print('Ordered only', sorted(failed - control))
     print('Stock only', sorted(control - failed))
+    print('Different outcomes', [(a[0], a[-1], b[-1]) for a, b in zip(ordered['rows'], stock['rows'])
+                                 if a[-1] != b[-1]])
+    if args.compare:
+        peer = frame(args.compare)
+        print('Comparison profile', peer['flags'].splitlines()[0])
+        check(peer, 'ordered', registry)
+        for a, b in zip(ordered['rows'], peer['rows']):
+            if a != b:
+                print(a[0], 'ordered', a[-1], 'comparison', b[-1],
+                      'same flags' if a[:-1] == b[:-1] else 'flags differ')
     if args.save:
         save(ordered, stock)
 

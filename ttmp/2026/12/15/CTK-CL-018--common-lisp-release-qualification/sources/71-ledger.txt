@@ -1,0 +1,25 @@
+74-ordered-log.txt.gz json-bytes 2715608 base64-bytes 494864 sha256 68f41aafdca3408ecd165550af1f9e992e1c4a190e692433c2f8adabffb7a117
+74-stock-log.txt.gz json-bytes 3100911 base64-bytes 585348 sha256 ff38264221c0559529db72dc914dcb4523b66b580aa745b6ccc2a85350c5cdf2
+SBCL 2.1.11.debian X86-64
+registered 21829 pending 21823
+catch T compile NIL expand NIL expected NIL optimization ((SAFETY 3))
+disabled (:OPEN-IF-EXISTS-NEW-VERSION-NO-ERROR)
+limit COPY-SEQ.19 two sightings 5s apart, RT:CONTINUE-TESTING
+features (:X86-64 :GENCGC :64-BIT :ANSI-CL :COMMON-LISP :ELF
+          :IEEE-FLOATING-POINT :LINUX :LITTLE-ENDIAN :PACKAGE-LOCAL-NICKNAMES
+          :SB-CORE-COMPRESSION :SB-LDB :SB-PACKAGE-LOCKS :SB-THREAD :SB-UNICODE
+          :SBCL :UNIX)
+
+ordered Counter({'pass': 21677, 'fail': 145, 'unrun': 6, 'timeout': 1})
+stock Counter({'pass': 21677, 'fail': 145, 'unrun': 6, 'timeout': 1})
+Failures in both 145
+Ordered only []
+Stock only []
+Different outcomes []
+74-local-ordered.txt.gz json-bytes 2715690 base64-bytes 495664 sha256 6a7a445e82f6dfd5b749ec3c0aa9fd83d9e4b62390df78633c2836afc4cc4058
+Comparison profile SBCL 2.2.9.debian X86-64
+ordered Counter({'pass': 21674, 'fail': 148, 'unrun': 6, 'timeout': 1})
+SYMBOL-FUNCTION.ERROR.5 ordered pass comparison fail same flags
+NSTRING-UPCASE.11 ordered pass comparison fail same flags
+NSTRING-DOWNCASE.11 ordered pass comparison fail same flags
+Stock transcript 2068147 bytes, sha256 21f907c2054dc6fe905ad792b05518b8263f811bd1b99648669a14a44113c9c8

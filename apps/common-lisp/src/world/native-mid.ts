@@ -7,7 +7,10 @@ import { emitKernel, type Kernel } from './kernel.ts';
 import { header, needsService, type FunctionSites, type NativeSites } from './native-abi.ts';
 import type { World } from './world.ts';
 
-function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world: World, loop: LoopPlan | undefined) {
+/** @internal Keep the verified frame protocol independent of how a proved
+ * integer body is emitted. The in-process target requires a call-free body. */
+export function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world: World,
+    loop: LoopPlan | undefined, emit: typeof emitKernel = emitKernel) {
   const c = new MidControl(b);
   const { layout, points, resumes } = fn;
   const { instructions, required } = program.functions[fn.id];
@@ -40,7 +43,7 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
       require(b['i64.ge_s'](arg, word(-bound)));
       require(b['i64.le_s'](arg, word(bound)));
     }
-    const raw = emitKernel(b, k, args.map(arg => b['i64.shr_s'](arg, one)));
+    const raw = emit(b, k, args.map(arg => b['i64.shr_s'](arg, one)));
     return { valid, value: b['i64.shl'](raw, one) };
   }
 

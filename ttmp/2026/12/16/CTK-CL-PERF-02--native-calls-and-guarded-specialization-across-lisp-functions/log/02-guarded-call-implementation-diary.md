@@ -180,3 +180,54 @@ Read `native-helpers.test.ts` against the case matrix in the guide. Review the d
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --also cl/helpers,typecheck/apps/common-lisp --suites cl/helpers,typecheck/apps/common-lisp
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --also cl/helper-paired --suites cl/helper-paired
 ```
+
+## Step 4: Compare a private typed call with substitution
+
+A separate native process can execute an ordinary typed Mid call. This let me preserve Run's stricter in-process contract and test whether sharing a single emitted arithmetic leaf reduces the generated code. The normal implementation substitutes this body. The comparison uses the same Lisp input, loop and frame-lowering code for both choices.
+
+### Prompt Context
+
+See Step 1 and the guide's two lowering experiments. The validation driver and its first focused tests were committed in `de5728f`.
+
+### What I did
+
+- Added a private callback to `emitFunction` for the isolated lowering study. The production path still uses `emitKernel`.
+- Wrote [the direct-call experiment](../scripts/05-private.mjs). It builds one, two and four static helper sites, declares a private two-i64-argument leaf for the direct variant, disables automatic inlining on both sides and verifies SSA and Mid before and after optimization.
+- Reused `nativeInstance` for execution outside the main process. The child memory is accessed by a word transfer adapter for the experiment. No loader permission changed.
+- Added checks for a repeatedly declining deferred selector and a reentrant STEP edit. Launched all reached package tests with the focused suites attached.
+
+### Why
+
+A direct call can avoid duplicating arithmetic, but introduces argument passing and registers that must survive the call. The first sharing case is two sites. Doubling that case gives a trend control. The fixed call ABI of an in-process native window does not support such a module.
+
+### What worked
+
+[r10616](../sources/05-private.txt) passed both architectures on tree `18136fb0121bad2e`. Inspect the [x64](../sources/05-x64.txt) and [arm64](../sources/05-arm64.txt) logs. Both lowerings returned independently enumerated results at 0, 1, 3 and 256 inputs. Rebinding the helper to 7, collecting and calling again took the ordinary path. The expected typed calls survived into both assemblies.
+
+### What didn't work
+
+Sharing this leaf failed to reduce the emitted instruction count at any tested width. All direct versions also increased spill slots in the generated caller. The study does not measure transfer latency because an isolated process exchanges words over pipes.
+
+### What I learned
+
+For a three-operation affine norm formula, spill pressure outweighs sharing even at four sites. This is a result about a small arithmetic proof and the measured target code.
+
+### What was tricky to build
+
+Mid's standard plan may inline a small leaf. Both variants use the same plan with `module/inline` disabled and explicit IR call counts. Each program still exports both ordinary frame functions and two transfer helpers. Its assembly includes the same export wrappers. The extra direct branches and spill slots are distinguishable by the recorded target symbols and function names.
+
+### What warrants a second pair of eyes
+
+Inspect the recipe's `graph.set('mid', ...)` override and proof reconstruction. The pilot re-proves the static helper before lowering and tests a changed function cell after installation. This is not an execution path for arbitrary live graphs.
+
+### What should be done in the future
+
+Keep Run's trusted window unchanged. Reconsider a shared leaf only if real application profiles contain larger repeated bodies.
+
+### Code review instructions
+
+The command `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --also cl/helper-private --suites cl/helper-private --no-supersede` ran the experiment. Retrieve each result with `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r10616 cl/helper-private@x64` and the equivalent arm64 item.
+
+### Technical details
+
+Counting assembly instruction lines with the same emitted wrappers gave 694, 977, 1520 for x64 substitution and 710, 1019, 1623 for direct calls. AArch64 emitted 688, 951, 1471 and 717, 967, 1539 respectively. The x64 caller used 4, 9, 9 spill slots versus 8, 16, 26. The AArch64 caller used 0, 0, 0 versus 4, 10, 18.

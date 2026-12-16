@@ -1,0 +1,18 @@
+r10616 cl/helper-private @arm64 (job j10618 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j10618/log, its last 16 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/helper-private: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/scripts/05-private.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10618/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T16:12:43.773Z
+    | #gate enforced: 544 of the tree's 10429 files (its declared inputs), traced
+    | CODE {"target":"a64","direct":false,"sitesPerCaller":1,"midCalls":0,"instructions":688,"branches":["  bl __ctkw_f0","  bl __ctkw_f1","  bl __ctkw_f2","  bl __ctkw_f3"],"functions":[{"name":"fn0","values":22,"slots":0},{"name":"fn1","values":483,"slots":0},{"name":"get","values":5,"slots":0},{"name":"put","values":6,"slots":0}]}
+    | ANSWERS 1 false ok
+    | CODE {"target":"a64","direct":true,"sitesPerCaller":1,"midCalls":1,"instructions":717,"branches":["  bl __ctkw_f0","  bl __ctkw_f1","  bl __ctkw_f2","  bl __ctkw_f3","  bl __ctkw_f4"],"functions":[{"name":"leaf","values":8,"slots":0},{"name":"fn0","values":22,"slots":0},{"name":"fn1","values":495,"slots":4},{"name":"get","values":5,"slots":0},{"name":"put","values":6,"slots":0}]}
+    | ANSWERS 1 true ok
+    | CODE {"target":"a64","direct":false,"sitesPerCaller":2,"midCalls":0,"instructions":951,"branches":["  bl __ctkw_f0","  bl __ctkw_f1","  bl __ctkw_f2","  bl __ctkw_f3"],"functions":[{"name":"fn0","values":22,"slots":0},{"name":"fn1","values":706,"slots":0},{"name":"get","values":5,"slots":0},{"name":"put","values":6,"slots":0}]}
+    | ANSWERS 2 false ok
+    | CODE {"target":"a64","direct":true,"sitesPerCaller":2,"midCalls":2,"instructions":967,"branches":["  bl __ctkw_f0","  bl __ctkw_f0","  bl __ctkw_f1","  bl __ctkw_f2","  bl __ctkw_f3","  bl __ctkw_f4"],"functions":[{"name":"leaf","values":8,"slots":0},{"name":"fn0","values":22,"slots":0},{"name":"fn1","values":739,"slots":10},{"name":"get","values":5,"slots":0},{"name":"put","values":6,"slots":0}]}
+    | ANSWERS 2 true ok
+    | CODE {"target":"a64","direct":false,"sitesPerCaller":4,"midCalls":0,"instructions":1471,"branches":["  bl __ctkw_f0","  bl __ctkw_f1","  bl __ctkw_f2","  bl __ctkw_f3"],"functions":[{"name":"fn0","values":22,"slots":0},{"name":"fn1","values":1145,"slots":0},{"name":"get","values":5,"slots":0},{"name":"put","values":6,"slots":0}]}
+    | ANSWERS 4 false ok
+    | CODE {"target":"a64","direct":true,"sitesPerCaller":4,"midCalls":4,"instructions":1539,"branches":["  bl __ctkw_f0","  bl __ctkw_f0","  bl __ctkw_f0","  bl __ctkw_f0","  bl __ctkw_f1","  bl __ctkw_f2","  bl __ctkw_f3","  bl __ctkw_f4"],"functions":[{"name":"leaf","values":8,"slots":0},{"name":"fn0","values":22,"slots":0},{"name":"fn1","values":1227,"slots":18},{"name":"get","values":5,"slots":0},{"name":"put","values":6,"slots":0}]}
+    | ANSWERS 4 true ok

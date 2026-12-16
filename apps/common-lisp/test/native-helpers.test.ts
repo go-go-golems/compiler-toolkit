@@ -226,3 +226,42 @@ test('restored images can specialize a forward call while fresh eager loads obse
     } finally { s.close(); }
   }
 });
+
+test('a deferred helper is offered for every actual call until activation succeeds', t => {
+  const { s, install, hit, miss } = fixture(t);
+  let accept = false;
+  const offers: number[] = [];
+  s.use(onEntry(native(web)).when(entry => {
+    if (entry.id === 0) return false;
+    offers.push(entry.calls);
+    s.world.heap.collect();
+    return accept;
+  })).evaluate(leaf);
+  install(loop);
+  hit('(batch 0)', '0');
+  assert.deepEqual(offers, []);
+  miss('(batch 3)', '19');
+  assert.deepEqual(offers, [2,3,4]); // the initializer was offer number one
+  accept = true;
+  miss('(batch 3)', '19');
+  hit('(batch 3)', '19');
+  assert.deepEqual(offers, [2,3,4,5]);
+});
+
+test('STEP can replace a running helper without changing its already selected closure', t => {
+  const { s, install, miss } = fixture(t);
+  s.evaluate(leaf);
+  install(loop);
+  let edits = 0;
+  s.debug(stop => {
+    if (stop.report() === 'Step into AFFINE-NORM' && edits++ === 0) {
+      stop.evaluate('(defun affine-norm (x y) 7)');
+      s.world.heap.collect();
+    }
+    stop.restarts().get('0').invoke();
+  });
+  // The first choice was already made on the old function. Later calls see 7.
+  miss('(step (batch 3))', '23');
+  assert.equal(edits, 3);
+  miss('(batch 3)', '21');
+});

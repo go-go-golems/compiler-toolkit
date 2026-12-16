@@ -18,7 +18,6 @@ const file = row<Omit<OpenFile, 'handle'>>({
 
 export function saveStream(key: Word, state: State, ref: Ref) {
   const { port: p, open, column, last } = state;
-  if (state.intercept) throw Error('cannot save an active output capture');
   function payload() {
     switch (p.kind) {
       case 'source':

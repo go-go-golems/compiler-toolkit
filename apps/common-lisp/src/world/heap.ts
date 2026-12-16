@@ -16,6 +16,20 @@ type Mutable = 'pair' | 'array' | 'vector' | 'record' | 'closure' | 'cell' | 'we
 type Kind = Mutable | 'string' | 'bit-vector' | 'octet-vector' | 'integer' | 'ratio' | 'complex' | 'float';
 export type WordKind = Kind | 'fixnum' | 'symbol' | 'character';
 type Metadata = { edges: () => Iterable<Word>; retire?: () => void };
+/** @internal One synchronous scan. Slot numbers are invalid after a slide.
+ * Only the heap enumerates host data or publishes effects. */
+export interface Tracing {
+  arena: BigInt64Array;
+  starts: Float64Array;
+  types: Uint8Array;
+  buckets: Uint32Array;
+  strong: Uint8Array;
+  weakKind: number;
+  metadata: ReadonlyMap<Word, Metadata>;
+  slot: (word: Word) => number;
+  roots: (visit: (word: Word) => void) => void;
+}
+export type Marking = { slots: Uint8Array; owners: Set<Word>; weak: number[] };
 type Entry = { offset: number; kind: Kind; length: number };
 type Reservation = {
   limit: number; rearmAt: number; refusal: Error;
@@ -33,11 +47,14 @@ const layouts: Record<Kind, Layout> = {
 };
 const kinds = Object.keys(layouts) as Kind[];
 const kindId = Object.fromEntries(kinds.map((kind, i) => [kind, i])) as Record<Kind, number>;
+// Distance from the header to the first strong edge. Zero means no edges.
+const strong = Uint8Array.from(kinds, kind => (layouts[kind].firstStrong ?? -1) + 1);
 const tag = (kind: Kind) => kind === 'pair' ? 3n : kind === 'string' ? 7n : 15n;
 // Unsigned eight-bit integers are tagged as even words in [0, 255 << 1].
 export const isOctet = (w: Word) => (w & 1n) === 0n && w >= 0n && w <= (255n << 1n);
-const isHandle = (w: Word) => (w & 3n) === 3n && (w & 15n) !== 11n;
+export const isHandle = (w: Word) => (w & 3n) === 3n && (w & 15n) !== 11n;
 const scalar = (c: number) => c >= 0 && c <= 0x10ffff && (c < 0xd800 || c > 0xdfff);
+const lastSerial = (1n << 59n) - 1n;
 let serial = 0n; // shared by heaps, so one world's object can't alias another world's
 
 export class Heap extends Documented<HeapStats> {
@@ -57,6 +74,9 @@ export class Heap extends Documented<HeapStats> {
   private readonly sources = new Set<() => Iterable<Word>>();
   private readonly maxWords: number;
   private activeReservation?: Reservation;
+  private constructing = false;
+  /** @internal Optional trusted native traversal, installed by the Node host. */
+  protected scan?: (graph: Tracing) => Marking;
   private readonly stress: boolean;
   private readonly checking: boolean;
   private used = 0;
@@ -267,6 +287,7 @@ export class Heap extends Documented<HeapStats> {
   /** Same-kind leaves guarantee valid element words. Resolve both handles
    * here so no caller needs a physical arena offset, even across compaction. */
   copyStorage(from: Word, src: number, to: Word, dst: number, count: number): void {
+    if (this.constructing) throw Error('heap construction in progress');
     const source = this.entry(from), target = this.entry(to);
     if (source.kind !== target.kind ||
         (source.kind !== 'vector' && source.kind !== 'string' && source.kind !== 'bit-vector' && source.kind !== 'octet-vector'))
@@ -393,6 +414,7 @@ export class Heap extends Documented<HeapStats> {
   length(w: Word): number { return this.indexed(w).length; }
   get(w: Word, i: number): Word { return this.arena[this.index(this.indexed(w), i)]; }
   set(w: Word, i: number, value: Word): this {
+    if (this.constructing) throw Error('heap construction in progress');
     const entry = this.entry(w);
     if (layouts[entry.kind].immutable) throw Error('immutable numeric object');
     const index = this.index(entry, i);
@@ -409,6 +431,7 @@ export class Heap extends Documented<HeapStats> {
   }
 
   private make(kind: Kind, fields: readonly Word[] | { length: number; initial: Word }): Word {
+    if (this.constructing) throw Error('heap construction in progress');
     const size = fields.length + 1;
     const full = this.used + size > this.arena.length;
     const r = this.activeReservation;
@@ -439,19 +462,67 @@ export class Heap extends Documented<HeapStats> {
       next.set(this.arena.subarray(0, this.used));
       this.arena = next;
     }
-    if (serial === (1n << 59n) - 1n) throw Error('heap handle space exhausted');
+    if (serial === lastSerial) throw Error('heap handle space exhausted');
     const slot = this.count;
     if (slot === this.types.length) this.resize(Math.min(this.maxWords, Math.max(1, slot * 2)));
     const w = (++serial << 4n) | tag(kind);
     this.arena[this.used] = w;
     if ('initial' in fields) this.arena.fill(fields.initial, this.used + 1, end);
     else this.arena.set(fields, this.used + 1);
-    this.types[slot] = kindId[kind];
-    this.starts[slot + 1] = end;
+    this.publish(w, kind, end);
+    return w;
+  }
+
+  private publish(w: Word, kind: Kind, end: number) {
+    this.types[this.count] = kindId[kind];
+    this.starts[this.count + 1] = end;
     this.buckets[this.bucket(w)] = ++this.count;
     this.used = end;
     this.allocations++;
-    return w;
+  }
+
+  /** @internal A trusted synchronous generated leaf initializes consecutive
+   * [handle, ...fields] records at the start of its private exchange frame.
+   * It may use an earlier record as a field. Decline before the first effect
+   * when construction would need a collection or a pressure decision. */
+  construct(kind: 'pair' | 'cell', count: number, frame: BigInt64Array, invoke: (frame: BigInt64Array) => void) {
+    if (this.constructing) throw Error('heap construction in progress');
+    const stride = kind === 'pair' ? 3 : 2;
+    const words = count * stride;
+    if (!Number.isSafeInteger(count) || count <= 0 || words > frame.length ||
+        !(frame.buffer instanceof ArrayBuffer)) throw Error('invalid heap construction window');
+    const r = this.activeReservation;
+    if (this.stress || words > this.arena.length - this.used ||
+        r && r.phase !== 'delivering' && (words > r.limit - this.used ||
+          r.phase === 'eligible' && this.used <= r.rearmAt)) return;
+    if (serial + BigInt(count) > lastSerial) return;
+    const end = this.count + count;
+    if (end > this.types.length) this.resize(Math.min(this.maxWords, Math.max(end, this.count * 2)));
+
+    const first = ((serial + 1n) << 4n) | tag(kind);
+    serial += BigInt(count);
+    for (let i = 0; i < count; i++) frame[i * stride] = first + (BigInt(i) << 4n);
+    this.constructing = true;
+    try {
+      if (invoke(frame) !== undefined) throw Error('expected synchronous heap construction');
+    } finally { this.constructing = false; }
+
+    // No partial publication. Every reference must already be meaningful in
+    // the owning heap, or name an exact earlier header from this reservation.
+    for (let i = 0; i < count; i++) {
+      const at = i * stride;
+      if (frame[at] !== first + (BigInt(i) << 4n)) throw Error('invalid heap construction header');
+      for (let j = 1; j < stride; j++) {
+        const w = frame[at + j];
+        if (isHandle(w) && w >= first) {
+          const index = Number((w - first) >> 4n);
+          if (index >= i || frame[index * stride] !== w) throw Error('invalid heap construction edge');
+        } else this.kind(w);
+      }
+    }
+    this.arena.set(frame.subarray(0, words), this.used);
+    for (let i = 0; i < words; i += stride) this.publish(frame[i], kind, this.used + stride);
+    return frame[words - stride];
   }
 
   collect(): HeapStats {
@@ -460,6 +531,19 @@ export class Heap extends Documented<HeapStats> {
   }
 
   private mark(sources: Iterable<() => Iterable<Word>>, argumentsInFlight: readonly Word[]) {
+    const roots = (visit: (word: Word) => void) => {
+      for (const source of sources) for (const w of source()) {
+        if (this.checking) this.kind(w);
+        visit(w);
+      }
+      for (const w of argumentsInFlight) visit(w);
+    };
+    if (this.scan && this.buckets instanceof Uint32Array) return this.scan({
+      arena: this.arena, starts: this.starts.subarray(0, this.count + 1), types: this.types.subarray(0, this.count),
+      buckets: this.buckets, strong, weakKind: kindId.weak, metadata: this.metadata,
+      slot: w => this.slot(w), roots,
+    });
+
     // Scratch belongs to one traversal. An interrupted provider leaves no
     // marks behind. A number names an arena slot, a bigint a host-only owner.
     const slots = new Uint8Array(this.count), owners = new Set<Word>();
@@ -476,11 +560,7 @@ export class Heap extends Documented<HeapStats> {
         queue.push(w);
       }
     };
-    for (const source of sources) for (const w of source()) {
-      if (this.checking) this.kind(w);
-      mark(w);
-    }
-    for (const w of argumentsInFlight) mark(w);
+    roots(mark);
 
     // Preserve discovery order even across metadata-only paths.
     for (const item of queue) {
@@ -493,18 +573,19 @@ export class Heap extends Documented<HeapStats> {
         }
       }
       if (typeof item !== 'number') continue;
-      const kind = kinds[this.types[item]];
-      if (kind === 'weak') weak.push(this.starts[item] + 1);
-      const first = layouts[kind].firstStrong;
-      if (first !== undefined) {
+      const kind = this.types[item];
+      if (kind === kindId.weak) weak.push(this.starts[item] + 1);
+      const first = strong[kind];
+      if (first) {
         const end = this.starts[item + 1];
-        for (let i = this.starts[item] + 1 + first; i < end; i++) mark(this.arena[i]);
+        for (let i = this.starts[item] + first; i < end; i++) mark(this.arena[i]);
       }
     }
     return { slots, owners, weak };
   }
 
   private compact(argumentsInFlight: readonly Word[]) {
+    if (this.constructing) throw Error('heap construction in progress');
     if (this.checking) this.verifyArena();
     const { slots, owners, weak } = this.mark(this.sources, argumentsInFlight);
     // Resolve weak referents while the old slot numbers still apply.

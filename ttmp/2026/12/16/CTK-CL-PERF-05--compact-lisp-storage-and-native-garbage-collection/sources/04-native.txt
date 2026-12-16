@@ -1,0 +1,19 @@
+.gate.d/52-heap-native.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/52-heap-native.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-heap.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/51-heap.ts, 52-heap-native.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/52-heap-native.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 96-memory.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts (3 .local: this worktree's own)
+test ctk/cl-perf-05 for ctk-perf05-memory on tree cac974a6852a28df (HEAD 2c383aa + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/heap-native                      x64
+  required    cl/heap-native                      arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree cac974a6852a28df in 4.1 s
+uu: copied tree cac974a6852a28df in 11.8 s
+submitted r10684: test ctk/cl-perf-05: 3 items, expected under a minute (measured, and configured for 2 of 3 demands not measured yet)
+  ctk-perf05-memory has 1 other active test (r10636 ctk/cl-perf-05: 1 items to go): each runs to its own end
+PASS  test ctk/cl-perf-05 (r10684) on tree cac974a6852a28df after 0:05: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/heap-native,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config cf95d1034e18; this checkout is tree 93119a434674a597)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/heap-native @x64                  uu        ok 1
+pass  cl/heap-native @arm64                bling     ok 1

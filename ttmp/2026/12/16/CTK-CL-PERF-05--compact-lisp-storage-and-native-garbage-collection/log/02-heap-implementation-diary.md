@@ -8,7 +8,15 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/heap.ts
+      Note: Slot ownership and tracing
+    - Path: repo://apps/common-lisp/test/native-heap.test.ts
+      Note: Native boundary tests
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/sources/02-results.tsv
+      Note: Matched pair experiment
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/sources/03-residency.tsv
+      Note: Repeated edit and release controls
 ExternalSources: []
 Summary: Host heap representation, allocation, tracing and measured controls.
 LastUpdated: 2026-12-16T10:52:40.73662825-05:00
@@ -251,3 +259,60 @@ Check `heap.ts`, the last two cases of `heap.test.ts` and [the analysis](../sour
 ### Technical details
 
 The work list uses numbers for slots and bigints for host-only owners. Every marked slot is appended once. Traversal is iterative. Metadata-only cycles are suppressed by the same owner set used in retirement.
+
+## Step 5: Separate scanning from construction
+
+Two experiments use the existing Run host facilities. A generated leaf fills a bounded, private frame of unpublished records. An optional Node scanner marks strong edges and yields at host-owned metadata. Both tests preserve one owner for publication, weak edges and relocation. Neither forces application code to choose a given deployment.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Find native work that can run without an untracked pointer through a service boundary.
+
+**Inferred user intent** Compare sound alternatives in working Lisp programs before choosing defaults.
+
+**Commit (portable mark)** `2c383aa` — compact slots, weak order and independent memory analysis.
+
+### What I did
+
+- Replayed `python3 scripts/03-residency.py r10557 r10636` with the six packed candidate records. The existing VM and native worker validation and service tests in r10636 passed, 372 Gate items in 9 minutes 21 seconds. Live words, objects and code budgets matched. Linux trim still left residual host memory.
+- Added `Heap.construct` with a separate frame and a complete check before any descriptor becomes visible. The generated Mid example uses `nativeWindow` and all 668 × 256 pair records are read back.
+- Added `src/node-heap.ts` and `src/world/heap-scan.c`. Run's Node builder compiles an addon once on demand. The C loop validates each borrowed extent, stops at host-owned records and performs bounded full-key probes. The TS heap owns callbacks, weak clearing, sliding and retirement.
+- Sent `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --no-supersede` with `--suites cl/heap-native,typecheck/apps/common-lisp` and separately `--suites cl/heap-traversal`. The request IDs were r10684 and r10688. Called routed `tools/bench/uu.sh perf05-native` as r10691. Replayed `python3 scripts/05-native-results.py` against the saved JSONL.
+
+### Why
+
+The existing page ABI already permits an in-place synchronous function. Keeping the arena private eliminates native pointers into compactable storage. A fast strong-field walk cannot skip JS owners, so it operates on a queue that is shared between the two runtimes during one mark and discarded on return.
+
+### What worked
+
+All native boundary and traversal cases passed on both hosts. The checked 17-process timing rotation returned the expected sums and native invocation mode. Three sweeps of the 171,008-pair list went from 107.84 ms to 27.28 ms median. Forty-three forced collections of 11,008 pairs inside loaded Lisp worlds went from 169.83 to 96.38 ms in the VM and 172.71 to 93.15 ms with native execution. The generated constructor reduced the median measured build interval from 101.57 to 90.53 ms.
+
+### What didn't work
+
+Setup for the scanner cost 84 to 91 ms in median samples, excluding imports. The summed VM windows with setup were 1.16 times control. The native deployment showed 0.947, based on just two order positions. The batch compiler cost a median 190.81 ms. The total standalone batch sample was 1.641 times control. A cold session cannot justify enabling either automatically on this evidence.
+
+### What I learned
+
+The ownership boundary matters separately from the cost of scanning. A program with many active host owners has to return to JS at each owner, so the standalone field speed ratio substantially overstates the benefit in a loaded Lisp runtime.
+
+### What was tricky to build
+
+The native queue pauses on an arena owner before its strong fields. JS marks provider edges, clears that owner's watch flag and resumes at the same slot. A host-only owner consumes its queue entry entirely in JS. These rules preserve breadth-first observation order and avoid a callback with outstanding native pointers.
+
+### What warrants a second pair of eyes
+
+Review the C view checks, all queue arithmetic and the ownership model for pressure recovery. The queue stores slot ids, while identity comparison always uses all 64 bits of an arena header.
+
+### What should be done in the future
+
+Harden the opt-in entry point and extend negative coverage. Repeat the noisy portable control and candidate in one timing request, and run an unlinked checkpoint.
+
+### Code review instructions
+
+Read [the native tests](../../../../../../apps/common-lisp/test/native-heap.test.ts), the [measured worker](../scripts/04-native.mjs), [phase table](../sources/05-native-results.tsv) and [retention analysis](../sources/03-residency.tsv).
+
+### Technical details
+
+Every timing interval uses the same compiler and workload source in that request. The total sums instrumented phases only. Process creation, imports, post-run assertions and session shutdown are outside those windows. Inputs are synthetic for the standalone leaf. The Lisp worker invokes its actual defined functions and checks both return values, retained words, object release and whether native calls occurred.

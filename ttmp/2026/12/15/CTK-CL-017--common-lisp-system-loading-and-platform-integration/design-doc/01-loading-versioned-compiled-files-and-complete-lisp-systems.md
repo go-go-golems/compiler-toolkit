@@ -346,26 +346,41 @@ For external code, start with familiar calls such as `(alexandria:iota 4 :start 
 
 ## Host interfaces and resource ownership
 
-Keep file encoding in the portable application. Place filesystem access, native installation and image publication behind an explicit platform supplied by the embedding host. The following is proposed TypeScript. The host supplies concrete artifact, source and library providers. The normal Session API continues to process the verified units.
+File encoding belongs to the portable application. The host supplies filesystem access, native installation and a place to publish images. `systems` accepts a live Session, its file provider and an optional explicit path to the pinned ASDF checkout. In this example the provider exposes `/cl-asdf/` and `/sample/` in the virtual root. `readEval()` authorizes the read-time computations in the trusted sources.
 
 ```ts
-const app = systems(session, platform)
-await app.load('sample')
+import { Session } from '@go-go-golems/ctk-common-lisp'
+import { systems } from '@go-go-golems/ctk-common-lisp/systems'
 
-const selected = systems(session, platform)
-  .sources(registry)
-  .artifacts(store)
-  .observe(event => journal.record(event))
-  .doc(({ params }) => ({ summary: params.registryName }))
-
-const known = selected.actions().describe()
-await selected.load('cl-ppcre/test')
-await selected.perform('test-op', 'cl-ppcre')
+const session = new Session().readEval()
+const app = systems(session, files).sources('/sample')
+app.load('sample')
+const first = session.evaluate('(sample:next)')  // 41
+const actions = app.actions().describe()
+session.close()
 ```
 
-Loading a test system installs its definitions. Requesting the ASDF test operation runs the configured tests. The distinction matters when computing successful test counts.
+`app.sources` and `app.artifacts` configure the loader before boot. An empty revision limits reuse to one installation. For a reusable cache, supply the revision of the trusted build and all choices the compiler cannot discover, such as host macros or externally provided code. A separate installation for an actual library can be composed as follows.
 
-The existing session is synchronous. In this proposal the outer host may await acquisition of pinned files before entering the VM. A Lisp call to COMPILE-FILE, LOAD or an ASDF action must complete synchronously on the current machine. `actions().describe()` reports recorded actions only. It cannot read an ASD file or execute Lisp to discover new actions during inspection. Observers receive detached action identities, causes of invalidation, paths and outcomes at the actual event.
+```ts
+const active = new Session().readEval()
+const selected = systems(active, files)
+  .sources('/cl-ppcre', '/trivial-gray-streams', '/flexi-streams')
+  .artifacts('/cache/', buildRevision)
+  .observe(event => journal.record(event))
+  .doc(({ params }) => ({ summary: 'Sources in ' + params.sources.join(', ') }))
+
+const before = selected.actions().describe()
+selected.perform('test-op', 'cl-ppcre')
+const after = selected.actions().describe()
+active.close()
+```
+
+Use the checked implementation feature additions in `scripts/12-gray-port.mjs` on an isolated copy of Trivial Gray Streams. Asking for `load('cl-ppcre/test')` installs test definitions. `perform('test-op', 'cl-ppcre')` asks ASDF to run the tests. The first operation can change `*FEATURES*` and invalidate the next action. Record that state transition in comparisons. An otherwise identical operation in an unchanged world will then demonstrate reuse.
+
+All these operations are synchronous. A host may acquire source archives before entering the VM. Lisp calls to COMPILE-FILE, LOAD and ASDF methods run on the current machine. `actions().describe()` reports recorded actions without reading a system definition. Observers receive detached action identities, causes of invalidation, paths and outcomes at the actual event. `src/systems.ts` defines `SystemAction` and `Systems`. The ASDF methods at the bottom of that file supply the ordered input paths to `SystemFacts` in `src/system-facts.ts`. The latter hashes bytes and compares the cache record without learning input paths from that record.
+
+For a saved system restore the same file grants and call `resume` inside the configuration callback to reconnect the implementation services. A new call to `boot` in place of `resume` would read the distribution again. `scripts/24-resume.mjs` demonstrates reuse after renaming the original ASDF source directory.
 
 ### Complete the environment observations from CL-015
 
@@ -465,19 +480,29 @@ restore(bytes, authorizedHost):
 
 There are two common mistakes to avoid. First, a host reference retained for the duration of the export is not automatically a saved application root. A temporary debugger object can otherwise keep data alive in the restored program. Second, a weak edge cannot decide which objects enter the image. Establish strong liveness and then restore a weak link only when its target has a corresponding live identity. A stress test needs both a cleared weak link and another whose target is also strongly reachable. A simple heap of lists alone misses both failures.
 
-The user-visible operations should be regular synchronous operations on a session or a small documented component. The following is a proposed caller. It advances the opening program twice and never invokes the entry point during inspection.
+`Session.image()` creates a reusable image builder. Inspection reports the chosen entry without evaluating it. The caller below assumes that SAMPLE has already advanced twice. The host reconnects the ASDF service using the same virtual registry, output path and build revision. `scripts/48-query.mjs` adds the SQLite bindings to that configuration.
 
 ```ts
-const saved = image(session)
+const saved = session.image()
   .entry('SAMPLE', 'NEXT')
   .doc({ summary: 'Preserve the counter after its second application.' })
 const plan = saved.describe()
 const bytes = saved.save()
 session.close()
 
-const fresh = restore(bytes, host)
-const result = fresh.evaluate('(sample:next)')  // 43
+const fresh = restore(bytes, s => {
+  systems(s.readEval(), files).sources('/sample').artifacts('/cache/', buildRevision).resume()
+})
+try {
+  const result = fresh.start()  // 43
+  const name = fresh.world.package('SAMPLE').find('NEXT')!
+  const second = fresh.call(name)  // 44
+} finally {
+  fresh.close()
+}
 ```
+
+`start` resolves a name against the restored package graph. `call` accepts a live designator from that same World. Passing a symbol observes redefinition. Passing a retained closure invokes that implementation. The session protects the most recent return packet. Call `world.retain(word)` and later `release()` to keep a value across multiple submissions. Such external roots protect the live process during export but do not make their contents part of the saved application.
 
 The simplest independent control is a new load of the same file. It returns 41. A second control increments an external count during initialization and records each callback. Restoration must leave that count unchanged. Run the producer and consumer in separate processes, retain an old function alongside a replacement, mutate a captured cell visible from two closures, and verify that a type or method redefinition takes effect after restoration. Use cyclic data, arrays sharing storage and a macro defined in the saved state. Exercise native-to-VM and VM-to-native restoration. Copying an address across processes, re-reading a source or silently falling back to the original environment would make these tests misleading.
 
@@ -546,6 +571,16 @@ change provider → rebuild dependents → call saved name against new binding
 Running ASDF twice under the same eager backend exercises a different resource boundary from the direct C bindings. In r8285 on bling, CL-PPCRE's feature change triggered a second compilation. V8 reported 4,062.9 MB live at its last collection. `scripts/49-window.mjs` isolates one linked function returning 42. Under Node's explicit collection flag an unretained control disappeared across a task boundary. With a callable window, both the input and private compiler IR stayed reachable. Closing the native handle and retaining the wrapper made no difference.
 
 In `packages/run/src/native/window-image.ts` the compiler, target assembly and loader stages use closures. The returned functions can retain the enclosing scope for the entire lifetime of the native window. The simplest response would increase the process heap limit. It leaves a path from each additional installed function to its compiler data. Instead construct the published methods in a separate top-level function whose arguments consist of the private native handle and byte count. The C methods require the original receiver. Detaching those two functions directly would break the checked object identity. Closing one handle must still leave another reference to the same code callable. Measure reachability, live bytes and the actual two-load application. Treat a weak reference observation as evidence on the tested runtime, not as a language guarantee about collection schedules.
+
+### Compare the original system-construction programs
+
+CL-015 recorded no executed system-construction cases. This ticket exercises the complete pinned chapter. The archived inventory names 26 compile-file entries, 27 load entries, seven compilation-unit entries, four feature assertions and 13 module entries. Two top-level loader variable observations occur in the registry but not the standard upstream driver. Keep that disposition even when the idle CTK session evaluates both. Never promote a registered name to a comparison on its own.
+
+`scripts/50-construction.mjs` will reuse the CL-011 registry reader and CL-015 fixture and comparison functions. Load five reviewed files from the verified archive in their own driver order, after the upstream package, RT and required auxiliary definitions. Archive verification uses the full SHA-256 recorded in the registry reader. The controller supplies an isolated filesystem with a private copy of the sandbox. CLTEST logical names resolve there. Two fixture sources refer to the compile and load path variables with read-time evaluation. Enable that capability only inside this trusted session. For SBCL, the existing register script evaluates approved original pending bodies in the extracted sandbox. Distinguish the package and readtable chosen inside a test, the active dynamic bindings of the loader, and the values visible to a subsequent top-level call.
+
+The simplest comparison would generate short equivalents of each case against the TypeScript loader. It omits APPLY through a function designator, dynamic keyword defaults, nested file scopes, warning handlers, abnormal transfers and the original expected value packet. Evaluate the actual RT expression once, compare via its upstream equality function and record the printable packet for independent comparison. After the VM run, repeat through the native backend and require real entries while exercising the named programs. Report the two omitted cases as archive-only. If the host oracle disagrees, preserve its diagnostic and the archive expectation separately.
+
+In the first complete x64 run, all 77 cases matched the archive in both modes of both backends. `sources/50-results.txt` contains every result and the 2,381 native invocations per checks mode. SBCL reported the expected packet on 74 of the 75 pending programs. The discrepancy was `COMPILE-FILE.2`. That source issues a style warning while compiling. Its helper checks the second value and found it false under the tested SBCL. [COMPILE-FILE in the HyperSpec](https://www.lispworks.com/documentation/HyperSpec/Body/f_cmp_fi.htm) distinguishes warnings from failure. A detected style warning contributes to the warning flag and does not make compilation fail on its own. `Conditions.compiling` and `Conditions.signal` maintain those two observations across dynamic condition handling in CTK. Keep the extra SBCL observation separate from the expected values.
 
 ## Implementation and evidence
 

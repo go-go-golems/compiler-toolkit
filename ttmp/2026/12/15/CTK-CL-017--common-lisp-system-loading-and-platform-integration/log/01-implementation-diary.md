@@ -398,3 +398,74 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- plan timing --label cl17-systems; CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/system-selected
 remarquee upload bundle /tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/02-specialized-octet-vectors-for-bivalent-gray-stream-i-o.md --name "CTK-CL-017 Octet arrays and the Gray stream protocol" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 ```
+
+## Step 7 — Release compiler metadata and exercise a restored database application
+
+A second native build of the CL-PPCRE test system exhausted V8 on both hosts. A minimized program showed that keeping the result of linking one native window retained the original and cloned Mid objects. A separate lifetime for the returned methods removed both references without changing the calling convention.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Merged the specialized arrays and artifact versions in `fd1299c`. `2f4aec6`, `b00d505` and `6b1bc4c` integrate the ABI checks, runtime revision in ASDF cache evidence and descriptor validation. Integrated the 171 environment checks in `160beac` and the remaining service design in `dfa00b6`. Verified the third design in the reMarkable catalog.
+- Added `scripts/49-window.mjs`. Its control passed with a dead weak reference after a task boundary and explicit V8 collection. The previous implementation retained both IRs even after close. Commit `1116b1c` puts the wrapper factory in packages/run and keeps only the original receiver and byte count. Added a two-handle test with detached methods. The subsequent signal returned 42 even after both IRs were collected. Launched the exact second-build exercise through `49-reload.mjs` without raising any heap limit.
+- `16b9b75` contains the system controller and its probes. All three original policies passed a second correctness job on tree `953e7db26577ec9b`. Submitted the four-policy balanced comparison as r8362. The script controls clocks only within the reserved timing request.
+- Restored the ASDF client with fresh SQLite registrations and no access to the bootstrap. Forced collection at row delivery. Rebuilt three dependent components after changing the macro with the same source timestamp.
+- Read all five system-construction test files, module helpers and sandbox inputs from the verified registry archive. Reused the original CL-011 and CL-015 infrastructure. Executed the complete set of system construction registrations in both modes and both backends on x64. Added a union ledger based on the original CL-015 input manifests. `runpy.run_path` returned eight prior input paths and a 21,829-row inventory without invoking its main block.
+
+### Why
+
+The linker and compiler have different owners and lifetimes. Using a larger heap would leave every installed function retaining the same graph. Separately, a database client surviving restoration requires a real program, fresh foreign authorities and a continued ASDF world. Individual interfaces could all work in isolation and still break this combination.
+
+### What worked
+
+- `sources/49-control.txt`, `49-before.txt` and `49-after.txt` are separate Gate runs. The runtime package returned 25 passes per mode on `8175423d75d9b4a6`.
+- Both directions of the initial image transfer and both live SAMPLE exports passed in r8327. The specialized array process tests subsequently passed on x64. The saved SQLite report occupied 4,531,813 bytes. On tree `1777d51f13861341` the native application produced 50 window calls on its first restored report and 172 across the full test, including the recompile. See `sources/48-results.txt`.
+- The original 77 system-construction RT comparisons matched across the four runs on `451e68fa155abe87`. In each native mode there were 2,381 invocations. Reference execution established 74 matches. Two registry names are omitted by the original driver. One test issues a style warning. SBCL's observed result lacked the expected warnings flag. The comparison now names this discrepancy exactly. The original and generated environment cases increase the distinct union to 15,231 after removing 57 repeated names. Two APROPOS arity differences are also preserved.
+
+### What didn't work
+
+- In the ASDF ticket worker's original native workload `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-ppcre-upstream,cl/asdf-native-ppcre-upstream,cl/asdf-native-alexandria` (r8285), the log ended with `FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory`. See `sources/28-native-full.txt` and the ASDF diary for the complete multi-suite command.
+- `rg 'nativeWindow|compile|const ' packages/run/src/window.ts` returned `No such file or directory (os error 2)`. The implementation is in `packages/run/src/native/window-image.ts`. `rg ... ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/*replay*.ts` and `ls ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/*systems*` found no shell glob matches. Used the actual historical `87-review.ts` and the timing client log respectively. A diagnostic `tail -5` with multiple operands again required `tail -n 5`.
+- The first reference run reported `SBCL mismatch COMPILE-FILE.2`. It is not a CTK regression. The exact received packet is in `sources/50-results.txt`. A style warning affects the warnings result and by itself leaves the failure result false. Reviewed against the linked COMPILE-FILE standard entry.
+
+### What I learned
+
+Even a trivial wrapper can retain the whole environment of the initiating function. A detached publisher also helps readers see what a native handle owns. Importantly, the published methods still need the correct N-API receiver.
+
+### What was tricky to build
+
+The ASDF runtime installs its method and reference tracking in the Lisp world, but its filesystem permission belongs to a fresh host. Attaching services before restoring symbols keeps their identities. The saved database closure creates a new connection per call. Each callback sees exactly one handle, two active calls and one retained callback.
+
+### What warrants a second pair of eyes
+
+Inspect the ATTACH and resource restrictions in `foreign/sqlite.c`, the ASDF registry identity checks and the order in which the script calls `resume`. The weak reference test is a diagnostic for this Node engine, with exact result and receiver behavior as the portable requirements.
+
+### What should be done in the future
+
+Check the full native program, include file write dates and complete the environment census. Repeat the final version transports. Review the results of the timing and address failures in the application checkpoint.
+
+### Code review instructions
+
+Read the two sides of the native boundary in `window-image.ts` and `window.c`. Reproduce the ASDF and SQLite application using config 74. Review the original chapter registrations from config 75, and see `51-packets.tsv` for the current distinct names and their exact expected packets.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/72-retention.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/gc-control; npm run -s gate -- unlink 72-retention.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/72-retention.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/gc-window; npm run -s gate -- unlink 72-retention.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/72-retention.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/gc-window,test/packages/run,typecheck/apps/common-lisp; npm run -s gate -- unlink 72-retention.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts && PATH="/tmp/ctk-cl-017-system/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources tools/bench/uu.sh cl17-systems; npm run -s gate -- unlink 71-system-bench.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/72-retention.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites cl/gc-reload,cl/gc-window,test/packages/run; npm run -s gate -- unlink 72-retention.local.ts
+test -f .gate.d/70-image-transfer.local.ts || npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts; CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image-process,cl/image-stress,cl/image
+test -f .gate.d/70-image-transfer.local.ts || npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts; ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites cl/image-emit,cl/image-process,cl/image-stress,cl/image,cl/image-objects,typecheck/apps/common-lisp
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/74-query.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/restored-query; npm run -s gate -- unlink 74-query.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/75-construction.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/ansi-construction; npm run -s gate -- unlink 75-construction.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/74-query.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/75-construction.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites cl/restored-query,cl/ansi-construction; npm run -s gate -- unlink 75-construction.local.ts; npm run -s gate -- unlink 74-query.local.ts
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp,test/packages/run,typecheck/packages/run
+remarquee upload bundle /tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/03-complete-the-environment-chapter-with-runtime-tracing-time-editor-and-directory-grants.md --name "CTK-CL-017 Tracing time and directory services" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/51-ledger.py
+docmgr task check --ticket CTK-CL-017 --id 2ijj,pa6d
+```

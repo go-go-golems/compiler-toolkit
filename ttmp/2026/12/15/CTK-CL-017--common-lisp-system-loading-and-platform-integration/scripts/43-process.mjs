@@ -37,6 +37,10 @@ function produce(mode) {
     s.evaluate(`(defvar *observed* (notice))
       (defclass counter () ((hits :initform 10 :accessor hits)))
       (defvar *counter* (make-instance 'counter))
+      (defvar *wire* (make-array 4 :element-type '(unsigned-byte 8)
+                                :initial-contents '(0 1 254 255)))
+      (defvar *alias* (make-array 2 :element-type '(unsigned-byte 8)
+                                   :displaced-to *wire* :displaced-index-offset 2))
       (defmethod hit ((x counter)) (incf (hits x)))
       (defun historical () :earlier)
       (defvar *old* #'historical)
@@ -70,10 +74,14 @@ function consume(mode, bytes) {
     const results = show(s, s.evaluate(`(values (sample:next)
       (funcall (gethash *counter* *seen*)) (historical) (hit *counter*) *observed* (notice))`));
     assert.deepEqual(results,['44',':EARLIER',':LATER','12','1','1']);
+    const storage = show(s, s.evaluate(`(setf (aref *alias* 0) 128)
+      (values (array-element-type *wire*) (coerce *wire* 'list)
+              (aref *alias* 1) (eq (array-displacement *alias*) *wire*))`));
+    assert.deepEqual(storage, ['(UNSIGNED-BYTE 8)','(0 1 128 255)','255','T']);
     s.world.heap.collect();
     s.world.heap.verify();
     assert.equal(env.count(),1);
-    console.log('consumer', JSON.stringify({mode, arch:process.arch, sha:sha(bytes), first:'43', results,
+    console.log('consumer', JSON.stringify({mode, arch:process.arch, sha:sha(bytes), first:'43', results, storage,
       native:s.describe().native, collections:s.world.heap.describe().collections}));
   } finally { s.close(); }
 }

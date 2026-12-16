@@ -1,0 +1,13 @@
+r10649 cl/installation-trace @x64 (job j10650 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10650/log, its last 11 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/installation-trace: python3 ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/scripts/04-drive.py
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10650/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T16:19:29.095Z
+    | #gate enforced: 550 of the tree's 10436 files (its declared inputs), traced
+    | checked x64 build
+    | checked x64 vm
+    | checked x64 separate
+    | checked x64 group
+    | checked x64 entry
+    | checked x64 lean
+    | checked x64 replay {'functions': 16, 'normal': [['function/licm', 16, 16, 0], ['function/idiom', 16, 16, 0], ['function/promote', 16, 16, 0], ['function/unswitch', 16, 16, 0], ['function/sr', 16, 16, 0]], 'lean': [['function/licm', 16, 0, 0], ['function/idiom', 16, 0, 0], ['function/promote', 16, 0, 0], ['function/unswitch', 16, 0, 0], ['function/sr', 16, 0, 0]]}

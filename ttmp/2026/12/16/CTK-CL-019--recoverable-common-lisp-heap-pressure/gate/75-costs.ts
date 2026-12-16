@@ -12,6 +12,7 @@ export default (g: GateConfig) => {
     ['cl/storage-reused', '01ccbcf', '54-host-raw.txt', 'cl19-direct-3960f94.jsonl'],
     ['cl/storage-repeat', '01ccbcf', '54-host-raw.txt', 'cl19-direct-3960f94-replay.jsonl'],
     ['cl/storage-inert', '01ccbcf', '62-host-raw.txt', 'cl19-inert-624a799.jsonl'],
+    ['cl/storage-session-cost', '6d2adb3', '66-host-raw.txt', 'cl19-direct-3a2c81b.jsonl'],
   ] as const) {
     const records = ['53-' + revision + '.json', proof, data].map(f => ticket + 'sources/' + f);
     g.suite({

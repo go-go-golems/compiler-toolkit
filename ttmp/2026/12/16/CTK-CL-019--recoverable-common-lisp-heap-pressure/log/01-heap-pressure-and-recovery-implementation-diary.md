@@ -1256,3 +1256,73 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap
 docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/65-focused.txt:Consolidation regression typecheck, pressure, heap and adjacent suites' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-verdict.txt:Twenty-four fresh qualifications and probes after consolidation' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-owners-raw.txt:Revised idle root count and exceptional close on both architectures' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-hardware-raw.txt:Revised full-pressure, literal and historical measurements' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-exits-raw.txt:Revised transfers and exact hard-limit attempts' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/67-constrained-local.txt:All constrained charges and generated invocation totals in the new session' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-host-raw.txt:Requalified direct budget control after consolidation'
 docmgr changelog update --ticket CTK-CL-019 --entry 'Share the condition with the session root reader in 6d2adb3. Preserve collecting disposal during errors. Gate r9903 passed 24 fresh items and every hardware profile retained its charges and invocation counts.'
 ```
+
+## Step 20 — Check the final implementation under concurrent host load
+
+The hardware audit is committed at `d40993c`. The complete follow-up checkpoint passed. The first consolidated timing had visible interference during startup and the measured interval. Its numerical change is useful for a high-load control and insufficient for a speedup claim.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Checked the final checkpoint wait log, measured direct calls from `3a2c81b` using `tools/bench/uu.sh`, reviewed scheduler state and the timing log, and ran all ten archival tests from the report. Updated the ticket index and the guide to separate the historical proposals and the current implementation.
+
+### Why
+
+The same steady-state call comparison must isolate the candidate after the registry change. Even when the workload is identical, a timer that warns of activity on its sibling threads deserves special attention.
+
+### What worked
+
+The branch passed all 366 fresh items in r9897. The reports gave 810 Common Lisp tests per checks mode on both machines, 56 Workbench tests per mode on x64 and both typechecks. In r9933 all 128 rows matched the independently qualified workers. Every measured batch matched the charge and collection counts. All ten archive analyses passed. D/B was −4.24% (−13.48% to −3.97%) and D/C was −8.88% (−10.84% to +1.85%).
+
+### What didn't work
+
+The timer warned `CPU 15's group stayed busy for 2 minutes: timing anyway, see the state file`. The three latest pre-measurement checks showed CPU 31 at 100%. The average other activity in the cache group during the 323-second interval was 6.8–9.7%. Checking for output files while Gate was still running printed `zsh:1: no matches found: ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/*3a2c81b*`. The first request for the pending log reported `r9933: no item that has an outcome failed (npm run gate -- log r9933 SUITE: a demand's jobs anyway; status r9933: what is pending)`. The same log command after completion returned the actual job output. No correctness suite failed.
+
+### What I learned
+
+The common reader removed the persistent positive D/B changes in this comparison, though a large shift in the current source-independent control made a quieter replication necessary. Time spent waiting for a quieter cache group is outside the measured interval.
+
+### What was tricky to build
+
+The incoming state SHA-256 was `7916501d8bed26c7481cfe69f802beb6b8089ca7e17b9f9bb9a5dc9fb5e14edf` and the last-16-line scheduler log was `902bf9e42d5c5e95e214cd6201617ae6b9bb392d6ff4e3fe71222d7752a24517`. Removed the trailing space on the CPU summary from both. Preserved all JSONL bytes.
+
+### What warrants a second pair of eyes
+
+Read the last lines of `sources/68-timing-log.txt` against the measured processor state and the controls. D/B was negative in all four blocks, but the baseline B/A control itself changed from mixed signs to a positive shift in all four.
+
+### What should be done in the future
+
+Complete the vault draft for coordinator review. Wait for the ongoing full-system qualification to free more throughput cores, then send an unchanged direct replay under its own label. Keep both state files and every row.
+
+### Code review instructions
+
+Use the reproduction command in the guide. Verify the three inventory files against the corresponding source revisions, then review the ratios for the three direct budget candidates and the distinct NIL experiment.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts && PATH="/tmp/ctk-cl-019-storage/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources tools/bench/uu.sh cl19-direct-3a2c81b; npm run -s gate -- unlink 76-host.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9933
+ls -l ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/*3a2c81b* 2>/dev/null || true
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9933 bench/timed@x64 --tail 14
+wc -lc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b*; cat ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b.state.txt; grep '^PASS' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/67-direct.txt
+sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b.state.txt && sed -i 's/ *$//' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b.state.txt
+docmgr task check --ticket CTK-CL-019 --id g80a
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
+  trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-records,cl/storage-replay,cl/storage-constrained,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat,cl/storage-inert,cl/storage-session-cost
+)
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9933 bench/timed@x64 --tail 16
+sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-timing-log.txt && sed -i 's/ *$//' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-timing-log.txt
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/65-verdict.txt:Final 366-item checkpoint and both 810-test Common Lisp configurations per architecture' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b.jsonl:Budget comparison after root consolidation on the occupied host' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-timing-log.txt:Host conditions and the explicit timing warning for the occupied processor group' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-cost-local.txt:All direct cost medians for the consolidated candidate under simultaneous work' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-verify.txt:Ten tested archive readers over every distinct workload to this stage'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Checkpoint r9897 passed all 366 fresh items including 810 Common Lisp tests per architecture and mode. The D/B comparison in r9933 was −4.24 percent on a heavily occupied host. Keep it as the loaded measurement and replicate.'
+```

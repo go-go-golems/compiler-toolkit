@@ -38,3 +38,26 @@ test('justification rejects layout nested in its fields or sharing an overflow c
     assert.equal(formatCompiler('~<~A~;~A~>' + control).get('plan').body.length, 2);
   }
 });
+
+test('implicit fill lowers to the existing newline directive without changing source tokens', () => {
+  const control = 'p ~<a b~;~@{~A~^🐾   ~}~[X Y~;Z~]~<q r~:>~;c d~:@> s';
+  const graph = formatCompiler(control)
+    .node('explicit', ['tokens'], tokens => tokens.filter(t => t.kind === 'directive' && t.code === '_'));
+  assert(graph.stages().describe().every(stage => !stage.runs));
+  const [prefix, block, suffix] = graph.get('plan').body;
+  assert(prefix.kind === 'literal' && suffix.kind === 'literal' && block.kind === 'logical');
+  assert.equal(block.clauses[0].length, 1);
+  assert.equal(block.clauses[2].length, 1);
+  const [loop, choice, nested] = block.clauses[1];
+  assert(loop.kind === 'iterate' && choice.kind === 'choose' && nested.kind === 'logical');
+  const [a, b] = [loop.clauses[0][3], choice.clauses[0][1]];
+  for (const [op, position] of [[a, control.indexOf('~}')], [b, control.indexOf('Y')]] as const)
+    assert.deepEqual(op, { kind: 'directive', start: position, end: position,
+      code: '_', parameters: [], colon: true, at: false });
+  assert.equal(nested.clauses[0].length, 1);
+  assert.deepEqual(graph.get('explicit'), []);
+  const [line] = formatCompiler('~<~:\n   x   y~:@>').get('plan').body;
+  assert(line.kind === 'logical');
+  assert.deepEqual(line.clauses[0].map(op => op.kind === 'literal' ? op.text : op.kind),
+    ['directive', '   x   ', 'directive', 'y']);
+});

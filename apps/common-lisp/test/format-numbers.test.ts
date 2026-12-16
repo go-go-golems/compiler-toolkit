@@ -30,3 +30,15 @@ test('decimal output round-trips across binary powers, including subnormals and 
     }
   }
 });
+
+test('narrow fields retain a digit and distinguish explicit precision from an omitted one', () => {
+  const field = (value: number, code: string, width: bigint, d?: bigint, overflow?: string) =>
+    realField({ value, format: 'single' }, code, [width, d, undefined, overflow], false, false, 'single');
+  assert.equal(field(0.01, 'F', 0n), '.0');
+  assert.equal(field(0.01, 'F', 0n, 0n), '0.');
+  assert.equal(field(-0.01, 'F', 1n), '-.0');
+  assert.equal(field(0.01, 'F', 1n, 0n, '*'), '*');
+  assert.equal(field(1, 'F', 2n), '1.');
+  assert.equal(field(1, 'F', 3n), '1.0');
+  assert.equal(field(1, 'E', 6n), '1.0e+0');
+});

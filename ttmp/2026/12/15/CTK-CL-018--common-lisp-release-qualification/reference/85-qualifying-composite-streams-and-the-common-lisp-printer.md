@@ -231,3 +231,56 @@ For `~F` and `~E`, the treatment of a missing digit count is separate from an ex
 ### Inspecting the suffix after an interrupted execution
 
 Use the same registered symbols in a fresh registry to diagnose the remaining forms after `FORMAT.A.58` while the full replay runs. The order experiment in [86-print-effects.mjs](../scripts/86-print-effects.mjs) deliberately repeats one name, which makes it a suitable place for an optional diagnostic suffix. Use the independent chapter metadata from `withRegistry`. Start with the interrupted symbol, stop at the end of the printer chapter and emit an observation before advancing. Check that the anchor is found so an empty suffix cannot look useful. This avoids another handwritten loader. The suffix has no standing as release evidence because it excludes earlier program effects. A full `03-run.mjs` and `03-ledger.py` run is still required.
+
+## Compile implicit fill opportunities into the existing layout operation
+
+The [diagnostic suffix](../sources/86-suffix-sample.txt) reached its final entry. Of 1,164 observations, five lost an opportunity for a newline, one passed a missing tab size, and one inserted unexpected padding. The first group has a common syntactic cause.
+
+```lisp
+(let ((*print-pretty* t) (*print-right-margin* 2))
+  (format nil "~:@<~@{~A~^ ~}~:@>" 1 2 3))
+```
+
+The [logical-block terminator `~:@>`](https://www.lispworks.com/documentation/HyperSpec/Body/22_ceb.htm) requests fill breaks following groups of blanks in the body. The nested iteration in this example consumes the arguments of the same logical block. `~^` leaves the iteration when no arguments remain. For the first two elements, the blank belongs to the body. After the third element, `~^` suppresses that blank as well as its implicit break. The expected string is `"(1\n 2\n 3)"` with actual line breaks at those positions.
+
+The current implementation splits literal strings during execution of each logical block. Its boolean `fill` argument is reset when execution enters `Formatter.iterate`. Passing the flag manually through more methods would preserve the same split on every iteration and risk forwarding it to a separate indirect format control. Instead, use a local transformation of the already matched block in [format-plan.ts](../../../../../../apps/common-lisp/src/world/format-plan.ts). At this point the compiler knows where the body ends and which literal regions supply the prefix and suffix.
+
+```text
+formatCompiler(control)                         execution in a Session
+  control text
+      | scan
+      v
+  tokens with UTF-16 source positions
+      | match delimiters
+      | lower implicit fill to the existing ~:_ directive
+      v
+  plan --------------------------------------> Formatter.run
+                                                 |
+                                      implicit or explicit ~:_
+                                                 |
+                                                 v
+                                      Pretty.line(stream, FILL)
+                                                 |
+                                                 v
+                                      LayoutTape.measure and render
+```
+
+Traverse the new clause arrays with an explicit work list. Visit an iteration body and alternatives that write to the current block. Respect independent logical blocks and separately formatted fields. Do not modify the original source tokens. For each run of spaces emit its literal text followed by a `~:_` operation with a zero-width source span at the end of the run. This preserves positions around a non-BMP character. Blank indentation following an [ignored newline](https://www.lispworks.com/documentation/HyperSpec/Body/22_cic.htm) has its own syntax and is excluded. The existing [layout algorithm](../../../../../../apps/common-lisp/src/world/pretty-layout.ts) will decide whether the following section fits, using the dynamic margin at the time of printing.
+
+```ts
+const g = formatCompiler('~:@<~@{~A~^ ~}~:@>')
+const plan = g.get('plan')
+const controls = g.node('explicit', ['tokens'],
+  tokens => tokens.filter(t => t.kind === 'directive'))
+const stages = controls.stages().describe()
+```
+
+The minimal caller needs only `get('plan')`. An extension can count explicitly authored controls from `tokens` while the renderer executes the expanded plan. Inspection is passive. Source strings survive across `FORMATTER` calls and image restoration, and the existing `Formatter.restore` recompiles the plan from the stored string. There is no new durable representation.
+
+### Preserve the callback interface and field geometry
+
+- [`~/name/`](https://www.lispworks.com/documentation/HyperSpec/Body/22_ced.htm) passes optional parameter positions to a user function. A `NIL` argument to `~v:/pprint-tabular/` therefore reaches the standard function as `NIL`. The [`PPRINT-TABULAR` example](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_fi.htm) resolves the missing tab size to the standard default of 16. Apply this default in the function that owns it. Removing null parameters globally would shift the positions observed by other callbacks.
+- In [justification](https://www.lispworks.com/documentation/HyperSpec/Body/22_cfb.htm) the only text segment of a plain field is right aligned. The implicit left padding occupies spare space. It does not create an additional gap between text segments for the minimum padding calculation. Preserve the separate explicit modifiers and the stepped width rule. Test an object wider than the requested minimum, a smaller object that needs alignment and two segments with one intervening gap.
+- Numeric output must contain a digit. A narrow fixed-point field can round a small argument to zero. For omitted precision the zero fraction may supply the single digit after the point. For explicitly zero precision the whole part must supply the digit. Avoid reducing either representation to a bare decimal point. The existing overflow marker, sign, rounding and width calculations still control the outer field.
+
+The [first SBCL comparison](../sources/87-before-log.txt) shows that both implementations print `1.` for `~2f` on `1` and `1.0e+0` for `~6e` on `1.0`. Those differ from individual expectations in the archive. The [fixed-point rule](https://www.lispworks.com/documentation/HyperSpec/Body/22_cca.htm) permits one zero fractional digit when it fits the stated width. The [exponential rule](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) calls for a zero digit when the fraction is zero. Retain these distinct choices, test them explicitly, and report the exact upstream mismatches without changing the registry.

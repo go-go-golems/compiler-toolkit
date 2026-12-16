@@ -85,7 +85,7 @@ export class Pretty {
             print(items[i], stream);
             if (i + 1 === items.length && cursor.tail === nil) break;
             streams.write(stream, ' ');
-            if (op === 'PPRINT-TABULAR') this.tab(stream, 'SECTION-RELATIVE', 0, step === undefined ? 16 : Number(integerValue(w, step)));
+            if (op === 'PPRINT-TABULAR') this.tab(stream, 'SECTION-RELATIVE', 0, step === undefined || step === nil ? 16 : Number(integerValue(w, step)));
             this.line(stream, op === 'PPRINT-LINEAR' ? 'LINEAR' : 'FILL');
           }
           if (cursor.tail !== nil) cursor.before(items.length);

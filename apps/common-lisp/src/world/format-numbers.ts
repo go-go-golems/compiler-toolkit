@@ -221,7 +221,11 @@ export function realField(value: Real, code: string, p: Parameters, colon: boole
     exponent = marker + (exp < 0 ? '-' : '+') + repeat('0', exponentWidth - power.length) + power;
   }
   const extra = sign.length + width(exponent);
-  if (extra + fraction.length > fieldWidth && fraction.startsWith('0.')) fraction = fraction.slice(1);
+  // Rounding can leave only the leading zero. Retain one digit even
+  // when the requested field cannot hold a decimal point and a digit.
+  if (compact && fraction === '0.') fraction = '0.0';
+  if (extra + fraction.length > fieldWidth && fraction.startsWith('0.') && fraction !== '0.')
+    fraction = fraction.slice(1);
   if (fieldWidth !== Infinity && overflow && (tooWide || extra + fraction.length > fieldWidth))
     return repeat(overflow, fieldWidth) + suffix;
   const spaces = fieldWidth === Infinity ? 0 : fieldWidth - extra - fraction.length;

@@ -333,3 +333,26 @@ test('FORMAT and FORMATTER consume NIL radix arguments and normalize negative pa
     assert.deepEqual(values.map(x => s.world.heap.text(x)), [expected, expected], control);
   }
 });
+
+test('implicit fill follows loop and conditional clauses through live margins and per-line prefixes', t => {
+  const s = new Session();
+  t.after(() => s.close());
+  const controls = [
+    ['~:@<~@{~A~^ ~}~:@>', '1 2 3', 2, '(1\n 2\n 3)'],
+    ['~:@<~@{~A~^ ~}~:@>', '1 2 3', 10, '(1 2 3)'],
+    ['~@<**~@;~@{~A~^       ~}~;XX~:@>', '1 2 3', 3, '**1\n**2\n**3XX'],
+    ['~@<~[x   y~;z~]~:@>', '0', 2, 'x\ny'],
+    ['~<~v:/pprint-tabular/~:>', "'(nil (m m))", 100, '(M               M)'],
+    ['~<~v:/pprint-tabular/~:>', "'(4 (m m))", 100, '(M   M)'],
+    ['~4,,3<~A~>', '"longer"', 100, 'longer'],
+    ['~4,,3<~A~>', '"abc"', 100, ' abc'],
+    ['~4,,3<~A~;~A~>', '"xx" "yy"', 100, 'xx   yy'],
+  ] as const;
+  for (const [control, args, margin, expected] of controls) {
+    const values = s.evaluate(`
+      (let ((*print-pretty* t) (*print-right-margin* ${margin}) (*print-readably* nil))
+        (values (format nil "${control}" ${args})
+                (format nil (formatter "${control}") ${args})))`);
+    assert.deepEqual(values.map(x => s.world.heap.text(x)), [expected, expected], control);
+  }
+});

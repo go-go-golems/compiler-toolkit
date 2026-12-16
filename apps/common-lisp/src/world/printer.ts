@@ -151,6 +151,9 @@ export class Printer extends Documented {
       const printed = display(s), chars = Array.from(printed)
       if (/^[A-Za-z0-9!$%&*+.\/<=>?@^_~-]+$/.test(s) && !/^\.+$/.test(s)
           && !potentialNumber(s, options.base)
+          // Readable output must also survive the standard upcasing
+          // readtable. The bare-token grammar above only admits ASCII.
+          && (!options.readably || printed.toUpperCase() === s)
           && table.fold(chars, []).join('') === s && !chars.some((c, i) =>
             table.kind(c) !== 'constituent' || (i ? table.entry(c)?.terminating : table.entry(c) !== undefined)))
         return printed

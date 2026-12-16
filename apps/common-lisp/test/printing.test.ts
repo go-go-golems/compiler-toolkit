@@ -171,3 +171,41 @@ test('field widths and mixed pretty settings preserve circular references throug
        (set-pprint-dispatch 'cons (lambda (s x) (format s "(~W)" x)) 1 *table*)`);
   check(`(write-to-string (list 1) :circle t :pretty t :pprint-dispatch *table*)`, '#1=(#1#)');
 });
+
+test('pprint table errors describe the accepted tables and NIL defaults in the active world', t => {
+  const { run, w } = fixture(t, true);
+  const answers = run(`
+    (let ((table (copy-pprint-dispatch nil)) (wrong (copy-readtable nil)))
+      (flet ((check (thunk defaultp)
+               (handler-case (funcall thunk)
+                 (type-error (c)
+                   (let ((expected (type-error-expected-type c)))
+                     (and (eq wrong (type-error-datum c)) (not (typep wrong expected))
+                          (typep table expected) (eq (typep nil expected) defaultp)))))))
+        (values (check (lambda () (copy-pprint-dispatch wrong)) t)
+                (check (lambda () (pprint-dispatch 0 wrong)) t)
+                (check (lambda () (set-pprint-dispatch 'number nil 0 wrong)) nil)
+                (not (eq (copy-pprint-dispatch table) table)))))`);
+  assert.deepEqual(answers, [w.t, w.t, w.t, w.t]);
+});
+
+test('readable symbols resolve with the standard readtable across case modes and package prefixes', t => {
+  const { run, check, w } = fixture(t);
+  // The package and the symbols have separate escaping requirements.
+  const answers = run(`
+    (let ((pkg (make-package "Case.Test")) (*readtable* (copy-readtable nil)))
+      (loop for mode in '(:upcase :downcase :preserve :invert) always
+        (progn
+          (setf (readtable-case *readtable*) mode)
+          (loop for letter in '(:upcase :downcase :capitalize) always
+            (loop for name in '("a" "UPPER" "MiXeD" "0XE" "1e2" "a.b" "|" "\\\\") always
+              (let* ((symbol (intern name pkg))
+                     (text (write-to-string symbol :readably t :case letter :escape nil))
+                     (*readtable* (copy-readtable nil)))
+                (eq symbol (read-from-string text))))))))`);
+  assert.deepEqual(answers, [w.t]);
+  check(`(let ((*readtable* (copy-readtable nil)))
+           (setf (readtable-case *readtable*) :invert)
+           (values (write-to-string :|a| :readably nil)
+                   (write-to-string :|a| :readably t)))`, ':A', ':|a|');
+});

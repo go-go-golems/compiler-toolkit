@@ -22,6 +22,7 @@ import type { ExpansionEvent } from './expand.ts';
 import type { Word } from './heap.ts';
 import { installLoadForms } from './load-forms.ts';
 import { Machine } from './machine.ts';
+import { Platform } from './platform.ts';
 import type { Occurrence, Reader } from './reader.ts';
 import { occurrence, Syntax } from './syntax.ts';
 import { link, snapshot, UnitBuilder } from './unit.ts';
@@ -42,6 +43,7 @@ export class KernelSession extends Documented {
   private readonly customLiteral: (obj: Word) => boolean;
   private readonly conditions: Conditions;
   private readonly streams: Streams;
+  private readonly platformServices: Platform;
   private readonly paths: Paths;
   private readonly reading: Reading;
   private result: Word[] = [];
@@ -84,9 +86,13 @@ export class KernelSession extends Documented {
     this.classes = new Classes(world, this.machine, this.macros, this.generics, this.conditions.classes);
     this.customLiteral = installLoadForms(world, this.machine, this.generics, this.classes);
     installCompilation(this.macros, this.conditions);
+    this.platformServices = new Platform(world, this.machine);
     this.release = world.heap.roots(() => this.result);
     this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });
   }
+
+  /** Configure this session's host services. Inspection never invokes a provider. */
+  platform(): Platform { return this.platformServices; }
 
   /** Control selection reuse for future calls, including already loaded code. */
   dispatch(): DispatchControl { return this.generics.lookup; }

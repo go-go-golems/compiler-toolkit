@@ -231,3 +231,62 @@ The command `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/
 ### Technical details
 
 Counting assembly instruction lines with the same emitted wrappers gave 694, 977, 1520 for x64 substitution and 710, 1019, 1623 for direct calls. AArch64 emitted 688, 951, 1471 and 717, 967, 1539 respectively. The x64 caller used 4, 9, 9 spill slots versus 8, 16, 26. The AArch64 caller used 0, 0, 0 versus 4, 10, 18.
+
+## Step 5: Measure production behavior and hold work constant
+
+Timing r10573 evaluated the intended user path. Every matched worker reported a substantial improvement for the helper loop. The peak resident memory increased during calibration. I added a separate unclocked fixed-work experiment instead of ascribing that peak to the code generator. The isolated typed-call comparison is committed in `8403d71`.
+
+### Prompt Context
+
+Continue the implementation request in Step 1. The timing needs to isolate the chosen mechanism and explain differences in memory use.
+
+### What I did
+
+- Submitted `PATH="/tmp/ctk-perf02-live/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf02-live/ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/sources tools/bench/uu.sh clperf02-helpers` on the clean `de5728f` revision. Saved raw JSONL, host state and Gate receipt. Removed the state file's trailing blank at end of one line.
+- Extended CL-022's offline validator to recognize the exact new engine matrix, including the distinct deferred first-call expectations. Recomputed both frozen r10529 tables with no textual difference.
+- Added `07-memory.py`, with process statistics emitted only in unclocked mode. Replayed matching workload sizes through fresh workers on both hosts. Reversed order and checked answers at every batch.
+- Added repeated deferral and debugger replacement tests. Ran the complete test event on the application tree.
+
+### Why
+
+The calibration loop changed batch sizes on already optimized cases because the median ping differed by engine. Larger process peaks may result from more work. The fixed diagnostic keeps the input sequence and repetition counts equal while recording process high-water, current memory, live Lisp objects, used words, backing capacity and loaded code.
+
+### What worked
+
+- [r10573](../sources/03-timing.txt) passed on `bbfcd9c650cec199`. The [offline auditor](../scripts/04-summary.py) accepted all 928 rows and 52 workers. Median steady helper time fell from 3,727.15 to 5.76 µs on uu. Extra load took 9–37 such calls to recover within each order.
+- [r10624](../sources/06-feature.txt) passed all 375 items on `35927cf52bcd18a5`. Both hosts ran 878 application checks in each mode, 27 focused tests per mode and the isolated native leaf pilot. The CL and workbench type checks passed.
+- [r10654](../sources/07-memory.txt) passed both hosts on `20503d5e7fc8b5d8`. See the [memory deltas](../sources/08-memory.tsv) and [RET8 interpretation](../reference/01-ret8-review-of-arithmetic-helper-boundaries-costs-and-qualification.md).
+
+### What didn't work
+
+No failed Gate requests. The calibrated peak comparison failed as an estimate of fixed-work resident overhead. In the calibrated run the named batch repeated 32 versus 262,144 times at the median. The x64 peak delta changed sign on equal work. AArch64 showed mixed changes.
+
+### What I learned
+
+Total library file bytes were identical in both eager modes. The optimized path reduced transfer traffic from 4,615 input and 2,822 output words to seven and two. The profile showed that register allocation, emission, assembly and simplification remain substantial installation costs.
+
+### What was tricky to build
+
+The historical worker and the new comparison share the same checksum and phase model. An optimized call must be validated differently while retaining the previous audit. The new matrix uses explicit variant names for that reason.
+
+### What warrants a second pair of eyes
+
+The steady ratio includes result extraction. The payback estimates omit deferred costs and use the full program load. A production weighting would require an application trace. A pair of diagnostic orders cannot support a general memory improvement claim.
+
+### What should be done in the future
+
+Recheck the combined branch after grouped compilation and runtime changes. Use a fresh batch protocol for policy comparisons that require equal memory work.
+
+### Code review instructions
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --no-supersede
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --also cl/helper-memory --suites cl/helper-memory --no-supersede
+python3 ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/scripts/04-summary.py > ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/sources/clperf02-helpers.tsv
+python3 ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/scripts/08-memory-summary.py
+python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/04-summary.py ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10529.jsonl | diff - ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10529.tsv && python3 ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts/01-payback.py | diff - ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/01-payback.tsv
+```
+
+### Technical details
+
+The fixed-work Gate logs came from `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r10654 cl/helper-memory@x64 --tail 30` and its arm64 counterpart. The classifier accepts only complete ordered rotations. The fixed-work diagnostics explicitly collect the Lisp heap but do not force a V8 collection.

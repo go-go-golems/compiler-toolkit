@@ -1,0 +1,26 @@
+r10654 cl/helper-memory @arm64 (job j10656 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j10656/log, its last 24 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/helper-memory: python3 ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/scripts/07-memory.py
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10656/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T16:21:23.838Z
+    | #gate enforced: 552 of the tree's 10441 files (its declared inputs), traced
+    | MEMORY combined 0 ready {"rss": 134406144, "heapTotal": 54509568, "heapUsed": 36567632, "external": 6563895, "arrayBuffers": 374261, "peakKiB": 131256, "liveObjects": 1186, "capacity": 4096, "code": 0}
+    | MEMORY combined 0 loaded {"rss": 193454080, "heapTotal": 109559808, "heapUsed": 52604000, "external": 6470215, "arrayBuffers": 278492, "peakKiB": 188920, "liveObjects": 1140, "capacity": 4096, "code": 540608, "used": 26400}
+    | MEMORY combined 0 fixed {"rss": 212459520, "heapTotal": 128172032, "heapUsed": 87776928, "external": 6438101, "arrayBuffers": 246378, "peakKiB": 207480, "liveObjects": 1140, "capacity": 4096, "code": 540608, "used": 26400}
+    | MEMORY combined 0 large {"rss": 263577600, "heapTotal": 178241536, "heapUsed": 113231488, "external": 6503497, "arrayBuffers": 311774, "peakKiB": 257400, "liveObjects": 1140, "capacity": 8192, "code": 540608, "used": 26400}
+    | MEMORY combined 0 private {"rss": 282746880, "heapTotal": 197115904, "heapUsed": 138227880, "external": 6503521, "arrayBuffers": 311798, "peakKiB": 276120, "liveObjects": 1140, "capacity": 8192, "code": 540608, "used": 26400}
+    | MEMORY helper 0 ready {"rss": 134815744, "heapTotal": 53985280, "heapUsed": 36093968, "external": 6629494, "arrayBuffers": 439860, "peakKiB": 131656, "liveObjects": 1186, "capacity": 4096, "code": 0}
+    | MEMORY helper 0 loaded {"rss": 205332480, "heapTotal": 115326976, "heapUsed": 49824424, "external": 6528409, "arrayBuffers": 251758, "peakKiB": 200520, "liveObjects": 1140, "capacity": 4096, "code": 540608, "used": 26400}
+    | MEMORY helper 0 fixed {"rss": 216473600, "heapTotal": 116899840, "heapUsed": 43722688, "external": 6437949, "arrayBuffers": 246226, "peakKiB": 211400, "liveObjects": 1140, "capacity": 4096, "code": 540608, "used": 26400}
+    | MEMORY helper 0 large {"rss": 270155776, "heapTotal": 116375552, "heapUsed": 34128328, "external": 6503414, "arrayBuffers": 311691, "peakKiB": 264040, "liveObjects": 1140, "capacity": 8192, "code": 540608, "used": 26400}
+    | MEMORY helper 0 private {"rss": 270155776, "heapTotal": 121094144, "heapUsed": 78955528, "external": 6503439, "arrayBuffers": 311716, "peakKiB": 264040, "liveObjects": 1140, "capacity": 8192, "code": 540608, "used": 26400}
+    | MEMORY helper 1 ready {"rss": 135286784, "heapTotal": 54247424, "heapUsed": 36067336, "external": 6563895, "arrayBuffers": 374261, "peakKiB": 132116, "liveObjects": 1186, "capacity": 4096, "code": 0}
+    | MEMORY helper 1 loaded {"rss": 202985472, "heapTotal": 117686272, "heapUsed": 68399592, "external": 6614162, "arrayBuffers": 422439, "peakKiB": 198228, "liveObjects": 1140, "capacity": 4096, "code": 540608, "used": 26392}
+    | MEMORY helper 1 fixed {"rss": 204951552, "heapTotal": 115851264, "heapUsed": 72685040, "external": 6437992, "arrayBuffers": 246269, "peakKiB": 200148, "liveObjects": 1140, "capacity": 4096, "code": 540608, "used": 26392}
+    | MEMORY helper 1 large {"rss": 278679552, "heapTotal": 117948416, "heapUsed": 55646624, "external": 6503461, "arrayBuffers": 311738, "peakKiB": 272148, "liveObjects": 1140, "capacity": 8192, "code": 540608, "used": 26392}
+    | MEMORY helper 1 private {"rss": 278679552, "heapTotal": 137347072, "heapUsed": 100102056, "external": 6503486, "arrayBuffers": 311763, "peakKiB": 272148, "liveObjects": 1140, "capacity": 8192, "code": 540608, "used": 26392}
+    | MEMORY combined 1 ready {"rss": 135118848, "heapTotal": 54509568, "heapUsed": 36436904, "external": 6563895, "arrayBuffers": 374261, "peakKiB": 131952, "liveObjects": 1186, "capacity": 4096, "code": 0}
+    | MEMORY combined 1 loaded {"rss": 195805184, "heapTotal": 110608384, "heapUsed": 59125760, "external": 6486509, "arrayBuffers": 294786, "peakKiB": 191216, "liveObjects": 1140, "capacity": 4096, "code": 540608, "used": 26400}
+    | MEMORY combined 1 fixed {"rss": 207601664, "heapTotal": 122404864, "heapUsed": 54581424, "external": 6440603, "arrayBuffers": 248880, "peakKiB": 202736, "liveObjects": 1140, "capacity": 4096, "code": 540608, "used": 26400}
+    | MEMORY combined 1 large {"rss": 298860544, "heapTotal": 120045568, "heapUsed": 54776288, "external": 6503398, "arrayBuffers": 311675, "peakKiB": 291856, "liveObjects": 1140, "capacity": 8192, "code": 540608, "used": 26400}
+    | MEMORY combined 1 private {"rss": 299024384, "heapTotal": 122404864, "heapUsed": 79769712, "external": 6503422, "arrayBuffers": 311699, "peakKiB": 292016, "liveObjects": 1140, "capacity": 8192, "code": 540608, "used": 26400}

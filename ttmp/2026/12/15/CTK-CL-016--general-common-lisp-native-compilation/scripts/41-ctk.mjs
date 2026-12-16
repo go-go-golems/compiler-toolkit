@@ -84,6 +84,9 @@ try {
       instructions: after.instructions-before.instructions, host_calls: after.calls-before.calls,
       hits: after.dispatch.hits-before.dispatch.hits, misses: after.dispatch.misses-before.dispatch.misses,
       counters, requests, stages,
+      // Diagnostic process observations only. Never sample them in a timed worker.
+      memory: timed ? undefined : { ...process.memoryUsage(), peakKiB: process.resourceUsage().maxRSS,
+        liveObjects: after.heap.objects, capacity: after.heap.capacityWords, code: after.native.liveBytes },
     }));
   }
 } finally {

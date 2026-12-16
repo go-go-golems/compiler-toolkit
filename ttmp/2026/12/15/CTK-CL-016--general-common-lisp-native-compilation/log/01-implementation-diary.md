@@ -352,3 +352,61 @@ Compare `native-mid.ts` to `sources/35-projected.txt`, and `packages/run/src/nat
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/63-workloads.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-policies,typecheck/apps/common-lisp,typecheck/packages/run,test/packages/run; npm run -s gate -- unlink 63-workloads.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/63-workloads.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e888dc4 --no-supersede --suites cl/native-policies,typecheck/apps/common-lisp,typecheck/packages/run,test/packages/run; npm run -s gate -- unlink 63-workloads.local.ts
 ```
+
+## Step 7 — Execute the paired experiment and start the full checkpoint
+
+The qualification harness is committed at `fc6f4ef`. I merged the final activation cases at `06f782a` and `a50bb72`. The end-to-end counter, raw observations and reduction are in `555935a`. The implementation uses native machine instructions but takes more time than the VM for every tested program.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I reused the CL-015 SBCL worker and compiler/consumer separation. The CTK compiler writes a private, version-local V8 envelope. Each policy starts a new process and reads the same file, preserving the Lisp unit shapes and literal references. Six rotations cover every engine position. Every warmup, result and profile check is asserted. I included a relocated counter whose old closure is called normally and through THROW and a restart. I started the checkpoint `r7739` and the combined test event `r7792`.
+
+### Why
+
+A guard optimization and a decision to deploy native code address different comparisons. Moving a few integer operations into generated code can reduce call traffic without beating the bytecode evaluator. The benchmark has to count both effects.
+
+### What worked
+
+`r7735` passed the untimed protocol test. `r7737` completed with all 600 records. CPU 15's group had at most 0.1% neighboring utilization, with zero other scheduler cores at both endpoints. The call-guard variant beat general native in all 48 pairs, for a duration ratio of 0.7287. Combined native took 2.1818 times VM wall time with standard Mid and 2.1596 times with baseline. The VM won all 48 pairs in each comparison. The build/write medians were 48.35 ms CTK and 21.23 ms SBCL. Fresh load medians were 10.56 ms VM, 1,361.66 ms combined standard native and 0.74 ms SBCL. Local Gate `002580675d6124bb` passed all 43 native tests per mode and type checking. I set that observed minimum in the ticket suite.
+
+### What didn't work
+
+No benchmark command failed. I initially described 2.18 as the best policy ratio. The independent baseline-to-VM reduction corrected that to 2.16, slightly lower. The estimate for the historical replay was much larger than RET4. The changed shared Run package reaches both hosts' Test262 jobs in the test event, accounting for much of the 42,612 listed items. Those are neither all Common Lisp cases nor an ANSI coverage increase.
+
+### What I learned
+
+The parser's 256 elements caused 181,646 region executions and 1,583,645 input words. Its 261,650 direct operations average fewer than two operations per request. Reducing crossing frequency and projection traffic deserves a new experiment. The standard guard policy remains opt-in. The VM is still the default.
+
+### What was tricky to build
+
+CPU time of a Node worker does not measure time spent waiting for the assembler child. Report wall time and raw CPU separately. Instrumented profiles preserve nested totals and self times. Use the ordinary uninstrumented timings for program comparisons. I normalized the final space in the generated CPU state file for the repository whitespace check.
+
+### What warrants a second pair of eyes
+
+Check the domain of each workload, particularly that the unsigned array uses the full byte domain, the parser visits the constructed tree, and the three synthetic parser errors are kept out of the timing loop. The specialist interval proves a symmetric magnitude. The held-out wide product deliberately defeats it.
+
+### What should be done in the future
+
+Observe the complete Gate verdicts, finish the guide and the report, then use the profiles in RET5. The independent architecture review can prepare its measurements during the long scheduler run.
+
+### Code review instructions
+
+Run the summary on the retained JSONL, compare the CPU state and the historical grid ledger, then follow the two final job logs. The planned 48 ordinary checkpoint demands grew to 54 after explicitly adding Mid, toolkit and backend tests and type checks.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e888dc4 --no-supersede --suites cl/native-paired; npm run -s gate -- unlink 64-paired.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources tools/bench/uu.sh cl16-paired; npm run -s gate -- unlink 64-paired.local.ts
+python3 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/42-summary.py cl16-paired > ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources/42-paired.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
+npm run -s gate -- plan checkpoint --base e888dc4 --also test/apps/scheme,typecheck/apps/scheme
+npm run -s gate -- plan checkpoint --base e888dc4 --also test/packages/backend,typecheck/packages/backend,test/packages/mid,typecheck/packages/mid,test/packages/toolkit,typecheck/packages/toolkit
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base e888dc4 --no-supersede --also test/packages/backend,typecheck/packages/backend,test/packages/mid,typecheck/packages/mid,test/packages/toolkit,typecheck/packages/toolkit
+bash ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/43-replay.sh
+docmgr task check --ticket CTK-CL-016 --id d0ox
+```

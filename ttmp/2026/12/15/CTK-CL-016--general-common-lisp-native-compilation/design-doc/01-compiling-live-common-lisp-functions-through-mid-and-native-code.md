@@ -13,8 +13,16 @@ RelatedFiles:
       Note: Existing backend contract
     - Path: repo://apps/common-lisp/src/world/machine.ts
       Note: Current call and unwind protocol
-    - Path: repo://apps/common-lisp/src/world/numeric.ts
-      Note: Guarded arithmetic pilot
+    - Path: repo://apps/common-lisp/src/world/native.ts
+      Note: Linked target and stage graph
+    - Path: repo://apps/common-lisp/src/world/native-flow.ts
+      Note: Resumption and nonlocal liveness
+    - Path: repo://apps/common-lisp/src/world/native-mid.ts
+      Note: Machine code regions and proof-based guards
+    - Path: repo://apps/common-lisp/src/world/native-frame.ts
+      Note: Publication of tagged words at machine service boundaries
+    - Path: repo://packages/run/src/native/window.ts
+      Note: Linux synchronous entry interface
     - Path: repo://apps/scheme/src/lower.ts
       Note: Second root protocol
     - Path: repo://packages/mid/src/opt/gcroots.ts
@@ -58,7 +66,7 @@ The first call returns two values, 41 and 42. The next returns 42 and `:STOP` th
 
 Core is the compiler’s tree of resolved expressions. A nonlocal exit moves control to an enclosing destination, possibly across function calls. A condition describes a situation detected by the program. A restart supplies an available recovery operation. Generic dispatch chooses methods from the classes of the actual arguments.
 
-This revision incorporates the integrated runtime through `0a88cf6`, the RET4 verdicts at `05a018a` and preflight code at `00b4957`. The live compiler still executes general forms on its VM at this point. The decisions below describe the work to implement. The native probes demonstrate specific capabilities and their cost. The counter must still be compiled.
+The implementation baseline was the RET4 runtime through `0a88cf6`, its verdicts at `05a018a` and the transport probes at `00b4957`. The linked compiler described in this chapter runs on both architectures. The final sections record the measured implementation, including changes to the initial design. The bytecode engine remains the default for a new session.
 
 ## The question being answered
 
@@ -81,9 +89,9 @@ Read these files under `apps/common-lisp/src/world/` in order.
 | `bytecode.ts`, `bytecodeCompiler` and `fromCore` | Both graphs expose `core` and `bytecode`. The compiler makes assigned captures indirect and reserves cells needed by recursive definitions. |
 | `machine.ts`, `Machine.invoke` and `roots` | A closure supplies a lambda ID, a code pool and captures. The pool is a heap vector anchoring literals and linked resources. The active frame records arguments, slots, packets and control state. |
 | `heap.ts` and `world.ts` | A handle is a stable word identifying an allocation through a table. Collection can move the allocation. A handle survives collection only while reachable. A global function cell has a revision and a current value. |
-| `backend.ts`, `numeric.ts` and `kernel.ts` | The optional numeric backend recognizes pure bounded arithmetic. Its executable accepts evaluated words and can decline before any effect. |
+| `backend.ts`, `native.ts` and `kernel.ts` | The compiler accepts live and relocated forms and can guard an arithmetic entry before executing the general function body. |
 
-In the present implementation `Executable.invoke(id, args)` sees neither the closure's captured locations nor an active frame. Its possible answers include a result array and `undefined` for a declined call. The array `[]` is a successful return of zero values. Native code for the counter must see the cell containing N, suspend in NOTIFY, and resume cleanup even if no ordinary answer arrives. Adding a larger argument list to the pure function interface does not supply a continuation, the record of where execution must continue.
+In the earlier implementation `Executable.invoke(id, args)` could see neither the closure's captured locations nor an active frame. Its possible answers included a result array and `undefined` for a declined call. The array `[]` is a successful return of zero values. Native code for the counter must see the cell containing N, suspend in NOTIFY, and resume cleanup even if no ordinary answer arrives. Adding a larger argument list to the pure function interface does not supply a continuation, the record of where execution must continue.
 
 The [RET2 experiment](../../../14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/sources/ablation-summary.txt) found that two reduced pass plans both produced 1,302 Wasm bytes on 22 selected definitions. On three held-out definitions they produced 181 and 173 bytes. These are compiled sizes for arithmetic. They give no native speed estimate for a callback or a collecting call. Preserve the experiment's use of distinct selection and evaluation programs.
 
@@ -304,7 +312,7 @@ fast addition at a particular call site
 
 Use direct comparisons to select the world's `T` or `NIL` for proved integer predicates. Include fast calls in branches or after mutable operations. The slow path must support bignums, exact ratios, floating and complex arithmetic, redefined operators and exceptional calls. A source program that increments a counter before an overflowing addition must increment once. Replaying the enclosing function would violate that property.
 
-Retain `kernel.ts` as the existing interval proof for a recognized pure definition. Reuse its operation emitter in the generated function with the same signature and ownership as its general path. An entry guard can check original functions and bounded arguments before any effects and jump to the ordinary native path on failure. A successful specialization contributes one result and finishes the same activation. The old separate invocation convention and public numeric backend can then be removed. Migrate the existing numeric, kernel, close, replacement and acceptance tests, the RET2 grid and program measurements. Keep their semantic cases, including the endpoints, changed dependencies, zero values, repeated linking and non-integer inputs. Comparing isolated scalar sizes is still a valid analysis of the arithmetic emitter. It must have no role in choosing an alternate runtime protocol.
+Retain `kernel.ts` as the existing interval proof for a recognized pure definition. Reuse its operation emitter in the generated function with the same signature and ownership as its general path. An entry guard can check original functions and bounded arguments before any effects and jump to the ordinary native path on failure. A successful specialization contributes one result and finishes the same activation. The implementation removes the separate invocation convention and the public numeric backend. The existing numeric, kernel, close, replacement and acceptance tests, the RET2 grid and program measurements now use the new protocol where execution is required. Keep their semantic cases, including the endpoints, changed dependencies, zero values, repeated linking and non-integer inputs. Comparing isolated scalar sizes is still a valid analysis of the arithmetic emitter. It must have no role in choosing an alternate runtime protocol.
 
 ## The measured transport decision
 
@@ -411,6 +419,81 @@ npm run -s gate -- checkpoint --base e888dc4
 For times use the reserved scheduler via `tools/bench/uu.sh`, and inspect the group state file after each run. The transport pilot demonstrated the need for that last step. Record cold read and expansion time, verification, control analysis, Mid lowering and optimization, target preparation, assembly and dynamic loading. Count emitted machine code or object bytes separately from source text. Measure subsequent calls with compilation excluded. Preserve every round's input size, checksum, allocation deltas, collection counts, number of requests, compiled region executions and words transferred. Compare to the existing SBCL protocol on the same concrete source where it applies. Avoid extrapolating from the isolated call benchmark. Use the raw observations to explain a slowdown, especially when the crossing itself is cheap but copying an activation dominates.
 
 The ticket closes after both hosts exercise the linked implementation, the selected code is committed, previous conformance cohorts have run, the intern guide identifies the actual production interfaces, and the article in go-go-parc records the resulting limitations. A general native path alone does not qualify a Lisp release. It gives RET5 and the release work a second executable implementation to assess.
+
+## Implementation record
+
+The compiler and its loader landed in the commits through `555935a`. The native entry is an ordinary Mid function with no scalar parameters or results. A program consists of one of these functions per scheduled lambda, including the entry at zero. On Linux each defined index can be invoked synchronously through `nativeWindow(program, words)`. The memory window is the declared prefix of a signed, nonshared `BigInt64Array`. The ordinary Wasm target can execute the same Mid program. See [the test linker](../../../../../../apps/common-lisp/test/native-web.ts) for a copy-based comparison with a Wasm memory export.
+
+### Reading and modifying the implementation
+
+The source paths below are relative to `apps/common-lisp/src/world/` unless indicated. Start at `native.ts` and follow one instruction into its service. A call to `Session.use()` with no argument selects bytecode for future submissions, leaving already linked definitions available. A policy selects candidate optimizations only while resolving `sites`. A runtime observer is captured when linking, then called after publication and before the service. The observer sees metadata, including the service PC, its original source location, the entry PC and counters. It can force collection at that boundary.
+
+| Owner | Entry point | What to inspect |
+|---|---|---|
+| `bytecode.ts` | `walkBytecode` | Shared verifier, packet depths and lexical regions. A resolved global call has a direct hint even if the original function later changes. |
+| `native-abi.ts` | `effect` and `header` | Direct operations, operations that can stop on a failed guard, mandatory services and the six raw header lanes. |
+| `native-flow.ts` | `nativeFlow`, `verifyNativeFlow` | Control edges, sorted resume PCs, lexical activation order and backward dataflow on binding IDs. |
+| `native-sites.ts` | `nativeSites`, `verifySites` | Optional proofs, accepted call operators and recomputation of structural facts before emission. |
+| `native-frame.ts` | `frameLayout`, `pack`, `publish` | Word addresses, the unchanged packet marker, modified lexical fields and the checked service PC. |
+| `native-mid.ts` | `inlineOperator`, `lowerNative` | Static accesses, entry dispatch, deferred packet stores, identity checks, exact overflow and the Mid plan. |
+| `machine.ts` | `invoke`, `drive`, `step`, `unwind` | One active stack, nested driver floors, dynamic extent, the selected service and the actual transfer. |
+| `packages/run/src/native/window-image.ts` and `window.c` | `withWindowImage` and the local loader | Fixed offsets and allowed operations before and after preparation, bounded dynamic entry, release and failure cleanup. |
+
+A complete request contains `pc`, `steps`, `fast`, `misses`, `kernel`, `wordsIn` and `wordsOut`. The last two measure actual Lisp words the application transfers, excluding bookkeeping. A common mistake is to use `steps` to infer all executed source instructions. A successful kernel computes the result without executing the original schedule. The driver credits a kernel hit and the return service. A miss proceeds through the general native function. An ordinary guarded call may also miss. Those outcomes are distinct. The current API exposes compilation and runtime counts through `Session.describe().native`. It returns an independent copy of the request histogram.
+
+The following is one way to detect repeated execution. Read the [relocated counter test](../../../../../../apps/common-lisp/test/native-machine.test.ts) for the actual instrumentation with a collecting heap.
+
+```text
+compile definitions in world A
+close A
+install collecting observer in world B
+load the definitions in B
+select bytecode for new forms in B
+call retained closure with an allocating callback
+replace the constructor
+call retained closure with an escaping callback
+select native for new forms
+call retained closure with a restart invocation
+check 3 closure entries, 3 RESUMEs and 1 ordinary CLEANUP
+check the log is (43 42 41)
+```
+
+The ordinary CLEANUP instruction saves a result when execution reaches it by fallthrough. A throw or a restart can enter the same cleanup body from the unwinder. Those paths install a pending transfer directly. Expecting three executions of that instruction is an incorrect test even though the user cleanup runs three times.
+
+### Evidence from failed alternatives
+
+A branch that only consults the lexical target of RETURN-FROM missed recovery through an enclosing CATCH. During an earlier transfer, the machine can mark a destination abandoned while its lexical region still appears in the schedule. A second return in cleanup signals CONTROL-ERROR. The handler can choose a different visible destination. The activation observer found a real `23 -> 28` transfer absent from the original map. A local target stays exact only before a pending region. An observer can also fail before executing an otherwise simple SCOPE instruction. Its transfer needs the old protected cleanup. These cases now have independent assertions in `native-flow.test.ts`. See [the flow diary](../log/04-flow-diary.md).
+
+Generating every temporary stack write was simpler. The standard plan retained 244 packet and other stores across six modules. The emitter can instead keep pending packet values as Mid operands within one basic block. At a call guard, the hit emits the result and the miss emits the original operands. This reduced the aggregate to 196 stores while preserving 82 loads. The corresponding Wasm byte totals were 4,843 and 4,421. Removing the stores on the miss path deliberately produced seven test failures. Compare [the materialized version](../sources/32-materialized.txt), [the selected version](../sources/35-projected.txt) and [the omission control](../sources/36-omit-miss.txt). The comparison is static.
+
+The independent [activation observer](../scripts/21-activation-observer.mjs) exercised 17 cases directly and after relocation, including the repository examples, with four library modules. For each tier the corpus describes 102 program instances, 210 functions and 3,838 reachable points. The VM took 3,943 instruction steps. The generated path took 1,365 service exits and 2,562 direct steps plus two successful interval entries. The native run recorded no VM instruction dispatch in this experiment. Compare [the two hosts](../sources/29b-flow-host-observations.txt).
+
+The [arithmetic experiment](../sources/cl16-grid.log) matched 3,600 SBCL answers in every configuration. Each of eight compiled configurations used 625 interval entries and rejected 2,975 out-of-interval arguments. The ninth configuration was bytecode. This is a repeat across engines and policies of the same 3,600 inputs. It does not add 32,400 distinct language conformance cases.
+
+### Measure a complete workload
+
+The [shared Lisp program](../scripts/40-program.lisp) contains four cases for policy selection, followed by four holdouts. For every workload the runner sends one batch of 256 elements to cover the full unsigned-byte input range. It doubles the repetition count until a typical command round trip or a one-millisecond timer quantum contributes about one percent or less to the warm interval. The final measurements come from fresh batches with the selected counts. Programs run in separate processes. In each round the five CTK modes load the same private intermediate artifact. SBCL compiles a FASL from the same source. The complete protocol rotates all six configurations through all execution positions once, alternates source compiler and workload order and checks every result.
+
+[Run r7737](../sources/cl16-paired.txt) completed on uu. The [state file](../sources/cl16-paired.state.txt) records CPU 15, zero other scheduler cores at both endpoints and at most 0.1 percent on any other member of its cache group. [The 600 raw records](../sources/cl16-paired.jsonl) include a separate instrumented profile. Recompute [the summary](../sources/42-paired.txt) with `python3 scripts/42-summary.py cl16-paired` in this ticket. For each pair calculate the time ratio within a round, find the median of its six values per workload and take a geometric mean of those eight medians. For absolute times below, take the median independently for each configuration.
+
+| Workload | VM, µs per batch | General native | Combined, standard | SBCL |
+|---|---:|---:|---:|---:|
+| Squared integer norm | 4,285 | 13,216 | 5,907 | 2.64 |
+| Counter with cleanup | 6,284 | 23,180 | 18,161 | 4.16 |
+| Recursive generic visitor | 77,764 | 171,033 | 144,260 | 19.05 |
+| Parser and expression walk | 157,718 | 478,199 | 416,413 | 132.10 |
+| Bignums and ratios | 8,275 | 19,864 | 16,110 | 248.77 |
+| GO and cleanup | 1,930 | 6,487 | 3,928 | 1.47 |
+| Unsigned byte vector | 5,153 | 21,451 | 16,415 | 0.85 |
+| Optional and keyword arguments | 5,492 | 16,350 | 11,521 | 3.30 |
+
+The native compiler with neither specialization took 3.068 times the VM duration. Guarded call sites reduced that duration to 0.729 of the general native version, winning all 48 pairs. The combined policy with standard Mid took 2.182 times the VM duration. The same guards with baseline Mid took 2.160 times the VM duration. Standard versus baseline is a small difference next to the frequency of publication. The parser issued 181,646 service requests, projected 1,583,645 input words and published 114,182 output words per batch. The VM won every comparison with combined native. Keep bytecode as the default. The arithmetic interval guard provides a measurable option in functions with proven integer inputs. Its ratio against call guards alone was 0.815 on the integer norm and 1.002 across the holdout set.
+
+The VM took 1,231 times the SBCL duration by the same method. Combined native took 2,677 times the SBCL duration. These ratios include the particular runtime and language operations requested by these eight programs. A direct comparison of the generated integer instructions alone does not explain them.
+
+CTK compilation and writing took 48.35 ms for a 237,468-byte private V8 artifact. SBCL took 21.23 ms for a 20,055-byte FASL. The CTK file stores reloadable intermediate programs. Machine-code generation for the new target happens on load. A fresh VM-only load took 10.56 ms, the combined native load 1,361.66 ms including 22 images totaling 320,320 ELF bytes, and SBCL load 0.74 ms. The separate profile attributed 382.13 ms to the Mid stage including verification, 485.03 ms to target preparation and generation, 281.21 ms to assembly, 76.91 ms to the one-time Node loader build and 2.31 ms to opening the 22 images. Timings at nested phases overlap. The overhead of instrumentation makes their sum unsuitable as a replacement for elapsed time.
+
+The [flow, activation and lowering probes](../gate/86-native-evidence.ts) form part of the cumulative replay. [Run it](../scripts/43-replay.sh) from the repository root. For timing, link only `gate/64-paired.ts` and request `tools/bench/uu.sh LABEL` on uu. The file worker accepts only the artifacts created by its paired compiler in its own temporary directory. CL-017 replaces that experiment-specific private representation with an explicit file contract.
 
 ## Later
 

@@ -8,12 +8,22 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/backend.ts
+      Note: Backend linkage contract
+    - Path: repo://apps/common-lisp/test/linkage.test.ts
+      Note: Resolved identity controls
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/reference/01-ret8-review-of-arithmetic-helper-boundaries-costs-and-qualification.md
+      Note: Review and measured decisions
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/scripts/03-paired.py
+      Note: Matched control with a named deployment
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/sources/06-feature.txt
+      Note: Workspace verdict
 ExternalSources: []
-Summary: "Implementation evidence for cross-function specialization in native Common Lisp."
+Summary: Implementation evidence for cross-function specialization in native Common Lisp.
 LastUpdated: 2026-12-16T10:51:55.94970464-05:00
-WhatFor: "Review changes and reproduce measurements."
-WhenToUse: "Before changing the substitution proof or its runtime guards."
+WhatFor: Review changes and reproduce measurements.
+WhenToUse: Before changing the substitution proof or its runtime guards.
 ---
 
 # Guarded call implementation diary
@@ -290,3 +300,56 @@ python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-nati
 ### Technical details
 
 The fixed-work Gate logs came from `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r10654 cl/helper-memory@x64 --tail 30` and its arm64 counterpart. The classifier accepts only complete ordered rotations. The fixed-work diagnostics explicitly collect the Lisp heap but do not force a V8 collection.
+
+## Step 6: Qualify the combined application changes and record the RET8 decision
+
+**Commit (code)** `0d063e4` — test(cl): verify reentrant helper guards and record matched timing and memory controls
+
+The prior commit included the two last semantic regressions, the offline auditor and the equal-work control. I used the milestone checkpoint to include the workbench consumer and both native architectures in one verdict. I also updated the design guide's pseudocode to the actual linkage contract and added a separate review for implementation choices and measurement limits.
+
+### Prompt Context
+
+See Step 1 for the implementation request. The coordinator asked for the equal-work control and the confounding factors to be preserved when reporting the performance result.
+
+### What I did
+
+- Ran `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 9b64a50 --no-supersede --also cl/helpers,cl/helper-paired,cl/helper-private,cl/helper-memory`. Saved the [receipt](../sources/09-checkpoint.txt).
+- Related the implementation files and measurement artifacts to the docmgr records and checked all five tasks.
+- Reviewed the live guard and replay sequence in `native-mid.ts` against the guide. Updated the ticket links, the reproduction sequence and the final [RET8 report](../reference/01-ret8-review-of-arithmetic-helper-boundaries-costs-and-qualification.md).
+- Unlinked this worktree's four local Gate definitions after qualification.
+
+### Why
+
+The broad application test and the focused experiments answer different questions. The former exercises callers of the changed backend interface. The latter reproduce exact observations about liveness, code generation and the workload. The distinction matters when the ticket's Gate links are removed.
+
+### What worked
+
+r10663 passed all 393 items in 7 minutes 24 seconds. Gate ran 391 and accepted two existing proofs. The receipt includes 878 Common Lisp tests in both checks modes on both hosts, 56 workbench tests in each mode on x64, the two type checks and all four ticket suites. The ticket doctor found no problems. The relative link check found every referenced file.
+
+### What didn't work
+
+The read-only lookup `sed -n '1,115p' apps/common-lisp/src/world/native-lower.ts` reported `sed: can't read apps/common-lisp/src/world/native-lower.ts: No such file or directory`. The implementation is in `apps/common-lisp/src/world/native-mid.ts`. I used the actual file to distinguish a guard flag prepared at entry from checking its value at a call site.
+
+### What I learned
+
+The isolated typed function gave larger code and more caller spill slots for the tested formulas. The calibrated process high-water mark changed with execution protocol. Neither finding warrants adding machinery to Run. Retain the ordinary direct-call features of Mid and the isolated native host for experiments.
+
+### What was tricky to build
+
+A program can contain a proved call site and still execute the loop zero times. A guard computed in the host must not itself invoke the callee, consume its pending offer or publish a trace. A pending offer forces replay only when its call is reached.
+
+### What warrants a second pair of eyes
+
+When integrating grouped compilation, ensure each original definition remains independently observable and that binding checks remain live across entries. Keep whole-loop restart limited to regions with no published effects.
+
+### What should be done in the future
+
+Measure the combined deployment separately. PERF-04 needs explicit continuation and root ownership for side effects and recursive calls. A direct typed leaf would need fresh size evidence with a larger body before revisiting the call-free trusted window.
+
+### Code review instructions
+
+Start at `Machine.linkage` and `kernelLookup`, then inspect `planLoop`, `verifySites`, `frameLayout` and `guardedCall`. Review the zero-trip and debugger tests before interpreting the matched worker counters. Compare order-specific deltas in the timing table with the two-order memory table.
+
+### Technical details
+
+Checkpoint tree `244002aacdafbbec` contained HEAD `0d063e4` together with ticket documentation changes. The Gate client reported scheduler and executor revision `b24aba9e4bbc` and checkout revision `6be1c63176d2` for Gate code. This is a branch checkpoint. The coordinator owns the combined verdict and the separate vault publication.

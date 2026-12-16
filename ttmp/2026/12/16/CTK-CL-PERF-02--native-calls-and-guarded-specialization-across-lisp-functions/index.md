@@ -38,6 +38,8 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-02--native-calls-and
 
 - [Implementation checklist](tasks.md)
 - [Design diary](log/01-design-diary.md)
+- [Guarded call implementation diary](log/02-guarded-call-implementation-diary.md)
+- [RET8 ownership decision, experiments and results](reference/01-ret8-review-of-arithmetic-helper-boundaries-costs-and-qualification.md)
 - [Changelog](changelog.md)
 
 ## Reader copy

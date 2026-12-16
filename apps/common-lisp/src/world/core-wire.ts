@@ -5,79 +5,8 @@ import { arrayRankLimit } from './arrays.ts';
 import type { Binding, CoreProgram, Expr, Init, Lambda, Params, Span } from './core.ts';
 import type { Word } from './heap.ts';
 
-type Ref = (word: Word) => number;
-type Read = (index: number, symbol: boolean) => Word;
-type Move = (word: Word) => Word;
-type Field<T> = {
-  write(value: T, ref: Ref): unknown;
-  read(value: unknown, word: Read): T;
-  map(value: T, move: Move): T;
-};
-type Fields<T> = { [K in keyof T]-?: Field<T[K]> };
+import { flag, id, index, list, oneOf, optional, reference, row, text, type Field, type Fields, type Move, type Read, type Ref } from './wire.ts';
 
-// A codec for each field both documents its wire type and specifies whether
-// a detached in-memory copy relocates that field. Optional fields use null.
-function row<T>(fields: Fields<T>): Field<T> {
-  const keys = Object.keys(fields) as (keyof T)[];
-  return {
-    write: (v, ref) => keys.map(k => fields[k].write(v[k], ref)),
-    read(v, word) {
-      if (!Array.isArray(v) || v.length !== keys.length) throw Error('invalid Core record');
-      const result = {} as T;
-      for (const [i,k] of keys.entries()) result[k] = fields[k].read(v[i], word);
-      return result;
-    },
-    map(v, move) {
-      const result = {} as T;
-      for (const k of keys) result[k] = fields[k].map(v[k], move);
-      return result;
-    },
-  };
-}
-
-function list<T>(field: Field<T>): Field<T[]> {
-  return {
-    write: (v, ref) => v.map(x => field.write(x, ref)),
-    read(v, word) {
-      if (!Array.isArray(v)) throw Error('invalid Core list');
-      return v.map(x => field.read(x, word));
-    },
-    map: (v, move) => v.map(x => field.map(x, move)),
-  };
-}
-function optional<T>(field: Field<T>): Field<T | undefined> {
-  return {
-    write: (v, ref) => v === undefined ? null : field.write(v, ref),
-    read: (v, word) => v === null ? undefined : field.read(v, word),
-    map: (v, move) => v === undefined ? undefined : field.map(v, move),
-  };
-}
-function scalar<T>(read: (v: unknown) => T): Field<T> {
-  return { write: v => v, read, map: v => v };
-}
-function oneOf<const T extends string>(...values: T[]) {
-  return scalar<T>(v => {
-    const match = values.find(x => x === v);
-    if (match === undefined) throw Error('invalid Core field, expected ' + values.join(' or '));
-    return match;
-  });
-}
-const flag = scalar(v => {
-  if (typeof v !== 'boolean') throw Error('invalid Core flag');
-  return v;
-});
-const text = scalar(v => {
-  if (typeof v !== 'string') throw Error('invalid Core string');
-  return v;
-});
-function index(v: unknown): number {
-  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) throw Error('invalid Core index');
-  return v;
-}
-const id = scalar(index);
-function reference(symbol: boolean): Field<Word> {
-  return { write: (v, ref) => ref(v), read: (v, word) => word(index(v), symbol), map: (v, move) => move(v) };
-}
 const name = reference(true);
 const target: Field<number | Word> = {
   write: (v, ref) => typeof v === 'number' ? ['local', v] : ['global', ref(v)],

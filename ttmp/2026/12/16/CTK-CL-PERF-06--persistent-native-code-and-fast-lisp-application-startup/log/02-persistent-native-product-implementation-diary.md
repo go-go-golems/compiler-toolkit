@@ -133,3 +133,57 @@ Read [the product store](../../../../../../packages/run/src/native/window-store.
 ### Technical details
 
 The byte budget covers completed files including the digest. Terminating a process between staging and rename leaves a non-executable pending file. Gate diagnostics are stored with trailing whitespace removed.
+
+## Step 3: Exercise a real deployment and two provider changes
+
+The implementation commit is `4b0c109`. I reused the prior release's scalar fixture and the pinned ASDF distribution. The producer saved images. Other Node processes opened those images, first without a native product and then with one. Only the dedicated deployment owner could reach the product store. ASDF's own source and artifact tree was a separate directory.
+
+### Prompt Context
+
+**User prompt** — Same implementation, diary and report request as Step 1.
+
+**Assistant interpretation** — Demonstrate checked deployment across process boundaries and genuine application changes.
+
+**Inferred user intent** — Verify that faster launches preserve Lisp behavior and ordinary ASDF dependency tracking.
+
+### What I did
+
+- Added a producer, consumer, independent Python result checks, pinned Gate suite, timing wrapper and reducer under this ticket.
+- Ran `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/51-products.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base c7b7d82 --suites cl/product-launch`.
+- Recorded [r10754](../sources/03-deploy.txt), [the x86-64 actions](../sources/03-x64.txt) and [the AArch64 actions](../sources/03-arm64.txt). Each worker is independently started. A restored producer image is checked by hash, and the controller rejects wrong values or missed releases.
+
+### Why
+
+A fresh process excludes accidental reuse of live host services. Changing a macro and changing a runtime callee are different cases. A compiler may legitimately reuse unchanged consumer instructions when the receiving world supplies the new helper.
+
+### What worked
+
+Both jobs passed. The host test changed service registration order and result while preserving a shared captured cell. A warm scalar launch used one stored image. Under ASDF, initial compilation visited five files. An unchanged load compiled nothing. The macro edit compiled the macro and consumer, then missed only the consumer's machine code. The helper edit compiled helper and consumer, but only the helper machine code missed. Replies were 42, 43 and 45. A saved old consumer produced 42 after the macro edit and 44 after the helper edit. Each generation replayed from disk with all three product hits.
+
+### What didn't work
+
+No fixture failed. Native identity and ASDF dependency identity are different. Using an ASDF recompile event as a native miss counter would have overstated the cost of the helper edit.
+
+### What I learned
+
+The host services, initializers and cells supply values at installation or call time. A new bytecode program can lower to exactly the old native target input, yet be linked to a new live helper.
+
+### What was tricky to build
+
+Saved ASDF state must reconnect with the same system configuration. The producer mutates provider text with the same timestamps so the test exercises the checked source dependency mechanism. The consumers use `Systems.resume` and require empty action histories before entry. They also check the stored load counter.
+
+### What warrants a second pair of eyes
+
+Inspect the selector and the association between group order and native lookup observations. The claims apply to these compiler settings and exact fixtures. Counts are measurements of this implementation.
+
+### What should be done in the future
+
+Run the timed rotation on uu and report startup through the first response including Node startup and image read. Use separate instrumented workers to distinguish target costs from rebuilding bytecode.
+
+### Code review instructions
+
+Read [the worker](../scripts/02-application.mjs), [the controller](../scripts/02-run.py), [the ASDF graph](../scripts/02-sample/sample.asd) and [the deployment configuration](../gate/51-products.ts). Check old and new answers and which unedited modules avoid rebuilding.
+
+### Technical details
+
+The application selects helper, consumer and independent source files. The store budget permits one library the size of the largest grouped PERF-03 library plus digest for each of three files in each of three generations. The controller gives every timed empty launch a new private directory. Every warm launch uses the product of a separate receiving process.

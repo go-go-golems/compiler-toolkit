@@ -6,12 +6,15 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const scale=process.argv[2], x64=process.arch==='x64';
-const synthetic=scale==='probe';
+const synthetic=scale==='probe', bounded=process.argv[3]==='bounded';
 assert(synthetic || scale==='release' || scale==='retain');
 const worker=fileURLToPath(new URL(synthetic?'./41-probe.mjs':'./40-churn.mjs',import.meta.url));
-const args=synthetic ? ['pool'] : ['native','cohort',scale,'pool'];
-const option=x64?'--trace-gc-nvp':'--no-memory-pool';
-const child=spawn(process.execPath,[...process.execArgv,'--expose-gc',option,worker,...args],
+const args=synthetic ? ['pool'] : ['native','cohort',scale,bounded?'bounded':'pool'];
+const options=bounded ? ['--max-semi-space-size=1'] : [];
+if (x64) options.push('--trace-gc-nvp');
+else if (!bounded) options.push('--no-memory-pool');
+const option=options.join(' ');
+const child=spawn(process.execPath,[...process.execArgv,'--expose-gc',...options,worker,...args],
   {stdio:['ignore','pipe','ignore']});
 let collections=0, recent, complete=0;
 const marks=[];
@@ -42,6 +45,7 @@ createInterface({input:child.stdout}).on('line',line=>{
 child.on('close',code=>{
   assert.equal(code,0);
   assert.equal(complete,synthetic ? 5 : 1);
-  assert.deepEqual(marks,synthetic?['base','held','released','repeat','request']:['ordinary','pressure']);
+  const stages=bounded ? ['collected','grown','dropped','ordinary','pressure'] : ['ordinary','pressure'];
+  assert.deepEqual(marks,synthetic?['base','held','released','repeat','request']:stages);
   console.log('MONITORED',JSON.stringify({arch:process.arch,scale,option,collections}));
 });

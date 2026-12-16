@@ -47,15 +47,19 @@ export default (g: GateConfig) => {
       treat('release','reuse'),treat('retain','reuse')].join(' && ')],
     jobs:1,minutes:7,timeout:20,tiers:ALL,expect:{ok:at(1)},
   });
-  const monitor=(scale:string)=>[...NODE,own+'41-pool.mjs',scale].join(' ');
-  g.suite({
-    name:'cl/rss-pool',what:'Observe native V8 chunk count on x64 and test the memory-pool switch on arm64',
-    cwd:'.',report:'exit',workspaces,inputs:{paths:[...paths,own+'41-pressure.mjs',own+'41-pool.mjs'],
-      tools:NATIVE_TOOLS,npm:true},arch:['x64','arm64'],
-    argv:['bash','-ec',monitor('release')+' && '+monitor('retain')],
-    // Two of the four fresh native workers used by cl/rss-native.
-    jobs:1,minutes:4,timeout:20,tiers:ALL,expect:{ok:at(1)},
-  });
+  for (const policy of ['pool','bounded']) {
+    const monitor=(scale:string)=>[...NODE,own+'41-pool.mjs',scale,policy].join(' ');
+    g.suite({
+      name:'cl/rss-'+policy,what:policy==='pool'
+        ? 'Observe native V8 chunk count on x64 and test the memory-pool switch on arm64'
+        : 'Exercise native residency after limiting V8 semi-space growth',
+      cwd:'.',report:'exit',workspaces,inputs:{paths:[...paths,own+'41-pressure.mjs',own+'41-pool.mjs'],
+        tools:NATIVE_TOOLS,npm:true},arch:['x64','arm64'],
+      argv:['bash','-ec',monitor('release')+' && '+monitor('retain')],
+      // Two of the four fresh native workers used by cl/rss-native.
+      jobs:1,minutes:4,timeout:20,tiers:ALL,expect:{ok:at(1)},
+    });
+  }
   for(const backend of ['vm','native']) {
     const run=(scale:string,small=false)=>[node,small ? '--max-semi-space-size=1' : '',
       own+'40-churn.mjs',backend,'cohort',scale,small ? 'small' : 'default'].join(' ');

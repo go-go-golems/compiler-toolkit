@@ -58,9 +58,9 @@ def profile(events,arch,backend):
     residency, = events['RESIDENCY']
     assert (point['edits'],point['packets'])==(residency['edits'],residency['packets'])
     steps=['first','second','collected']
-    if matched['policy']=='reuse':
+    if matched['policy'] in ['reuse','bounded']:
         steps+=['grown','dropped']
-    if matched['policy'] in ['reuse','pressure','pool']:
+    if matched['policy'] in ['reuse','pressure','pool','bounded']:
         steps+=['ordinary','pressure']
     assert [row['step'] for row in events['PAGES']]==steps
     a,b,c=events['PAGES'][:3]

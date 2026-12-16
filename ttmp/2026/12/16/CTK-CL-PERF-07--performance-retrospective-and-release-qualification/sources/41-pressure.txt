@@ -1,0 +1,23 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-residency.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-07-residency for ctk-perf07-residency on tree a029cc14ec792ba4 (HEAD 98afe62 + changes): 2 demands, 2 items before listing
+  required    cl/rss-pressure                     x64
+  required    cl/rss-pressure                     arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree a029cc14ec792ba4 in 4.9 s
+uu: copied tree a029cc14ec792ba4 in 11.1 s
+submitted r10999: test ctk/cl-perf-07-residency: 2 items, expected about 15 min (configured times: no run of these suites measured yet)
+  ctk-perf07-residency has 2 other active tests (r10983 ctk/cl-perf-07-residency, r10996 ctk/cl-perf-07-residency: 2 items to go): each runs to its own end
+[1:01] r10999: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[2:04] r10999: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[3:00] r10999: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[4:00] r10999: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[5:01] r10999: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[6:08] r10999: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[7:01] r10999: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet)
+[8:03] r10999: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-07-residency (r10999) on tree a029cc14ec792ba4 after 8:30: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/rss-pressure: part of test's plan
+  (judged by the expectations it was submitted with, config e27a3f76824d; this checkout is tree 0bf5d8f8091d1c91)
+pass  cl/rss-pressure @x64                 uu        ok 1
+pass  cl/rss-pressure @arm64               bling     ok 1

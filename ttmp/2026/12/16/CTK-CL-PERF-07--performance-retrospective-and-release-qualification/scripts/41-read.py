@@ -1,6 +1,6 @@
 """Matched comparisons for the pressure and pool studies.
 
-python3 scripts/41-read.py <pressure request> [<pool request>]
+python3 scripts/41-read.py <pressure request> [<pool request> [<bounded request>]]
 """
 from pathlib import Path
 import runpy
@@ -12,7 +12,7 @@ MIB=1<<20
 
 def observations(request,suite,arch):
     expected = ([('pressure','retain'),('pressure','release'),('reuse','release'),('reuse','retain')]
-                if suite=='pressure' else [('pool','release'),('pool','retain')])
+                if suite=='pressure' else [(suite,'release'),(suite,'retain')])
     complete=[]
     common=None
     for raw in baseline['observations'](request,suite,arch,41):
@@ -22,15 +22,22 @@ def observations(request,suite,arch):
             common=work
         assert common==work
         chunks={r['step']:r for r in raw['CHUNKS']}
-        if suite=='pool':
-            assert list(chunks)==['ordinary','pressure']
+        if suite in ('pool','bounded'):
+            bounded=suite=='bounded'
+            assert list(chunks)==(['collected','grown','dropped'] if bounded else [])+['ordinary','pressure']
+            options=['--max-semi-space-size=1'] if bounded else []
+            if arch=='x64':
+                options.append('--trace-gc-nvp')
+            elif not bounded:
+                options.append('--no-memory-pool')
+            ordinal=0
             for sample in chunks.values():
                 assert sample['scale']==scale
-                assert sample['option']==('--trace-gc-nvp' if arch=='x64' else '--no-memory-pool')
+                assert sample['option']==' '.join(options)
                 if arch=='x64':
                     assert sample['total']==sample['local']+sample['shared']
-            if arch=='x64':
-                assert chunks['pressure']['ordinal']>chunks['ordinary']['ordinal']
+                    assert sample['ordinal']>ordinal
+                    ordinal=sample['ordinal']
         else:
             assert not chunks
         for row in raw['PAGES']:
@@ -38,7 +45,8 @@ def observations(request,suite,arch):
             groups,total,heap,libc,spaces=(row[k] for k in ('groups','total','heap','libc','spaces'))
             fields = dict(rss=total['rss'],anon=total['anon'],dirty=total['dirty'],
                 rw=sum(r['rss'] for k,r in groups.items() if k.startswith('rw-')),
-                rw8=groups.get('rw-8',{}).get('rss',0),heap=groups['heap']['rss'],
+                rw8=groups.get('rw-8',{}).get('rss',0),rw12=groups.get('rw-12',{}).get('rss',0),
+                heap=groups['heap']['rss'],
                 arena=libc['arena'],inUse=libc['inuse'],mapped=libc['mapped'],
                 physical=heap['physical'],used=heap['used'],external=heap['external'],
                 newPhysical=spaces['new_space'][2],oldPhysical=spaces['old_space'][2],
@@ -68,8 +76,8 @@ def compare(request,suite,arch):
 
 
 header=False
-for suite,request in zip(['pressure','pool'],sys.argv[1:]):
-    for host in (sys.argv[3:] or ['x64','arm64']):
+for suite,request in zip(['pressure','pool','bounded'],sys.argv[1:]):
+    for host in ['x64','arm64']:
         for scenario,row in compare(request,suite,host):
             if not header:
                 print('request','arch','policy','step','schedule',*row,sep='\t')

@@ -13,6 +13,16 @@ RelatedFiles:
       Note: Frozen workload and ownership tests
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/sources/03-residency.tsv
       Note: Original release and retention evidence
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-churn.mjs
+      Note: Replay and observe the frozen application driver
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-pages.c
+      Note: Aggregate Linux mapping accounting and glibc use
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-pool.mjs
+      Note: Isolate GC counters from V8 diagnostic output
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-pressure.mjs
+      Note: Controls for reuse and requested collection
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/40-compare.tsv
+      Note: Native and VM measurements with two semi-space limits
 ExternalSources: []
 Summary: Matched release and retention experiments on the frozen Common Lisp implementation.
 LastUpdated: 2026-12-16T12:38:30-05:00
@@ -150,3 +160,76 @@ In the default x64 native pair, the first streaming capture observed a 27.13 MiB
 All workers had exactly 387 added Lisp words, 129 added objects and 74 programs. The native workers retained 43 windows, the VM workers zero. No worker left a program or a live code byte after closure. The observer's initial change from the original post-trim reading was at most 24 KiB and its immediate repeat changed RSS by at most 8 KiB across this run. Another ordinary GC left a 27.16 MiB gap in the default native x64 pair.
 
 The [standalone JS study](../sources/41-js.tsv) supplies a separate negative control for any Lisp-only explanation. A 32 MiB double payload grew x64 V8 old-space use from 8.00 to 40.23 MiB. After the second ordinary collection the same space occupied only 8.01 MiB of used storage, with 9.25 MiB reported as physical. Yet Linux still counted 60.39 MiB in `rw-8`, and process RSS was 145.44 MiB versus 145.43 MiB with the arrays live. The last-resort request reduced `rw-8` to 9.72 MiB. Part of the reduction in **total** RSS reflects the young generation and large objects. Use the differential application treatments to separate the cost associated with temporary retention.
+
+## Reproducing the measurements
+
+The evidence below can be read from the archive on any development machine with Python 3. Everything involving application execution must use the repository's scheduler. The following commands run from this ticket's directory and process **completed** logs only.
+
+```sh
+python3 scripts/40-history.py
+python3 scripts/40-read.py r10983
+python3 scripts/41-js.py r10988
+python3 scripts/41-js.py r11004 pool-js
+python3 scripts/41-read.py r10999 r11007
+```
+
+For fresh workloads, link only [the supplied numbered configuration](../gate/79-residency.ts) in a dedicated worktree. Set the base to the source being compared. Using `--also` together with `--suites` enrolls and restricts each request to the named diagnostic. The commands here use the branch base of this study, which contains its production implementation.
+
+```sh
+# From the repository root
+ticket=ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification
+gate=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate
+npm run -s gate -- link "$ticket/gate/79-residency.ts"
+suites=cl/rss-pressure,cl/rss-pool
+"$gate" test --base e544e74 --no-supersede --also "$suites" --suites "$suites"
+# Supply the completed request ID in place of REQUEST.
+bash "$ticket/scripts/40-save.sh" REQUEST 41 pressure@x64 pressure@arm64 pool@x64 pool@arm64
+npm run -s gate -- unlink 79-residency.local.ts
+```
+
+| Entry point | Inputs and outputs | Responsibility |
+| --- | --- | --- |
+| `40-probe.mjs` | Default or one-MiB process | Verify the worker's Linux and V8 observations before introducing the reader |
+| `40-pages.mjs::sample()` | No arguments → `{total, groups, libc, spaces, heap}` | Call the ticket's streaming Node-API helper. Each named V8 space has `[size, used, physical]` in bytes. |
+| `40-churn.mjs` | `backend cohort scale policy` → `PAGES` and `MATCHED` records | Run the original driver and validate the application before and after the intervention |
+| `41-pressure.mjs::followup(policy)` | `pressure`, `reuse` or `pool` → readings by stage | Perform a synchronous diagnostic after the existing endpoint while the application is still live |
+| `41-pool.mjs` | `probe`, `release` or `retain` → filtered child output | Keep the V8 trace outside the application. Require fresh x64 counters at each marked observation. |
+| `40-read.py::profile` | Archived events for one worker | Match executable ownership and calls to the live and retained roots, and check summed mapping categories |
+| `41-read.py::compare` | Request, suite and host → matched measurements | Subtract early release from retention at each stage, then compare the stage changes |
+
+Separate jobs measure the two application backends. The request pairs below use a fresh process per schedule and per policy. The only additional library is a temporary, locally built diagnostic addon. It uses the existing Run package's `buildNodeAddon` helper and is removed from the host filesystem after loading. It does not create a new Common Lisp runtime API.
+
+## Follow-up after r10999
+
+The default JS allocation produced an unexpected negative result in x64: keeping 32 MiB of JS elements alive increased old-space use by 32.22 MiB but V8 simultaneously reduced young-generation physical capacity by 32.48 MiB in **both** workers. Neither needed to increase RSS appreciably. The ordinary endpoint RSS response therefore says little about the extra capacity available only in the worker that retained to peak.
+
+Use the one-MiB semi-space control already demonstrated by r10983. With only 2 MiB of active physical young space, the worker cannot absorb another 32 MiB of old-space occupancy just by transferring young pages. Measure old and young space as before. On x64 observe direct counts before growth, with live arrays, after release, after a repeated ordinary GC and after pressure. On arm64 use just the sizing control. The earlier disabling-flag attempt did not establish a mechanism there. Compare the **within-worker** change in resident bytes as well as the count of pooled chunks before and after the allocation. This experiment asks whether the controlled allocation consumes reusable pages under the specified cap. It cannot prove a production performance benefit or establish exact physical ownership of every page under Node defaults.
+
+## What the native application shows
+
+The new evidence points to a V8-local pool of reusable memory as the dominant source of x64 post-release residence. The measured difference in retained live Lisp words was zero. The useful counter for this diagnosis was the number of local chunks detached from active V8 spaces and available for reuse. The data do not justify assigning every resident page to a specific allocator.
+
+### Compare two live sessions before closing either
+
+The uninstrumented-collection pair in r10999 includes the streaming Linux observer but does not request V8 GC traces. The traced pair r11007 runs the same native endpoint through a separate trace-filtering parent process and reverses the order of the two schedules. Each row below compares different, independently started workers. The last two rows of each pair are the same two workers measured at the stated stages. Units are MiB except for chunk counts.
+
+| x64 observation | Early release | Retained to peak | Retained minus early |
+| --- | ---: | ---: | ---: |
+| r10999 ordinary GC, process RSS | 277.74 | 305.33 | +27.59 |
+| r10999 ordinary GC, reported V8 physical | 159.01 | 159.01 | 0.00 |
+| r10999 last resort, process RSS | 116.86 | 116.92 | +0.07 |
+| r11007 ordinary GC, process RSS | 275.22 | 308.70 | +33.48 |
+| r11007 ordinary GC, reported V8 physical | 159.76 | 159.01 | −0.75 |
+| r11007 ordinary GC, local chunks | 111 | 221 | +110 |
+| r11007 last resort, local chunks | 0 | 0 | 0 |
+| r11007 last resort, process RSS | 113.73 | 120.23 | +6.50 |
+
+Both x64 traces had reached the 229th counted event before the ordinary reading, and the 231st after the stronger request. All observed chunks at those markers were local. The reported shared count was zero. The [synchronized JS probe](../sources/41-pool-js.tsv) provides an empirical scale for the change. The 138 newly pooled chunks coincided with a 34.4961 MiB decrease in old-space physical bytes after the JS arrays were discarded. That is approximately 256 KiB per chunk in that observation. Multiplying the extra 110 chunks in the live application by this scale gives about 27.5 MiB. This is an estimate of pooled capacity, not an assertion that every chunk is fully resident.
+
+The comparison of changes checks that estimate independently. In r10999, the stronger GC reduced the difference between schedules by **27.52 MiB**. The used JS heap gap remained 0.047 MiB. The glibc arena gap remained 2.20 MiB. The pressure request lowered physical new space from 128 to 0.26 MiB in both workers. That common decline accounts for most of the absolute saving in each process but none of the differential. In r11007, reducing both local counts to zero shrank the RSS gap by **26.98 MiB**. RSS in the 256–511 KiB mapping class alone moved from a gap of +27.12 to −0.17 MiB. The estimate from the trace, the Linux observation and the untraced treatment agree on the size of the dominant component.
+
+### What remains unexplained
+
+In the traced pair, the remaining 6.50 MiB came mainly from 4–8 MiB private writable extents (`rw-12`, +5.37 MiB) and the main process heap mapping (+1.18 MiB). Those classes already differed by +5.48 and +1.18 MiB before the stronger collection. In the untraced pair their final differences were −0.95 and +1.02 MiB respectively. Naming these locations does not establish their allocator or a cause for their variance. There is only one traced pair in this initial comparison. It cannot isolate a tracing effect from normal process variation. The two results should not be combined into a universal residual.
+
+The arm64 untraced pressure comparison moved from a +29.93 MiB gap to −3.32 MiB. The worker using `--no-memory-pool` still showed +33.43 MiB after ordinary GC and +0.54 MiB after the stronger request. The accepted option also failed to eliminate retained pages in the short JS control. We have evidence of sensitivity to V8 collection on that host. We do not have the local chunk counter evidence obtained from Node v24 on x64.

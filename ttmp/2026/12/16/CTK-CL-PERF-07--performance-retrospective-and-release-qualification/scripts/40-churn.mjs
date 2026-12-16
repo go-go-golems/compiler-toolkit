@@ -7,8 +7,8 @@ const [backend,series,scale,policy]=process.argv.slice(2);
 assert(['vm','native'].includes(backend));
 assert.equal(series,'cohort');
 assert(['release','retain'].includes(scale));
-assert(['default','small','pressure','reuse','pool'].includes(policy));
-const diagnostic = ['reuse','pressure','pool'].includes(policy)
+assert(['default','small','pressure','reuse','pool','bounded'].includes(policy));
+const diagnostic = ['reuse','pressure','pool','bounded'].includes(policy)
   ? await import('./41-pressure.mjs') : null;
 const log=console.log;
 let base, endpoint, final, complete, peak=0, checkpoints=0;
@@ -25,6 +25,7 @@ console.log=(kind,line,...rest)=>{
     const first=sample();
     const second=sample();
     globalThis.gc();
+    if (policy==='bounded') log('MARK','collected');
     const collected=sample();
     const extra=diagnostic?.followup(policy);
     for(const [step,details] of Object.entries({first,second,collected,...extra}))

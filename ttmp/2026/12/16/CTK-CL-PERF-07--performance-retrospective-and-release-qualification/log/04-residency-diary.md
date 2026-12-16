@@ -8,7 +8,13 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts
+      Note: Named diagnostic Gate requests
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-save.sh
+      Note: Archive the measured worker's Gate records
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-read.py
+      Note: Validate matched pressure and reuse runs
 ExternalSources: []
 Summary: Observing the host-side resident memory that survives a temporary peak.
 LastUpdated: 2026-12-16T12:38:30-05:00
@@ -262,3 +268,66 @@ Read [the matched replay checker](../scripts/40-read.py) and [the streaming moni
 ### Technical details
 
 All experiments use Gate's native host configuration. The VM label refers to the application's bytecode execution choice inside a Node process. The instrumentation adds no Gate interpreter or RV32 emulator request.
+
+## Step 5: Check the application under collection pressure and correct a confounded reuse experiment
+
+The two independent native x64 pairs both lost approximately 27 MiB of their *between-schedule* gap under a stronger collection. On the x64 traced worker I could account for this component with extra local chunks observed immediately before the treatment. The default reuse experiment did not separate the two schedules because a large young generation absorbed the extra load in both workers.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Identify what the V8 intervention changed in the application, then repeat the reuse experiment with the confound bounded by construction.
+
+**Inferred user intent** Determine whether the first observed difference signals a persistent leak or capacity that the host can reuse and release.
+
+**Commit (paired observations and controls)** `9cb4172` — initial worker comparisons, synthetic probes and pressure instrumentation.
+
+### What I did
+
+- Archived the passing 797-edit application pairs from r10999 and r11007. Ran `python3 scripts/41-read.py r10999 r11007` to compare old-space used bytes, young-space physical capacity, resident classes, glibc totals and observed x64 local pool counts. Added `rw12` as a separate column once the residual in that class was visible.
+- Rechecked the collection event order in the x64 raw logs with `zgrep -h ' | CHUNKS' sources/41-pool-r11007-x64.txt.gz`.
+- Recorded the confound and follow-up in the design before adding a bounded reuse worker. Supplied the same semi-space setting already demonstrated in r10983. This time, mark the before-growth observation, live arrays and dropped arrays as well as the ordinary and pressure controls.
+- Sent the bounded measurement and the scoped checkpoint from this worktree. These are the complete verdict commands.
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --no-supersede --also cl/rss-bounded --suites cl/rss-bounded
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base e544e74 --no-supersede --also cl/rss-probe,cl/rss-pages,cl/rss-js,cl/rss-trace,cl/rss-pool-js,cl/rss-pressure,cl/rss-pool,cl/rss-bounded,cl/rss-vm,cl/rss-native --suites cl/rss-probe,cl/rss-pages,cl/rss-js,cl/rss-trace,cl/rss-pool-js,cl/rss-pressure,cl/rss-pool,cl/rss-bounded,cl/rss-vm,cl/rss-native
+```
+
+### Why
+
+The effect of the last-resort request cannot be ascribed to a single operation. It shrinks other heap spaces even when there are no extra retained closures. The relevant comparison subtracts the simultaneous changes in both workers to remove that common contribution. The follow-up asks whether JS can actually reuse the pages.
+
+### What worked
+
+r10999 and r11007 both passed on x64 and arm64. x64 ordinary GC left +27.59 MiB in the untraced pair despite the same reported V8 physical heap size. Last resort left only +0.07 MiB. In the traced pair, V8 reported 221 and 111 local chunks at the same GC event number and zero in both workers after the pressure request. Its estimated 27.50 MiB capacity difference agrees with the observed 26.98 MiB change in the RSS gap. The 6.50 MiB residual in this pair came chiefly from 4–8 MiB anonymous writable extents and the main process heap. The analysis leaves the ownership of those pages open.
+
+### What didn't work
+
+- The default x64 32 MiB reuse experiment raised old-space use by 32.22 MiB but simultaneously cut physical new space by 32.48 MiB in both workers. The difference in RSS growth was only 0.24 MiB. That exposure is inconclusive. The new controlled measurement r11018 and checkpoint r11021 are separate requests.
+- While checking link syntax, `rg 'unlink 79-' ../../../../../../tools/gate/docs/user-guide.md` from the ticket directory emitted `rg: ../../../../../../tools/gate/docs/user-guide.md: IO error for operation on ../../../../../../tools/gate/docs/user-guide.md: No such file or directory (os error 2)`. Checked the CLI from the repository root and read `tools/gate/load.ts` to confirm that an individual numbered file and its own local link are supported.
+
+### What I learned
+
+The traced pair starts with more variability in larger mappings, before the pressure request. Assigning its entire initial RSS gap to pooled pages would overstate what the counter explains.
+
+### What was tricky to build
+
+A default control, a pressure-only intervention and a reuse challenge answer different questions. To retain the original endpoint, all new observations happen synchronously before the live validation calls. The JS array references cross a collection and are used afterward. V8 can discard neither the observed payload nor the original active closures before the appropriate measurement.
+
+### What warrants a second pair of eyes
+
+Check that the reported extra counts are local, that the 256 KiB scale is explicitly empirical and that no amount of resident memory is used as a pass criterion.
+
+### What should be done in the future
+
+Read the bounded-space results and repeat the original pairs from the final scoped checkpoint when those items run afresh. Keep any negative result in the final decision.
+
+### Code review instructions
+
+Compare the [application controls](../scripts/41-pressure.mjs) with [the original nested hook](../scripts/40-churn.mjs), then inspect the multiple-stage assertions in [the archive reader](../scripts/41-read.py).
+
+### Technical details
+
+The `pressureEffect` row subtracts the final RSS after pressure from the ordinary reading. The `growth` row subtracts the pre-growth reading from the live-array reading. Each `delta` subtracts release from retention, so a negative growth delta means the retained worker touched fewer additional resident pages.

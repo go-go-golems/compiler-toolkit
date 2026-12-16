@@ -128,3 +128,17 @@ RET4 should compare these representations, measure retention across class edits 
 [RET5](../../15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/index.md) reduced redundant native calls and input transfers and introduced shared slot placement. The combined implementation used 0.6161 of the original native time across the eight paired workloads on the repeated measurement. Its time relative to the VM was 1.6919. Keep the bytecode default. [Combined replay r8054](../../15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/ret5-replay.txt) and [checkpoint r7994](../../15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/ret5-checkpoint.txt) passed. Read the [published report](https://github.com/go-go-golems/go-go-parc/blob/main/Projects/2026/12/16/PROJECT%20REPORT%20-%20CTK-CL-RET5%20-%20Stable%20slots%20and%20native%20call%20boundaries%20in%20Common%20Lisp%20and%20Scheme.md) for the separate Scheme and Lisp publication protocols.
 
 The [system integration](../../15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/index.md) and [release qualification](../../15/CTK-CL-018--common-lisp-release-qualification/index.md) tickets use this result as a starting point. The native backend is opt-in. A successful compiler checkpoint does not decide the standards or deployment claims of CL-018.
+
+## Follow-up work from running real systems
+
+The release evidence is tied to production code at `d088918`. Preserve that point for the four ordered registry runs, the platform matrix and the system measurements. The first complete VM run on AArch64 produced 21,818 matching packets for 21,828 active tests. A mismatch requires examination of the language rule, the form, its arguments and the reference. It does not automatically establish an implementation bug. Conversely, running the entire registry can miss failures that require a long-lived world, a real stream, or an actual build.
+
+| Ticket | Reproduction | Decision to justify |
+| --- | --- | --- |
+| CTK-CL-RET6 | Loading the saved ASDF application linked 1,043 units and used one in two calls | Which entry should cause a unit to be linked, and who owns the executable when calls nest? |
+| CTK-CL-019 | With all 8,192 words live, a prepared condition entered a handler whose first allocation and cleanup could not complete | How can a bounded world deliver a useful storage condition without exceeding the stated maximum? |
+| CTK-CL-020 | A line break changed a printed Space to Newline on a real file. Case conversion changed a symbol's length. | How can the printer preserve token boundaries and identity under the active readtable? |
+| CTK-CL-021 | A macro handled its own parse error but file compilation still reported failure to ASDF | Which dynamic extent owns a diagnostic and what can a caller safely load? |
+| CTK-CL-022 | Three ten-iteration sums each completed 31 fast arithmetic operations and made 104, 64 and 18 native requests respectively | Can a guarded scalar loop keep its private state in generated code through local jumps and commit once? |
+
+The reliability tickets can proceed independently against the same candidate. The optimization ticket consumes the activation interface in RET6. The combined build must repeat the affected whole-system checks, including the earlier storage witness with its new expected outcome. Record which historical assertions change and preserve the candidate logs. Only measurements of the combined build can establish its costs.

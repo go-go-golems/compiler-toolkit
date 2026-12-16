@@ -364,3 +364,55 @@ git merge --no-ff 4a79176 -m 'Integrate CTK-CL-RET5 shared slot assignment, tail
 git diff --stat 4a79176..HEAD -- apps packages tools
 docmgr task check --ticket CTK-CL-ROADMAP --id va35
 ```
+
+## Step 7 — Preserve the qualification tree and use its findings to choose the next work
+
+The candidate is running long ordered suites on both targets. Four independent failure and optimization studies can proceed on separate worktrees while the original result remains reproducible. I added their dependencies and the combined review to the roadmap.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Recorded the production revision used by CL-018 and linked the new work by ticket ID.
+- Compared the first registry receipt, compiler metrics, recovery logs, token examples and build outcomes. Named the question behind each follow-up.
+- Kept the scheduling review separate from loop lowering. There is no automatic switch of the default engine.
+
+### Why
+
+A new compiler optimization would otherwise change the registry observation in the middle of the comparison. An independent implementation can still reproduce the candidate before changing it.
+
+### What worked
+
+CL-018 checkpoint r8849 and deployment r8998 passed. The first complete registry profile has a saved receipt. The CL-022 probe at `4a243f8` showed the cost opportunity survives successful arithmetic specialization.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+The system and language tests provide complementary evidence. The original pressure program directly demonstrates the absence of usable handler room. An ABI-compatible integer operation can still be very slow when surrounded by local control services.
+
+### What was tricky to build
+
+The diagnostic and storage changes both concern condition dispatch. The reader also needs to distinguish allocation failure from malformed source. Preserve each ownership decision when integrating them.
+
+### What warrants a second pair of eyes
+
+Guard against silently turning candidate failure witnesses into green tests by weakening their assertions. Check for an explicit successor expectation.
+
+### What should be done in the future
+
+Close and publish the original system and candidate tickets when their jobs finish. Reconcile new behaviour against those records in the combined review.
+
+### Code review instructions
+
+Start with the new roadmap table and follow each ticket's initial probe from its guide.
+
+### Technical details
+
+```sh
+docmgr task add --ticket CTK-CL-ROADMAP --text 'Evaluate RET6 native program entry selection against identical system images and retain the measured policy' && docmgr task add --ticket CTK-CL-ROADMAP --text 'Qualify CL-019 heap recovery, CL-020 readable data and CL-021 compiler diagnostics independently and together' && docmgr task add --ticket CTK-CL-ROADMAP --text 'Compare CL-022 guarded local control against ordinary native execution, VM and SBCL' && docmgr task add --ticket CTK-CL-ROADMAP --text 'Reassess the combined Common Lisp build and publish a new qualification decision against the frozen CL-018 evidence'
+```

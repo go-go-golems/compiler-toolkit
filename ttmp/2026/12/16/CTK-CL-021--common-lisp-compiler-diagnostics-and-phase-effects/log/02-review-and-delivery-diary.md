@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles:
     - Path: repo://ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md
       Note: Final verified design
-    - Path: repo://ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/log/01-implementation-diary.md
+    - Path: repo://ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/log/01-compiler-diagnostics-and-phase-effects-diary.md
       Note: Implementation and independent Gate evidence
 ExternalSources: []
 Summary: Review of the independent compiler changes and delivery of the verified guide and textbook chapter.
@@ -63,7 +63,7 @@ The published chapter and the remote main branch agreed at `796540ca1c44b28a6b1a
 
 ### What didn't work
 
-No failed commands in this step.
+The publication commit `ce1da70` contained a documentation link using the default log filename. The doctor command below printed `[WARNING] missing_related_file — related file not found: repo://ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/log/01-implementation-diary.md`. The implementation log is titled `01-compiler-diagnostics-and-phase-effects-diary.md`. I corrected the relation and repeated the doctor check.
 
 ### What I learned
 

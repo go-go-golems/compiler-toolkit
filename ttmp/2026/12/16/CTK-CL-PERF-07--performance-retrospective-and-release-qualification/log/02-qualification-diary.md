@@ -80,3 +80,59 @@ Read `03-run.mjs`, `03-ledger.py` and `15-matrix.py` under CL-018, then inspect 
 ### Technical details
 
 The frozen registration includes 21,830 names with two exclusions. Each full worker should observe 21,828 calls to RT across 24 groups. The 75 eligible names of system construction are a small diagnostic subset.
+
+## Step 2: Record optional native stack coverage inside the existing RT transcript
+
+**Commits** `2616853` (design), `e6ec084` (include reconciled native stack), `42e58cb` (runner and optional profile).
+
+The change to CL-018 is deliberately narrow. With whitespace ignored, the original chapter and case loop gains an exported entry point, optional backend and sampled rows. The original CLI still takes the exact same arguments. The new optional Gate declaration inherits the original native suite's data, owners, targets, time budget and deployment name. It changes only the input set and entry point for a separate request.
+
+### Prompt Context
+
+See Step 1 for the user request. The coordinator approved extending the original CL-018 runner and requested evidence from real programs in a short sample.
+
+### What I did
+
+- Inspected `import.meta.main` use in CTK-SICP-001. The original runner exports `run` and dispatches the CLI under this guard.
+- Attached one optional row per name to the compressed chapter payload. Each field is an independent counter. The default runner emits no samples.
+- Added the [stack profile](../scripts/01-stack.mjs) and a [separately linked Gate file](../gate/stack/73-stack.ts).
+- Compared the shortest chapter against the archived r10231 projection, including the two omissions. Started with a recursive descent control using the same profile.
+
+### Why
+
+The machine increments the nested-call count only after the generated segment returns. Deltas at RT case boundaries preserve the activation policy. The optional rows include case names to detect missing, shifted and duplicate records.
+
+### What worked
+
+The independent recursion control returned the expected integer and produced `[8192, 1, 1, 1, 0, 2]` on both hosts. That is one segment, one nested call, one published frame, no full-stack exit and a maximum depth of two. The initial VM sample also completed all 75 active calls on both machines.
+
+### What didn't work
+
+- `git merge --no-edit b650c78` reported `CONFLICT (content): Merge conflict in apps/common-lisp/src/world/native-mid.ts`. I aborted the validation merge. The coordinator combined the callbacks and stack support in `46c709a`. Merging that commit needed no application edits.
+- `npm run -s gate -- plan test --base 1895ff6 --no-supersede --also cl/registry-sample --suites cl/registry-sample` reported `gate: unknown argument --no-supersede`. It is a submission option. The plan without that option contained just the two sample jobs.
+- `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1895ff6 --no-supersede --also cl/registry-sample --suites cl/registry-sample` gave [r10751](../sources/01-smoke.txt). Both [uu](../sources/01-x64.txt) and [bling](../sources/01-arm64.txt) reported `AssertionError` at `assert list(observed.items()) == list(expected.items()) and len(expected) == 75`. The chapter has 75 active records and 77 total rows. Corrected the check to require 75 active rows and both named exclusions separately.
+- `tail -5 ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/0{2-smoke,3-controls}.txt` reported `tail: option used in invalid context -- 5`. Used `tail -n 5` on each file.
+
+### What I learned
+
+The smallest complete chapter includes both excluded pathname tests. It is a useful control for status accounting. Every positive count in the recursion probe belongs to the probe alone.
+
+### What was tricky to build
+
+A new suite name would require rewriting verified Gate headlines or changing the original matrix reader. A separate request preserves the inherited native suite name and a different input fingerprint. The comparison must explicitly verify that all expected stack samples are present.
+
+### What warrants a second pair of eyes
+
+Check `git diff -w 42e58cb^ 42e58cb -- ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-run.mjs` to see the change without reindentation. Direct and importing callers must each invoke exactly one registry.
+
+### What should be done in the future
+
+Save status and logs for each independent request. Explicitly detect if a deployment has no measured nested calls.
+
+### Code review instructions
+
+Compare `Machine`'s stack statistics with `profile().sample` and the chapter table in `coverage`. In particular, peak is cumulative.
+
+### Technical details
+
+The full registration is still performed before enabling any native backend. A CLI run with an original profile has no new `samples` field in its JSON. The original result digest covers the same answer rows and the outer digest covers the entire transcript including measurements.

@@ -100,3 +100,126 @@ test('caller-owned character and compiled octet streams remain open, positioned 
     ['T', '("/binary.bin" 42)', 'T', 'T']);
   } finally { close(); }
 });
+
+test('warnings, print controls, nested diagnostics and subscriber disposal are scoped to the requested operation', () => {
+  const { s, run, close, write } = fixture(false);
+  try {
+    let out = '';
+    const published: string[] = [];
+    s.output(text => { out += text; });
+    const detach = s.onCompile(event => {
+      assert(Object.isFrozen(event));
+      published.push(event.input + (event.compileOnly ? '*' : ''));
+    });
+    const finish = s.onCompile(event => published.push(event.output));
+    write('style.lisp', `(eval-when (:compile-toplevel) (signal (make-condition 'style-warning))) 42`);
+    write('warn.lisp', `(eval-when (:compile-toplevel) (warn "warning"))`);
+    write('nested.lisp', `(eval-when (:compile-toplevel :load-toplevel)
+      (locally (eval-when (:execute) (compile-file "/style.lisp"))))`);
+    assert.deepEqual(run('(multiple-value-list (compile-file "/style.lisp"))'),
+      ['(#P"/style.ctkfasl" T NIL)']);
+    assert.deepEqual(run(`(handler-bind ((warning #'muffle-warning))
+      (multiple-value-list (compile-file "/warn.lisp")))`), ['(#P"/warn.ctkfasl" T T)']);
+    assert.equal(out, '');
+    finish();
+    assert.deepEqual(run('(multiple-value-list (compile-file "/nested.lisp"))'),
+      ['(#P"/nested.ctkfasl" NIL NIL)']);
+    assert.deepEqual(published, ['/style.lisp*', '/style.ctkfasl', '/warn.lisp*', '/warn.ctkfasl',
+      '/style.lisp*', '/nested.lisp*']);
+    detach();
+    run(`(let ((*compile-verbose* t) (*compile-print* t) (*load-verbose* t) (*load-print* t))
+      (load (compile-file "/style.lisp")))`);
+    assert.match(out, /Compiling \/style\.lisp.*Compiled \/style\.lisp.*Loading \/style\.ctkfasl.*42/s);
+    out = '';
+    run(`(let ((*compile-verbose* t) (*compile-print* t) (*load-verbose* t) (*load-print* t))
+      (load (compile-file "/style.lisp" :verbose nil :print nil) :verbose nil :print nil))`);
+    assert.equal(out, '');
+  } finally { close(); }
+});
+
+test('a borrowed stream reads one form at a time and remains positioned at the nonlocal exit', () => {
+  const { write, run, close } = fixture();
+  try {
+    write('stop.lisp', `(defpackage #:other (:use #:cl))
+      (in-package #:other)
+      (setq *readtable* (copy-readtable))
+      (set-macro-character #\\! (lambda (s c) (declare (ignore s c)) 31))
+      (unwind-protect
+        (throw :stop (list ! (package-name *package*) (namestring *load-pathname*)))
+        (push :inner cl-user::*events*))
+      173`);
+    assert.deepEqual(run(`(defparameter *events* nil)
+      (with-open-file (in "/stop.lisp")
+        (let ((table *readtable*))
+          (values (catch :stop (unwind-protect (load in) (push :outer *events*)))
+                  *events* (read in) (eq table *readtable*) (package-name *package*) *load-pathname*)))`),
+      ['(31 "OTHER" "/stop.lisp")', '(:OUTER :INNER)', '173', 'T', '"COMMON-LISP-USER"', 'NIL']);
+  } finally { close(); }
+});
+
+test('bounded input handles fragmented reads and rejects invalid file bytes before user code', () => {
+  const { s, write, run, files, close } = fixture(false);
+  try {
+    write('split.lisp', '(defparameter *name* "β🦉")');
+    write('invalid.lisp', new Uint8Array([0xff]));
+    write('partial.ctkfasl', s.compile('(defparameter *unexpected* t)').encode().subarray(0, -1));
+    let mode = 'split', closed = 0;
+    s.files({ ...files, open(path, request) {
+      const input = files.open(path, request);
+      if (!input || !request.input) return input;
+      return {
+        ...input, read(at, bytes) { return mode === 'stalled' ? 0 : input.read(at, bytes.subarray(0, 1)); },
+        size() { return mode === 'large' ? Number.MAX_SAFE_INTEGER : input.size(); },
+        close(abort) { closed++; input.close(abort); },
+      };
+    } });
+    assert.deepEqual(run('(load (compile-file "/split.lisp")) *name*'), ['"β🦉"']);
+    assert.equal(closed, 2);
+    for (const file of ['invalid.lisp','partial.ctkfasl']) {
+      assert.deepEqual(run('(handler-case (load "/'+file+'") (file-error (e) (namestring (file-error-pathname e))))'),
+        ['"/'+file+'"']);
+    }
+    for (mode of ['large','stalled']) {
+      assert.deepEqual(run('(handler-case (load "/split.lisp") (file-error () :caught))'), [':CAUGHT']);
+    }
+    assert.equal(closed, 6);
+    assert.deepEqual(run("(boundp '*unexpected*)"), ['NIL']);
+  } finally { close(); }
+});
+
+test('failed publication preserves the previous file and releases all temporary handles', () => {
+  const { s, write, run, files, close } = fixture(false);
+  try {
+    write('change.lisp', '(defparameter *edit* :old)');
+    run('(compile-file "/change.lisp")');
+    write('change.lisp', '(defparameter *edit* :new)');
+    for (const fail of ['write', 'short', 'finish', 'close', 'rename']) {
+      let closed = false;
+      s.files({ ...files,
+        open(path, request) {
+          const out = files.open(path, request);
+          if (!out || !request.output) return out;
+          assert.equal(request.exists, null);
+          return { ...out,
+            write(at, bytes) {
+              out.write(at, fail === 'short' ? bytes.subarray(0, -1) : bytes);
+              if (fail === 'write') throw Error('write failed');
+            },
+            finish() { if (fail === 'finish') throw Error('finish failed'); out.finish(); },
+            close(abort) {
+              assert.equal(closed, false);
+              closed = true;
+              out.close(abort);
+              if (fail === 'close') throw Error('close failed');
+            },
+          };
+        },
+        rename() { assert.equal(closed, true); throw Error('rename failed'); },
+      });
+      assert.deepEqual(run('(handler-case (compile-file "/change.lisp") (file-error () :failed))'), [':FAILED']);
+      assert.equal(closed, true);
+      assert.deepEqual(files.entries([]), ['change.ctkfasl','change.lisp']);
+      assert.deepEqual(run('(load "/change.ctkfasl") *edit*'), [':OLD']);
+    }
+  } finally { close(); }
+});

@@ -3,7 +3,7 @@
 import { verifyArrayLayouts } from './arrays.ts';
 import { artifactItems, frame, unframe, type ArtifactLimits } from './artifact.ts';
 import { decodeCore, encodeCore } from './core-wire.ts';
-import type { Directory, Marker, Part, Path } from './pathnames.ts';
+import type { Directory, Part, Path } from './pathnames.ts';
 import { gcd } from './real.ts';
 import type { Literal, Unit } from './unit.ts';
 import { index, vector } from './wire.ts';
@@ -28,19 +28,20 @@ function text(x: unknown) {
 function part(x: Part) {
   return x === null || typeof x === 'string' ? x : 'key' in x ? ['key', x.key] : ['version', x.version];
 }
-const markers: readonly Marker[] = ['UNSPECIFIC', 'NEWEST', 'WILD', 'WILD-INFERIORS', 'UP', 'BACK'];
-function readPart(x: unknown): Part {
-  if (x === null) return x;
-  if (typeof x === 'string') return text(x);
-  const [tag, field] = vector(x, 2);
-  if (tag === 'version') {
-    const version = text(field);
+function readPart(x: unknown, role: 'component' | 'directory' | 'version' = 'component'): Part {
+  if (x === null && role !== 'directory') return x;
+  if (typeof x === 'string' && role !== 'version') return text(x);
+  const [tag, key] = vector(x, 2);
+  if (tag === 'version' && role === 'version') {
+    const version = text(key);
     check(/^[1-9]\d*$/.test(version), 'pathname version');
     return { version };
   }
-  const key = markers.find(k => k === field);
-  check(tag === 'key' && key, 'pathname marker');
-  return { key };
+  check(tag === 'key', 'pathname marker');
+  if (key === 'WILD' || (key === 'UNSPECIFIC' && role !== 'directory') ||
+      (key === 'NEWEST' && role === 'version') ||
+      (role === 'directory' && (key === 'WILD-INFERIORS' || key === 'UP' || key === 'BACK'))) return { key };
+  throw Error('invalid compiled file pathname marker');
 }
 function path(p: Path) {
   const dir = p.directory;
@@ -54,10 +55,11 @@ function readPath(x: unknown): Path {
   if (dir === null || dir === 'UNSPECIFIC') directory = dir;
   else {
     const [absolute, parts] = vector(dir, 2);
-    directory = { absolute: flag(absolute), parts: vector(parts).map(readPart) };
+    directory = { absolute: flag(absolute), parts: vector(parts).map(x => readPart(x, 'directory')) };
   }
+  check(!logical || typeof host === 'string', 'logical pathname host');
   return { logical: flag(logical), host: readPart(host), device: readPart(device), directory,
-    name: readPart(name), type: readPart(type), version: readPart(version) };
+    name: readPart(name), type: readPart(type), version: readPart(version, 'version') };
 }
 
 // Single floats are already rounded, and held in binary64 by the heap.
@@ -113,10 +115,13 @@ function decodeLiterals(records: unknown[], slot: (v: unknown) => number, work: 
         check(cp !== undefined && value === String.fromCodePoint(cp), 'character');
         return { kind, value };
       }
-      case 'string': return { kind, value: text(a) };
-      case 'bit-vector': {
+      case 'string': case 'bit-vector': {
         const value = text(a);
-        check(!/[^01]/.test(value), 'bit vector');
+        if (kind === 'bit-vector') check(!/[^01]/.test(value), 'bit vector');
+        // These compact records expand to a Lisp word per character/bit.
+        // UTF-16 length bounds the number of Unicode scalar values.
+        work -= value.length;
+        check(work >= 0, 'literal work limit');
         return { kind, value };
       }
       case 'pathname': return { kind, value: readPath(a) };

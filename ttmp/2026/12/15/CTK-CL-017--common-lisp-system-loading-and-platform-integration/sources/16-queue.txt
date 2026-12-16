@@ -1,0 +1,5 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+r8219:
+  cl/file-emit @x64, 1 items: queued 3.1 min, rank 1: waiting for memory on uu: 3.1 GiB predicted, 48.3 GiB of 50.2 GiB planned
+  cl/file-sbcl @x64, 1 items: queued 3.1 min, rank 1: waiting for memory on uu: 3.1 GiB predicted, 48.3 GiB of 50.2 GiB planned
+  expected to end in about 3 min (configured times: no run of these suites measured yet), if nothing more urgent arrives

@@ -52,6 +52,21 @@ test('well-framed corrupt units fail before a preceding initializer can run', t 
     [['float', 'single', '0000000000000001'], /float/], [['bit-vector', '12'], /bit/],
     [['character', '\ud800'], /text/], [['setter', 0], /symbol/],
     [['array', [0]], /rank/], [['pair', [1, 2, 3]], /record/],
+    [['pathname', [false,null,null,null,['key','UP'],null,null]], /pathname/],
+    [['pathname', [true,null,null,null,null,null,null]], /pathname/],
     [['complex', 0, 0], /complex/], [['__proto__', []], /literal record/],
   ] as const) reject((_h, lits) => { lits[0] = [...record]; }, problem);
+});
+
+test('resource limits include compact records whose decoded storage exceeds the wire item count', t => {
+  const s = new Session();
+  t.after(() => s.close());
+  const bytes = s.compile('"x"').encode();
+  const header = vector(unframe(fileFormat, bytes));
+  const literals = vector(header[5]);
+  const maxItems = bytes.length;
+  for (const [kind, value] of [['string','a'], ['bit-vector','0'], ['integer','e']]) {
+    literals[0] = [kind, value.repeat(maxItems * 16)];
+    assert.throws(() => CompiledFile.decode(frame(fileFormat, header), { maxItems }), /work limit/);
+  }
 });

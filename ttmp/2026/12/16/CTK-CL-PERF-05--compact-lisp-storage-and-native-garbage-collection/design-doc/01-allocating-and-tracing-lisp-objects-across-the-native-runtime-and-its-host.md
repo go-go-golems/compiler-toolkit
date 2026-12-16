@@ -162,3 +162,47 @@ Use the same reachability routine with persistent world roots for [image writing
 
 - A generational collector needs measured age distributions and a proven write barrier across all mutation paths.
 - Concurrent collection needs a synchronization design for borrowed execution and host metadata.
+
+## First implementation boundary, 16 December 2026
+
+The first independent change starts at `9b64a50`. [The checked PERF-01 scalar run](../../CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10529.tsv) and [the registry comparison](../../CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10231-comparison.txt) identify the control implementation. Neither measures the cost of tracing a large cons population. Take fresh control measurements before modifying `Heap`. Native allocation depends on the precise suspended maps in PERF-04. This phase covers the stable handle index, the collector, live data attribution and release controls used by the existing VM and native deployments.
+
+### Matched workload
+
+Use [the CL-018 exposure](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/90-observe.mjs) to size a large heap. One independent list per retained definition, each with the 256 items in the scalar suite, gives 668 × 256 = 171,008 live pairs. Interleave a dead pair before each live one. The arena starts with exactly enough capacity for both. Every survivor moves on collection. The witness is a list of known length and sum, with a single forward chain from the current head. Use the same three peak and release cycles as the prior repeated cohort. Each cycle has an allocation, sweep, read and release observation. Distinct diagnostic processes collect V8 and OS counters while the timed processes avoid explicit host GC. Reuse the full CL-018 retention and allocator comparison as a separate system control with its original edit order.
+
+For end-to-end validation, compile an actual list constructor and reader once, then invoke it with the same 256 elements per call for the smaller 43-file active cohort in both deployments. Assert the returned sum, list length and actual native invocations. Rotate the three independent processes through every order position, using identical worker sources in the control and candidate timing requests. Report per-process variation and avoid claiming causality from fluctuations within that range.
+
+### Representation experiment
+
+Start by keeping full-key map lookup. Store each entry as a dense integer slot with a byte for its kind and an exactly representable word offset in a Float64Array. The length follows from subtracting adjacent start offsets and one header word. A final offset describes the end of the used region. Adjacent offsets stay valid through a forward compaction because each written start is at or below the current read slot and writes to the next slot happen only after advancing the read cursor. Update surviving key-to-slot mappings and invalidate discarded identities. Shrink empty metadata after a full release, then measure the cost when peaks recur.
+
+```text
+for each allocation in physical order:
+    read both bounding offsets and the kind before writing
+    if dead, remove its key and proceed
+    if weak, inspect referent against completed liveness
+    copy the words toward the front
+    write survivor start, kind and key-to-slot association
+set the sentinel offset to the final word count
+```
+
+Keep exact tracing over host metadata, temporary roots and persistent image roots. If the live-key set still dominates collection time, exploit dense slots for marks and a bounded work list. Resolve weak edges and dead side tables before moving slots if membership depends on a slot. A failed trace must not leave marks for the next collection. Verify a metadata cycle spanning a symbol and a pair, weak references in both allocation orders, callback failure, alternating worlds with unrelated serials, repeated empty and high-water populations and stable image snapshots. Compare intermediate results before adding another representation. New indexes must retain the existing field bounds, signed word validation and symbol identity rules.
+
+Record independent effects on heap space, steady traversal, collection and generated requests. Keep changes with convincing value for the actual workloads. An unexplained residual in the native process remains visible even if the Lisp metadata gets smaller.
+
+### Revised after the first measurement
+
+The dense columns cut the median live V8 heap by 15.65 MiB at the allocated x64 sample and added 4.50 MiB of backing storage. Traversal still took longer in every matched order. The follow-up experiment replaces only the remaining full-key map with a local index. An empty bucket holds zero. Every nonempty bucket stores a slot plus one. Lookup stops at an empty bucket or an exact match of the full handle already in the corresponding arena header. Hash equality alone cannot establish identity. Sweep occurs only after marking, so rebuild the index once from remaining headers instead of deleting individual entries during the slide. Keep the operating load at most one half to leave at least one empty bucket per live slot and bound the mean unsuccessful search to two probes under independent uniform probing. Measure actual clustered patterns, since linear probing can exceed that estimate.
+
+### Tracing revision after packed lookup
+
+The packed pilot left one large temporary `Set<Word>` and made access to adjacent fields slower. Measure a single cached successful lookup, invalidated on any movement or deletion. The cached key is the complete word. The cache conveys no root. For tracing, mark dense slots directly, queue each reached slot once in discovery order and represent reached host-only owners separately. Identify reachable weak objects during traversal. Clear their dead referents before any descriptor motion. Materialize a separate immutable-by-identity snapshot only for `imageLiveness`, whose caller can outlive the current collection. Use fresh marks for each traversal, so a failed metadata callback cannot pollute a retry.
+
+### Checked native construction and scanning experiment
+
+The suspended-frame integration now has an agreed boundary. A synchronous native window ends before the machine performs any service, and the machine materializes all words and continuations first. Use the existing `NativeLink` with a private staging buffer. Reserve a homogeneous series of pairs or cells only when the complete range is available without collecting, growing the arena, rearming pressure or invoking a handler. Preserve the original machine path if the request exceeds available space. Reserve distinct handle identities before invoking generated code. Check the complete header sequence and all outgoing references before publishing the first descriptor. A generated field may refer to an earlier allocated word in this reserved series, or to a verified existing Lisp word. The staging area never includes a pointer to the arena.
+
+The proposed native scanner takes a separate step. The TS heap supplies checked roots, an offset sentinel, kind ids, a generated first-strong table, the current buckets and bounded traversal scratch. It retains the ownership and retirement callbacks. Encode reachable metadata owners in the work queue at their normal discovery points. The native loop yields before dispatching an owner, so no pointer into native storage survives a JS callback. A resumed invocation checks extents again. All moved offsets, weak clearing, metadata retirement and pressure handling remain with one owner.
+
+Use Run's existing Node addon builder as in `src/node-foreign.ts`. Keep this experiment outside the default host. Exercise malformed extents, unsuccessful full-key probes, repeated owners, callbacks with application roots and VM/native execution of a Lisp function creating a long reachable list. Compare with the Typescript implementation on the same loaded artifact in matching order. Native adoption requires application evidence including module preparation and coverage costs.

@@ -29,6 +29,7 @@
     ".": "./src/index.ts",
     "./node-files": "./src/node-files.ts",
     "./node-foreign": "./src/node-foreign.ts",
+    "./node-heap": "./src/node-heap.ts",
     "./node-sqlite": "./src/node-sqlite.ts",
     "./systems": "./src/systems.ts"
   }

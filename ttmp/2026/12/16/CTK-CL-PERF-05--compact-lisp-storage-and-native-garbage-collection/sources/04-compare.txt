@@ -1,0 +1,29 @@
+.gate.d/53-heap-timed.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/53-heap-timed.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-heap.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/51-heap.ts, 52-heap-native.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/52-heap-native.ts, 53-heap-timed.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/53-heap-timed.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 96-memory.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts (4 .local: this worktree's own)
+test ctk/cl-perf-05 for ctk-perf05-memory on tree dca74df7743e6e4b (HEAD 2c383aa + changes): 2 demands, 2 items before listing
+  required    cl/heap-traversal                   x64
+  required    cl/heap-traversal                   arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree dca74df7743e6e4b in 4.1 s
+uu: copied tree dca74df7743e6e4b in 10.5 s
+submitted r10688: test ctk/cl-perf-05: 2 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-05 (r10688) on tree dca74df7743e6e4b after 0:09: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/heap-traversal: part of test's plan
+  (judged by the expectations it was submitted with, config b13bbd928c39; this checkout is tree fc4204bb0fe6ed13)
+pass  cl/heap-traversal @x64               uu        ok 1
+pass  cl/heap-traversal @arm64             bling     ok 1
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-heap.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/51-heap.ts, 52-heap-native.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/52-heap-native.ts, 53-heap-timed.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/53-heap-timed.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 96-memory.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts (4 .local: this worktree's own)
+timing timing/perf05-native for ctk-perf05-memory on tree d2f5a4f43939f18b (HEAD 2c383aa + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree d2f5a4f43939f18b in 10.3 s
+submitted r10691: timing timing/perf05-native: 1 items, expected about 3 min (measured times)
+PASS  timing timing/perf05-native (r10691) on tree d2f5a4f43939f18b after 0:29: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config b13bbd928c39; this checkout is tree efae32f833c1361c)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j10692: at its start 4 cores of other work (j10547 bench/timed; j10664 test/apps/common-lisp; j10680 test/apps/common-lisp), load 7.54 9.41 7.59
+timed job j10692: at its end 4 cores of other work (j10547 bench/timed; j10664 test/apps/common-lisp; j10680 test/apps/common-lisp), load 7.99 9.34 7.63
+results: /tmp/ctk-perf05-memory/ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/sources/perf05-native.jsonl, perf05-native.state.txt

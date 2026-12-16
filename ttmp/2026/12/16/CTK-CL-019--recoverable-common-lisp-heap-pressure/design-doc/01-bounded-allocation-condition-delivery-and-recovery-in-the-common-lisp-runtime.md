@@ -1,0 +1,378 @@
+---
+Title: Bounded allocation, condition delivery and recovery in the Common Lisp runtime
+Ticket: CTK-CL-019
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/condition-classes.ts
+      Note: Allocate the standard storage condition record
+    - Path: repo://apps/common-lisp/src/world/conditions.ts
+      Note: Ordinary signal, debugger and condition construction
+    - Path: repo://apps/common-lisp/src/world/heap.ts
+      Note: Header charging, in-flight roots and the existing physical ceiling
+    - Path: repo://apps/common-lisp/src/world/machine.ts
+      Note: Fault classification, active roots and pending control transfer
+    - Path: repo://apps/common-lisp/src/world/recovery-macros.ts
+      Note: Handler and restart expansion selects an action before unwinding
+    - Path: repo://apps/common-lisp/src/world/session.ts
+      Note: Cold and restored initialization, result ownership and close
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs
+      Note: Original CL-018 host-only refusal and preflight comparison
+ExternalSources: []
+Summary: Translate a configured word-budget refusal into a live Lisp condition with measured headroom.
+LastUpdated: 2026-12-16T03:03:22.010114787-05:00
+WhatFor: Explain runtime ownership, control transfer, resource accounting and implementation steps.
+WhenToUse: Before changing the heap, condition service, invocation boundary or session initialization.
+---
+
+# Bounded allocation, condition delivery and recovery in the Common Lisp runtime
+
+## The question this ticket answers
+
+A Lisp program can sometimes make progress after an allocation fails. It might discard a cache, return a smaller result through a restart or transfer control to a caller that owns less data. These operations must run while the handlers and the protected dynamic bindings are still live. They may themselves allocate. A condition service that constructs its first condition only after filling the last available word may be unable to explain the very failure that invoked it.
+
+The starting revision is `8df03f6`. It has the same production code as `d088918` and the original CL-018 observations. Read [the earlier fault matrix](../../../15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md) and [the original fault rows](../../../15/CTK-CL-018--common-lisp-release-qualification/sources/95-raw.txt) before changing the runtime.
+
+The earlier workload obtained a 4,096-word arena from a successful warm execution. It made an explicit store and then requested one word more array payload than the space remaining in the entire arena. A sampled checks-on native world had 3,269 live words, so even a payload of 828 words was larger than the 827 free words before the object header. The host observed `92-budget.lisp:339: heap word limit exceeded`. The storage handler saw nothing. The unwind cleanup still allocated a witness. A following request completed normally.
+
+The [positive control](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/92-limit.lisp) asked for a hash table at the implementation's excluded bucket count. The capacity check in [hash-tables.ts](../../../../../../apps/common-lisp/src/world/hash-tables.ts) raised a typed Lisp fault before allocating buckets. In the same world the handler ran and observed `STORAGE-CONDITION` exactly once. The two failures take different paths.
+
+| Question | CL-018 evidence | Further proof needed |
+|---|---|---|
+| Can a handler observe an explicitly classified storage problem? | Yes, at a checked hash-table boundary. | Ensure this existing case continues to work. |
+| Can a handler observe refusal of a legal object by the configured heap budget? | The host received the failure. | Deliver it to the live Lisp machinery and recover by an ordinary transfer. |
+| Was the earlier heap full of live data? | Hundreds of words were still free. | Retain real heap objects up to the ordinary allocation boundary. Collect there and verify the remaining capacity. |
+| Can protected cleanup allocate? | The original small witness fit. | Measure its cost, include a handler, a restart and nested execution, and show the hard cap is never exceeded. |
+| Does limiting the Lisp arena also limit process RSS? | It limits the logical words used by the Lisp arena. | Treat host allocator failure, RSS, native windows and compiler memory as separate problems. |
+
+The original pressure program is deliberately useful as a failing regression. It declares a declining storage handler. A handler that returns normally has declined the condition, so an eventual host diagnostic alone cannot tell whether delivery happened. Count the visits and observe the dynamic state before, during and after cleanup.
+
+## Supported execution domain
+
+The proposed behavior is for a synchronous, active CTK Common Lisp session whose world has an explicitly bounded **Lisp word arena**. It assumes a completed bootstrap or successful image restoration, enough room for the initial program, and a host that can continue running JavaScript. The authoritative boundary is a legal Lisp allocation requested while [Machine.drive](../../../../../../apps/common-lisp/src/world/machine.ts) is active. Direct host-to-Lisp calls, bytecode operations, runtime services from generated native code, nested calls and frame preparation all use this path. The design covers both default and optimized execution without a backend-specific handler stack.
+
+The following cases have different owners.
+
+- The reader, compiler, graph relocator and host setup can allocate when no Lisp activation is running. Before the live service exists there is no current handler chain to consult. Existing host diagnostics remain applicable.
+- A size validator can reject an impossible representation before asking the arena to reserve space. Existing Lisp type and storage checks keep their ordinary semantics.
+- The collector can make a reservation fit by dropping garbage. Only a request that still fails after this collection may initiate budget recovery.
+- A usable recovery path has a finite allocation demand. It may free owner references, leave dynamically active code and return to a smaller live state. An arbitrary handler that continually allocates, an unbounded interactive debugger expression and an exhausted operating system are outside that promise.
+- The budget counts words in this arena. Neither a temporary second backing array during growth nor host strings, stack space, code mappings or application-owned foreign memory are charged as Lisp words. Do not advertise this option as process isolation.
+
+This ticket targets a hard maximum and a measured amount of space protected *within* it. A bounded program may encounter a Lisp storage condition while some physical arena words remain. Those words permit the runtime to deliver the condition and execute a bounded recovery. The maximum itself is never increased.
+
+## Read the implementation in this order
+
+| Layer | Source and principal entry points | Responsibility |
+|---|---|---|
+| Public embedding API | [index.ts](../../../../../../apps/common-lisp/src/index.ts), [session.ts](../../../../../../apps/common-lisp/src/world/session.ts) · `Session`, `call`, `evaluate`, `describe`, `restore`, `close` | Own one submission, result packet, bootstrap and host resources. |
+| Storage | [heap.ts](../../../../../../apps/common-lisp/src/world/heap.ts) · `make`, `filled`, `allocate`, `compact`, `scope`, `verify` | Decide whether an object fits, keep input words alive and publish only a completed object. |
+| Names and roots | [world.ts](../../../../../../apps/common-lisp/src/world/world.ts) · `World`, `retain`, package cells | Preserve ordinary Lisp references across movement. Distinguish host ownership from saved world roots. |
+| Call and control | [machine.ts](../../../../../../apps/common-lisp/src/world/machine.ts) · `call`, `drive`, `invoke`, `arguments`, `unwind` | Own execution, live frame roots, dynamic bindings and pending exits. |
+| Fault data | [faults.ts](../../../../../../apps/common-lisp/src/world/faults.ts) · `LispFault`, `fault` | Carry classified failure information to a still-live machine. |
+| Condition data | [condition-classes.ts](../../../../../../apps/common-lisp/src/world/condition-classes.ts) · `allocate`, `make`, `layout` | Allocate a Lisp condition and its slot representation. |
+| Delivery | [conditions.ts](../../../../../../apps/common-lisp/src/world/conditions.ts) · `problem`, `signal`, `enter` | Select handlers in dynamic order, invoke the debugger if needed and support normal nonlocal exits. |
+| Restarts | [restarts.ts](../../../../../../apps/common-lisp/src/world/restarts.ts), [debugger.ts](../../../../../../apps/common-lisp/src/world/debugger.ts) | Associate choices with the live condition and distinguish duplicate restart names by identity. |
+| Native transitions | [native.ts](../../../../../../apps/common-lisp/src/world/native.ts), [native-abi.ts](../../../../../../apps/common-lisp/src/world/native-abi.ts), [native-frame.ts](../../../../../../apps/common-lisp/src/world/native-frame.ts) | Enter generated code and publish the exact service state before code can allocate or collect in the host. |
+| Images | [image.ts](../../../../../../apps/common-lisp/src/world/image.ts) · `restoreImage`, [session.ts](../../../../../../apps/common-lisp/src/world/session.ts) · `Session` constructor | Install the saved world before deriving new host-owned state. |
+
+### The arena, handles and roots
+
+A `Word` is a signed 64-bit value represented by a JavaScript bigint. Immediate values can be encoded without allocating an object. A heap handle is a stable identity. The handle table maps that identity to a kind, a current offset and a payload length. The backing `BigInt64Array` stores one header word followed by the payload. A pair occupies three words. A simple vector of length `n` occupies `n + 1`. An object can move during compaction while its handle remains unchanged.
+
+```text
+symbol cell ──────────────┐
+current Lisp frame ───────┼── stable handle ── table entry ── arena offset
+temporary retained owner ─┘                        │
+                                                   └── kind, payload length
+
+arena before collection    [dead object][live object][free]
+arena after collection     [live object][free.............]
+                            ↑ new offset, same handle
+```
+
+The collector cannot see a bigint hidden in an ordinary JavaScript local. `heap.scope(keep => ...)` owns temporary words only through the synchronous callback. `world.retain(word)` gives an explicit owner with `get()` and `release()`. It survives later collections. `heap.worldRoots` supplies the persistent subset used for image traversal. A runtime observation is not automatically a persistent reference.
+
+[Heap.make](../../../../../../apps/common-lisp/src/world/heap.ts) receives either all the object's fields or a length plus a repeated initial value. During a collection it must protect every in-flight strong field and the initial value of a weak reference under construction. Raw numeric payloads are different. The existing layout table already accounts for that distinction. Preserve that path. Invoking a condition callback *inside* the collector could reenter it while table offsets and retirement callbacks are in progress.
+
+### Where the current execution can fail
+
+```text
+Session.call
+  └─ KernelSession.submit              owns the result and service cleanup
+      └─ Machine.call                  roots function and arguments
+          └─ Machine.drive
+              ├─ start()               resolve callable, prepare &REST
+              │    └─ Machine.invoke   no new callee frame until arguments fit
+              └─ frame loop
+                   ├─ execute bytecode or resume generated code
+                   ├─ publish the requested machine operation
+                   ├─ execute a primitive or control operation
+                   └─ catch a classified Lisp fault
+                        └─ Conditions.problem
+                             ├─ select or construct the condition object
+                             ├─ signal dynamic handlers
+                             └─ enter debugger if nobody transfers
+```
+
+The two catch sites matter. The first protects `start()`, including a direct call to a host primitive. The second protects the running instruction. At the second site, `Machine.drive` converts a nonlocal crossing into `unwind` and continues the frame loop. The saved operation, pending transfer and dynamic bindings are still available. A catch in `Session.submit` would occur after much of that state had been removed.
+
+`Machine.arguments` builds a rest list before pushing the target frame. Some earlier arguments can already exist in the heap when the next pair fails. The caller's arguments, not an unpublished target frame, own those words at that moment. `Machine.call` retains the direct function and arguments. A host redirect in `invoke` also retains the current redirect. A test must fail during rest-list construction and then force collection inside the recovery path. Testing only a body that has already entered the target misses this state.
+
+### How ordinary conditions are dispatched
+
+A normal checked primitive throws a `LispFault` carrying its type and optional Lisp fields. `Conditions.problem` roots those fields, calls `ConditionClasses.make` and enters `signal`. The condition constructor can allocate a record, evaluate slot defaults and invoke Lisp code. The dynamic handler list is scanned from most recent to least recent. While an individual handler runs, its group and more recent groups are inactive. A handler can decline, invoke a restart, throw to a catch or transfer to an enclosing clause.
+
+The [nominal type table](../../../../../../apps/common-lisp/src/world/nominal-types.ts) places `STORAGE-CONDITION` under `SERIOUS-CONDITION`. A handler for `ERROR` alone is therefore the wrong positive control. Test a handler for the exact class, another for the serious parent, and an unrelated class that must remain inactive.
+
+The implementation should call the same `signal` and `enter` for a word-budget refusal. The difference is how the runtime obtains the condition word when fresh construction might consume the remaining space. A second condition dispatcher would risk diverging from restart visibility, the debugger, dynamic binding restoration and nonlocal transfers.
+
+## Proposed recovery protocol
+
+### Separate the two limits
+
+Let `M` be the number of words configured through `HeapOptions.maxWords`. Let `B` be the measured recovery allowance for a bounded session. The ordinary limit while the machine is armed is `N = M − B`. The arena can have physical capacity up to `M`. Keeping `M` as the growth limit permits the arena to grow in the usual amortized increments. In particular, `capacityWords` can exceed `N`. The allocation check therefore cannot use backing-array capacity alone.
+
+A small example illustrates the accounting without depending on a policy constant. If exactly one word is free below `N`, allocation of an empty simple vector fits. A pair needs three words. If the collector cannot reclaim at least two, the request for the pair initiates recovery. The caller never observes a partial pair. A supplied value that is otherwise unreachable must still be traced during this collection. The test should deliberately arrange that the in-flight argument is its sole remaining owner.
+
+```text
+0                   used                      N                  M
+│ live and garbage   │ ordinary free space     │ protected words  │
+└────────────────────┴─────────────────────────┴──────────────────┘
+                                     collect before refusing
+                                                ↓
+0                live after collection         N                  M
+│ same live data   │ allocation still too large                   │
+└──────────────────┴───────────────────────────┴──────────────────┘
+                                switch to recovery and signal once
+```
+
+The reservation is active only while the machine executes an outermost synchronous drive. Nested calls reuse that drive's state. A standalone `Heap`, a bare `World` and an ordinary unlimited `Session` have no reservation. The limited session needs enough capacity after bootstrap and while starting a drive to accommodate the live set and `B`. Starting a request with fewer than `B` words available cannot promise the same recovery behavior.
+
+Keep the decision in `Heap.make`. No primitive, constructor or native emitter should have its own version. Reuse the existing collection with the fields in flight. Let the normal allocation path check layout and initialize the object. On refusal, finish compaction, change the reservation state and throw the session's known fault before any growth, handle creation, allocation accounting or publication for the refused object. Host allocation failure while growing the underlying typed array is distinct.
+
+```text
+allocate(kind, fields)
+    size ← payload length + header
+    if stress or backing store full or current limit at risk
+        compact with all in-flight references protected
+    consider a completed recovery using current live words
+    if armed and used + size exceeds N
+        temporarily permit allocations up to M
+        raise the known allocation fault
+    if used + size exceeds M
+        raise the existing heap word limit diagnostic
+    grow only as necessary within M
+    initialize the object and publish its handle
+```
+
+The simplest alternative is to turn every physical overflow into a typed fault and use the existing constructor. With zero space left it is impossible to allocate even a slotless two-word record. A preallocated record alone still leaves no room for a captured clause closure, rest arguments or a cleanup witness. Increasing the limit during delivery would make `maxWords` inaccurate. An internal allowance plus one retained record addresses both failures. This changes the ordinary capacity of bounded sessions and must be visible in the user's documentation.
+
+### Give the emergency record one runtime owner
+
+[ConditionClasses.allocate](../../../../../../apps/common-lisp/src/world/condition-classes.ts) creates a record of the requested nominal class. The standard `STORAGE-CONDITION` has no required instance fields. It can be represented by the record header and class word. Keep one such record in the session's condition service under an explicit temporary root. A retained record is a real Lisp value, so a handler can return it, inspect it or save it in a global. Subsequent arena refusals in this session may deliver the same identity. They express the same condition class without per-occurrence fields. Ordinary explicitly constructed conditions still have ordinary identities.
+
+Use a distinguished `LispFault` as the delivery request. Give the heap only the error object and the allowance it needs to apply. Let the condition service recognize that exact object and supply the retained word. A message comparison could translate a similarly worded host exception. A class-name comparison would accidentally reuse the record for an unrelated, explicitly constructed storage problem. Both would create a misleading diagnostic.
+
+Initialize once after the successful branch in [Session's constructor](../../../../../../apps/common-lisp/src/world/session.ts). For a cold session that means after loading the standard library. For a restored session it means after the saved world has been relocated, the symbol table reconnected and the nominal definitions installed. Reusing a record created before image restoration risks a stale class reference. The existing `Conditions.close` owns the release. Temporary retained words are absent from `imageLiveness` unless separately reachable from persistent roots. A user who deliberately saved the last condition in a global keeps that ordinary value across an image round trip. Restoration still creates a fresh runtime owner.
+
+```text
+cold start ────── load standard library ──┐
+                                           ├─ initialize finite-heap recovery
+restore ───────── restoreImage ────────────┘         │
+                                                     ├─ retain condition
+outermost Machine.drive ──── arm ── run ── disarm    ├─ use for every drive
+nested Machine.call ───────────────┘                 │
+Session.close ───────────────────────────────────────┴─ release temporary owner
+```
+
+The obvious alternative is to serialize the service state in the image. That would persist a host budget, a transient delivery status and an allocation that is useful only when the restoring host requests the service. The owner is reconstructed from the destination heap. No new image selector, persistent root kind or serialization format is needed.
+
+### Deliver through the live machine
+
+Use the existing two fault boundaries in `Machine.drive` and share the logic that invokes `onFault`. The first handles direct calls before a frame has been pushed. The second handles the current frame and decides whether a nonlocal crossing should resume a suspended caller. Neither should attempt to resume the failed primitive. A side effect completed before its failed allocation is already visible.
+
+A subtle case arises when a normal primitive fails for another reason. `Conditions.problem` may itself hit the ordinary limit as it constructs the original condition. The event is now a genuine budget refusal. If the service has not already dispatched this specific refusal, dispatch the reserved condition exactly once. This is a bounded handoff. Do not begin a second delivery inside the active emergency handler. If the handler exhausts the hard allowance, the existing hard-limit diagnostic propagates through the ordinary unwinder.
+
+```text
+classify(cause)
+    if cause is not a Lisp fault or there is no condition service
+        return cause
+    try to dispatch the original Lisp fault
+    if dispatch itself raised the distinguished allocation fault
+        and the original fault was different
+            dispatch that allocation fault once
+    propagate the actual exit or diagnostic from dispatch
+```
+
+The existing condition path can still invoke `*DEBUGGER-HOOK*`, present restart choices to a synchronous host debugger and perform a nonlocal exit. Supply the already available host diagnostic to `Conditions.enter`. It does not need to allocate a stream merely to print the condition. A debugger that evaluates arbitrary programs has its own allocation needs. The acceptance workload uses a bounded callback and checks the restart identity while the frame is live.
+
+### Keep the allowance open through nonlocal cleanup
+
+[HANDLER-CASE and RESTART-CASE expansion](../../../../../../apps/common-lisp/src/world/recovery-macros.ts) is essential to understanding the lifetime. The handler constructs a function that will run the selected clause. It transfers that function to an enclosing block. Only after unwinding does the caller invoke the function. Restarts can also carry a list of supplied arguments. Handler selection alone therefore does not establish that it is safe to protect the whole allowance again.
+
+```text
+BLOCK finished
+    FUNCALL
+        BLOCK selected
+            RETURN-FROM finished
+                install handler group
+                    run protected expression
+                    on match
+                        RETURN-FROM selected
+                            closure for selected clause
+
+normal result    → finished
+storage signal   → select closure → run intervening cleanup → selected
+                 → invoke selected closure → caller continues
+```
+
+A nonlocal exit crossing a synchronous host call is represented by `Crossing` with a `Transfer`. The unwinder can suspend it in a `pending` control while `UNWIND-PROTECT` runs. When the cleanup finishes, `resume` passes the same transfer back to `unwind`. The control stack already roots the packet, including its closure. Preserve that ownership. Recording the transfer's identity does not require another packet root, handler stack or copied control array.
+
+```text
+                      after collection, ordinary request fails
+        armed ──────────────────────────────────────────────────► delivering
+          ▲                                                           │
+          │                    exact exit from delivery               │
+          │                 arrives at its destination                │
+          │                                                           ▼
+          └── enough space for continuation and next reserve ─── eligible
+
+outer drive finally releases its reservation from any state
+```
+
+1. The refused reservation switches to delivery before throwing the typed fault. Nested calls and cleanup may now use up to `M`. A second failed reservation at this point cannot recursively dispatch another storage condition.
+2. Observe the exit escaping **this delivery**. A restart or handler can run nested control operations. Those are unrelated to finishing the original transfer. Match the transfer identity at the actual `block`, `catch` or `tagbody` destination. Keep the allowance open across every intervening protected cleanup.
+3. At that destination permit rearming. Recheck the available space at an allocation boundary, with normal compaction when the ordinary limit is at risk. Avoid collecting in the middle of publishing a packet. Require room for one complete measured continuation and one subsequent reserve before rearming. Using `2 × B` free words is a conservative bound derived from these two obligations. An ordinary oversize request with ample free space must be refused and dispatched again, including in a second independent `HANDLER-CASE` in one `PROGN`.
+4. If cleanup supersedes the selected transfer, its original destination is never reached. Keep the conservative state until the outer drive ends. The outer `finally` always releases the reservation and any remembered transfer. A new outer drive starts with its own check.
+
+Rearming on any return from a handler is too early because a declining handler returns and search continues. Rearming on every nonlocal destination is too early because the cleanup may perform its own local catch. A single delivery per entire drive is simpler and safe for bounded cleanup, but two unrelated operations in one evaluation would unexpectedly differ from two separate evaluations. The identity check plus an available-space check targets this exact distinction without trying to infer the end of arbitrary Lisp execution.
+
+## How to measure the allowance
+
+A count of live words after a handler returns can be much smaller than the handler's demand. A restart may have allocated rest arguments and a closure and then made both unreachable by the time we inspect the result. An allocation count alone treats a one-word empty vector and a long list equally. Track allocated **words** instead.
+
+For a snapshot `s = heap.describe()` define `A(s) = s.usedWords + s.reclaimedWords`. Allocating `k` words increases `usedWords` by `k`. Reclaiming `j` decreases `usedWords` by `j` and increases `reclaimedWords` by `j`. Moving a live object changes neither. Within one heap the difference `A(end) − A(start)` therefore counts every word successfully charged over an interval, including object headers and objects later collected. It is a conservative upper bound on additional space required during that interval if no garbage can be reclaimed.
+
+Test this observation first on a pair and a one-element vector. Expect three words for the pair and two for the vector. Drop the pair, collect and verify the cumulative count stays at five. Also check a failed reservation increments neither the allocation count nor `A`. The current `HeapStats` already exposes the required fields. A new allocation listener would increase the cost of every hot allocation and introduce callback timing into a critical path.
+
+Use one synchronous named operation installed through `session.platform().install` to sample the current heap. It returns an immediate word. The first mark is inside the protected expression just before a controlled failure. Record intermediate marks in the handler, cleanup and selected clause. Take the final sample in JavaScript immediately after `Session.call` returns or throws, before printing the result or making another submission. Snapshot and collect at selected points and run `heap.verify()`. The ordinary and stress schedules differ in when they reclaim garbage. The cumulative accounting must work in either schedule.
+
+| Control | Purpose |
+|---|---|
+| Successful protected expression | Attribute normal cleanup and continuation work. |
+| `(error *prepared-storage*)` with a condition made in advance | Exercise the real handler search, recovery thunk and transfer without fresh instance construction. |
+| `(make-hash-table :size array-dimension-limit)` | Exercise a real preflight fault and its ordinary condition constructor, including any additional conservative cost. |
+| Exact handler, serious parent and unrelated error | Check the nominal hierarchy and that a declining handler can precede an escaping one. |
+| Restart with an argument, captured lexical data and allocating cleanup | Account for the argument list, closure, pending packet, cleanup and selected action. |
+| Decline with no exit | Confirm a bounded diagnostic and cleanup without a recursive signal. |
+| Synchronous debugger restart | Exercise inspection and a host-selected exit without compiling another program at the boundary. |
+
+Take the largest total word charge from these specific complete paths across the VM and native service execution, both checks settings and both hardware workers. Include first-use costs, not just warmed values. Use this measured bound as `B`. It belongs to an explicit set of paths. The protection is not an estimate of what arbitrary user code may need. If the real constrained path later needs more words than the model, add its measured demand and repeat the near-full experiments. Do not conceal the discrepancy with an unexplained multiplier.
+
+### Force a real near-full live set
+
+A request larger than the whole heap is necessary as a control, but cannot establish sufficiency of `B`. Derive `M` from the backing capacity of the identical warm fixture in an unbounded session. Rebuild the fixture with that finite maximum. If loading the fixture or the reserved record would leave insufficient space, record the observed live set and select the next ordinary arena growth step that fits. In the inner protected expression, retain a freshly filled vector until all required handlers and protected cleanup have run.
+
+```text
+place retained data at the target
+    collect with the active caller and all bindings live
+    gap ← M − B − used
+    keep a vector of length gap − 1        // its header consumes the last word
+    collect and verify
+    require M − used equals B
+request one further word
+    ordinary ceiling is crossed
+    dispatch along the measured path
+    collect in the handler and in cleanup
+    verify no duplicate store and inspect the returned packet
+release the test owner and collect
+    repeat in the same live world
+```
+
+An ordinary successful allocation that exactly fills `N` must work. A one-word empty vector is a useful first rejected object because there is no payload to confuse with header charging. Repeat using a call that requires multiple `&REST` pairs with space for only the first pair, constructing the failure before the new callee exists. Also force pressure while allocating a condition for a different fault. Test a genuinely overlarge request after freeing the padding and exercise independent handlers in a single Lisp evaluation.
+
+A negative experiment must keep the padding live and request more than the entire remaining recovery space from a handler. Count all handler visits and cleanup visits. The request should reach the existing physical-limit diagnostic without an unbounded cascade of conditions. Release the padding, inspect the previous store and execute a normal call in the same world. A separate negative case should exercise an unrelated host exception with similar text. Only the distinguished allocation refusal is eligible for delivery.
+
+### Embedding API
+
+The minimal caller uses the existing constructor. In these examples `budget` is a host-chosen number of words for the complete world, including protected capacity. The source for `RUN` is loaded before it is invoked under pressure.
+
+```ts
+import { Heap, Session, World } from '@go-go-golems/ctk-common-lisp'
+
+const world = new World(new Heap({ maxWords: budget, verify: true }))
+const session = new Session(world)
+try {
+  session.evaluate(source, 'application.lisp')
+  const values = session.call(world.intern('RUN'), world.heap.integer(BigInt(request)))
+  consume(values)
+} finally {
+  session.close()
+}
+```
+
+A Lisp caller can select a fallback by making the choice explicit around the operation that owns the policy. The allocator itself cannot infer whether repeating an operation would be safe.
+
+```lisp
+(defun run (n)
+  (handler-case
+      (values (make-array n :initial-element 0) :allocated)
+    (storage-condition (condition)
+      (values nil (type-of condition)))))
+```
+
+A host may compose a synchronous debugger with the same embedding API. In the following caller, `RUN-WITH-EXIT` offers a restart named `USE-SMALL` with one argument. Select the actual live restart identifier. Do not cache a choice beyond its stop.
+
+```ts
+session.debug(stop => {
+  if (stop.describe().type !== 'STORAGE-CONDITION') return
+  const choices = stop.restarts()
+  const useSmall = choices.describe().find(choice => choice.name === 'USE-SMALL')
+  if (useSmall) choices.get(useSmall.id).invoke(world.nil)
+})
+session.call(world.intern('RUN-WITH-EXIT'))
+```
+
+Passive inspection should reuse `session.describe()`. Add the fixed `recoveryWords` count to the session description so an embedder can calculate normal capacity without duplicating a policy constant. A bare heap continues to report only arena counters. The new field describes the configured allowance, not a promise that all of it remains available during a callback.
+
+```ts
+const { heap, recoveryWords } = session.describe()
+const ordinaryLimit = heap.maxWords - recoveryWords
+const charged = heap.usedWords + heap.reclaimedWords
+```
+
+A configurable second quota would let a caller accidentally choose a value insufficient to run the standard delivery path. Keep one existing budget option and surface the measured cost in the description and runtime documentation. No builder, extra callback, source transformation or condition-specific session method is needed.
+
+## Implementation and review sequence
+
+1. Commit the design and run the accounting and dispatch controls against `8df03f6` before changing source. Preserve the driver, Lisp forms, Gate configuration and raw machine records in this ticket. Record hardware, Node version, checks mode, actual native invocation counter and every observed word delta.
+2. Add the bounded allocation decision and its narrow internal reservation interface to `heap.ts`. Include exact-boundary, garbage-reclaimed, in-flight construction and hard-ceiling tests alongside the current [heap tests](../../../../../../apps/common-lisp/test/heap.test.ts). Verify the unbounded path retains ordinary allocation behavior.
+3. Prepare the retained record in `conditions.ts` after session initialization in `session.ts`. Integrate the allocation fault with the two existing `drive` boundaries and the destination branch of `unwind` in `machine.ts`. Coordinate the adjacent entry-policy work before merging. Cover the public description with a typed caller and update the Common Lisp user guide in the same change.
+4. Exercise the full matrix in the table below. Treat an unanticipated host diagnostic, escaped Lisp handle, duplicate store, unserved cleanup, false rearm or missing native invocation as an investigation. Include the exact command and failure in the diary. Keep passing and failing observations separate.
+5. Use Gate's normal Common Lisp checks and a checkpoint on the combined candidate. Record what the checkpoint actually executed. Keep allocation measurements separate from timing. If timing becomes relevant, the repository's `tools/bench/uu.sh` owns that request.
+
+| Scenario | Required observation |
+|---|---|
+| Standalone tiny heap and ordinary unlimited session | Existing tests still pass. No runtime-only owner on a bare heap. |
+| Exact normal bound, then one-word request after collection | First object is complete. Second dispatches exactly once with the handler live. Physical usage stays within the configured limit. |
+| Previously unreachable objects at the bound | Reclamation permits the request without any condition. |
+| Declining handler, serious parent, restart and selected clause | Expected order, value packet and scope. Prior stores are visible once. |
+| Cleanup that allocates and collects with an exit pending | Saved packet remains valid. Caller bindings are restored. |
+| Direct primitive, pre-frame `&REST`, ordinary condition creation | Each applicable live fault boundary can deliver. No unpublished callee is required for recovery. |
+| Do not handle, or consume more than the emergency allowance | One attempted delivery. The host can inspect the diagnostic and retained state. |
+| Two independent handlers, same drive and separate submissions | Both recover when headroom permits. An inner transfer in cleanup cannot by itself rearm. |
+| VM and emitted native path on x64 and arm64, checks both ways | Same semantic observations. Native service counters prove actual execution. |
+| Collection stress and image restoration into a bounded destination | Valid condition class and retained values after GC. Save does not serialize dormant service state. Close releases its temporary root. |
+
+### Later
+
+- Process-level memory budgets need host allocator and operating-system policy beyond Lisp arena accounting.
+- Bootstrap and reader pressure before any live Lisp activation need an embedding diagnostic policy.
+- Unbounded interactive recovery needs an application-level resource policy.
+- Program-specific automatic retry needs application semantics for already completed effects.

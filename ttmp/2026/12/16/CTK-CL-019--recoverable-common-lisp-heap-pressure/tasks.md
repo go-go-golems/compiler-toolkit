@@ -1,0 +1,11 @@
+# Tasks
+
+## TODO
+- [x] Trace arena preflight, collection, dispatch and control transfer at 8df03f6 <!-- t:5xrq -->
+- [x] Document the recovery contract, alternatives, resource accounting and implementation sequence <!-- t:ii8x -->
+- [ ] Measure actual handler and cleanup demand, unhandled diagnostics and ordinary call controls <!-- t:t842 -->
+- [ ] Review the measured design before production changes and upload the guide to reMarkable <!-- t:k8m4 -->
+- [ ] Implement bounded recovery through the live Lisp condition and control services <!-- t:z4pl -->
+- [ ] Cover dynamic exits, native service points, argument construction, nested pressure and restoration <!-- t:p6pv -->
+- [ ] Run focused and checkpoint Gate profiles, publish the actual supported envelope and limits <!-- t:g80a -->
+- [ ] Complete the diary, report and coordinator handoff <!-- t:hiii -->

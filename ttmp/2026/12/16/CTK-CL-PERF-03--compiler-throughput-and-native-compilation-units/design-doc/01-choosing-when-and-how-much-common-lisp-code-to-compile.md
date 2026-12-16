@@ -170,3 +170,30 @@ Introduce grouping in Run only where preparation and resource ownership require 
 
 - Asynchronous compilation requires a separate publication and synchronization model.
 - Machine-learned schedules need representative training data beyond these controlled fixtures.
+
+## Implementation decisions after inspecting the linker
+
+The source path calls `Machine.run` after each form. A later form can invoke or replace an earlier one before the loader reaches the end of the file. Keep the one-program unit here. The restored application path, by contrast, has a complete checked set of programs and pool identities before linking. PERF-02's `Machine.installPools` registers the complete set, including forward references, before entering any compiler callback. Group only during that second phase. This means a group never crosses a world or a restoration.
+
+The proposed explicit policy has three useful calls.
+
+```ts
+const ordinary = native(nativeWindow)
+const app = onInstall(ordinary)
+  .when(unit => unit.file.startsWith('/application/'))
+  .groupBy(unit => unit.file)
+const choices = app.describe()
+const docs = app.help()
+```
+
+- The current `onEntry` predicate still binds on installation and decides at activation. The new `onInstall` predicate decides when a checked program is installed. It receives the initializer source span. Declining a program leaves it on the VM. A policy with no grouping preserves separate eager compilation. Selection and grouping callbacks are synchronous. Settings are captured before visiting the restored set. Passive inspection invokes no selectors.
+- A grouped backend receives a nonempty ordered set of graphs in one world under a common linkage context. Its per-program graph computes flow, kernel, sites, transfers and a verified lowering input. Build one Mid module from those inputs with a dense export number across the group. Preserve the bytecode's original function indices in each per-program frame layout. Optimize and verify the combined module once. Ordinary and grouped lowering share one emitter.
+- The alternative of concatenating generated assembly needs distinct module descriptor symbols and a loader protocol on both platforms. Constructing a single checked module avoids those changes. Independently trusted deployment code can still provide a WebAssembly link for differential checks.
+- A Run utility splits an owned window into disjoint entry ranges. A range checks its local index before translating it to the parent index. A closed range cannot call code kept alive by another. Each pool owns its transfer storage. Count linked resources and bytes once per underlying image, and release them when the last pool retires. Avoid capturing graphs or lists of compiler inputs in published executable methods. When a later group fails to link, earlier groups remain reachable by the Session's existing constructor cleanup.
+- A retained closure may keep unrelated code in its library mapped. Instrument this explicitly by replacing one definition at a time and collecting between replacements. Grouping is an opt-in policy because that tradeoff cannot be inferred from a source file name.
+
+### Matched trial
+
+The coordinator is repeating the historical ASDF source and restore experiment on the clean base. Keep that as an application control. Here, generate one image from the checked scalar fixture and an unrelated program in a distinct source file. Compare VM, separate selected eager, grouped selected eager, selected on entry and a grouped alternative plan. Measure source build, image creation, restore, one call per function, steady answers, edits, collection and close. Rotate each variant through each order position. Record time and peak memory in fresh workers, verify the image digest and expected arithmetic independently, and report retained code as definitions are replaced. Use separate profiling workers and `mid.replay` over the actual pre-plan program for an optional pass trial. Recompute the chosen variant cold in a normal worker, so a reused prefix cannot create a spurious startup win.
+
+Evaluate grouping even if a VM application wins overall. Its direct control is selected eager compilation of the identical set. A speed improvement with worse partial-release memory should be reported as a deployment choice. A second control removes a measured optional transform while all verifier obligations stay fixed. Keep sources, declared inputs, receipts and the analyzer under this ticket.

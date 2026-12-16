@@ -103,3 +103,79 @@ for (const [name, link] of [['native', nativeWindow], ['WebAssembly', web]] as c
     assert(!choices.some(c => c.kind === 'stack'));
   });
 }
+
+for (const [name, link] of [['native', nativeWindow], ['WebAssembly', web]] as const) {
+  test(name + ' restores all debug frames and roots before reentry and a nonlocal restart', t => {
+    const { s, install, run, stats } = fixture(t, link);
+    s.evaluate('(defparameter *cleanup* 0)');
+    install(`(defun paused (n x)
+               (let ((v (+ n 10)))
+                 (if (zerop n) (if (eq x :reenter) (+ 40 2) (error "paused ~D" v))
+                     (+ v (paused (1- n) x)))))`);
+    let visits = 0;
+    s.debug(stop => {
+      visits++;
+      assert.equal(stop.report(), 'paused 10');
+      const frames = stop.frames().describe().filter(f => f.name === 'PAUSED');
+      assert.equal(frames.length, 5);
+      for (const [i, frame] of frames.entries()) {
+        assert(frame.args.some(a => a.name === 'N' && a.value === String(i)));
+        assert(frame.args.some(a => a.name === 'X' && a.value === '(:LIVE)'));
+        assert(frame.locals.some(a => a.name === 'V' && a.value === String(i + 10)));
+      }
+      // Calls into the same code may reuse its scratch, so no caller can
+      // still rely on that array once the debugger runs.
+      const [packet] = stop.evaluate('(list (paused 0 :reenter))');
+      s.world.heap.collect();
+      s.world.heap.verify();
+      stop.restarts().get('0').invoke(packet);
+    });
+    run(`(restart-case
+            (unwind-protect (paused 4 (list :live)) (incf *cleanup*))
+           (supply (x) (values x *cleanup*)))`, '(42)', '1');
+    assert.equal(visits, 1);
+    assert.equal(stats().stackCalls, 4);
+    assert.equal(stats().stackPublished, 6); // including the reentrant call
+    run('*cleanup*', '1');
+    s.world.heap.verify();
+  });
+
+  test(name + ' enters mutually recursive definitions and respects a trace on a shared closure', t => {
+    const { s, install, run, stats } = fixture(t, link);
+    s.evaluate('(defun other (x) (if (zerop x) nil (this-one (1- x))))');
+    install('(defun this-one (x) (if (zerop x) t (other (1- x))))');
+    assert.equal(run('(this-one 7)', 'NIL').stackCalls, 7);
+    assert.equal(run('(this-one 6)', 'T').stackCalls, 13);
+    let log = '';
+    s.output(chunk => { log += chunk; });
+    s.evaluate("(setf (symbol-function 'alias) #'other) (trace alias)");
+    const was = stats();
+    assert.equal(run('(this-one 2)', 'T').stackCalls, was.stackCalls);
+    assert.deepEqual(log.trim().split('\n'), ['Enter ALIAS (1)', 'Return ALIAS (T)']);
+    s.evaluate('(untrace alias)');
+    assert.equal(run('(this-one 2)', 'T').stackCalls, was.stackCalls + 2);
+  });
+
+  test(name + ' hands off at a failed arithmetic guard with the operands evaluated exactly once', t => {
+    const { install, run } = fixture(t, link);
+    install(`(defun bump (n x) (if (zerop n) (1+ x) (+ n (bump (1- n) x))))`);
+    const answer = run('(bump 4 4611686018427387903)', '4611686018427387914');
+    assert.equal(answer.stackPublished, 5);
+    assert.equal(answer.stackCalls, 4);
+    run('(bump 4 1/2)', '23/2');
+    run('(bump 4 5)', '16');
+  });
+
+  test(name + ' publishes an indirect unknown closure for one effect and a nested nonlocal exit', t => {
+    const { s, install, run } = fixture(t, link);
+    s.evaluate('(defparameter *marks* nil)');
+    install(`(defun relay (n f)
+               (if (zerop n) (funcall f 7) (+ n (relay (1- n) f))))`);
+    const result = run(`(block escape
+        (unwind-protect
+          (relay 5 (lambda (v) (push v *marks*) (return-from escape (values v :done))))
+          (push :cleanup *marks*)))`, '7', ':DONE');
+    assert.equal(result.stackPublished, 6);
+    run('*marks*', '(:CLEANUP 7)');
+  });
+}

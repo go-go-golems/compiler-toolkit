@@ -201,3 +201,62 @@ Inspect [the merged test](../sources/04-join.log), [error](../sources/r10728.txt
 ### Technical details
 
 The additional Gate configuration is `ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/52-private.ts`. All three suites can be requested together.
+
+## Step 4: Exercise reentry and establish the matched call workload
+
+The integration adjustment is `9fbb3ea`. The next checks look at the correctness of reconstructed frames under reentry and the amount of work accomplished in one invocation.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Let generated callers and callees share a bounded execution stack and publish precise state at service exits.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Added mutual recursion with tracing, debugger inspection and same-function reentry, cleanup on an indirect exit and promotion through the integer limit.
+- Extended CL-022's shared driver to accept its source, case list and oracle together. Added one stack configuration in CL-016's worker, then the actual cases and all checks under this ticket.
+
+### Why
+
+A checksum cannot distinguish completion in native code from immediate fallback to the machine. Count the exact recursive edges and assign each to a generated push or a full segment.
+
+### What worked
+
+`r10767` passed typechecking and twenty tests per mode per host. In the debugger all five frames reported the expected arguments and local, even when calling the same function overwrote its native scratch. `r10780` passed the six SBCL-paired cases and all 27 helper cases in both modes on each host.
+
+### What didn't work
+
+No mismatches in these requests. Assertions apply to the controls in this measurement. They do not prescribe a permanent generated instruction count.
+
+### What I learned
+
+The paired harness already supplied fresh consumers, an oracle and a batch calibration rule. Only the source, task list and answer function were specific to CL-022.
+
+### What was tricky to build
+
+The service at the leaf discards no unpublished packet. After a full segment, a call executed by the normal machine accounts for one missing generated push.
+
+### What warrants a second pair of eyes
+
+Check the expected counts for the recursive tree and the extra wrapping call for indirect and multiple-value cases. Review `07-calls.py` with the application fixture.
+
+### What should be done in the future
+
+Measure in four orders, keeping timings separate from the diagnostic pass traces.
+
+### Code review instructions
+
+See [the debug and reentry tests](../sources/06-effects.log) and [the paired comparison](../sources/07-paired.log).
+
+### Technical details
+
+Use `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/gate/77-calls.ts`. The linked suite can be repeated with `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base de5728f --no-supersede --also cl/call-paired,cl/helpers --suites cl/call-paired,cl/helpers`. The timing worker uses the same cases.

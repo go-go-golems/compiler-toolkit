@@ -111,11 +111,14 @@ export class Output {
       const s = streams.output(dest);
       streams.write(s, '#<');
       if (type !== nil) {
-        streams.write(s, world.symbol(world.types.of(x)).name);
-        if (fn !== nil || identity !== nil) streams.write(s, ' ');
+        streams.write(s, world.symbol(world.types.of(x)).name + ' ');
       }
       if (fn !== nil) machine.call(fn, []);
-      if (identity !== nil) streams.write(s, (fn === nil ? '' : ' ') + '{' + x.toString(16).toUpperCase() + '}');
+      if (identity !== nil) {
+        // With both fields and no body the type already ended in a space.
+        if (type === nil || fn !== nil) streams.write(s, ' ');
+        streams.write(s, '{' + x.toString(16).toUpperCase() + '}');
+      }
       streams.write(s, '>');
       return [nil];
     });

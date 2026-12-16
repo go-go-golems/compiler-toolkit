@@ -383,7 +383,9 @@ export class Printer extends Documented {
                 unreadable(value, 'a structure without a readable constructor')
               if (level >= p.level) { out('#'); break }
               open('#S(')
-              out(this.symbol(shape.name, p))
+              // The name identifies the structure even when the caller
+              // requests unescaped slot values.
+              out(this.symbol(shape.name, { ...p, escape: true }))
               todo.push({ instance: value, shape, index: 0, level })
               break
             }

@@ -209,3 +209,54 @@ test('readable symbols resolve with the standard readtable across case modes and
            (values (write-to-string :|a| :readably nil)
                    (write-to-string :|a| :readably t)))`, ':A', ':|a|');
 });
+
+test('a real pprint priority is required before inserting or replacing an entry', t => {
+  const { run, w } = fixture(t);
+  const result = run(`
+    (let* ((table (copy-pprint-dispatch nil))
+           (*print-pprint-dispatch* table)
+           (valid (lambda (stream value) (write-string "right" stream))))
+      (flet ((reject (priority)
+               (handler-case (set-pprint-dispatch t 'identity priority)
+                 (type-error (c) (and (eq (type-error-expected-type c) 'real)
+                                      (eql (type-error-datum c) priority))))))
+        (values (reject nil)
+                (not (nth-value 1 (pprint-dispatch 'first)))
+                (progn (set-pprint-dispatch t valid 1/3) (reject #c(1 1)))
+                (string= "right" (write-to-string 1 :pretty t))
+                (progn (set-pprint-dispatch 'integer 'identity 0.25)
+                       (eq valid (pprint-dispatch 1))))))`);
+  assert.deepEqual(result, [w.t, w.t, w.t, w.t, w.t]);
+});
+
+test('pretty mode conditions describe the keyword choices even outside a logical block', t => {
+  const { run, w } = fixture(t);
+  assert.deepEqual(run(`
+    (flet ((check (thunk right wrong)
+             (handler-case (funcall thunk)
+               (type-error (c)
+                 (let ((expected (type-error-expected-type c)))
+                   (and (eq :invalid (type-error-datum c))
+                        (typep right expected) (not (typep wrong expected))))))))
+      (values (check (lambda () (pprint-newline :invalid)) :fill :line)
+              (check (lambda () (pprint-indent :invalid 1)) :current :fill)
+              (check (lambda () (pprint-tab :invalid 2 1)) :section :current)))`), [w.t, w.t, w.t]);
+});
+
+test('unreadable delimiters count absent forms, and structure names preserve their package', t => {
+  const { run, check } = fixture(t);
+  run('(defstruct tagged title) (defparameter *record* (make-tagged :title "contents"))');
+  check(`(let ((*package* (find-package "KEYWORD")))
+           (write-to-string *record* :readably nil :escape nil))`, '#S(COMMON-LISP-USER::TAGGED :TITLE contents)');
+  check(`
+    (flet ((render (with-type with-identity)
+             (with-output-to-string (s)
+               (print-unreadable-object (42 s :type with-type :identity with-identity)))))
+      (let* ((both (render t t)) (identity (render nil t))
+             (with-form (with-output-to-string (s)
+                          (print-unreadable-object (42 s :type t :identity t) nil))))
+        (values (render t nil) (render nil nil) (subseq identity 0 3)
+                (if (and (string= both (concatenate 'string "#<FIXNUM" (subseq identity 2)))
+                         (string= with-form (concatenate 'string "#<FIXNUM " (subseq identity 2))))
+                    "ok" "bad"))))`, '#<FIXNUM >', '#<>', '#< ', 'ok');
+});

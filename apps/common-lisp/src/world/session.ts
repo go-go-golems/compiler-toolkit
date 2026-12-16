@@ -90,7 +90,12 @@ export class KernelSession extends Documented {
       this.nested(() => this.fileScope('LOAD', undefined, () => this.read(source.text, source.file)));
       return true;
     });
-    this.release = world.heap.roots(() => this.result);
+    // One temporary reader covers the current packet and the condition
+    // prepared after startup. Neither is a persistent image root.
+    this.release = world.heap.roots(() => {
+      const { storage } = this.machine;
+      return storage ? [storage.condition, ...this.result] : this.result;
+    });
     this.paths.installCompiler({
       compile: (info, source, save) => this.nested(() => this.conditions.compiling(() =>
         this.fileScope('COMPILE-FILE', info, () => world.heap.scope(keep => {
@@ -144,7 +149,7 @@ export class KernelSession extends Documented {
 
   close() {
     if (this.running) throw Error('cannot close an active session');
-    this.release?.();
+    const release = this.release;
     this.release = undefined;
     this.listeners.clear();
     this.result = [];
@@ -152,6 +157,8 @@ export class KernelSession extends Documented {
       try { this.platformServices.close(); }
       finally { this.streams.dispose(); }
     } finally {
+      // A host disposer may collect or throw during shutdown.
+      release?.();
       this.conditions.close();
       this.classes.close();
       this.generics.close();

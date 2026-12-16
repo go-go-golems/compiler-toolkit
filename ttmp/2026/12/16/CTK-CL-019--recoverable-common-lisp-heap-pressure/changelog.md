@@ -67,3 +67,7 @@ Quiet replay r9881 confirms +12.54 percent D/B medians. Isolate the additional s
 ## 2026-12-16
 
 Qualify the independent source-count probe in r9885. Verify the prepared condition survives a collecting finalizer on fresh and restored sessions in r9892.
+
+## 2026-12-16
+
+Coordinator reviewed and uploaded the root design. r9895 gave +10.87 and +11.07 percent medians for an inert reference alone, with both applications running unlimited.

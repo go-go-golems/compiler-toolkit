@@ -20,7 +20,6 @@ export type Prompt = (message: string) => string | undefined;
 export class Conditions {
   private readonly world: World;
   private readonly machine: Machine;
-  private prepared?: ReturnType<World['retain']>;
   readonly classes: ConditionClasses;
   private readonly restarts: Restarts;
   private readonly handlers: Word;
@@ -101,14 +100,12 @@ export class Conditions {
   prepareStorage() {
     const { world, machine } = this;
     if (world.heap.describe().maxWords === Number.MAX_SAFE_INTEGER) return;
-    this.prepared = world.retain(this.classes.allocate(world.cl('STORAGE-CONDITION')));
+    const condition = this.classes.allocate(world.cl('STORAGE-CONDITION'));
     const refusal = new LispFault('heap word limit exceeded', 'STORAGE-CONDITION', {});
-    machine.storage = { refusal, reservation: world.heap.reservation(44, refusal) };
+    machine.storage = { condition, refusal, reservation: world.heap.reservation(44, refusal) };
   }
 
   close() {
-    this.prepared?.release();
-    this.prepared = undefined;
     this.machine.storage = undefined;
     this.machine.onFault = undefined;
     this.classes.close();
@@ -221,8 +218,9 @@ export class Conditions {
     const { world: w } = this;
     return w.heap.scope(keep => {
       const pairs = Object.entries(problem.fields).flatMap(([k, v]) => [w.keyword(k), keep(v)]);
-      const condition = problem === this.machine.storage?.refusal
-        ? this.prepared!.get() : keep(this.classes.make(w.cl(problem.type), pairs));
+      const { storage } = this.machine;
+      const condition = storage && problem === storage.refusal
+        ? storage.condition : keep(this.classes.make(w.cl(problem.type), pairs));
       this.signal(condition);
       return this.enter(condition, problem.message);
     });

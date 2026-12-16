@@ -132,7 +132,7 @@ export class Machine {
   private floor = 0;
   private running = false;
   onFault?: (problem: LispFault) => never;
-  storage?: { refusal: LispFault; reservation: ReturnType<Heap['reservation']> };
+  storage?: { condition: Word; refusal: LispFault; reservation: ReturnType<Heap['reservation']> };
   private recoveryExit?: Transfer;
   /** Selection is passive. The native identity check can ask whether a
    * function requires observation without reporting a call to that function. */

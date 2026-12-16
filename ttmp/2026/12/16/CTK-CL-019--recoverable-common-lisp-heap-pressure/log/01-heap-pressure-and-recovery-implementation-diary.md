@@ -1120,3 +1120,75 @@ docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common
 docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-owners-raw.txt:Registration counts in both checks modes on both hardware workers' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-host-raw.txt:Four fresh unbounded worker fingerprints for the extra-source experiment' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/12-dispose.mjs:Exercise the exact shutdown boundary during a collecting and throwing resource release' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-close-raw.txt:Eight shutdown observations before changing the condition root'
 docmgr changelog update --ticket CTK-CL-019 --entry 'Qualify the independent source-count probe in r9885. Verify the prepared condition survives a collecting finalizer on fresh and restored sessions in r9892.'
 ```
+
+## Step 18 — Isolate a single retained reference from the bounded allocator
+
+The coordinator reviewed the ownership and shutdown design, including the preceding work in `a75b075`. The guide was uploaded and verified as `CTK-CL-019 Root ownership and the lifetime of a prepared condition.pdf`. The approved decision was conditional on finding a corresponding cost in the uncontrolled allocator. After the other timer completed, r9895 tested the inert reference.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Ran the isolated four-way comparison from `624a799` using the worker qualifications from r9885 and an unchanged measured loop. Verified all 128 records and read the occupancy controls back through the exact local commands documented for the article.
+
+### Why
+
+The pre-ticket application does not include a reservation or a prepared condition. Slower calls there when only NIL gains another registered owner would be independent evidence about the effect of that registration.
+
+### What worked
+
+At 0.1–0.3% activity in the other CPUs of the group, all four before pairs and all four revised pairs had positive changes. B/A was +10.87% and D/C was +11.07%. All 96 measured batches had 245 collections and 3,145,728 charged words. Both graphs remained unbounded. All eight archive readers passed.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+One extra retained reference is sufficient to reproduce most of the narrow direct-call penalty. The observation does not identify an engine-internal hash, compaction or allocation mechanism.
+
+### What was tricky to build
+
+The measured state file had SHA-256 `1fcdf3a7f75b8f9d67301a6c164a767d251fbb050249e5dc5d0623837c243862` before trimming the trailing CPU-list space. The JSONL content remains unchanged. The recorded Gate revision is `a75b075+`. The driver sources still match `624a799`, as verified by the exact diff and worker identities.
+
+### What warrants a second pair of eyes
+
+The letters B and D change meaning only in this experiment. They select unlimited with one inert owner. Every other timing uses B and D for finite budgets.
+
+### What should be done in the future
+
+Consolidate the runtime condition with the session reader under the approved lifetime model. Return the worker to its original finite-budget controls, requalify and repeat the measurements. Keep exact state and result checks.
+
+### Code review instructions
+
+Review `sources/64-inert-local.txt` with `sources/62-host-raw.txt`. Compare `git diff 3960f94..624a799 -- ttmp/2026/12/16/CTK-CL-019*/scripts/08-timing`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts && PATH="/tmp/ctk-cl-019-storage/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources tools/bench/uu.sh cl19-inert-624a799; npm run -s gate -- unlink 76-host.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9895
+git diff --exit-code 624a799 -- ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/ ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/{73-compare,76-host}.ts apps/common-lisp/src tools/uu/{timed.sh,calib.c}; git status --short
+wc -lc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-inert-624a799*; cat ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-inert-624a799.state.txt; grep '^PASS' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/63-inert.txt
+sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-inert-624a799.state.txt && sed -i 's/ *$//' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-inert-624a799.state.txt
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/77-owners.ts"
+  trap 'npm run -s gate -- unlink 77-owners.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-owners,cl/storage-dispose
+)
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
+  trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-records,cl/storage-replay,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat,cl/storage-inert
+)
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-inert-624a799.jsonl:Same two unlimited graphs with and without one inert reference' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/64-inert-local.txt:Measured +10.87 and +11.07 percent direct-call changes in the inert experiment' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/64-verify.txt:Independent checks for two constrained and six timing datasets'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Coordinator reviewed and uploaded the root design. r9895 gave +10.87 and +11.07 percent medians for an inert reference alone, with both applications running unlimited.'
+```

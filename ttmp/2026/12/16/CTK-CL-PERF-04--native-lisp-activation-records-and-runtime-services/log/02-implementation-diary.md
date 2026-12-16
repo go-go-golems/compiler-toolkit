@@ -260,3 +260,63 @@ See [the debug and reentry tests](../sources/06-effects.log) and [the paired com
 ### Technical details
 
 Use `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/gate/77-calls.ts`. The linked suite can be repeated with `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base de5728f --no-supersede --also cl/call-paired,cl/helpers --suites cl/call-paired,cl/helpers`. The timing worker uses the same cases.
+
+## Step 5: Measure warm savings against installation and publication cost
+
+The paired workload and reentry tests landed in `5eb7a6b`. I used the same fixtures for a fresh-process experiment and a scoped milestone checkpoint. Both passed.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Let generated callers and callees share a bounded execution stack and publish precise state at service exits.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Ran the `clperf04-calls` Gate timing request (`r10794`) on uu CPU 15 for 116 seconds. Wrote `scripts/08-summary.py` to check the full sequence of 27 workers, 332 records, input digest, answer and edge accounting.
+- Saved the plan for the changes since `de5728f`, then asked for the stack, helper, Run, Common Lisp and workbench suites in `r10805`. Removed the four ticket overlays with `npm run -s gate -- unlink` in this worktree only.
+- Revised the guide with the adoption limits and the measured controls. Removed trailing whitespace from the CPU state record.
+
+### Why
+
+The private frames cost extra compilation and can be lost to a single allocation. Time both paths in independent processes and check the calls responsible for the difference.
+
+### What worked
+
+Fibonacci at 12 needed one invocation with 464 generated pushes. The ordinary native control used 1,394 invocations. Warm time fell from 2,590.31 to 17.36 microseconds against 2.444 in SBCL. The allocation case instead published all 17 frames and took 76.45 microseconds. Checkpoint `r10805` passed 422 items, with 419 executed and three proven earlier. Common Lisp and Run passed 902 and 29 tests per mode on each host.
+
+### What didn't work
+
+`npm run -s gate -- plan checkpoint --base de5728f > ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/sources/08-plan.txt` first reported `error: unable to create temporary file: Read-only file system`. Planning builds a Git snapshot. Repeating it with permission for the linked worktree metadata produced the saved plan. A lookup with `rg -n "new Session\\(" apps/common-lisp/test/stack.test.ts` reported `No such file or directory (os error 2)`. The actual test file is `native-stack.test.ts`.
+
+### What I learned
+
+Four matched pairs imply a 107–182 call load payback for the tree against ordinary native, and 7,455–13,198 for the service case. Pure and effectful dynamic execution need separate adoption decisions.
+
+### What was tricky to build
+
+Library size of 110,112 bytes for both native policies is a linked-file measurement. It cannot establish that the compiler produced equal instruction sizes, or explain process peak memory. The faster workers performed more iterations for calibration.
+
+### What warrants a second pair of eyes
+
+Review the expected edge equation including the `stackFull` term. Compare the probe that forces a segment boundary with this run, where the selected budget sufficed.
+
+### What should be done in the future
+
+Re-run these cases after integrating the compact heap and persistent product path. Check that stack execution really occurs on any additional application before attributing its timing.
+
+### Code review instructions
+
+Compare [the paired summary](../sources/08-summary.tsv) and [the checkpoint](../sources/08-checkpoint.log) to [the guide](../design-doc/01-calling-lisp-functions-and-resuming-the-runtime-from-native-frames.md). Confirm that first-use latency and warm latency have distinct columns.
+
+### Technical details
+
+`python3 -B ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/scripts/08-summary.py | cmp - ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/sources/08-summary.tsv` reproduced the saved analysis. The integrated qualification will cover the other Run clients omitted from this scoped checkpoint.

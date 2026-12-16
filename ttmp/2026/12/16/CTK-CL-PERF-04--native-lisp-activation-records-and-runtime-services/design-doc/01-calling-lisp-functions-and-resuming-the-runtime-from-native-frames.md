@@ -199,3 +199,49 @@ Use a builder control on the existing native plan for the stack budget. Keep the
 2. Differential tests exercise multiple return sites, recursion, a live helper that changes, an indirect call, empty and multiple packets, and nested lexical slots. Count completed native calls independently of invocations.
 3. Force a service while callers are suspended. Trigger Lisp collection and callback reentry at that point. Verify argument order, result consumption, pending cleanups, active lexical slots, and whether any visible operation ran twice. Exercise storage limits using the exact required extent and one frame less.
 4. Submit the paired comparison with an ordinary native configuration and VM control. Report transfer counts and any decline in coverage in addition to steady time. Revisit the default only after checking application behavior.
+
+## Implementation and adoption decision
+
+At `5eb7a6b`, `native(link).stack(words)` offers this optimization to named, fixed-arity definitions without captures, optional arguments, keyword parameters or rest arguments. Roots already served by a kernel or loop retain that choice. Plan construction considers eligible named definitions referenced by the root. A candidate must contain an eligible call, fit at least two frames and fit the verified window. A function outside this subset continues to execute through the existing compiler and machine. Calls into other code remain possible.
+
+For the measured cases the caller supplied one 64 KiB memory page in eight-byte words. This is an experimental storage budget, not an inferred optimum. The existing native plan leaves the optimization disabled by default. The budget covers frames. Fixed metadata and guard lanes depend on the linked function and precede the frames. Passive inspection can read the requested budget before resolving any symbols.
+
+```ts
+import { native, Session } from '@go-go-golems/ctk-common-lisp'
+import { nativeWindow } from '@go-go-golems/ctk-run/window'
+
+const target = native(nativeWindow).stack(65536 / BigInt64Array.BYTES_PER_ELEMENT)
+const configuration = target.describe()
+const session = new Session().use(target)
+try {
+  // Load definitions and run the application with this deployment.
+  const actual = session.describe().native
+} finally {
+  session.close()
+}
+```
+
+Read `apps/common-lisp/src/world/native-stack.ts` for the site plan and checked decoding, `native-stack-mid.ts` for Mid control flow, `native.ts` for composition with groups, and `machine.ts` for reconstruction. `Machine.adopt` recreates the suspended callers and their control records before the top frame performs an effect. The missing operand suffix in each parent has already supplied arguments to the child. Re-executing its call would duplicate work. The deepest frame still contains the service operands.
+
+### Results on uu
+
+[Request r10794](../sources/clperf04-calls.log) produced four order rotations with distinct consumer processes. The table shows median wall microseconds per operation after calibration. The last column excludes the host call into the root. `helper` is the ordinary native compiler with its existing specializations. A service workload also pays for the remainder of the computation after publication.
+
+| Case | VM | helper | stack | SBCL | Generated child calls |
+|---|---:|---:|---:|---:|---:|
+| Fibonacci 12 | 2467.67 | 2590.31 | 17.36 | 2.444 | 464 |
+| Descend 16 | 89.76 | 95.24 | 4.95 | 0.092 | 16 |
+| Descend 256 | 1424.59 | 1445.73 | 12.88 | 1.300 | 256 |
+| Indirect 16 | 105.86 | 120.86 | 5.99 | 0.100 | 17 |
+| Multiple values 16 | 121.34 | 124.11 | 5.86 | 0.122 | 17 |
+| Allocate at the leaf, 16 | 95.88 | 111.08 | 76.45 | 0.113 | 16 |
+
+The Fibonacci computation transferred six input and three output words with one invocation, down from 4,646 input and 2,322 output words with 1,394 invocations. With an allocating leaf the private segment published seventeen frames, and the full computation still needed nineteen native invocations. The single pure computation and the service-heavy one have different costs even when both use the stack.
+
+Native load medians were 468.34 ms and 847.70 ms respectively. Including this difference would require 107–182 warm tree calls within each paired order, compared with 7,455–13,198 calls to the allocating case. These estimates divide each order's incremental load time by its warm saving. They exclude first-call effects. Both policies linked eight libraries totaling 110,112 bytes. Their peak resident medians were 196.2 and 258.8 MiB. Calibrated batch counts differ substantially, so these peaks do not isolate frame storage. The integrated application measurements belong to PERF-07. Keep the facility explicit while there is no demonstrated general startup or memory benefit.
+
+### Reviewing the evidence
+
+- [07-calls.lisp](../scripts/07-calls.lisp) and [07-calls.py](../scripts/07-calls.py) pair Lisp source with a closed-form or iterative answer and a second accounting check for every logical edge.
+- Run `python3 -B ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/scripts/08-summary.py` from the repository root to validate [332 rows](../sources/clperf04-calls.jsonl) and reproduce [the full table](../sources/08-summary.tsv). The table includes order, range, first use and CPU time.
+- [The scoped checkpoint](../sources/08-checkpoint.log) passed all 422 items on both native architectures and the relevant type checks. [The original plan](../sources/08-plan.txt) identifies the remaining consumers of Run for the combined qualification. This checkpoint alone is insufficient evidence about other applications.

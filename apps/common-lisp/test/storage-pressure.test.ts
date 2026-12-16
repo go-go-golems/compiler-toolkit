@@ -223,3 +223,26 @@ test('an idle session leaves all remaining words available before and after a fa
   });
   fill(heap); // The session has closed. The host still owns the heap.
 });
+
+test('the prepared record outlives a replaced result and collecting host disposal, even on error', () => {
+  bounded(`(defun refuse (n)
+             (handler-case (make-array n) (storage-condition (c) c)))`, (s, n) => {
+    const w = s.world, h = w.heap;
+    const [condition] = s.call(w.intern('REFUSE'), n);
+    const resource = w.intern('RESOURCE'), failure = Error('disposal failed');
+    let visits = 0;
+    s.platform().install(resource, 0, (_, call) => [call.own(() => {
+      visits++;
+      assert.throws(() => s.call(resource), /session is closed/);
+      h.collect();
+      assert.equal(h.imageLiveness()(condition), false);
+      assert.equal(w.types.of(condition), w.cl('STORAGE-CONDITION'));
+      throw failure;
+    }, null)]);
+    s.call(resource); // The packet no longer owns the delivered condition.
+    assert.throws(() => s.close(), (error: unknown) => error === failure);
+    assert.equal(visits, 1);
+    h.collect();
+    assert.equal(h.alive(condition), false);
+  });
+});

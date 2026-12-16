@@ -13,12 +13,18 @@ RelatedFiles:
       Note: Entry policy
     - Path: repo://apps/common-lisp/src/world/machine.ts
       Note: Installation ownership
+    - Path: repo://apps/common-lisp/src/world/native.ts
+      Note: Compile verified inputs into one selected library
     - Path: repo://apps/common-lisp/test/entry.test.ts
       Note: Policy invariants
+    - Path: repo://apps/common-lisp/test/install.test.ts
+      Note: Cross-world installation and lifetime tests
     - Path: repo://packages/mid/src/opt/pipeline.ts
       Note: Optional transformations
     - Path: repo://packages/run/src/native/window-image.ts
       Note: Preparation and loading
+    - Path: repo://packages/run/src/window.ts
+      Note: Disjoint entry ranges and shared close
     - Path: repo://packages/toolkit/docs/optimization-studies.md
       Note: Measurement and replay
 ExternalSources: []

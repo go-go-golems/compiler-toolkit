@@ -193,3 +193,59 @@ Start with `InstallPlan.install` and `Machine.installPools`. Read `Native.compil
 ### Technical details
 
 The x64 Gate diagnostic reported 2,344.8 ms for the final mode of the linked test process, including both test files. The Run lookup still uses each member's declared word width regardless of a sibling's frame size.
+
+## Step 4: Freeze the comparative deployment trace
+
+I committed the application changes at `67469cc`. The focused workspace run concluded successfully on both machines. I then wrote a fresh-process comparison of the eight selected definitions using separate, deferred, grouped, edited and VM deployments. The quantities reported for each include actual executed links, independent answers and an edit that retains an old closure.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Test the selected compiler policy with attributable observations and a control that changes only the schedule.
+
+**Inferred user intent** Distinguish paying less for the same preparation from deferring the work to a user request.
+
+### What I did
+
+- Retained the [workspace verdict](../sources/03-focused.txt), [x64 focused details](../sources/03-x64.txt) and [AArch64 focused details](../sources/03-arm64.txt) under the ticket.
+- Implemented the paired producer and consumers, a separate profile worker, replay on actual pre-plan Mid, a new Gate declaration and an offline reducer.
+- Linked the dedicated measurement suite after the previous request finished with `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate/51-measure.ts`.
+
+### Why
+
+Cross-process installations incur loader setup and must rebind live word identities. Repeated calls in a single process would conceal part of the cost. The same image digest within each rotation controls for the source data.
+
+### What worked
+
+`r10613` passed all 392 items, with 390 shared and two already proven. Common Lisp reported 869 checks in each mode on each host, and Run reported 27. Both typechecks passed. The original unfocused request no longer scheduled new work for its uncovered suites. The x64 linked test process reported 2.20 s and 2.34 s across checks off and on, with the individual installation cases totaling about 1.22 s and 1.27 s respectively. These are Gate job durations, not performance observations.
+
+### What didn't work
+
+No remaining linked-suite failures. This verdict covers the changed applications, Run and typechecks. The coordinator is handling broader integration.
+
+### What I learned
+
+The five optional loop transforms in the historical combined profile each had 17 visits and zero recorded changes. Their omission is a testable hypothesis. The new grouping and helper specializations may change which transforms pay off.
+
+### What was tricky to build
+
+The replay worker must start with pre-plan Mid. It runs a baseline plan during grouping, then derives ordinary and edited runs from a single replay owner and links the edited output. A separate cold process runs the edited plan directly. The profile timing is never mixed into the paired deployment timing.
+
+### What warrants a second pair of eyes
+
+The process boundary includes import, setup, the entire edit trace and shutdown. Phase sums exclude parent overhead. The application invokes eight selected functions and one unrelated VM function.
+
+### What should be done in the future
+
+Verify the complete protocol on both hosts, then run the dedicated timing job with a quiet CPU through Gate.
+
+### Code review instructions
+
+See [the controller](../scripts/04-drive.py), [worker](../scripts/04-worker.mjs), [reducer](../scripts/05-summary.py) and [Gate inputs](../gate/51-measure.ts).
+
+### Technical details
+
+Use `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --suites cl/installation-trace` while the local measurement configuration is linked. The timed path requests a full rotation for each policy and separate profiler workers.
+
+[Request r10649](../sources/04-trace.txt) passed the complete correctness trace on uu and bling in 14 s, with two newly executed items. I used the declared timing variant only after both hosts agreed.

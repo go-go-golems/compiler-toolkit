@@ -86,3 +86,59 @@ Read the injection site in `30-observe.mjs` beside `packages/mid/src/opt/gcroots
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/70-homes.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/stable-homes
 ```
+
+## Step 2 — Measure both clients and test the ordinal shortcut
+
+After `eceb02f` I ran the private Mid allocator over the full Scheme examples and over the activation sets of real native Lisp programs. The largest Lisp frames shrank enough to justify trying a shared operation. I also checked whether each binding could simply retain its position in the activation array.
+
+### Prompt Context
+
+See Step 1 for the full request.
+
+### What I did
+
+- In `scripts/31-census.mjs` collected 197 Lisp functions from the four bootstrap modules, all five examples and CL-016's eight workloads. Used the real native linker and counted its array capacity once per linked unit. Compared actual results with the repository controls.
+- Compiled the 13 Scheme examples by both routes, exercised emitted WebAssembly and observed every root plan including bootstrap procedures. Each example is a separate module, so counts include copies of shared library procedures.
+- Checked the active prefix of every regular successor of a non-service operation. None discarded a host-visible identity.
+- Reassigned a binding in transformed bytecode at a different depth after `leave`. The verifier accepted `[], [0], [1,0]`. A fixed position based on the first occurrence of zero collides with identity one.
+- Compared the original solver to an alternative recording the next free slot at each site. The latter avoids rescanning every earlier neighbor of an already dense group.
+
+### Why
+
+One slot per identity simplifies assignment, but repeated scopes enlarge a frame. Fixed ordinal placement needs a guaranteed position across all binding sites. The public compiler graph allows verified bytecode replacement, which has weaker invariants than Core declarations.
+
+### What worked
+
+Local scoped Gate runs on trees `fe2073396e1f3c53` and `100197fbf2d88eb9` passed in 13 and 15 seconds. Both placements used 23,960 bytes of root homes per Scheme route versus 32,384 and 32,376 bytes for distinct homes. The reference algorithm reduced Lisp lexical storage from 9,504 to 8,624 bytes. Of 87 arrays, the library's largest would drop from 808 to 672 bytes and the workloads' largest from 640 to 480. The examples showed no reduction. The comparative trial agreed on all assignments and on sequential prefixes of depth 14, 56 and 224. The first is measured, the larger two quadruple depth to distinguish quadratic input volume from cubic neighbor scanning.
+
+### What didn't work
+
+An exploratory path glob in `rg -n 'verifyCore|unique|binding.*twice|duplicate.*binding|already bound' apps/common-lisp/src/world/{core,verify*,binding*}.ts` produced `zsh:1: no matches found: apps/common-lisp/src/world/verify*.ts`. A directory search located `analyze.ts`. `rg -n 'NODE=' .gate.d/lib.ts` returned no lines, so I followed the existing CL-016 timing script for Node options. No Gate check failed.
+
+### What I learned
+
+The real Lisp programs always used consistent ordinals, but a graph editor can reuse an identity at a different depth. On Scheme, 314 of 828 functions in each route used inconsistent ordinals. Both clients need stable homes. The active list is longer than the lexical live list because it includes debugger and cleanup state.
+
+### What was tricky to build
+
+A logical argument passed to the machine is distinct from scratch array capacity. The loader borrows an array without copying it. Measure actual input and output words separately from reserved bytes. The census observed 4,124 Lisp program points sharing just 679 active arrays, so identical arrays can be deduplicated by identity before assigning homes.
+
+### What warrants a second pair of eyes
+
+Review the shifted bytecode and how `inputs.lisp` retains the real arrays, including repeated references. The synthetic prefixes are an asymptotic diagnostic, not a measured application workload.
+
+### What should be done in the future
+
+Use the reserved uu timing CPU to compare distinct assignment, first-fit neighbor enumeration, first-fit with per-site cursors and the ordinal approach. Only a rule sound for verified bytecode can ship.
+
+### Code review instructions
+
+Review `scripts/31-census.mjs` against the link and `32-compare.mjs` against the original `homeWords`. Reproduce the pre-change runs at this commit and the probe at `eceb02f`.
+
+### Technical details
+
+Both local comparisons ran after linking `gate/70-homes.ts`. Logs and outputs are paired by prefix in `sources/`.
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/stable-homes
+```

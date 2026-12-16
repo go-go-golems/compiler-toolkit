@@ -16,7 +16,8 @@ registerHooks({
     const anchor = 'const base = reserve(fn, words, rs, overflowFn);';
     assert.equal(source.split(anchor).length, 2);
     return { ...mod, source: source.replace(anchor,
-      `globalThis[Symbol.for('CTK-CL-RET5.root-plans')](fn, plans, home);\n    ` + anchor) };
+      `globalThis[Symbol.for('CTK-CL-RET5.root-plans')](fn, plans, home);\n    ` + anchor)
+      + '\nexport const trialHomes = groups => homeWords(groups.map(g => [null, g]));\n' };
   },
 });
 

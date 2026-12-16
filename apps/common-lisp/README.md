@@ -389,6 +389,9 @@ try {
   `kernel` optionally proves an integer interval for a pure arithmetic definition.
   `sites` assigns a [frame layout](src/world/native-frame.ts) and selects eligible guards.
   `transfers` identifies the resume positions that request a service immediately.
+  Other entries list the arguments, lexical slots, function cells and packet primaries
+  the native code can read before the next request. The [input analysis](src/world/native-transfer.ts)
+  stops at unconditional services. The machine retains the full activation for GC and debugging.
   A failed kernel guard enters the ordinary generated body. A failed call guard invokes
   the already evaluated callable with the original operands.
 - `NativeLink(program, words)` produces a synchronous target with `bytes`,

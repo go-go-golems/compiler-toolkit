@@ -70,8 +70,8 @@ export class Native extends Documented<{ plan: string }> implements Backend {
       resume(id, frame) {
         const fn = functions[id];
         const entry = transferAt(entries[id], frame);
-        if (entry.immediate) return entry.immediate;
-        const wordsIn = pack(world, original, fn.layout, entry.point, frame, data);
+        if ('immediate' in entry) return entry.immediate;
+        const wordsIn = pack(world, original, fn.layout, entry.inputs, frame, data);
         target.invoke(id, data);
         return publish(world, fn, frame, data, wordsIn);
       },

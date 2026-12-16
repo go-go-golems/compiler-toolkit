@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { World, type Code } from '../src/index.ts';
 import type { Activation } from '../src/world/backend.ts';
 import { header, type FunctionSites, type NativeFunction, type NativePoint } from '../src/world/native-abi.ts';
-import { transferAt } from '../src/world/native-transfer.ts';
+import { transferAt, type Inputs } from '../src/world/native-transfer.ts';
 import { frameLayout, pack, publish } from '../src/world/native-frame.ts';
 
 // Model the final part of a call. Packet zero already belongs to the caller.
@@ -36,7 +36,11 @@ function fixture() {
   const original = [world.t, world.nil, 0n, 2n, 4n];
   const frame: Activation = { pc: 0, args: new Map([[3, world.nil]]), slots: new Map([[1, world.t]]),
     locals: [], stack: [original, [2n]] };
-  const words = pack(world, () => false, layout, points.get(0)!, frame, data);
+  const inputs: Inputs = {
+    args: [...layout.args], locals: [[1, layout.locals.get(1)!]], functions: [...layout.functions],
+    packets: [[0, layout.packets[0].offset + 1], [1, layout.packets[1].offset + 1]],
+  };
+  const words = pack(world, () => false, layout, inputs, frame, data);
   return { world, name, fn, layout, data, original, frame, words };
 }
 
@@ -64,7 +68,9 @@ test('layout separates suppliedness, opaque packet tails, lexical writes and raw
   // primary for a potential projection but still contains no values.
   const empty: bigint[] = [];
   const done = { ...frame, pc: 6, stack: [empty] };
-  pack(world, () => false, layout, fn.points.get(6)!, done, data);
+  pack(world, () => false, layout, {
+    args: [], locals: [], functions: [], packets: [[0, layout.packets[0].offset + 1]],
+  }, done, data);
   assert.equal(data[layout.packets[0].offset + 1], world.nil);
   data[header.exit] = 6n;
   assert.equal(publish(world, fn, done, data, 0).wordsOut, 0);

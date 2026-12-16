@@ -2,7 +2,8 @@ import type { Activation, Original, Request } from './backend.ts';
 import type { Code } from './bytecode.ts';
 import type { Word } from './heap.ts';
 import type { Kernel } from './kernel.ts';
-import { header, type FrameLayout, type FunctionSites, type NativeFunction, type NativePoint } from './native-abi.ts';
+import { header, type FrameLayout, type FunctionSites, type NativeFunction } from './native-abi.ts';
+import type { Inputs } from './native-transfer.ts';
 import type { World } from './world.ts';
 
 /** Depth counts packets, not values. Only constructors executed inside the
@@ -40,40 +41,37 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
   return { words, args, locals, functions, packets };
 }
 
-export function pack(world: World, original: Original, layout: FrameLayout, point: NativePoint,
+export function pack(world: World, original: Original, layout: FrameLayout, inputs: Inputs,
     frame: Activation, data: BigInt64Array) {
   const { pc, args, slots, stack } = frame;
   data[header.pc] = BigInt(pc);
   data[header.exit] = -1n;
   data.fill(0n, header.steps, header.size);
   let words = 0;
-  for (const [id, offset] of layout.args) {
+  for (const [id, offset] of inputs.args) {
     const v = args.get(id);
     data[offset] = v ?? world.nil;
     data[offset + 1] = v === undefined ? 0n : 1n;
     if (v !== undefined) words++;
   }
   for (const offset of layout.locals.values()) data[offset + 1] = 0n;
-  for (const id of point.active) {
+  for (const [id, offset] of inputs.locals) {
     const value = slots.get(id);
     if (value === undefined) throw Error('missing native lexical slot');
-    data[layout.locals.get(id)!] = value;
+    data[offset] = value;
     words++;
   }
-  for (const [name, offset] of layout.functions) {
+  for (const [name, offset] of inputs.functions) {
     const cell = world.symbol(name).function;
     const current = cell.bound ? cell.get() : 0n;
     data[offset] = current;
     data[offset + 1] = original(name, current) ? 1n : 0n;
     if (current !== 0n) words++;
   }
-  for (let d = 0; d < layout.packets.length; d++) {
-    const { offset } = layout.packets[d];
-    data[offset] = -1n;
-    if (d < stack.length) {
-      data[offset + 1] = stack[d][0] ?? world.nil;
-      if (stack[d].length) words++;
-    }
+  for (const { offset } of layout.packets) data[offset] = -1n;
+  for (const [d, offset] of inputs.packets) {
+    data[offset] = stack[d][0] ?? world.nil;
+    if (stack[d].length) words++;
   }
   return words;
 }

@@ -85,3 +85,59 @@ cd /tmp/ctk-cl-ret5-review
 npm install --offline --ignore-scripts --no-audit --no-fund
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/65-boundaries.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/review-boundaries; npm run -s gate -- unlink 65-boundaries.local.ts
 ```
+
+## Step 2 — Keep immediate service requests on the host
+
+Committed the review guide and probe in `eb52f45` before implementation. The first production change is `189326d`. I separated requests handled entirely by the machine from regions that actually invoked generated code.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Uploaded the revised 5,875-word guide to the Common Lisp directory on reMarkable, checked docmgr health, and started the three independent reviews in their own worktrees.
+- Added `transfers` to the compilation graph and a single `needsService` rule shared with the Mid emitter. Replaced linear resume membership checks with a map. Immediate cases carry a frozen request.
+- Preserved activation shape checks for both paths, callback timing and service execution. Exposed `event.invoked` and `native.invocations`. Extended the README.
+- Added counting-link, guarded call, active cleanup and invalid entry tests. Ran the existing activation, workload and policy controls.
+- Corrected the Scheme design after checking `heap.ts`. The collector uses temporary storage above the previous top and compacts back to the heap base.
+
+### Why
+
+Only the machine uses an unconditional service's inputs. Reentering a native leaf to request it materialized unrelated state and incurred a call even when the native step count was necessarily zero.
+
+### What worked
+
+The local Gate tree `1f615ecb4809c4a3` passed all five selected checks, including 45 native application tests per mode. The two-iteration parser probe still requested 1,433 services and transferred 6,926 input values in place of 12,528. All eight programs retained the same counts of immediate events. See `sources/40-immediate.log`.
+
+### What didn't work
+
+No test failed. While reading source I used a malformed zsh glob (`cat ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/{8[0-5]*.ts}`, `zsh:1: no matches found`) and included `packages/toolkit/src/view.ts` in an rg query (`No such file or directory`). I listed the gate directory and read the actual definitions in `function.ts`. Piping the list of local Gate job directories to `head` printed `ls: write error: Broken pipe` after the requested lines.
+
+### What I learned
+
+The native invocation count must come from the selected plan. Observed zero steps can also result from a lookup failure or a successful integer kernel. A counting linker cross-checks the machine totals.
+
+### What was tricky to build
+
+The same entry may be reached recursively during a callback. The shared immediate request has to remain immutable. The machine copies its fields into an event before user code runs.
+
+### What warrants a second pair of eyes
+
+Review the handling of the first PC with an eligible kernel and callback failure before SCOPE. Both checks exercise real effects that a same-PC heuristic could lose.
+
+### What should be done in the future
+
+Measure the unchanged CL-016 protocol with this revision on uu under `r7957`. Evaluate whether projected inputs improve the remaining calls.
+
+### Code review instructions
+
+Start in `src/world/native-transfer.ts`, read the specialization decision in `native-abi.ts` and the `resume` branch in `native.ts`, then compare the counting link in `test/native-transfer.test.ts`.
+
+### Technical details
+
+```sh
+remarquee upload bundle /tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/design-doc/01-reviewing-native-call-boundaries-across-common-lisp-and-scheme.md --name "CTK-CL-RET5 Reviewing call boundaries and frame ownership after native compilation" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/72-transfers.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/native-application,typecheck/apps/common-lisp,cl/flow-observe,cl/review-boundaries,cl/native-policies; npm run -s gate -- unlink 72-transfers.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/72-transfers.ts && PATH="/tmp/ctk-cl-ret5-review/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh ret5-skip; npm run -s gate -- unlink 72-transfers.local.ts
+```

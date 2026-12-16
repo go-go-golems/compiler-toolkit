@@ -1,0 +1,17 @@
+.gate.d/73-compare.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-compare.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/cl19-ordinary-120ed7b for ctk-cl-019-storage on tree 49231045c3713f61 (HEAD 120ed7b + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 49231045c3713f61 in 8.0 s
+submitted r9517: timing timing/cl19-ordinary-120ed7b: 1 items, expected about 15 min (measured times)
+[1:01] r9517: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[2:01] r9517: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+PASS  timing timing/cl19-ordinary-120ed7b (r9517) on tree 49231045c3713f61 after 2:25: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 69ab7f807a10; this checkout is tree 3f0ec3c63a86f30b)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j9518: at its start 8 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9122 bench/timed; j9299 test/apps/workbench; j9499 cl/readability-floats; j9496 typecheck/apps/common-lisp), load 12.86 13.05 13.18
+timed job j9518: at its end 6 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9122 bench/timed; j9493 test/apps/common-lisp), load 11.79 12.66 13.03
+results: /tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.jsonl, cl19-ordinary-120ed7b.state.txt
+removed .gate.d/73-compare.local.ts

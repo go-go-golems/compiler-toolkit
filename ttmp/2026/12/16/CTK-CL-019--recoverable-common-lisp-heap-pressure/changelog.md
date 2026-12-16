@@ -35,3 +35,7 @@ r9459 and r9473 passed 12 jobs on both workers. Account for 288 constrained reco
 ## 2026-12-16
 
 Pin isolated before and candidate app graphs, qualify the staged public imports and register independent ordinary workload fingerprints for uu timing.
+
+## 2026-12-16
+
+Checkpoint r9296 passed 366 items and timed request r9517 matched all eight qualified fingerprints. Record the mixed-sign short-batch results and design repeated sampling.

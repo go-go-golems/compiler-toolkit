@@ -527,3 +527,84 @@ docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap
 docmgr changelog update --ticket CTK-CL-019 --entry 'Pin isolated before and candidate app graphs, qualify the staged public imports and register independent ordinary workload fingerprints for uu timing.'
 docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```
+
+## Step 9 — Checkpoint the runtime and audit the short allocation samples
+
+The ordinary measurement driver is `120ed7b`. The full checkpoint on the application at `c07e5ea` passed 366 of 366 items across the workers. That evidence covers the production code. The measurement work changes only this ticket.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Collected r9296 and the nine independent qualification jobs in r9501, then submitted r9517 through the timing wrapper on uu. Added `cl/storage-costs` to check the chronology, source digests, fingerprints, exact charges, checksums and native executions of every record. Saved the raw worker and timing rows with the derived report.
+
+### Why
+
+The new guard participates in every ordinary reservation. Separate the effect of the candidate implementation on old code from the effect of setting an explicit hard limit.
+
+### What worked
+
+The checkpoint included 807 Common Lisp tests per checks mode on both workers, 56 Workbench tests per mode on x64 and both x64 typechecks. All 390 timing rows matched the eight independently qualified fingerprints. Counter behavior matched across configurations. In each physical worker group, the first, warm and measured batches were separated.
+
+### What didn't work
+
+There was no gate failure. The single warm-up failed to establish a stable estimate. All twenty paired effects changed sign. The native list sample took roughly 1.4 times its warm-up even though all measured batches lasted at least 100 ms. The scheduler reported `the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd`. The branch retained the server’s recorded verdict and exact configuration. The first metadata check joined a here-document terminator and an additional command on one line. Python read the directory name and reported `SyntaxError: leading zeros in decimal integer literals are not permitted; use an 0o prefix for octal integers`. Retried with a newline after the terminator.
+
+### What I learned
+
+In the brief VM list workload, enabling the new finite allowance varied from −7.27% to +2.81%. The controls also varied. An isolated median should not be interpreted as a product speedup.
+
+### What was tricky to build
+
+The scheduler’s state text includes a single trailing space after the last CPU percentage. Original SHA-256 `68c1e6afd5013ecc642e4f275f56431f1657641063fbc148e92e77461c62d0da`. Removed that trailing space only. All timing JSONL records are unchanged.
+
+### What warrants a second pair of eyes
+
+Review the balanced order and distinguish per-call and per-kernel costs. The CPU and wall ratios were similar. The run did not establish that Node had finished optimizing the worker.
+
+### What should be done in the future
+
+Measure six equal batches in the same fresh process after the first invocation and warm-up. Compare an early and late median of three using fresh fingerprints. Preserve the shorter run as an independent result.
+
+### Code review instructions
+
+Read `sources/31-verdict.txt` and `sources/42-costs-local.txt`, then inspect the checks in `scripts/10-costs.py`. The reference guide contains the numerical interpretation and follow-up design.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8df03f6 --no-supersede --detach
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9296
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-stage,cl/storage-check-a-vm,cl/storage-check-a-native,cl/storage-check-b-vm,cl/storage-check-b-native,cl/storage-check-c-vm,cl/storage-check-c-native,cl/storage-check-d-vm,cl/storage-check-d-native; npm run -s gate -- unlink 73-compare.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9501
+for suite in storage-stage storage-check-a-vm storage-check-a-native storage-check-b-vm storage-check-b-native storage-check-c-vm storage-check-c-native storage-check-d-vm storage-check-d-native; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9501 cl/$suite@x64 --tail 30; done
+rg -o '"fingerprint": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/39-workers-raw.txt |sort|uniq -c; rg -c '^r9501 ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/39-workers-raw.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts && PATH="/tmp/ctk-cl-019-storage/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources tools/bench/uu.sh cl19-ordinary-120ed7b; npm run -s gate -- unlink 73-compare.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/75-costs.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-costs; npm run -s gate -- unlink 75-costs.local.ts
+sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.state.txt && sed -i 's/ *$//' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.state.txt
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/31-verdict.txt:Full production branch checkpoint on both workers' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/39-workers-raw.txt:Unclocked evidence for each separately fingerprinted comparison' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.jsonl:Paired ordinary allocation timing on uu' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/10-costs.py:Validate fingerprints and counters then compute per-round ratios' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/42-costs-local.txt:Short-batch differences and warm-up sensitivity'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Checkpoint r9296 passed 366 items and timed request r9517 matched all eight qualified fingerprints. Record the mixed-sign short-batch results and design repeated sampling.'
+# Failed here-document command
+python3 - <<'PY'
+from pathlib import Path
+import re
+for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md'),Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md')]:
+    links=re.findall(r'\]\(([^)]+)\)',d.read_text())
+    print(d.name,len(links))
+    for link in links:
+        if not (d.parent/link.split('#',1)[0]).exists(): print("missing",link)
+PY && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
+# Corrected
+python3 - <<'PY'
+from pathlib import Path
+import re
+for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md'),Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md')]:
+    links=re.findall(r'\]\(([^)]+)\)',d.read_text())
+    print(d.name,len(links))
+    for link in links:
+        if not (d.parent/link.split('#',1)[0]).exists(): print("missing",link)
+PY
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
+```

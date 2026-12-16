@@ -57,6 +57,8 @@ RelatedFiles:
       Note: Pin the two source revisions by independently generated digests
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/worker.mjs
       Note: Use the real Lisp kernels and the direct CONS primitive
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/10-costs.py
+      Note: Validate fingerprints and counters then compute per-round ratios
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/exercise.mjs
       Note: Shared marks for prepared and physically constrained recovery
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-arm64.txt
@@ -69,14 +71,22 @@ RelatedFiles:
       Note: Historical zero-margin and measured-margin trials on both workers
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/26-reader-local.txt
       Note: Preimplementation VM and native observations with checks off and on
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/31-verdict.txt
+      Note: Full production branch checkpoint on both workers
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/34-hardware-raw.txt
       Note: 288 constrained runtime rows and matching controls on two hardware workers
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/36-exits-raw.txt
       Note: 128 exit and nested-exhaustion attempts on both workers
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/37-stage-local.txt
       Note: Verify imports, occupancy and the charged words used for the cost model
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/39-workers-raw.txt
+      Note: Unclocked evidence for each separately fingerprinted comparison
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/40-records-local.txt
       Note: Verified comparison of every backend, collection schedule and trigger
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/42-costs-local.txt
+      Note: Short-batch differences and warm-up sensitivity
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.jsonl
+      Note: Paired ordinary allocation timing on uu
 ExternalSources: []
 Summary: Translate a configured word-budget refusal into a live Lisp condition with measured headroom.
 LastUpdated: 2026-12-16T03:03:22.010114787-05:00
@@ -628,3 +638,29 @@ The pilot observed an 8,192-word arena and at most 3,549 live words after collec
 The [worker](../scripts/08-timing/worker.mjs) obtains the call count, actual native invocations, allocations, cumulative charges and collection count immediately around each batch. The [coordinator](../scripts/08-timing/runner.py) runs each variant in a separate process, including pilot calibration. The host case is included only in the VM worker because invoking `CONS` directly has no generated caller. Its reported per-call time includes the API, argument preparation, dispatch, allocation, element access and checksum. It does not isolate the cost of a single reservation comparison in compiled machine code.
 
 Each qualified combination has a SHA-256 fingerprint over the driver and measurement inputs, the shared Lisp fixture, the exact source inventory, the budget policy and the backend. The protocol uses the same instrumented worker in an unclocked Gate probe and in the timed process. The qualified inputs include the worker, the coordinator, the private source preparation, the reverse patch, the measurement wrapper, `tools/uu/timed.sh` and the CPU calibration source. The [initial local checks](../sources/38-fingerprints.txt) ran the isolated staging probe and all eight version, budget and backend combinations.
+
+### First result and the effect of warm-up
+
+Gate request [r9501](../sources/39-verdict.txt) executed the staging test and each of the eight checks on uu. The [unclocked workers](../sources/39-workers-raw.txt) produced 60 observations. The [timed request](../sources/41-measure.txt) r9517 used CPU 11 on uu with Node v24.18.0 and checks disabled. Its [scheduler record](../sources/cl19-ordinary-120ed7b.state.txt) reports a clock change from 3,795 to 3,791 MHz and up to 4.1% activity on another CPU of that group. Each of the [390 timing records](../sources/cl19-ordinary-120ed7b.jsonl) had the matching worker fingerprint. [The analysis](../scripts/10-costs.py) verifies the inventory, invocation, checksum, budget and schedule and prints [the complete paired results](../sources/42-costs-local.txt). Use the exact short-batch driver at `120ed7b` to regenerate these observations. The `+` in the timed Gate revision identifies an uncommitted evidence file in the submitted worktree. The worker independently verified both package hashes.
+
+Each row reports the median across four independent process runs. Times are microseconds per call. The sums and lists each include all 256 elements. A direct `CONS` is one primitive application. Report `D / C` as the median of four paired changes. Dividing the two median times can give a different value.
+
+| Short batch | Calls | Collections | A | B | C | D | D / C range and median |
+|---|---:|---:|---:|---:|---:|---:|---|
+| VM sum | 64 | 0 | 2,219 | 2,213 | 2,173 | 2,273 | −6.36% to +4.90%, median −1.05% |
+| VM list | 32 | 1 | 3,726 | 3,573 | 3,654 | 3,660 | −7.27% to +2.81%, median −0.57% |
+| Direct `CONS` | 65,536 | 15 | 3.077 | 2.832 | 2.752 | 2.780 | −11.01% to +8.31%, median −0.79% |
+| Native sum | 64 | 0 | 2,892 | 2,854 | 3,298 | 2,936 | −15.74% to +8.31%, median −10.18% |
+| Native list | 16 | 0 | 9,771 | 9,960 | 10,067 | 10,347 | −12.81% to +12.33%, median +4.79% |
+
+All 80 sampled batches exceeded 100 ms. The checksum, capacity, allocations and collections match within each workload. Yet all twenty paired comparisons, including the baseline and revision comparisons, changed sign across the four rounds. Focusing on the median in isolation would be misleading. There is also strong evidence of movement during a process. Relative to its immediately preceding warm-up, the VM sum sample took a median 0.58–0.59 times as long depending on configuration. Native list took 1.37–1.44 times as long. The data support neither a fixed overhead estimate nor the conclusion that enabling a reservation accelerates ordinary code.
+
+### Repeated-batch design
+
+To test whether the single warm-up hid a different long-running result, repeat the comparison with six equal measured batches after that warm-up. Divide them into two successive windows of three and report the median within each window. Three is the smallest odd sample count for which one unusually short or long batch cannot determine the median. A second window tests the direction of drift. A second full timing using the original single batch would repeat the same short history. Measuring six independent processes per case would also remove the within-process trend we want to estimate.
+
+Keep the four balanced process orders, calibration, counters, capacity and two source graphs. Record all six samples, including any below the pilot target. Qualify all eight worker fingerprints again after altering the loop. Calculate the paired comparisons with the late-window medians, record early-to-late changes and treat the four blocks as the independent units. Six measurements sharing a process do not give six independent process histories. The late window describes this interval of work, with no guarantee that the process has reached a stationary distribution.
+
+## Integrated production checkpoint
+
+The production branch at `c07e5ea` passed [r9296](../sources/31-verdict.txt) with 366 of 366 items freshly run on tree `577ed8df21643a97`. Both x64 and arm64 ran 807 Common Lisp tests with checks off and 807 with checks on. Workbench reported 56 tests per mode on x64. Both x64 typechecks passed. The [request](../sources/31-checkpoint.txt) records the scheduler code revision warning. These numbers describe the configured checkpoint, which does not run every optional conformance program. The separate worker and workload probes complement that verdict.

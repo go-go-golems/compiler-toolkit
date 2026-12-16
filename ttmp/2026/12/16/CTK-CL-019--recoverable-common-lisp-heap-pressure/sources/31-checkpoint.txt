@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk-cl/019-storage for ctk-cl-019-storage on tree 577ed8df21643a97 (HEAD c07e5ea + changes): 5 demands, 5 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 577ed8df21643a97 in 3.8 s
+uu: copied tree 577ed8df21643a97 in 7.7 s
+submitted r9296: checkpoint ctk-cl/019-storage: 366 items, expected about 15 min (measured times)
+  listed 2 of 2 suites' items on uu in 0.4 s
+r9296
+npm run gate -- wait r9296   (explain ID: why one waits)

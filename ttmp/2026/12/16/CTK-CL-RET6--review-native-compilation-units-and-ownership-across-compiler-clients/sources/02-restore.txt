@@ -1,0 +1,8 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/window-restore: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/scripts/02-restore.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/0ba59f-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:56:13.821Z
+#gate enforced: 543 of the tree's 9658 files (its declared inputs), traced
+BEFORE {"linked":1043,"released":0,"bytes":16265888,"liveBytes":16265888,"entries":0,"regions":0,"invocations":0,"steps":0,"fast":0,"misses":0,"kernelHits":0,"kernelMisses":0,"wordsIn":0,"wordsOut":0,"requests":{}}
+AFTER {"linked":1043,"released":0,"bytes":16265888,"liveBytes":16265888,"entries":2,"regions":22,"invocations":8,"steps":32,"fast":2,"misses":0,"kernelHits":0,"kernelMisses":0,"wordsIn":20,"wordsOut":20,"requests":{"block":2,"scope":6,"call":4,"leave":8,"done":2}}
+UNITS {"label":"restored","links":1043,"functions":3372,"used":1,"calls":8,"never":1042,"distinct":1008,"overlap":35,"bytes":16265888,"overlapBytes":482256,"neverBytes":16252112,"keyBytes":14224319}

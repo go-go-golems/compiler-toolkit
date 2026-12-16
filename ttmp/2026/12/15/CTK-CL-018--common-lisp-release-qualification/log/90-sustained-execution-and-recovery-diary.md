@@ -8,7 +8,15 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-observe.mjs
+      Note: History-derived exposure and independent process counters
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-probe.mjs
+      Note: Probe real overlap, retirement and closure
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/91-churn.mjs
+      Note: Single-name and compiled-file live set controls
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-pilot-raw.txt
+      Note: Initial dual-architecture observations
 ExternalSources: []
 Summary: Reproducible observations of ownership turnover, resource pressure and recovery in live sessions.
 LastUpdated: 2026-12-16T01:52:48.092081347-05:00
@@ -89,4 +97,61 @@ rg -in 'long .*redef|redefin.*[0-9],?[0-9]{2,}|[0-9],?[0-9]{2,}.*redefin|suspens
 rg -in 'long .*redef|redefin.*[0-9],?[0-9]{2,}|[0-9],?[0-9]{2,}.*redefin|suspension.*collect|pending cleanup' ttmp/2026/12/*/CTK-CL-0{15,16,17}* --glob '*.md'
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --file-note 'apps/common-lisp/src/world/machine.ts:Program pruning and native release' --file-note 'apps/common-lisp/src/world/heap.ts:Lisp reachability, arena size and reservation limit' --file-note 'apps/common-lisp/src/world/session.ts:Direct calls and submission cleanup' --file-note 'apps/common-lisp/src/world/debugger.ts:Live stop and restart ownership' --file-note 'apps/common-lisp/src/world/file-loader.ts:Positioned reads and cleanup' --file-note 'apps/common-lisp/src/world/native-abi.ts:Direct, guarded and service operations' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-reload.mjs:Measured source-reload exposure' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-window.mjs:Observation controls for retained native code' --file-note 'apps/common-lisp/test/sqlite.ts:Nested foreign transfers under collection'
 docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
+```
+
+## Step 2 — Check observations and submit four sustained schedules
+
+Commit `82f74d9` recorded the design before implementation. I probed the selected APIs on a replacement of one definition before scaling the test. The first probe, the local phase pilot and Gate r8823 passed. Gate r8828 is the full run.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--ground-the-exposure-and-fault-matrix-in-real-owners).
+
+### What I did
+
+Added [90-observe.mjs](../scripts/90-observe.mjs) for two concrete clients, the ownership probe and sustained schedule. It reads the exact CL-017 reload histories, derives the counts and seed, collects, verifies, prunes and reads process counters after a JavaScript turn. The Linux observer reports the number of generated mappings, open descriptors and own child processes, and the memory readings from Node. It discards all map lines. The worker alternates held and released sets, calls through the active symbol and the retained closure, and checks every retired closure and physical pool.
+
+### Why
+
+The package's ordinary owner test checks closure overlap and a mocked native close. The deployment question requires the real compiled definition, real ELF mapping retirement and unrelated host-memory observations. A mass of retained definitions also exercises the collector differently from only one current definition.
+
+### What worked
+
+At the local initial observation the library contributed 31 programs. One current definition, overlap, release and close gave 32, 33, 32 and 0 programs. The generated mapping counts on the corresponding native path were 1, 2, 1 and 0. The names and files remained fixed. The compiler creates an extra transient initializer for the mutable load-time cell, so cumulative links need not equal the number of permanent programs. The source and compiled-file variants passed on both architectures. The pilot produced all 172 planned cohort definitions, 602 call packets and 129 explicitly released roots per engine.
+
+### What didn't work
+
+No compiler or Gate failures. An initial status-display command was rejected by the orchestration parser with `SyntaxError: missing ) after argument list`. I corrected the shell string quoting and read the recorded log.
+
+### What I learned
+
+The two input logs yield seed 3875438509. The observer can check every generated program against actual live mappings. The prior library count is an observed value, not hard-coded in the new test. The full native job scheduling estimate is 24 minutes for the two processes, derived from the slower pilot and counts. Raw timestamps support statements about exposure only.
+
+### What was tricky to build
+
+The previous packet held by the session must be scalar at an ownership boundary. The driver never keeps a compiled graph in the history, and records observations only after `measure` prunes. Checks for active closures use the current cell and old retained roots independently. The last partial group is carried through exactly.
+
+### What warrants a second pair of eyes
+
+Review what is measured before the host `/proc` snapshot and how the initial capacity, descriptor baseline and owner changes are distinguished. The held phase of the single-name control intentionally keeps just its first predecessor. The other superseded words are tracked as numeric identifiers only.
+
+### What should be done in the future
+
+Preserve complete rows for each long job, independently reconcile their endpoints and inspect claims under both checking modes. Implement the recovery and fault cases while the long runs execute.
+
+### Code review instructions
+
+Begin with [the first raw rows](../sources/90-first-results.txt), then [the two-architecture pilot](../sources/91-pilot-raw.txt). [91-churn.ts](../gate/91-churn.ts) declares the full pressure jobs and the distinct pilot.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/90-endurance.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/endurance-probe; npm run -s gate -- unlink 90-endurance.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/90-endurance.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/endurance-probe,cl/churn-pilot; npm run -s gate -- unlink 90-endurance.local.ts 91-churn.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8823
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/churn-pilot; npm run -s gate -- unlink 91-churn.local.ts
+for arch in x64 arm64; do for suite in endurance-probe churn-pilot; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8823 cl/$suite@$arch --tail 62; done; done
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort; npm run -s gate -- unlink 91-churn.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8828
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-observe.mjs:History-derived exposure and independent process counters' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-probe.mjs:Probe real overlap, retirement and closure' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/91-churn.mjs:Single-name and compiled-file live set controls' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-pilot-raw.txt:Initial dual-architecture observations'
 ```

@@ -7,6 +7,9 @@ import { execFileSync } from 'node:child_process';
 // Compare scalar values. Printed string escaping differs between implementations.
 const setup = `(defun tag (s obj colon at &rest args)
   (format s "[~A~A~A/~{~S~^ ~}]" obj colon at args))`;
+// CTK-CL-020 gives only ASCII letters case partners. Keep the complete
+// observation from each implementation and a separate portable control.
+const characterCase = String.raw`(format nil "~:(a-b ~A~) ~@(thIS is IT~) ~:@(åø~)" "hELLO")`;
 const programs = [
   String.raw`(format nil "~8,'0D ~:@D ~:B ~@X ~16,5,'-,',,2:R" 12 1000000 127 255 255)`,
   String.raw`(format nil "~R|~:R|~@R|~:@R" 201203 -1040 1994 49)`,
@@ -17,7 +20,7 @@ const programs = [
   String.raw`(format nil "~{~}" "~A~^!" '(1 2 3))`,
   String.raw`(format nil "~? ~@?/~A" "~A~^ignored" '(a) "~A" 'b 'c)`,
   String.raw`(format nil "~[no~;one~:;many~]/~:[no~;yes~] ~@[~A~]" 5 t 17)`,
-  String.raw`(format nil "~:(a-b ~A~) ~@(thIS is IT~) ~:@(åø~)" "hELLO")`,
+  characterCase,
   String.raw`(format nil "~A ~A~:P, ~A berr~:@P. ~:A ~:S" 2 'test 1 nil nil)`,
   String.raw`(format nil "~,'.,v,#,4:@/tag/" #\! 'item 'unused)`,
   String.raw`(format nil "~v,v,v,vA ~5@A ~'🌍/cl-user::tag/" 8 3 1 #\. "ab" :c :d)`,
@@ -51,6 +54,7 @@ const programs = [
   String.raw`(let ((*print-pretty* t)) (format nil "~:<~4T~A~:>" '(U)))`,
   String.raw`(let ((*print-pretty* t)) (format nil "~:<~10<~A~;~A~>~:>" '((A B) C)))`,
   String.raw`(let ((*print-pretty* t)) (format nil "~:<~:(f~A ~A ~:{~A~}~)~:>" '("IRST" "SECOND" ((third)))))`,
+  String.raw`(format nil "~:(a-b ~A~) ~@(thIS is IT~) ~:@(az~)" "hELLO")`,
 ];
 const results = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
   encoding: 'utf8', input: setup + '\n' + programs.map(p =>
@@ -67,6 +71,12 @@ try {
     try {
       const [value] = session.evaluate(form);
       const actual = session.world.heap.text(value);
+      if (form === characterCase) {
+        console.log('CHARACTER-CASE', JSON.stringify({ case: i, form, reference: results[i], actual }));
+        assert.equal(results[i], 'A-B Hello This is it ÅØ');
+        assert.equal(actual, 'A-B Hello This is it åø');
+        continue;
+      }
       if (actual === results[i]) continue;
       if (form.includes('🌍') && results[i].replace('#\\EARTH_GLOBE_EUROPE-AFRICA', '#\\🌍') === actual) {
         console.log('CHARACTER-NAME', JSON.stringify({ case: i, reference: results[i], actual }));
@@ -79,5 +89,5 @@ try {
   }
 } finally { session.close(); }
 for (const f of failures) console.log('DIFF', JSON.stringify(f));
-assert.equal(failures.length, 0);
 await import('./30-fields.mjs');
+assert.equal(failures.length, 0);

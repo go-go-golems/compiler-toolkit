@@ -1,0 +1,8 @@
+CTK-CL-RET4 experiment A
+Compiler revision 84ba92f12a12c16b67eea4a04eead18f104a5d30
+Gate test --here tree 2a648e49bc2e66e9, local job d7d41e-j2, Node v24.18.0 x64
+Common Lisp fields are live graph objects and live graph words above the initialized World.
+Scheme fields are marker, collections, cumulative reclaimed bytes, bytes copied by latest collection.
+CL 2 8
+Scheme direct [ [ 0, 27, 248, 120 ], [ 1, 28, 248, 120 ] ]
+Scheme checked [ [ 0, 27, 248, 120 ], [ 1, 28, 248, 120 ] ]

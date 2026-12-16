@@ -455,3 +455,62 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts:Paired release and retention requests' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-memory.mjs:One private C declaration set for allocator counters' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-probe.mjs:Minimal private allocation probe' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-probe-raw.txt:Both Linux workers accept the glibc declarations' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-memory-local.txt.gz:x64 local VM matched replacements'
 docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
 ```
+
+## Step 8 — Repeat equal retained populations inside a persistent process
+
+Commit `820d7ef` holds the first paired indicators and all fault drivers. The completed x64 side of r9071 exposed a residual memory difference after the allocator intervention. While the shared request waited on bling I extended the design with a local, three-peak diagnostic and ran that variation together with the unchanged pilot via Gate.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--ground-the-exposure-and-fault-matrix-in-real-owners).
+
+### What I did
+
+Captured the first x64 native observations. Kept the same compiler, names, 43-file rotation and 668 retained predecessors. Repeated the peak, release and fixed rotation three times inside one process. The initial post-rotation endpoint and all three post-peak endpoints get the same no-op and allocator request. Checked program and window counts, called all surviving definitions after the observation and preserved both toolkit modes for each backend.
+
+### Why
+
+Two separate processes can show different resident baselines. Returning to the same live set inside one process reveals whether the next peak incurs the same additional occupancy. A first exposure plus two reuse intervals is the minimum series with two changes after initialization. Each run makes 2,219 installations, compared to 797 in one matched profile. Scaling the seven-minute paired four-process scheduling estimate by two repeat processes and their definition counts supports the ten-minute reservation. The 30-minute timeout scales the existing 20-minute two-schedule allowance by the same ratio.
+
+### What worked
+
+Local tree `2b207c1b9010839c` passed the pilot, VM and native repeated trials. The four repeat processes returned 38,970 checked packets each. The heap had 3,640 or 3,643 live words at each fixed endpoint. Native samples had 74 programs, 43 generated mappings and 592,368 live ELF bytes. Both native processes had 419,704 ArrayBuffer bytes after all three peaks. Every program and executable mapping was released on close.
+
+### What didn't work
+
+Native checks-off grew another 5.71 and 5.01 MiB in RSS during the two reuse intervals even after the trim. Checks-on grew 0.42 and 1.24 MiB instead. This is a measured residual, not a failed ownership assertion. I reported it for the compilation-unit review and kept the frozen production code unchanged. The two-host request also spent more than 20 minutes in the shared queue for a core on bling. Gate's explain and host summaries showed a healthy connected executor carrying other qualification jobs. I left all those jobs intact.
+
+### What I learned
+
+The first two VM observations with checks on initially suggested continued growth. A third peak showed a much smaller additional change. The native results remain unresolved. The release path removes the wrap, calls dlclose and frees its C handle. A count of generated executable mappings cannot locate every other committed page used in compilation.
+
+### What was tricky to build
+
+The app uses private scratch storage per linked unit. Intervening at the point after release preserves every active function, pool and current binding so the ordinary rechecks still test their values. Only a separate ticket experiment invokes the allocator. No release policy changed.
+
+### What warrants a second pair of eyes
+
+For the next review isolate the runner's private one-image multiple-open path from repeated full compilations. Keep per-call data separate, count handles independently of mappings, and retain the current explicit close semantics.
+
+### What should be done in the future
+
+After bling completes the pending matrix, archive the remaining worker records, reconcile all profiles and summarize the controls. The coordinator separately submitted the production-tree replay.
+
+### Code review instructions
+
+Check [the first native endpoints](../sources/96-x64-allocator.txt), [the repeated raw logs](../sources/96-repeat-raw.txt.gz) and [the local verdict](../sources/96-repeat.txt). Compare the repeated VM and native samples at 86, 797, 1,508 and 2,219 edits. The counted calls occur after each logged sample.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9071
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9071 cl/residency-native@x64 --tail 220 | grep -E '^(r9071|    \| (START|RESIDENCY|END|FAILURE))'
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/churn-pilot,cl/residency-repeat-vm,cl/residency-repeat-native; npm run -s gate -- unlink 91-churn.local.ts 96-memory.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9071
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9071
+cat /home/manuel/.cache/ctk-gate/gated/local-jobs/a2df68-j3/log /home/manuel/.cache/ctk-gate/gated/local-jobs/a2df68-j4/log | gzip -n > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-repeat-raw.txt.gz
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts | grep -E '(bling|arm64)' | cut -c1-190
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-memory.mjs:Private allocation counters and one controlled trim per measured endpoint' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-repeat-raw.txt.gz:Three equal local peaks and subsequent calls' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-repeat.txt:Original pilot and repeated local checks verdict' --file-note 'packages/run/src/native/window-image.ts:Lifetime of the runner image and each open reference' --file-note 'packages/run/src/native/window.c:Explicit native window ownership and close'
+docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
+docmgr doctor --ticket CTK-CL-018 --fail-on error
+```

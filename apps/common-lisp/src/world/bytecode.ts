@@ -15,7 +15,9 @@ type Op = (
   | { op: 'specialDef'; name: Word; init: boolean }
   | { op: 'ifBound'; name: Word; pc: number }
   | { op: 'jump' | 'branch' | 'protect'; pc: number }
-  | { op: 'values' | 'call' | 'mvCall'; count: number }
+  | { op: 'values' | 'mvCall'; count: number }
+  // A known source name is a hint, never proof of the actual callee.
+  | { op: 'call'; count: number; direct?: Word }
   | { op: 'one' | 'drop' | 'done' | 'progv' | 'scope' | 'leave' | 'throw' | 'cleanup' | 'resume' }
   | { op: 'argument'; id: number; pc?: number }
   | { op: 'reserve' | 'bind' | 'mvBind'; ids: number[] }
@@ -133,7 +135,9 @@ function lower(fn: Lambda, literal: (word: Word) => number, bindings: Bytecode['
       case 'call': case 'mvCall': case 'values':
         if (e.tag !== 'values') expression(e.fn);
         e.args.forEach(expression);
-        put({ op: e.tag, count: e.args.length });
+        if (e.tag === 'call' && e.fn.tag === 'function')
+          put({ op: 'call', count: e.args.length, direct: e.fn.name });
+        else put({ op: e.tag, count: e.args.length });
         multiple = true;
         break;
       case 'progv':

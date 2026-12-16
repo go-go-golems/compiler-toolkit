@@ -1,0 +1,57 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree 88a3578ff190 against 54feebc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp, packages/run; documents of apps/common-lisp, packages/run
+  request 1: test worktree: 7 demands, 7 items, about 10 core-minutes; expected about 2 min on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  9244d7b3bc6eafd7?
+    why: Gray stream operations (g.join in 62-gray.local.ts)
+    required    cl/gray                                 x64        1 item    1.0 min on 1  e2e53227169969ad?
+    required    cl/gray                                 arm64      1 item    1.0 min on 1  75aa48c7311aa5d1?
+    why: Check implementation hooks and upstream Gray stream behavior (g.join in 62-gray.local.ts)
+    required    cl/tgs                                  x64        1 item    2.0 min on 1  2124b300ade6c49a?
+    required    cl/tgs                                  arm64      1 item    2.0 min on 1  2b729bd8a1b63ed6?
+    required    cl/flexi                                x64        1 item    2.0 min on 1  3458f7f81c0058eb?
+    required    cl/flexi                                arm64      1 item    2.0 min on 1  183b4984c7aeeae2?
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/017-files for ctk-cl-017-files on tree 26ba11e34369ae1d (HEAD 2ac8508 + changes): 7 demands, 7 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/gray                             x64
+  required    cl/gray                             arm64
+  required    cl/tgs                              x64
+  required    cl/tgs                              arm64
+  required    cl/flexi                            x64
+  required    cl/flexi                            arm64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 26ba11e34369ae1d in 2.2 s
+uu: copied tree 26ba11e34369ae1d in 9.5 s
+submitted r8303: test ctk-cl/017-files: 7 items, expected about 7 min (measured, and configured for 6 of 7 demands not measured yet)
+[1:00] r8303: 0 of 7 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 7 min more (measured, and configured for 6 of 7 demands not measured yet)
+[2:08] r8303: 1 of 7 items have an outcome; 1 job running, 5 queued, 0 provisional item reports in running jobs; about 7 min more (measured, and configured for 5 of 6 demands not measured yet)
+[3:02] r8303: 2 of 7 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 4 of 5 demands not measured yet)
+[4:00] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[5:01] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[6:00] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[7:01] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[8:03] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[9:07] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[10:06] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[11:00] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[12:06] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[13:02] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 6 min more (measured, and configured for 3 of 4 demands not measured yet)
+[14:07] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[15:02] r8303: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 3 of 4 demands not measured yet)
+[16:03] r8303: 3 of 7 items have an outcome; 2 jobs running, 2 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 3 of 4 demands not measured yet)
+[17:01] r8303: 3 of 7 items have an outcome; 2 jobs running, 2 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 3 of 4 demands not measured yet)
+PASS  test ctk-cl/017-files (r8303) on tree 26ba11e34369ae1d after 17:53: 7 items, 7 run, 0 shared, 0 already proven
+  narrowed to --suites cl/gray,cl/tgs,cl/flexi,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config b3163218193b; this checkout is tree ba2ad079e777371d)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/gray @x64                         uu        checks-off 66, checks-on 66
+pass  cl/gray @arm64                       bling     checks-off 66, checks-on 66
+pass  cl/tgs @x64                          uu        ok 1
+pass  cl/tgs @arm64                        bling     ok 1
+pass  cl/flexi @x64                        uu        ok 1
+pass  cl/flexi @arm64                      bling     ok 1

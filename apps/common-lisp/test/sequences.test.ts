@@ -38,6 +38,42 @@ test('overlapping displaced REPLACE and SUBSEQ writers snapshot only the selecte
     (values (eq tail (replace tail x :end2 3)) x))`), ['T', '(0 0 1 2)']);
 });
 
+test('result planning uses fixed dimensions and element restrictions across a normalized type', () => {
+  const run = fixture(true);
+  assert.deepEqual(run(`(deftype sizes () '(or (vector t 10) (vector t 5)))
+    (let* ((calls 0)
+           (out (map 'sizes (lambda (v) (incf calls) (list v)) '(1 2 3 4 5))))
+      (values out calls (typep out 'sizes)
+        (map '(or (vector t 5) (vector t 10)) #'identity #(1 2 3 4 5))
+        (handler-case (map 'sizes #'identity '(1 2 3 4 5 6))
+          (type-error (c) (not (typep (type-error-datum c) (type-error-expected-type c)))))))`),
+    ['#((1) (2) (3) (4) (5))','5','T','#(1 2 3 4 5)','T']);
+  assert.deepEqual(run(`(values
+    (make-sequence '(and (vector bit) (simple-array * (3))) 3 :initial-element 1)
+    (concatenate '(or (string 2) (simple-string 4)) "a" "b")
+    (merge '(or (simple-bit-vector 1) (simple-bit-vector 3)) '(0 1) '(0) #'<)
+    (coerce '(255 10) '(or (vector (mod 256) 2) (vector (unsigned-byte 8) 3)))
+    (map '(or null (cons integer list)) #'identity '(1 2))
+    (map '(or null (cons integer list)) #'identity nil))`),
+    ['#*111','"ab"','#*001','#(255 10)','(1 2)','NIL']);
+});
+
+test('compound sequence requests choose storage before calling the mapper', () => {
+  const run = fixture();
+  assert.deepEqual(run(`(let ((calls 0))
+    (values
+      (handler-case
+        (map '(or (vector bit 1) (vector character 1))
+             (lambda (x) (incf calls) x) '(0))
+        (type-error () :ambiguous))
+      calls
+      (handler-case (map '(or null (cons integer list)) #'identity '(a))
+        (type-error () :bad-car))
+      (array-element-type
+        (make-sequence '(or (vector * 2) (vector * 3)) 3))))`),
+    [':AMBIGUOUS','0',':BAD-CAR','T']);
+});
+
 test('construction preserves specialization, shape and fixed lengths across result operators', () => {
   const run = fixture();
   assert.deepEqual(run(String.raw`(values (make-list 2 :initial-element :ok)

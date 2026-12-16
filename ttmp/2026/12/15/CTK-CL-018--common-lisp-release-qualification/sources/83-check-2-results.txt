@@ -1,0 +1,24 @@
+#gate node_modules ready
+#gate cl/install-rollback: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-compatibility.mjs /home/manuel/.cache/ctk-gate/gated/local-jobs/b3af4c-j2/work 2 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current.txt
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b3af4c-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T06:35:21.257Z
+#gate enforced: 580 of the tree's 9223 files (its declared inputs), traced
+built node f6f291a22c5fee21bc4575b3d68222acfe1c30ac9d1c6e06d87b5f1692eba9ac 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+v24.18.0 x64 core 2 image 2 source 5a06f453574abe4920ddb0cc8e363740bda79edb717ca58b64c77b210a4be4dc
+pair 1 2939/d864300e9f4eac12ce29ec08e2740a518c277f6cdb76545e206088d31f7ed2bf 317853/3e53d06577615de93916484a15084f892e5f57caa486b3a5ea10277b501de108
+rejected invalid compiled file runtime revision
+rejected expected artifact format CTK-IMAGE/2
+pair 3 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318896/f60258cfabc707d872dd2c91611523bf23edc6056b98107e4229dac2b3a8b561
+accepted compiled file 17, native entries 8
+fresh STEP, histories, condition, method ["NIL","(NIL NIL NIL NIL NIL NIL NIL NIL NIL NIL)","NIL","NIL"]
+rejected expected artifact format CTK-IMAGE/2
+rebuilt from source, advanced to 15, native entries 8
+pair 2 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318706/787ed91868ac16e081c72167f8868dd841ad6a8ca4ccd97bc440c69cc11e6e22
+accepted compiled file 17, native entries 8
+fresh STEP, histories, condition, method ["NIL","(NIL NIL NIL NIL NIL NIL NIL NIL NIL NIL)","NIL","NIL"]
+resumed STEP, histories, condition, method ["NIL","(NIL NIL NIL NIL NIL NIL NIL NIL NIL NIL)","NIL","NIL"]
+accepted matching image 22 and 23, initialized once
+pair 2 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318706/d870ff312315595d5779d3a2c0de63ba4988b93b9aef803ac1154d524cb9c0ba
+accepted compiled file 17, native entries 8
+fresh STEP, histories, condition, method ["NIL","(NIL NIL NIL NIL NIL NIL NIL NIL NIL NIL)","NIL","NIL"]
+resumed STEP, histories, condition, method ["NIL","(NIL NIL NIL NIL NIL NIL NIL NIL NIL NIL)","NIL","NIL"]
+accepted matching image 22 and 23, initialized once

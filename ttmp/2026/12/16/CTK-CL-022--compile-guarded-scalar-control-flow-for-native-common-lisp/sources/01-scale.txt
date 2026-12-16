@@ -1,0 +1,9 @@
+#gate node_modules ready
+#gate cl/scalar-ssa: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/01-ssa.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3121b2-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T09:05:06.647Z
+#gate enforced: 537 of the tree's 9689 files (its declared inputs), traced
+SSA 10n -1n 45n -1n 13680
+SSA 10n 9n -1n 9n 13680
+SSA 0n 0n 0n 0n 13680
+SSA 1114112n -1n 620622217216n -1n 13680
+SSA 1114112n 1114111n -1n 1114111n 13680

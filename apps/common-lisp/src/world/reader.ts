@@ -5,7 +5,7 @@ import { isString, text } from './array-text.ts'
 import { spelling } from './package-macros.ts'
 import { structureStart } from './structures.ts'
 import { textCursor } from './text-cursor.ts'
-import { fault } from './faults.ts'
+import { fault, LispFault } from './faults.ts'
 import { occurrence as generated } from './syntax.ts'
 import { parsePathname } from './pathnames.ts'
 import { unpack } from './list.ts'
@@ -97,8 +97,9 @@ export interface ReaderInput {
 
 type Label = { value?: Word; pending?: Word }
 const dot = Symbol('dotted tail')
-// The gate exercises the complete nesting budget, including recursive macro invocation.
-const nestingLimit = arrayRankLimit
+// A maximum-rank nonempty literal needs one #nA dispatch, one list
+// per dimension and one final read of its element (or closing delimiter).
+const nestingLimit = 1 + (arrayRankLimit - 1) + 1
 
 /** Cursor and temporary roots belong to a single input. Close it when stopping before EOF. */
 export class Reader extends Documented {
@@ -116,7 +117,7 @@ export class Reader extends Documented {
   private suppress = false
   private readingFeature = false
   private padding = 0
-  private readonly labels = new Map<number, Label>()
+  private readonly labels = new Map<bigint, Label>()
   private readonly replacements = new Map<Word, Word>()
   private held = new Set<Word>()
   private release?: () => void
@@ -148,7 +149,9 @@ export class Reader extends Documented {
   private literal<T>(build: () => T): T {
     try { return build() }
     catch (e) {
-      if (!(e instanceof Error)) throw e
+      // A valid literal can exceed the active world's ordinary allocation
+      // limit. Preserve the typed refusal for the surrounding Lisp call.
+      if (!(e instanceof Error) || (e instanceof LispFault && e.type === 'STORAGE-CONDITION')) throw e
       this.invalid(e.message)
     }
   }
@@ -285,6 +288,7 @@ export class Reader extends Documented {
 
   /** @internal Also used for direct FUNCALL of a function returned by GET-MACRO-CHARACTER. */
   invoke(start: number, handler: Handler, c: string, dispatch = false, digits?: bigint): Occurrence | undefined {
+    if (dispatch && (handler === '=' || handler === '#')) return this.label(start, handler, digits)
     const prefix = digits === undefined ? undefined : Number(digits)
     if (typeof handler !== 'bigint' && prefix !== undefined && !Number.isSafeInteger(prefix) && !this.suppress)
       this.invalid('dispatch prefix exceeds safe integer range')
@@ -487,8 +491,44 @@ export class Reader extends Documented {
     while (/[0-9]/.test(this.peek() ?? '')) digits += this.take()
     const n = digits ? BigInt(digits) : undefined
     const c = this.take(), handler = this.table.submacro(c, dispatch)
-    if (handler === undefined) this.invalid('unknown dispatch ' + dispatch + c)
+    if (handler === undefined) {
+      // In suppressed input skip an undefined dispatch prefix, then let
+      // object() consume the next token, including its escapes. The
+      // standard sharpsign syntax errors remain errors in this mode.
+      if (this.suppress && !'\b\t\n\f\r )<'.includes(c)) return
+      this.invalid('unknown dispatch ' + dispatch + c)
+    }
     return this.invoke(start, handler, c, true, n)
+  }
+
+  // A label is an identity. Unlike an array length or rank it is never
+  // used as an index, and need not fit into a host Number.
+  private label(start: number, key: '=' | '#', n?: bigint): Occurrence | undefined {
+    const w = this.world, h = w.heap
+    const result = (word: Word) => this.occurrence(start, word)
+    if (this.suppress) {
+      if (key === '=') return
+      return result(w.nil)
+    }
+    if (n === undefined) this.invalid('expected label number')
+    const known = this.labels.get(n)
+    if (key === '#') {
+      if (!known) this.invalid('undefined label ' + n)
+      // The reference token owns a span, not a second spelling of
+      // the object. Resolve its contents only in a syntax position.
+      if (known.value !== undefined) return result(known.value)
+      known.pending ??= h.allocate('cell', [w.nil])
+      return result(known.pending)
+    }
+    if (known) this.invalid('duplicate label ' + n)
+    const label: Label = {}
+    this.labels.set(n, label)
+    const body = this.next()
+    if (body.value === label.pending) this.invalid('label cannot define itself')
+    label.value = body.value
+    if (label.pending !== undefined) this.replacements.set(label.pending, body.value)
+    if (this.lazy.has(body)) return this.computed(start, body.value)
+    return this.occurrence(start, body.value, body.children, body.tail)
   }
 
   private standardDispatch(start: number, key: string, c: string, n?: number): Occurrence | undefined {
@@ -496,7 +536,7 @@ export class Reader extends Documented {
     const result = (word: Word) => this.occurrence(start, word)
     // Skipped pathnames, structures and arrays each own one following datum.
     if (this.suppress && ['A', 'S', 'P'].includes(key)) { this.next(); return result(w.nil) }
-    if (!this.suppress && n !== undefined && !['(', '*', 'R', 'A', '=', '#'].includes(key)) this.invalid('unexpected dispatch prefix')
+    if (!this.suppress && n !== undefined && !['(', '*', 'R', 'A'].includes(key)) this.invalid('unexpected dispatch prefix')
     switch (key) {
       case '|': {
         let nesting = 1
@@ -586,31 +626,6 @@ export class Reader extends Documented {
         const rest = h.get(pair.value, 1)
         if (h.kind(rest) !== 'pair' || h.get(rest, 1) !== w.nil) this.invalid('expected two complex components')
         return this.occurrence(start, this.literal(() => h.complex(h.get(pair.value, 0), h.get(rest, 0))), [pair])
-      }
-      case '=': case '#': {
-        if (this.suppress) {
-          if (key === '=') return
-          return result(w.nil)
-        }
-        if (n === undefined) this.invalid('expected label number')
-        const known = this.labels.get(n)
-        if (key === '#') {
-          if (!known) this.invalid('undefined label ' + n)
-          // The reference token owns a span, not a second spelling of
-          // the object. Resolve its contents only in a syntax position.
-          if (known.value !== undefined) return result(known.value)
-          known.pending ??= h.allocate('cell', [w.nil])
-          return result(known.pending)
-        }
-        if (known) this.invalid('duplicate label ' + n)
-        const label: Label = {}
-        this.labels.set(n, label)
-        const body = this.next()
-        if (body.value === label.pending) this.invalid('label cannot define itself')
-        label.value = body.value
-        if (label.pending !== undefined) this.replacements.set(label.pending, body.value)
-        if (this.lazy.has(body)) return this.computed(start, body.value)
-        return this.occurrence(start, body.value, body.children, body.tail)
       }
       case '+': case '-': return this.conditional(key === '+')
       case '.':

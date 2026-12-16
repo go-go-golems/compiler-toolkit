@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:00] r9279: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[2:00] r9279: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[3:00] r9279: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[4:00] r9279: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[5:01] r9279: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[6:02] r9279: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[7:01] r9279: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[8:00] r9279: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[9:03] r9279: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[10:00] r9279: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[11:02] r9279: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[12:01] r9279: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[13:02] r9279: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/019-storage (r9279) on tree 064e026504e675eb after 13:34: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-before: part of test's plan
+  (judged by the expectations it was submitted with, config c8eb38f91287; this checkout is tree 938d2c995c945534)
+pass  cl/storage-before @x64               uu        ok 1
+pass  cl/storage-before @arm64             bling     ok 1

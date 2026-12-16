@@ -10,6 +10,7 @@ import { Environment, declarations, situations } from './environment.ts';
 import type { Declarations } from './environment.ts';
 import { asSyntax, functionName, occurrence, Syntax } from './syntax.ts';
 import { analyze } from './analyze.ts';
+import { fault } from './faults.ts';
 
 type Forms = readonly Form[];
 type Scope = {
@@ -22,7 +23,7 @@ type Scope = {
 };
 
 function fail(form: Form, reason: string): never {
-  throw new Error(form.file + ':' + form.start + ': ' + reason);
+  fault(form.file + ':' + form.start + ': ' + reason);
 }
 
 function params(): Params {
@@ -163,7 +164,7 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
     if (!args.length) fail(f, 'expected a lambda list');
     const owner = lambdas.length;
     const locals = { ...s, owner, vars: new Map(s.vars), env: new Environment(s.env) };
-    const info = declarations(builder, args.slice(1), true);
+    const info = declarations(expansion, args.slice(1), true);
     const { specials, forms } = info;
     // Reserve the owner before resolving nested functions in defaults.
     lambdas.length++;
@@ -183,7 +184,7 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
   }
   function local(f: Form, op: string, args: Forms, s: Scope, context: Context): Expr {
     if (!args.length) fail(f, 'expected a binding list');
-    const info = declarations(builder, args.slice(1));
+    const info = declarations(expansion, args.slice(1));
     const { specials, forms } = info;
     const sequential = op === 'LET*';
     const recursive = op === 'LABELS';
@@ -288,7 +289,7 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
       case 'LOCALLY': case 'MACROLET': case 'SYMBOL-MACROLET': {
         const local = op !== 'LOCALLY';
         if (local) check(1, Infinity);
-        const info = declarations(builder, local ? args.slice(1) : args);
+        const info = declarations(expansion, local ? args.slice(1) : args);
         const env = local ? expansion.scope(op, args[0], s.env, info.specials) : s.env;
         return seq(f, info.forms, bodyScope({ ...s, env }, info), context);
       }
@@ -334,7 +335,7 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
         return { ...base, tag: 'values', args: args.map(one) };
       case '%MULTIPLE-VALUE-BIND': {
         check(2, Infinity);
-        const info = declarations(builder, args.slice(2));
+        const info = declarations(expansion, args.slice(2));
         const { forms, specials } = info;
         const inner = { ...s, vars: new Map(s.vars), env: new Environment(s.env) };
         const ids = list(args[0]).map(v => declare(inner, v, specials));

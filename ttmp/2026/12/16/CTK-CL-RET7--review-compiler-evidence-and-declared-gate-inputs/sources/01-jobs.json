@@ -1,0 +1,4038 @@
+{
+ "requests": {
+  "r8598": {
+   "tree": "e3040e8138436d50",
+   "items": [
+    {
+     "family": "cl/inventory",
+     "arch": "x64",
+     "job": "j8599",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/vm-oracle",
+     "arch": "x64",
+     "job": "j8600",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/recovery",
+     "arch": "x64",
+     "job": "j8601",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-recovery",
+     "arch": "x64",
+     "job": "j8602",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/expansion",
+     "arch": "x64",
+     "job": "j8603",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/pattern-oracle",
+     "arch": "x64",
+     "job": "j8604",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/places-oracle",
+     "arch": "x64",
+     "job": "j8605",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/owners",
+     "arch": "x64",
+     "job": "j8606",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stages",
+     "arch": "x64",
+     "job": "j8607",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stages",
+     "arch": "arm64",
+     "job": "j8608",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/numeric-boundary",
+     "arch": "x64",
+     "job": "j8609",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/quotients",
+     "arch": "x64",
+     "job": "j8610",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/numbers",
+     "arch": "x64",
+     "job": "j8611",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/real",
+     "arch": "x64",
+     "job": "j8612",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/complex",
+     "arch": "x64",
+     "job": "j8613",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-reference",
+     "arch": "x64",
+     "job": "j8614",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-integration",
+     "arch": "x64",
+     "job": "j8615",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-integration",
+     "arch": "arm64",
+     "job": "j8616",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-storage",
+     "arch": "x64",
+     "job": "j8617",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/sequences",
+     "arch": "x64",
+     "job": "j8618",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-sequences",
+     "arch": "x64",
+     "job": "j8619",
+     "via": "run",
+     "outcome": "fail"
+    },
+    {
+     "family": "cl/ansi-identity",
+     "arch": "x64",
+     "job": "j8620",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity-catalog",
+     "arch": "x64",
+     "job": "j8621",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity",
+     "arch": "x64",
+     "job": "j8622",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/packages",
+     "arch": "x64",
+     "job": "j8623",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/hash-tables",
+     "arch": "x64",
+     "job": "j8624",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/types",
+     "arch": "x64",
+     "job": "j8625",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity-integration",
+     "arch": "x64",
+     "job": "j8626",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity-integration",
+     "arch": "arm64",
+     "job": "j8627",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-io",
+     "arch": "x64",
+     "job": "j8628",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/io-catalog",
+     "arch": "x64",
+     "job": "j8629",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/file-cursor",
+     "arch": "x64",
+     "job": "j8630",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/file-cursor",
+     "arch": "arm64",
+     "job": "j8631",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/streams",
+     "arch": "x64",
+     "job": "j8632",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/streams",
+     "arch": "arm64",
+     "job": "j8633",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stream-corpus",
+     "arch": "x64",
+     "job": "j8634",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stream-corpus",
+     "arch": "arm64",
+     "job": "j8635",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/format",
+     "arch": "x64",
+     "job": "j8636",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/files",
+     "arch": "x64",
+     "job": "j8637",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/reader",
+     "arch": "x64",
+     "job": "j8638",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stream-reference",
+     "arch": "x64",
+     "job": "j8639",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/library-roles",
+     "arch": "x64",
+     "job": "j8640",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/module-probe",
+     "arch": "x64",
+     "job": "j8641",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/load-time",
+     "arch": "x64",
+     "job": "j8642",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/library",
+     "arch": "x64",
+     "job": "j8643",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/library",
+     "arch": "arm64",
+     "job": "j8644",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/startup",
+     "arch": "x64",
+     "job": "j8645",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/startup",
+     "arch": "arm64",
+     "job": "j8646",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/compiler-calls",
+     "arch": "x64",
+     "job": "j8647",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/compiler-calls",
+     "arch": "arm64",
+     "job": "j8648",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/loop",
+     "arch": "x64",
+     "job": "j8649",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/struct",
+     "arch": "x64",
+     "job": "j8650",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/struct-generated",
+     "arch": "x64",
+     "job": "j8651",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/list-library-probe",
+     "arch": "x64",
+     "job": "j8652",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/list-library",
+     "arch": "x64",
+     "job": "j8653",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/standard-catalog",
+     "arch": "x64",
+     "job": "j8654",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-standard",
+     "arch": "x64",
+     "job": "j8655",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-iteration",
+     "arch": "x64",
+     "job": "j8656",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-cons",
+     "arch": "x64",
+     "job": "j8657",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-more",
+     "arch": "x64",
+     "job": "j8658",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-control",
+     "arch": "x64",
+     "job": "j8659",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-io-loop",
+     "arch": "x64",
+     "job": "j8660",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/class-probe",
+     "arch": "x64",
+     "job": "j8661",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-types",
+     "arch": "x64",
+     "job": "j8662",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-types",
+     "arch": "arm64",
+     "job": "j8663",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/redirect",
+     "arch": "x64",
+     "job": "j8664",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/redirect",
+     "arch": "arm64",
+     "job": "j8665",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-random",
+     "arch": "x64",
+     "job": "j8666",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-random",
+     "arch": "arm64",
+     "job": "j8667",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-protocol",
+     "arch": "x64",
+     "job": "j8668",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-protocol",
+     "arch": "arm64",
+     "job": "j8669",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-load",
+     "arch": "x64",
+     "job": "j8670",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-load",
+     "arch": "arm64",
+     "job": "j8671",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-cache",
+     "arch": "x64",
+     "job": "j8672",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-cache",
+     "arch": "arm64",
+     "job": "j8673",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-workloads",
+     "arch": "x64",
+     "job": "j8674",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-workloads",
+     "arch": "arm64",
+     "job": "j8675",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-print",
+     "arch": "x64",
+     "job": "j8676",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/classes-reference",
+     "arch": "x64",
+     "job": "j8677",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/classes",
+     "arch": "x64",
+     "job": "j8678",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/class-transitions",
+     "arch": "x64",
+     "job": "j8679",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/method-long",
+     "arch": "x64",
+     "job": "j8680",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/methods",
+     "arch": "x64",
+     "job": "j8681",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-catalog",
+     "arch": "x64",
+     "job": "j8682",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-reference",
+     "arch": "x64",
+     "job": "j8683",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-fixtures",
+     "arch": "x64",
+     "job": "j8684",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-objects",
+     "arch": "x64",
+     "job": "j8685",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-structure-universe",
+     "arch": "x64",
+     "job": "j8686",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-class-clients",
+     "arch": "x64",
+     "job": "j8687",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-documentation",
+     "arch": "x64",
+     "job": "j8688",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/sbcl-counters",
+     "arch": "x64",
+     "job": "j8689",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/sbcl-programs",
+     "arch": "x64",
+     "job": "j8690",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/grid",
+     "arch": "x64",
+     "job": "j8691",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-graphs",
+     "arch": "x64",
+     "job": "j8692",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-graphs",
+     "arch": "arm64",
+     "job": "j8693",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-heap-controls",
+     "arch": "x64",
+     "job": "j8694",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-heap-controls",
+     "arch": "arm64",
+     "job": "j8695",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-slots",
+     "arch": "x64",
+     "job": "j8696",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-slots",
+     "arch": "arm64",
+     "job": "j8697",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/edit-selections",
+     "arch": "x64",
+     "job": "j8698",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/edit-selections",
+     "arch": "arm64",
+     "job": "j8699",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/dispatch-reentry",
+     "arch": "x64",
+     "job": "j8700",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/reentrant-slots",
+     "arch": "x64",
+     "job": "j8701",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-classes",
+     "arch": "x64",
+     "job": "j8702",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-classes",
+     "arch": "arm64",
+     "job": "j8703",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-probe",
+     "arch": "x64",
+     "job": "j8704",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-probe",
+     "arch": "arm64",
+     "job": "j8705",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/counter-vm",
+     "arch": "x64",
+     "job": "j8706",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/counter-vm",
+     "arch": "arm64",
+     "job": "j8707",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/counter-sbcl",
+     "arch": "x64",
+     "job": "j8708",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/transport-probe",
+     "arch": "x64",
+     "job": "j8709",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/transport-probe",
+     "arch": "arm64",
+     "job": "j8710",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-application",
+     "arch": "x64",
+     "job": "j8711",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-application",
+     "arch": "arm64",
+     "job": "j8712",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-image-probe",
+     "arch": "x64",
+     "job": "j8713",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-image-probe",
+     "arch": "arm64",
+     "job": "j8714",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-views",
+     "arch": "x64",
+     "job": "j8715",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-views",
+     "arch": "arm64",
+     "job": "j8716",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-descriptor",
+     "arch": "x64",
+     "job": "j8717",
+     "via": "run",
+     "outcome": "fail"
+    },
+    {
+     "family": "cl/window-descriptor",
+     "arch": "arm64",
+     "job": "j8718",
+     "via": "run",
+     "outcome": "fail"
+    },
+    {
+     "family": "cl/flow-probe",
+     "arch": "x64",
+     "job": "j8719",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-probe",
+     "arch": "arm64",
+     "job": "j8720",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-observe",
+     "arch": "x64",
+     "job": "j8721",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-observe",
+     "arch": "arm64",
+     "job": "j8722",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-dispatch",
+     "arch": "x64",
+     "job": "j8723",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-dispatch",
+     "arch": "arm64",
+     "job": "j8724",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-packets",
+     "arch": "x64",
+     "job": "j8725",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-packets",
+     "arch": "arm64",
+     "job": "j8726",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-policies",
+     "arch": "x64",
+     "job": "j8727",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-policies",
+     "arch": "arm64",
+     "job": "j8728",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-sbcl",
+     "arch": "x64",
+     "job": "j8729",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-paired",
+     "arch": "x64",
+     "job": "j8730",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-boundaries",
+     "arch": "x64",
+     "job": "j8731",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-boundaries",
+     "arch": "arm64",
+     "job": "j8732",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-direct",
+     "arch": "x64",
+     "job": "j8733",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-direct",
+     "arch": "arm64",
+     "job": "j8734",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-checked",
+     "arch": "x64",
+     "job": "j8735",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-checked",
+     "arch": "arm64",
+     "job": "j8736",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-snapshot",
+     "arch": "x64",
+     "job": "j8737",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-snapshot",
+     "arch": "arm64",
+     "job": "j8738",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-snapshot",
+     "arch": "x64",
+     "job": "j8739",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-snapshot",
+     "arch": "arm64",
+     "job": "j8740",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stable-homes",
+     "arch": "x64",
+     "job": "j8741",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stable-homes",
+     "arch": "arm64",
+     "job": "j8742",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/home-tests",
+     "arch": "x64",
+     "job": "j8743",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/home-tests",
+     "arch": "arm64",
+     "job": "j8744",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-references",
+     "arch": "x64",
+     "job": "j8745",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-references",
+     "arch": "arm64",
+     "job": "j8746",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-programs",
+     "arch": "x64",
+     "job": "j8747",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-programs",
+     "arch": "arm64",
+     "job": "j8748",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/exchange",
+     "arch": "x64",
+     "job": "j8749",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/exchange",
+     "arch": "arm64",
+     "job": "j8750",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/visitor-sbcl",
+     "arch": "x64",
+     "job": "j8751",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/visitor-resume",
+     "arch": "x64",
+     "job": "j8752",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/visitor-resume",
+     "arch": "arm64",
+     "job": "j8753",
+     "via": "run",
+     "outcome": "pass"
+    }
+   ]
+  },
+  "r8755": {
+   "tree": "a868830dfd2159fe",
+   "items": [
+    {
+     "family": "cl/inventory",
+     "arch": "x64",
+     "job": "j8599",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/vm-oracle",
+     "arch": "x64",
+     "job": "j8600",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/recovery",
+     "arch": "x64",
+     "job": "j8601",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-recovery",
+     "arch": "x64",
+     "job": "j8602",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/expansion",
+     "arch": "x64",
+     "job": "j8603",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/pattern-oracle",
+     "arch": "x64",
+     "job": "j8604",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/places-oracle",
+     "arch": "x64",
+     "job": "j8605",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/owners",
+     "arch": "x64",
+     "job": "j8606",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stages",
+     "arch": "x64",
+     "job": "j8607",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stages",
+     "arch": "arm64",
+     "job": "j8608",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/numeric-boundary",
+     "arch": "x64",
+     "job": "j8609",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/quotients",
+     "arch": "x64",
+     "job": "j8610",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/numbers",
+     "arch": "x64",
+     "job": "j8611",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/real",
+     "arch": "x64",
+     "job": "j8612",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/complex",
+     "arch": "x64",
+     "job": "j8613",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-reference",
+     "arch": "x64",
+     "job": "j8614",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-integration",
+     "arch": "x64",
+     "job": "j8615",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-integration",
+     "arch": "arm64",
+     "job": "j8616",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-storage",
+     "arch": "x64",
+     "job": "j8617",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/sequences",
+     "arch": "x64",
+     "job": "j8618",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-sequences",
+     "arch": "x64",
+     "job": "j8756",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-identity",
+     "arch": "x64",
+     "job": "j8620",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity-catalog",
+     "arch": "x64",
+     "job": "j8621",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity",
+     "arch": "x64",
+     "job": "j8622",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/packages",
+     "arch": "x64",
+     "job": "j8623",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/hash-tables",
+     "arch": "x64",
+     "job": "j8624",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/types",
+     "arch": "x64",
+     "job": "j8625",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity-integration",
+     "arch": "x64",
+     "job": "j8626",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity-integration",
+     "arch": "arm64",
+     "job": "j8627",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-io",
+     "arch": "x64",
+     "job": "j8628",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/io-catalog",
+     "arch": "x64",
+     "job": "j8629",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/file-cursor",
+     "arch": "x64",
+     "job": "j8630",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/file-cursor",
+     "arch": "arm64",
+     "job": "j8631",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/streams",
+     "arch": "x64",
+     "job": "j8632",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/streams",
+     "arch": "arm64",
+     "job": "j8633",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stream-corpus",
+     "arch": "x64",
+     "job": "j8634",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stream-corpus",
+     "arch": "arm64",
+     "job": "j8635",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/format",
+     "arch": "x64",
+     "job": "j8636",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/files",
+     "arch": "x64",
+     "job": "j8637",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/reader",
+     "arch": "x64",
+     "job": "j8638",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stream-reference",
+     "arch": "x64",
+     "job": "j8639",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/library-roles",
+     "arch": "x64",
+     "job": "j8640",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/module-probe",
+     "arch": "x64",
+     "job": "j8641",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/load-time",
+     "arch": "x64",
+     "job": "j8642",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/library",
+     "arch": "x64",
+     "job": "j8643",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/library",
+     "arch": "arm64",
+     "job": "j8644",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/startup",
+     "arch": "x64",
+     "job": "j8645",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/startup",
+     "arch": "arm64",
+     "job": "j8646",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/compiler-calls",
+     "arch": "x64",
+     "job": "j8647",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/compiler-calls",
+     "arch": "arm64",
+     "job": "j8648",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/loop",
+     "arch": "x64",
+     "job": "j8649",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/struct",
+     "arch": "x64",
+     "job": "j8650",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/struct-generated",
+     "arch": "x64",
+     "job": "j8651",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/list-library-probe",
+     "arch": "x64",
+     "job": "j8652",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/list-library",
+     "arch": "x64",
+     "job": "j8653",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/standard-catalog",
+     "arch": "x64",
+     "job": "j8654",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-standard",
+     "arch": "x64",
+     "job": "j8655",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-iteration",
+     "arch": "x64",
+     "job": "j8656",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-cons",
+     "arch": "x64",
+     "job": "j8657",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-more",
+     "arch": "x64",
+     "job": "j8658",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-control",
+     "arch": "x64",
+     "job": "j8659",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-io-loop",
+     "arch": "x64",
+     "job": "j8660",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/class-probe",
+     "arch": "x64",
+     "job": "j8661",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-types",
+     "arch": "x64",
+     "job": "j8662",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-types",
+     "arch": "arm64",
+     "job": "j8663",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/redirect",
+     "arch": "x64",
+     "job": "j8664",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/redirect",
+     "arch": "arm64",
+     "job": "j8665",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-random",
+     "arch": "x64",
+     "job": "j8666",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-random",
+     "arch": "arm64",
+     "job": "j8667",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-protocol",
+     "arch": "x64",
+     "job": "j8668",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-protocol",
+     "arch": "arm64",
+     "job": "j8669",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-load",
+     "arch": "x64",
+     "job": "j8670",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-load",
+     "arch": "arm64",
+     "job": "j8671",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-cache",
+     "arch": "x64",
+     "job": "j8672",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-cache",
+     "arch": "arm64",
+     "job": "j8673",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-workloads",
+     "arch": "x64",
+     "job": "j8674",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-workloads",
+     "arch": "arm64",
+     "job": "j8675",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-print",
+     "arch": "x64",
+     "job": "j8676",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/classes-reference",
+     "arch": "x64",
+     "job": "j8677",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/classes",
+     "arch": "x64",
+     "job": "j8678",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/class-transitions",
+     "arch": "x64",
+     "job": "j8679",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/method-long",
+     "arch": "x64",
+     "job": "j8680",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/methods",
+     "arch": "x64",
+     "job": "j8681",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-catalog",
+     "arch": "x64",
+     "job": "j8682",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-reference",
+     "arch": "x64",
+     "job": "j8683",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-fixtures",
+     "arch": "x64",
+     "job": "j8684",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-objects",
+     "arch": "x64",
+     "job": "j8685",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-structure-universe",
+     "arch": "x64",
+     "job": "j8686",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-class-clients",
+     "arch": "x64",
+     "job": "j8687",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-documentation",
+     "arch": "x64",
+     "job": "j8688",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/sbcl-counters",
+     "arch": "x64",
+     "job": "j8689",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/sbcl-programs",
+     "arch": "x64",
+     "job": "j8690",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/grid",
+     "arch": "x64",
+     "job": "j8691",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-graphs",
+     "arch": "x64",
+     "job": "j8692",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-graphs",
+     "arch": "arm64",
+     "job": "j8693",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-heap-controls",
+     "arch": "x64",
+     "job": "j8694",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-heap-controls",
+     "arch": "arm64",
+     "job": "j8695",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-slots",
+     "arch": "x64",
+     "job": "j8696",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-slots",
+     "arch": "arm64",
+     "job": "j8697",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/edit-selections",
+     "arch": "x64",
+     "job": "j8698",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/edit-selections",
+     "arch": "arm64",
+     "job": "j8699",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/dispatch-reentry",
+     "arch": "x64",
+     "job": "j8700",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/reentrant-slots",
+     "arch": "x64",
+     "job": "j8701",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-classes",
+     "arch": "x64",
+     "job": "j8702",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-classes",
+     "arch": "arm64",
+     "job": "j8703",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-probe",
+     "arch": "x64",
+     "job": "j8704",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-probe",
+     "arch": "arm64",
+     "job": "j8705",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/counter-vm",
+     "arch": "x64",
+     "job": "j8706",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/counter-vm",
+     "arch": "arm64",
+     "job": "j8707",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/counter-sbcl",
+     "arch": "x64",
+     "job": "j8708",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/transport-probe",
+     "arch": "x64",
+     "job": "j8709",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/transport-probe",
+     "arch": "arm64",
+     "job": "j8710",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-application",
+     "arch": "x64",
+     "job": "j8711",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-application",
+     "arch": "arm64",
+     "job": "j8712",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-image-probe",
+     "arch": "x64",
+     "job": "j8713",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-image-probe",
+     "arch": "arm64",
+     "job": "j8714",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-views",
+     "arch": "x64",
+     "job": "j8715",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-views",
+     "arch": "arm64",
+     "job": "j8716",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-descriptor",
+     "arch": "x64",
+     "job": "j8757",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-descriptor",
+     "arch": "arm64",
+     "job": "j8758",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-probe",
+     "arch": "x64",
+     "job": "j8719",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-probe",
+     "arch": "arm64",
+     "job": "j8720",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-observe",
+     "arch": "x64",
+     "job": "j8721",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-observe",
+     "arch": "arm64",
+     "job": "j8722",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-dispatch",
+     "arch": "x64",
+     "job": "j8723",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-dispatch",
+     "arch": "arm64",
+     "job": "j8724",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-packets",
+     "arch": "x64",
+     "job": "j8725",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-packets",
+     "arch": "arm64",
+     "job": "j8726",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-policies",
+     "arch": "x64",
+     "job": "j8727",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-policies",
+     "arch": "arm64",
+     "job": "j8728",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-sbcl",
+     "arch": "x64",
+     "job": "j8729",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-paired",
+     "arch": "x64",
+     "job": "j8730",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-boundaries",
+     "arch": "x64",
+     "job": "j8731",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-boundaries",
+     "arch": "arm64",
+     "job": "j8732",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-direct",
+     "arch": "x64",
+     "job": "j8733",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-direct",
+     "arch": "arm64",
+     "job": "j8734",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-checked",
+     "arch": "x64",
+     "job": "j8735",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-checked",
+     "arch": "arm64",
+     "job": "j8736",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-snapshot",
+     "arch": "x64",
+     "job": "j8737",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-snapshot",
+     "arch": "arm64",
+     "job": "j8738",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-snapshot",
+     "arch": "x64",
+     "job": "j8739",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-snapshot",
+     "arch": "arm64",
+     "job": "j8740",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stable-homes",
+     "arch": "x64",
+     "job": "j8741",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stable-homes",
+     "arch": "arm64",
+     "job": "j8742",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/home-tests",
+     "arch": "x64",
+     "job": "j8743",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/home-tests",
+     "arch": "arm64",
+     "job": "j8744",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-references",
+     "arch": "x64",
+     "job": "j8745",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-references",
+     "arch": "arm64",
+     "job": "j8746",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-programs",
+     "arch": "x64",
+     "job": "j8747",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-programs",
+     "arch": "arm64",
+     "job": "j8748",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/exchange",
+     "arch": "x64",
+     "job": "j8749",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/exchange",
+     "arch": "arm64",
+     "job": "j8750",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/visitor-sbcl",
+     "arch": "x64",
+     "job": "j8751",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/visitor-resume",
+     "arch": "x64",
+     "job": "j8752",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/visitor-resume",
+     "arch": "arm64",
+     "job": "j8753",
+     "via": "cache",
+     "outcome": "pass"
+    }
+   ]
+  },
+  "r8856": {
+   "tree": "10f0c121084453a1",
+   "items": [
+    {
+     "family": "cl/inventory",
+     "arch": "x64",
+     "job": "j8857",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/vm-oracle",
+     "arch": "x64",
+     "job": "j8858",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/recovery",
+     "arch": "x64",
+     "job": "j8859",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-recovery",
+     "arch": "x64",
+     "job": "j8860",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/expansion",
+     "arch": "x64",
+     "job": "j8861",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/pattern-oracle",
+     "arch": "x64",
+     "job": "j8862",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/places-oracle",
+     "arch": "x64",
+     "job": "j8863",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/owners",
+     "arch": "x64",
+     "job": "j8864",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stages",
+     "arch": "x64",
+     "job": "j8865",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stages",
+     "arch": "arm64",
+     "job": "j8866",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/numeric-boundary",
+     "arch": "x64",
+     "job": "j8867",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/quotients",
+     "arch": "x64",
+     "job": "j8868",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/numbers",
+     "arch": "x64",
+     "job": "j8869",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/real",
+     "arch": "x64",
+     "job": "j8870",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/complex",
+     "arch": "x64",
+     "job": "j8871",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-reference",
+     "arch": "x64",
+     "job": "j8872",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-integration",
+     "arch": "x64",
+     "job": "j8873",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-integration",
+     "arch": "arm64",
+     "job": "j8874",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/array-storage",
+     "arch": "x64",
+     "job": "j8875",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/sequences",
+     "arch": "x64",
+     "job": "j8876",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-sequences",
+     "arch": "x64",
+     "job": "j8877",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-identity",
+     "arch": "x64",
+     "job": "j8878",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity-catalog",
+     "arch": "x64",
+     "job": "j8879",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity",
+     "arch": "x64",
+     "job": "j8880",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/packages",
+     "arch": "x64",
+     "job": "j8881",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/hash-tables",
+     "arch": "x64",
+     "job": "j8882",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/types",
+     "arch": "x64",
+     "job": "j8883",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity-integration",
+     "arch": "x64",
+     "job": "j8884",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/identity-integration",
+     "arch": "arm64",
+     "job": "j8885",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-io",
+     "arch": "x64",
+     "job": "j8886",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/io-catalog",
+     "arch": "x64",
+     "job": "j8887",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/file-cursor",
+     "arch": "x64",
+     "job": "j8888",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/file-cursor",
+     "arch": "arm64",
+     "job": "j8889",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/streams",
+     "arch": "x64",
+     "job": "j8890",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/streams",
+     "arch": "arm64",
+     "job": "j8891",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stream-corpus",
+     "arch": "x64",
+     "job": "j8892",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stream-corpus",
+     "arch": "arm64",
+     "job": "j8893",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/format",
+     "arch": "x64",
+     "job": "j8894",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/files",
+     "arch": "x64",
+     "job": "j8895",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/reader",
+     "arch": "x64",
+     "job": "j8896",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stream-reference",
+     "arch": "x64",
+     "job": "j8897",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/library-roles",
+     "arch": "x64",
+     "job": "j8898",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/module-probe",
+     "arch": "x64",
+     "job": "j8899",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/load-time",
+     "arch": "x64",
+     "job": "j8900",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/library",
+     "arch": "x64",
+     "job": "j8901",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/library",
+     "arch": "arm64",
+     "job": "j8902",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/startup",
+     "arch": "x64",
+     "job": "j8903",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/startup",
+     "arch": "arm64",
+     "job": "j8904",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/compiler-calls",
+     "arch": "x64",
+     "job": "j8905",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/compiler-calls",
+     "arch": "arm64",
+     "job": "j8906",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/loop",
+     "arch": "x64",
+     "job": "j8907",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/struct",
+     "arch": "x64",
+     "job": "j8908",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/struct-generated",
+     "arch": "x64",
+     "job": "j8909",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/list-library-probe",
+     "arch": "x64",
+     "job": "j8910",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/list-library",
+     "arch": "x64",
+     "job": "j8911",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/standard-catalog",
+     "arch": "x64",
+     "job": "j8912",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-standard",
+     "arch": "x64",
+     "job": "j8913",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-iteration",
+     "arch": "x64",
+     "job": "j8914",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-cons",
+     "arch": "x64",
+     "job": "j8915",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-more",
+     "arch": "x64",
+     "job": "j8916",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-control",
+     "arch": "x64",
+     "job": "j8917",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-io-loop",
+     "arch": "x64",
+     "job": "j8918",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/class-probe",
+     "arch": "x64",
+     "job": "j8919",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-types",
+     "arch": "x64",
+     "job": "j8920",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-types",
+     "arch": "arm64",
+     "job": "j8921",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/redirect",
+     "arch": "x64",
+     "job": "j8922",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/redirect",
+     "arch": "arm64",
+     "job": "j8923",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-random",
+     "arch": "x64",
+     "job": "j8924",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-random",
+     "arch": "arm64",
+     "job": "j8925",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-protocol",
+     "arch": "x64",
+     "job": "j8926",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-protocol",
+     "arch": "arm64",
+     "job": "j8927",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-load",
+     "arch": "x64",
+     "job": "j8928",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-load",
+     "arch": "arm64",
+     "job": "j8929",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-cache",
+     "arch": "x64",
+     "job": "j8930",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-cache",
+     "arch": "arm64",
+     "job": "j8931",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-workloads",
+     "arch": "x64",
+     "job": "j8932",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-workloads",
+     "arch": "arm64",
+     "job": "j8933",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-print",
+     "arch": "x64",
+     "job": "j8934",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/classes-reference",
+     "arch": "x64",
+     "job": "j8935",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/classes",
+     "arch": "x64",
+     "job": "j8936",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/class-transitions",
+     "arch": "x64",
+     "job": "j8937",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/method-long",
+     "arch": "x64",
+     "job": "j8938",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/methods",
+     "arch": "x64",
+     "job": "j8939",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-catalog",
+     "arch": "x64",
+     "job": "j8940",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-reference",
+     "arch": "x64",
+     "job": "j8941",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/object-fixtures",
+     "arch": "x64",
+     "job": "j8942",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-objects",
+     "arch": "x64",
+     "job": "j8943",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-structure-universe",
+     "arch": "x64",
+     "job": "j8944",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-class-clients",
+     "arch": "x64",
+     "job": "j8945",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ansi-documentation",
+     "arch": "x64",
+     "job": "j8946",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/sbcl-counters",
+     "arch": "x64",
+     "job": "j8947",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/sbcl-programs",
+     "arch": "x64",
+     "job": "j8948",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/grid",
+     "arch": "x64",
+     "job": "j8949",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-graphs",
+     "arch": "x64",
+     "job": "j8950",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-graphs",
+     "arch": "arm64",
+     "job": "j8951",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-heap-controls",
+     "arch": "x64",
+     "job": "j8952",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-heap-controls",
+     "arch": "arm64",
+     "job": "j8953",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-slots",
+     "arch": "x64",
+     "job": "j8954",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-slots",
+     "arch": "arm64",
+     "job": "j8955",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/edit-selections",
+     "arch": "x64",
+     "job": "j8956",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/edit-selections",
+     "arch": "arm64",
+     "job": "j8957",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/dispatch-reentry",
+     "arch": "x64",
+     "job": "j8958",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/reentrant-slots",
+     "arch": "x64",
+     "job": "j8959",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-classes",
+     "arch": "x64",
+     "job": "j8960",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/ret4-classes",
+     "arch": "arm64",
+     "job": "j8961",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-probe",
+     "arch": "x64",
+     "job": "j8962",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-probe",
+     "arch": "arm64",
+     "job": "j8963",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/counter-vm",
+     "arch": "x64",
+     "job": "j8964",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/counter-vm",
+     "arch": "arm64",
+     "job": "j8965",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/counter-sbcl",
+     "arch": "x64",
+     "job": "j8966",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/transport-probe",
+     "arch": "x64",
+     "job": "j8967",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/transport-probe",
+     "arch": "arm64",
+     "job": "j8968",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-application",
+     "arch": "x64",
+     "job": "j8969",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-application",
+     "arch": "arm64",
+     "job": "j8970",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-image-probe",
+     "arch": "x64",
+     "job": "j8713",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-image-probe",
+     "arch": "arm64",
+     "job": "j8714",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-views",
+     "arch": "x64",
+     "job": "j8715",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-views",
+     "arch": "arm64",
+     "job": "j8716",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-descriptor",
+     "arch": "x64",
+     "job": "j8757",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/window-descriptor",
+     "arch": "arm64",
+     "job": "j8758",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-probe",
+     "arch": "x64",
+     "job": "j8719",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-probe",
+     "arch": "arm64",
+     "job": "j8720",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-observe",
+     "arch": "x64",
+     "job": "j8971",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/flow-observe",
+     "arch": "arm64",
+     "job": "j8972",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-dispatch",
+     "arch": "x64",
+     "job": "j8973",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-dispatch",
+     "arch": "arm64",
+     "job": "j8974",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-packets",
+     "arch": "x64",
+     "job": "j8975",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/mid-packets",
+     "arch": "arm64",
+     "job": "j8976",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-policies",
+     "arch": "x64",
+     "job": "j8977",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-policies",
+     "arch": "arm64",
+     "job": "j8978",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-sbcl",
+     "arch": "x64",
+     "job": "j8979",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/native-paired",
+     "arch": "x64",
+     "job": "j8980",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-boundaries",
+     "arch": "x64",
+     "job": "j8981",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-boundaries",
+     "arch": "arm64",
+     "job": "j8982",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-direct",
+     "arch": "x64",
+     "job": "j8733",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-direct",
+     "arch": "arm64",
+     "job": "j8734",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-checked",
+     "arch": "x64",
+     "job": "j8735",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-roots-checked",
+     "arch": "arm64",
+     "job": "j8736",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-snapshot",
+     "arch": "x64",
+     "job": "j8737",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/scheme-snapshot",
+     "arch": "arm64",
+     "job": "j8738",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-snapshot",
+     "arch": "x64",
+     "job": "j8739",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/review-snapshot",
+     "arch": "arm64",
+     "job": "j8740",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stable-homes",
+     "arch": "x64",
+     "job": "j8983",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/stable-homes",
+     "arch": "arm64",
+     "job": "j8984",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/home-tests",
+     "arch": "x64",
+     "job": "j8985",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/home-tests",
+     "arch": "arm64",
+     "job": "j8986",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-references",
+     "arch": "x64",
+     "job": "j8745",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-references",
+     "arch": "arm64",
+     "job": "j8746",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-programs",
+     "arch": "x64",
+     "job": "j8747",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/tail-programs",
+     "arch": "arm64",
+     "job": "j8748",
+     "via": "cache",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/exchange",
+     "arch": "x64",
+     "job": "j8987",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/exchange",
+     "arch": "arm64",
+     "job": "j8988",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/visitor-sbcl",
+     "arch": "x64",
+     "job": "j8989",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/visitor-resume",
+     "arch": "x64",
+     "job": "j8990",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/visitor-resume",
+     "arch": "arm64",
+     "job": "j8991",
+     "via": "run",
+     "outcome": "pass"
+    }
+   ]
+  },
+  "r9282": {
+   "tree": "7395ee88a82f864d",
+   "items": [
+    {
+     "family": "cl/diagnostic-observe",
+     "arch": "x64",
+     "job": "j9283",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/diagnostic-observe",
+     "arch": "arm64",
+     "job": "j9284",
+     "via": "run",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/diagnostic-observe-sbcl",
+     "arch": "x64",
+     "job": "j9285",
+     "via": "run",
+     "outcome": "fail"
+    }
+   ]
+  },
+  "r9286": {
+   "tree": "13dbf0d6cf6531e6",
+   "items": [
+    {
+     "family": "cl/diagnostic-observe",
+     "arch": "x64",
+     "job": "j9283",
+     "via": "shared",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/diagnostic-observe",
+     "arch": "arm64",
+     "job": "j9284",
+     "via": "shared",
+     "outcome": "pass"
+    },
+    {
+     "family": "cl/diagnostic-observe-sbcl",
+     "arch": "x64",
+     "job": "j9285",
+     "via": "shared",
+     "outcome": "fail"
+    }
+   ]
+  }
+ },
+ "changes": [
+  {
+   "before": "r8598",
+   "after": "r8755",
+   "files": [
+    "ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs",
+    "ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/12-descriptor.mjs",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/02-specialized-octet-vectors-for-bivalent-gray-stream-i-o.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-release.ts",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-report.ts",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/03-portable-units-and-nested-file-loading-diary.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/05-environment-and-synchronous-native-calls-diary.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39i-report.py",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-release.mjs",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-coverage-log.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-coverage.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs2_be.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs2_le.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_be.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_le.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-utf8.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-running-utf8.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-first.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-four.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-later.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-progress.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39h-timed.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-method.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-replay.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-report.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-results.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-leak.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-leaked-objects.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-objects.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-release.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-verified-objects.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-verified.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-j8619.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-j8717.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-j8718.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-mismatch.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.jsonl",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.state.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-historical.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-historical2.txt"
+   ]
+  },
+  {
+   "before": "r8598",
+   "after": "r8856",
+   "files": [
+    "ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs",
+    "ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/12-descriptor.mjs",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/01-loading-versioned-compiled-files-and-complete-lisp-systems.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/02-specialized-octet-vectors-for-bivalent-gray-stream-i-o.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-release.ts",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-report.ts",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/01-implementation-diary.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/03-portable-units-and-nested-file-loading-diary.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/04-booting-uiop-asdf-and-real-systems-diary.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/05-environment-and-synchronous-native-calls-diary.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/28-ppcre-evidence.sh",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39i-report.py",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-release.mjs",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/43-process.mjs",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/43-verify.py",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-coverage-log.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-coverage.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs2_be.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs2_le.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_be.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_le.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-utf8.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-running-utf8.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-first.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-four.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-later.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-progress.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-vm-arm64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-sweep-job.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-sweep.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-files-job.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-files.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-counts.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-native-arm64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-native-x64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-vm-arm64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-vm-x64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-separate.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39h-timed.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-method.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-replay.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-report.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-results.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-leak.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-leaked-objects.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-objects.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-release.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-verified-objects.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39j-verified.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-j8619.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-j8717.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-j8718.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-mismatch.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.jsonl",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.state.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-historical.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-reload-logs.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/51-identities.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/55-reference.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/56-reader.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/57-identity.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/58-powers.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/59-shapes.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/60-condition-shapes.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/88-oracle.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/capture/83-capture.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/01-implementation-diary.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/08-private-deployment-and-compatibility-diary.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/85-streams-and-printer-qualification-diary.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/01-archive.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/01-boot.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/02-names.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/02-registry.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/02-warning.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-review.py",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-run.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-clean.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-imports.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-present.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-probe.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-artifacts.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-consumer.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-state.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-compatibility.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-prepare.sh",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-shared.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-consumer.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/client.asd",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/logic.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/macros.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/provider.asd",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-systems.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/86-print-effects.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/88-oracle.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/88-oracle.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-dated.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-first.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-metaclasses-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-method-bootstrap.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-registered.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-stream-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/02-char-names.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/02-first.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/02-identities.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/02-warning.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/03-review.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-arity-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-language.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-language.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-language.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-step-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-test-expectations.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/05-rank-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/05-sbcl-limit.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/05-sbcl.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-precedence.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types-escape.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-misc.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-misc.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-misc.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-reader.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-reader.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-reader.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/08-exp.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/08-numbers.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-io.incomplete.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-io.incomplete.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-label-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-order.incomplete.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-order.incomplete.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-reader.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-reader.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-reader.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-sbcl.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/10-sequences.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/10-sequences.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/10-sequences.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/10-shapes-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/11-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-restore.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-verify.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-x64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-clean-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-clean.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-native-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-node22-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-node22.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-probe-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-probe.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-types.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-worktree.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-check.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-capture-evidence.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-capture-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-capture-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-1-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-1.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-2-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-3-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-3.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-compare-deps.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-candidate-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-candidate.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-old-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-old.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-produce-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-produce.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-x64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-legacy-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-legacy.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-old-deps.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-1-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-1.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-2-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-evidence.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-prior-deps.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-replay-1-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-replay-1.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-replay-2-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-replay-2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-revision-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-revision.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-rollback-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-rollback.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-upgrade-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-upgrade.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-evidence.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-local.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-missing.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-first.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-fixed-local.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-fixed-node22.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-before-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-cases-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-cases.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-initial.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-install.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-before-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-cases-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-cases.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-effects-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-effects.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-observations.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix-fixed-sample.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix-fixed.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix-sample.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-before-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-carry-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-carry.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-cases-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-cases.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-coefficient-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-coefficient.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-decimal-native.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-decimal-vm.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-decimal.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-frozen-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-frozen.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-queue.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-x64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-restored-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-restored-queue.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-restored.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-rounded-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-rounded.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-scale-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-scale.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-uu-fields.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-native.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-native.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-native.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-vm.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-vm.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-vm.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-main-vm.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-main-vm.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-main-vm.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-oracle-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-oracle.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-services-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-services.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-boot.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-boundaries.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-checkpoint.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-class-dispatch.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-classes-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-classified.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-conditions-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-conditions.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-dated.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-debug-arity.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-debug-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-debug-packet.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-debug.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-emit3.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-first.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-historical.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-identities.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-identity-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-identity.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-identity2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-keys.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-label-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-label.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-late.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-later.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-layout.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-names.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-ordered.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-plan.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-powers.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-rank-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-rank.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-receive3.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-sbcl-limit.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-shapes-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-shapes.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-types.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-types2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-v3.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-warn.txt"
+   ]
+  },
+  {
+   "before": "r8755",
+   "after": "r8856",
+   "files": [
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/01-loading-versioned-compiled-files-and-complete-lisp-systems.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/01-implementation-diary.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/04-booting-uiop-asdf-and-real-systems-diary.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/28-ppcre-evidence.sh",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/43-process.mjs",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/43-verify.py",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-vm-arm64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-sweep-job.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-sweep.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-files-job.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-files.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-counts.txt",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-native-arm64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-native-x64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-vm-arm64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-vm-x64.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-separate.txt.gz",
+    "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-reload-logs.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/51-identities.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/55-reference.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/56-reader.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/57-identity.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/58-powers.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/59-shapes.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/60-condition-shapes.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/88-oracle.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/capture/83-capture.ts",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/01-implementation-diary.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/08-private-deployment-and-compatibility-diary.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/85-streams-and-printer-qualification-diary.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/01-archive.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/01-boot.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/02-names.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/02-registry.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/02-warning.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-review.py",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-run.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-clean.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-imports.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-present.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-probe.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-artifacts.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-consumer.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-state.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-compatibility.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-prepare.sh",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-shared.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-consumer.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/client.asd",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/logic.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/macros.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-example/provider.asd",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-systems.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/86-print-effects.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/88-oracle.lisp",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/88-oracle.mjs",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-dated.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-first.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-metaclasses-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-method-bootstrap.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-registered.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/01-stream-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/02-char-names.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/02-first.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/02-identities.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/02-warning.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/03-review.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-arity-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-language.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-language.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-language.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-step-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/04-test-expectations.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/05-rank-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/05-sbcl-limit.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/05-sbcl.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-precedence.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types-escape.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/06-types.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-misc.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-misc.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-misc.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-reader.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-reader.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/07-reader.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/08-exp.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/08-numbers.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-io.incomplete.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-io.incomplete.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-label-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-order.incomplete.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-order.incomplete.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-reader.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-reader.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-reader.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/09-sbcl.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/10-sequences.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/10-sequences.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/10-sequences.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/10-shapes-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/11-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-restore.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-verify.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-x64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-clean-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-clean.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-native-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-node22-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-node22.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-probe-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-probe.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-types.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-worktree.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-check.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-capture-evidence.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-capture-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-capture-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-1-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-1.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-2-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-3-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-check-3.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-compare-deps.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-candidate-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-candidate.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-old-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-old.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-produce-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-produce.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-x64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-legacy-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-legacy.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-old-deps.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-1-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-1.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-2-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-evidence.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-peer-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-prior-deps.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-replay-1-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-replay-1.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-replay-2-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-replay-2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-revision-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-revision.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-rollback-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-rollback.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-upgrade-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-upgrade.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-arm64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-evidence.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-local.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-missing.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-final-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-first.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-fixed-local.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-fixed-node22.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-results.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/84-verdict.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-before-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-cases-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-cases.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-initial.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-install.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-before-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-cases-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-cases.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-effects-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-effects.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-observations.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix-fixed-sample.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix-fixed.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix-sample.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-before-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-carry-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-carry.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-cases-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-cases.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-coefficient-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-coefficient.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-decimal-native.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-decimal-vm.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-decimal.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-frozen-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-frozen.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-hosts.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-queue.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-x64.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-restored-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-restored-queue.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-restored.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-rounded-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-rounded.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-scale-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-scale.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-uu-fields.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-native.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-native.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-native.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-vm.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-vm.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context-vm.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-context.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-main-vm.json",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-main-vm.tsv",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-main-vm.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-oracle-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-oracle.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-services-log.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-services.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-boot.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-boundaries.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-checkpoint.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-class-dispatch.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-classes-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-classified.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-conditions-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-conditions.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-dated.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-debug-arity.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-debug-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-debug-packet.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-debug.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-emit3.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-first.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-historical.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-identities.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-identity-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-identity.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-identity2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-keys.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-label-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-label.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-late.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-later.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-layout.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-names.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-ordered.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-plan.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-powers.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-rank-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-rank.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-receive3.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-sbcl-limit.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-shapes-before.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-shapes.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-types.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-types2.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-v3.txt",
+    "ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-warn.txt"
+   ]
+  },
+  {
+   "before": "r9282",
+   "after": "r9286",
+   "files": [
+    "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/scripts/01-conditions.mjs",
+    "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/01-driver-local.txt",
+    "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/01-driver-sbcl.txt.gz",
+    "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/01-expanded.txt",
+    "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/01-reference.txt",
+    "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/01-script-ctk.txt.gz",
+    "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/01-script-sbcl.txt.gz"
+   ]
+  }
+ ]
+}

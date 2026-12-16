@@ -72,6 +72,73 @@ test('COMPILE reports diagnostics during expansion and restores the enclosing si
   s.close();
 });
 
+test('COMPILE observes diagnostics after expansion-local handlers and before caller handlers', () => {
+  const { s, run } = fixture(true);
+  try {
+    let output = '';
+    s.output(text => { output += text; });
+    run(`(defmacro quiet ()
+           (handler-case (error "handled") (error () nil))
+           (handler-bind ((warning #'muffle-warning)) (warn "muffled"))
+           (signal (make-condition 'storage-condition))
+           (handler-case (parse-integer "?") (parse-error () 42)))
+         (defmacro audible ()
+           (handler-bind ((warning (constantly nil))) (warn "passed on"))
+           (warn (make-condition 'style-warning))
+           43)
+         (defmacro advice () (warn (make-condition 'style-warning)) 44)`);
+    assert.deepEqual(run(`(multiple-value-bind (name w f) (compile 'receipt '(lambda () (quiet)))
+      (values name w f (receipt)))`), ['RECEIPT', 'NIL', 'NIL', '42']);
+    assert.equal(output, '');
+    assert.deepEqual(run(`(multiple-value-bind (fn w f) (compile nil '(lambda () (audible)))
+      (values (funcall fn) w f))`), ['43', 'T', 'T']);
+    assert.match(output, /passed on.*STYLE-WARNING/s);
+    output = '';
+    assert.deepEqual(run(`(handler-bind ((warning (lambda (c)
+        (signal (make-condition 'error)) ; the handler is outside this compiler
+        (muffle-warning c))))
+      (multiple-value-bind (fn w f) (compile nil '(lambda () (advice)))
+        (values (funcall fn) w f)))`), ['44', 'T', 'NIL']);
+    assert.equal(output, '');
+  } finally { s.close(); }
+});
+
+test('COMPILE restores its parent after a transfer out of the inner expansion', () => {
+  const { s, run } = fixture();
+  try {
+    run(`(defmacro abandon () (warn "inner") (throw :leave 45))
+         (defmacro resume ()
+           (let ((n (catch :leave (compile nil '(lambda () (abandon))))))
+             (signal (make-condition 'style-warning)) n))`);
+    assert.deepEqual(run(`(handler-bind ((warning (lambda (c)
+        (unless (typep c 'style-warning) (muffle-warning c)))))
+      (multiple-value-bind (fn w f) (compile nil '(lambda () (resume)))
+        (values (funcall fn) w f)))`), ['45', 'T', 'NIL']);
+  } finally { s.close(); }
+});
+
+test('a Lisp caller can recover from malformed expansions and recompile in the same session', () => {
+  const { s, run } = fixture(true);
+  try {
+    run(`(defparameter *trace* nil)
+         (defmacro generated () '(if t))
+         (defmacro recover ()
+           (handler-case
+               (unwind-protect (compile 'result '(lambda () (generated)))
+                 (push :cleanup *trace*))
+             (program-error () (push :handled *trace*) 48)))`);
+    assert.deepEqual(run(`(multiple-value-bind (fn w f) (compile nil '(lambda () (recover)))
+        (values (funcall fn) w f (reverse *trace*)))`), ['48', 'NIL', 'NIL', '(:CLEANUP :HANDLED)']);
+    assert.throws(() => run("(compile nil '(lambda () (generated)))"), /<compile>:0: wrong number of operands/);
+    for (const decl of ['(special 10)', '()'])
+      assert.deepEqual(run(`(handler-case (compile nil '(lambda () (declare ${decl}) 49))
+        (program-error () :handled))`), [':HANDLED']);
+    assert.deepEqual(run(`(defmacro generated () 49)
+      (multiple-value-bind (name w f) (compile 'result '(lambda () (generated)))
+        (values name w f (result)))`), ['RESULT', 'NIL', 'NIL', '49']);
+  } finally { s.close(); }
+});
+
 test('implementation limits describe the indexed storage and character domains', () => {
   const { s, run } = fixture();
   assert.deepEqual(run(`(values (<= 50 lambda-parameters-limit call-arguments-limit)
@@ -133,5 +200,29 @@ test('WITH-COMPILATION-UNIT evaluates its option once and preserves the last res
                   (funcall (compile nil '(lambda () 3))))))`), ['2', 'NIL', '3']);
     assert.deepEqual(run('(with-compilation-unit () (values))'), []);
     assert.deepEqual(run('(catch :out (with-compilation-unit () (throw :out 7)))'), ['7']);
+  } finally { s.close(); }
+});
+
+test('unknown declaration names signal in the active compiler and respect live type and proclamation bindings', () => {
+  const { s, run } = fixture(true);
+  try {
+    assert.deepEqual(run(`(block caught
+      (handler-bind ((style-warning
+                       (lambda (c) (return-from caught (simple-condition-format-arguments c)))))
+        (eval '(let () (declare (unchecked tag)) nil))))`), ['(UNCHECKED)']);
+    assert.deepEqual(run(`(handler-bind ((warning #'muffle-warning))
+      (multiple-value-bind (fn warned failed)
+          (compile nil '(lambda () (declare (unchecked)) 7))
+        (values (funcall fn) warned failed)))`), ['7', 'T', 'NIL']);
+    assert.deepEqual(run(`(deftype named () 'integer)
+      (defclass item () ())
+      (proclaim '(declaration unchecked))
+      (handler-case
+        (eval '(let ((x 4))
+                 (declare (unchecked x) (named x) (integer x) ((integer 0 9) x))
+                 (locally (declare (item y)) x)))
+        (warning () :unexpected))`), ['4']);
+    assert.deepEqual(run(`(handler-case (eval '(locally (declare (unknown-local)) t))
+                           (style-warning () :warned))`), [':WARNED']);
   } finally { s.close(); }
 });

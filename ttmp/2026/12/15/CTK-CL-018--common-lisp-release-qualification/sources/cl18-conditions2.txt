@@ -1,0 +1,35 @@
+.gate.d/54-chapters.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts
+.gate.d/60-condition-shapes.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/60-condition-shapes.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 54-chapters.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts, 60-condition-shapes.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/60-condition-shapes.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-qualify for ctk-cl-018-qualify on tree d0e8b32531e39be6 (HEAD ef02a23 + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/rt-native-lists                  x64
+  required    cl/qual-condition-shapes            x64
+  --also cl/rt-native-lists: test takes it already
+  --also cl/qual-condition-shapes: test takes it already
+  --also typecheck/apps/common-lisp: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/rt-native-lists, cl/qual-condition-shapes)
+submitted r1: test ctk-cl/018-qualify: 3 items, expected about 2 h 15 min (configured times: no run of these suites measured yet)
+  cl/rt-native-lists: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[5:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[6:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[7:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[8:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[9:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[10:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[11:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-qualify (r1) on tree d0e8b32531e39be6 after 11:50: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/rt-native-lists,cl/qual-condition-shapes,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config bf311102de47; this checkout is tree 7219afa7f811e48f)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/rt-native-lists @x64              laptop    ok 1
+pass  cl/qual-condition-shapes @x64        laptop    checks-off 84, checks-on 84
+removed .gate.d/60-condition-shapes.local.ts
+removed .gate.d/54-chapters.local.ts

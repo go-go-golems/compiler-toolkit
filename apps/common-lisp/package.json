@@ -10,6 +10,7 @@
   },
   "scripts": {
     "embed-library": "node scripts/embed-library.ts",
+    "stage": "node scripts/stage.ts",
     "repl": "node --conditions=ctk-source src/repl.ts",
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts"

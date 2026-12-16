@@ -1,0 +1,10 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/window-census: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/scripts/01-census.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/7c6f56-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:52:35.096Z
+#gate enforced: 542 of the tree's 9655 files (its declared inputs), traced
+UNITS {"label":"single","links":22,"functions":53,"used":33,"calls":1165,"never":0,"distinct":21,"overlap":1,"bytes":320320,"overlapBytes":13680,"neverBytes":0,"keyBytes":278524}
+UNITS {"label":"overlap","links":44,"functions":106,"used":66,"calls":2330,"never":0,"distinct":32,"overlap":11,"bytes":640640,"overlapBytes":151440,"neverBytes":0,"keyBytes":450194}
+UNITS {"label":"successive","links":44,"functions":106,"used":66,"calls":2330,"never":0,"distinct":32,"overlap":2,"bytes":640640,"overlapBytes":27360,"neverBytes":0,"keyBytes":450194}
+UNITS {"label":"eval","links":64,"functions":64,"used":64,"calls":64,"never":0,"distinct":17,"overlap":33,"bytes":875520,"overlapBytes":451440,"neverBytes":0,"keyBytes":59252}
+UNITS {"label":"asdf","links":2276,"functions":4640,"used":2140,"calls":5715571,"never":423,"distinct":2114,"overlap":120,"bytes":33112112,"overlapBytes":1645056,"neverBytes":6316800,"keyBytes":17528014}

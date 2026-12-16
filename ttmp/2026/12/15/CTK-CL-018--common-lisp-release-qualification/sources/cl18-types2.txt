@@ -1,0 +1,22 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-observe.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts, 54-chapters.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts, 57-identity.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/57-identity.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-qualify for ctk-cl-018-qualify on tree 2a544109b43f4a14 (HEAD fe64d35 + changes): 1 demands, 1 items before listing
+  required    cl/rt-vm-types                      x64
+  --also cl/rt-vm-types: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/rt-vm-types)
+submitted r1: test ctk-cl/018-qualify: 1 items, expected about 2 h 15 min (configured times: no run of these suites measured yet)
+  cl/rt-vm-types: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[2:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[3:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[4:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[5:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[6:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[7:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[8:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-qualify (r1) on tree 2a544109b43f4a14 after 8:24: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/rt-vm-types: part of test's plan
+  (judged by the expectations it was submitted with, config f32d130c2044; this checkout is tree 880bd994d8184659)
+pass  cl/rt-vm-types @x64                  laptop    ok 1

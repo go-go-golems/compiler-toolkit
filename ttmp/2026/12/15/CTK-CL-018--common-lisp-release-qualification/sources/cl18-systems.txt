@@ -1,0 +1,51 @@
+.gate.d/71-system-bench.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-observe.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts, 60-inputs.ts, 61-application.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/61-application.ts, 62-obligations.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/62-obligations.ts, 71-system-bench.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts, 73-jvm.ts, 90-events.ts (4 .local: this worktree's own)
+timing timing/cl18-systems for ctk-cl-018-qualify on tree b56f7fdc4a14889c (HEAD 43f2844 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree b56f7fdc4a14889c in 9.5 s
+submitted r9062: timing timing/cl18-systems: 1 items, expected about 15 min (measured times)
+[1:00] r9062: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[2:02] r9062: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[3:00] r9062: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[4:00] r9062: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[5:04] r9062: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[6:01] r9062: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[7:00] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[8:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[9:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[10:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[11:04] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[12:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[13:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[14:02] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[15:02] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[16:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[17:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[18:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[19:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[20:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[21:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[22:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[23:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[24:02] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[25:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[26:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[27:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[28:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[29:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[30:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[31:04] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[32:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[33:04] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[34:02] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[35:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[36:03] r9062: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/cl18-systems (r9062) on tree b56f7fdc4a14889c after 36:19: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config a7f585eb9d1e; this checkout is tree 6cbb92fa04198ecc)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j9063: at its start 12 cores of other work (j8288 cl/asdf-ppcre-upstream; j8360 cl/asdf-native-ppcre-upstream; j8591 cl/asdf-ppcre-upstream; j8842 cl/sbcl-rt-ordered; j8843 cl/sbcl-rt-stock; j8847 cl/rt-native; j8845 cl/rt-vm; j9018 cl/asdf-native-events; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9069 cl/sbcl-rt-ordered; j9070 cl/sbcl-rt-stock), load 17.96 18.76 17.81
+timed job j9063: at its end 10 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8591 cl/asdf-ppcre-upstream; j8847 cl/rt-native; j8845 cl/rt-vm; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9090 cl/churn-native-single; j9092 cl/churn-native-cohort; j9117 cl/flexi-files-unicode_demo-ucs4_be; j9116 cl/flexi-files-unicode_demo-ucs4_le), load 13.21 13.32 13.99
+results: /tmp/ctk-cl-018-qualify/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-systems.jsonl, cl18-systems.state.txt
+removed .gate.d/71-system-bench.local.ts

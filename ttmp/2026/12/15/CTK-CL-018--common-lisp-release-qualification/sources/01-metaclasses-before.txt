@@ -1,0 +1,102 @@
+#gate node_modules ready
+#gate cl/qualification-classes: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/object-types.test.ts test/classes.test.ts test/generics.test.ts test/gray.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/object-types.test.ts test/classes.test.ts test/generics.test.ts test/gray.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/613fc8-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T05:26:56.743Z
+#gate enforced: 533 of the tree's 9158 files (its declared inputs), traced
+✔ forward declarations, differing packages and shadowed allocations use the effective layout (913.782044ms)
+✔ class initialization and dynamic slot defaults have distinct lifetimes (5088.919366ms)
+✔ missing, unbound and bound NIL remain distinct through direct and generated methods (93.456833ms)
+✔ initialization checks declared method keys, preserves duplicates and calls all phases once (131.669359ms)
+✔ class replacement migrates descendants on access with historical values and fresh slots (140.981536ms)
+✔ detachment and class change preserve identities, state and unboundness (102.980033ms)
+✔ compiled declarations expose class identities without running shared initializers twice (142.766136ms)
+✔ successive revisions preserve each transition, shared storage and retired closures only as needed (142.982173ms)
+✔ an accessor replaced by a user method survives removal of its generating declaration (147.741845ms)
+✔ a forward class initializes an inherited class slot once when its parent is available (14.461582ms)
+✔ malformed definitions are reported through ordinary Lisp conditions (28.628694ms)
+✔ pending inconsistent precedence is reported without poisoning later declarations (26.608295ms)
+✔ all initialization, function and method keyword names are symbols, even in open calls (95.296951ms)
+✔ forward-only history handles discarded values, NIL and reentrant access under stress collection (4830.613431ms)
+✔ replaced methods are weakly indexed and obsolete class identities become collectible (39.247395ms)
+✔ CHANGE-CLASS brings an obsolete object current before computing the previous state (64.47452ms)
+✔ a newly shadowed shared slot starts from the inherited value and becomes independent (28.008881ms)
+✔ allocation preserves storage-specific unbound slots behind the common slot protocol (26.585693ms)
+✔ a Lisp slot predicate can reorder the receiving instance before the store (1847.605906ms)
+✔ a reentrant initializer preserves the target and the remaining initforms by name (1835.41702ms)
+✔ after a callback the current slot determines allocation and validation (1789.689198ms)
+✔ class change during a writer forwards a removed name to SLOT-MISSING once (2108.447767ms)
+✔ system methods are ordinary callable generic objects with traced captures and replaceable ownership (1856.084904ms)
+✔ EQL and multiple class specializers obey argument precedence with first-class methods (5468.270673ms)
+✔ method order, replacement arguments, repeated next and complete packets (81.209933ms)
+✔ generic keyword union is validated before dispatch and does not rewrite the rest list (114.824988ms)
+✔ lexical next methods retain old ordered methods and arguments after redefinition and collection (3790.297143ms)
+✔ inline methods, canonical writer names and load-time lexical captures (113.842208ms)
+✔ every entry follows the selected method list, even when its own binding is replaced (4660.501182ms)
+✔ recursive generic calls redirect through the same explicit stack as DEFUN (1248.043202ms)
+✔ built-in operators preserve ordering, evaluation control and around behavior (108.898205ms)
+✔ long method combination projects actual arguments into lexical generated code (102.988636ms)
+✔ short and long definitions relocate into a fresh receiving world (3044.546992ms)
+✔ before and after methods use VM frames and keep each primary packet (2829.770449ms)
+✔ a saved continuation keeps a detached generic alive only while referenced (1494.250391ms)
+✔ qualifier agreement is EQUAL and omitted next lists signal CONTROL-ERROR (22.104551ms)
+✔ nested MAKE-METHOD uses the replacement arguments at the inner CALL-METHOD (1571.717285ms)
+✔ method groups describe ambiguous roles and reject unassigned qualifiers (28.701779ms)
+✔ REQUIRE installs Gray classes and generic stream properties once in the calling world (1156.8954ms)
+✔ Gray streams use the calling dynamic environment and distinguish waiting from EOF (665.717369ms)
+✔ reader, nested LOAD, echo and concatenation preserve an extensible input cursor (743.724493ms)
+✔ ordinary Lisp slots preserve partial input and specializations across an image (1076.696131ms)
+✔ binary LISTEN never reads an item and bulk transfers honor element boundaries (281.200459ms)
+✔ output composition keeps active Gray calls rooted through collection and restores captured output (519.078298ms)
+✔ LISTEN follows EOF past empty constituents but preserves a would-block cursor (311.419909ms)
+✔ both precedence domains honor parent order, diamonds, ties and cycles (126.728304ms)
+✔ a forward name resolves once, detached identities and existing subtype edges survive collection (45.725809ms)
+✔ class objects, type algebra, condition ancestry and nominal structures agree (4243.501135ms)
+✔ a captured host entry may redirect without retaining a fresh host callback per closure (260.450443ms)
+✔ a redirect holds its new target and arguments across allocations until the callee takes ownership (330.006332ms)
+✖ metaclasses distinguish callable and method records from extensible stream instances (55.751444ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 50
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29506.260531
+
+✖ failing tests:
+
+test at test/object-types.test.ts:141:1
+✖ metaclasses distinguish callable and method records from extensible stream instances (55.751444ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      'STANDARD-GENERIC-FUNCTION',
+  +   'STANDARD-CLASS',
+  +   'STANDARD-CLASS',
+  -   'BUILT-IN-CLASS',
+  -   'BUILT-IN-CLASS',
+      'T',
+      'T',
+      ':SPECIFIC',
+      ':METHOD',
+  +   'BUILT-IN-CLASS',
+  +   'T'
+  -   'STANDARD-CLASS',
+  -   'NIL'
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/613fc8-j2/enforce/apps/common-lisp/test/object-types.test.ts:146:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'STANDARD-GENERIC-FUNCTION', 'STANDARD-CLASS', 'STANDARD-CLASS', 'T', 'T', ':SPECIFIC', ':METHOD', 'BUILT-IN-CLASS', 'T' ],
+    expected: [ 'STANDARD-GENERIC-FUNCTION', 'BUILT-IN-CLASS', 'BUILT-IN-CLASS', 'T', 'T', ':SPECIFIC', ':METHOD', 'STANDARD-CLASS', 'NIL' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

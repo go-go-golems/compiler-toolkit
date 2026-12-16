@@ -5,7 +5,7 @@ import { parseKeywords } from './keywords.ts';
 import { list, unpack } from './list.ts';
 import type { Machine } from './machine.ts';
 import { definePackage, spelling } from './package-macros.ts';
-import { upcase } from './strings.ts';
+import { upperText } from './characters.ts';
 import type { Registration } from './primitives.ts';
 import type { LispPackage, World } from './world.ts';
 
@@ -134,12 +134,11 @@ export function installPackages(w: World, machine: Machine | undefined, r: Regis
   }
 
   if (machine) {
-    const fold = (name: string) => Array.from(name, upcase).join('');
     const matches = ([query, pkg = nil]: Word[]) => {
-      const part = fold(spelling(w, query)), found = new Set<Word>();
+      const part = upperText(spelling(w, query)), found = new Set<Word>();
       for (const p of pkg === nil ? w.packages() : [required(pkg)]) {
         for (const [symbol] of p.accessible())
-          if (fold(w.symbol(symbol).name).includes(part)) found.add(symbol);
+          if (upperText(w.symbol(symbol).name).includes(part)) found.add(symbol);
       }
       return found;
     };

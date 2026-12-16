@@ -1,0 +1,10 @@
+#gate node_modules ready
+#gate cl/readability-floats: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/scripts/02-float-files.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/031618-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T08:52:46.952Z
+#gate enforced: 537 of the tree's 9678 files (its declared inputs), traced
+{"type":"single","orders":277,"nonzero":1668,"zeros":2}
+{"type":"double","orders":2098,"nonzero":12594,"zeros":2}
+{"mode":"vm","format":"single","compared":14266,"calls":0}
+{"mode":"vm","format":"double","compared":14266,"calls":0}
+{"mode":"native","format":"single","compared":14266,"calls":25}
+{"mode":"native","format":"double","compared":14266,"calls":48}

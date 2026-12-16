@@ -17,6 +17,10 @@ type Kind = Mutable | 'string' | 'bit-vector' | 'octet-vector' | 'integer' | 'ra
 export type WordKind = Kind | 'fixnum' | 'symbol' | 'character';
 type Metadata = { edges: () => Iterable<Word>; retire?: () => void };
 type Entry = { offset: number; kind: Kind; length: number };
+type Reservation = {
+  limit: number; rearmAt: number; refusal: Error;
+  phase: 'armed' | 'delivering' | 'eligible';
+};
 
 // A live object occupies [handle, ...payload]. Only the suffix beginning at firstStrong is traced.
 type Layout = { length?: number; firstStrong?: number; raw?: true; immutable?: true };
@@ -41,6 +45,7 @@ export class Heap extends Documented<HeapStats> {
   private readonly persistent = new Set<() => Iterable<Word>>();
   private readonly sources = new Set<() => Iterable<Word>>();
   private readonly maxWords: number;
+  private activeReservation?: Reservation;
   private readonly stress: boolean;
   private readonly checking: boolean;
   private used = 0;
@@ -65,6 +70,24 @@ export class Heap extends Documented<HeapStats> {
     return {
       objects: this.table.size, usedWords: this.used, capacityWords: this.arena.length, maxWords: this.maxWords,
       allocations: this.allocations, collections: this.collections, reclaimedWords: this.reclaimed, movedWords: this.moved,
+    };
+  }
+
+  /** @internal Prepare once per session. The heap holds this owner only
+   * during an outer drive. Its nested calls share the same allowance. */
+  reservation(words: number, refusal: Error) {
+    const limit = this.maxWords - words;
+    const r: Reservation = { limit, rearmAt: limit - words, refusal, phase: 'armed' };
+    return {
+      words,
+      enter: () => {
+        if (this.activeReservation) throw Error('heap reservation already active');
+        r.phase = 'armed';
+        this.activeReservation = r;
+      },
+      // Wait until both this continuation and the next delivery fit.
+      delivered() { r.phase = 'eligible'; },
+      leave: () => { if (this.activeReservation === r) this.activeReservation = undefined; },
     };
   }
 
@@ -331,12 +354,22 @@ export class Heap extends Documented<HeapStats> {
   private make(kind: Kind, fields: readonly Word[] | { length: number; initial: Word }): Word {
     const size = fields.length + 1;
     const full = this.used + size > this.arena.length;
-    if (this.stress || full) {
+    const r = this.activeReservation;
+    if (this.stress || full || (r && r.phase !== 'delivering' && this.used + size > r.limit)) {
       // The weak referent must survive construction, even though the resulting field won't mark it.
       const trace = layouts[kind].firstStrong !== undefined || kind === 'weak';
       this.compact(trace ? ('initial' in fields ? [fields.initial] : fields) : []);
     }
     const end = this.used + size;
+    if (r) {
+      if (r.phase === 'eligible' && this.used <= r.rearmAt) r.phase = 'armed';
+      if (r.phase === 'armed' && end > r.limit) {
+        // Publish no handle. Open the allowance before the machine sees
+        // the refusal, so recovery itself cannot recursively signal it.
+        r.phase = 'delivering';
+        throw r.refusal;
+      }
+    }
     if (end > this.maxWords) throw Error('heap word limit exceeded');
     // If less than a live set is free after an allocation-triggered
     // collection, reserve another arena doubling. This amortizes tracing

@@ -1,0 +1,27 @@
+72-effects-log.txt.gz json-bytes 8845 base64-bytes 1452 sha256 db8d432c25318e1520ad4965b0c08a5206e6a4c01506f6c28b285c5c817aabc1
+fresh Counter({'fail': 4})
+Trial 1 scratch/foo.txt False
+INPUT-STREAM-P.4 fail
+OUTPUT-STREAM-P.4 fail
+OPEN-STREAM-P.3 fail
+OPEN-STREAM-P.5 fail
+fresh Counter({'pass': 5})
+Trial 2 scratch/foo.txt True
+ENSURE-DIRECTORIES-EXIST.8 pass
+INPUT-STREAM-P.4 pass
+OUTPUT-STREAM-P.4 pass
+OPEN-STREAM-P.3 pass
+OPEN-STREAM-P.5 pass
+fresh Counter({'pass': 5})
+Trial 3 scratch/foo.txt True
+ENSURE-DIRECTORIES-EXIST.8 pass
+INPUT-STREAM-P.4 pass
+OUTPUT-STREAM-P.4 pass
+OPEN-STREAM-P.3 pass
+OPEN-STREAM-P.5 pass
+fresh Counter({'fail': 4})
+Trial 4 scratch/foo.txt False
+INPUT-STREAM-P.4 fail
+OUTPUT-STREAM-P.4 fail
+OPEN-STREAM-P.3 fail
+OPEN-STREAM-P.5 fail

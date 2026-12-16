@@ -1,0 +1,36 @@
+vm arm64 v26.8.1 all expected 21828 completed 21828 matched 21818 failed 10 invoked 0 selected 0 current None
+vm x64 v24.18.0 symbols,hash-tables,packages,strings,characters,pathnames,files,streams,printer,reader expected 6747 completed 6747 matched 6741 failed 6 invoked 0 selected 0 current None
+native x64 v24.18.0 symbols,hash-tables,packages,strings,characters,pathnames,files,streams,printer,reader expected 6747 completed 6747 matched 6741 failed 6 invoked 6737 selected 6747 current None
+native_entries total 273176 absent in []
+native_invocations total 44514166 absent in ['PRINT-LINES.1', 'PRINT-BASE.INIT.1', 'PRINT-RADIX.INIT.1', 'PRINT-CASE.INIT.1', 'PRINT-CIRCLE.INIT.1', 'PRINT-LEVEL.INIT.1', 'PRINT-LENGTH.INIT.1', 'PRINT-LINES.INIT.1', 'PRINT-READABLY.INIT.1', 'PRINT-RIGHT-MARGIN.INIT.1']
+Ordered identities and original dispositions 6747
+symbols rows 1145 matched (full, vm, native) 1145 1145 1145
+hash-tables rows 158 matched (full, vm, native) 158 158 158
+packages rows 500 matched (full, vm, native) 500 500 500
+strings rows 509 matched (full, vm, native) 509 509 509
+characters rows 259 matched (full, vm, native) 259 259 259
+pathnames rows 214 matched (full, vm, native) 214 214 214
+files rows 87 matched (full, vm, native) 87 87 87
+streams rows 803 matched (full, vm, native) 803 803 803
+printer rows 2398 matched (full, vm, native) 2392 2392 2392
+reader rows 674 matched (full, vm, native) 674 674 674
+full/vm changed outcomes []
+full/vm changed diagnostics ['FORMAT.E.26']
+full/native changed outcomes []
+full/native changed diagnostics ['FORMAT.E.26']
+vm/native changed outcomes []
+vm/native changed diagnostics []
+vm SBCL ordered / stock, CTK {('pass', 'pass', 'pass'): 6630, ('fail', 'fail', 'pass'): 107, ('unrun', 'unrun', 'pass'): 4, ('fail', 'fail', 'fail'): 6}
+vm FORMAT.F.5 ((1 "1." "1.") (1.0 "1." "1.") (1.0d0 "1." "1."))
+vm FORMAT.F.8 ((1 "+1." "+1.") (1.0 "+1." "+1.") (1.0d0 "+1." "+1."))
+vm FORMAT.F.45 "1."
+vm FORMATTER.F.45 "1."
+vm FORMAT.E.6 ((1 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0"))
+vm FORMAT.E.26 (((2.1405364e-12 "0.2140536e-11" "2140536" "2140537" NIL)) ((7.3393574e-31 "0.7339357e-30" "7339357" "7339358" NIL)))
+native SBCL ordered / stock, CTK {('pass', 'pass', 'pass'): 6630, ('fail', 'fail', 'pass'): 107, ('unrun', 'unrun', 'pass'): 4, ('fail', 'fail', 'fail'): 6}
+native FORMAT.F.5 ((1 "1." "1.") (1.0 "1." "1.") (1.0d0 "1." "1."))
+native FORMAT.F.8 ((1 "+1." "+1.") (1.0 "+1." "+1.") (1.0d0 "+1." "+1."))
+native FORMAT.F.45 "1."
+native FORMATTER.F.45 "1."
+native FORMAT.E.6 ((1 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0"))
+native FORMAT.E.26 (((2.1405364e-12 "0.2140536e-11" "2140536" "2140537" NIL)) ((7.3393574e-31 "0.7339357e-30" "7339357" "7339358" NIL)))

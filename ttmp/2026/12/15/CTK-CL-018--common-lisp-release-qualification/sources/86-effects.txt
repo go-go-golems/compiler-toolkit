@@ -1,0 +1,28 @@
+.gate.d/86-print-effects.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 86-print-effects.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree b0c179d97776 against 1821c24: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp
+  request 1: test worktree: 3 demands, 3 items, about 4 core-minutes; expected about 2 min on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  1fa217c4c91caf10?
+    why: Diagnose an earlier RT dispatch mutation at two observations of the same print (g.join in 86-print-effects.local.ts)
+    required    cl/print-effects                        x64        1 item    2.0 min on 1  e7ab86dcb500602d?
+    required    cl/print-effects                        arm64      1 item    2.0 min on 1  ececf281616cb759?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 86-print-effects.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-streams for ctk-cl-018-streams on tree 5c562eef74606baf (HEAD 78bf1a7 + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/print-effects                    x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/print-effects)
+submitted r1: test ctk-cl/018-streams: 2 items, expected about 2 min (configured times: no run of these suites measured yet)
+  cl/print-effects: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-streams (r1) on tree 5c562eef74606baf after 1:08: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/print-effects,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config ac18ce0e1f23; this checkout is tree c374fc04ec7a00a9)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/print-effects @x64                laptop    ok 1
+removed .gate.d/86-print-effects.local.ts

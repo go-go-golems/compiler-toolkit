@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:00] r9459: 5 of 10 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 5 demands not measured yet)
+[2:02] r9459: 5 of 10 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 3 of 5 demands not measured yet)
+[3:00] r9459: 6 of 10 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 2 of 4 demands not measured yet)
+[4:00] r9459: 6 of 10 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 2 of 4 demands not measured yet)
+PASS  test ctk-cl/019-storage (r9459) on tree bab2e636135fe99c after 5:37: 10 items, 10 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-probe,cl/storage-demand,cl/storage-full,cl/storage-literal,cl/storage-historical: part of test's plan
+  (judged by the expectations it was submitted with, config 77a8c2fbec9b; this checkout is tree 02b95df354341887)
+pass  cl/storage-probe @x64                uu        ok 1
+pass  cl/storage-probe @arm64              bling     ok 1
+pass  cl/storage-demand @x64               uu        ok 1
+pass  cl/storage-demand @arm64             bling     ok 1
+pass  cl/storage-full @x64                 uu        ok 1
+pass  cl/storage-full @arm64               bling     ok 1
+pass  cl/storage-literal @x64              uu        ok 1
+pass  cl/storage-literal @arm64            bling     ok 1
+pass  cl/storage-historical @x64           uu        ok 1
+pass  cl/storage-historical @arm64         bling     ok 1

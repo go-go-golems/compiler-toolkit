@@ -2,7 +2,7 @@ import { structureStart } from './structures.ts';
 import { numberKey, numeric } from './arithmetic.ts';
 import { arrayInfo, isStringElement, rowMajorRef } from './arrays.ts';
 import type { Heap, Word } from './heap.ts';
-import { upcase } from './strings.ts';
+import { upcase } from './characters.ts';
 import { isPathname, pathnameKey } from './pathnames.ts';
 import { COUNT, isTable, tableTest, type TableTest } from './table-storage.ts';
 import type { World } from './world.ts';
@@ -26,10 +26,9 @@ function finish(x: bigint) {
 
 function typedNumber(h: Heap, x: Word): bigint {
   switch (h.kind(x)) {
-    case 'float': {
-      const value = h.floatValue(x);
-      return text(h.floatFormat(x) + (Object.is(value, -0) ? '-0' : String(value)));
-    }
+    // Similar numbers share a hash across images, including signed zeros.
+    // String(-0) is '0'. EQL still compares the original keys in the bucket.
+    case 'float': return text(h.floatFormat(x) + String(h.floatValue(x)));
     case 'complex': case 'ratio':
       return mix(mix(text(h.kind(x)), typedNumber(h, h.get(x, 0))), typedNumber(h, h.get(x, 1)));
     default: return text('integer' + h.integerValue(x));

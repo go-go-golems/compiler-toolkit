@@ -1,0 +1,6 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+PASS  test ctk-cl/018-install (r8806) on tree 419766da9d5e0656 after 0:07: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/install-upgrade: part of test's plan
+  (judged by the expectations it was submitted with, config f262efcaa0b5; this checkout is tree 7d6147a393349bd1)
+pass  cl/install-upgrade @x64              uu        ok 1
+pass  cl/install-upgrade @arm64            bling     ok 1

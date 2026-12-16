@@ -310,3 +310,92 @@ test('a dense live set leaves allocation room after pressure with an explicit ce
     release();
   }
 });
+
+test('one pending pair fits the allowance but an additional header crosses the hard limit', () => {
+  const pairWords = 3, header = 1;
+  const maxWords = 2 * pairWords + header;
+  const h = new Heap({ initialWords: maxWords, maxWords, verify: true });
+  const refusal = Error('normal limit');
+  const guard = h.reservation(pairWords, refusal);
+  guard.enter();
+  h.scope(keep => {
+    const v = h.allocate('vector', []);
+    const pair = keep(h.cons(v, v));
+    const full = h.describe();
+    assert.equal(full.usedWords, maxWords - pairWords);
+    assert.throws(() => h.allocate('vector', []), error => error === refusal);
+    assert.equal(h.describe().collections, full.collections + 1);
+    assert.equal(h.describe().allocations, full.allocations);
+    const emergency = keep(h.cons(pair, nil));
+    assert.equal(h.describe().usedWords, maxWords);
+    assert.throws(() => h.allocate('vector', []), /heap word limit exceeded/);
+    assert.equal(h.get(h.get(emergency, 0), 1), v);
+    h.verify();
+  });
+  guard.leave();
+  assert.equal(h.collect().usedWords, 0);
+  h.filled('vector', maxWords - header, nil);
+  assert.equal(h.describe().usedWords, maxWords);
+});
+
+test('ordinary quota collection protects repeated initial values and weak arguments in flight', () => {
+  // Four occupied words plus two more exceed the ordinary five-word limit.
+  // Only the three-word dead pair is collectible while building the result.
+  for (const kind of ['vector', 'weak', 'cell'] as const) {
+    const h = new Heap({ initialWords: 8, maxWords: 8, verify: true });
+    const guard = h.reservation(3, Error('unexpected pressure'));
+    guard.enter();
+    h.cons(nil, nil);
+    const value = h.allocate('vector', []);
+    const object = kind === 'vector' ? h.filled(kind, 1, value) : h.allocate(kind, [value]);
+    assert.equal(h.describe().reclaimedWords, 3);
+    assert.equal(h.get(object, 0), value);
+    assert.equal(h.length(value), 0);
+    h.verify();
+    guard.leave();
+  }
+});
+
+test('a selected continuation can allocate before a second independent reservation is armed', () => {
+  const pairWords = 3, maxWords = pairWords * 3;
+  const h = new Heap({ maxWords, verify: true });
+  const refusal = Error('normal limit');
+  const guard = h.reservation(pairWords, refusal);
+  guard.enter();
+  const pad = h.filled('vector', 2 * pairWords - 1, nil);
+  const drop = h.roots(() => [pad]);
+  assert.throws(() => h.allocate('vector', []), error => error === refusal);
+  guard.delivered();
+  const selected = h.cons(nil, nil);
+  assert.equal(h.describe().usedWords, maxWords);
+  drop();
+  // The pending argument is the last owner of selected. After collection
+  // exactly two pairs fit. The larger request must be checked afresh.
+  assert.throws(() => h.filled('vector', pairWords, selected), error => error === refusal);
+  assert.equal(h.describe().usedWords, pairWords);
+  assert.equal(h.get(selected, 0), nil);
+  guard.leave();
+});
+
+test('a prepared reservation is passive between drives and only its owner can release it', () => {
+  const pairWords = 3, maxWords = 2 * pairWords;
+  const h = new Heap({ maxWords, verify: true });
+  const refusal = Error('ordinary limit');
+  const guard = h.reservation(pairWords, refusal);
+  const other = h.reservation(pairWords, Error('unrelated'));
+  const fill = () => h.filled('vector', maxWords - 1, nil);
+  function drive() {
+    guard.enter();
+    assert.throws(() => other.enter(), /heap reservation already active/);
+    other.leave();
+    assert.throws(fill, e => e === refusal);
+    fill(); // During delivery only the hard limit applies.
+    guard.leave();
+  }
+  fill(); // Before the first drive the host has the full heap.
+  drive();
+  fill();
+  drive(); // The previous drive ended during delivery. Start armed again.
+  fill();
+  h.verify();
+});

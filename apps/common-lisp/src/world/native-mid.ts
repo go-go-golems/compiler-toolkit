@@ -1,83 +1,13 @@
 import { tk, type AnyBuilder, type AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { mid, MidControl, verifyMid, type Label, type MidPlan, type MidProgram } from '@go-go-golems/ctk-mid';
 import type { Bytecode } from './bytecode.ts';
-import type { Word } from './heap.ts';
+import { emitLoop, type LoopPlan } from './native-loop.ts';
+import { inline } from './native-arithmetic.ts';
 import { emitKernel, type Kernel } from './kernel.ts';
 import { header, needsService, type FunctionSites, type NativeSites } from './native-abi.ts';
 import type { World } from './world.ts';
 
-/** Recognize the standard symbol, irrespective of its current definition.
- * Actual callee identity and the original primitive flag are runtime facts. */
-export function inlineOperator(world: World, name: Word, arity: number): string | undefined {
-  const operator = world.symbol(name).name;
-  switch (operator) {
-    case '+': case '*': break;
-    case '-': case '<': case '<=': case '>': case '>=': case '=':
-      if (arity === 0) return;
-      break;
-    // Beyond two operands /= requires all-pairs distinctness. Retain the
-    // primitive's linear set algorithm instead of emitting quadratic code.
-    case '/=': if (arity !== 1 && arity !== 2) return; break;
-    case 'EQ': if (arity !== 2) return; break;
-    case '1+': case '1-': case 'ZEROP': case 'NOT': case 'NULL':
-      if (arity !== 1) return;
-      break;
-    default: return;
-  }
-  if (world.cl(operator) === name) return operator;
-}
-
-const relations = new Map([
-  ['<', 'i64.lt_s'], ['<=', 'i64.le_s'], ['>', 'i64.gt_s'], ['>=', 'i64.ge_s'],
-  ['=', 'i64.eq'], ['/=', 'i64.ne'],
-]);
-
-/** All candidate expressions are total machine operations. Only commit a
- * result after proving the entire call, including every partial sum/product. */
-function inline(b: AnyBuilder, operator: string, args: V[], truth: (test: V) => V, nil: V, valid: V) {
-  const word = (x: bigint) => b['i64.const'](x);
-  const require = (test: V) => { valid = b['i32.and'](valid, test); };
-  if (operator === 'EQ') return { valid, value: truth(b['i64.eq'](args[0], args[1])) };
-  if (operator === 'NOT' || operator === 'NULL') return { valid, value: truth(b['i64.eq'](args[0], nil)) };
-
-  if (args.length) {
-    const tags = args.reduce((x, y) => b['i64.or'](x, y));
-    require(b['i64.eqz'](b['i64.and'](tags, word(1n))));
-  }
-  if (operator === 'ZEROP') return { valid, value: truth(b['i64.eqz'](args[0])) };
-  const relation = relations.get(operator);
-  if (relation) {
-    let test = b['i32.const'](1);
-    for (let i = 1; i < args.length; i++)
-      test = b['i32.and'](test, b[relation](args[i - 1], args[i]));
-    return { valid, value: truth(test) };
-  }
-
-  if (!args.length) return { valid, value: word(operator === '*' ? 2n : 0n) };
-  if (operator === '1+' || operator === '1-') {
-    operator = operator[1];
-    args.push(word(2n));
-  } else if (operator === '-' && args.length === 1) args.unshift(word(0n));
-
-  let value = args[0];
-  for (let i = 1; i < args.length; i++) {
-    const x = value, y = args[i];
-    if (operator === '*') {
-      // One operand remains tagged. An exact tagged product needs its
-      // high 64 bits to replicate the sign of the low 64 bits.
-      const raw = b['i64.shr_s'](x, word(1n));
-      value = b['i64.mul'](raw, y);
-      require(b['i64.eq'](b['i64.mulh_s'](raw, y), b['i64.shr_s'](value, word(63n))));
-    } else {
-      value = operator === '+' ? b['i64.add'](x, y) : b['i64.sub'](x, y);
-      const signs = operator === '+' ? b['i64.xor'](y, value) : b['i64.xor'](x, y);
-      require(b['i64.ge_s'](b['i64.and'](signs, b['i64.xor'](x, value)), word(0n)));
-    }
-  }
-  return { valid, value };
-}
-
-function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world: World) {
+function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world: World, loop: LoopPlan | undefined) {
   const c = new MidControl(b);
   const { layout, points, resumes } = fn;
   const { instructions, required } = program.functions[fn.id];
@@ -97,6 +27,17 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
     const offset = layout.locals.get(id)!;
     store(offset, value);
     store(offset + 1, one);
+  }
+
+  function guardedCall(pc: number, operator: string, depth: number, primary: (index: number) => V) {
+    const op = instructions[pc];
+    if (op.op !== 'call') throw Error('expected native call');
+    const index = depth - op.count - 1;
+    const offset = layout.functions.get(op.direct!)!;
+    const same = b['i64.eq'](load(offset), primary(index));
+    const original = b['i64.eq'](load(offset + 1), one);
+    const args = Array.from({ length: op.count }, (_, i) => primary(index + 1 + i));
+    return inline(b, operator, args, truth, nil, b['i32.and'](same, original));
   }
 
   // The only entry into the middle of a straight-line region is an explicit
@@ -129,6 +70,12 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
   store(header.exit, word(-1));
   c.ret();
 
+  function finishKernel(packet: V[]) {
+    writePacket(0, packet);
+    store(header.kernel, one);
+    c.goto(exit, word(instructions.length - 1), zero, zero, zero);
+  }
+
   // This proof only applies at entry to a pure definition. A failed test
   // continues at PC zero before any parameters or operands have been written.
   function specialize(k: Kernel) {
@@ -146,9 +93,7 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
     c.branchOut(b['i32.eqz'](valid), ordinary);
     const raw = emitKernel(b, k, args.map(arg => b['i64.shr_s'](arg, one)));
     required.forEach((id, i) => assign(id, args[i]));
-    writePacket(0, [b['i64.shl'](raw, one)]);
-    store(header.kernel, one);
-    c.goto(exit, word(instructions.length - 1), zero, zero, zero);
+    finishKernel([b['i64.shl'](raw, one)]);
     c.bind(ordinary);
     store(header.kernel, word(-1));
   }
@@ -156,6 +101,18 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
   for (const [first, block] of blocks) {
     const [count, fast] = c.bind(block);
     if (first === 0 && fn.kernel) specialize(fn.kernel);
+    if (first === 0 && loop) {
+      const ordinary = c.label('ordinaryLoop');
+      emitLoop(b, program.functions[fn.id], layout, loop, {
+        nil, word, load, literal: i => word(program.literals[i]), call: guardedCall, ordinary,
+        commit(packet, local) {
+          for (const id of points.get(instructions.length - 1)!.active) assign(id, local(id));
+          finishKernel(packet);
+        },
+      });
+      c.bind(ordinary);
+      store(header.kernel, word(-1));
+    }
     const steps = (n: number) => n ? b['i64.add'](count, word(n)) : count;
 
     // Only packets still on the stack at a transfer need stores. The map is
@@ -214,11 +171,7 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
       }
       if (op.op === 'call') {
         const index = depth - op.count - 1;
-        const offset = layout.functions.get(op.direct!)!;
-        const same = b['i64.eq'](load(offset), primary(index));
-        const original = b['i64.eq'](load(offset + 1), one);
-        const args = Array.from({ length: op.count }, (_, i) => primary(index + 1 + i));
-        const result = inline(b, fn.calls.get(pc)!, args, truth, nil, b['i32.and'](same, original));
+        const result = guardedCall(pc, fn.calls.get(pc)!, depth, primary);
         // Both paths need the prefix. Only a miss publishes the original
         // operands. A hit replaces the whole call with one result packet.
         flush(index);
@@ -271,7 +224,7 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
 
 /** Lower the complete linked unit. Only one synchronous frame uses its
  * scratch memory at a time, so the widest function determines the page count. */
-export function lowerNative(sites: NativeSites, world: World, plan: MidPlan): MidProgram {
+export function lowerNative(sites: NativeSites, world: World, plan: MidPlan, loops: ReadonlyMap<number, LoopPlan>): MidProgram {
   const words = sites.functions.reduce((n, fn) => Math.max(n, fn.layout.words), 0);
   const pages = Math.ceil(words * 8 / 65536);
   const p = mid.program({
@@ -281,7 +234,7 @@ export function lowerNative(sites: NativeSites, world: World, plan: MidPlan): Mi
   for (const fn of sites.functions) {
     const name = 'fn' + fn.id;
     const id = p.declare(name, [], []);
-    p.define(id, b => emitFunction(b, sites.program, fn, world));
+    p.define(id, b => emitFunction(b, sites.program, fn, world, loops.get(fn.id)));
     p.exportFunction(name, id);
   }
   const program = p.finish();

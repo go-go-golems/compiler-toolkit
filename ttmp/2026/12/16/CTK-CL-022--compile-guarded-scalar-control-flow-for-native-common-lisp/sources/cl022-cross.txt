@@ -1,0 +1,9 @@
+.gate.d/50-scalar.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts
+.gate.d/52-regions.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/52-regions.ts
+.gate.d/64-paired.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts
+.gate.d/53-paired.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts
+gate: 87-review.local.ts: suite cl/native-paired: declared already (in 64-paired.local.ts); a later file changes it with suite.replace
+removed .gate.d/53-paired.local.ts
+removed .gate.d/64-paired.local.ts
+removed .gate.d/52-regions.local.ts
+removed .gate.d/50-scalar.local.ts

@@ -222,10 +222,17 @@ export function elementary(op: string, args: Components[], fail: Fail): Componen
   const [a, b] = args, real = a.imag === undefined;
   const given = precision(...args), format = given ?? 'single';
   const double = (value: number): FloatValue => ({ format: 'double', value });
-  const checked = (value: number) => {
+  const checked = (value: number, rounding: 'arithmetic' | 'explicit' = 'arithmetic') => {
     if (Number.isNaN(value)) fail('FLOATING-POINT-INVALID-OPERATION');
     if (!Number.isFinite(value)) fail('FLOATING-POINT-OVERFLOW');
-    return asFloat(double(value), format, fail);
+    return asFloat(double(value), format, fail, rounding);
+  };
+  // EXP and nonzero real powers have no zero result in their domain.
+  // Keep representable subnormals. Detect loss to zero both in the host
+  // computation and when narrowing the answer to the Lisp format.
+  const power = (value: number) => {
+    if (value === 0) fail('FLOATING-POINT-UNDERFLOW');
+    return { real: checked(value, 'explicit') };
   };
   const out = (r: number, i?: number): Components =>
     i === undefined ? { real: checked(r) } : { real: checked(r), imag: checked(i) };
@@ -301,8 +308,7 @@ export function elementary(op: string, args: Components[], fail: Fail): Componen
     const [u, v] = components(b);
     if (real && b.imag === undefined && (!negative(a.real) || isFloat(exponent) && Number.isInteger(u))) {
       const p = Number.isFinite(x) && x !== 0 ? Math.pow(x, u) : Math.exp(u * logarithm(a, fail)[0]);
-      if (p === 0) fail('FLOATING-POINT-UNDERFLOW');
-      return out(p);
+      return power(p);
     }
     if (b.imag === undefined && u === 0.5) return out(...sqrtPair(x, y));
     const [log, angle] = logarithm(a, fail);
@@ -321,8 +327,9 @@ export function elementary(op: string, args: Components[], fail: Fail): Componen
   if (op === 'CIS') return out(Math.cos(x), Math.sin(x));
   if (op === 'SQRT') return real && x >= 0 ? out(Math.sqrt(x)) : out(...sqrtPair(x, y));
   if (op === 'EXP') {
+    if (real) return power(Math.exp(x));
     if (Math.exp(x) === 0) fail('FLOATING-POINT-UNDERFLOW');
-    return real ? transcendental(Math.exp(x)) : out(...exponential(x, y));
+    return out(...exponential(x, y));
   }
 
   // Rounding 1+δ to one can change a real answer into a pole or lose

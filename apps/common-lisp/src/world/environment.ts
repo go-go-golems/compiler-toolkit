@@ -1,8 +1,10 @@
 import { isString } from './array-text.ts';
+import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Occurrence } from './reader.ts';
 import { functionName } from './syntax.ts';
 import type { Syntax } from './syntax.ts';
+import type { Expansion } from './expand.ts';
 
 /** A present key with no expansion is a lexical binding, shadowing the
  * global definition. The two namespaces are intentionally independent. */
@@ -27,24 +29,35 @@ export class Environment {
 
 export type Declarations = { specials: Set<Word>; notinline: Map<Word, boolean> };
 
-export function declaration(s: Syntax, spec: Word, info: Declarations) {
+function declaration(expansion: Expansion, spec: Word, info: Declarations) {
+  const { syntax: s, host } = expansion;
   const [name, ...args] = s.items(spec);
-  if (name === undefined) throw Error('expected a declaration');
+  if (name === undefined) fault('expected a declaration');
   const kind = s.name(name);
   switch (kind) {
     case 'SPECIAL':
       for (const arg of args) {
         if (s.world.heap.kind(arg) !== 'symbol' || s.world.symbol(arg).value.constant)
-          throw Error('expected a variable name');
+          fault('expected a variable name');
         info.specials.add(arg);
       }
       break;
     case 'NOTINLINE': case 'INLINE':
       for (const arg of args) info.notinline.set(functionName(s.world, arg), kind === 'NOTINLINE');
       break;
-    // Type abbreviations, type promises, optimization hints and usage
-    // declarations do not change lexical addresses in this backend.
-    default: break;
+    // CL type abbreviations and declarations do not affect addresses.
+    // For extension names consult the live namespace without expanding a
+    // type or running user code. A detached resolver has no signal context.
+    default: {
+      const { world: w } = s;
+      if (kind !== undefined || !host || w.heap.kind(name) !== 'symbol') break;
+      if (w.symbol(name).declaration || w.types.hasTypeName(name)) break;
+      host.machine.call(w.cl('WARN'), [
+        w.package('CTK').intern('UNKNOWN-DECLARATION'),
+        w.keyword('FORMAT-CONTROL'), s.keep(w.heap.string('Unrecognized declaration identifier ~S')),
+        w.keyword('FORMAT-ARGUMENTS'), s.list(name),
+      ]);
+    }
   }
 }
 
@@ -64,22 +77,24 @@ export function splitBody(s: Syntax, words: readonly Word[], docs = true) {
   return { declarations, doc, start };
 }
 
-export function declarations(s: Syntax, forms: readonly Occurrence[], docs = false) {
+export function declarations(expansion: Expansion, forms: readonly Occurrence[], docs = false) {
+  const s = expansion.syntax;
   const info: Declarations = { specials: new Set(), notinline: new Map() };
   const prefix = splitBody(s, forms.map(f => f.value), docs);
   for (const decl of prefix.declarations) {
-    for (const spec of s.items(decl).slice(1)) declaration(s, spec, info);
+    for (const spec of s.items(decl).slice(1)) declaration(expansion, spec, info);
   }
   return { ...info, doc: prefix.doc, forms: forms.slice(prefix.start) };
 }
 
-export function proclaim(s: Syntax, specs: Word[]) {
+export function proclaim(expansion: Expansion, specs: Word[]) {
+  const s = expansion.syntax;
   const info: Declarations = { specials: new Set(), notinline: new Map() };
   for (const spec of specs) {
     const [head, ...args] = s.items(spec);
     if (head === s.world.cl('DECLARATION')) {
       for (const name of args) s.world.types.declare(name);
-    } else declaration(s, spec, info);
+    } else declaration(expansion, spec, info);
   }
   for (const name of info.specials) s.world.symbol(name).special = true;
   for (const [name, value] of info.notinline) s.world.symbol(name).notinline = value;

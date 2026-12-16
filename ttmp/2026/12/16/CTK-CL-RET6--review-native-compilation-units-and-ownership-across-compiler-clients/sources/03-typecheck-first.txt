@@ -1,0 +1,13 @@
+#gate node_modules ready
+#gate typecheck/apps/common-lisp: npm run check
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/6e0822-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T08:09:37.891Z
+#gate enforced: 488 of the tree's 9663 files (its declared inputs), traced
+test/entry.test.ts(47,39): error TS2339: Property 'file' does not exist on type 'never'.
+test/entry.test.ts(47,47): error TS2339: Property 'id' does not exist on type 'never'.
+test/entry.test.ts(47,53): error TS2339: Property 'calls' does not exist on type 'never'.
+test/entry.test.ts(48,20): error TS2339: Property 'end' does not exist on type 'never'.
+test/entry.test.ts(48,36): error TS2339: Property 'start' does not exist on type 'never'.
+test/entry.test.ts(48,55): error TS2339: Property 'end' does not exist on type 'never'.
+test/entry.test.ts(113,42): error TS2339: Property 'file' does not exist on type 'never'.
+test/entry.test.ts(113,50): error TS2339: Property 'id' does not exist on type 'never'.
+test/entry.test.ts(113,56): error TS2339: Property 'calls' does not exist on type 'never'.

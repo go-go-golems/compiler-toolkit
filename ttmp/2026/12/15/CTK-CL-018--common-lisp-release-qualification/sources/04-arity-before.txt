@@ -1,0 +1,135 @@
+#gate node_modules ready
+#gate cl/qual-debug: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/tracing.test.ts test/session.test.ts test/recovery.test.ts test/native-machine.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/tracing.test.ts test/session.test.ts test/recovery.test.ts test/native-machine.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T05:54:40.781Z
+#gate enforced: 533 of the tree's 9207 files (its declared inputs), traced
+✔ the ordinary path runs every region, including defaults and recursive closures, with both specializations disabled (3275.136396ms)
+✔ two captured functions, recursive reentry and opaque packets retain identities through collection (4035.855517ms)
+✔ the evaluated callable survives a change to its cell while the last argument runs (234.613422ms)
+✔ a transfer crosses bytecode, host callbacks, a pending cleanup and a resumed tagbody (3815.380243ms)
+✔ old bytecode callers see relocated native closures and old function objects still run (249.760586ms)
+✔ the live debugger sees a direct lexical write and can transfer into a suspended compiled caller (3428.97756ms)
+✔ a generated entry reporting an inappropriate PC cannot execute a VM instruction (85.870984ms)
+✔ a native type predicate that reorders a class cannot redirect an assignment to the old neighbor (3650.724699ms)
+✔ the relocated counter preserves its old cell across collecting callbacks, replacement, throw and restart (3490.627473ms)
+✔ a primitive failure carries its operands into a live Lisp handler before cleanup (7691.044949ms)
+✔ the runtime distinguishes cell, type, control and argument failures (5039.742758ms)
+✔ a declining warning handler permits output, MUFFLE-WARNING exits through cleanup (3459.530449ms)
+✔ CERROR offers a lazy report and returns only through its own CONTINUE (3087.266766ms)
+✔ reports write streamed text and invoke lexical closures, object output respects escaping (2666.997248ms)
+✔ the debugger hook executes with its previous value disabled and can recover without a client (2186.782167ms)
+✔ a live debugger separates passive inspection, report callbacks and lexical transfer (3510.491726ms)
+✔ BREAK disables the hook, and break-on-signals pauses before normal handler search (2089.721755ms)
+✔ returning interactive actions retain packets, leaving the stop runs protected cleanups exactly once (2006.666681ms)
+✔ old closure keeps its mutable location, direct calls see redefinition (4604.062691ms)
+✔ pending packets, dynamic restoration and superseding transfers (2463.803534ms)
+✔ nonlocal exits preserve destination demand and invalidate escaped targets (2477.782846ms)
+✔ GO crosses a closure and cleanup repeatedly, including a final tag (2231.556889ms)
+✔ binding defaults are sequential, rest retains duplicate keywords and first value wins (2369.588834ms)
+✔ parallel and sequential specials, defaults and skipped DEFVAR initializers (2452.468177ms)
+✔ zero results and multiple-value calls, padding, discards and saved packets (2194.465597ms)
+✔ shared captured mutations and transitive captures differ across factory calls (2092.176995ms)
+✔ abrupt primitive errors run cleanups and report a source offset (2130.34775ms)
+✔ metadata follows a live literal vector through collection and release (2087.736549ms)
+✔ Lisp recursion uses the VM stack and returns through every continuation (764.313269ms)
+✔ interactive input resumes only an unfinished suffix and binds history across submissions (1927.588122ms)
+✔ a top-level form can change how the next form is read (2295.324895ms)
+✔ variable updates evaluate side effects before fetching the stored value (1760.492426ms)
+✔ escaping local functions keep their code without an extra mutable location (1441.989949ms)
+✔ history belongs to the initial world and only REPL evaluation advances it (51.140038ms)
+✔ TIME and TRACE preserve lexical bindings and value packets in vm (5513.271787ms)
+✔ TIME and TRACE preserve lexical bindings and value packets in native (6129.818574ms)
+✔ a reporting stream can invoke Lisp and collect before delivering a fresh result packet (190.386919ms)
+✔ saved trace names reattach to restored definitions and do not leak into a new session (236.392159ms)
+✖ STEP suspends real calls and resumes the same evaluated function in vm (1547.938572ms)
+✖ STEP suspends real calls and resumes the same evaluated function in native (2516.004547ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 38
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 46408.554984
+
+✖ failing tests:
+
+test at test/tracing.test.ts:123:38
+✖ STEP suspends real calls and resumes the same evaluated function in vm (1547.938572ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /STEP requires one form/. Input:
+
+  'AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n' +
+    '+ actual - expected\n' +
+    '\n' +
+    "+ 'PROGRAM-ERROR'\n" +
+    "- 'SIMPLE-CONDITION'\n"
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/test/tracing.test.ts:160:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    + actual - expected
+
+    + 'PROGRAM-ERROR'
+    - 'SIMPLE-CONDITION'
+
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/test/tracing.test.ts:133:12
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/debugger.ts:89:7
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at stopAt (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/debugger.ts:82:14)
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/conditions.ts:151:7)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/machine.ts:687:62),
+    expected: /STEP requires one form/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at test/tracing.test.ts:123:38
+✖ STEP suspends real calls and resumes the same evaluated function in native (2516.004547ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /STEP requires one form/. Input:
+
+  'AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n' +
+    '+ actual - expected\n' +
+    '\n' +
+    "+ 'PROGRAM-ERROR'\n" +
+    "- 'SIMPLE-CONDITION'\n"
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/test/tracing.test.ts:160:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    + actual - expected
+
+    + 'PROGRAM-ERROR'
+    - 'SIMPLE-CONDITION'
+
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/test/tracing.test.ts:133:12
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/debugger.ts:89:7
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at stopAt (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/debugger.ts:82:14)
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/conditions.ts:151:7)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/cf6da0-j3/enforce/apps/common-lisp/src/world/machine.ts:687:62),
+    expected: /STEP requires one form/,
+    operator: 'throws',
+    diff: 'simple'
+  }

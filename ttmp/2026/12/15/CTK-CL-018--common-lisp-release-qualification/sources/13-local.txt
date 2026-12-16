@@ -1,0 +1,45 @@
+#gate node_modules ready
+#gate cl/obligations: bash -ec node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/13-obligations.mjs
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/13-obligations.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/d3e8c4-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:27:13.885Z
+#gate enforced: 536 of the tree's 9550 files (its declared inputs), traced
+OBSERVE {"engine":"vm","id":"place-once","result":["10","0","10"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"index-policy","result":[":BAD","2"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"held-closure","result":["7","6","NIL"],"entries":0,"invocations":0}
+CLOSURE vm released
+OBSERVE {"engine":"vm","id":"values-after-cleanup","result":["1","NIL","3","(:INNER)",":OUTER"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"live-redefinition","result":["6","9"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"load-extent","result":["(NIL \"OBSERVATION\" T)","T","T","T"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"init-once","result":["1","(1)","T","1"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"live-restart","result":["7","8","(SIMPLE-ERROR :UNWIND :RESTART)"],"entries":0,"invocations":0}
+OBLIGATIONS x64 v24.18.0 vm 8 place-once,index-policy,held-closure,values-after-cleanup,live-redefinition,load-extent,init-once,live-restart
+OBSERVE {"engine":"native","id":"place-once","result":["10","0","10"],"entries":1,"invocations":11}
+OBSERVE {"engine":"native","id":"index-policy","result":[":BAD","2"],"entries":7,"invocations":23}
+OBSERVE {"engine":"native","id":"held-closure","result":["7","6","NIL"],"entries":3,"invocations":14}
+CLOSURE native released
+OBSERVE {"engine":"native","id":"values-after-cleanup","result":["1","NIL","3","(:INNER)",":OUTER"],"entries":2,"invocations":12}
+OBSERVE {"engine":"native","id":"live-redefinition","result":["6","9"],"entries":11,"invocations":36}
+OBSERVE {"engine":"native","id":"load-extent","result":["(NIL \"OBSERVATION\" T)","T","T","T"],"entries":7,"invocations":19}
+OBSERVE {"engine":"native","id":"init-once","result":["1","(1)","T","1"],"entries":8,"invocations":15}
+OBSERVE {"engine":"native","id":"live-restart","result":["7","8","(SIMPLE-ERROR :UNWIND :RESTART)"],"entries":5,"invocations":35}
+OBLIGATIONS x64 v24.18.0 native 8 place-once,index-policy,held-closure,values-after-cleanup,live-redefinition,load-extent,init-once,live-restart
+OBSERVE {"engine":"vm","id":"place-once","result":["10","0","10"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"index-policy","result":[":BAD","2"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"held-closure","result":["7","6","NIL"],"entries":0,"invocations":0}
+CLOSURE vm released
+OBSERVE {"engine":"vm","id":"values-after-cleanup","result":["1","NIL","3","(:INNER)",":OUTER"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"live-redefinition","result":["6","9"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"load-extent","result":["(NIL \"OBSERVATION\" T)","T","T","T"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"init-once","result":["1","(1)","T","1"],"entries":0,"invocations":0}
+OBSERVE {"engine":"vm","id":"live-restart","result":["7","8","(SIMPLE-ERROR :UNWIND :RESTART)"],"entries":0,"invocations":0}
+OBLIGATIONS x64 v24.18.0 vm 8 place-once,index-policy,held-closure,values-after-cleanup,live-redefinition,load-extent,init-once,live-restart
+OBSERVE {"engine":"native","id":"place-once","result":["10","0","10"],"entries":1,"invocations":11}
+OBSERVE {"engine":"native","id":"index-policy","result":[":BAD","2"],"entries":7,"invocations":23}
+OBSERVE {"engine":"native","id":"held-closure","result":["7","6","NIL"],"entries":3,"invocations":14}
+CLOSURE native released
+OBSERVE {"engine":"native","id":"values-after-cleanup","result":["1","NIL","3","(:INNER)",":OUTER"],"entries":2,"invocations":12}
+OBSERVE {"engine":"native","id":"live-redefinition","result":["6","9"],"entries":11,"invocations":36}
+OBSERVE {"engine":"native","id":"load-extent","result":["(NIL \"OBSERVATION\" T)","T","T","T"],"entries":7,"invocations":19}
+OBSERVE {"engine":"native","id":"init-once","result":["1","(1)","T","1"],"entries":8,"invocations":15}
+OBSERVE {"engine":"native","id":"live-restart","result":["7","8","(SIMPLE-ERROR :UNWIND :RESTART)"],"entries":5,"invocations":35}
+OBLIGATIONS x64 v24.18.0 native 8 place-once,index-policy,held-closure,values-after-cleanup,live-redefinition,load-extent,init-once,live-restart

@@ -71,6 +71,10 @@ function consume(mode, bytes) {
     assert.equal(linked.linked > 0,mode === 'native');
     assert.deepEqual(show(s,s.start()),['43']);
     if (mode === 'native') assert(s.describe().native.invocations > 0);
+    const kernel = show(s, s.evaluate(`(values (functionp (macro-function 'step))
+      (every #'boundp '(* ** *** + ++ +++ / // /// -))
+      (subtypep 'condition 'standard-object) (subtypep 'method 'standard-object))`));
+    assert.deepEqual(kernel,['T','T','T','T']);
     const results = show(s, s.evaluate(`(values (sample:next)
       (funcall (gethash *counter* *seen*)) (historical) (hit *counter*) *observed* (notice))`));
     assert.deepEqual(results,['44',':EARLIER',':LATER','12','1','1']);
@@ -81,18 +85,18 @@ function consume(mode, bytes) {
     s.world.heap.collect();
     s.world.heap.verify();
     assert.equal(env.count(),1);
-    console.log('consumer', JSON.stringify({mode, arch:process.arch, sha:sha(bytes), first:'43', results, storage,
+    console.log('consumer', JSON.stringify({mode, arch:process.arch, sha:sha(bytes), first:'43', kernel, results, storage,
       native:s.describe().native, collections:s.world.heap.describe().collections}));
   } finally { s.close(); }
 }
 
-const [job, mode, file] = process.argv.slice(2);
+const [job, option, file] = process.argv.slice(2);
 function child(job, mode, file) {
   execFileSync(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', fileURLToPath(import.meta.url),
     job,mode,file], {stdio:'inherit'});
 }
-if (job === 'produce') writeFileSync(file, produce(mode));
-else if (job === 'consume') consume(mode, readFileSync(file));
+if (job === 'produce') writeFileSync(file, produce(option));
+else if (job === 'consume') consume(option, readFileSync(file));
 else if (job === 'emit') {
   const probe = Buffer.from([0,255,65]);
   assert.deepEqual(gunzipSync(gzipSync(probe),{maxOutputLength:probe.length}), probe);
@@ -103,7 +107,7 @@ else if (job === 'emit') {
   console.log('IMAGE',process.arch,sha(bytes),compressed.toString('base64'));
 } else if (job === 'receive') {
   const sender = process.arch === 'arm64' ? 'x64' : 'arm64';
-  const record = readFileSync(path('../sources/43-'+sender+'.txt'),'utf8').trim().split(' ');
+  const record = readFileSync(option+'/43-'+sender+'.txt','utf8').trim().split(' ');
   assert.deepEqual(record.slice(0,2),['IMAGE',sender]);
   const bytes = gunzipSync(Buffer.from(record[3],'base64'), { maxOutputLength: artifactBytes });
   assert.equal(sha(bytes),record[2]);

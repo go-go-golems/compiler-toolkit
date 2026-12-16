@@ -1,0 +1,168 @@
+#gate node_modules ready
+#gate cl/readability-clients: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/format.test.ts test/format-plan.test.ts test/packages.test.ts test/printing.test.ts test/reader.test.ts test/reader-cursor.test.ts test/reader-stream.test.ts test/text.test.ts test/world-strings.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/format.test.ts test/format-plan.test.ts test/packages.test.ts test/printing.test.ts test/reader.test.ts test/reader-cursor.test.ts test/reader-stream.test.ts test/text.test.ts test/world-strings.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/dbd2ee-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T08:45:16.151Z
+#gate enforced: 536 of the tree's 9669 files (its declared inputs), traced
+✔ FORMAT graph preserves omitted and computed parameters, Unicode and clause positions (33.605391ms)
+✔ FORMAT separates logical affixes from justification and diagnoses unmatched delimiters (9.24478ms)
+✔ justification rejects layout nested in its fields or sharing an overflow control (8.776353ms)
+✔ implicit fill lowers to the existing newline directive without changing source tokens (1.294471ms)
+✔ nested FORMAT controls preserve the right argument cursor and escape destination (5549.644399ms)
+✔ FORMATTER survives a fresh load and nested callback effects execute once on the selected stream (2126.776358ms)
+✔ WRITE obeys temporary overrides, printer bounds, graph labels and readable restrictions (3491.587112ms)
+✔ logical blocks lay out buffered actions once, observing the margin and dynamic print limits (3351.059235ms)
+✔ pprint dispatch copies keep captured closures live and honor priority and deletion (2203.014857ms)
+✔ graph labels span custom printers, fallback PRINT-OBJECT and PPRINT-POP across collection (4142.178152ms)
+✔ conditional breaks, character readback and explicit unreadability (4070.801778ms)
+✔ PPRINT-POP counts requests even when NIL supplies all popped values (3683.839699ms)
+✔ PRINC changes only letters affected by readtable case and recognizes digits inside words (1958.207082ms)
+✔ printing a huge empty array bounds repeated prefixes by both level and length (1205.261994ms)
+✔ nested FORMAT fields finish their own layout and observe the logical prefix column (1217.972612ms)
+✔ every non-graphic scalar has a readable name and ~:C uses it (1951.21784ms)
+✔ shared list tails contribute labels only when visible within the length limit (2570.373589ms)
+✔ default structure syntax keeps keyword markers when printing aesthetic slot values (1206.476253ms)
+✔ FORMAT and FORMATTER consume NIL radix arguments and normalize negative padding minima (16.661347ms)
+✔ implicit fill follows loop and conditional clauses through live margins and per-line prefixes (19.96927ms)
+✔ restored fill plans consult the live table and margin and execute user printers once per item (109.043176ms)
+✔ package handles are lazy, canonical across renames, retained through deletion and eventually released (40.273384ms)
+✔ all incoming names are checked before a use, import or late export batch is published (12.72083ms)
+✔ recoverable package conflicts report the affected package and continue with explicit shadowing (902.068107ms)
+✔ dynamic package lookup is per token and per print, and feature selection leaves the binding alone (199.655558ms)
+✔ ordered declarations can reexport an imported name and relocate into a fresh loader (259.694832ms)
+✔ iteration has distinct owner and origin, tracks symbol kinds, and evaluates the designator once (267.202514ms)
+✔ property lists, copied cells and uninterned names survive collection without aliasing the spine (4211.398895ms)
+✔ logical strings, character designators, inherited NIL and the newly interned status (51.814844ms)
+✔ nickname and import recovery have local continuations and leave unrelated packages intact (2956.156604ms)
+✔ symbol operations validate datum and expected type, preserve counters and avoid inherited names (67.476224ms)
+✔ late exports select the conflicting user, preserving the accessible name on continuation (48.267225ms)
+✔ all orderings of two use edges and two exports agree with a one-name reference model (22.548329ms)
+✔ traversing the keyword package does not intern private iterator tags in it (132.72129ms)
+✔ package-qualified output preserves exact identity across readtable cases, escaping and renaming (53.192684ms)
+✔ empty NIL-element strings and displaced names use the same logical spelling (46.457233ms)
+✔ PRINT-OBJECT replacement, inherited methods, readable output and nested stream delegation (875.541495ms)
+✔ pretty selection precedes ordinary methods, and its fallback keeps children dispatchable (221.88152ms)
+✔ custom slot graphs label repeated output once and preserve print-level (4854.562439ms)
+✔ work waiting on the printer stack remains traced after a callback cuts the original list (2070.258569ms)
+✔ condition reports use the supplied destination with a generic override and default delegation (45.484026ms)
+✔ DESCRIBE dispatches to user methods, ignores values and bounds recursion on the same stream (57.407101ms)
+✔ writes to an independent destination start new labels and escaping a printer restores the graph (65.265087ms)
+✔ DESCRIBE selects stream designators without requesting input or returning a packet (42.859946ms)
+✔ field widths and mixed pretty settings preserve circular references through a live stream (74.141797ms)
+✔ pprint table errors describe the accepted tables and NIL defaults in the active world (2848.713965ms)
+✔ readable symbols resolve with the standard readtable across case modes and package prefixes (183.283111ms)
+✔ a real pprint priority is required before inserting or replacing an entry (96.191322ms)
+✔ pretty mode conditions describe the keyword choices even outside a logical block (35.611582ms)
+✔ unreadable delimiters count absent forms, and structure names preserve their package (46.261411ms)
+✔ a complete list does not consult the next stream chunk and positions count UTF-16 units (44.588892ms)
+✔ copied classes include escapes, string delimiters, whitespace and independent dispatch definitions (11.272354ms)
+✔ suppression skips semantic failures, disabled eval, skipped graphs and repeated arrays (22.2427ms)
+✔ each standard character can acquire escape, whitespace and quote syntax without sharing edits (81.220985ms)
+✔ the host and Lisp must both permit read-time evaluation, even during recursive reads (627.58011ms)
+✔ a recursive reader shares pending labels while a different stream gets its own definitions (2688.111545ms)
+✔ both direct and dispatch closures survive a copied readtable and are reclaimed on replacement (2000.976629ms)
+✔ a macro returning no values skips a token, a nonlocal exit leaves the stream usable (58.819391ms)
+✔ character and token boundaries agree with readtable macros, bounded Unicode strings and EOF (89.410195ms)
+✔ readers preserve signed zero, radix, logical strings and the caller’s feature and float bindings (49.888847ms)
+✔ source spans include characters consumed directly by the Lisp callback (2112.28286ms)
+✔ saved ordinary and dispatch readers are independently callable, including after replacement (2432.664808ms)
+✔ suppression invokes custom functions in the suppressed context without interning skipped data (27.01424ms)
+✔ suppression consumes undefined dispatch tokens and preserves structural reader errors (65.563609ms)
+✖ READ on a terminal waits for required characters only and preserves a subsequent form (54.021312ms)
+✔ nested independent READ shadows labels, recursive READ-DELIMITED-LIST shares them (23.391864ms)
+✔ changing the syntax table during a read changes the next token without altering existing graph labels (20.028338ms)
+✔ READ-FROM-STRING respects leftmost keyword values and strict malformed input checks (67.378121ms)
+✔ explicit host readtable selection roots copied Lisp entries until the reader is closed (2182.571792ms)
+✔ successive reads resolve in the current package and retain separate UTF-16 occurrences (55.629916ms)
+✔ package separators survive escaping and external references check visibility (21.176343ms)
+✔ readtable callbacks are synchronous and copied syntax can be inspected without reading (22.616252ms)
+✔ feature selection consumes skipped forms without resolving symbols or leaking labels (25.282563ms)
+✔ quotation records synthetic head ranges and nested comma depth (26.98726ms)
+✔ radix, ratios, decimal points, exponent markers and complex components survive stress collection (40.209394ms)
+✔ circular pairs, vector padding, repeated strings and fresh symbols keep graph topology (24.124103ms)
+✔ graph labels are exact identities even when adjacent integers round to the same Number (11.111095ms)
+✔ labels end with the form, and malformed input cannot reserve unbounded vectors or stack (44.039726ms)
+✔ standard syntax preserves escaped names, package status, case, strings and Unicode characters (21.998043ms)
+✔ repeated identities in dotted tails and complex components survive readable output (13.906342ms)
+✔ a form can change syntax, skip typed literals or share a pending label across recursive callbacks (15.29212ms)
+✔ macro recursion reaches the documented boundary and implicit padding is cumulative (27.759227ms)
+✔ the graph scan needs labels only for repeated identities (4.348773ms)
+ℹ {"shape":"proper list","allPairs":4,"labels":0,"characters":9,"text":"(A B C D)"}
+ℹ {"shape":"shared tail","allPairs":5,"labels":1,"characters":20,"text":"((A . #1=(B C)) #1#)"}
+ℹ {"shape":"self loop","allPairs":1,"labels":1,"characters":12,"text":"#1=(A . #1#)"}
+✔ (values (char-upcase #\ß) (char-downcase #\İ)
+      (string-upcase "ßéİµſς水😀az") (string-downcase "ßéİµſς水😀AZ")
+      (string-capitalize "élève foo-bar")) (82.441677ms)
+✔ (values #\sPaCe #\u+0000 #\LineFeed) (4.811278ms)
+✔ (values 'a #\a #\A "a" "" #\space #\Newline) (1.643287ms)
+✔ (values #\; #\( #\) #\" #\\ #\' #\Tab) (1.396983ms)
+✔ (values "A;\"b\\c" "x
+y" "a\nb") (4.872651ms)
+✔ (values (char "x🦉z" 1) (length "x🦉z") (char-code #\🦉) (code-char 129417)) (10.811792ms)
+✔ (values (string :word) (symbol-name 'said) (character :z) (string #\a)) (30.358416ms)
+✔ (values (consp #\a) (consp "a") (symbolp "A") (characterp 'a) (stringp "a")) (5.411672ms)
+✔ (values (char/= #\a #\b #\a) (char-not-equal #\A #\b #\a) (char<= #\a #\a #\b)
+       (char-lessp #\A #\b #\C) (char= #\a #\A)) (12.140161ms)
+✔ (values (digit-char 15 16) (digit-char-p #\f 16) (digit-char-p #\F 15)
+       (digit-char 10) (digit-char-p #\@ 36)) (7.86226ms)
+✔ (values (standard-char-p #\Newline) (graphic-char-p #\Tab)
+      (alphanumericp #\0) (alpha-char-p #\0) (upper-case-p #\Z) (char-downcase #\Z)) (9.076052ms)
+✔ (let ((x "a") (y (copy-seq "a")))
+     (values (eq x y) (equal x y) (tree-equal x y) (equalp '("A" #\b) '("a" #\B)))) (30.468251ms)
+✔ (values (string= "abc" "abc") (string/= "zzabc" "abd" :start1 2) (string< "" "a") (string>= "ab" "ab")) (24.172426ms)
+✔ (values (string-not-lessp "0AbC3" "xab" :start2 1 :start1 1 :end1 3) (string-lessp "a" "B")) (9.751551ms)
+✔ (values (string-upcase "aBcde" :start 1 :end 4) (string-capitalize "abc 3a-BB" :start 1)) (9.329412ms)
+✔ (values (subseq "🦉xy" 1 3) (reverse "x🦉z") (copy-seq nil) (subseq '(1 2 3) 1 2)) (19.873139ms)
+✔ (let ((x 0)) (values (make-string 2 :initial-element (progn (incf x) #\a)
+         :initial-element (progn (incf x) #\b)) x)) (8.936088ms)
+✔ (let ((x (make-string 2 :initial-element #\a)) (i 0))
+     (values (setf (schar (progn (incf i) x) (1- i)) #\B) x)) (10.766272ms)
+✔ (catch :end (string= "x" (throw :end (values "y" #\z)))) (19.902523ms)
+✔ a string spanning two pages retains identity through conses and repeated calls (163.182848ms)
+✔ entry resolution and character names cannot alias ASCII through Unicode expansion (1.166459ms)
+✔ reader diagnostics keep source positions across a literal newline (0.466042ms)
+✔ character and string relations agree across equal, earlier and later scalar pairs (81.417107ms)
+✔ inequality checks nonadjacent duplicates, and scalar order differs from UTF-16 order (3780.715772ms)
+✔ bounded comparisons report first-string locations at mismatches and prefix ends (2881.513127ms)
+✔ all supported radices round-trip every digit and reject the first invalid one (39.828778ms)
+✔ scalar conversions, names, ASCII predicates and literal designators (2012.493723ms)
+✔ bounded case mapping resets word state at the range start and preserves aliases only for destructive forms (1444.394899ms)
+✔ setting CHAR and SCHAR evaluates the string, position and value once in order (2009.727547ms)
+✔ repeated string allocation charges exactly one header and a word per scalar before filling (0.684831ms)
+✔ character designators and argument domains signal through Lisp handlers (3457.643937ms)
+ℹ tests 114
+ℹ suites 0
+ℹ pass 113
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 42314.564783
+
+✖ failing tests:
+
+test at test/reader-stream.test.ts:163:1
+✖ READ on a terminal waits for required characters only and preserves a subsequent form (54.021312ms)
+  AssertionError [ERR_ASSERTION]: (let ((x (read))) (values (symbol-name (first x)) (second x)))
+  + actual - expected
+
+    [
+  +   '"α"',
+  -   '"Α"',
+      '2'
+    ]
+
+      at check (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/dbd2ee-j3/enforce/apps/common-lisp/test/reader-stream.test.ts:11:12)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/dbd2ee-j3/enforce/apps/common-lisp/test/reader-stream.test.ts:173:3)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ '"α"', '2' ],
+    expected: [ '"Α"', '2' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

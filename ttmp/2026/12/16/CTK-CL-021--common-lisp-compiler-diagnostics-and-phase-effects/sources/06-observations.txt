@@ -1,0 +1,28 @@
+cl/diagnostic-focused @arm64 j9483
+  passed tests total 130 in 2 modes
+cl/diagnostic-focused @x64 j9482
+  passed tests total 130 in 2 modes
+cl/diagnostic-observe @arm64 j9485
+  condition records 64
+cl/diagnostic-observe-sbcl @x64 j9486
+  condition records 32
+cl/diagnostic-observe @x64 j9484
+  condition records 64
+cl/diagnostic-schema-native @arm64 j9490
+  receipt packets 18 histories 18
+cl/diagnostic-schema-native @x64 j9489
+  receipt packets 18 histories 18
+cl/diagnostic-schema-sbcl @x64 j9491
+  receipt packets 5 histories 5
+cl/diagnostic-schema-vm @arm64 j9488
+  receipt packets 18 histories 18
+cl/diagnostic-schema-vm @x64 j9487
+  receipt packets 18 histories 18
+sources/06-remote-schema-native-arm64.txt.gz
+     18 PACKET=20 UNPACK=10 SUMMARY=199
+sources/06-remote-schema-native-x64.txt.gz
+     18 PACKET=20 UNPACK=10 SUMMARY=199
+sources/06-remote-schema-vm-arm64.txt.gz
+     18 PACKET=0 UNPACK=0 SUMMARY=0
+sources/06-remote-schema-vm-x64.txt.gz
+     18 PACKET=0 UNPACK=0 SUMMARY=0

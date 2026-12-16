@@ -9,6 +9,11 @@ import type { Value } from '../src/index.ts';
 const ch = (character: string) => ({ character });
 const str = (string: string) => ({ string });
 const cases: [string, Value[]][] = [
+  [String.raw`(values (char-upcase #\ß) (char-downcase #\İ)
+      (string-upcase "ßéİµſς水😀az") (string-downcase "ßéİµſς水😀AZ")
+      (string-capitalize "élève foo-bar"))`,
+    [ch('ß'), ch('İ'), str('ßéİµſς水😀AZ'), str('ßéİµſς水😀az'), str('éLèVe Foo-Bar')]],
+  [String.raw`(values #\sPaCe #\u+0000 #\LineFeed)`, [ch(' '), ch('\0'), ch('\n')]],
   [String.raw`(values 'a #\a #\A "a" "" #\space #\Newline)`,
     ['A', ch('a'), ch('A'), str('a'), str(''), ch(' '), ch('\n')]],
   [String.raw`(values #\; #\( #\) #\" #\\ #\' #\Tab)`,
@@ -67,6 +72,11 @@ test('a string spanning two pages retains identity through conses and repeated c
     assert.equal(pair.car, s);
     assert.deepEqual(end, str('aZ'));
   }
+});
+
+test('entry resolution and character names cannot alias ASCII through Unicode expansion', () => {
+  assert.throws(() => compileSource('(defun ss () 1)', { entry: 'ß' }), /unknown entry ß/);
+  assert.throws(() => compileSource(String.raw`#\ſpace`), /unsupported token/);
 });
 
 test('reader diagnostics keep source positions across a literal newline', () => {

@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+uu (x64): up, executor connected; may use 16 of 16 cores, 6.51 charged; load 12.84 17.59 16.53 of 32 CPUs, sampled 4 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 47.4 of 62.7 GiB free; 16 cores beside a timed run
+  j8996 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 10705 s, for ctk-cl-018-qualify
+  j9931 cl/rt-native @x64, 1 items, 1 cores, 1410 s, for ctk-cl-023-profiles
+  j9929 cl/rt-vm @x64, 1 items, 1 cores (charged 0.63, as measured), 1410 s, for ctk-cl-023-profiles
+  j9940 cl/asdf-native-ppcre-preload @x64, 1 items, 1 cores, 1402 s, for ctk-cl-023-upstream
+  j9936 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores (charged 0.66, as measured), 1402 s, for ctk-cl-023-upstream
+  j9938 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 1347 s, for ctk-cl-023-upstream
+bling (arm64): up, executor connected; may use 10 of 10 cores, 8.92 charged; load 6.18 6.41 5.85 of 20 CPUs, sampled 9 s ago; CPU wait 1 % on the gate's CPUs (host PSI 0 %); 58.0 of 121.7 GiB free
+  j8997 cl/asdf-native-ppcre-upstream @arm64, 1 items, 1 cores (charged 2.17, as measured), 5792 s, for ctk-cl-018-qualify
+  j9932 cl/rt-native @arm64, 1 items, 1 cores (charged 1.14, as measured), 1410 s, for ctk-cl-023-profiles
+  j9930 cl/rt-vm @arm64, 1 items, 1 cores (charged 1.2, as measured), 1410 s, for ctk-cl-023-profiles
+  j9941 cl/asdf-native-ppcre-preload @arm64, 1 items, 1 cores, 1402 s, for ctk-cl-023-upstream
+  j9937 cl/asdf-ppcre-upstream @arm64, 1 items, 1 cores (charged 1.24, as measured), 1402 s, for ctk-cl-023-upstream
+  j9939 cl/asdf-native-ppcre-upstream @arm64, 1 items, 1 cores (charged 2.17, as measured), 1303 s, for ctk-cl-023-upstream

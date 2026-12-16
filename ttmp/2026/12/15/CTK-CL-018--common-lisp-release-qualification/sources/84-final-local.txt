@@ -1,0 +1,35 @@
+.gate.d/81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts
+.gate.d/82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts
+.gate.d/83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts
+.gate.d/84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-install for ctk-cl-018-install on tree 090020a80cb892f9 (HEAD 83a378b + changes): 4 demands, 4 items before listing
+  required    cl/install-node22                   x64
+  required    cl/install-artifacts                x64
+  required    cl/install-upgrade                  x64
+  required    cl/install-systems                  x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 3 demands of other architectures left out (cl/install-artifacts, cl/install-upgrade, cl/install-systems)
+submitted r1: test ctk-cl/018-install: 4 items, expected about 4 min (configured times: no run of these suites measured yet)
+[1:00] r1: 0 of 4 items have an outcome; 3 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 0 of 4 items have an outcome; 3 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+  r1 still active. cl/install-upgrade@x64 failed by submitted rules. cl/install-upgrade on laptop: exited 1; log laptop:gated/local-jobs/b95a03-j4/log
+  npm run gate -- log r1 cl/install-upgrade@x64
+[3:00] r1: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+[4:00] r1: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test ctk-cl/018-install (r1) on tree 090020a80cb892f9 after 4:14: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/install-node22,cl/install-artifacts,cl/install-upgrade,cl/install-systems: part of test's plan
+  (judged by the expectations it was submitted with, config 7d25df135a18; this checkout is tree e314824f6a3a9ad8)
+pass  cl/install-node22 @x64               laptop    ok 1
+pass  cl/install-artifacts @x64            laptop    ok 1
+FAIL  cl/install-upgrade @x64              laptop    ok 0 (1 failed)
+      cl/install-upgrade on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/b95a03-j4/log
+      cl/install-upgrade/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  cl/install-systems @x64              laptop    ok 1
+ledger: 4 required items: 3 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/install-upgrade @x64  cl/install-upgrade  [j4]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/install-upgrade@x64
+removed .gate.d/81-install.local.ts, .gate.d/82-artifacts.local.ts, .gate.d/83-compatibility.local.ts, .gate.d/84-systems.local.ts

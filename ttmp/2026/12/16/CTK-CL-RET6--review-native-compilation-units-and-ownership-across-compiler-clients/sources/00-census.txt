@@ -1,0 +1,22 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/window-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/scripts/00-probe.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/168e5d-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:51:00.726Z
+#gate enforced: 542 of the tree's 9652 files (its declared inputs), traced
+probe [ 3482, 3482 ] equal true {
+  linked: 2,
+  released: 0,
+  bytes: 27360,
+  liveBytes: 27360,
+  entries: 2,
+  regions: 2,
+  invocations: 2,
+  steps: 8,
+  fast: 2,
+  misses: 0,
+  kernelHits: 0,
+  kernelMisses: 0,
+  wordsIn: 2,
+  wordsOut: 2,
+  requests: { done: 2 }
+}

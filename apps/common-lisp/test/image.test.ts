@@ -6,7 +6,7 @@ import { imageFormat } from '../src/world/image.ts';
 import { memFS } from '@go-go-golems/ctk-run/wasi';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Heap, Session, World, memoryFiles, restore, printer } from '../src/index.ts';
+import { Heap, Session, World, memoryFiles, onEntry, restore, printer } from '../src/index.ts';
 import { fromCore } from '../src/world/bytecode.ts';
 import { reindexTable } from '../src/world/hash-tables.ts';
 import { decodeArena, encoder } from '../src/world/image-arena.ts';
@@ -265,6 +265,19 @@ function printed(s: Session, src: string) {
   return s.evaluate(src).map(x => p.print(x));
 }
 
+test('saved worlds require the current kernel bindings and built-in type relationships', () => {
+  const bytes = savedSession('(defvar *application-state* 23) (define-condition example (warning) ())');
+  const body = unframe(imageFormat, bytes);
+  assert.throws(() => restore(frame('CTK-IMAGE/2', body)), /artifact format/);
+  const s = restore(bytes);
+  try {
+    assert.deepEqual(printed(s, `(values *application-state* (functionp (macro-function 'step))
+      (every #'boundp '(* ** *** + ++ +++ / // /// -))
+      (subtypep 'example 'standard-object) (subtypep 'method 'standard-object))`),
+      ['23', 'T', 'T', 'T', 'T']);
+  } finally { s.close(); }
+});
+
 test('obsolete layouts migrate lazily and preserve shared cells, future classes and condition readers', () => {
   const bytes = savedSession(`
     (defvar *updates* 0)
@@ -480,11 +493,14 @@ test('reframing does not bypass digest, entry, program and closure checks', () =
   wrong[wrong.length-1] ^= 1;
   assert.throws(() => restore(wrong), /checksum/);
   assert.throws(() => restore(bytes, undefined, { maxBytes: bytes.length-1 }), /byte limit/);
+  const delayed = onEntry({ compile() { throw Error('unexpected compile'); } })
+    .when(() => { throw Error('unexpected entry'); });
   function altered(edit: (arena: unknown[][], body: unknown[][]) => void) {
     const [arena, body] = unframe(imageFormat, bytes) as [unknown[][],unknown[][]];
     edit(arena, body);
-    return () => restore(frame(imageFormat, [arena, body]));
+    return () => restore(frame(imageFormat, [arena, body]), s => s.use(delayed));
   }
+  assert.throws(altered((_, body) => { body[4][2] = []; }), /incompatible built-in type hierarchy/);
   assert.throws(altered((_, body) => { body[1][0] = 'absent'; }), /different Lisp library/);
   assert.throws(altered((_, body) => { body[0] = ['COMMON-LISP-USER','NO-SUCH-ENTRY']; }),
     /missing image entry/);

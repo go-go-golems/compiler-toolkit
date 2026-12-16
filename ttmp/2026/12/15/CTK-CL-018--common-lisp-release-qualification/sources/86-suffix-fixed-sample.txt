@@ -1,0 +1,17 @@
+#gate node_modules ready
+#gate cl/print-suffix: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/86-print-effects.mjs suffix /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c0bcf8-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T06:27:05.951Z
+#gate enforced: 544 of the tree's 9234 files (its declared inputs), traced
+TREE 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9 906
+REGISTERED 21830 SHARED 21829 BY-CHARACTER 82 EXTRA [ 'DISASSEMBLE.ERROR.3' ]
+DIGEST-RAW ad522199c293f9ad5cc8e88e34aac6b01bda7ab920ce7b4d64e8161a504db8eb DIGEST-COMMON 1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3
+OBSERVE ["FORMAT.A.58",true,""]
+OBSERVE ["FORMATTER.A.58",true,""]
+OBSERVE ["FORMAT.LOGICAL-BLOCK.22",true,""]
+OBSERVE ["FORMAT.LOGICAL-BLOCK.25",true,""]
+OBSERVE ["FORMAT.LOGICAL-BLOCK.27",true,""]
+OBSERVE ["FORMAT.LOGICAL-BLOCK.28",true,""]
+OBSERVE ["FORMAT.LOGICAL-BLOCK.29",true,""]
+OBSERVE ["FORMAT./.17",true,""]
+OBSERVE ["FORMAT.JUSTIFY.8",true,""]
+SUFFIX 1164

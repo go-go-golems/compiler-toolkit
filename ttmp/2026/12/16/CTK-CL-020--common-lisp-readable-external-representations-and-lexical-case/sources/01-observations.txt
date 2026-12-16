@@ -1,0 +1,53 @@
+#gate node_modules ready
+#gate cl/readability-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/scripts/01-round-trip.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/d49dbd-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T08:26:36.799Z
+#gate enforced: 537 of the tree's 9654 files (its declared inputs), traced
+INVOCATIONS vm 0
+vm layout file "(#\\\n 123)"
+LAYOUT 32 10
+CASE ß ß ß SS SS NEUTRAL
+CASE é é é É É NEUTRAL
+CASE İ İ İ İ İ NEUTRAL
+CASE µ µ µ Μ Μ NEUTRAL
+CASE ſ ſ ſ S S NEUTRAL
+CASE ς ς ς Σ Σ NEUTRAL
+COLLISION T
+RADIX NIL matched errors NIL
+RADIX T matched errors NIL
+UNPAIRED 16-to-10 10
+FLOAT SINGLE-FLOAT T signs T
+FLOAT DOUBLE-FLOAT T signs T
+UNPAIRED DOUBLE-to-SINGLE SINGLE-FLOAT
+
+INVOCATIONS native 2841
+native layout file "(#\\\n 123)"
+LAYOUT 32 10
+CASE ß ß ß SS SS NEUTRAL
+CASE é é é É É NEUTRAL
+CASE İ İ İ İ İ NEUTRAL
+CASE µ µ µ Μ Μ NEUTRAL
+CASE ſ ſ ſ S S NEUTRAL
+CASE ς ς ς Σ Σ NEUTRAL
+COLLISION T
+RADIX NIL matched errors NIL
+RADIX T matched errors NIL
+UNPAIRED 16-to-10 10
+FLOAT SINGLE-FLOAT T signs T
+FLOAT DOUBLE-FLOAT T signs T
+UNPAIRED DOUBLE-to-SINGLE SINGLE-FLOAT
+
+SBCL layout file "(#\\Space\n 123)"
+LAYOUT 32 32
+CASE ß ß ß ß ß NEUTRAL
+CASE é É É É É BOTH
+CASE İ İ İ İ İ NEUTRAL
+CASE µ µ µ Μ µ NEUTRAL
+CASE ſ ſ ſ S ſ NEUTRAL
+CASE ς ς ς ς ς NEUTRAL
+COLLISION NIL
+RADIX NIL matched errors ((2 (0 -1 16 255 12345678912345678901234567890 -19/255 FACE 100.0 2.0 SS Z 1.25 1.0d-7 0.5d0 1.0e8)))
+RADIX T matched errors ((2 (0 -1 16 255 12345678912345678901234567890 -19/255 FACE 100.0 2.0 SS Z 1.25 1.0d-7 0.5d0 1.0e8)))
+UNPAIRED 16-to-10 10
+FLOAT SINGLE-FLOAT T signs T
+FLOAT DOUBLE-FLOAT T signs T
+UNPAIRED DOUBLE-to-SINGLE SINGLE-FLOAT

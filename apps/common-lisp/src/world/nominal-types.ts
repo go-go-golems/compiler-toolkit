@@ -40,8 +40,10 @@ function linearize(root: Word, bases: (node: Word) => readonly Word[]) {
   return result;
 }
 
-const standard = ['CLASS', 'STANDARD-CLASS', 'STRUCTURE-CLASS', 'BUILT-IN-CLASS', 'STANDARD-OBJECT',
-  'GENERIC-FUNCTION', 'STANDARD-GENERIC-FUNCTION', 'METHOD', 'STANDARD-METHOD', 'METHOD-COMBINATION'];
+// The name STANDARD-GENERIC-FUNCTION describes the default callable class.
+// Its instances are machine closures, and methods are dedicated records.
+// Neither representation has extensible instance slots. STREAM does.
+const standard = ['CLASS', 'STANDARD-CLASS', 'STRUCTURE-CLASS', 'BUILT-IN-CLASS', 'STANDARD-OBJECT', 'STREAM'];
 // These finer predicates do not introduce independently specializable classes.
 const classifiers = ['BOOLEAN', 'KEYWORD', 'STANDARD-CHAR', 'COMPILED-FUNCTION'];
 
@@ -71,6 +73,14 @@ export abstract class NominalTypes {
 
   restoreTypes(data: unknown, read: Read) {
     const state = nominalState.read(data, read);
+    // The fresh kernel and the image share interned standard symbols.
+    // User types may extend the graph. Direct built-in parents, including
+    // their order in multiple inheritance, must agree with this runtime.
+    for (const [name, bases] of this.parents) {
+      const saved = state.parents.get(name);
+      if (!saved || saved.length !== bases.length || bases.some((base, i) => base !== saved[i]))
+        throw Error('incompatible built-in type hierarchy in image');
+    }
     this.marker = state.marker;
     this.tag = state.tag;
     replace(this.parents, state.parents);
@@ -119,7 +129,7 @@ export abstract class NominalTypes {
     };
     for (const op of ['DECLARATION', 'DYNAMIC-EXTENT', 'FTYPE', 'IGNORABLE', 'IGNORE', 'INLINE',
       'NOTINLINE', 'OPTIMIZE', 'SPECIAL', 'TYPE']) world.symbol(world.cl(op)).declaration = true;
-    group('STANDARD-OBJECT', 'CLASS', 'METHOD', 'METHOD-COMBINATION', 'GENERIC-FUNCTION');
+    group('STANDARD-OBJECT', 'CLASS', 'STREAM', 'CONDITION', 'METHOD');
     group('METHOD', 'STANDARD-METHOD');
     group('GENERIC-FUNCTION', 'STANDARD-GENERIC-FUNCTION');
     group('FUNCTION', 'GENERIC-FUNCTION');
@@ -167,7 +177,7 @@ export abstract class NominalTypes {
     const w = this.world;
     const names = new Set(this.parents.keys());
     for (const name of ['T', 'HASH-TABLE', 'PACKAGE', 'RANDOM-STATE', 'READTABLE', 'RESTART',
-      'STRUCTURE-OBJECT', ...standard]) names.add(w.cl(name));
+      'STRUCTURE-OBJECT', 'METHOD-COMBINATION', ...standard]) names.add(w.cl(name));
     for (const name of classifiers) names.delete(w.cl(name));
     for (const name of names) {
       if (this.classes.has(name)) continue;
@@ -256,6 +266,8 @@ export abstract class NominalTypes {
       const cls = keep(old !== undefined && this.className(old) === name ? old : this.forward(name));
       if (!this.isStandard(cls)) fault('expected a standard class', 'ERROR');
       const parents = names.map(parent => keep(this.classes.get(parent) ?? this.forward(parent)));
+      for (const parent of parents)
+        if (h.get(parent, 0) === w.cl('BUILT-IN-CLASS')) fault('cannot subclass a built-in class', 'ERROR');
       // A layout-only revision still runs the instance update protocol.
       // Its class identity and the precedence facts used by dispatch persist.
       const previous = h.get(cls, 4);
@@ -350,12 +362,17 @@ export abstract class NominalTypes {
     }
   }
 
+  hasTypeName(name: Word): boolean {
+    const w = this.world;
+    return name === w.t || name === w.nil || this.parents.has(name) || this.classes.has(name) ||
+      !!w.structures.get(name) || w.symbol(name).typeExpander.bound;
+  }
+
   /** A type name and a declaration identifier cannot name the same
    * symbol. Check both orders of definition in the live world. */
   declare(name: Word) {
-    const w = this.world, symbol = w.symbol(name);
-    if (name === w.t || name === w.nil || this.parents.has(name) || this.classes.has(name) ||
-        w.structures.get(name) || symbol.typeExpander.bound)
+    const symbol = this.world.symbol(name);
+    if (this.hasTypeName(name))
       fault('a type name cannot be a declaration identifier');
     symbol.declaration = true;
   }
@@ -376,6 +393,14 @@ export abstract class NominalTypes {
     this.parents.set(name, parents.slice());
     this.changed();
     this.orders.set(name, order);
+  }
+
+  /** Lookup by ordered direct supertypes uses symbol identity, including
+   * for private names that survive an image without a package binding. */
+  findDerived(parents: readonly Word[], accept: (name: Word) => boolean) {
+    for (const [name, bases] of this.parents)
+      if (bases.length === parents.length && bases.every((base, i) => base === parents[i]) && accept(name))
+        return name;
   }
 
   /** With proposed parents, compute the order before publishing a definition. */

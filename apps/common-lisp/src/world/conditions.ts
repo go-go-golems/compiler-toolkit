@@ -3,10 +3,11 @@ import type { MethodTable } from './generics.ts';
 import { ConditionClasses } from './condition-classes.ts';
 import { stopAt, type Debugger } from './debugger.ts';
 import type { MacroRuntime } from './expand.ts';
-import { fault, typeFault, type LispFault } from './faults.ts';
+import { fault, typeFault, LispFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
 import { Output } from './output.ts';
+import { installTracing } from './tracing.ts';
 import type { Streams } from './streams.ts';
 import { list, unpack } from './list.ts';
 import { Restarts } from './restarts.ts';
@@ -44,6 +45,15 @@ export class Conditions {
       return true;
     }, io, methods, slotNames);
     this.restarts = new Restarts(world, machine, this.output);
+    installTracing(macros, io, word => this.output.show(word), () => {
+      if (!this.debug) return;
+      return fn => h.scope(keep => {
+        if (!this.debug) return;
+        const name = machine.functionInfo(fn).name ?? world.cl('LAMBDA');
+        const condition = keep(this.simple('SIMPLE-CONDITION', h.string('Step into ~S'), [name]));
+        this.pause(condition, 'Enter the function.');
+      });
+    });
     this.handlers = world.package('CTK').intern('*HANDLERS*');
     this.hook = world.cl('*DEBUGGER-HOOK*');
     this.breaks = world.cl('*BREAK-ON-SIGNALS*');
@@ -84,7 +94,19 @@ export class Conditions {
     machine.onFault = problem => this.problem(problem);
   }
 
+  /** The final world must already own its classes, including after restore.
+   * CTK-CL-019 scripts/02-demand measured 44 charged words through the
+   * longest complete callback, restart and debugger paths on both ISAs. */
+  prepareStorage() {
+    const { world, machine } = this;
+    if (world.heap.describe().maxWords === Number.MAX_SAFE_INTEGER) return;
+    const condition = this.classes.allocate(world.cl('STORAGE-CONDITION'));
+    const refusal = new LispFault('heap word limit exceeded', 'STORAGE-CONDITION', {});
+    machine.storage = { condition, refusal, reservation: world.heap.reservation(44, refusal) };
+  }
+
   close() {
+    this.machine.storage = undefined;
     this.machine.onFault = undefined;
     this.classes.close();
   }
@@ -150,13 +172,13 @@ export class Conditions {
       this.restarts.offer(condition, 'CONTINUE', () => text, () => this.enter(condition)));
   }
 
-  private compilation?: { warnings: boolean; failed: boolean };
+  private compilation?: { boundary: Word; warnings: boolean; failed: boolean };
 
   /** Count even a warning handled or muffled by a caller. A nested
    * compilation has its own diagnostic packet and dynamic extent. */
   compiling(body: () => Word): Word[] {
     const outer = this.compilation;
-    const status = { warnings: false, failed: false };
+    const status = { boundary: this.machine.value(this.handlers), warnings: false, failed: false };
     this.compilation = status;
     try {
       const { nil, t } = this.world;
@@ -166,16 +188,21 @@ export class Conditions {
 
   private signal(condition: Word) {
     const { machine, world, handlers } = this, { heap: h, nil } = world;
-    if (this.compilation && (world.types.matches(condition, world.cl('WARNING')) ||
-        world.types.matches(condition, world.cl('ERROR')))) {
-      this.compilation.warnings = true;
-      if (!world.types.matches(condition, world.cl('STYLE-WARNING'))) this.compilation.failed = true;
-    }
     const stop = machine.value(this.breaks);
     if (stop !== nil && world.types.matches(condition, stop))
       machine.withBinding(this.breaks, nil, () => this.pause(condition, 'Continue signaling.'));
+    const status = this.compilation;
     let cursor = machine.value(handlers);
-    while (cursor !== nil) {
+    for (;;) {
+      // Local handlers prepend groups to the caller's list. Charge the
+      // compiler only if the signal reaches that shared tail, even NIL,
+      // before any caller can muffle it or take a nonlocal exit.
+      if (status && cursor === status.boundary && (world.types.matches(condition, world.cl('WARNING')) ||
+          world.types.matches(condition, world.cl('ERROR')))) {
+        status.warnings = true;
+        if (!world.types.matches(condition, world.cl('STYLE-WARNING'))) status.failed = true;
+      }
+      if (cursor === nil) break;
       const group = h.get(cursor, 0);
       cursor = h.get(cursor, 1);
       for (const binding of unpack(world, group)) {
@@ -191,7 +218,9 @@ export class Conditions {
     const { world: w } = this;
     return w.heap.scope(keep => {
       const pairs = Object.entries(problem.fields).flatMap(([k, v]) => [w.keyword(k), keep(v)]);
-      const condition = keep(this.classes.make(w.cl(problem.type), pairs));
+      const { storage } = this.machine;
+      const condition = storage && problem === storage.refusal
+        ? storage.condition : keep(this.classes.make(w.cl(problem.type), pairs));
       this.signal(condition);
       return this.enter(condition, problem.message);
     });

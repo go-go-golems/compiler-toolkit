@@ -1,0 +1,13 @@
+(in-package #:receipt-wire)
+(eval-when (:compile-toplevel) (note :report-compile))
+(eval-when (:load-toplevel) (note :report-load))
+
+(defun summary ()
+  (eval-when (:execute) (note :run))
+  (let* ((rows '((4660 5 208) (255 1 1024) (7 7 16777215)))
+         (encoded (loop for row in rows collect (apply #'packet row)))
+         (decoded (loop for record in encoded collect (multiple-value-list (unpack record)))))
+    (list encoded (equal decoded rows)
+          (reduce #'+ decoded :key #'third)
+          (handler-case (packet 10 8 42) (error () :range))
+          (handler-case (unpack 0) (error () :version)))))

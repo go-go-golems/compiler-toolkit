@@ -51,8 +51,8 @@ test('bounded comparisons report first-string locations at mismatches and prefix
       (string< "" "a") (string>= "ab" "ab") (string-not-lessp "0AbC3" "xab" :start2 1 :start1 1 :end1 3)
       (string> "xxab" "a" :start1 2) (string-equal :word "Word")
       (string= "zabc" "abc" :start1 1 :start1 2 :end2 nil))`), ['4', '0', '2', '3', '3', 'T', 'T']);
-  assert.throws(() => run('(string= "a" "a" :end2 2)'), /range out of bounds/);
-  assert.throws(() => run('(string< "abc" nil :start1 2 :end1 1)'), /range out of bounds/);
+  assert.throws(() => run('(string= "a" "a" :end2 2)'), /index out of bounds/);
+  assert.throws(() => run('(string< "abc" nil :start1 2 :end1 1)'), /index out of bounds/);
   assert.throws(() => run('(char "abc" -1)'), /index out of bounds/);
 });
 
@@ -107,8 +107,9 @@ test('setting CHAR and SCHAR evaluates the string, position and value once in or
       (values (setf (schar (progn (incf n) s) (- n 3)) (progn (incf n) #\🦉))
               (setf (char s 1) #\z) s n)))`), ['#\\🦉', '#\\z', '"🦉z"', '4']);
   assert.deepEqual(run('(values (make-string 0) (length (make-string 2)))'), ['""', '2']);
-  assert.throws(() => run('(make-string -1)'), /invalid string length/);
-  assert.throws(() => run('(make-string 99999999999999999999999999)'), /invalid string length/);
+  for (const n of ['-1', '99999999999999999999999999']) {
+    assert.deepEqual(run('(handler-case (make-string ' + n + ') (type-error (c) (type-error-datum c)))'), [n]);
+  }
   assert.throws(() => run('(make-string 1 :initial-element 0)'), /expected a character/);
 });
 
@@ -125,4 +126,24 @@ test('repeated string allocation charges exactly one header and a word per scala
   assert.throws(() => h.makeString(0x1ffffffd, c), /heap word limit/);
   assert.equal(h.text(h.makeString(0, c)), '');
   h.verify();
+});
+
+test('character designators and argument domains signal through Lisp handlers', t => {
+  const s = new Session(new World(new Heap({ stress: true, verify: true })));
+  t.after(() => s.close());
+  const show = printer(s.world);
+  const run = (source: string) => s.evaluate(source).map(x => show.print(x));
+  assert.deepEqual(run(String.raw`(values (char-code (character "🦉"))
+    (char-code (character (make-symbol "🦉")))
+    (char-code (character (make-array 3 :element-type 'character :initial-element #\x :fill-pointer 1))))`),
+    ['129417', '129417', '120']);
+  for (const [input, datum] of [
+    ['(character :many)', ':MANY'], ['(character "")', '""'], ['(character "ab")', '"ab"'],
+    ['(char-upcase 8)', '8'], ['(char-code "x")', '"x"'], ['(code-char :bad)', ':BAD'],
+    ['(digit-char-p #\\X 37)', '37'], ['(digit-char :no)', ':NO'], ['(char= #\\a nil)', 'NIL'],
+    ['(nstring-upcase :abc)', ':ABC'], ['(make-string 1 :initial-element 0)', '0'],
+  ]) assert.deepEqual(run(`(handler-case ` + input + ` (type-error (c)
+        (values (type-error-datum c)
+                (typep (type-error-datum c) (type-error-expected-type c)))))`), [datum,'NIL'], input);
+  s.world.heap.verify();
 });

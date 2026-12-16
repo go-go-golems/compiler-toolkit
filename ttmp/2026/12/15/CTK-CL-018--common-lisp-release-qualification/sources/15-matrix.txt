@@ -1,0 +1,78 @@
+Request r8844 profiles vm-x64 vm-arm64 native-x64 native-arm64
+SBCL {'pass': 21677, 'fail': 145, 'timeout': 1, 'unrun': 6}
+SBCL ordered vs stock status differences 0
+
+ PROFILE vm x64 v24.18.0 all 21828 {'pass': 21818, 'fail': 10, 'omitted': 2}
+Recorded event counts and per-process peak KiB
+entries 0 invocations 0 cases with entry 0 cases invoking code 0 linked 0 released 0 live bytes 0 peak KiB 3085864
+SBCL and CTK {('pass', 'pass'): 21677, ('fail', 'pass'): 135, ('fail', 'fail'): 10, ('timeout', 'pass'): 1, ('unrun', 'pass'): 4, ('unrun', 'omitted'): 2}
+CTK discrepancies absent from SBCL reports []
+shared fixed discrepancies 9 different printed packets []
+  FORMAT.E.26 (((1.6930574e-28 "0.1693057e-27" "1693057" "1693058" NIL)) ((3.4565324e-28 "0.3456532e-27" "3456532" "3456533" NIL)))
+  FORMAT.E.6 ((1 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0"))
+  FORMAT.F.45 "1."
+  FORMAT.F.5 ((1 "1." "1.") (1.0 "1." "1.") (1.0d0 "1." "1."))
+  FORMAT.F.8 ((1 "+1." "+1.") (1.0 "+1." "+1.") (1.0d0 "+1." "+1."))
+  FORMATTER.F.45 "1."
+  LOOP.1.40 6
+  LOOP.1.41 5
+  LOOP.1.42 -1
+  LOOP.1.43 0
+
+ PROFILE vm arm64 v26.8.1 all 21828 {'pass': 21818, 'fail': 10, 'omitted': 2}
+Recorded event counts and per-process peak KiB
+entries 0 invocations 0 cases with entry 0 cases invoking code 0 linked 0 released 0 live bytes 0 peak KiB 2910512
+SBCL and CTK {('pass', 'pass'): 21677, ('fail', 'pass'): 135, ('fail', 'fail'): 10, ('timeout', 'pass'): 1, ('unrun', 'pass'): 4, ('unrun', 'omitted'): 2}
+CTK discrepancies absent from SBCL reports []
+shared fixed discrepancies 9 different printed packets []
+  FORMAT.E.26 (((1.6930574e-28 "0.1693057e-27" "1693057" "1693058" NIL)) ((3.4565324e-28 "0.3456532e-27" "3456532" "3456533" NIL)))
+  FORMAT.E.6 ((1 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0"))
+  FORMAT.F.45 "1."
+  FORMAT.F.5 ((1 "1." "1.") (1.0 "1." "1.") (1.0d0 "1." "1."))
+  FORMAT.F.8 ((1 "+1." "+1.") (1.0 "+1." "+1.") (1.0d0 "+1." "+1."))
+  FORMATTER.F.45 "1."
+  LOOP.1.40 6
+  LOOP.1.41 5
+  LOOP.1.42 -1
+  LOOP.1.43 0
+
+ PROFILE native x64 v24.18.0 all 21828 {'pass': 21818, 'fail': 10, 'omitted': 2}
+Recorded event counts and per-process peak KiB
+entries 658050 invocations 79318786 cases with entry 21817 cases invoking code 21795 linked 54396 released 54113 live bytes 4897152 peak KiB 3850908
+No native invocation 33 of which no native entry 11
+SBCL and CTK {('pass', 'pass'): 21677, ('fail', 'pass'): 135, ('fail', 'fail'): 10, ('timeout', 'pass'): 1, ('unrun', 'pass'): 4, ('unrun', 'omitted'): 2}
+CTK discrepancies absent from SBCL reports []
+shared fixed discrepancies 9 different printed packets []
+  FORMAT.E.26 (((1.6930574e-28 "0.1693057e-27" "1693057" "1693058" NIL)) ((3.4565324e-28 "0.3456532e-27" "3456532" "3456533" NIL)))
+  FORMAT.E.6 ((1 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0"))
+  FORMAT.F.45 "1."
+  FORMAT.F.5 ((1 "1." "1.") (1.0 "1." "1.") (1.0d0 "1." "1."))
+  FORMAT.F.8 ((1 "+1." "+1.") (1.0 "+1." "+1.") (1.0d0 "+1." "+1."))
+  FORMATTER.F.45 "1."
+  LOOP.1.40 6
+  LOOP.1.41 5
+  LOOP.1.42 -1
+  LOOP.1.43 0
+
+ PROFILE native arm64 v26.8.1 all 21828 {'pass': 21818, 'fail': 10, 'omitted': 2}
+Recorded event counts and per-process peak KiB
+entries 658050 invocations 79581634 cases with entry 21817 cases invoking code 21795 linked 54396 released 54113 live bytes 19322424 peak KiB 3154528
+No native invocation 33 of which no native entry 11
+SBCL and CTK {('pass', 'pass'): 21677, ('fail', 'pass'): 135, ('fail', 'fail'): 10, ('timeout', 'pass'): 1, ('unrun', 'pass'): 4, ('unrun', 'omitted'): 2}
+CTK discrepancies absent from SBCL reports []
+shared fixed discrepancies 9 different printed packets []
+  FORMAT.E.26 (((1.6930574e-28 "0.1693057e-27" "1693057" "1693058" NIL)) ((3.4565324e-28 "0.3456532e-27" "3456532" "3456533" NIL)))
+  FORMAT.E.6 ((1 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0"))
+  FORMAT.F.45 "1."
+  FORMAT.F.5 ((1 "1." "1.") (1.0 "1." "1.") (1.0d0 "1." "1."))
+  FORMAT.F.8 ((1 "+1." "+1.") (1.0 "+1." "+1.") (1.0d0 "+1." "+1."))
+  FORMATTER.F.45 "1."
+  LOOP.1.40 6
+  LOOP.1.41 5
+  LOOP.1.42 -1
+  LOOP.1.43 0
+
+Observed profile status differences 0 []
+Shared discrepancies with differing reports []
+Cross-ISA differences in native_entries 0 []
+Cross-ISA differences in native_invocations 1 ['GET-UNIVERSAL-TIME.3']

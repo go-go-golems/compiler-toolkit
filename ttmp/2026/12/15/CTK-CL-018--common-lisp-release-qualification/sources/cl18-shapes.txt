@@ -1,0 +1,34 @@
+.gate.d/59-shapes.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/59-shapes.ts
+.gate.d/54-chapters.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 54-chapters.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts, 59-shapes.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/59-shapes.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-qualify for ctk-cl-018-qualify on tree 4185c239bc6010af (HEAD d2416f2 + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/rt-vm-sequences                  x64
+  required    cl/qual-shapes                      x64
+  --also cl/qual-shapes: test takes it already
+  --also cl/rt-vm-sequences: test takes it already
+  --also typecheck/apps/common-lisp: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/rt-vm-sequences, cl/qual-shapes)
+submitted r1: test ctk-cl/018-qualify: 3 items, expected about 2 h 15 min (configured times: no run of these suites measured yet)
+  cl/rt-vm-sequences: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[5:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[6:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[7:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[8:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[9:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[10:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-qualify (r1) on tree 4185c239bc6010af after 10:24: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/qual-shapes,cl/rt-vm-sequences,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 215171834d0f; this checkout is tree 6f3c36dc0f760e5b)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/rt-vm-sequences @x64              laptop    ok 1
+pass  cl/qual-shapes @x64                  laptop    checks-off 51, checks-on 51
+removed .gate.d/54-chapters.local.ts
+removed .gate.d/59-shapes.local.ts

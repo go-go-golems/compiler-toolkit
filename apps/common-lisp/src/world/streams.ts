@@ -6,6 +6,7 @@ import { stringLength, text } from './array-text.ts';
 import { arrayInfo, makeArray, rowMajorRef, vectorPush } from './arrays.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
+import { list } from './list.ts';
 import type { Machine } from './machine.ts';
 import { FileCursor, fileLayout, octets, streamError, type OpenFile } from './stream-file.ts';
 import type { World } from './world.ts';
@@ -295,13 +296,22 @@ export class Streams {
     if (this.world.heap.kind(symbol) !== 'symbol') typeFault(this.world, symbol, 'SYMBOL', 'expected a symbol');
     return this.add('SYNONYM-STREAM', { kind: 'synonym', symbol });
   }
+  // Constructors reject a component of the wrong type. Later I/O on a
+  // stream that changes direction still uses the operational stream check.
+  private component(word: Word, direction: 'input' | 'output') {
+    if (this.direction(word, direction)) return;
+    const w = this.world, predicate = w.cl(direction === 'input' ? 'INPUT-STREAM-P' : 'OUTPUT-STREAM-P');
+    const test = list(w.heap, [w.cl('SATISFIES'), predicate]);
+    const expected = list(w.heap, [w.cl('AND'), w.cl('STREAM'), test]);
+    typeFault(w, word, expected, 'expected an ' + direction + ' stream');
+  }
   pair(kind: 'two-way' | 'echo', input: Word, output: Word) {
-    this.require(input, 'input');
-    this.require(output, 'output');
+    this.component(input, 'input');
+    this.component(output, 'output');
     return this.add(kind.toUpperCase() + '-STREAM', { kind, input, output, replay: false });
   }
   group(kind: 'broadcast' | 'concatenated', streams: Word[]) {
-    for (const stream of streams) this.require(stream, kind === 'broadcast' ? 'output' : 'input');
+    for (const stream of streams) this.component(stream, kind === 'broadcast' ? 'output' : 'input');
     return this.add(kind.toUpperCase() + '-STREAM', kind === 'broadcast'
       ? { kind, streams: streams.slice() } : { kind, streams: streams.slice(), index: 0 });
   }

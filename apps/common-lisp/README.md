@@ -1,5 +1,7 @@
 # Common Lisp on CTK
 
+[Install the private source workspace offline](docs/install.md) for a separate runtime with its own dependency lock and native tools.
+
 ## Interactive bytecode
 
 From the repository root, start a persistent session or send it the [counter example](examples/counter.lisp).
@@ -43,6 +45,29 @@ definitions. Keep the reader open while using occurrences or compiler artifacts 
 to heap literals. A session holds its result until the next evaluation, compilation or load. Use
 `session.world.retain(word)` for values needed longer. Run trusted code only.
 
+[Declaration processing](src/world/environment.ts) uses the live type and declaration
+namespaces. Use `(declaim (declaration audit))` before `(declare (audit))` to mark
+a custom declaration. The compiler signals a mufflable `STYLE-WARNING` for an
+unrecognized extension name. A separate, detached resolver has no dynamic
+condition handlers. See [compiler interface tests](test/compiler-interface.test.ts)
+for the return values reported by `COMPILE`.
+
+`COMPILE` and `COMPILE-FILE` report two flags after the function, name or
+output pathname. A warning or error reaching the current compiler sets
+`warnings-p`. An ordinary warning or error also sets `failure-p`. A
+`STYLE-WARNING` alone leaves `failure-p` false. Each nested compilation
+tracks its own pair. A macro can handle an error or muffle a warning locally
+without flagging its successful expansion. Once a warning reaches the
+compiler, a caller can still muffle the display. CTK keeps the flags set in
+that case, unlike the SBCL run documented in the
+[diagnostic guide](../../ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md).
+
+A malformed expansion such as `(if t)` or an invalid `SPECIAL` variable
+name signals `PROGRAM-ERROR` to a Lisp caller at the corresponding resolver
+or declaration check. `HANDLER-CASE` around the compiler can recover, then
+compile corrected source in the same session. Host callback exceptions stay
+on their existing JavaScript error path.
+
 `session.world.describe()` counts packages, symbol records and symbols without a home
 package. This last count includes imported symbols whose original home no longer
 contains them. Use `session.describe()` for code and arena counters.
@@ -50,7 +75,8 @@ contains them. Use `session.describe()` for code and arena counters.
 - [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation defaults to disabled. Enable it with `session.readEval()` only for trusted source.
 - [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
 - The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The live machine supports [integer operations](src/world/integers.ts), [real arithmetic](src/world/real.ts) and [complex arithmetic](src/world/complex.ts). See [classes and generic functions](#classes-and-generic-functions) for CLOS. [System loading](#loading-systems-with-asdf) uses a pinned ASDF distribution and an explicit filesystem.
-- The [cumulative registry matrix](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/51-coverage.tsv) records 15,270 distinct names with observations through CL-017. It counts a name once across revisions. Some programs have only an archived expectation or a documented SBCL disagreement. The [coverage notes](test/ANSI.md) describe the selection and remaining gaps.
+- At [the CL-018 candidate](../../ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/92-release-decision-candidate-matrix-and-reproducible-evidence.md), the complete ordered RT run matched **21,818 of 21,828 active cases** in each of the VM and native configurations on Linux x86-64 and AArch64. The same ten cases disagreed in all four runs. The [coverage notes](test/ANSI.md) explain the omitted cases, comparisons with SBCL and limits of this claim.
+- The earlier [cumulative registry matrix](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/51-coverage.tsv) records 15,270 distinct names with observations through CL-017. It counts a name once across revisions. Some programs have only an archived expectation or a documented SBCL disagreement. The [coverage notes](test/ANSI.md) describe the selection and remaining gaps.
 - The [initial execution ledger](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/vm-fixed-set.tsv) records **800 of 800 selected expressions** matching SBCL, including 35 matches in the two specialized helper groups. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
 
 ## The standard library
@@ -98,7 +124,13 @@ Dispatch uses every required argument, including EQL specializers. The following
 
 A class and its current name are distinct. Removing a FIND-CLASS binding leaves existing objects and methods attached to the original class. Redefining a still-named class updates its instances on access. The [layout tests](test/classes.test.ts) cover unbound and shared slots, multiple inheritance, lexical initforms, CHANGE-CLASS and the update hooks. The [generic call tests](test/generics.test.ts) cover qualifier ordering, escaped next functions, custom method combinations and replacement. Condition accessors, DOCUMENTATION, PRINT-OBJECT and DESCRIBE-OBJECT also participate in dispatch. Custom metaclasses and a full Metaobject Protocol are outside the current implementation.
 
+The metaclass of `GENERIC-FUNCTION`, `STANDARD-GENERIC-FUNCTION`, `METHOD`, `STANDARD-METHOD` and `METHOD-COMBINATION` is `BUILT-IN-CLASS`. Their representations are private to the runtime. They are valid method specializers. `STREAM` has metaclass `STANDARD-CLASS` and contributes an empty layout to user-defined [Gray streams](#gray-streams).
+
+Use `CLASS-OF` for dispatch and `TYPE-OF` for a type specifier. The latter can describe a narrower set of values. For example, `(type-of 1)` returns `BIT` and `(type-of 7)` returns a bounded integer specifier. Use `TYPEP` and `SUBTYPEP` to test the result. Conditions and methods are instances of `STANDARD-OBJECT` here, even when their representations have fixed layouts. See the [membership, dispatch and identity tests](test/types.test.ts).
+
 A slot initializer or a `SATISFIES` check can run Lisp and change the receiver's layout. An assignment resolves its destination again after such a change. `SHARED-INITIALIZE` retains its original names and keyword associations, then looks up the current initializer, allocation and constraints for each chosen name. The [condition tests](test/condition-classes.test.ts) cover a separate case. A condition retains the names of its allocated fields, so a later inherited slot reorder cannot swap stored values. The condition and standard class protocols share [effective field construction](src/world/class-forms.ts).
+
+[`MAKE-CONDITION`](src/world/condition-classes.ts) also accepts positive intersections of nominal condition types. For `(and simple-error type-error)` the result has both sets of fields. When no term already supplies the requested type, the world defines a private subclass with the distinct most specific parents in first occurrence order. Repeating a request with the same ordered parents reuses that class, including after image restore. A `SATISFIES` constraint inspects the initialized object. This supports multiple inheritance without changing any relationship between standard condition classes.
 
 For a literal instance produced by a macro, supply a MAKE-LOAD-FORM method. This example saves the local slots while leaving class slots under control of the receiving world's definitions.
 
@@ -133,6 +165,8 @@ The first packet contains `NIL`, `0.2d0` and `#C(-3/5 4/5)`. Equality compares t
 
 Each [arithmetic primitive](src/world/arithmetic.ts) checks its arguments and returns an ordered packet. On an arithmetic condition the operator and the original operands remain available to Lisp handlers. The [reader](src/world/reader.ts) rounds decimal input directly to the destination and checks `*READ-DEFAULT-FLOAT-FORMAT*` at each use. `Reader.bindings(lookup)` supplies the runtime lookup. The printer writes explicit `f` and `d` markers. SHORT and SINGLE use binary32. LONG and DOUBLE use binary64. The public floating domain is finite.
 
+For real `EXP` and approximate real powers of nonzero bases, the runtime keeps representable subnormal answers and signals `FLOATING-POINT-UNDERFLOW` when the result rounds to zero. Arithmetic such as `SCALE-FLOAT` retains its separate inexact tiny-result checks. See the [exponential boundary tests](test/complex.test.ts).
+
 The [numeric reference review](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/reference/01-exact-numeric-observations-and-reviewed-ansi-matrix.md) records 663 selected matches, including 509 additions to the two earlier batches. Through the numeric work, the union reached 2,175 distinct matches. Some expressions use reviewed helper definitions. Supplemental generated tests and elementary function comparisons are separate. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/design-doc/01-computing-with-exact-real-and-complex-numbers-in-a-live-lisp-runtime.md) for limits on transcendental precision, underflow and exact argument range.
 
 ## Sharing array storage and transforming sequences
@@ -155,6 +189,12 @@ The results are `2`, `4`, `30`, `90`, `2` and `3`. AREF and CHAR see capacity. E
   (values out (reduce #'+ out) (aref #2A((1 2) (3 4)) 1 0)))
 ```
 
+A reader accepts 257 simultaneously active reads. A top-level literal with
+rank 255 and a nonempty innermost dimension needs one dispatch, 255 list
+levels and a read for the innermost element. The same recursion budget
+applies to user reader macros. `ARRAY-RANK-LIMIT` is the exclusive bound 256.
+
+- [Sequence constructors](src/world/sequences.ts) use the normalized result type at the required length. For example, `(map '(or (vector t 10) (vector t 5)) #'identity '(1 2 3 4 5))` constructs a five-element vector. CTK rejects an ambiguous specialization before trying a mapping function on speculative data. [Tests](test/sequences.test.ts) cover unions, intersections, aliases and specialized storage.
 - [Array operations](src/world/arrays.ts) support rank zero, empty axes, adjustment, chained views, fill pointers and generalized assignment. The actual element types are T, CHARACTER, BIT, `(unsigned-byte 8)` and the empty type NIL. Characters occupy scalar positions. Bits and octets occupy tagged words. An octet array accepts only integers from 0 through 255. Its specialized element type lets a bivalent stream distinguish a byte buffer from a character buffer.
 - [Sequences](src/world/sequences.ts) support finite proper lists and vectors, directional search and filtering, overlap-safe replacement, callbacks, sorting and merging. [Type checks](src/world/types.ts) use physical dimensions, including the spare capacity of a vector.
 - [Compiled literals](src/world/unit.ts) retain inactive slots and backing relationships across loading. Printed forms show visible data. Use the compiled file API to preserve shared storage.
@@ -219,9 +259,48 @@ try {
 - Read-time evaluation with `#.` requires both `session.readEval()` and a true `*READ-EVAL*`. Keep host permission disabled for input that must never execute `#.`. Custom reader macros can themselves execute code. A session is intended for trusted programs.
 - `session.files()` detaches the provider. The host owns the provider. Close individual files with `WITH-OPEN-FILE` or `CLOSE`. `session.describe().streams` reports live file handles and pending cleanup. Closing the session aborts remaining handles. An in-place overwrite or append can already have changed the file.
 - On Linux, import `nodeFiles` from `@go-go-golems/ctk-common-lisp/node-files`. Pass an absolute trusted root. The [provider](src/node-files.ts) uses procfs, directory descriptors and regular files. The host controls the root's ancestors, mounts and alias creation.
-- The [FORMAT compiler](src/world/format-plan.ts) exposes control text, tokens and a nested plan. Lisp execution consumes arguments and writes to actual streams. [Tests](test/streams.test.ts) cover shared children, nonlocal exits, repeated read callbacks, binary elements and cleanup.
+- The [FORMAT compiler](src/world/format-plan.ts) exposes control text, tokens and a nested plan. In `formatCompiler(control).get('plan')`, `~:@>` lowers implicit fill breaks to `~:_` directives with zero-width source spans after the spaces. Inspect `get('tokens')` for the original spelling. Lisp execution consumes arguments and writes to actual streams. [Tests](test/streams.test.ts) cover shared children, nonlocal exits, repeated read callbacks, binary elements and cleanup.
 
 The [guide](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/design-doc/01-building-lisp-stream-protocols-and-portable-file-operations.md) covers the component interfaces. The [evidence](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) accounts for 1,184 I/O programs and measures five ways of supplying the same input.
+
+### Reading printed data back
+
+Use `WITH-STANDARD-IO-SYNTAX` for both sides of a data file. In an existing
+session with a file provider, this expression returns `32` and `123` even when
+the pretty printer breaks immediately after the Space character.
+
+```lisp
+(with-standard-io-syntax
+  (with-open-file (out "data.sexp" :direction :output
+                                   :if-exists :supersede
+                                   :if-does-not-exist :create)
+    (write (list #\Space 123) :stream out :readably t :pretty t :right-margin 2))
+  (let ((*read-eval* nil))
+    (with-open-file (in "data.sexp")
+      (let ((copy (read in))) (values (char-code (first copy)) (second copy))))))
+```
+
+The reader, symbol printer, `FORMAT`, character predicates, and generated text
+operations use one-to-one ASCII case pairs. Other Unicode scalars retain their
+case. For example, reading `ß` and `SS` interns distinct symbols. Non-ASCII
+letters are uncased in CTK, so `STRING-CAPITALIZE` and `~:(...~)` both start
+a new word at the next ASCII alphanumeric character. With readtable case
+`:invert`, the escaped printer quotes a package prefix to keep its letters
+out of the following symbol's case decision. Physical pathname components
+also use this rule. Reading `aß` with `:case :common` yields `Aß`, and
+reconstructing the pathname with `:case :common` recovers `aß`.
+
+When choosing other numeric settings, match `*READ-BASE*` to `*PRINT-BASE*`
+and keep `*READ-DEFAULT-FLOAT-FORMAT*` the same at both ends. Printer radix
+markers make exact numbers explicit. The default float format also determines
+whether a printed float needs an explicit format marker. Test numeric-looking
+symbol names in the same file as those numbers.
+
+The [layout tape](src/world/pretty-layout.ts) preserves a literal blank in
+character syntax before removing separator blanks at a conditional line break.
+Custom `Printer.emit` text targets receive `'literal'` as the second argument
+for escaped characters. Plain text sinks may ignore it. The [file tests](test/readability.test.ts)
+exercise the VM and native executor.
 
 ## Selecting host services
 
@@ -529,6 +608,39 @@ output and roots the result during Lisp stream callbacks. Saved images
 retain the selected names.
 
 ### Interactive inspection
+
+A fresh world binds the REPL history variables to `NIL`. Only `Repl.submit`
+advances history. Attaching another REPL to the same session preserves it.
+Use `+` for the last form, `*` for its primary value and `/` for the complete
+value list. The doubled and tripled spellings give the preceding two entries.
+The variable `-` holds the form being evaluated. Their function definitions
+remain independent.
+
+`STEP` evaluates a single form in its lexical environment. With a debugger
+attached, it pauses before the entry thunk and each dynamically executed
+call, including calls inside the callee. The observer uses the selected
+function even when the debugger changes its global binding. Here the
+debugger records a report and resumes immediately.
+
+```ts
+const session = new Session();
+const calls: string[] = [];
+try {
+  session.debug(stop => {
+    calls.push(stop.report());
+    const resume = stop.restarts().describe().find(action => action.name === 'CONTINUE');
+    if (resume) stop.restarts().get(resume.id).invoke();
+  });
+  session.evaluate('(let ((n 3)) (step (values (1+ n) n)))');
+} finally {
+  session.close();
+}
+```
+
+Both engines use [the same observer](src/world/tracing.ts). Nested debugger
+evaluation is outside the observation scope. Without a debugger, `STEP`
+evaluates the form normally. This is call-level stepping. Operators such as
+`IF` and `LET` have no function entry and generate no separate stop.
 
 - `(apropos-list "read" :cl-user)` searches accessible symbols by the same
   case rules as CTK strings. Omitting the package or passing NIL searches all
@@ -846,6 +958,11 @@ try {
 }
 ```
 
+The current image format is `CTK-IMAGE/3`. Its revision includes the
+initial kernel bindings and class relationships. Rebuild older images from
+source, exporting any live application data with the original runtime.
+Compiled files have a separate revision. See the [restore checks](test/image.test.ts).
+
 The entry is optional. Each save visits the world at the time of that
 call. A restored session supports `evaluate`, `compile`, `load` and further
 images. The entry is a package and function name, so later rebinding applies.
@@ -910,6 +1027,75 @@ nonlocal control use the [machine](src/world/machine.ts). A linked unit keeps it
 chosen policy until its code pool dies or the session closes. Loading a compiled file
 links its functions in the receiving world. Keep one session per live world.
 
+### Choosing when to compile
+
+The ordinary backend compiles at installation. Use `onEntry(backend)` to delay
+compilation of each installed program until it is first entered. This is
+especially useful when restoring an image. Saving a world retains reachable
+definitions, including those the next invocation may never use.
+
+```ts
+import { Session, native, onEntry, restore } from '@go-go-golems/ctk-common-lisp';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+const builder = new Session();
+builder.evaluate('(defparameter *n* 40) (defun next () (incf *n*))');
+const bytes = builder.image().entry('COMMON-LISP-USER', 'NEXT').save();
+builder.close();
+
+const plan = onEntry(native(nativeWindow));
+const app = restore(bytes, s => s.use(plan));
+try {
+  console.log(app.describe().native.linked); // 0
+  console.log(app.world.heap.integerValue(app.start()[0])); // 41n
+  console.log(app.world.heap.integerValue(app.start()[0])); // 42n
+  console.log(app.describe().native.linked); // 1
+} finally {
+  app.close();
+}
+```
+
+A fresh source or file load runs the initializer, which is itself entry zero.
+A predicate can let the VM execute that body and wait for an application
+function. It receives a detached `ProgramEntry` with `file`, `start`, `end`,
+the function index `id` and the count `calls` of offers to this program pool
+across all its functions, starting at one. It runs before the compiler, once
+per eligible call. Service resumptions do not count as calls.
+
+```ts
+const selected = onEntry(native(nativeWindow).specialize(site => site.kind === 'call'))
+  .when(e => e.id !== 0 && e.file.startsWith('/sample/'))
+  .doc(({ params }) => ({ summary: params.filtered ? 'Application functions' : 'First use' }));
+console.log(selected.describe(), selected.help()); // no evaluation or compilation
+const s = new Session().use(selected);
+try {
+  s.evaluate('(defun add-one (x) (1+ x))', '/sample/math.lisp');
+  console.log(s.describe().native.linked); // 0
+  s.use(); // future forms use the VM, ADD-ONE keeps its entry policy
+  s.evaluate('(add-one 41)');
+  console.log(s.describe().native.linked); // 1
+} finally {
+  s.close();
+}
+```
+
+The first accepted entry compiles the complete pool. The current call and
+future calls use the returned executable. Suspended callers keep their
+original mode, including calls made recursively during selection or linking.
+A selector can decline a call and reconsider a later one. A `Backend.compile`
+that returns `undefined` chooses bytecode for the whole installation.
+A hook that throws unwinds through the ordinary machine. A later call may
+try again. An invocation is never replayed by the scheduler.
+
+Each installation captures the plan's current predicate. `when` replaces it
+for future installations. The backend reads its own settings at compilation.
+It receives the installed `core` and verified `bytecode` stages, without the
+original reader or expansion state. Saving an image stores neither compiled
+targets nor callbacks. Restore always validates the saved state and applies
+the receiving session's deployment.
+
+### Inspecting a backend
+
 To inspect a compilation without installing a definition, extend the form's graph.
 Here only call-site specialization is enabled. `specialize(() => false)` selects
 general native lowering throughout.
@@ -948,6 +1134,24 @@ try {
   stops at unconditional services. The machine retains the full activation for GC and debugging.
   A failed kernel guard enters the ordinary generated body. A failed call guard invokes
   the already evaluated callable with the original operands.
+- `specialize` receives a `Specialization` once per candidate at build time. A `'call'`
+  describes the original operator at a single PC. A `'kernel'` has an interval
+  proof. A `'loop'` describes a complete [private loop](src/world/native-loop.ts)
+  by its function index, number of reachable `points`, guarded `calls` and
+  `backEdges`. The decisions are independent. For example,
+  `native(nativeWindow).specialize(c => c.kind !== 'loop')` retains ordinary
+  call specialization while disabling the whole-loop optimization.
+  Inspect `g.get('sites').functions[i].loop` to see a selected summary.
+- A selected loop carries direct lexical values and fixed-width result packets
+  in Mid until completion. It can implement local `GO` and `RETURN-FROM`,
+  including nested loops. It declines heap writes, escaping locals, cleanup
+  and calls outside the checked [primitive set](src/world/native-arithmetic.ts).
+  A successful invocation publishes the final locals and result once at `done`.
+  Failed callee, tracing, numeric or iteration guards continue with the original
+  arguments at PC zero. The speculation budget covers one full character range
+  (1,114,112 backward transfers). Ordinary execution has no such limit.
+  Both whole-function optimizations report `event.kernel` as 1 on completion
+  or −1 on rejection. `fast` and `steps` count ordinary generated operations.
 - `NativeLink(program, words)` produces a synchronous target with `bytes`,
   `invoke(index, frame)` and `close()`. It may borrow only the indicated prefix of the
   signed 64-bit array during that call. The [test linker](test/native-web.ts) runs
@@ -985,7 +1189,9 @@ compiled.decode(machine.invoke('run', compiled.encode(9n)));
 // { values: [9n, 10n, 'NIL', 10n], specials: {} }
 ```
 
-The source reader accepts trusted single-package input, semicolon comments, parentheses, unescaped ASCII names, keywords, decimal integers, quoted atoms, nested or dotted lists, characters and string literals. Names fold to uppercase. A module contains fixed-arity `defun` definitions and `defparameter` declarations with literal initial values. Use `compileSource(text, { file, entry })` for a named file and entry point. The default entry is `main`. A final expression becomes a zero-argument entry, so `compileSource("(values 1 :ok)")` works directly.
+The source reader accepts trusted single-package input, semicolon comments, parentheses, unescaped ASCII names, keywords, decimal integers, quoted atoms, nested or dotted lists, characters and string literals. Names and entry points fold ASCII letters to uppercase. The closed compiler
+and live reader share [character names](src/world/characters.ts), including
+the `U+` spelling for unnamed non-graphic characters. A module contains fixed-arity `defun` definitions and `defparameter` declarations with literal initial values. Use `compileSource(text, { file, entry })` for a named file and entry point. The default entry is `main`. A final expression becomes a zero-argument entry, so `compileSource("(values 1 :ok)")` works directly.
 
 | Area | Supported source |
 |---|---|
@@ -1132,3 +1338,55 @@ compiler graph borrows the reader's occurrence and generated values. Keep its re
 on that form until the last stage is consumed. The next `read()` releases the previous form.
 Construct symbols through `World` and cells through their symbols. See the
 [collector review](../../ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/design-doc/01-reviewing-the-compiler-and-runtime-after-recovery-became-programmable.md) and the [world guide](../../ttmp/2026/12/14/CTK-CL-007--persistent-common-lisp-world-and-definition-cells/design-doc/01-object-identity-and-definition-lookup-in-a-live-lisp-world.md).
+
+### Recovering from a bounded Lisp heap
+
+Pass `maxWords` to `Heap` to cap the Lisp arena. Each object costs one header word
+plus its payload. A pair costs three words. The limit includes library code and live
+data. Pick a budget that accommodates the loaded program and its recovery space.
+
+```ts
+import { Heap, Session, World } from './src/index.ts';
+
+function allocate(budget: number, length: number) {
+  const w = new World(new Heap({ maxWords: budget }));
+  const s = new Session(w);
+  try {
+    s.evaluate(`(defun attempt (n)
+                   (handler-case (progn (make-array n) :ok)
+                     (storage-condition (c) (type-of c))))`);
+    const { heap, recoveryWords } = s.describe();
+    const [result] = s.call(w.intern('ATTEMPT'), w.heap.integer(BigInt(length)));
+    return { outcome: w.symbol(result).name, ordinaryWords: heap.maxWords - recoveryWords };
+  } finally {
+    s.close();
+  }
+}
+```
+
+An initialized bounded `Session` prepares one reservation. Each outer Lisp call
+activates it until control returns to the host. Between calls the host can use
+the full heap. The allowance reported by `session.describe().recoveryWords` is
+44 words, measured across handler, restart, debugger and native callback paths.
+An additional two-word condition record is part of the ordinary live set.
+The session's temporary roots keep this record alive across calls until host
+disposers have run, including when a disposer throws during shutdown.
+An unlimited session reports zero protected words. The
+[measurement guide](../../ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md)
+explains the measurements and ownership.
+
+If a request still exceeds ordinary capacity after collection, handlers can see a
+`STORAGE-CONDITION` while their dynamic bindings are active. It is a subtype of
+`SERIOUS-CONDITION` and a sibling of `ERROR`. A handler can transfer to a caller
+or choose a restart. An earlier store remains visible. The allocator never retries
+the operation. The condition object can be shared by successive refusals in one
+session. Saving it in user state preserves that value. Restoring an image derives
+the new allowance and service record from the destination world.
+
+Keep recovery small. Nested calls and protected cleanup share the remaining words.
+A second allocation that exceeds the hard cap during delivery produces the host
+diagnostic `heap word limit exceeded`. Once the selected exit reaches its destination,
+the session can protect the next allowance when there is space for both the current
+continuation and the next recovery. A new outer call starts with the ordinary limit.
+A bare heap, bootstrap, top-level reading before execution and host memory exhaustion
+have no such live recovery service. This option does not constrain process RSS.

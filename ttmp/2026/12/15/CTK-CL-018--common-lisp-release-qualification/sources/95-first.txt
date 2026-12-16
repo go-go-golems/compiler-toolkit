@@ -1,0 +1,17 @@
+.gate.d/92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-install for ctk-cl-018-install on tree 85dc1f3c582b9528 (HEAD 5ec3104 + changes): 1 demands, 1 items before listing
+  required    cl/fault-sqlite                     x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/fault-sqlite)
+submitted r1: test ctk-cl/018-install: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+[1:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-cl/018-install (r1) on tree 85dc1f3c582b9528 after 3:49: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/fault-sqlite: part of test's plan
+  (judged by the expectations it was submitted with, config cfbdd4bb6814; this checkout is tree 90c5ddaa158a099b)
+pass  cl/fault-sqlite @x64                 laptop    ok 1
+removed .gate.d/92-faults.local.ts

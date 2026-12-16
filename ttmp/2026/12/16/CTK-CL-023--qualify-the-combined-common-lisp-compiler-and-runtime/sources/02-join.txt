@@ -1,0 +1,21 @@
+#gate node_modules ready
+#gate cl/join-control: python3 -B ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/scripts/02-negative.py
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/f8a305-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T10:23:01.702Z
+#gate enforced: 13 of the tree's 10257 files (its declared inputs), traced
+vm-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+vm-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+native-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+native-x64 native_entries before 658050 after 658050 changed 0 min/max change None None
+native-x64 native_invocations before 79318786 after 79318786 changed 0 min/max change None None
+native-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+native-arm64 native_entries before 658050 after 658050 changed 0 min/max change None None
+native-arm64 native_invocations before 79581634 after 79581634 changed 0 min/max change None None
+MATCH 4 verified profiles
+REJECTED different initial generator state
+REJECTED same names in a different order
+DETECTED [('native-arm64', 'SYMBOL-&ALLOW-OTHER-KEYS', 'cross-profile', 'pass', 'fail'), ('native-arm64', 'SYMBOL-&ALLOW-OTHER-KEYS', 'status', 'pass', 'fail'), ('native-arm64', 'LOOP.1.40', 'cross-profile', 'fail', 'pass'), ('native-arm64', 'LOOP.1.40', 'status', 'fail', 'pass')]
+DETECTED [('native-arm64', 'FORMAT.E.26', 'cross-profile', 'fail', 'fail'), ('native-arm64', 'FORMAT.E.26', 'failure report changed', 'fail', 'fail')]
+native-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+native-arm64 native_entries before 658050 after 658050 changed 0 min/max change None None
+native-arm64 native_invocations before 79581634 after 79581635 changed 1 min/max change (1, 'SYMBOL-&ALLOW-OTHER-KEYS') (1, 'SYMBOL-&ALLOW-OTHER-KEYS')
+ACCEPTED equivalent results with a different native call count

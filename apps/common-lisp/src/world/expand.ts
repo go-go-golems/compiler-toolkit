@@ -136,7 +136,7 @@ export class MacroRuntime {
     });
     this.declaim = ctk.intern('DECLAIM');
     const declare = (specs: Word[]) => scoped(e => {
-      proclaim(e.syntax, specs);
+      proclaim(e, specs);
       return [nil];
     });
     machine.define('PROCLAIM', 1, declare);

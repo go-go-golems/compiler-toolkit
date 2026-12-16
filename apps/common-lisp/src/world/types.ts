@@ -94,10 +94,21 @@ export class Types extends NominalTypes {
     }
   }
 
-  /** Lisp TYPE-OF preserves physical array dimensions including capacity.
-   * Internal record dispatch only needs the nominal classifier above. */
+  /** TYPE-OF preserves the sign restriction of nonnegative integers and
+   * the physical array dimensions. Dispatch uses the nominal class above. */
   typeOf(value: Word): Word {
     const w = this.world, h = w.heap;
+    const kind = h.kind(value);
+    if (integer(kind)) {
+      const n = h.integerValue(value);
+      if (n < 0n) return this.of(value);
+      if (n < 2n) return w.cl('BIT');
+      const max = w.symbol(w.cl('MOST-POSITIVE-FIXNUM')).value.get();
+      // The open endpoint above MAX excludes every fixnum without
+      // allocating a bignum to represent the first positive heap integer.
+      return kind === 'fixnum' ? list(h, [w.cl('INTEGER'), 0n, max])
+        : list(h, [w.cl('INTEGER'), list(h, [max])]);
+    }
     const cls = this.instanceClass(value);
     if (cls !== undefined) {
       const name = this.className(cls);
@@ -274,10 +285,12 @@ export class Types extends NominalTypes {
     });
   }
 
-  arrayType(spec: Word): ArrayType | undefined {
+  /** A normalized node borrows words from its expansion. Inspect it and
+   * test constructed results inside this scope, even across Lisp calls. */
+  withType<R>(spec: Word, use: (type: Type, contains: (value: Word, type: Type) => boolean) => R): R {
     return this.world.heap.scope(keep => {
       const type = this.parse(spec, this.world.nil, keep);
-      if (type.kind === 'array') return type.shape;
+      return use(type, (x, t) => this.contains(keep(x), t));
     });
   }
 

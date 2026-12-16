@@ -1,0 +1,61 @@
+.gate.d/52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/ret7-evidence for ctk-cl-ret7-evidence on tree bdab3c811714929a (HEAD cedf545 + changes): 2 demands, 2 items before listing
+  required    cl/proof-edit                       x64
+  required    cl/proof-edit                       arm64
+  --also cl/proof-edit: test takes it already
+  --suites leaves out test/tools/gate: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree bdab3c811714929a in 2.0 s
+uu: copied tree bdab3c811714929a in 8.2 s
+submitted r9511: test ctk-cl/ret7-evidence: 2 items, expected about 4 min (configured times: no run of these suites measured yet)
+[1:03] r9511: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[2:03] r9511: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[3:01] r9511: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[4:01] r9511: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[5:00] r9511: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/ret7-evidence (r9511) on tree bdab3c811714929a after 5:04: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/proof-edit: part of test's plan
+  (judged by the expectations it was submitted with, config 645b7f6f8719; this checkout is tree 316c529302c9fc35)
+pass  cl/proof-edit @x64                   uu        ok 1
+pass  cl/proof-edit @arm64                 bling     ok 1
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/ret7-evidence for ctk-cl-ret7-evidence on tree 1d00dbac4ac476b0 (HEAD e9d46aa + changes): 2 demands, 2 items before listing
+  required    cl/proof-edit                       x64
+  required    cl/proof-edit                       arm64
+  --also cl/proof-edit: test takes it already
+  --suites leaves out test/tools/gate: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 1d00dbac4ac476b0 in 1.9 s
+uu: copied tree 1d00dbac4ac476b0 in 7.3 s
+submitted r9519: test ctk-cl/ret7-evidence: 2 items, expected under a minute (measured times)
+PASS  test ctk-cl/ret7-evidence (r9519) on tree 1d00dbac4ac476b0 after 0:19: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/proof-edit: part of test's plan
+  (judged by the expectations it was submitted with, config 645b7f6f8719; this checkout is tree d846fb7cb13227a2)
+pass  cl/proof-edit @x64                   uu        ok 1
+pass  cl/proof-edit @arm64                 bling     ok 1
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/ret7-evidence for ctk-cl-ret7-evidence on tree 90c9da91219c7826 (HEAD e9d46aa + changes): 2 demands, 2 items before listing
+  required    cl/proof-edit                       x64
+  required    cl/proof-edit                       arm64
+  --also cl/proof-edit: test takes it already
+  --suites leaves out test/tools/gate: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 90c9da91219c7826 in 1.9 s
+uu: copied tree 90c9da91219c7826 in 7.2 s
+submitted r9522: test ctk-cl/ret7-evidence: 2 items
+PASS  test ctk-cl/ret7-evidence (r9522) on tree 90c9da91219c7826 after 0:00: 2 items, 0 run, 0 shared, 2 already proven
+  narrowed to --suites cl/proof-edit: part of test's plan
+  (judged by the expectations it was submitted with, config 645b7f6f8719; this checkout is tree b9d769440eb8c9ec)
+pass  cl/proof-edit @x64                   uu        ok 1
+pass  cl/proof-edit @arm64                 bling     ok 1
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-edit.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/52-edit.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+removed .gate.d/52-edit.local.ts

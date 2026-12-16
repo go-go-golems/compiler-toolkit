@@ -9,7 +9,7 @@ import { fault } from './faults.ts'
 import { isPathname, parsePathname, pathnameKey, pathnameText } from './pathnames.ts'
 import type { FloatFormat } from './real.ts'
 import { digitWeight } from './strings.ts'
-import { characterName } from './characters.ts'
+import { characterName, lowerText, upcase, upperText } from './characters.ts'
 
 export function printer(world: World): Printer { return new Printer(world) }
 
@@ -26,7 +26,7 @@ export type PrintSettings = {
 }
 
 export type PrintTarget = {
-  text(s: string): void
+  text(s: string, role?: 'literal'): void
   dispatch?(object: Word, depth: number): boolean
   open?(prefix: string): void
   close?(): void
@@ -74,8 +74,8 @@ function numeric(value: bigint, denominator: bigint | undefined, p: PrintSetting
 // changed by *PRINT-CASE*. Digits participate in word boundaries.
 function capitalize(name: string, upper: boolean) {
   return name.replace(/[a-z0-9]+/gi, word => upper
-    ? word[0] + word.slice(1).toLowerCase()
-    : word[0].toUpperCase() + word.slice(1))
+    ? word[0] + lowerText(word.slice(1))
+    : upcase(word[0]) + word.slice(1))
 }
 
 // CLHS 2.3.1.1. A non-digit letter can mark an exponent or extension
@@ -143,14 +143,17 @@ export class Printer extends Documented {
       if (table.caseMode === 'preserve') return s
       if (table.caseMode === 'invert') return table.fold(Array.from(s), []).join('')
       if (options.letterCase === 'CAPITALIZE') return capitalize(s, table.caseMode === 'upcase')
-      if (table.caseMode === 'downcase') return options.letterCase === 'UPCASE' ? s.toUpperCase() : s
-      return options.letterCase === 'DOWNCASE' ? s.toLowerCase() : s
+      if (table.caseMode === 'downcase') return options.letterCase === 'UPCASE' ? upperText(s) : s
+      return options.letterCase === 'DOWNCASE' ? lowerText(s) : s
     }
     if (!options.escape) return display(name)
-    const token = (s: string) => {
+    const token = (s: string, quote = false) => {
       const printed = display(s), chars = Array.from(printed)
-      if (/^[A-Za-z0-9!$%&*+.\/<=>?@^_~-]+$/.test(s) && !/^\.+$/.test(s)
+      if (!quote && /^[A-Za-z0-9!$%&*+.\/<=>?@^_~-]+$/.test(s) && !/^\.+$/.test(s)
           && !potentialNumber(s, options.base)
+          // Readable output must also survive the standard upcasing
+          // readtable. The bare-token grammar above only admits ASCII.
+          && (!options.readably || upperText(printed) === s)
           && table.fold(chars, []).join('') === s && !chars.some((c, i) =>
             table.kind(c) !== 'constituent' || (i ? table.entry(c)?.terminating : table.entry(c) !== undefined)))
         return printed
@@ -160,7 +163,9 @@ export class Printer extends Documented {
     if (!home) return (options.gensym ? '#:' : '') + spelling
     if (home === w.package('KEYWORD')) return ':' + spelling
     if (w.currentPackage(this.lookup).find(name) === word) return spelling
-    return token(home.name) + (home.status(name) === 'external' ? ':' : '::') + spelling
+    // :INVERT considers every unescaped letter in the extended token.
+    // Protect the package prefix so it cannot change the local name's case.
+    return token(home.name, table.caseMode === 'invert') + (home.status(name) === 'external' ? ':' : '::') + spelling
   }
 
   labels(root: Word, circle = true, prior?: Labels, limit = Infinity): Labels {
@@ -336,7 +341,8 @@ export class Printer extends Documented {
             break
           case 'character': {
             const c = h.characterValue(value)
-            out(p.escape ? literalChar(c) : c)
+            if (p.escape) target.text(literalChar(c), 'literal')
+            else out(c)
             break
           }
           case 'pair':
@@ -380,7 +386,9 @@ export class Printer extends Documented {
                 unreadable(value, 'a structure without a readable constructor')
               if (level >= p.level) { out('#'); break }
               open('#S(')
-              out(this.symbol(shape.name, p))
+              // The name identifies the structure even when the caller
+              // requests unescaped slot values.
+              out(this.symbol(shape.name, { ...p, escape: true }))
               todo.push({ instance: value, shape, index: 0, level })
               break
             }

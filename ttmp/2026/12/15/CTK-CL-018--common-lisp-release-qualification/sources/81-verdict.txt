@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:02] r8760: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 2 of 3 demands not measured yet)
+[2:00] r8760: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 2 of 3 demands not measured yet)
+[3:00] r8760: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 2 of 3 demands not measured yet)
+[4:04] r8760: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 2 of 3 demands not measured yet)
+[5:00] r8760: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 2 of 3 demands not measured yet)
+[6:03] r8760: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 2 of 3 demands not measured yet)
+[7:00] r8760: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 2 of 3 demands not measured yet)
+[8:03] r8760: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 2 of 3 demands not measured yet)
+[9:04] r8760: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 2 of 3 demands not measured yet)
+[10:03] r8760: 3 of 5 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured, and configured for 1 of 2 demands not measured yet)
+PASS  test ctk-cl/018-install (r8760) on tree b86a51a7d6385864 after 10:33: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites cl/install-probe,cl/install-clean,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 247cdf8ec2f6; this checkout is tree 23ac8b0ec852731c)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/install-probe @x64                uu        ok 1
+pass  cl/install-probe @arm64              bling     ok 1
+pass  cl/install-clean @x64                uu        ok 1
+pass  cl/install-clean @arm64              bling     ok 1

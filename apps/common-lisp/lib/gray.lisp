@@ -16,7 +16,7 @@
            #:stream-read-sequence #:stream-write-sequence #:stream-file-position))
 (in-package #:ctk.gray)
 
-(defclass fundamental-stream (standard-object stream) ((open :initform t)))
+(defclass fundamental-stream (stream) ((open :initform t)))
 (defclass fundamental-input-stream (fundamental-stream) ())
 (defclass fundamental-output-stream (fundamental-stream) ())
 (defclass fundamental-character-stream (fundamental-stream) ())

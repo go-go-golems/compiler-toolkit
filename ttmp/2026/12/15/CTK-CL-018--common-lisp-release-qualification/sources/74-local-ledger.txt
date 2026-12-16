@@ -1,0 +1,18 @@
+74-local-ordered.txt.gz json-bytes 2715690 base64-bytes 495664 sha256 6a7a445e82f6dfd5b749ec3c0aa9fd83d9e4b62390df78633c2836afc4cc4058
+74-local-stock.txt.gz json-bytes 3100854 base64-bytes 586032 sha256 a6b53c41897a08b88cd13909dc38a7eab2b0e84ccfb8ce9080f12206168ab58f
+SBCL 2.2.9.debian X86-64
+registered 21829 pending 21823
+catch T compile NIL expand NIL expected NIL optimization ((SAFETY 3))
+disabled (:OPEN-IF-EXISTS-NEW-VERSION-NO-ERROR)
+limit COPY-SEQ.19 two sightings 5s apart, RT:CONTINUE-TESTING
+features (:X86-64 :GENCGC :64-BIT :ANSI-CL :COMMON-LISP :ELF
+          :IEEE-FLOATING-POINT :LINUX :LITTLE-ENDIAN :PACKAGE-LOCAL-NICKNAMES
+          :SB-CORE-COMPRESSION :SB-LDB :SB-PACKAGE-LOCKS :SB-THREAD :SB-UNICODE
+          :SBCL :UNIX)
+
+ordered Counter({'pass': 21674, 'fail': 148, 'unrun': 6, 'timeout': 1})
+stock Counter({'pass': 21674, 'fail': 148, 'unrun': 6, 'timeout': 1})
+Failures in both 148
+Ordered only []
+Stock only []
+Different outcomes []

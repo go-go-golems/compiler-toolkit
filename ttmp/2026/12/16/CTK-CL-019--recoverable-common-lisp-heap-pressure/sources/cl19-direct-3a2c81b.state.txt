@@ -1,0 +1,4 @@
+before: load 14.98 11.43 9.98; cpu 15 at 3690 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-16T05:08:43-05:00
+after: load 16.28 14.35 11.69; 2026-12-16T05:14:06-05:00; 323 s; exit 0
+other CPUs of CPU 15's group during the run: cpu12 9.7% cpu13 7.7% cpu14 6.8% cpu28 9.6% cpu29 8.0% cpu30 8.0% cpu31 7.3%
+cpu 15 clock: 3690 MHz before, 3786 MHz after

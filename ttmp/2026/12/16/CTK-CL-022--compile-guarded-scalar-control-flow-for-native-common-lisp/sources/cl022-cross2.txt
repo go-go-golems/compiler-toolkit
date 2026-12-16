@@ -1,0 +1,36 @@
+.gate.d/50-scalar.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts
+.gate.d/52-regions.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/52-regions.ts
+.gate.d/64-paired.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts
+.gate.d/53-paired.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-scalar.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts, 52-regions.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/52-regions.ts, 53-paired.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts, 60-inputs.ts, 64-paired.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts, 73-jvm.ts, 90-events.ts (4 .local: this worktree's own)
+test ctk-cl/022-measure for ctk-cl-022-measure on tree 87bae871421d27d4 (HEAD 8599848 + changes): 6 demands, 6 items before listing
+  required    cl/scalar-probe                     x64
+  required    cl/scalar-lowered                   x64
+  required    cl/regions                          x64
+  required    cl/regions                          arm64
+  required    cl/region-paired                    x64
+  required    cl/native-paired                    x64
+  --also cl/regions: test takes it already
+  --also cl/native-paired: test takes it already
+  --also cl/region-paired: test takes it already
+  --also cl/scalar-probe: test takes it already
+  --also cl/scalar-lowered: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 87bae871421d27d4 in 1.9 s
+uu: copied tree 87bae871421d27d4 in 6.7 s
+submitted r9848: test ctk-cl/022-measure: 6 items, expected about 1 min (measured, and configured for 5 of 6 demands not measured yet)
+PASS  test ctk-cl/022-measure (r9848) on tree 87bae871421d27d4 after 0:35: 6 items, 6 run, 0 shared, 0 already proven
+  narrowed to --suites cl/regions,cl/native-paired,cl/region-paired,cl/scalar-probe,cl/scalar-lowered: part of test's plan
+  (judged by the expectations it was submitted with, config 29b54181930b; this checkout is tree 811a44a73ea42d95)
+pass  cl/scalar-probe @x64                 uu        ok 1
+pass  cl/scalar-lowered @x64               uu        ok 1
+pass  cl/regions @x64                      uu        checks-off 11, checks-on 11
+pass  cl/regions @arm64                    bling     checks-off 11, checks-on 11
+pass  cl/region-paired @x64                uu        ok 1
+pass  cl/native-paired @x64                uu        ok 1
+removed .gate.d/53-paired.local.ts
+removed .gate.d/64-paired.local.ts
+removed .gate.d/52-regions.local.ts
+removed .gate.d/50-scalar.local.ts

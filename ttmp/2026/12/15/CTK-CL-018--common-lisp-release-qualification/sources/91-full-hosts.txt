@@ -1,0 +1,20 @@
+.gate.d/91-churn.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 91-churn.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts (1 .local: this worktree's own)
+test ctk-cl/018-install for ctk-cl-018-install on tree 87c21faa2f05d134 (HEAD 82f74d9 + changes): 8 demands, 8 items before listing
+  required    cl/churn-vm-single                  x64
+  required    cl/churn-vm-single                  arm64
+  required    cl/churn-vm-cohort                  x64
+  required    cl/churn-vm-cohort                  arm64
+  required    cl/churn-native-single              x64
+  required    cl/churn-native-single              arm64
+  required    cl/churn-native-cohort              x64
+  required    cl/churn-native-cohort              arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 87c21faa2f05d134 in 2.3 s
+uu: copied tree 87c21faa2f05d134 in 9.6 s
+submitted r8828: test ctk-cl/018-install: 8 items, expected about 40 min (configured times: no run of these suites measured yet)
+r8828
+npm run gate -- wait r8828   (explain ID: why one waits)
+removed .gate.d/91-churn.local.ts

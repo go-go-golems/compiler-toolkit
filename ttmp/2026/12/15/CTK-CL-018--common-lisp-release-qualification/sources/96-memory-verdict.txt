@@ -1,0 +1,46 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:03] r9071: 0 of 8 items have an outcome; 1 job running, 7 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 4 of 8 demands not measured yet)
+[2:03] r9071: 0 of 8 items have an outcome; 1 job running, 7 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 4 of 8 demands not measured yet)
+[3:02] r9071: 0 of 8 items have an outcome; 1 job running, 7 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 4 of 8 demands not measured yet)
+[4:03] r9071: 0 of 8 items have an outcome; 1 job running, 7 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 4 of 8 demands not measured yet)
+[5:03] r9071: 0 of 8 items have an outcome; 1 job running, 7 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 4 of 8 demands not measured yet)
+[6:03] r9071: 0 of 8 items have an outcome; 1 job running, 7 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 4 of 8 demands not measured yet)
+[7:03] r9071: 2 of 8 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 6 demands not measured yet)
+[8:03] r9071: 2 of 8 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 6 demands not measured yet)
+[9:02] r9071: 2 of 8 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 6 demands not measured yet)
+[10:03] r9071: 2 of 8 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 6 demands not measured yet)
+[11:03] r9071: 3 of 8 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 5 demands not measured yet)
+[12:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[13:02] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 9 min more (measured, and configured for 2 of 4 demands not measured yet)
+[14:00] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 8 min more (measured, and configured for 2 of 4 demands not measured yet)
+[15:02] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 9 min more (measured, and configured for 2 of 4 demands not measured yet)
+[16:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 9 min more (measured, and configured for 2 of 4 demands not measured yet)
+[17:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 9 min more (measured, and configured for 2 of 4 demands not measured yet)
+[18:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[19:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[20:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[21:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[22:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[23:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[24:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[25:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[26:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[27:03] r9071: 4 of 8 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 4 demands not measured yet)
+[28:04] r9071: 4 of 8 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 7 min more (measured, and configured for 2 of 4 demands not measured yet)
+[29:01] r9071: 4 of 8 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 6 min more (measured, and configured for 2 of 4 demands not measured yet)
+[30:01] r9071: 4 of 8 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 2 of 4 demands not measured yet)
+[31:02] r9071: 4 of 8 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 2 of 4 demands not measured yet)
+[32:01] r9071: 4 of 8 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 2 of 4 demands not measured yet)
+[33:01] r9071: 4 of 8 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 7 min more (measured, and configured for 2 of 4 demands not measured yet)
+[34:06] r9071: 7 of 8 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test ctk-cl/018-install (r9071) on tree 520b85dd50dd1e32 after 34:32: 8 items, 8 run, 0 shared, 0 already proven
+  narrowed to --suites cl/churn-pilot,cl/fault-recovery,cl/residency-vm,cl/residency-native: part of test's plan
+  (judged by the expectations it was submitted with, config 3d944be95cd3; this checkout is tree a2364490d4d5e431)
+pass  cl/churn-pilot @x64                  uu        ok 1
+pass  cl/churn-pilot @arm64                bling     ok 1
+pass  cl/fault-recovery @x64               uu        ok 1
+pass  cl/fault-recovery @arm64             bling     ok 1
+pass  cl/residency-vm @x64                 uu        ok 1
+pass  cl/residency-vm @arm64               bling     ok 1
+pass  cl/residency-native @x64             uu        ok 1
+pass  cl/residency-native @arm64           bling     ok 1

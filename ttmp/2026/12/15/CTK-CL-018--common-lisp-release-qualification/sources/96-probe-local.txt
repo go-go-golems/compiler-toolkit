@@ -1,0 +1,5 @@
+#gate node_modules ready
+#gate cl/residency-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-probe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/1d0ed8-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:31:11.974Z
+#gate enforced: 573 of the tree's 9440 files (its declared inputs), traced
+ALLOCATOR {"arch":"x64","node":"v24.18.0","initial":{"rss":143278080,"anonymous":87085056,"v8Total":57704448,"v8Physical":52056064,"v8Used":34500360,"arenaUsed":8388928,"arenaFree":22814400},"control":{"rss":143298560,"anonymous":87105536,"v8Total":57704448,"v8Physical":52056064,"v8Used":34517344,"arenaUsed":8388928,"arenaFree":22814400},"treated":{"rss":132091904,"anonymous":75898880,"v8Total":57704448,"v8Physical":52314112,"v8Used":34547056,"arenaUsed":8389088,"arenaFree":18431520},"released":1}

@@ -1,0 +1,695 @@
+#gate node_modules ready
+#gate cl/scalar-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/00-scalar.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/9c51c3-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T09:18:54.356Z
+#gate enforced: 540 of the tree's 9693 files (its declared inputs), traced
+IR triangle 1 64 30 42
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=64 context=all	3
+3	0	s	0,1	scope		4
+4	0	d	0,1	literal	index=0	5
+5	1	d	0,1	bind	ids=2	6
+6	0	s	0,1,2	block	id=3 pc=62 context=all	7
+7	0	s	0,1,2,3	scope		8
+8	0	d	0,1,2,3	read	id=0	9
+9	1	d	0,1,2,3	literal	index=0	10
+10	2	d	0,1,2,3	bind	ids=4,5	11
+11	0	s	0,1,2,3,4,5	tagbody	id=6 targets=12,22,45,51,52	12
+12	0	g	0,1,2,3,4,5,6	function	name=>=	13	12,22,45,51,52,62,64
+13	1	d	0,1,2,3,4,5,6	read	id=5	14
+14	2	d	0,1,2,3,4,5,6	read	id=4	15
+15	3	g	0,1,2,3,4,5,6	call	count=2 direct=>=	16	12,22,45,51,52,62,64	>=
+16	1	d	0,1,2,3,4,5,6	one		17
+17	1	d	0,1,2,3,4,5,6	branch	pc=20	18,20
+18	0	s	0,1,2,3,4,5,6	go	id=6 index=4		52
+20	0	d	0,1,2,3,4,5,6	literal	index=1	21
+21	1	d	0,1,2,3,4,5,6	drop		22
+22	0	s	0,1,2,3,4,5,6	scope		23
+23	0	d	0,1,2,3,4,5,6	read	id=5	24
+24	1	d	0,1,2,3,4,5,6	bind	ids=7	25
+25	0	s	0,1,2,3,4,5,6,7	tagbody	id=8 targets=26,41	26
+26	0	s	0,1,2,3,4,5,6,7,8	scope		27
+27	0	d	0,1,2,3,4,5,6,7,8	read	id=7	28
+28	1	d	0,1,2,3,4,5,6,7,8	bind	ids=9	29
+29	0	s	0,1,2,3,4,5,6,7,8,9	scope		30
+30	0	g	0,1,2,3,4,5,6,7,8,9	function	name=+	31	26,41,12,22,45,51,52,62,64
+31	1	d	0,1,2,3,4,5,6,7,8,9	read	id=2	32
+32	2	d	0,1,2,3,4,5,6,7,8,9	read	id=9	33
+33	3	g	0,1,2,3,4,5,6,7,8,9	call	count=2 direct=+	34	26,41,12,22,45,51,52,62,64	+
+34	1	d	0,1,2,3,4,5,6,7,8,9	one		35
+35	1	d	0,1,2,3,4,5,6,7,8,9	bind	ids=10	36
+36	0	d	0,1,2,3,4,5,6,7,8,9,10	read	id=10	37
+37	1	d	0,1,2,3,4,5,6,7,8,9,10	set	target=2	38
+38	1	d	0,1,2,3,4,5,6,7,8,9,10	drop		39
+39	0	s	0,1,2,3,4,5,6,7,8,9,10	leave		40
+40	0	s	0,1,2,3,4,5,6,7,8,9	leave		41
+41	0	s	0,1,2,3,4,5,6,7,8	leave		42
+42	0	d	0,1,2,3,4,5,6,7	literal	index=1	43
+43	1	d	0,1,2,3,4,5,6,7	drop		44
+44	0	s	0,1,2,3,4,5,6,7	leave		45
+45	0	g	0,1,2,3,4,5,6	function	name=1+	46	12,22,45,51,52,62,64
+46	1	d	0,1,2,3,4,5,6	read	id=5	47
+47	2	g	0,1,2,3,4,5,6	call	count=1 direct=1+	48	12,22,45,51,52,62,64	1+
+48	1	d	0,1,2,3,4,5,6	one		49
+49	1	d	0,1,2,3,4,5,6	set	target=5	50
+50	1	d	0,1,2,3,4,5,6	drop		51
+51	0	s	0,1,2,3,4,5,6	go	id=6 index=0		12
+52	0	s	0,1,2,3,4,5,6	leave		53
+53	0	d	0,1,2,3,4,5	literal	index=1	54
+54	1	d	0,1,2,3,4,5	drop		55
+55	0	s	0,1,2,3,4,5	scope		56
+56	0	d	0,1,2,3,4,5	read	id=5	57
+57	1	d	0,1,2,3,4,5	bind	ids=11	58
+58	0	d	0,1,2,3,4,5,11	read	id=2	59
+59	1	s	0,1,2,3,4,5,11	leave		60
+60	1	s	0,1,2,3,4,5	leave		61
+61	1	s	0,1,2,3	leave		62
+62	1	s	0,1,2	leave		63
+63	1	s	0,1	leave		64
+64	1	s	0	done
+RESULT triangle {"expected":45,"requests":1,"invoked":1,"steps":0,"fast":0,"miss":0,"in":4,"out":2,"ops":{"done":1}}
+IR dot 1 56 27 38
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=56 context=all	3
+3	0	s	0,1	scope		4
+4	0	d	0,1	literal	index=0	5
+5	1	d	0,1	bind	ids=2	6
+6	0	s	0,1,2	block	id=3 pc=54 context=all	7
+7	0	s	0,1,2,3	scope		8
+8	0	d	0,1,2,3	read	id=0	9
+9	1	d	0,1,2,3	literal	index=0	10
+10	2	d	0,1,2,3	bind	ids=4,5	11
+11	0	s	0,1,2,3,4,5	tagbody	id=6 targets=12,22,37,43,44	12
+12	0	g	0,1,2,3,4,5,6	function	name=>=	13	12,22,37,43,44,54,56
+13	1	d	0,1,2,3,4,5,6	read	id=5	14
+14	2	d	0,1,2,3,4,5,6	read	id=4	15
+15	3	g	0,1,2,3,4,5,6	call	count=2 direct=>=	16	12,22,37,43,44,54,56	>=
+16	1	d	0,1,2,3,4,5,6	one		17
+17	1	d	0,1,2,3,4,5,6	branch	pc=20	18,20
+18	0	s	0,1,2,3,4,5,6	go	id=6 index=4		44
+20	0	d	0,1,2,3,4,5,6	literal	index=1	21
+21	1	d	0,1,2,3,4,5,6	drop		22
+22	0	s	0,1,2,3,4,5,6	scope		23
+23	0	d	0,1,2,3,4,5,6	read	id=5	24
+24	1	d	0,1,2,3,4,5,6	bind	ids=7	25
+25	0	s	0,1,2,3,4,5,6,7	tagbody	id=8 targets=26,33	26
+26	0	g	0,1,2,3,4,5,6,7,8	function	name=+	27	26,33,12,22,37,43,44,54,56
+27	1	d	0,1,2,3,4,5,6,7,8	read	id=2	28
+28	2	d	0,1,2,3,4,5,6,7,8	read	id=7	29
+29	3	g	0,1,2,3,4,5,6,7,8	call	count=2 direct=+	30	26,33,12,22,37,43,44,54,56	+
+30	1	d	0,1,2,3,4,5,6,7,8	one		31
+31	1	d	0,1,2,3,4,5,6,7,8	set	target=2	32
+32	1	d	0,1,2,3,4,5,6,7,8	drop		33
+33	0	s	0,1,2,3,4,5,6,7,8	leave		34
+34	0	d	0,1,2,3,4,5,6,7	literal	index=1	35
+35	1	d	0,1,2,3,4,5,6,7	drop		36
+36	0	s	0,1,2,3,4,5,6,7	leave		37
+37	0	g	0,1,2,3,4,5,6	function	name=1+	38	12,22,37,43,44,54,56
+38	1	d	0,1,2,3,4,5,6	read	id=5	39
+39	2	g	0,1,2,3,4,5,6	call	count=1 direct=1+	40	12,22,37,43,44,54,56	1+
+40	1	d	0,1,2,3,4,5,6	one		41
+41	1	d	0,1,2,3,4,5,6	set	target=5	42
+42	1	d	0,1,2,3,4,5,6	drop		43
+43	0	s	0,1,2,3,4,5,6	go	id=6 index=0		12
+44	0	s	0,1,2,3,4,5,6	leave		45
+45	0	d	0,1,2,3,4,5	literal	index=1	46
+46	1	d	0,1,2,3,4,5	drop		47
+47	0	s	0,1,2,3,4,5	scope		48
+48	0	d	0,1,2,3,4,5	read	id=5	49
+49	1	d	0,1,2,3,4,5	bind	ids=9	50
+50	0	d	0,1,2,3,4,5,9	read	id=2	51
+51	1	s	0,1,2,3,4,5,9	leave		52
+52	1	s	0,1,2,3,4,5	leave		53
+53	1	s	0,1,2,3	leave		54
+54	1	s	0,1,2	leave		55
+55	1	s	0,1	leave		56
+56	1	s	0	done
+RESULT dot {"expected":45,"requests":1,"invoked":1,"steps":0,"fast":0,"miss":0,"in":4,"out":2,"ops":{"done":1}}
+IR tag 1 38 16 30
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=38 context=all	3
+3	0	s	0,1	scope		4
+4	0	d	0,1	literal	index=0	5
+5	1	d	0,1	literal	index=0	6
+6	2	d	0,1	bind	ids=2,3	7
+7	0	s	0,1,2,3	tagbody	id=4 targets=8,18,31,32	8
+8	0	g	0,1,2,3,4	function	name=>=	9	8,18,31,32,38
+9	1	d	0,1,2,3,4	read	id=3	10
+10	2	d	0,1,2,3,4	read	id=0	11
+11	3	g	0,1,2,3,4	call	count=2 direct=>=	12	8,18,31,32,38	>=
+12	1	d	0,1,2,3,4	one		13
+13	1	d	0,1,2,3,4	branch	pc=16	14,16
+14	0	s	0,1,2,3,4	go	id=4 index=3		32
+16	0	d	0,1,2,3,4	literal	index=1	17
+17	1	d	0,1,2,3,4	drop		18
+18	0	g	0,1,2,3,4	function	name=+	19	8,18,31,32,38
+19	1	d	0,1,2,3,4	read	id=2	20
+20	2	d	0,1,2,3,4	read	id=3	21
+21	3	g	0,1,2,3,4	call	count=2 direct=+	22	8,18,31,32,38	+
+22	1	d	0,1,2,3,4	one		23
+23	1	d	0,1,2,3,4	set	target=2	24
+24	1	d	0,1,2,3,4	drop		25
+25	0	g	0,1,2,3,4	function	name=1+	26	8,18,31,32,38
+26	1	d	0,1,2,3,4	read	id=3	27
+27	2	g	0,1,2,3,4	call	count=1 direct=1+	28	8,18,31,32,38	1+
+28	1	d	0,1,2,3,4	one		29
+29	1	d	0,1,2,3,4	set	target=3	30
+30	1	d	0,1,2,3,4	drop		31
+31	0	s	0,1,2,3,4	go	id=4 index=0		8
+32	0	s	0,1,2,3,4	leave		33
+33	0	d	0,1,2,3	literal	index=1	34
+34	1	d	0,1,2,3	drop		35
+35	0	d	0,1,2,3	read	id=2	36
+36	1	s	0,1,2,3	leave		37
+37	1	s	0,1	leave		38
+38	1	s	0	done
+RESULT tag {"expected":45,"requests":1,"invoked":1,"steps":0,"fast":0,"miss":0,"in":4,"out":2,"ops":{"done":1}}
+IR sumdo 1 53 24 36
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=53 context=all	3
+3	0	s	0,1	block	id=2 pc=52 context=all	4
+4	0	s	0,1,2	scope		5
+5	0	d	0,1,2	literal	index=0	6
+6	1	d	0,1,2	literal	index=0	7
+7	2	d	0,1,2	bind	ids=3,4	8
+8	0	s	0,1,2,3,4	tagbody	id=5 targets=9,20,24,47,48	9
+9	0	g	0,1,2,3,4,5	function	name=>=	10	9,20,24,47,48,52,53
+10	1	d	0,1,2,3,4,5	read	id=3	11
+11	2	d	0,1,2,3,4,5	read	id=0	12
+12	3	g	0,1,2,3,4,5	call	count=2 direct=>=	13	9,20,24,47,48,52,53	>=
+13	1	d	0,1,2,3,4,5	one		14
+14	1	d	0,1,2,3,4,5	branch	pc=18	15,18
+15	0	d	0,1,2,3,4,5	read	id=4	16
+16	1	s	0,1,2,3,4,5	return	id=2		52
+18	0	d	0,1,2,3,4,5	literal	index=1	19
+19	1	d	0,1,2,3,4,5	drop		20
+20	0	s	0,1,2,3,4,5	tagbody	id=6 targets=21	21
+21	0	s	0,1,2,3,4,5,6	leave		22
+22	0	d	0,1,2,3,4,5	literal	index=1	23
+23	1	d	0,1,2,3,4,5	drop		24
+24	0	s	0,1,2,3,4,5	scope		25
+25	0	g	0,1,2,3,4,5	function	name=1+	26	9,20,24,47,48,52,53
+26	1	d	0,1,2,3,4,5	read	id=3	27
+27	2	g	0,1,2,3,4,5	call	count=1 direct=1+	28	9,20,24,47,48,52,53	1+
+28	1	d	0,1,2,3,4,5	one		29
+29	1	d	0,1,2,3,4,5	bind	ids=7	30
+30	0	s	0,1,2,3,4,5,7	scope		31
+31	0	g	0,1,2,3,4,5,7	function	name=+	32	9,20,24,47,48,52,53
+32	1	d	0,1,2,3,4,5,7	read	id=4	33
+33	2	d	0,1,2,3,4,5,7	read	id=3	34
+34	3	g	0,1,2,3,4,5,7	call	count=2 direct=+	35	9,20,24,47,48,52,53	+
+35	1	d	0,1,2,3,4,5,7	one		36
+36	1	d	0,1,2,3,4,5,7	bind	ids=8	37
+37	0	d	0,1,2,3,4,5,7,8	read	id=7	38
+38	1	d	0,1,2,3,4,5,7,8	set	target=3	39
+39	1	d	0,1,2,3,4,5,7,8	drop		40
+40	0	d	0,1,2,3,4,5,7,8	read	id=8	41
+41	1	d	0,1,2,3,4,5,7,8	set	target=4	42
+42	1	d	0,1,2,3,4,5,7,8	drop		43
+43	0	d	0,1,2,3,4,5,7,8	literal	index=1	44
+44	1	d	0,1,2,3,4,5,7,8	drop		45
+45	0	s	0,1,2,3,4,5,7,8	leave		46
+46	0	s	0,1,2,3,4,5,7	leave		47
+47	0	s	0,1,2,3,4,5	go	id=5 index=0		9
+48	0	s	0,1,2,3,4,5	leave		49
+49	0	d	0,1,2,3,4	literal	index=1	50
+50	1	s	0,1,2,3,4	leave		51
+51	1	s	0,1,2	leave		52
+52	1	s	0,1	leave		53
+53	1	s	0	done
+RESULT sumdo {"expected":45,"requests":1,"invoked":1,"steps":0,"fast":0,"miss":0,"in":4,"out":2,"ops":{"done":1}}
+IR sumloop 1 20 9 28
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	d	0	argument	id=1	3
+3	1	d	0	bind	ids=1	4
+4	0	s	0,1	scope		5
+5	0	g	0,1	function	name=CDR	6
+6	1	d	0,1	read	id=0	7
+7	2	g	0,1	call	count=1 direct=CDR	8
+8	1	d	0,1	one		9
+9	1	d	0,1	bind	ids=2	10
+10	0	g	0,1,2	function	name=PATTERN-END	11
+11	1	d	0,1,2	read	id=2	12
+12	2	g	0,1,2	call	count=1 direct=PATTERN-END	13
+13	1	d	0,1,2	one		14
+14	1	d	0,1,2	bind	ids=3	15
+15	0	s	0,1,2,3	block	id=4 pc=18 context=all	16
+16	0	d	0,1,2,3,4	literal	index=0	17
+17	1	s	0,1,2,3,4	leave		18
+18	1	s	0,1,2,3	leave		19
+19	1	s	0,1	done
+IR sumloop 1 50 23 34
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=50 context=all	3
+3	0	s	0,1	block	id=2 pc=49 context=all	4
+4	0	s	0,1,2	scope		5
+5	0	d	0,1,2	literal	index=0	6
+6	1	d	0,1,2	bind	ids=3	7
+7	0	d	0,1,2,3	read	id=0	8
+8	1	d	0,1,2,3	bind	ids=4	9
+9	0	s	0,1,2,3,4	scope		10
+10	0	d	0,1,2,3,4	read	id=3	11
+11	1	d	0,1,2,3,4	bind	ids=5	12
+12	0	s	0,1,2,3,4,5	scope		13
+13	0	d	0,1,2,3,4,5	literal	index=0	14
+14	1	d	0,1,2,3,4,5	bind	ids=6	15
+15	0	s	0,1,2,3,4,5,6	tagbody	id=7 targets=16,26,33,40,41	16
+16	0	g	0,1,2,3,4,5,6,7	function	name=>=	17	16,26,33,40,41,49,50
+17	1	d	0,1,2,3,4,5,6,7	read	id=5	18
+18	2	d	0,1,2,3,4,5,6,7	read	id=4	19
+19	3	g	0,1,2,3,4,5,6,7	call	count=2 direct=>=	20	16,26,33,40,41,49,50	>=
+20	1	d	0,1,2,3,4,5,6,7	one		21
+21	1	d	0,1,2,3,4,5,6,7	branch	pc=24	22,24
+22	0	s	0,1,2,3,4,5,6,7	go	id=7 index=4		41
+24	0	d	0,1,2,3,4,5,6,7	literal	index=1	25
+25	1	d	0,1,2,3,4,5,6,7	drop		26
+26	0	g	0,1,2,3,4,5,6,7	function	name=+	27	16,26,33,40,41,49,50
+27	1	d	0,1,2,3,4,5,6,7	read	id=6	28
+28	2	d	0,1,2,3,4,5,6,7	read	id=5	29
+29	3	g	0,1,2,3,4,5,6,7	call	count=2 direct=+	30	16,26,33,40,41,49,50	+
+30	1	d	0,1,2,3,4,5,6,7	one		31
+31	1	d	0,1,2,3,4,5,6,7	set	target=6	32
+32	1	d	0,1,2,3,4,5,6,7	drop		33
+33	0	g	0,1,2,3,4,5,6,7	function	name=+	34	16,26,33,40,41,49,50
+34	1	d	0,1,2,3,4,5,6,7	read	id=5	35
+35	2	d	0,1,2,3,4,5,6,7	literal	index=2	36
+36	3	g	0,1,2,3,4,5,6,7	call	count=2 direct=+	37	16,26,33,40,41,49,50	+
+37	1	d	0,1,2,3,4,5,6,7	one		38
+38	1	d	0,1,2,3,4,5,6,7	set	target=5	39
+39	1	d	0,1,2,3,4,5,6,7	drop		40
+40	0	s	0,1,2,3,4,5,6,7	go	id=7 index=0		16
+41	0	s	0,1,2,3,4,5,6,7	leave		42
+42	0	d	0,1,2,3,4,5,6	literal	index=1	43
+43	1	d	0,1,2,3,4,5,6	drop		44
+44	0	d	0,1,2,3,4,5,6	read	id=6	45
+45	1	s	0,1,2,3,4,5,6	leave		46
+46	1	s	0,1,2,3,4,5	leave		47
+47	1	s	0,1,2,3,4	leave		48
+48	1	s	0,1,2	leave		49
+49	1	s	0,1	leave		50
+50	1	s	0	done
+RESULT sumloop {"expected":45,"requests":1,"invoked":1,"steps":0,"fast":0,"miss":0,"in":3,"out":2,"ops":{"done":1}}
+IR early 1 59 27 40
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=60 context=all	3
+3	0	s	0,1	block	id=2 pc=59 context=all	4
+4	0	s	0,1,2	scope		5
+5	0	d	0,1,2	read	id=0	6
+6	1	d	0,1,2	literal	index=0	7
+7	2	d	0,1,2	bind	ids=3,4	8
+8	0	s	0,1,2,3,4	tagbody	id=5 targets=9,19,42,48,49	9
+9	0	g	0,1,2,3,4,5	function	name=>=	10	9,19,42,48,49,59,60
+10	1	d	0,1,2,3,4,5	read	id=4	11
+11	2	d	0,1,2,3,4,5	read	id=3	12
+12	3	g	0,1,2,3,4,5	call	count=2 direct=>=	13	9,19,42,48,49,59,60	>=
+13	1	d	0,1,2,3,4,5	one		14
+14	1	d	0,1,2,3,4,5	branch	pc=17	15,17
+15	0	s	0,1,2,3,4,5	go	id=5 index=4		49
+17	0	d	0,1,2,3,4,5	literal	index=1	18
+18	1	d	0,1,2,3,4,5	drop		19
+19	0	s	0,1,2,3,4,5	scope		20
+20	0	d	0,1,2,3,4,5	read	id=4	21
+21	1	d	0,1,2,3,4,5	bind	ids=6	22
+22	0	s	0,1,2,3,4,5,6	tagbody	id=7 targets=23,38	23
+23	0	g	0,1,2,3,4,5,6,7	function	name=>	24	23,38,9,19,42,48,49,59,60
+24	1	g	0,1,2,3,4,5,6,7	function	name=*	25	23,38,9,19,42,48,49,59,60
+25	2	d	0,1,2,3,4,5,6,7	read	id=6	26
+26	3	d	0,1,2,3,4,5,6,7	read	id=6	27
+27	4	g	0,1,2,3,4,5,6,7	call	count=2 direct=*	28	23,38,9,19,42,48,49,59,60	*
+28	2	d	0,1,2,3,4,5,6,7	one		29
+29	2	d	0,1,2,3,4,5,6,7	literal	index=2	30
+30	3	g	0,1,2,3,4,5,6,7	call	count=2 direct=>	31	23,38,9,19,42,48,49,59,60	>
+31	1	d	0,1,2,3,4,5,6,7	one		32
+32	1	d	0,1,2,3,4,5,6,7	branch	pc=36	33,36
+33	0	d	0,1,2,3,4,5,6,7	read	id=6	34
+34	1	s	0,1,2,3,4,5,6,7	return	id=2		59
+36	0	d	0,1,2,3,4,5,6,7	literal	index=1	37
+37	1	d	0,1,2,3,4,5,6,7	drop		38
+38	0	s	0,1,2,3,4,5,6,7	leave		39
+39	0	d	0,1,2,3,4,5,6	literal	index=1	40
+40	1	d	0,1,2,3,4,5,6	drop		41
+41	0	s	0,1,2,3,4,5,6	leave		42
+42	0	g	0,1,2,3,4,5	function	name=1+	43	9,19,42,48,49,59,60
+43	1	d	0,1,2,3,4,5	read	id=4	44
+44	2	g	0,1,2,3,4,5	call	count=1 direct=1+	45	9,19,42,48,49,59,60	1+
+45	1	d	0,1,2,3,4,5	one		46
+46	1	d	0,1,2,3,4,5	set	target=4	47
+47	1	d	0,1,2,3,4,5	drop		48
+48	0	s	0,1,2,3,4,5	go	id=5 index=0		9
+49	0	s	0,1,2,3,4,5	leave		50
+50	0	d	0,1,2,3,4	literal	index=1	51
+51	1	d	0,1,2,3,4	drop		52
+52	0	s	0,1,2,3,4	scope		53
+53	0	d	0,1,2,3,4	read	id=4	54
+54	1	d	0,1,2,3,4	bind	ids=8	55
+55	0	d	0,1,2,3,4,8	literal	index=3	56
+56	1	s	0,1,2,3,4,8	leave		57
+57	1	s	0,1,2,3,4	leave		58
+58	1	s	0,1,2	leave		59
+59	1	s	0,1	leave		60
+60	1	s	0	done
+RESULT early {"expected":5,"requests":1,"invoked":1,"steps":0,"fast":0,"miss":0,"in":5,"out":2,"ops":{"done":1}}
+IR nested 1 105 49 54
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=106 context=all	3
+3	0	s	0,1	scope		4
+4	0	d	0,1	literal	index=0	5
+5	1	d	0,1	bind	ids=2	6
+6	0	s	0,1,2	block	id=3 pc=104 context=all	7
+7	0	s	0,1,2,3	scope		8
+8	0	d	0,1,2,3	read	id=0	9
+9	1	d	0,1,2,3	literal	index=0	10
+10	2	d	0,1,2,3	bind	ids=4,5	11
+11	0	s	0,1,2,3,4,5	tagbody	id=6 targets=12,22,87,93,94	12
+12	0	g	0,1,2,3,4,5,6	function	name=>=	13	12,22,87,93,94,104,106
+13	1	d	0,1,2,3,4,5,6	read	id=5	14
+14	2	d	0,1,2,3,4,5,6	read	id=4	15
+15	3	g	0,1,2,3,4,5,6	call	count=2 direct=>=	16	12,22,87,93,94,104,106	>=
+16	1	d	0,1,2,3,4,5,6	one		17
+17	1	d	0,1,2,3,4,5,6	branch	pc=20	18,20
+18	0	s	0,1,2,3,4,5,6	go	id=6 index=4		94
+20	0	d	0,1,2,3,4,5,6	literal	index=1	21
+21	1	d	0,1,2,3,4,5,6	drop		22
+22	0	s	0,1,2,3,4,5,6	scope		23
+23	0	d	0,1,2,3,4,5,6	read	id=5	24
+24	1	d	0,1,2,3,4,5,6	bind	ids=7	25
+25	0	s	0,1,2,3,4,5,6,7	tagbody	id=8 targets=26,83	26
+26	0	s	0,1,2,3,4,5,6,7,8	block	id=9 pc=83 context=discard	27
+27	0	s	0,1,2,3,4,5,6,7,8,9	scope		28
+28	0	d	0,1,2,3,4,5,6,7,8,9	read	id=7	29
+29	1	d	0,1,2,3,4,5,6,7,8,9	literal	index=0	30
+30	2	d	0,1,2,3,4,5,6,7,8,9	bind	ids=10,11	31
+31	0	s	0,1,2,3,4,5,6,7,8,9,10,11	tagbody	id=12 targets=32,42,65,71,72	32
+32	0	g	0,1,2,3,4,5,6,7,8,9,10,11,12	function	name=>=	33	32,42,65,71,72,83,26,12,22,87,93,94,104,106
+33	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12	read	id=11	34
+34	2	d	0,1,2,3,4,5,6,7,8,9,10,11,12	read	id=10	35
+35	3	g	0,1,2,3,4,5,6,7,8,9,10,11,12	call	count=2 direct=>=	36	32,42,65,71,72,83,26,12,22,87,93,94,104,106	>=
+36	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12	one		37
+37	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12	branch	pc=40	38,40
+38	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12	go	id=12 index=4		72
+40	0	d	0,1,2,3,4,5,6,7,8,9,10,11,12	literal	index=1	41
+41	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12	drop		42
+42	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12	scope		43
+43	0	d	0,1,2,3,4,5,6,7,8,9,10,11,12	read	id=11	44
+44	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12	bind	ids=13	45
+45	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12,13	tagbody	id=14 targets=46,61	46
+46	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14	scope		47
+47	0	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14	read	id=13	48
+48	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14	bind	ids=15	49
+49	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	scope		50
+50	0	g	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	function	name=+	51	46,61,32,42,65,71,72,83,26,12,22,87,93,94,104,106
+51	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	read	id=2	52
+52	2	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	read	id=15	53
+53	3	g	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	call	count=2 direct=+	54	46,61,32,42,65,71,72,83,26,12,22,87,93,94,104,106	+
+54	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	one		55
+55	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	bind	ids=16	56
+56	0	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16	read	id=16	57
+57	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16	set	target=2	58
+58	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16	drop		59
+59	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16	leave		60
+60	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15	leave		61
+61	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12,13,14	leave		62
+62	0	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13	literal	index=1	63
+63	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12,13	drop		64
+64	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12,13	leave		65
+65	0	g	0,1,2,3,4,5,6,7,8,9,10,11,12	function	name=1+	66	32,42,65,71,72,83,26,12,22,87,93,94,104,106
+66	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12	read	id=11	67
+67	2	g	0,1,2,3,4,5,6,7,8,9,10,11,12	call	count=1 direct=1+	68	32,42,65,71,72,83,26,12,22,87,93,94,104,106	1+
+68	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12	one		69
+69	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12	set	target=11	70
+70	1	d	0,1,2,3,4,5,6,7,8,9,10,11,12	drop		71
+71	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12	go	id=12 index=0		32
+72	0	s	0,1,2,3,4,5,6,7,8,9,10,11,12	leave		73
+73	0	d	0,1,2,3,4,5,6,7,8,9,10,11	literal	index=1	74
+74	1	d	0,1,2,3,4,5,6,7,8,9,10,11	drop		75
+75	0	s	0,1,2,3,4,5,6,7,8,9,10,11	scope		76
+76	0	d	0,1,2,3,4,5,6,7,8,9,10,11	read	id=11	77
+77	1	d	0,1,2,3,4,5,6,7,8,9,10,11	bind	ids=17	78
+78	0	d	0,1,2,3,4,5,6,7,8,9,10,11,17	literal	index=1	79
+79	1	d	0,1,2,3,4,5,6,7,8,9,10,11,17	drop		80
+80	0	s	0,1,2,3,4,5,6,7,8,9,10,11,17	leave		81
+81	0	s	0,1,2,3,4,5,6,7,8,9,10,11	leave		82
+82	0	s	0,1,2,3,4,5,6,7,8,9	leave		83
+83	0	s	0,1,2,3,4,5,6,7,8	leave		84
+84	0	d	0,1,2,3,4,5,6,7	literal	index=1	85
+85	1	d	0,1,2,3,4,5,6,7	drop		86
+86	0	s	0,1,2,3,4,5,6,7	leave		87
+87	0	g	0,1,2,3,4,5,6	function	name=1+	88	12,22,87,93,94,104,106
+88	1	d	0,1,2,3,4,5,6	read	id=5	89
+89	2	g	0,1,2,3,4,5,6	call	count=1 direct=1+	90	12,22,87,93,94,104,106	1+
+90	1	d	0,1,2,3,4,5,6	one		91
+91	1	d	0,1,2,3,4,5,6	set	target=5	92
+92	1	d	0,1,2,3,4,5,6	drop		93
+93	0	s	0,1,2,3,4,5,6	go	id=6 index=0		12
+94	0	s	0,1,2,3,4,5,6	leave		95
+95	0	d	0,1,2,3,4,5	literal	index=1	96
+96	1	d	0,1,2,3,4,5	drop		97
+97	0	s	0,1,2,3,4,5	scope		98
+98	0	d	0,1,2,3,4,5	read	id=5	99
+99	1	d	0,1,2,3,4,5	bind	ids=18	100
+100	0	d	0,1,2,3,4,5,18	read	id=2	101
+101	1	s	0,1,2,3,4,5,18	leave		102
+102	1	s	0,1,2,3,4,5	leave		103
+103	1	s	0,1,2,3	leave		104
+104	1	s	0,1,2	leave		105
+105	1	s	0,1	leave		106
+106	1	s	0	done
+RESULT nested {"expected":120,"requests":1,"invoked":1,"steps":0,"fast":0,"miss":0,"in":4,"out":2,"ops":{"done":1}}
+IR piecewise 1 86 38 46
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=86 context=all	3
+3	0	s	0,1	scope		4
+4	0	d	0,1	literal	index=0	5
+5	1	d	0,1	bind	ids=2	6
+6	0	s	0,1,2	block	id=3 pc=84 context=all	7
+7	0	s	0,1,2,3	scope		8
+8	0	d	0,1,2,3	read	id=0	9
+9	1	d	0,1,2,3	literal	index=0	10
+10	2	d	0,1,2,3	bind	ids=4,5	11
+11	0	s	0,1,2,3,4,5	tagbody	id=6 targets=12,22,67,73,74	12
+12	0	g	0,1,2,3,4,5,6	function	name=>=	13	12,22,67,73,74,84,86
+13	1	d	0,1,2,3,4,5,6	read	id=5	14
+14	2	d	0,1,2,3,4,5,6	read	id=4	15
+15	3	g	0,1,2,3,4,5,6	call	count=2 direct=>=	16	12,22,67,73,74,84,86	>=
+16	1	d	0,1,2,3,4,5,6	one		17
+17	1	d	0,1,2,3,4,5,6	branch	pc=20	18,20
+18	0	s	0,1,2,3,4,5,6	go	id=6 index=4		74
+20	0	d	0,1,2,3,4,5,6	literal	index=1	21
+21	1	d	0,1,2,3,4,5,6	drop		22
+22	0	s	0,1,2,3,4,5,6	scope		23
+23	0	d	0,1,2,3,4,5,6	read	id=5	24
+24	1	d	0,1,2,3,4,5,6	bind	ids=7	25
+25	0	s	0,1,2,3,4,5,6,7	tagbody	id=8 targets=26,63	26
+26	0	g	0,1,2,3,4,5,6,7,8	function	name=<	27	26,63,12,22,67,73,74,84,86
+27	1	d	0,1,2,3,4,5,6,7,8	read	id=7	28
+28	2	d	0,1,2,3,4,5,6,7,8	literal	index=2	29
+29	3	g	0,1,2,3,4,5,6,7,8	call	count=2 direct=<	30	26,63,12,22,67,73,74,84,86	<
+30	1	d	0,1,2,3,4,5,6,7,8	one		31
+31	1	d	0,1,2,3,4,5,6,7,8	branch	pc=48	32,48
+32	0	s	0,1,2,3,4,5,6,7,8	scope		33
+33	0	d	0,1,2,3,4,5,6,7,8	read	id=7	34
+34	1	d	0,1,2,3,4,5,6,7,8	bind	ids=9	35
+35	0	s	0,1,2,3,4,5,6,7,8,9	scope		36
+36	0	g	0,1,2,3,4,5,6,7,8,9	function	name=+	37	26,63,12,22,67,73,74,84,86
+37	1	d	0,1,2,3,4,5,6,7,8,9	read	id=2	38
+38	2	d	0,1,2,3,4,5,6,7,8,9	read	id=9	39
+39	3	g	0,1,2,3,4,5,6,7,8,9	call	count=2 direct=+	40	26,63,12,22,67,73,74,84,86	+
+40	1	d	0,1,2,3,4,5,6,7,8,9	one		41
+41	1	d	0,1,2,3,4,5,6,7,8,9	bind	ids=10	42
+42	0	d	0,1,2,3,4,5,6,7,8,9,10	read	id=10	43
+43	1	d	0,1,2,3,4,5,6,7,8,9,10	set	target=2	44
+44	1	d	0,1,2,3,4,5,6,7,8,9,10	drop		45
+45	0	s	0,1,2,3,4,5,6,7,8,9,10	leave		46
+46	0	s	0,1,2,3,4,5,6,7,8,9	leave		47
+47	0	d	0,1,2,3,4,5,6,7,8	jump	pc=63	63
+48	0	s	0,1,2,3,4,5,6,7,8	scope		49
+49	0	d	0,1,2,3,4,5,6,7,8	read	id=7	50
+50	1	d	0,1,2,3,4,5,6,7,8	bind	ids=11	51
+51	0	s	0,1,2,3,4,5,6,7,8,11	scope		52
+52	0	g	0,1,2,3,4,5,6,7,8,11	function	name=-	53	26,63,12,22,67,73,74,84,86
+53	1	d	0,1,2,3,4,5,6,7,8,11	read	id=2	54
+54	2	d	0,1,2,3,4,5,6,7,8,11	read	id=11	55
+55	3	g	0,1,2,3,4,5,6,7,8,11	call	count=2 direct=-	56	26,63,12,22,67,73,74,84,86	-
+56	1	d	0,1,2,3,4,5,6,7,8,11	one		57
+57	1	d	0,1,2,3,4,5,6,7,8,11	bind	ids=12	58
+58	0	d	0,1,2,3,4,5,6,7,8,11,12	read	id=12	59
+59	1	d	0,1,2,3,4,5,6,7,8,11,12	set	target=2	60
+60	1	d	0,1,2,3,4,5,6,7,8,11,12	drop		61
+61	0	s	0,1,2,3,4,5,6,7,8,11,12	leave		62
+62	0	s	0,1,2,3,4,5,6,7,8,11	leave		63
+63	0	s	0,1,2,3,4,5,6,7,8	leave		64
+64	0	d	0,1,2,3,4,5,6,7	literal	index=1	65
+65	1	d	0,1,2,3,4,5,6,7	drop		66
+66	0	s	0,1,2,3,4,5,6,7	leave		67
+67	0	g	0,1,2,3,4,5,6	function	name=1+	68	12,22,67,73,74,84,86
+68	1	d	0,1,2,3,4,5,6	read	id=5	69
+69	2	g	0,1,2,3,4,5,6	call	count=1 direct=1+	70	12,22,67,73,74,84,86	1+
+70	1	d	0,1,2,3,4,5,6	one		71
+71	1	d	0,1,2,3,4,5,6	set	target=5	72
+72	1	d	0,1,2,3,4,5,6	drop		73
+73	0	s	0,1,2,3,4,5,6	go	id=6 index=0		12
+74	0	s	0,1,2,3,4,5,6	leave		75
+75	0	d	0,1,2,3,4,5	literal	index=1	76
+76	1	d	0,1,2,3,4,5	drop		77
+77	0	s	0,1,2,3,4,5	scope		78
+78	0	d	0,1,2,3,4,5	read	id=5	79
+79	1	d	0,1,2,3,4,5	bind	ids=13	80
+80	0	d	0,1,2,3,4,5,13	read	id=2	81
+81	1	s	0,1,2,3,4,5,13	leave		82
+82	1	s	0,1,2,3,4,5	leave		83
+83	1	s	0,1,2,3	leave		84
+84	1	s	0,1,2	leave		85
+85	1	s	0,1	leave		86
+86	1	s	0	done
+RESULT piecewise {"expected":-25,"requests":1,"invoked":1,"steps":0,"fast":0,"miss":0,"in":6,"out":2,"ops":{"done":1}}
+IR mix 1 60 29 44
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=60 context=all	3
+3	0	s	0,1	scope		4
+4	0	d	0,1	literal	index=0	5
+5	1	d	0,1	bind	ids=2	6
+6	0	s	0,1,2	block	id=3 pc=58 context=all	7
+7	0	s	0,1,2,3	scope		8
+8	0	d	0,1,2,3	read	id=0	9
+9	1	d	0,1,2,3	literal	index=1	10
+10	2	d	0,1,2,3	bind	ids=4,5	11
+11	0	s	0,1,2,3,4,5	tagbody	id=6 targets=12,22,41,47,48	12
+12	0	g	0,1,2,3,4,5,6	function	name=>=	13	12,22,41,47,48,58,60
+13	1	d	0,1,2,3,4,5,6	read	id=5	14
+14	2	d	0,1,2,3,4,5,6	read	id=4	15
+15	3	g	0,1,2,3,4,5,6	call	count=2 direct=>=	16	12,22,41,47,48,58,60	>=
+16	1	d	0,1,2,3,4,5,6	one		17
+17	1	d	0,1,2,3,4,5,6	branch	pc=20	18,20
+18	0	s	0,1,2,3,4,5,6	go	id=6 index=4		48
+20	0	d	0,1,2,3,4,5,6	literal	index=2	21
+21	1	d	0,1,2,3,4,5,6	drop		22
+22	0	s	0,1,2,3,4,5,6	scope		23
+23	0	d	0,1,2,3,4,5,6	read	id=5	24
+24	1	d	0,1,2,3,4,5,6	bind	ids=7	25
+25	0	s	0,1,2,3,4,5,6,7	tagbody	id=8 targets=26,37	26
+26	0	g	0,1,2,3,4,5,6,7,8	function	name=+	27	26,37,12,22,41,47,48,58,60
+27	1	d	0,1,2,3,4,5,6,7,8	read	id=7	28
+28	2	g	0,1,2,3,4,5,6,7,8	function	name=*	29	26,37,12,22,41,47,48,58,60
+29	3	d	0,1,2,3,4,5,6,7,8	read	id=2	30
+30	4	d	0,1,2,3,4,5,6,7,8	literal	index=3	31
+31	5	g	0,1,2,3,4,5,6,7,8	call	count=2 direct=*	32	26,37,12,22,41,47,48,58,60	*
+32	3	d	0,1,2,3,4,5,6,7,8	one		33
+33	3	g	0,1,2,3,4,5,6,7,8	call	count=2 direct=+	34	26,37,12,22,41,47,48,58,60	+
+34	1	d	0,1,2,3,4,5,6,7,8	one		35
+35	1	d	0,1,2,3,4,5,6,7,8	set	target=2	36
+36	1	d	0,1,2,3,4,5,6,7,8	drop		37
+37	0	s	0,1,2,3,4,5,6,7,8	leave		38
+38	0	d	0,1,2,3,4,5,6,7	literal	index=2	39
+39	1	d	0,1,2,3,4,5,6,7	drop		40
+40	0	s	0,1,2,3,4,5,6,7	leave		41
+41	0	g	0,1,2,3,4,5,6	function	name=1+	42	12,22,41,47,48,58,60
+42	1	d	0,1,2,3,4,5,6	read	id=5	43
+43	2	g	0,1,2,3,4,5,6	call	count=1 direct=1+	44	12,22,41,47,48,58,60	1+
+44	1	d	0,1,2,3,4,5,6	one		45
+45	1	d	0,1,2,3,4,5,6	set	target=5	46
+46	1	d	0,1,2,3,4,5,6	drop		47
+47	0	s	0,1,2,3,4,5,6	go	id=6 index=0		12
+48	0	s	0,1,2,3,4,5,6	leave		49
+49	0	d	0,1,2,3,4,5	literal	index=2	50
+50	1	d	0,1,2,3,4,5	drop		51
+51	0	s	0,1,2,3,4,5	scope		52
+52	0	d	0,1,2,3,4,5	read	id=5	53
+53	1	d	0,1,2,3,4,5	bind	ids=9	54
+54	0	d	0,1,2,3,4,5,9	read	id=2	55
+55	1	s	0,1,2,3,4,5,9	leave		56
+56	1	s	0,1,2,3,4,5	leave		57
+57	1	s	0,1,2,3	leave		58
+58	1	s	0,1,2	leave		59
+59	1	s	0,1	leave		60
+60	1	s	0	done
+RESULT mix {"expected":2037,"requests":1,"invoked":1,"steps":0,"fast":0,"miss":0,"in":5,"out":2,"ops":{"done":1}}
+IR store 1 79 41 54
+0	0	d		argument	id=0	1
+1	1	d		bind	ids=0	2
+2	0	s	0	block	id=1 pc=79 context=all	3
+3	0	s	0,1	scope		4
+4	0	g	0,1	function	name=LIST	5	79
+5	1	d	0,1	literal	index=0	6
+6	2	g	0,1	call	count=1 direct=LIST	7	79
+7	1	d	0,1	one		8
+8	1	d	0,1	bind	ids=2	9
+9	0	s	0,1,2	block	id=3 pc=77 context=all	10
+10	0	s	0,1,2,3	scope		11
+11	0	d	0,1,2,3	read	id=0	12
+12	1	d	0,1,2,3	literal	index=0	13
+13	2	d	0,1,2,3	bind	ids=4,5	14
+14	0	s	0,1,2,3,4,5	tagbody	id=6 targets=15,25,58,64,65	15
+15	0	g	0,1,2,3,4,5,6	function	name=>=	16	15,25,58,64,65,77,79
+16	1	d	0,1,2,3,4,5,6	read	id=5	17
+17	2	d	0,1,2,3,4,5,6	read	id=4	18
+18	3	g	0,1,2,3,4,5,6	call	count=2 direct=>=	19	15,25,58,64,65,77,79	>=
+19	1	d	0,1,2,3,4,5,6	one		20
+20	1	d	0,1,2,3,4,5,6	branch	pc=23	21,23
+21	0	s	0,1,2,3,4,5,6	go	id=6 index=4		65
+23	0	d	0,1,2,3,4,5,6	literal	index=1	24
+24	1	d	0,1,2,3,4,5,6	drop		25
+25	0	s	0,1,2,3,4,5,6	scope		26
+26	0	d	0,1,2,3,4,5,6	read	id=5	27
+27	1	d	0,1,2,3,4,5,6	bind	ids=7	28
+28	0	s	0,1,2,3,4,5,6,7	tagbody	id=8 targets=29,54	29
+29	0	s	0,1,2,3,4,5,6,7,8	scope		30
+30	0	d	0,1,2,3,4,5,6,7,8	read	id=2	31
+31	1	d	0,1,2,3,4,5,6,7,8	bind	ids=9	32
+32	0	s	0,1,2,3,4,5,6,7,8,9	scope		33
+33	0	d	0,1,2,3,4,5,6,7,8,9	read	id=7	34
+34	1	d	0,1,2,3,4,5,6,7,8,9	bind	ids=10	35
+35	0	s	0,1,2,3,4,5,6,7,8,9,10	scope		36
+36	0	g	0,1,2,3,4,5,6,7,8,9,10	function	name=+	37	29,54,15,25,58,64,65,77,79
+37	1	g	0,1,2,3,4,5,6,7,8,9,10	function	name=CAR	38	29,54,15,25,58,64,65,77,79
+38	2	d	0,1,2,3,4,5,6,7,8,9,10	read	id=9	39
+39	3	g	0,1,2,3,4,5,6,7,8,9,10	call	count=1 direct=CAR	40	29,54,15,25,58,64,65,77,79
+40	2	d	0,1,2,3,4,5,6,7,8,9,10	one		41
+41	2	d	0,1,2,3,4,5,6,7,8,9,10	read	id=10	42
+42	3	g	0,1,2,3,4,5,6,7,8,9,10	call	count=2 direct=+	43	29,54,15,25,58,64,65,77,79	+
+43	1	d	0,1,2,3,4,5,6,7,8,9,10	one		44
+44	1	d	0,1,2,3,4,5,6,7,8,9,10	bind	ids=11	45
+45	0	g	0,1,2,3,4,5,6,7,8,9,10,11	function	name=FUNCALL	46	29,54,15,25,58,64,65,77,79
+46	1	g	0,1,2,3,4,5,6,7,8,9,10,11	function	name=(SETF CAR)	47	29,54,15,25,58,64,65,77,79
+47	2	d	0,1,2,3,4,5,6,7,8,9,10,11	read	id=11	48
+48	3	d	0,1,2,3,4,5,6,7,8,9,10,11	read	id=9	49
+49	4	g	0,1,2,3,4,5,6,7,8,9,10,11	call	count=3 direct=FUNCALL	50	29,54,15,25,58,64,65,77,79
+50	1	d	0,1,2,3,4,5,6,7,8,9,10,11	drop		51
+51	0	s	0,1,2,3,4,5,6,7,8,9,10,11	leave		52
+52	0	s	0,1,2,3,4,5,6,7,8,9,10	leave		53
+53	0	s	0,1,2,3,4,5,6,7,8,9	leave		54
+54	0	s	0,1,2,3,4,5,6,7,8	leave		55
+55	0	d	0,1,2,3,4,5,6,7	literal	index=1	56
+56	1	d	0,1,2,3,4,5,6,7	drop		57
+57	0	s	0,1,2,3,4,5,6,7	leave		58
+58	0	g	0,1,2,3,4,5,6	function	name=1+	59	15,25,58,64,65,77,79
+59	1	d	0,1,2,3,4,5,6	read	id=5	60
+60	2	g	0,1,2,3,4,5,6	call	count=1 direct=1+	61	15,25,58,64,65,77,79	1+
+61	1	d	0,1,2,3,4,5,6	one		62
+62	1	d	0,1,2,3,4,5,6	set	target=5	63
+63	1	d	0,1,2,3,4,5,6	drop		64
+64	0	s	0,1,2,3,4,5,6	go	id=6 index=0		15
+65	0	s	0,1,2,3,4,5,6	leave		66
+66	0	d	0,1,2,3,4,5	literal	index=1	67
+67	1	d	0,1,2,3,4,5	drop		68
+68	0	s	0,1,2,3,4,5	scope		69
+69	0	d	0,1,2,3,4,5	read	id=5	70
+70	1	d	0,1,2,3,4,5	bind	ids=12	71
+71	0	g	0,1,2,3,4,5,12	function	name=CAR	72	77,79
+72	1	d	0,1,2,3,4,5,12	read	id=2	73
+73	2	g	0,1,2,3,4,5,12	call	count=1 direct=CAR	74	77,79
+74	1	s	0,1,2,3,4,5,12	leave		75
+75	1	s	0,1,2,3,4,5	leave		76
+76	1	s	0,1,2,3	leave		77
+77	1	s	0,1,2	leave		78
+78	1	s	0,1	leave		79
+79	1	s	0	done
+RESULT store {"expected":45,"requests":146,"invoked":97,"steps":371,"fast":31,"miss":0,"in":190,"out":129,"ops":{"block":2,"scope":43,"call":22,"tagbody":11,"leave":56,"go":11,"done":1}}

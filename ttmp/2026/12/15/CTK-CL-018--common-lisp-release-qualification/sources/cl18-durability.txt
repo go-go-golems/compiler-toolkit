@@ -1,0 +1,129 @@
+.gate.d/91-churn.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts
+.gate.d/92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-observe.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts, 60-inputs.ts, 61-application.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/61-application.ts, 71-system-bench.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts, 73-jvm.ts, 90-events.ts, 91-churn.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts, 92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts (5 .local: this worktree's own)
+test ctk-cl/018-qualify for ctk-cl-018-qualify on tree 5668249aa862ba7a (HEAD c8029c6 + changes): 16 demands, 16 items before listing
+  required    cl/churn-vm-single                  x64
+  required    cl/churn-vm-single                  arm64
+  required    cl/churn-vm-cohort                  x64
+  required    cl/churn-vm-cohort                  arm64
+  required    cl/churn-native-single              x64
+  required    cl/churn-native-single              arm64
+  required    cl/churn-native-cohort              x64
+  required    cl/churn-native-cohort              arm64
+  required    cl/fault-recovery                   x64
+  required    cl/fault-recovery                   arm64
+  required    cl/fault-load                       x64
+  required    cl/fault-load                       arm64
+  required    cl/fault-native                     x64
+  required    cl/fault-native                     arm64
+  required    cl/fault-sqlite                     x64
+  required    cl/fault-sqlite                     arm64
+  --also cl/churn-vm-single: test takes it already
+  --also cl/churn-native-single: test takes it already
+  --also cl/churn-vm-cohort: test takes it already
+  --also cl/churn-native-cohort: test takes it already
+  --also cl/fault-recovery: test takes it already
+  --also cl/fault-load: test takes it already
+  --also cl/fault-native: test takes it already
+  --also cl/fault-sqlite: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 5668249aa862ba7a in 3.4 s
+uu: copied tree 5668249aa862ba7a in 7.0 s
+submitted r9085: test ctk-cl/018-qualify: 16 items, expected about 35 min (measured times)
+  ctk-cl-018-qualify has 3 other active tests (r8844 ctk-cl/018-qualify, r8993 ctk-cl/018-qualify, r8998 ctk-cl/018-qualify: 11 items to go): each runs to its own end
+[1:00] r9085: 0 of 16 items have an outcome; 3 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[2:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[3:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[4:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[5:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[6:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[7:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[8:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[9:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[10:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[11:01] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[12:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[13:00] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[14:04] r9085: 1 of 16 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[15:02] r9085: 1 of 16 items have an outcome; 3 jobs running, 12 queued, 0 provisional item reports in running jobs; about 30 min more (measured times; some of its jobs have run past their estimates)
+[16:03] r9085: 2 of 16 items have an outcome; 3 jobs running, 11 queued, 0 provisional item reports in running jobs; about 30 min more (measured times; some of its jobs have run past their estimates)
+[17:03] r9085: 3 of 16 items have an outcome; 2 jobs running, 11 queued, 0 provisional item reports in running jobs; about 30 min more (measured times; some of its jobs have run past their estimates)
+[18:02] r9085: 4 of 16 items have an outcome; 1 job running, 11 queued, 0 provisional item reports in running jobs; about 30 min more (measured times; some of its jobs have run past their estimates)
+[19:04] r9085: 5 of 16 items have an outcome; 0 jobs running, 11 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[20:02] r9085: 5 of 16 items have an outcome; 0 jobs running, 11 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[21:03] r9085: 5 of 16 items have an outcome; 0 jobs running, 11 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[22:07] r9085: 5 of 16 items have an outcome; 2 jobs running, 9 queued, 0 provisional item reports in running jobs; about 30 min more (measured times; some of its jobs have run past their estimates)
+[23:06] r9085: 8 of 16 items have an outcome; 1 job running, 7 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[24:03] r9085: 8 of 16 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+[25:04] r9085: 10 of 16 items have an outcome; 2 jobs running, 4 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+[26:03] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[27:02] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[28:05] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[29:04] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[30:06] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[31:05] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[32:02] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[33:03] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[34:06] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[35:02] r9085: 11 of 16 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[36:03] r9085: 13 of 16 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+[37:02] r9085: 14 of 16 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times; some of its jobs have run past their estimates)
+[38:06] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[39:05] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[40:05] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[41:02] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[42:03] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[43:02] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+[44:06] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+[45:04] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+[46:06] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[47:02] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[48:02] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[49:02] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[50:05] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[51:04] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[52:04] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[53:06] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[54:07] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[55:06] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[56:06] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[57:04] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[58:05] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[59:08] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[60:04] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[61:04] r9085: 15 of 16 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[62:05] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[63:06] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[64:06] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[65:07] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[66:06] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[67:09] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[68:05] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[69:05] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[70:04] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[71:03] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[72:03] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[73:05] r9085: 15 of 16 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test ctk-cl/018-qualify (r9085) on tree 5668249aa862ba7a after 73:20: 16 items, 16 run, 0 shared, 0 already proven
+  narrowed to --suites cl/churn-vm-single,cl/churn-native-single,cl/churn-vm-cohort,cl/churn-native-cohort,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite: part of test's plan
+  (judged by the expectations it was submitted with, config a94388d98cdf; this checkout is tree a62945808f45bfe1)
+pass  cl/churn-vm-single @x64              uu        ok 1
+pass  cl/churn-vm-single @arm64            bling     ok 1
+pass  cl/churn-vm-cohort @x64              uu        ok 1
+pass  cl/churn-vm-cohort @arm64            bling     ok 1
+pass  cl/churn-native-single @x64          uu        ok 1
+pass  cl/churn-native-single @arm64        bling     ok 1
+pass  cl/churn-native-cohort @x64          uu        ok 1
+pass  cl/churn-native-cohort @arm64        bling     ok 1
+pass  cl/fault-recovery @x64               uu        ok 1
+pass  cl/fault-recovery @arm64             bling     ok 1
+pass  cl/fault-load @x64                   uu        ok 1
+pass  cl/fault-load @arm64                 bling     ok 1
+pass  cl/fault-native @x64                 uu        ok 1
+pass  cl/fault-native @arm64               bling     ok 1
+pass  cl/fault-sqlite @x64                 uu        ok 1
+pass  cl/fault-sqlite @arm64               bling     ok 1
+removed .gate.d/92-faults.local.ts
+removed .gate.d/91-churn.local.ts

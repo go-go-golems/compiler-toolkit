@@ -1,0 +1,117 @@
+;; The standard setup executed by doit.lsp on SBCL. The archive is freshly
+;; extracted, so there are no previous compiled files to delete.
+(load "gclload1.lsp")
+(in-package :cl-test)
+(load "gclload2.lsp")
+(load (merge-pathnames "74-interrupt.lisp" *load-truename*))
+
+(let* ((mode (second sb-ext:*posix-argv*))
+       (manifest (third sb-ext:*posix-argv*))
+       (selection (nthcdr 3 sb-ext:*posix-argv*))
+       (root (truename #P".reference/"))
+       (loaded (copy-list (cdr rt::*entries*)))
+       (omitted '(load-pathname.1 load-truename.1))
+       (interrupted nil)
+       (status (make-hash-table :test 'eq))
+       (reports (make-hash-table :test 'eq))
+       (eligible nil))
+  (assert (member mode '("ordered" "stock" "fresh") :test #'string=))
+  (assert (eq (not (null selection)) (string= mode "fresh")))
+  (flet ((output (name) (merge-pathnames name root))
+         (disposition (entry)
+           (cond ((member (rt::name entry) omitted) "omitted-by-doit")
+                 ((rt::has-disabled-note entry) "disabled")
+                 ((rt::pend entry) "pending")
+                 (t (error "Unexpected non-pending registration ~s" (rt::name entry)))))
+         (note-name (value)
+           (symbol-name (if (rt::note-p value) (rt::note-name value) value))))
+    ;; Compare the actual symbol names and dispositions before executing
+    ;; any test. All subsequent invocations use these original entries.
+    (with-open-file (input manifest :external-format :utf-8)
+      (read-line input)
+      (with-open-file (registry (output "registry") :direction :output :external-format :utf-8)
+        (dolist (entry loaded)
+          (let* ((row (read-line input))
+                 (a (position #\Tab row))
+                 (b (position #\Tab row :start (1+ a)))
+                 (c (position #\Tab row :start (1+ b)))
+                 (name (rt::name entry))
+                 (state (disposition entry)))
+            (assert (string= (symbol-name name) (subseq row 0 a)))
+            (assert (string= state (subseq row (1+ b) c)))
+            (when (string= state "pending") (push name eligible))
+            (format registry "~a~c~a~c~{~a~^,~}~c~a~%"
+                    (symbol-name name) #\Tab state #\Tab
+                    (mapcar #'note-name (rt::entry-notes entry)) #\Tab
+                    (if (member name rt::*expected-failures*) 1 0))))
+        (assert (null (read-line input nil)))))
+    (setf eligible (nreverse eligible))
+    (mapc #'rt:rem-test omitted)
+    (setf *default-pathname-defaults* (truename #P"sandbox/"))
+    (assert (equal eligible (rt:pending-tests)))
+    (when selection
+      (assert (equal selection (loop for name in eligible for id = (symbol-name name)
+                                     when (member id selection :test #'string=) collect id))))
+
+    (with-open-file (out (output "flags") :direction :output :external-format :utf-8)
+      (format out "~a ~a ~a~%" (lisp-implementation-type) (lisp-implementation-version) (machine-type))
+      (format out "registered ~d pending ~d~%" (length loaded) (length eligible))
+      (format out "catch ~s compile ~s expand ~s expected ~s optimization ~s~%"
+              rt::*catch-errors* rt::*compile-tests* rt::*expanded-eval*
+              rt::*expected-failures* rt::*optimization-settings*)
+      (format out "disabled ~s~%" (loop for note being the hash-values in rt::*notes*
+                                      when (rt::note-disabled note) collect (rt::note-name note)))
+      (format out "limit COPY-SEQ.19 two sightings 5s apart, RT:CONTINUE-TESTING~%")
+      (format out "features ~s~%" *features*))
+    (format t "~&BEGIN ~a ~s ~d ~d~%" mode selection (length loaded) (length eligible))
+    (finish-output)
+    ;; Keep the standard *DEBUGGER-HOOK* under the original tests' control.
+    ;; SBCL's script batch hook is a separate implementation facility.
+    (let ((sb-ext:*invoke-debugger-hook* nil))
+      (call-with-copy-seq-limit
+       (lambda ()
+         (if (string= mode "stock")
+             (with-open-file (out (output "transcript") :direction :output :external-format :utf-8)
+               (let ((answer (rt:do-tests :out out)))
+                 (assert (eq answer (null rt::*failed-tests*))))
+               (dolist (name rt::*passed-tests*) (setf (gethash name status) "pass"))
+               (dolist (name rt::*failed-tests*)
+                 (assert (null (gethash name status)))
+                 (setf (gethash name status) "fail"))
+               (assert (= (length eligible) (hash-table-count status))))
+             (dolist (name eligible)
+               (when (or (null selection) (member (symbol-name name) selection :test #'string=))
+                 (format t "~&START ~a~%" (symbol-name name))
+                 (finish-output)
+                 (let* ((entry (rt::get-entry name))
+                        (report (make-string-output-stream))
+                        (answer (rt::do-entry entry report))
+                        (text (get-output-stream-string report)))
+                   (assert (or (null answer) (eq answer name)))
+                   (assert (eq (null answer) (not (null (rt::pend entry)))))
+                   (assert (eq (null answer) (or (eq name interrupted) (plusp (length text)))))
+                   (setf (gethash name status) (if answer "pass" "fail"))
+                   (when (plusp (length text)) (setf (gethash name reports) text)))))))
+       (lambda (name) (setf interrupted name))))
+    (when interrupted
+      (assert (equal "fail" (gethash interrupted status)))
+      (setf (gethash interrupted status) "timeout")
+      (format t "~&INTERRUPTED ~a~%" interrupted))
+    (assert (= (hash-table-count status) (length (or selection eligible))))
+    ;; A failed test stays pending. For a fresh replay so do all the
+    ;; unselected entries. Avoid repeated linear searches in that list.
+    (assert (equal (rt:pending-tests)
+                   (loop for name in eligible
+                         unless (equal "pass" (gethash name status)) collect name)))
+    (with-open-file (out (output "results") :direction :output :external-format :utf-8)
+      (loop for entry in loaded for i from 0
+            for name = (rt::name entry)
+            for result = (gethash name status)
+            for report = (gethash name reports)
+            do (format out "~a~c~a~%" (symbol-name name) #\Tab (or result "unrun"))
+               (when report
+                 (with-open-file (to (output (format nil "~d.diag" i))
+                                     :direction :output :external-format :utf-8)
+                   (write-string report to)))))
+    (format t "~&COMPLETE ~a ~d ~d~%" mode (hash-table-count status)
+            (length (rt:pending-tests)))))

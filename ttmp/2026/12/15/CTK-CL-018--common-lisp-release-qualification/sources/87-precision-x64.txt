@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 86-print-effects.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts, 90-events.ts (2 .local: this worktree's own)
+r8818 cl/qual-printing @x64 (job j8820 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8820/log, its last 18 lines:
+    | ✔ fill-pointer output grows the actual array and preserves body values and declarations (1137.559868ms)
+    | ✔ read-sequence and write-sequence respect bounds and displaced storage on both stream kinds (1622.373699ms)
+    | ✔ file-position reports octets and never consumes peeked data, even across collection and aliases (1140.575939ms)
+    | ✔ close policy follows normal completion even for nil results, zero values and nonlocal exits (1692.062941ms)
+    | ✔ metadata holds a file open through a composite, collection only queues abort, host boundary drains it (40.847931ms)
+    | ✔ intercepted output restores the original column and callback after nested transfers (119.090679ms)
+    | ✔ file length checks the endpoint and NIL character storage preserves the empty element type (50.877929ms)
+    | ✔ a source reader keeps its UTF-16 end offset after the stream has been reclaimed (895.462412ms)
+    | ✔ a macro sees one shared cursor for unread and seek while outer spans stay in UTF-16 (881.939099ms)
+    | ✔ component direction is an inspectable type requirement for the offending stream (1399.242337ms)
+    | ℹ tests 63
+    | ℹ suites 0
+    | ℹ pass 63
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 25473.253986

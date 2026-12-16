@@ -1,0 +1,219 @@
+#gate node_modules ready
+#gate cl/readability: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/readability.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/readability.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T08:37:21.196Z
+#gate enforced: 536 of the tree's 9659 files (its declared inputs), traced
+✖ vm preserves literal Space exactly at the flat layout width and after a split (192.290722ms)
+✖ vm every standard character and non-ASCII samples survive UTF-8 stream readback (49.108146ms)
+✖ vm nested writers preserve literal blanks while conditional breaks remove padding (33.408126ms)
+✖ native preserves literal Space exactly at the flat layout width and after a split (685.165179ms)
+✖ native every standard character and non-ASCII samples survive UTF-8 stream readback (366.278944ms)
+✖ native nested writers preserve literal blanks while conditional breaks remove padding (505.559739ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 0
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2767.481244
+
+✖ failing tests:
+
+test at test/readability.test.ts:32:3
+✖ vm preserves literal Space exactly at the flat layout width and after a split (192.290722ms)
+  AssertionError [ERR_ASSERTION]: (with-standard-io-syntax
+        (let* ((x (list #\Space 123))
+               (width (length (write-to-string x))))
+          (loop for margin in (list 2 (1- width) width)
+                always (equal x (disk x :pretty t :right-margin margin)))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:34:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.start (node:internal/test_runner/test:1191:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/readability.test.ts:55:3
+✖ vm every standard character and non-ASCII samples survive UTF-8 stream readback (49.108146ms)
+  AssertionError [ERR_ASSERTION]: (with-standard-io-syntax
+        (let ((chars (append (list #\Newline)
+                             (loop for code from 32 to 126 collect (code-char code))
+                             (list #\Tab #\Page #\Return #\Backspace #\Rubout (code-char 0)
+                                   #\ß #\é #\水 #\😀 (code-char 160) (code-char 769)))))
+          (and (equal chars (disk chars)) (equal chars (disk chars :pretty t :right-margin 2)))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:57:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/readability.test.ts:65:3
+✖ vm nested writers preserve literal blanks while conditional breaks remove padding (33.408126ms)
+  AssertionError [ERR_ASSERTION]: (let ((*print-pretty* t) (calls 0))
+        (let ((text (with-output-to-string (out)
+                      (pprint-logical-block (out nil :prefix "(" :suffix ")")
+                        (incf calls)
+                        (write #\Space :stream out :pretty nil)
+                        (write-string "   " out)
+                        (pprint-newline :mandatory out)
+                        (format out "~@C" #\Space)
+                        (pprint-newline :mandatory out)
+                        (format out (formatter "~@C") #\Space)
+                        (pprint-newline :mandatory out)
+                        (write-char #\1 out)))))
+          (and (= calls 1) (equal (list #\Space #\Space #\Space 1) (read-from-string text))
+               (eql (position #\Newline text) 4))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:67:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/readability.test.ts:32:3
+✖ native preserves literal Space exactly at the flat layout width and after a split (685.165179ms)
+  AssertionError [ERR_ASSERTION]: (with-standard-io-syntax
+        (let* ((x (list #\Space 123))
+               (width (length (write-to-string x))))
+          (loop for margin in (list 2 (1- width) width)
+                always (equal x (disk x :pretty t :right-margin margin)))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:34:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/readability.test.ts:55:3
+✖ native every standard character and non-ASCII samples survive UTF-8 stream readback (366.278944ms)
+  AssertionError [ERR_ASSERTION]: (with-standard-io-syntax
+        (let ((chars (append (list #\Newline)
+                             (loop for code from 32 to 126 collect (code-char code))
+                             (list #\Tab #\Page #\Return #\Backspace #\Rubout (code-char 0)
+                                   #\ß #\é #\水 #\😀 (code-char 160) (code-char 769)))))
+          (and (equal chars (disk chars)) (equal chars (disk chars :pretty t :right-margin 2)))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:57:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/readability.test.ts:65:3
+✖ native nested writers preserve literal blanks while conditional breaks remove padding (505.559739ms)
+  AssertionError [ERR_ASSERTION]: (let ((*print-pretty* t) (calls 0))
+        (let ((text (with-output-to-string (out)
+                      (pprint-logical-block (out nil :prefix "(" :suffix ")")
+                        (incf calls)
+                        (write #\Space :stream out :pretty nil)
+                        (write-string "   " out)
+                        (pprint-newline :mandatory out)
+                        (format out "~@C" #\Space)
+                        (pprint-newline :mandatory out)
+                        (format out (formatter "~@C") #\Space)
+                        (pprint-newline :mandatory out)
+                        (write-char #\1 out)))))
+          (and (= calls 1) (equal (list #\Space #\Space #\Space 1) (read-from-string text))
+               (eql (position #\Newline text) 4))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/enforce/apps/common-lisp/test/readability.test.ts:67:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

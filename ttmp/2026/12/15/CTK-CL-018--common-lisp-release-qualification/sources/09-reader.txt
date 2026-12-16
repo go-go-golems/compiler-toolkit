@@ -1,0 +1,8 @@
+TREE 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9 906
+REGISTERED 21830 SHARED 21829 BY-CHARACTER 82 EXTRA [ 'DISASSEMBLE.ERROR.3' ]
+DIGEST-RAW ad522199c293f9ad5cc8e88e34aac6b01bda7ab920ce7b4d64e8161a504db8eb DIGEST-COMMON 1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3
+PROFILE vm x64 v24.18.0 reader,system-construction,environment 959
+CHAPTER {"chapter":"reader","number":674,"passed":674,"entered":0,"instructions":120671122,"calls":15921661,"invocations":0,"objects":895335,"words":3324043,"allocations":4821602}
+CHAPTER {"chapter":"system-construction","number":75,"passed":75,"entered":0,"instructions":53164,"calls":7399,"invocations":0,"objects":895381,"words":3324760,"allocations":6093}
+CHAPTER {"chapter":"environment","number":210,"passed":210,"entered":0,"instructions":86804332,"calls":11619787,"invocations":0,"objects":895580,"words":3325463,"allocations":4018538}
+END 959 959 d8468474103121207bc292f972223cde68f27877479664e9b0437b7f6aff46fe

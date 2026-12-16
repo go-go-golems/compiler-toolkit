@@ -50,7 +50,7 @@ export interface FingerprinterOptions {
 /** a function from a family and an architecture to its fingerprint on the tree `tree` */
 export function fingerprinter(cat: Catalogue, tree: string, o: FingerprinterOptions = {}): (f: Pick<Family, 'inputs'>, arch?: Arch) => string {
   const c = cat.config;
-  const index = treeIndex(c.root, tree, c.inert);
+  const index = treeIndex(c.root, tree);
   const env = o.env ?? hostEnv(c);
   const memo = new Map<string, string>();
   return (f, arch = 'x64') => {

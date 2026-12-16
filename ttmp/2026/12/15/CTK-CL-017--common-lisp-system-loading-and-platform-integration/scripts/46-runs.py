@@ -92,8 +92,14 @@ class Worker:
         cpu,allocated,result,*actions = parts
         assert int(result)==expected,(self.info,phase,result,expected)
         stats = json.loads(actions.pop()) if self.engine!='sbcl' else {'bytes_consed':int(allocated)}
-        if self.engine in ('native','selected') and op!='LOAD':
+        if self.engine not in ('sbcl','vm') and op!='LOAD':
             assert stats['native_invocations']>0,(op,stats)
+        if self.engine=='vm':
+            assert stats['linked']==stats['native_invocations']==0,stats
+        if self.role=='restore' and phase=='first' and self.engine in ('entry','functions','application'):
+            assert stats['linked_before']==0 and stats['linked']==1,stats
+        if self.role=='restore' and phase=='repeat' and self.engine=='application':
+            assert stats['linked_before']==stats['linked'] and stats['native_invocations']==0,stats
         actions = [a.split('/') for a in actions]
         details = {}
         for code,allowed,kind in [('C',compiles,'compile'),('L',loads,'load')]:

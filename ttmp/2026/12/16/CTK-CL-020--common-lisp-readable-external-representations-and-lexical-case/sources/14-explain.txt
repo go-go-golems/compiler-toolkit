@@ -1,0 +1,10 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts, 76-registry.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/76-registry.ts, 90-events.ts (2 .local: this worktree's own)
+r9492:
+  test/apps/common-lisp @x64, 174 items: queued 5.2 min, rank 1: waiting for 2 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  test/apps/common-lisp @arm64, 174 items: queued 5.2 min, rank 1: waiting for 3.14 cores on bling (charged 3.14, given 2, as measured), free in about 48 s
+  test/apps/workbench @x64, 16 items: queued 5.2 min, rank 1: waiting for 2 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  typecheck/apps/common-lisp @x64, 1 items: queued 5.2 min, rank 1: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  typecheck/apps/workbench @x64, 1 items: queued 5.2 min, rank 1: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  cl/readability-probe @x64, 1 items: queued 5.2 min, rank 1: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  cl/readability-floats @x64, 1 items: queued 5.2 min, rank 1: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  expected to end in about 10 min (measured, and configured for 2 of 7 demands not measured yet), if nothing more urgent arrives

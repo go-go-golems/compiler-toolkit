@@ -1,0 +1,35 @@
+#gate node_modules ready
+#gate cl/proof-lineage: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/scripts/01-lineage.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/806415-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T08:48:16.094Z
+#gate enforced: 325 of the tree's 9663 files (its declared inputs), traced
+TOTAL r8598 155 reused 0 mismatched 0
+STALE r8755 j8600 cl/vm-oracle x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8602 cl/ansi-recovery x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8611 cl/numbers x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8620 cl/ansi-identity x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8621 cl/identity-catalog x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8628 cl/ansi-io x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8629 cl/io-catalog x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8651 cl/struct-generated x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8654 cl/standard-catalog x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8655 cl/ansi-standard x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8656 cl/ansi-iteration x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8657 cl/ansi-cons x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8658 cl/ansi-more x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8659 cl/ansi-control x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8660 cl/ansi-io-loop x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8680 cl/method-long x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8682 cl/object-catalog x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8683 cl/object-reference x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8684 cl/object-fixtures x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8685 cl/ansi-objects x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8686 cl/ansi-structure-universe x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8687 cl/ansi-class-clients x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+STALE r8755 j8688 cl/ansi-documentation x64 r8598 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs
+TOTAL r8755 155 reused 152 mismatched 23
+TOTAL r8856 155 reused 20 mismatched 0
+TOTAL r9282 3 reused 0 mismatched 0
+STALE r9286 j9283 cl/diagnostic-observe x64 r9282 ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/scripts/01-conditions.mjs
+STALE r9286 j9284 cl/diagnostic-observe arm64 r9282 ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/scripts/01-conditions.mjs
+STALE r9286 j9285 cl/diagnostic-observe-sbcl x64 r9282 ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/scripts/01-conditions.mjs
+TOTAL r9286 3 reused 3 mismatched 3

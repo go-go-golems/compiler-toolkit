@@ -1,0 +1,17 @@
+.gate.d/73-compare.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-compare.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/cl19-repeat-ea0e106 for ctk-cl-019-storage on tree ff6a224ec018f333 (HEAD ea0e106 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree ff6a224ec018f333 in 9.2 s
+submitted r9535: timing timing/cl19-repeat-ea0e106: 1 items, expected about 25 min (measured times)
+[1:02] r9535: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+[2:02] r9535: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+PASS  timing timing/cl19-repeat-ea0e106 (r9535) on tree ff6a224ec018f333 after 2:38: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config ed9ac5a8a30f; this checkout is tree a7a90ba2754ce250)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j9536: at its start 7 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9489 cl/diagnostic-schema-native; j9495 test/apps/workbench), load 17.96 15.44 14.10
+timed job j9536: at its end 10 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9594 cl/ansi-standard; j9599 cl/ansi-io-loop; j9633 cl/ret4-heap-controls; j9596 cl/ansi-cons; j9558 cl/ansi-sequences; j9559 cl/ansi-identity), load 10.56 12.79 13.28
+results: /tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-repeat-ea0e106.jsonl, cl19-repeat-ea0e106.state.txt
+removed .gate.d/73-compare.local.ts

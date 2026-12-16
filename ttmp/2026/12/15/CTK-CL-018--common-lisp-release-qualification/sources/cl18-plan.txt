@@ -1,0 +1,12 @@
+plan checkpoint on tree 4185fc4661db against 1cc4a2c: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: checkpoint worktree: 6 demands, 6 items, about 16 core-minutes; expected about 6 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/common-lisp                   x64        1 item       18 s on 2  a4a2c3fc4ffd84eb?
+    required    test/apps/common-lisp                   arm64      1 item       18 s on 2  0b2858ec5c06a500?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/workbench                     x64        1 item    6.0 min on 2  ee8f0b358c725490?
+    required    test/tools/gate                         x64        1 item    1.0 min on 2  c72c512c86a944da?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  6dd7ed9d8267f3e2?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  8b03d83d1e6a7fdc?

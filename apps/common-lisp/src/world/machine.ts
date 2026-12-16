@@ -1,8 +1,8 @@
-import type { Backend, Executable, FormGraph, FormStages } from './backend.ts';
-import type { Bytecode, Code, Instruction } from './bytecode.ts';
+import { EntryPlan, type Backend, type Deployment, type Executable, type FormGraph, type FormStages } from './backend.ts';
+import { fromCore, type Bytecode, type Code, type Instruction } from './bytecode.ts';
 import { effect } from './native-abi.ts';
 import type { Context, CoreProgram } from './core.ts';
-import type { Word } from './heap.ts';
+import type { Heap, Word } from './heap.ts';
 import type { Arity } from './primitives.ts';
 import { eql } from './equality.ts';
 import { checked, primitives } from './primitives.ts';
@@ -47,7 +47,9 @@ type Control = {
   | { kind: 'pending'; saved: Packet | Transfer });
 
 type Frame = {
-  unit: Unit;
+  // A callee may activate the caller's pool. Resume each frame in the
+  // mode it entered, even when returning through a protected region.
+  executable?: Executable;
   id: number;
   code: Code;
   program: Bytecode;
@@ -97,7 +99,12 @@ function* names(program: Bytecode): Iterable<Word> {
   }
 }
 
-type Unit = { core: CoreProgram; program: Bytecode; executable?: Executable };
+type Unit = {
+  core: CoreProgram;
+  program: Bytecode;
+  pending?: ReturnType<EntryPlan['pending']>;
+  executable?: Executable;
+};
 
 export type HostCode = { code: Word; procedure?: Word };
 
@@ -125,9 +132,11 @@ export class Machine {
   private floor = 0;
   private running = false;
   onFault?: (problem: LispFault) => never;
+  storage?: { condition: Word; refusal: LispFault; reservation: ReturnType<Heap['reservation']> };
+  private recoveryExit?: Transfer;
   /** Selection is passive. The native identity check can ask whether a
    * function requires observation without reporting a call to that function. */
-  observeCall?: (fn: Word) => ((args: Word[]) => OnReturn) | undefined;
+  observeCall?: (fn: Word) => ((args: Word[]) => OnReturn | undefined) | undefined;
 
   constructor(world: World) {
     this.world = world;
@@ -366,7 +375,13 @@ export class Machine {
         const id = Number(heap.integerValue(heap.get(fn, 0)));
         this.calls++;
         const enter = this.observeCall?.(fn);
-        if (enter) (reports ??= []).push(enter(args));
+        if (enter) {
+          // The observer can call Lisp or rebind a name before the callee
+          // owns a frame. Keep the chosen closure and arguments live.
+          release ??= heap.roots(() => [fn, ...args]);
+          const report = enter(args);
+          if (report) (reports ??= []).push(report);
+        }
         if (id < 0) {
           const value = this.host[-1 - id](args, fn);
           if (Array.isArray(value)) {
@@ -389,9 +404,14 @@ export class Machine {
         const slots = new Map<number, Word>();
         code.captures.forEach((slot, i) => slots.set(slot, heap.get(fn, i + 2)));
         const supplied = this.arguments(code, args);
-        this.frames.push({ unit, id, code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
-          dynamic: this.dynamic.length, controls: [], reports });
+        const frame: Frame = { executable: unit.executable, id, code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
+          dynamic: this.dynamic.length, controls: [], reports };
+        this.frames.push(frame);
         this.depth = Math.max(this.frames.length, this.depth);
+        if (unit.pending) {
+          this.activate(unit, id);
+          frame.executable = unit.executable;
+        }
         return undefined;
       }
     } finally { release?.(); }
@@ -446,6 +466,12 @@ export class Machine {
         const record = f.controls.pop()!;
         f.stack.length = record.depth;
         if ('destination' in transfer && record === transfer.destination) {
+          // An unrelated exit in a handler or protected cleanup must not
+          // close the allowance while the selected packet is still pending.
+          if (transfer === this.recoveryExit) {
+            this.recoveryExit = undefined;
+            this.storage!.reservation.delivered();
+          }
           if (record.kind === 'tagbody') {
             f.controls.push(record);
             f.pc = record.targets[transfer.index!];
@@ -626,9 +652,39 @@ export class Machine {
     this.exitSerial = BigInt(exits);
   }
 
+  // The published frame owns the pool, arguments and captures during
+  // callbacks. Reentrant calls to a deciding pool stay in the VM.
+  private activate(unit: Unit, id: number) {
+    const pending = unit.pending!;
+    unit.pending = undefined;
+    try {
+      const { select, backend } = pending;
+      if (select && !select({ ...unit.core.lambdas[id].body.span, id, calls: ++pending.calls })) {
+        unit.pending = pending;
+        return;
+      }
+      // Install the already checked inputs. Retaining a source graph would
+      // keep the reader and expansion state reachable through a cold pool.
+      const graph = fromCore(unit.core).set('core', unit.core).set('bytecode', unit.program);
+      this.link(unit, graph, backend);
+    } catch (cause) {
+      unit.pending = pending;
+      throw cause;
+    }
+  }
+
+  private link<N extends FormStages>(unit: Unit, graph: FormGraph<N>, backend: Backend) {
+    const executable = backend.compile(graph, this.world, this.original);
+    if (!executable) return;
+    unit.executable = executable;
+    this.native.linked++;
+    this.native.bytes += executable.bytes;
+    this.native.liveBytes += executable.bytes;
+  }
+
   /** @internal The caller must root the pool through installation. The image path
    * reconnects an existing pool without running its top-level function. */
-  installPool<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Backend, enter = false) {
+  installPool<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Deployment, enter = false) {
     const program = graph.get('bytecode'), { heap } = this.world;
     if (heap.kind(pool) !== 'vector' || heap.length(pool) !== program.literals.length)
       throw Error('invalid program pool');
@@ -637,16 +693,16 @@ export class Machine {
     this.programs.set(pool, unit);
     // On a fresh load, publish the entry frame before linking. During
     // restoration the image owns the roots and supplies the existing closures.
+    const delayed = backend instanceof EntryPlan;
+    if (delayed) unit.pending = backend.pending();
     if (enter) this.invoke(heap.allocate('closure', [0n, pool]), []);
-    unit.executable = backend?.compile(graph, this.world, this.original);
-    if (unit.executable) {
-      this.native.linked++;
-      this.native.bytes += unit.executable.bytes;
-      this.native.liveBytes += unit.executable.bytes;
+    if (backend && !delayed) {
+      this.link(unit, graph, backend);
+      if (enter) this.frames[this.frames.length - 1].executable = unit.executable;
     }
   }
 
-  run<N extends FormStages>(graph: FormGraph<N>, backend?: Backend): Word[] {
+  run<N extends FormStages>(graph: FormGraph<N>, backend?: Deployment): Word[] {
     const program = graph.get('bytecode');
     const { heap } = this.world;
     return this.drive(() => {
@@ -667,9 +723,29 @@ export class Machine {
     }
   }
 
+  /** An ordinary fault can exhaust the arena while preparing its condition.
+   * Hand off to the prepared record once. A failure during that delivery
+   * unwinds normally, without another attempt at reporting pressure. */
+  private dispatchFault(cause: unknown): unknown {
+    const { onFault, storage } = this;
+    if (!onFault || !(cause instanceof LispFault)) return cause;
+    if (!storage || cause !== storage.refusal) {
+      try { return onFault(cause); }
+      catch (exit) {
+        if (!storage || exit !== storage.refusal) return exit;
+      }
+    }
+    try { return onFault(storage.refusal); }
+    catch (exit) {
+      if (exit instanceof Crossing) this.recoveryExit = exit.transfer;
+      return exit;
+    }
+  }
+
   private drive(start: () => Packet | undefined): Packet {
     const floor = this.frames.length, dynamic = this.dynamic.length;
     const previous = this.floor, outer = this.running;
+    if (!outer) this.storage?.reservation.enter();
     const restoreTypes = this.world.types.enter(this);
     const release = outer ? undefined : this.world.heap.roots(() => this.roots());
     this.floor = floor;
@@ -677,14 +753,11 @@ export class Machine {
     try {
       let direct: Packet | undefined;
       try { direct = start(); }
-      catch (cause) {
-        if (cause instanceof LispFault && this.onFault) this.onFault(cause);
-        throw cause;
-      }
+      catch (cause) { throw this.dispatchFault(cause); }
       if (direct !== undefined) return direct;
       for (;;) {
         const frame = this.frames[this.frames.length - 1];
-        const { executable } = frame.unit;
+        const { executable } = frame;
         const entry = frame.pc;
         let op = frame.code.instructions[entry];
         try {
@@ -717,10 +790,7 @@ export class Machine {
           if (result) return result;
         } catch (cause) {
           if (this.frames.length === floor) throw cause;
-          if (cause instanceof LispFault && this.onFault) {
-            try { this.onFault(cause); }
-            catch (result) { cause = result; }
-          }
+          cause = this.dispatchFault(cause);
           if (cause instanceof Crossing) {
             this.unwind(cause.transfer);
             continue;
@@ -736,7 +806,11 @@ export class Machine {
       this.dynamic.length = dynamic;
       this.floor = previous;
       this.running = outer;
-      if (!outer) this.prune();
+      if (!outer) {
+        this.storage?.reservation.leave();
+        this.recoveryExit = undefined;
+        this.prune();
+      }
     }
   }
 }

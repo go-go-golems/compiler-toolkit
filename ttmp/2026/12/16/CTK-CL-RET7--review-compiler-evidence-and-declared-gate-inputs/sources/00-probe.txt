@@ -1,0 +1,16 @@
+#gate node_modules ready
+#gate cl/proof-identity: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/scripts/00-probe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ee84f6-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T08:42:11.207Z
+#gate enforced: 119 of the tree's 9652 files (its declared inputs), traced
+baseline {
+  hash: '16c0995d52f3544533a69917147919d5e7995f57',
+  keys: [ '485f7b12564fecd0', '485f7b12564fecd0', '4b4bc24002fb60c1' ],
+  paths: 6
+}
+CHANGE ttmp/A/scripts/check.mjs 100 000 000
+CHANGE ttmp/A/data.json 100 000 000
+CHANGE ttmp/A/scripts/rejected.ts 000 000 000
+CHANGE ttmp/A/notes.md 000 000 000
+CHANGE ttmp/B/control.mjs 010 000 000
+CHANGE README.md 001 001 001
+mismatched rows 3

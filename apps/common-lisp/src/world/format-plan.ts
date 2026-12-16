@@ -1,4 +1,5 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
+import { upcase, upperText } from './characters.ts';
 import { fault } from './faults.ts';
 
 /** UTF-16 offsets like a reader occurrence. A quoted parameter is one scalar. */
@@ -62,13 +63,13 @@ function scan(control: string) {
       if (control[pos++] === '@') at = true;
       else colon = true;
     }
-    const code = take(start).toUpperCase();
+    const code = upcase(take(start));
     if (!'ASWCDXOBRFEG$P~%&|TI_*^?()[]{}<>;/\n'.includes(code)) invalid(start, 'unknown directive ~' + code);
     const op: Directive = { kind: 'directive', start, end: pos, code, parameters, colon, at };
     if (code === '/') {
       const slash = control.indexOf('/', pos);
       if (slash < 0) invalid(start, 'unterminated callback name');
-      op.name = control.slice(pos, slash).toUpperCase();
+      op.name = upperText(control.slice(pos, slash));
       pos = slash + 1;
     } else if (code === '\n' && !colon) {
       while (/[ \t\r\f]/.test(control.charAt(pos))) pos++;
@@ -77,6 +78,40 @@ function scan(control: string) {
     tokens.push(op);
   }
   return tokens;
+}
+
+/** ~:@> inserts ~:_ at the end of each run of blanks in the body.
+ * Rewrite only fresh clause arrays. Tokens remain available for inspection.
+ * Iteration and choice write into this same block, nested logical blocks
+ * and separately captured fields have their own layout. */
+function insertFill(body: FormatOp[]) {
+  const pending = [body];
+  while (pending.length) {
+    const clause = pending.pop()!;
+    for (const op of clause.splice(0)) {
+      if (op.kind !== 'literal') {
+        if (op.kind === 'choose' || op.kind === 'iterate')
+          for (const branch of op.clauses) pending.push(branch);
+        clause.push(op);
+        continue;
+      }
+      const previous = clause[clause.length - 1];
+      let pos = 0;
+      for (let i = 0; i < op.text.length;) {
+        if (op.text[i] !== ' ') { i++; continue; }
+        const start = i;
+        while (op.text[i] === ' ') i++;
+        if (!start && previous?.kind === 'directive' && previous.code === '\n') continue;
+        const end = op.start + i;
+        clause.push({ kind: 'literal', start: op.start + pos, end, text: op.text.slice(pos, i) });
+        clause.push({ kind: 'directive', start: end, end, code: '_', parameters: [], colon: true, at: false });
+        pos = i;
+      }
+      if (!pos) clause.push(op);
+      else if (pos < op.text.length)
+        clause.push({ kind: 'literal', start: op.start + pos, end: op.end, text: op.text.slice(pos) });
+    }
+  }
 }
 
 function structure(tokens: Token[]) {
@@ -114,6 +149,7 @@ function structure(tokens: Token[]) {
         const affixes = clauses.length > 1 ? [clauses[0], clauses[2] ?? []] : [];
         for (const clause of affixes) for (const item of clause)
           if (item.kind !== 'literal') invalid(item.start, 'expected literal logical block affix');
+        if (op.at) insertFill(clauses[clauses.length === 1 ? 0 : 1]);
       }
       current = frame.parent;
       current.push({ kind, start: open.start, end: op.end, open, clauses, separators, close: op });
@@ -136,6 +172,6 @@ export function formatCompiler(control: string) {
     .node('plan', ['control', 'tokens'], (source, tokens): FormatPlan => ({ control: source, body: structure(tokens) }));
   graph.stages().get('control').doc({ summary: 'The original string. Offsets are UTF-16 code units.' });
   graph.stages().get('tokens').doc({ summary: 'Directives retain V, #, omitted arguments and both modifier flags.' });
-  graph.stages().get('plan').output('FormatPlan').doc({ summary: 'Nested clauses with matched delimiters. Rendering is effectful and is not cached.' });
+  graph.stages().get('plan').output('FormatPlan').doc({ summary: 'Matched clauses. Implicit fill breaks use zero-width directive spans. Rendering reads live bindings.' });
   return graph;
 }

@@ -55,6 +55,7 @@ import { CONFIG_DIR, describeConfig, findRoot, link, loadConfig, unlink } from '
 import { EVENTS } from '../types.ts';
 import type { Event, Suite } from '../types.ts';
 import { catalogueOf, toolIn } from './catalogue.ts';
+import { reader } from '../inputs.ts';
 import { connect } from './client.ts';
 import type { Client } from './client.ts';
 import { DASHBOARD_PORT, dashboardCommand, deployment, forward, serverCommand, SSH, upload } from './deploy.ts';
@@ -665,13 +666,13 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
   return out;
 }
 
-/** the configuration's inert directories that are all two trees differ in, or null when they differ elsewhere too (or
- * git cannot compare them: a tree this repository does not have) */
-function inertOnly(repo: string, a: string, b: string, inert: string[]): string | null {
+/** Neighbouring evidence can count only when all differences are inert and no family declares one of them. */
+function inertOnly(repo: string, a: string, b: string, inert: string[], readers: ((path: string) => boolean)[]): string | null {
   if (!inert.length) return null;
   try {
     const files = changedFiles(repo, a, b);
     if (!files.length || !files.every(f => inert.some(d => f.startsWith(d)))) return null;
+    if (files.some(f => readers.some(includes => includes(f)))) return null;
     return inert.filter(d => files.some(f => f.startsWith(d))).join(', ');
   } catch {
     return null;
@@ -688,7 +689,8 @@ async function headStatus(c: Client, config: Config): Promise<string[]> {
   const exact = (await c.requests({ tree })).filter(v => v.tree === tree);
   const others = (await c.requests({ ...me, every: true })).filter(v => v.tree !== tree && !exact.some(x => x.id === v.id));
   const near = new Map<string, string | null>();
-  for (const v of others) if (!near.has(v.tree)) near.set(v.tree, inertOnly(config.root, v.tree, info.hash, config.inert));
+  const readers = catalogueOf(config).families.map(f => reader(f.inputs));
+  for (const v of others) if (!near.has(v.tree)) near.set(v.tree, inertOnly(config.root, v.tree, info.hash, config.inert, readers));
   const entries: HeadEntry[] = [];
   for (const v of [...exact, ...others.filter(v => near.get(v.tree))]) {
     const judged = v.state === 'done' ? judgeRequest((await c.records(v.id)) ?? [], config.suites, rootsOf(config)) : undefined;

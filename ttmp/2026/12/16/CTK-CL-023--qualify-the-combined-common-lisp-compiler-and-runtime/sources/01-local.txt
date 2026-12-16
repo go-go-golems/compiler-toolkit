@@ -1,0 +1,32 @@
+#gate node_modules ready
+#gate cl/deployment: bash -ec "$@" && TK_CHECKS=1 "$@" two-modes node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/scripts/01-deployment.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/816787-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T10:04:50.701Z
+#gate enforced: 543 of the tree's 10238 files (its declared inputs), traced
+BUILD 24773 8192
+RASTER {"mode":"vm","phase":"source","limit":8192,"serial":1,"allowance":44,"candidates":0,"hits":0,"misses":0,"linked":0,"invocations":0}
+RASTER {"mode":"vm","phase":"file","limit":8192,"serial":1,"allowance":44,"candidates":0,"hits":0,"misses":0,"linked":0,"invocations":0}
+RASTER {"mode":"vm","phase":"image","limit":8192,"serial":4,"allowance":44,"candidates":0,"hits":0,"misses":0,"linked":0,"invocations":0}
+RASTER {"mode":"ordinary","phase":"source","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":0,"misses":0,"linked":9,"invocations":190}
+RASTER {"mode":"ordinary","phase":"file","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":0,"misses":0,"linked":9,"invocations":190}
+RASTER {"mode":"ordinary","phase":"image","limit":8192,"serial":4,"allowance":44,"candidates":1,"hits":0,"misses":0,"linked":38,"invocations":352}
+RASTER {"mode":"combined","phase":"source","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":5,"misses":1,"linked":9,"invocations":87}
+RASTER {"mode":"combined","phase":"file","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":5,"misses":1,"linked":9,"invocations":87}
+RASTER {"mode":"combined","phase":"image","limit":8192,"serial":4,"allowance":44,"candidates":1,"hits":7,"misses":1,"linked":38,"invocations":191}
+RASTER {"mode":"entry","phase":"source","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":5,"misses":1,"linked":5,"invocations":87}
+RASTER {"mode":"entry","phase":"file","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":5,"misses":1,"linked":4,"invocations":87}
+RASTER {"mode":"entry","phase":"image","limit":8192,"serial":4,"allowance":44,"candidates":1,"hits":7,"misses":1,"linked":6,"invocations":191}
+DEPLOYMENT COMPLETE
+BUILD 24773 8192
+RASTER {"mode":"vm","phase":"source","limit":8192,"serial":1,"allowance":44,"candidates":0,"hits":0,"misses":0,"linked":0,"invocations":0}
+RASTER {"mode":"vm","phase":"file","limit":8192,"serial":1,"allowance":44,"candidates":0,"hits":0,"misses":0,"linked":0,"invocations":0}
+RASTER {"mode":"vm","phase":"image","limit":8192,"serial":4,"allowance":44,"candidates":0,"hits":0,"misses":0,"linked":0,"invocations":0}
+RASTER {"mode":"ordinary","phase":"source","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":0,"misses":0,"linked":9,"invocations":190}
+RASTER {"mode":"ordinary","phase":"file","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":0,"misses":0,"linked":9,"invocations":190}
+RASTER {"mode":"ordinary","phase":"image","limit":8192,"serial":4,"allowance":44,"candidates":1,"hits":0,"misses":0,"linked":38,"invocations":352}
+RASTER {"mode":"combined","phase":"source","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":5,"misses":1,"linked":9,"invocations":87}
+RASTER {"mode":"combined","phase":"file","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":5,"misses":1,"linked":9,"invocations":87}
+RASTER {"mode":"combined","phase":"image","limit":8192,"serial":4,"allowance":44,"candidates":1,"hits":7,"misses":1,"linked":38,"invocations":191}
+RASTER {"mode":"entry","phase":"source","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":5,"misses":1,"linked":5,"invocations":87}
+RASTER {"mode":"entry","phase":"file","limit":8192,"serial":1,"allowance":44,"candidates":1,"hits":5,"misses":1,"linked":4,"invocations":87}
+RASTER {"mode":"entry","phase":"image","limit":8192,"serial":4,"allowance":44,"candidates":1,"hits":7,"misses":1,"linked":6,"invocations":191}
+DEPLOYMENT COMPLETE

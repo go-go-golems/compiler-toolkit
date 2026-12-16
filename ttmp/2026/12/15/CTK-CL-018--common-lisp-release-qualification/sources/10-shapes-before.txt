@@ -1,0 +1,117 @@
+#gate node_modules ready
+#gate cl/qual-shapes: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/sequences.test.ts test/types.test.ts test/arrays.test.ts test/object-types.test.ts test/arithmetic.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/sequences.test.ts test/types.test.ts test/arrays.test.ts test/object-types.test.ts test/arithmetic.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T06:46:36.874Z
+#gate enforced: 533 of the tree's 9292 files (its declared inputs), traced
+✔ a deferred constant owns one heap value and never allocates during tracing (83.092546ms)
+✔ named constants distinguish their value from their symbol in all four spellings (9951.434846ms)
+✔ decimal literals round once at destination precision and observe active reader bindings (3901.786019ms)
+✔ the shortest printed decimal recovers subnormals, normal boundaries and signed zero (3603.481406ms)
+✔ arithmetic, comparison and equality have distinct rules for contagion (3527.827428ms)
+✔ complex parts and explicit coercions preserve signed zero and the requested format (3804.645944ms)
+✔ the original operands and operation remain visible through handlers under collection (11243.154324ms)
+✔ a compiled file relocates named and literal values and publishes full packets in another heap (5870.919868ms)
+✔ coordinate retention agrees with the tuple model across seeded adjustments under stress (751.219138ms)
+ℹ {"seed":330,"transitions":170,"writes":518,"reads":482}
+✔ chained displacement follows replacement storage, detachment and retargeting under collection (17.461261ms)
+✔ rank, axis, element, dimension and subscript contracts are checked separately (37.958454ms)
+✔ push-extend grows from zero, honors a requested extension and detaches displaced storage (14.122912ms)
+✔ compiled array constructors and SETF expressions preserve value identity and evaluate subscripts once (4700.492777ms)
+✔ specialized views distinguish active length from capacity and initialization from subsequent writes (198.695511ms)
+✔ detaching a ranked view uses both displacement offsets and keeps each row intersection (20.084726ms)
+✔ bulk retention preserves self references and releases dropped inactive elements (8.724007ms)
+✔ both precedence domains honor parent order, diamonds, ties and cycles (305.014487ms)
+✔ a forward name resolves once, detached identities and existing subtype edges survive collection (147.138843ms)
+✔ class objects, type algebra, condition ancestry and nominal structures agree (7904.168216ms)
+✔ a captured host entry may redirect without retaining a fresh host callback per closure (480.495375ms)
+✔ a redirect holds its new target and arguments across allocations until the callee takes ownership (486.771523ms)
+✔ metaclasses distinguish callable and method records from extensible stream instances (206.845559ms)
+✔ bounds refer to active length while ARRAY-DIMENSION and AREF retain physical extent (939.800631ms)
+✔ overlapping displaced REPLACE and SUBSEQ writers snapshot only the selected range (4373.450203ms)
+✖ result planning uses fixed dimensions and element restrictions across a normalized type (3823.509051ms)
+✖ compound sequence requests choose storage before calling the mapper (83.939142ms)
+✔ construction preserves specialization, shape and fixed lengths across result operators (200.726792ms)
+✔ mapping and quantification use shortest length, primary values and early exits (106.033433ms)
+✔ REDUCE preserves association, projection order, fresh accumulators and NIL seeds (2944.015298ms)
+✔ all item and predicate variants agree on directional filtering and preserve nonselected positions (111.198642ms)
+✔ SEARCH, MISMATCH and duplicate comparisons root projected keys across a second allocation (3382.645478ms)
+✔ destructive operators retain specialization and update only the selected active range (112.644095ms)
+✔ MERGE and bottom-up stable sorting retain ties and handle uneven tails, empty runs and active vectors (3862.209495ms)
+✔ sequence callbacks run inside the caller dynamic extent and unwind through nested Machine.call (4702.194206ms)
+✔ adjustment in a callback keeps displaced vector accesses on the current backing store (3193.780659ms)
+✔ a compiled unit relocates keyword arguments, callbacks, projections and SETF writers into a fresh world (2690.589504ms)
+✔ MERGE tries the first sequence key first and retains both fresh keys across a second predicate call (3538.227448ms)
+✔ a transfer during a callback publishes no new active length and leaves the machine usable (2671.173508ms)
+✔ nested callbacks preserve pairwise projections across further Lisp execution and collection (3122.120313ms)
+✔ DEFTYPE optional and keyword defaults, nested destructuring, phases and fresh load (4778.914902ms)
+✔ SATISFIES preserves dynamic calls, multiple-value cases and condition transfers (4855.625478ms)
+✔ SUBTYPEP decides closed, open, unbounded and empty integer intervals and exact byte endpoints (1127.721262ms)
+✔ exact real bounds honor representable float neighbors and canonical rational complexes (114.206333ms)
+✔ array shapes, cons products, nominal conditions and opaque predicates have distinct certainty rules (7544.515933ms)
+✔ MAKE-CONDITION tests predicate constraints on the initialized record (4290.356602ms)
+✔ DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexical environments (7372.666137ms)
+✔ STRING is a union when discriminating and creates CHARACTER storage when constructing (3308.409469ms)
+✔ TYPE-OF returns a recognizable type for every visible representation including rank and capacity (2601.739311ms)
+✔ TYPE-OF reports a recognizable subtype of each integer class and sign restriction (1284.10539ms)
+✔ method and condition class precedence agrees with nominal membership and dispatch (1640.656163ms)
+✔ SXHASH treats signed zero as similar without changing EQL key identity (1595.224787ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 49
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58109.00132
+
+✖ failing tests:
+
+test at test/sequences.test.ts:41:1
+✖ result planning uses fixed dimensions and element restrictions across a normalized type (3823.509051ms)
+  Error: sequences.lisp:89: expected a concrete sequence result type
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: expected a concrete sequence result type
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/conditions.ts:155:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/machine.ts:727:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }
+
+test at test/sequences.test.ts:61:1
+✖ compound sequence requests choose storage before calling the mapper (83.939142ms)
+  Error: sequences.lisp:340: expected a concrete sequence result type
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: expected a concrete sequence result type
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/conditions.ts:155:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/machine.ts:727:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/22bea2-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Heap, printer, reader, Session, World } from '../src/index.ts';
-import { arrayDimensionLimit, arrayInfo, makeArray } from '../src/world/arrays.ts';
+import { arrayDimensionLimit, arrayInfo, arrayRankLimit, makeArray } from '../src/world/arrays.ts';
 
 function stress() { return new World(new Heap({ stress: true, verify: true })); }
 
@@ -38,6 +38,21 @@ test('ranked literals infer missing dimensions and preserve shared contents thro
       assert.equal(print.print(target.evaluate(spelling)[0]), spelling);
     }
   } finally { source.close(); target.close(); }
+});
+
+test('the largest supported rank round-trips a nonempty literal at the reader boundary', () => {
+  const w = stress(), rank = arrayRankLimit - 1;
+  const source = '#' + rank + 'A' + '('.repeat(rank) + 'X' + ')'.repeat(rank);
+  const input = reader(w, source);
+  try {
+    const value = input.read()!.value;
+    w.heap.collect();
+    const a = arrayInfo(w.heap, value)!;
+    assert.deepEqual(a.dimensions, Array(rank).fill(1));
+    assert.equal(a.totalSize, 1);
+    assert.equal(printer(w).print(value), source);
+    assert.equal(input.read(), undefined);
+  } finally { input.close(); }
 });
 
 test('the reader bounds label-driven expansion before allocating rectangular storage', () => {

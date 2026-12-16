@@ -18,7 +18,7 @@ import { Paths, type FileSystem } from './files.ts';
 import type { FileContext } from './file-loader.ts';
 import { pathnameText } from './pathnames.ts';
 import { Reading } from './read.ts';
-import type { Backend } from './backend.ts';
+import type { Deployment } from './backend.ts';
 import { bytecodeCompiler } from './bytecode.ts';
 import { declarations, Environment, situations } from './environment.ts';
 import { Expansion, MacroRuntime } from './expand.ts';
@@ -54,7 +54,7 @@ export class KernelSession extends Documented {
   private result: Word[] = [];
   private running = false;
   private readonly listeners = new Set<(event: CompileEvent) => void>();
-  private backend?: Backend;
+  private backend?: Deployment;
   private release?: () => void;
 
   constructor(world = new World()) {
@@ -90,7 +90,12 @@ export class KernelSession extends Documented {
       this.nested(() => this.fileScope('LOAD', undefined, () => this.read(source.text, source.file)));
       return true;
     });
-    this.release = world.heap.roots(() => this.result);
+    // One temporary reader covers the current packet and the condition
+    // prepared after startup. Neither is a persistent image root.
+    this.release = world.heap.roots(() => {
+      const { storage } = this.machine;
+      return storage ? [storage.condition, ...this.result] : this.result;
+    });
     this.paths.installCompiler({
       compile: (info, source, save) => this.nested(() => this.conditions.compiling(() =>
         this.fileScope('COMPILE-FILE', info, () => world.heap.scope(keep => {
@@ -116,8 +121,8 @@ export class KernelSession extends Documented {
   /** Control selection reuse for future calls, including already loaded code. */
   dispatch(): DispatchControl { return this.generics.lookup; }
 
-  /** Select a backend for future units. Omit for bytecode. Existing functions retain their code. */
-  use(backend?: Backend): this { this.backend = backend; return this; }
+  /** Schedule a backend for future units. Omit for bytecode. Existing units keep their selection. */
+  use(backend?: Deployment): this { this.backend = backend; return this; }
   /** Receive detached descriptions of actual expansions. Omit to stop observation. */
   observe(observer?: (event: ExpansionEvent) => void): this { this.macros.observe = observer; return this; }
 
@@ -144,7 +149,7 @@ export class KernelSession extends Documented {
 
   close() {
     if (this.running) throw Error('cannot close an active session');
-    this.release?.();
+    const release = this.release;
     this.release = undefined;
     this.listeners.clear();
     this.result = [];
@@ -152,6 +157,8 @@ export class KernelSession extends Documented {
       try { this.platformServices.close(); }
       finally { this.streams.dispose(); }
     } finally {
+      // A host disposer may collect or throw during shutdown.
+      release?.();
       this.conditions.close();
       this.classes.close();
       this.generics.close();
@@ -159,7 +166,7 @@ export class KernelSession extends Documented {
     }
   }
   describe() {
-    return { ...this.machine.describe(), heap: this.world.heap.describe(),
+    return { ...this.machine.describe(), heap: this.world.heap.describe(), recoveryWords: this.machine.storage?.reservation.words ?? 0,
       streams: this.streams.describe(), dispatch: this.generics.lookup.describe() };
   }
 
@@ -244,7 +251,7 @@ export class KernelSession extends Documented {
         switch (op) {
           case 'PROGN': return group(args, env, mode);
           case 'LOCALLY': case 'MACROLET': case 'SYMBOL-MACROLET': {
-            const info = declarations(syntax, op === 'LOCALLY' ? args : args.slice(1));
+            const info = declarations(expansion, op === 'LOCALLY' ? args : args.slice(1));
             const outer = op === 'LOCALLY' ? env : expansion.scope(op, args[0], env, info.specials);
             return group(info.forms, outer.body(info), mode);
           }
@@ -389,6 +396,7 @@ export class Session extends KernelSession {
         for (const { unit } of files) this.load(unit);
         this.initialized = { entry: undefined, library: files.map(({ unit }) => unit.describe()) };
       }
+      this.runtime().conditions.prepareStorage();
     } catch (error) {
       this.close();
       throw error;

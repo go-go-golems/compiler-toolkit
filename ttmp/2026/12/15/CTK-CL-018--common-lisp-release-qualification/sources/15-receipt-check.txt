@@ -1,0 +1,13 @@
+#gate node_modules ready
+#gate cl/ledger: python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/15-receipt.py
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/862cb7-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T08:21:10.917Z
+#gate enforced: 6 of the tree's 9744 files (its declared inputs), traced
+original complete
+last progress line alone refused
+duplicate envelope refused
+wrong content digest refused
+missing END refused
+exchanged complete identities refused
+duplicate observation refused
+wrong random seed refused
+wrong result digest refused

@@ -8,6 +8,7 @@ import type { MethodTable } from './generics.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import type { Machine } from './machine.ts';
+import { subset, type Type } from './type-proof.ts';
 import { unpack } from './list.ts';
 import type { World } from './world.ts';
 
@@ -260,29 +261,49 @@ export class ConditionClasses {
     return this.of(condition)?.report;
   }
 
-  private selectClass(spec: Word): { name: Word, check: boolean } {
+  // Keep only the most specific direct parents, in declared order.
+  // An unrelated user subclass might add slots, reports or initializers.
+  private intersection(terms: Set<Word>) {
+    const w = this.world, names = [...terms];
+    const parents = names.filter(base => !names.some(x => x !== base && w.types.derives(x, base)));
+    if (parents.length === 1) return parents[0];
+    const known = w.types.findDerived(parents, name =>
+      w.symbol(name).home === undefined && !this.definitions.has(name) && w.types.findClass(name) !== undefined);
+    if (known !== undefined) return known;
+    const name = w.uninterned('CONDITION-INTERSECTION');
+    w.types.define(name, parents);
+    w.types.ensureClass(name, w.cl('STANDARD-CLASS'));
+    return name;
+  }
+
+  private construct(spec: Word, create: (name: Word) => Word) {
     const w = this.world, h = w.heap;
     const nominal = (x: Word) => h.kind(x) === 'symbol' && w.types.derives(x, w.cl('CONDITION'));
-    if (nominal(spec)) return { name: spec, check: false };
-    // Prefer a class known to satisfy the whole constraint. A predicate may
-    // read a slot, so delay uncertain membership until after initialization.
-    return h.scope(keep => {
-      const pending = [spec];
-      let candidate: Word | undefined;
-      for (const raw of pending) {
-        const part = w.types.expanded(raw, keep);
-        if (nominal(part)) {
-          const answer = w.types.subtype(part, spec);
-          if (answer === 'yes') return { name: part, check: false };
-          if (answer === 'unknown') candidate ??= part;
-        }
-        if (h.kind(part) === 'pair') {
-          const [op, ...args] = unpack(w, part);
-          if (op === w.cl('OR') || op === w.cl('AND')) pending.push(...args);
-        }
+    if (nominal(spec)) return create(spec);
+    return w.types.withType(spec, (type, contains) => {
+      const pending: Type[] = [type], parents = new Set<Word>();
+      let candidate: Word | undefined, conjunction = true;
+      while (pending.length) {
+        const part = pending.pop()!;
+        if (part.kind === 'name' && nominal(part.name)) {
+          const answer = subset(w, part, type, contains);
+          if (answer === 'yes') return create(part.name);
+          if (answer === 'unknown') candidate ??= part.name;
+          parents.add(part.name);
+        } else if (part.kind === 'and' || part.kind === 'or') {
+          if (part.kind === 'or') conjunction = false;
+          // Traverse nested aliases in source order even when the
+          // leftmost term itself expands to a compound constraint.
+          for (let i = part.terms.length - 1; i >= 0; --i) pending.push(part.terms[i]);
+        } else if (part.kind !== 'satisfies') conjunction = false;
       }
-      if (candidate !== undefined) return { name: candidate, check: true };
-      typeFault(w, spec, 'SYMBOL', 'expected a condition type');
+      if (conjunction && parents.size > 1) candidate = this.intersection(parents);
+      if (candidate === undefined) typeFault(w, spec, 'SYMBOL', 'expected a condition type');
+      // SATISFIES may read slots. Test only the fully initialized record.
+      const result = create(candidate);
+      if (!contains(result, type))
+        typeFault(w, result, spec, 'constructed condition does not match its requested type');
+      return result;
     });
   }
 
@@ -291,26 +312,25 @@ export class ConditionClasses {
     return h.scope(keep => {
       keep(spec);
       for (const arg of initargs) keep(arg);
-      const { name, check } = this.selectClass(spec), layout = this.layout(name);
-      const supplied = parseKeywords(w, initargs, 0, layout.initargs);
-      const evaluate = (fn: Word) => keep(this.machine.call(fn, [])[0] ?? w.nil);
-      const data = this.header(name, layout);
-      if (layout.locals !== undefined) keep(layout.locals);
-      this.initializing(layout, () => {
-        for (const [arg, init] of layout.defaults)
-          if (!supplied.has(arg)) supplied.set(arg, evaluate(init));
-        for (const slot of layout.slots.values()) {
-          let value = suppliedValue(slot, supplied);
-          if (value === undefined && !slot.shared && slot.init !== undefined) value = evaluate(slot.init);
-          if (value !== undefined) checkSlot(w, slot, value, 'invalid condition slot value');
-          if (!slot.shared) data.push(value ?? this.unbound);
-          else if (value !== undefined) slot.shared.value = value;
-        }
+      return this.construct(spec, name => {
+        const layout = this.layout(name);
+        const supplied = parseKeywords(w, initargs, 0, layout.initargs);
+        const evaluate = (fn: Word) => keep(this.machine.call(fn, [])[0] ?? w.nil);
+        const data = this.header(name, layout);
+        if (layout.locals !== undefined) keep(layout.locals);
+        this.initializing(layout, () => {
+          for (const [arg, init] of layout.defaults)
+            if (!supplied.has(arg)) supplied.set(arg, evaluate(init));
+          for (const slot of layout.slots.values()) {
+            let value = suppliedValue(slot, supplied);
+            if (value === undefined && !slot.shared && slot.init !== undefined) value = evaluate(slot.init);
+            if (value !== undefined) checkSlot(w, slot, value, 'invalid condition slot value');
+            if (!slot.shared) data.push(value ?? this.unbound);
+            else if (value !== undefined) slot.shared.value = value;
+          }
+        });
+        return keep(h.allocate('record', data));
       });
-      const result = keep(h.allocate('record', data));
-      if (check && !w.types.matches(result, spec))
-        typeFault(w, result, spec, 'constructed condition does not match its requested type');
-      return result;
     });
   }
 }

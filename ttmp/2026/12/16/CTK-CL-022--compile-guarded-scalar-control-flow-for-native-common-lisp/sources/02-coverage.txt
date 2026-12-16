@@ -1,0 +1,43 @@
+#gate node_modules ready
+#gate cl/regions: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/native-loop.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/native-loop.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/884b1a-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T09:25:07.899Z
+#gate enforced: 539 of the tree's 9702 files (its declared inputs), traced
+✔ native compiles local control, joins, parallel assignments and early exits in one invocation (3019.307591ms)
+✔ native retains packet width, NIL filling and object identity through final publication (636.773025ms)
+✔ WebAssembly compiles local control, joins, parallel assignments and early exits in one invocation (458.141375ms)
+✔ WebAssembly retains packet width, NIL filling and object identity through final publication (170.72052ms)
+✔ entry projection publishes final parameters and discards every write on late overflow (100.631113ms)
+✔ rejection retains exact bignums, ratios, floats and exceptional arguments (264.340197ms)
+✔ observed calls, late redefinition and an unbound cell use the live machine once (181.939628ms)
+✔ stateful loops, nonstandard symbols and incompatible packets stay on the ordinary path (736.684849ms)
+✔ selection is passive until sites, detached, verified at lowering and separate from ordinary calls (180.847053ms)
+✔ a bounded attempt hands a long traversal back to ordinary code at entry (171.763779ms)
+✔ the receiving session selects loops afresh for compiled and restored definitions (408.298007ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9696.202173
+✔ native compiles local control, joins, parallel assignments and early exits in one invocation (2159.730045ms)
+✔ native retains packet width, NIL filling and object identity through final publication (713.886569ms)
+✔ WebAssembly compiles local control, joins, parallel assignments and early exits in one invocation (656.930175ms)
+✔ WebAssembly retains packet width, NIL filling and object identity through final publication (258.849219ms)
+✔ entry projection publishes final parameters and discards every write on late overflow (157.127917ms)
+✔ rejection retains exact bignums, ratios, floats and exceptional arguments (289.959166ms)
+✔ observed calls, late redefinition and an unbound cell use the live machine once (184.398851ms)
+✔ stateful loops, nonstandard symbols and incompatible packets stay on the ordinary path (1009.558815ms)
+✔ selection is passive until sites, detached, verified at lowering and separate from ordinary calls (303.185875ms)
+✔ a bounded attempt hands a long traversal back to ordinary code at entry (215.037778ms)
+✔ the receiving session selects loops afresh for compiled and restored definitions (486.627577ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7946.179813

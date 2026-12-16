@@ -1,7 +1,7 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
 import { verifyArrays } from './arrays.ts';
 import { frame, unframe, type ArtifactLimits } from './artifact.ts';
-import type { Backend } from './backend.ts';
+import type { Deployment } from './backend.ts';
 import { fromCore } from './bytecode.ts';
 import type { Classes } from './classes.ts';
 import type { Conditions } from './conditions.ts';
@@ -21,7 +21,9 @@ import type { Streams } from './streams.ts';
 import { isTable } from './table-storage.ts';
 import { entries, flag, id, list, oneOf, optional, replace, row, scalar, text, value, vector, type Read } from './wire.ts';
 
-const format = 'CTK-IMAGE/2';
+// This revision covers the saved kernel bindings and class graph too.
+// Library digests cannot detect bootstrap changes in the TypeScript host.
+const format = 'CTK-IMAGE/3';
 type Entry = { package: string; name: string };
 type Settings = { entry?: Entry };
 
@@ -44,7 +46,7 @@ export class Image extends Documented<Settings> {
 
 type Runtime = {
   machine: Machine; classes: Classes; generics: Generics; conditions: Conditions;
-  reading: Reading; streams: Streams; paths: Paths; platform: Platform; backend?: Backend;
+  reading: Reading; streams: Streams; paths: Paths; platform: Platform; backend?: Deployment;
 };
 const part = scalar<Part>(v => {
   if (v === null || typeof v === 'string') return v;

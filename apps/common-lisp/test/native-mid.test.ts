@@ -4,7 +4,7 @@ import { mid, type MidPlan } from '@go-go-golems/ctk-mid';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
 import { bytecodeCompiler, native, reader, Session, World, type Activation, type NativeLink } from '../src/index.ts';
 import { header } from '../src/world/native-abi.ts';
-import { inlineOperator } from '../src/world/native-mid.ts';
+import { inlineOperator } from '../src/world/native-arithmetic.ts';
 import { web } from './native-web.ts';
 
 const min = -(1n << 62n), max = -min - 1n;

@@ -69,6 +69,17 @@ test('a compile-only effect belongs to its world and an undeclared read prevents
   } finally { files.close(); }
 });
 
+test('an undeclared existence query under the artifact root also prevents reuse', () => {
+  const { app, files } = setup();
+  try {
+    app.begin(action);
+    app.files.stat(['cache', 'build-flag']);
+    app.compiled(action.input, false);
+    assert.equal(app.end(true).cause, 'undeclared reads /cache/build-flag');
+    assert.equal(app.check(action).current, false);
+  } finally { files.close(); }
+});
+
 test('system configuration and action inspection perform no bootstrap or file I/O', () => {
   const files = memoryFiles(memFS()), session = new Session();
   try {

@@ -609,6 +609,10 @@ try {
 
 ## Loading systems with ASDF
 
+[How CTK runs ASDF and validates a Lisp build](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md)
+traces a same-timestamp macro edit through the planner and explains the
+cache policy with a reproducible counterexample.
+
 [Systems](src/systems.ts) is the Node entry for a trusted Linux build root.
 It boots UIOP and ASDF 3.3.7.3 from the source tree under `/cl-asdf/` in
 the supplied [filesystem](src/world/file-system.ts). It checks the SHA-256

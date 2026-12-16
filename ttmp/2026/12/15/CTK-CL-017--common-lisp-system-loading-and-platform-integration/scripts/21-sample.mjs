@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './20-fixture.mjs';
 
@@ -34,6 +34,17 @@ fixture(['sample'], (world, dir) => {
     assert.deepEqual(cold.loaded, sequence);
     const packageAction = cold.events.find(e => e.operation === 'compile-op' && e.component === 'package' && e.outcome === 'done');
     assert.equal(packageAction.output, '/cache/sample/package.ctkfasl');
+    const built = app.actions().filter(a => {
+      const e = a.describe();
+      return e.operation === 'compile-op' && e.outcome === 'done';
+    });
+    assert.deepEqual(built.describe().map(e => e.component), sequence);
+    const published = built.get(packageAction.id);
+    assert.equal(published.help().summary, 'compile-op package done');
+    const snapshot = published.describe();
+    packageAction.inputs[0][0] = 'observer edit';
+    snapshot.inputs[0][0] = 'query edit';
+    assert.equal(published.describe().inputs[0][0], '/sample/sample.asd');
     const unchanged = measure(app, show, 'same-world', ['43','44']);
     assert.deepEqual(unchanged.compiled, []);
     assert.deepEqual(unchanged.loaded, []);
@@ -54,6 +65,14 @@ fixture(['sample'], (world, dir) => {
     edit(join(dir, consumer.output), 'truncated');
     const repaired = measure(app, show, 'corrupt-object', ['42','44']);
     assert.deepEqual(repaired.compiled, ['reader']);
+    // An absent object and a surviving sidecar do not establish reuse.
+    renameSync(join(dir, consumer.output), join(dir, 'removed.ctkfasl'));
+    const missing = measure(app, show, 'missing-object', ['42','44']);
+    assert.deepEqual(missing.compiled, ['reader']);
+    // The inverse orphan is also a cache miss, even when the file loads.
+    renameSync(join(dir, consumer.output + '.inputs'), join(dir, 'removed.inputs'));
+    const orphan = measure(app, show, 'missing-record', ['42','44']);
+    assert.deepEqual(orphan.compiled, ['reader']);
     const asd = join(dir, 'sample/sample.asd');
     edit(asd, readFileSync(asd, 'utf8').replace(':serial t', ':version "7" :serial t'));
     const definition = measure(app, show, 'same-date-asd', ['42','44']);

@@ -23,7 +23,7 @@ RelatedFiles:
       Note: Static memory operation and target code comparison
 ExternalSources: []
 Summary: Native control, packet, arithmetic and kernel emission for verified Common Lisp functions.
-LastUpdated: 2026-12-15T21:10:13.604427696-05:00
+LastUpdated: 2026-12-15T21:30:39-05:00
 WhatFor: Explain Mid construction and the independent WebAssembly checks.
 WhenToUse: When changing generated code at the activation boundary.
 ---
@@ -353,3 +353,9 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 ```
 
 Request `r7710` passed all five requested items on tree `96dcab7420815b3d`. The x64 type check passed. Both uu and bling passed the size script and all 22 application tests per checks mode. The eight cases in `native-mid.test.ts` account for about 888 and 1,708 milliseconds of individual test durations on uu. See `sources/37-check-remote.txt` for the verdict and selected lines from `gate log r7710 cl/native-application@x64 --tail 120`. This was the narrowed feature event. The coordinator owns the combined checkpoint.
+
+### Handoff
+
+**Commit (code).** `1db0b3e` — Publish only live native Lisp packet writes at control and service boundaries.
+
+The coordinator received the code revision, both host results and static measurements. I removed both temporary links with `npm run -s gate -- unlink 58-native.local.ts` and `npm run -s gate -- unlink 62-mid-dispatch.local.ts`. The worktree was clean at the code revision. `git diff --check` over the owned paths and `docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/log/05-mid-diary.md` passed. The final combined verdict, timing experiment and project report are coordinated in the main ticket diary.

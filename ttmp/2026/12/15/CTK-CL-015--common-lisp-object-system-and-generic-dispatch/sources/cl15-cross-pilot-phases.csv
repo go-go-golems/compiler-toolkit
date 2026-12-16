@@ -1,0 +1,5 @@
+engine,role,rounds,ready_ms,action,action_ms,min_ms,max_ms,action_cpu_ms,action_alloc_kib,gc_count,gc_cpu_ms,after_gc_kib,rss_peak_mib,artifact_bytes,bytecodes,prepack_cpu_ms,first_call_ms,ping_ms,page_faults_major,page_faults_minor,voluntary_switches,preemptions
+sbcl,compiler,1,10.2791,compile,20.7806,20.7806,20.7806,20.7110,7688.8125,0,0.0000,24309.0625,39.5000,19586,,,,,0,3253,8,15
+ctk,compiler,1,649.0652,compile,42.2306,42.2306,42.2306,40.4160,47.5625,2,5.7860,24.4766,127.1562,246832,1457,38.3330,,,0,23739,1817,1801
+sbcl,program,1,9.5298,load,1.2078,1.2078,1.2078,1.1710,107.7031,0,0.0000,24332.7812,88.0273,,,,2.7576,0.0182,0,133716,368,623
+ctk,program,1,647.1173,load,15.0021,15.0021,15.0021,13.2370,3.8672,0,0.0000,26.6406,279.1172,,,,1.5917,0.2542,0,65253,5797,5852

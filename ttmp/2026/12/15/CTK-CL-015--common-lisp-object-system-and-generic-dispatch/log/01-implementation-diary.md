@@ -371,3 +371,192 @@ Start at `test/object-load.test.ts`. Trace `KernelSession.process`, `UnitBuilder
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites typecheck/apps/common-lisp,cl/object-load; npm run -s gate -- unlink 40-class.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-load,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
 ```
+
+## Step 7 — Restore reader ownership and run both application architectures
+
+I ran the integrated Common Lisp application on both executors. Bringing the implementations together exposed interactions between generated methods, stream reporting and the reader's allocation baseline. The corrections include `6e38e9b` for method keywords, `b45cc41` for stream-level generic operations and `b7fdcec` for lazy private identities.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Retrieved the individual failed jobs, isolated the classes, warning and ownership paths, then reran those files alongside the new protocols.
+- Corrected the keyword test to exercise an unknown key rather than a key permitted by another applicable method.
+- Replayed the application with checks off and on for both architectures, then issued an independent replay of all ticket campaigns through this milestone.
+
+### Why
+
+A fresh reader should have no retained private names before it reads anything. Installing identifiers for session-only record layouts during World construction broke that baseline.
+
+### What worked
+
+`cl15-cache3.txt` shows all three local demands passing on `6fe234904041bf87`, including 39 cache, class, recovery and ownership cases plus 27 protocol cases. The remote application request `r7305` passed 269/269 items on `63ba4338bbdc6c82` with 626 tests per architecture and mode. The historical union `r7313` passed 77/77 items on `3f263830d9743be7` in 3:39.
+
+### What didn't work
+
+- `r7301` on `88ccfb2973332c46` reported five failures in each architecture and mode. The two class tests reported `unknown keyword argument` during an intermediate edit of system initarg forwarding. Recovery expected a single warning event and received four. Both ownership failures reported `2 !== 0` for symbols without a home.
+- My initial experiment with zero-length records passed ownership but `1ab5f3-j3` reported `2 !== 0` on the empty heap in packages.test.ts. Retaining private symbols only when first needed satisfies both invariants.
+- `0c17aa-j3` returned `9` instead of `:REJECTED`. The less-specific method accepted :OTHER. I now assert that result and use :ABSENT for the negative check.
+
+### What I learned
+
+The effective keyword set is the union of all applicable methods' declarations. Only the selected body must be able to ignore keys it does not bind.
+
+### What was tricky to build
+
+Known default class slots and generic &KEY methods share a call boundary. Only operations that forward initializer lists can defer validation to effective-slot computation.
+
+### What warrants a second pair of eyes
+
+Check the before/after branch points of initialization, and the receiver's outermost stream event.
+
+### What should be done in the future
+
+Rerun the full history after choosing the dispatch policy and completing the extra measurements.
+
+### Code review instructions
+
+Start with [the first verdict](../sources/cl15-remote1.txt), [the integrated retry](../sources/cl15-remote2.txt) and [the historical replay](../sources/cl15-all1.txt).
+
+### Technical details
+
+
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9eb47fc --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-cache,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-cache,cl/object-protocol,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-cache,cl/object-protocol,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9eb47fc --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp
+bash ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/05-replay.sh
+```
+
+## Step 8 — Compare dispatch policies and select two recent effective methods
+
+The direct selector now has a measured alternative. Commits `ae55b59` and `c2b7f4c` prepared the counters, tests and additional slot. I selected the default, added help and exported the narrow handle in `791f3fd`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Timed a dispatch pilot, the one-selection cache, then all permutations of three policies on uu. I checked call counts separately from timing.
+- Added a case for the default, a contextual help example and negative type cases. Reused Documented from the toolkit to keep callbacks lazy.
+- Repeated the CL-014D startup experiment in the same environment as the preceding implementation.
+
+### Why
+
+The alternating input has two distinct keys. Retaining one repeatedly replaces the selection about to be used. Retaining two is the smallest change capable of reusing both. The test with three keys constrains eviction and verifies that a suspended effective method survives recursive calls.
+
+### What worked
+
+The last sweep (`r7395`) measured 13,310 hits for 13,312 alternating arguments and 12,542 for 12,544 EQL alternations. On the + combination the direct, one-slot and two-slot medians over 8,192 iterations were 4,717.151, 270.472 and 264.424 ms. The two-slot policy retained five extra words on this case. With class edits all policies retained 9,728 extra words before access and zero after access. `cl15-check-help2.txt` passed both items on `328e9d7b16ae99d2`.
+
+### What didn't work
+
+- My first workload check (`51da78-j2`) reported `AssertionError [ERR_ASSERTION]: edits`, actual 8, expected 4. I counted the sample calls but overlooked one MAKE-INSTANCES-OBSOLETE protocol invocation per edit. The corrected check, settlement case and three-policy workload all passed.
+- `python3 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/07-startup.py cl15-startup` raised `AssertionError` on line 28 with the old fixed allocation count. The timed session observations alternated between 1,126 and 1,127 allocations. A fresh 64-bit random seed can be immediate or require a heap integer. I retained the raw counts and now report both extrema separately from the inspection sample.
+- The first help request included the method test configuration and only typechecked. The reported demand list exposed that the cache is in 40-class. I issued the second request with that configuration.
+
+### What I learned
+
+With the nontrivial method body, even a 2,815/2,816 hit count gave only 1.020 times paired speedup. A selection hit still performs the call. Session construction after the initial session now took 15.154 ms median versus 9.402 previously, with overlapping timing ranges. Inspection retained 3,117 words versus 1,964.
+
+### What was tricky to build
+
+Only the matching specializer needs a place in an EQL key. Storing the caller's argument there would retain temporary values. Protect the old selection throughout compilation of a recursively invoked effective method, even on eviction.
+
+### What warrants a second pair of eyes
+
+The global class revision invalidates independent generics. Review that cost before adding dependencies per class. The allocation range is observed. Seed selection is an explanation consistent with the current integer representation.
+
+### What should be done in the future
+
+Revisit slot migration and dispatch invalidation during RET4. Preserve both direct and one-slot configurations for controlled comparison.
+
+### Code review instructions
+
+Read `generic-cache.ts` with `test/generic-cache.test.ts`, then `scripts/06-dispatch.mjs` and `sources/cl15-three-policies.csv`. The tests exercise a retained combination during collection.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-workloads; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/95-dispatch-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources tools/bench/uu.sh cl15-dispatch-pilot; npm run -s gate -- unlink 95-dispatch-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/95-dispatch-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources tools/bench/uu.sh cl15-selection; npm run -s gate -- unlink 95-dispatch-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/95-dispatch-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources tools/bench/uu.sh cl15-three-policies; npm run -s gate -- unlink 95-dispatch-timing.local.ts
+python3 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/07-report.py cl15-three-policies > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/cl15-three-policies.csv
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/42-methods.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-cache,typecheck/apps/common-lisp; npm run -s gate -- unlink 42-methods.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-cache,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/94-startup-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources tools/bench/uu.sh cl15-startup; npm run -s gate -- unlink 94-startup-timing.local.ts
+python3 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/07-startup.py cl15-startup > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/cl15-startup.csv
+```
+
+## Step 9 — Compare the compiler and resulting programs with SBCL
+
+The [benchmark report](../analysis/01-ctk-and-sbcl-compiler-and-program-benchmark-report.md) records the program sources, data, process boundaries and both sets of observations. Each compilation and each reload runs code from the resulting file.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> how do we benchmark against sbcl (all metrics you can thiink of) so far? answer cncisely
+>
+> we're comparing both compiler metrics and resulting program metrics, right?
+>
+> do we have any optimization passes already? on the CL bytecde? what is our IR transformation stack
+>
+> benchmark report
+
+**Assistant interpretation** Measure the compiler, loader and actual program on one reserved CPU. Confirm the backend used.
+
+**Inferred user intent** Identify the expensive paths before spending effort on optimization.
+
+### What I did
+
+I probed Python child resource usage, V8 memory reporting and SBCL counters locally and in request `r7391` on uu. I then wrote a worker for each compiler and a controlling process. The pilot `r7393` established that both workers could complete all thirteen cases, and `r7397` added alternating order and a separate recompile/reload process. I stored the four-round results and input digest.
+
+### Why
+
+Running a compiler without driving the compiled code conflates the cost of translating a loop with the cost of running it. Measuring the whole Node process for every element would answer a different question. The first-call test isolates the initial dispatch separately.
+
+### What worked
+
+The final run on tree `6fdac05bb85fccbc` passed in 56 seconds. The same source produced all thirteen checksums on each side of each round. CTK took 42.66 ms to compile and write versus 20.99, then 15.01 ms to load versus 1.21. The geometric mean of the thirteen paired steady wall-time ratios was 1,305.56. No specialized or declined call was observed.
+
+### What didn't work
+
+V8's queried `total_allocated_bytes` property was undefined on the target runtime. The available CTK arena counters exclude host allocations. I recorded peak process RSS via wait4 and labeled each allocation column with its own coverage. The two artifact formats are distinct. In particular a benchmark snapshot is unsuitable for untrusted files or interchange.
+
+### What I learned
+
+The emitted stable bytecode is verified, then executed by Machine. Elision of redundant boxes happens during lowering. The optional arithmetic adapter can optimize Mid for a proven subset. None of those observations establishes a general bytecode optimization pass.
+
+### What was tricky to build
+
+One process builds the file and a different one has to reconstruct it. A third process handles repeated use so the former process's RSS and initialization figures remain interpretable. The first run of the uniform kernel consumes one item. The steady runs consume full byte-domain batches.
+
+### What warrants a second pair of eyes
+
+Both driver protocols include process communication in the wall time. The sample calibration bounds the usual cost, not every scheduling delay. Inspect the CPU and minimum sample columns. The measured kernels omit large user applications.
+
+### What should be done in the future
+
+Use the same executable cases to evaluate architecture changes and keep program and compiler costs separate. Establish the portable file boundary in CL-017.
+
+### Code review instructions
+
+Read `47-input.lisp`, the independent arithmetic expectations in `47-compare.py`, the runtime counter boundaries in each worker and `48-compare.py`. Recompute the CSVs from the saved JSONL.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/47-paired.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9eb47fc --no-supersede --suites cl/sbcl-counters; npm run -s gate -- unlink 47-paired.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/47-paired.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/sbcl-programs; npm run -s gate -- unlink 47-paired.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/96-paired-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources tools/bench/uu.sh cl15-cross-pilot; npm run -s gate -- unlink 96-paired-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/96-paired-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources tools/bench/uu.sh cl15-ctk-sbcl-two; npm run -s gate -- unlink 96-paired-timing.local.ts
+python3 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/48-compare.py cl15-ctk-sbcl-two
+```

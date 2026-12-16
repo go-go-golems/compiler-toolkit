@@ -1,0 +1,6 @@
+kind,samples,startup_ms,first_ms,inclusive_ms,startup_range_ms,peak_arena_words,inspection_allocations,collections,retained_words,timed_allocations_min,timed_allocations_max
+first session,1,162.034,7.956,169.990,162.034-162.034,4096,1127,12,-,1127,1127
+kernel,4,4.569,0.250,4.817,3.760-20.366,4096,960,12,2364,960,960
+source,4,36.144,1.277,40.382,34.487-42.228,8192,4046,14,3117,4046,4046
+session,4,15.154,1.279,25.327,9.148-32.423,4096,1127,12,3117,1126,1127
+session stress,1,597.800,61.717,659.517,597.800-597.800,4096,1127,1127,3117,1127,1127

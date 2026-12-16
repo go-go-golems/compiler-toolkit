@@ -19,6 +19,45 @@ fixture(['trivial-gray-streams', 'flexi-streams'], (world, dir) => {
   world(({ app, session, show }) => {
     session.output(() => {});
     app.load('flexi-streams-test');
+    if (mode.startsWith('flexi-files-')) {
+      // Restrict the input data only. Upstream enumerates the Cartesian
+      // product, performs every copy, compares the bytes and reports results.
+      const [family, part] = mode.slice('flexi-files-'.length).split('-');
+      const names = files.filter(name => name.startsWith(family + '_'));
+      const n = names.length;
+      assert(n > 0 && /^[a-z_]+$/.test(family));
+      // Each upstream row contains every destination for one source. Keep
+      // the three LF, CR and CRLF variants of one Unicode input encoding.
+      // A single XJT row is the cheap probe for this selector.
+      const sources = !part ? names : part === 'probe' ? names.slice(0, 1) :
+        names.filter(name => name.replace(/^unicode_demo_/, '').replace(/_(crlf|cr|lf)/, '').replace('.txt', '') === part);
+      if (part) assert.equal(sources.length, part === 'probe' ? 1 : 3);
+      const selected = sources.map(s => JSON.stringify(s)).join(' ');
+      let dots = 0;
+      session.output(s => {
+        process.stdout.write(s);
+        dots += s.match(/\./g)?.length ?? 0;
+      });
+      const choose = `(let ((original (symbol-function 'create-test-combinations)))
+        (unwind-protect
+             (progn
+               (setf (symbol-function 'create-test-combinations)
+                     (lambda (&rest args)
+                       (let ((pairs (apply original args)))
+                         (unless (= (length pairs) ${n * n}) (error "unexpected pair count"))
+                         (remove-if-not
+                           (lambda (row) (member (car row) '(${selected}) :test #'string=)) pairs))))
+               (compare-files))
+          (setf (symbol-function 'create-test-combinations) original)))`;
+      const result = show(`(in-package #:flexi-streams-test)
+        (let ((*test-files* (list (find "${family}" *test-files* :key #'car :test #'string=))))
+          ${part ? choose : '(compare-files)'})`);
+      assert.deepEqual(result, ['T']);
+      assert.equal(dots, sources.length * n * copies.length * directions.length);
+      console.log();
+      emit({ family, sources, destinations: n, compared: dots });
+      return;
+    }
     // Each family has triples of LF, CR and CRLF. Rotate by the size of a
     // triple plus one to change both encoding (when possible) and newline.
     show(`(in-package #:flexi-streams-test)

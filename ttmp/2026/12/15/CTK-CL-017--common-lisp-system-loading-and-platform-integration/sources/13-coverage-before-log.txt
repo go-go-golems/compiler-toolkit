@@ -1,0 +1,146 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/flexi-coverage: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/13-coverage.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b8f571-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:10:59.511Z
+#gate enforced: 464 of the tree's 9106 files (its declared inputs), traced
+13-files-mac_chars.txt 6 sources × 6 targets × 8 = 288
+13-files-russian.txt 6 sources × 6 targets × 8 = 288
+13-files-xjt.txt 3 sources × 3 targets × 8 = 72
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+... Skipped lines
+
+  [
+-   'hebrew_latin8_cr.txt',
+-   'hebrew_latin8_crlf.txt',
+-   'hebrew_latin8_lf.txt',
+-   'hebrew_utf8_cr.txt',
+-   'hebrew_utf8_crlf.txt',
+-   'hebrew_utf8_lf.txt',
+-   'kafka_cp1252_cr.txt',
+-   'kafka_cp1252_crlf.txt',
+-   'kafka_cp1252_lf.txt',
+-   'kafka_latin1_cr.txt',
+-   'kafka_latin1_crlf.txt',
+-   'kafka_latin1_lf.txt',
+-   'kafka_utf8_cr.txt',
+-   'kafka_utf8_crlf.txt',
+-   'kafka_utf8_lf.txt',
+    'mac_chars_mac_cr.txt',
+    'mac_chars_mac_crlf.txt',
+    'mac_chars_mac_lf.txt',
+    'mac_chars_utf8_cr.txt',
+    'mac_chars_utf8_crlf.txt',
+...
+    'russian_utf8_lf.txt',
+-   'tilton_ascii_cr.txt',
+-   'tilton_ascii_crlf.txt',
+-   'tilton_ascii_lf.txt',
+-   'tilton_utf8_cr.txt',
+-   'tilton_utf8_crlf.txt',
+-   'tilton_utf8_lf.txt',
+-   'unicode_demo_ucs2_cr_be.txt',
+-   'unicode_demo_ucs2_cr_le.txt',
+-   'unicode_demo_ucs2_crlf_be.txt',
+-   'unicode_demo_ucs2_crlf_le.txt',
+-   'unicode_demo_ucs2_lf_be.txt',
+-   'unicode_demo_ucs2_lf_le.txt',
+-   'unicode_demo_ucs4_cr_be.txt',
+-   'unicode_demo_ucs4_cr_le.txt',
+-   'unicode_demo_ucs4_crlf_be.txt',
+-   'unicode_demo_ucs4_crlf_le.txt',
+-   'unicode_demo_ucs4_lf_be.txt',
+-   'unicode_demo_ucs4_lf_le.txt',
+-   'unicode_demo_utf8_cr.txt',
+-   'unicode_demo_utf8_crlf.txt',
+-   'unicode_demo_utf8_lf.txt',
+    'xjt_gbk_cr.txt',
+    'xjt_gbk_crlf.txt',
+    'xjt_gbk_lf.txt'
+  ]
+
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/b8f571-j2/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/13-coverage.mjs:38:8
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [
+    'mac_chars_mac_cr.txt',
+    'mac_chars_mac_crlf.txt',
+    'mac_chars_mac_lf.txt',
+    'mac_chars_utf8_cr.txt',
+    'mac_chars_utf8_crlf.txt',
+    'mac_chars_utf8_lf.txt',
+    'russian_koi8r_cr.txt',
+    'russian_koi8r_crlf.txt',
+    'russian_koi8r_lf.txt',
+    'russian_utf8_cr.txt',
+    'russian_utf8_crlf.txt',
+    'russian_utf8_lf.txt',
+    'xjt_gbk_cr.txt',
+    'xjt_gbk_crlf.txt',
+    'xjt_gbk_lf.txt'
+  ],
+  expected: [
+    'hebrew_latin8_cr.txt',
+    'hebrew_latin8_crlf.txt',
+    'hebrew_latin8_lf.txt',
+    'hebrew_utf8_cr.txt',
+    'hebrew_utf8_crlf.txt',
+    'hebrew_utf8_lf.txt',
+    'kafka_cp1252_cr.txt',
+    'kafka_cp1252_crlf.txt',
+    'kafka_cp1252_lf.txt',
+    'kafka_latin1_cr.txt',
+    'kafka_latin1_crlf.txt',
+    'kafka_latin1_lf.txt',
+    'kafka_utf8_cr.txt',
+    'kafka_utf8_crlf.txt',
+    'kafka_utf8_lf.txt',
+    'mac_chars_mac_cr.txt',
+    'mac_chars_mac_crlf.txt',
+    'mac_chars_mac_lf.txt',
+    'mac_chars_utf8_cr.txt',
+    'mac_chars_utf8_crlf.txt',
+    'mac_chars_utf8_lf.txt',
+    'russian_koi8r_cr.txt',
+    'russian_koi8r_crlf.txt',
+    'russian_koi8r_lf.txt',
+    'russian_utf8_cr.txt',
+    'russian_utf8_crlf.txt',
+    'russian_utf8_lf.txt',
+    'tilton_ascii_cr.txt',
+    'tilton_ascii_crlf.txt',
+    'tilton_ascii_lf.txt',
+    'tilton_utf8_cr.txt',
+    'tilton_utf8_crlf.txt',
+    'tilton_utf8_lf.txt',
+    'unicode_demo_ucs2_cr_be.txt',
+    'unicode_demo_ucs2_cr_le.txt',
+    'unicode_demo_ucs2_crlf_be.txt',
+    'unicode_demo_ucs2_crlf_le.txt',
+    'unicode_demo_ucs2_lf_be.txt',
+    'unicode_demo_ucs2_lf_le.txt',
+    'unicode_demo_ucs4_cr_be.txt',
+    'unicode_demo_ucs4_cr_le.txt',
+    'unicode_demo_ucs4_crlf_be.txt',
+    'unicode_demo_ucs4_crlf_le.txt',
+    'unicode_demo_ucs4_lf_be.txt',
+    'unicode_demo_ucs4_lf_le.txt',
+    'unicode_demo_utf8_cr.txt',
+    'unicode_demo_utf8_crlf.txt',
+    'unicode_demo_utf8_lf.txt',
+    'xjt_gbk_cr.txt',
+    'xjt_gbk_crlf.txt',
+    'xjt_gbk_lf.txt'
+  ],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.18.0

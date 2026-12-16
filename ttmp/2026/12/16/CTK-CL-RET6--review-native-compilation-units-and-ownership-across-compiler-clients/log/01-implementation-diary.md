@@ -143,3 +143,113 @@ docmgr task check --ticket CTK-CL-RET6 --id v43i && docmgr doc relate --doc ttmp
 remarquee upload bundle /tmp/ctk-cl-ret6-units/ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/design-doc/01-choosing-a-native-compilation-unit-and-measuring-repeated-compiler-work.md --name "CTK-CL-RET6 Native compilation by program entry" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp |grep RET6
 ```
+
+## Step 3 — Keep the execution choice local to a frame
+
+Implemented the entry policy in `d1d11ad`. A pool owns the pending decision. An individual frame retains the executable that was present when it entered. The distinction matters when a callback recursively calls an older unit and that second call activates it.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Added `onEntry(backend).when(predicate)` with contextual documentation, passive inspection and public types in the app. Kept the existing eager backend, which is the control in the experiment.
+- Reused the checked Core and bytecode when a program becomes active. Recheck relocated code at install even if the future entry never arrives.
+- Captured the decision on the frame before running it. Removed the pending decision during author callbacks and linking, restored it after decline or failure and kept finalization on the pool.
+- Documented explicit lifecycle examples and exercised source definitions, file relocation, saved worlds, refusal and retry, observer failure, reentry, replacement and collection.
+
+### Why
+
+A reentrant policy is allowed to execute Lisp. Changing the execution engine of a suspended caller would require converting its state halfway through the call. Pinning the current frame costs one reference and prevents that conversion.
+
+### What worked
+
+The first run already executed the focused tests. The last expanded run on tree `06a7150ee91da7d0` passed type checking and 46 tests in each mode. See `sources/03-entry.txt`.
+
+### What didn't work
+
+The first command below failed type checking at `test/entry.test.ts(47,39): error TS2339: Property 'file' does not exist on type 'never'.` See `sources/03-typecheck-first.txt` for all nine diagnostics. An assertion of deep equality against the empty array narrowed `offers` to `never[]`. Checking the count preserves the element type through callbacks. Re-ran the same command after correction and again with two more tests.
+
+### What I learned
+
+Restore installs relocated code without a top-level evaluation. Both installation paths have to retain the policy. A valid image must pass verification independently of any later backend call.
+
+### What was tricky to build
+
+Re-entering the pool while choosing or linking must never recursively activate it. The original closure can execute on the VM during this interval.
+
+### What warrants a second pair of eyes
+
+Check the temporary removal of the pending selector and the finally path. Inventory all references to `frame.executable` and ensure that releases still happen at the pool.
+
+### What should be done in the future
+
+Measure the compilation we avoid, the cost deferred to the first call, and the first library access after a restore.
+
+### Code review instructions
+
+Read `apps/common-lisp/test/entry.test.ts`, then follow `Machine.installPool`, frame creation and the drive loop in `src/world/machine.ts`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/51-entry.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --also typecheck/apps/common-lisp,cl/entry --suites typecheck/apps/common-lisp,cl/entry; npm run -s gate -- unlink 51-entry.local.ts
+```
+
+## Step 4 — Rotate six policies against the same saved Lisp world
+
+In `4575cc0` the CL017 system worker acquired first-entry, first-function and source-filtered entry policies. The new driver imports the original worker and uses its action and packet checks. The extra configuration fix is `1d36da4`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Produced a VM image containing an already advanced application counter. SHA-256 the image before and after each independent restore.
+- Split out first and second calls, construction of the steady-state driver, calibrated throughput and a subsequent request to load an already loaded ASDF system.
+- Rotate every policy through every position in both the cold and restored series. Submit the measurement on uu and the independent correctness runs from a clean worktree.
+
+### Why
+
+The earlier cold and restored costs answer different questions. The first call can be cheap if compilation already happened during restore. First-entry linking can still be expensive on the first subsequent library operation, even when ASDF schedules no actions.
+
+### What worked
+
+Pilot `7a490b423fe470ef` read back the expected counter and checked action sets. The first application call took links from zero to one, the driver to two. The later ASDF call brought the unrestricted entry policy to 176 links and left the application-only policy at two. Both produced zero new compile and load actions. The pilot read no clocks. See `sources/04-pilot.txt`.
+
+### What didn't work
+
+The clients request below failed before submission with `gate: 87-review.local.ts: suite cl/window-probe: declared already (in 50-census.local.ts); a later file changes it with suite.replace`. The earlier review and this census both had a probe with the same name. Renamed the latter to `cl/entry-assembly` in `1d36da4`, advanced the clean worktree and repeated the identical command as r9265.
+
+### What I learned
+
+A first application call and a no-change ASDF request have different activation distributions. Their combined elapsed time would conceal the difference.
+
+### What was tricky to build
+
+The producer is outside the rotations. The first cold call returns 41. A restore starts with 43. A separate driver returns 45 before calibration, which changes the series checksum.
+
+### What warrants a second pair of eyes
+
+Check that the calibration increments persist, that the ASDF request occurs after the timed batches, and that every process exits.
+
+### What should be done in the future
+
+Audit the raw timed rows for completeness and compare the actual first-result and recurring costs.
+
+### Code review instructions
+
+Start with `scripts/04-measure.py` and `CTK-CL-017/scripts/46-runs.py`. The command lines after the timing request were issued from the qualification worktree.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/52-measure.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --also cl/entry-probe --suites cl/entry-probe; npm run -s gate -- unlink 52-measure.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/52-measure.ts && PATH="/tmp/ctk-cl-ret6-units/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret6-units/ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources tools/bench/uu.sh clret6-units; npm run -s gate -- unlink 52-measure.local.ts
+
+npm run -s gate -- plan checkpoint --base 8df03f6 >ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources/clret6-plan.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8df03f6 --no-supersede
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 8df03f6
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/50-census.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/51-entry.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/52-measure.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 8df03f6 --no-supersede --also cl/entry,cl/entry-restore,cl/entry-cold,cl/window-census,cl/window-restore --suites cl/entry,cl/entry-restore,cl/entry-cold,cl/window-census,cl/window-restore; npm run -s gate -- unlink 52-measure.local.ts; npm run -s gate -- unlink 51-entry.local.ts; npm run -s gate -- unlink 50-census.local.ts
+```

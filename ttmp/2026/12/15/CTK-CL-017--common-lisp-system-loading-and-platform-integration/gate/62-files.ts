@@ -12,6 +12,17 @@ export default (g: GateConfig) => {
     expect: { ok: at(1) }, tiers: ALL,
   });
   g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
+  const calls = 'cl/file-calls';
+  const command = NODE.join(' ') + ' --test test/compile-file.test.ts';
+  g.suite({
+    name: calls, what: 'Nested LOAD and COMPILE-FILE',
+    cwd: 'apps/common-lisp', argv: ['bash', '-ec', command + '\nTK_CHECKS=1 ' + command], report: 'node-test',
+    arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 60,
+    workspaces: ['apps/common-lisp', 'packages/mid', 'packages/toolkit'],
+    inputs: { tools: ['node'], npm: true },
+    expect: { 'checks-off': at(5), 'checks-on': at(5) }, tiers: ALL,
+  });
+  g.join('test', { suites: [calls], when: 'reached', strength: 'required', why: 'Lisp file operations' });
   const focus = 'cl/portable-files';
   const run = NODE.join(' ') + ' --test test/portable.test.ts test/artifact.test.ts test/compile-file.test.ts test/array-layout.test.ts test/unit.test.ts test/load-time.test.ts test/object-load.test.ts test/phases.test.ts';
   g.suite({
@@ -20,7 +31,7 @@ export default (g: GateConfig) => {
     arch: ['x64', 'arm64'], jobs: 1, minutes: 2, timeout: 120,
     workspaces: ['apps/common-lisp', 'packages/mid', 'packages/toolkit'],
     inputs: { tools: ['node'], npm: true },
-    expect: { 'checks-off': at(33), 'checks-on': at(33) }, tiers: ALL,
+    expect: { 'checks-off': at(36), 'checks-on': at(36) }, tiers: ALL,
   });
   g.join('test', { suites: [focus], when: 'reached', strength: 'required', why: 'File phase and artifact regression checks' });
 };

@@ -1,0 +1,141 @@
+#gate node_modules ready
+#gate cl/qual-printing: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/streams.test.ts test/gray.test.ts test/printing.test.ts test/format.test.ts test/format-plan.test.ts test/format-numbers.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/streams.test.ts test/gray.test.ts test/printing.test.ts test/format.test.ts test/format-plan.test.ts test/format-numbers.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T06:10:32.445Z
+#gate enforced: 533 of the tree's 9214 files (its declared inputs), traced
+✔ decimal scale, width, round-to-even, exponent carry and signed zero preserve the real domain (21.456429ms)
+✔ decimal output round-trips across binary powers, including subnormals and endpoints (6.351323ms)
+✔ FORMAT graph preserves omitted and computed parameters, Unicode and clause positions (39.164319ms)
+✔ FORMAT separates logical affixes from justification and diagnoses unmatched delimiters (14.344969ms)
+✔ justification rejects layout nested in its fields or sharing an overflow control (4.740715ms)
+✔ nested FORMAT controls preserve the right argument cursor and escape destination (10690.396432ms)
+✔ FORMATTER survives a fresh load and nested callback effects execute once on the selected stream (4544.965388ms)
+✔ WRITE obeys temporary overrides, printer bounds, graph labels and readable restrictions (6825.86506ms)
+✔ logical blocks lay out buffered actions once, observing the margin and dynamic print limits (4506.497716ms)
+✔ pprint dispatch copies keep captured closures live and honor priority and deletion (3352.277087ms)
+✔ graph labels span custom printers, fallback PRINT-OBJECT and PPRINT-POP across collection (5246.52749ms)
+✔ conditional breaks, character readback and explicit unreadability (5032.222481ms)
+✔ PPRINT-POP counts requests even when NIL supplies all popped values (6525.253416ms)
+✔ PRINC changes only letters affected by readtable case and recognizes digits inside words (4382.982165ms)
+✔ printing a huge empty array bounds repeated prefixes by both level and length (2880.887595ms)
+✔ nested FORMAT fields finish their own layout and observe the logical prefix column (1553.968433ms)
+✔ every non-graphic scalar has a readable name and ~:C uses it (2550.987236ms)
+✔ shared list tails contribute labels only when visible within the length limit (3343.07403ms)
+✔ default structure syntax keeps keyword markers when printing aesthetic slot values (2092.923808ms)
+✔ REQUIRE installs Gray classes and generic stream properties once in the calling world (1801.664785ms)
+✔ Gray streams use the calling dynamic environment and distinguish waiting from EOF (661.189915ms)
+✔ reader, nested LOAD, echo and concatenation preserve an extensible input cursor (730.964917ms)
+✔ ordinary Lisp slots preserve partial input and specializations across an image (1504.011206ms)
+✔ binary LISTEN never reads an item and bulk transfers honor element boundaries (695.77653ms)
+✔ output composition keeps active Gray calls rooted through collection and restores captured output (1264.769433ms)
+✔ LISTEN follows EOF past empty constituents but preserves a would-block cursor (360.03603ms)
+✔ PRINT-OBJECT replacement, inherited methods, readable output and nested stream delegation (1120.151614ms)
+✔ pretty selection precedes ordinary methods, and its fallback keeps children dispatchable (284.017011ms)
+✔ custom slot graphs label repeated output once and preserve print-level (9049.266956ms)
+✔ work waiting on the printer stack remains traced after a callback cuts the original list (3856.333307ms)
+✔ condition reports use the supplied destination with a generic override and default delegation (129.208244ms)
+✔ DESCRIBE dispatches to user methods, ignores values and bounds recursion on the same stream (128.503051ms)
+✔ writes to an independent destination start new labels and escaping a printer restores the graph (100.617612ms)
+✔ DESCRIBE selects stream designators without requesting input or returning a packet (120.736303ms)
+✔ field widths and mixed pretty settings preserve circular references through a live stream (187.792149ms)
+✖ pprint table errors describe the accepted tables and NIL defaults in the active world (5835.631751ms)
+✖ readable symbols resolve with the standard readtable across case modes and package prefixes (53.991987ms)
+✔ each specialized stream has a nominal class and the correct direction (1120.489358ms)
+✔ nested broadcast independently freshens each destination and visits a shared child twice (4128.65934ms)
+✔ synonyms resolve lexically nested special bindings and diagnose dynamic cycles (6490.497421ms)
+✔ concatenation advances at EOF, echo covers skipped characters once and permits one unread (3262.087063ms)
+✔ read-line distinguishes an empty line, an unterminated line, EOF and no available character (84.066855ms)
+✔ terminal designators, channels and dynamic query streams share the same protocol (66.471697ms)
+✔ string positions count scalars, SETF :index addresses the original string on normal exit (3594.92808ms)
+✔ fill-pointer output grows the actual array and preserves body values and declarations (2892.641443ms)
+✔ read-sequence and write-sequence respect bounds and displaced storage on both stream kinds (3340.329787ms)
+✔ file-position reports octets and never consumes peeked data, even across collection and aliases (3414.321618ms)
+✔ close policy follows normal completion even for nil results, zero values and nonlocal exits (4138.114172ms)
+✔ metadata holds a file open through a composite, collection only queues abort, host boundary drains it (36.580523ms)
+✔ intercepted output restores the original column and callback after nested transfers (260.757121ms)
+✔ file length checks the endpoint and NIL character storage preserves the empty element type (73.689428ms)
+✔ a source reader keeps its UTF-16 end offset after the stream has been reclaimed (2025.000602ms)
+✔ a macro sees one shared cursor for unread and seek while outer spans stay in UTF-16 (2573.854037ms)
+✖ component direction is an inspectable type requirement for the offending stream (3987.457763ms)
+ℹ tests 54
+ℹ suites 0
+ℹ pass 51
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 70558.156745
+
+✖ failing tests:
+
+test at test/printing.test.ts:175:1
+✖ pprint table errors describe the accepted tables and NIL defaults in the active world (5835.631751ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   1n,
+  +   1n,
+  +   1n,
+      5n,
+  -   5n,
+  -   5n,
+  -   5n
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/test/printing.test.ts:189:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n, 1n, 1n, 5n ],
+    expected: [ 5n, 5n, 5n, 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/printing.test.ts:192:1
+✖ readable symbols resolve with the standard readtable across case modes and package prefixes (53.991987ms)
+  Error: printing.lisp:624: missing )
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at Reader.invalid (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/reader.ts:138:5)
+      at Reader.unfinished (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/reader.ts:143:10)
+      at Reader.object (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/reader.ts:332:45)
+      at Reader.sequence (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/reader.ts:392:26)
+      at Reader.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/reader.ts:298:31)
+      at Reader.object (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/reader.ts:341:27)
+      at Reader.recursive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/reader.ts:257:27)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/reader.ts:209:34
+      at Reader.frame (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/reader.ts:241:22) {
+    type: 'END-OF-FILE',
+    fields: { STREAM: 335007n }
+  }
+
+test at test/streams.test.ts:335:1
+✖ component direction is an inspectable type requirement for the offending stream (3987.457763ms)
+  Error: streams.lisp:577: expected an output stream
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: expected an output stream
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/conditions.ts:155:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/machine.ts:727:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f4ca31-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }

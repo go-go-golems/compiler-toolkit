@@ -159,3 +159,59 @@ For each replay, run [03-ledger.py](../scripts/03-ledger.py) against the Gate jo
 
 - The combined release run must check the effect of upstream chapters preceding these two. An isolated chapter replay cannot reproduce prior mutations.
 - The release matrix must distinguish an observed result from complete review of a language requirement. A chapter count alone cannot establish conformance.
+
+## Follow the effects of an earlier printer test
+
+The first replay reached dozens of similar errors soon after the first symbol cases. The [next diagnostic selection](../sources/86-observations.txt) retains the exact forms and packets for ten representative cases. A simple `PPRINT-FILL` of a list containing a single symbol can fail in the full registry even when the same call succeeds in a fresh session.
+
+In the archived `auxiliary` sources, `*INITIAL-PRINT-PPRINT-DISPATCH*` captures the live default table. The helper `MY-WITH-STANDARD-IO-SYNTAX` binds `*PRINT-PPRINT-DISPATCH*` to that original table. A change made to its entries therefore outlives a particular call. `SET-PPRINT-DISPATCH.ERROR.4` creates a local table, but the inner call omits the optional table argument. Consequently the destination of that call is the dynamic default.
+
+```text
+earlier                                  later
+  *PRINT-PPRINT-DISPATCH*                  MY-WITH-STANDARD-IO-SYNTAX
+            |                                       |
+            v                                       v
+       mutable table  <-------------- *INITIAL-PRINT-PPRINT-DISPATCH*
+            |
+            +-- entry with type T and function IDENTITY
+                       |
+                  invocation with two arguments when printing any value
+```
+
+This is a hypothesis about the observed `PROGRAM-ERROR`, and can be tested. Use [02-registry.mjs](../scripts/02-registry.mjs) to load all forms. In the same session run `PPRINT-FILL.4` before and after `SET-PPRINT-DISPATCH.ERROR.4` and inspect the two values of `PPRINT-DISPATCH` on a symbol. The alternative of skipping the earlier test or reinstating defaults between all examples would discard the observable problem. Report the targeted sequence separately from the full chapter. Both invocations of the repeated case belong only to the diagnostic.
+
+The [priority parameter](https://www.lispworks.com/documentation/HyperSpec/Body/f_set_pp.htm) is real. Currently comparing against an existing entry happens to inspect the value. The first insertion and replacement of the sole existing entry can avoid that comparison. Use the same real-number predicate as the numerical primitives at the point of accepting a priority, independent of the size of the table. Preserve ordering of integers, ratios and floats using `compareReal`. Exercise an empty table and a table with an existing entry of the same key. This makes a valid user-specified function independent of the order in which a table was populated.
+
+[`PPRINT-NEWLINE`](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_nl.htm) admits four named kinds. [`PPRINT-INDENT`](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_in.htm) and [`PPRINT-TAB`](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_ta.htm) share the name-selection code but have their own sets of keywords. Reuse the exact lists passed to `Pretty.mode` when reporting a Lisp `MEMBER` type. The simpler generic program diagnostic loses the accepted choices and prevents the upstream type observer from asking whether `:FILL` is an acceptable newline parameter.
+
+### Structure names and unreadable-object separators
+
+The structure class and slot keys in [the default structure syntax](https://www.lispworks.com/documentation/HyperSpec/Body/22_acl.htm) carry identity in their packages. A caller may use `PRINC` or request `:ESCAPE NIL` for the values of the slots while still relying on those identifiers. The printer already emits a slot keyword using a local escape override. Extend the same treatment to the structure name. Turning escaping on for every part of the structure would also add quotes around its string data. Use a structure in another package and a string field to verify both observations at once.
+
+[`PRINT-UNREADABLE-OBJECT`](https://www.lispworks.com/documentation/HyperSpec/Body/m_pr_unr.htm) places a space after an included type and before an included identity. The two delimiters coincide when both fields are included and the macro body is absent. An explicitly supplied body with no output is a different case. Look at the presence of the body thunk, independent of its result and independent of stream position. Buffering the body just to test its length would alter stream effects.
+
+| Type requested | Body supplied | Identity requested | Fields between the brackets |
+|---|---|---|---|
+| yes | no | no | type then one space |
+| no | no | yes | one space then identity |
+| yes | no | yes | type, one space, identity |
+| yes | yes | yes | type, space, body output, space, identity |
+
+The identity spelling is implementation-defined. Compare it across writes of the same object without depending on an address value. The macro evaluates each of its body forms once, returns one `NIL` and preserves the existing `PRINT-NOT-READABLE` behavior when readable output is mandatory.
+
+### Omitted and negative FORMAT parameters
+
+The [parameter rules](https://www.lispworks.com/documentation/HyperSpec/Body/22_c.htm) make `V` consume an argument. If that argument is `NIL` the parameter is omitted. This distinction matters in [the radix directive](https://www.lispworks.com/documentation/HyperSpec/Body/22_cba.htm) because a completely unspecified radix selects cardinal, ordinal or Roman notation. The existing `Formatter.params` already converts that argument to `undefined`. Inspect the effective parameter values when selecting the integer rendering rule. Inspecting the length of the parameter array alone would treat `~vR` with a `NIL` argument as a supplied decimal radix. Do not filter elements from the array because all later parameter positions would then shift.
+
+An integer directive has a [minimum field width](https://www.lispworks.com/documentation/HyperSpec/Body/22_cbb.htm). Negative minima can never require left padding because the rendered width is a nonnegative character count. The upstream `FORMAT.D.28` uses a negative value well outside the host's exact integer domain, and `FORMAT.D.29` supplies a negative bignum as a runtime variable. Preserve the parameter as a `bigint` until checking its sign. For an integer minimum, normalize any negative minimum to zero. Positive counts still go through the bounded `count` helper. Do not permit negative sizes in every directive or drop the existing allocation bounds. The same integer field code is used for arbitrary radix, decimal, binary, octal and hexadecimal. Apply the rule there once and exercise both `FORMAT` and a compiled `FORMATTER` closure.
+
+```text
+arguments -> Formatter.params -> bigint, character or omitted
+                                  |
+                                  +-- integerField
+                                        no effective radix arguments -> English or Roman
+                                        supplied radix -> digits, sign and grouping
+                                        width minimum -> bounded nonnegative padding
+```
+
+The simplest alternative would coerce all parameters to JS numbers and test their sign during string construction. That loses exactness before the implementation decides whether a value actually requires storage. Keeping the change at the width consumer preserves signed exponent parameters, iteration counts and the rest of the `FORMAT` grammar.

@@ -98,3 +98,58 @@ tar -xOzf /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md --file-note 'apps/common-lisp/src/world/streams.ts:Direction queries and composite stream construction' --file-note 'apps/common-lisp/src/world/pretty.ts:Ownership of the dispatch table entries' --file-note 'apps/common-lisp/src/world/printer.ts:Readtable-sensitive symbol emission' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-run.mjs:Original registered tests and chapter observations'
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/85-streams-and-printer-qualification-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md:Implementation plan and qualification criteria' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-initial.txt:Partial caller log through PRINT.SYMBOL.RANDOM.3'
 ```
+
+## Step 2 — Restore direction errors, pretty table types and readable symbol identity
+
+**Commits** `5c25301` documents the first diagnosis and `0296b26` includes both application changes and tests. A controlled registration experiment then exposed a separate persistent printer-table mutation.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+I added Gate suite `cl/qual-printing`, reran its 51 prior cases plus three new regressions and corrected the resulting defects. I reused the existing stream direction query, tagged table type, and ordinary symbol escaping path. The design supplement now includes the next printer cases and the controlled order experiment.
+
+### Why
+
+Successful stream direction tests should retain the existing dispatch paths. A failing constructor needs an expected type that a Lisp handler can inspect. An active readtable alone cannot check whether a readable symbol spelling survives a standard reader.
+
+### What worked
+
+Gate `e203bd0ef4665985` reported typecheck and 54 unit tests in each checks mode. The matrix includes all four readtable modes times the three print cases and eight symbol names. In the isolated dispatch experiment `PPRINT-FILL.4` returned its own registered symbol on the first call and `NIL` after the invalid write. The selector now chose `IDENTITY` in the captured initial table.
+
+### What didn't work
+
+On `0848de6383ce3c81`, `cl/qual-printing` reported `checks-off 51 (3 failed)`. The stream error was `Error: streams.lisp:577: expected an output stream` and the handler type assertions returned `[1n,1n,1n,5n]` rather than `[5n,5n,5n,5n]`. The new symbol matrix also had a missing closing parenthesis, `Error: printing.lisp:624: missing )`. I fixed the test expression before rerunning. A passing symbol test after this correction must be read with the original archived failures, since its first run stopped during parsing.
+
+`cl/print-effects` on `d28c00f65d4621e1` exited with `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:` with actual `{ before: true, priority: false, after: false }`. See `sources/86-before-log.txt` for both complete observations. Earlier exploratory paths in `rg -n 'function isReal|typeFault\\(.*REAL|\\(.*REAL.*[)]' apps/common-lisp/src/world/{arithmetic,numbers,number-ops,types,primitives}.ts` included `rg: apps/common-lisp/src/world/numbers.ts: No such file or directory (os error 2)` and the same diagnostic for `number-ops.ts`. `rg -n 'FORMAT.F.5|FORMAT.F.8' ttmp/2026/12/*/CTK-CL-*/{sources/*.tsv}` reported `zsh:1: no matches found: ttmp/2026/12/*/CTK-CL-*/{sources/*.tsv}`. Searching existing directories with `--glob '*.tsv'` worked.
+
+### What I learned
+
+A fresh set of special bindings can still refer to the previously mutated table. The prior case supplied a local table variable but never passed it as the fourth argument.
+
+### What was tricky to build
+
+The Gate runner registers all 21,830 names even for the three-call sequence. Its recorded symbols and Lisp predicates matter. The abbreviated diagnostic sequence is deliberately excluded from the full ledger.
+
+### What warrants a second pair of eyes
+
+Check the direct nominal type extension for dispatch defaults, the preexisting stream operational errors, the basename escaping rule, and the two dispatch observations in the diagnostic log.
+
+### What should be done in the future
+
+Check every priority independently of table size, restore precise mode errors, and test the structural output and numeric widths recorded in the additional guide section.
+
+### Code review instructions
+
+Compare `85-before-log.txt` with `85-cases-log.txt`, then search `86-before-log.txt` for `DISPATCH` and `OBSERVE`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/qual-printing; npm run -s gate -- unlink 85-streams.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/qual-printing,typecheck/apps/common-lisp; npm run -s gate -- unlink 85-streams.local.ts
+grep -E '^RESULT \["(PRINT-STRUCTURE.1|SET-PPRINT-DISPATCH.ERROR.4|PPRINT-FILL.4|PPRINT-NEWLINE.ERROR.1|PRINT-UNREADABLE-OBJECT.(2|3)|FORMAT.R.8|FORMAT.D.28|FORMAT.D.29|FORMATTER.O.29)","fail",' /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j3/log > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-observations.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-effects && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-effects; npm run -s gate -- unlink 86-print-effects.local.ts
+```

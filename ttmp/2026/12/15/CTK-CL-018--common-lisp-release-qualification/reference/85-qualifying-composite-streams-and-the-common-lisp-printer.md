@@ -430,3 +430,30 @@ In the [first paired observations](../sources/87-coefficient-log.txt), SBCL and 
 For instance, the single-precision argument has the exact fraction `11743817 / 2^127`. Multiplying by `10^38` gives the integer part `6902395` with a remainder smaller than half the denominator. The simpler fraction is `1 / 14487723728716767927608488782791`. It returns to the same single-precision argument under `FLOAT`, yet multiplying by the same power of ten gives a remainder larger than half its denominator. The difference therefore cannot be explained by a choice of rounding direction at a tie.
 
 Run the [`cl/print-fields` suite](../gate/87-fields.ts) to reproduce this result without relying on any random sequence. [The driver](../scripts/87-fields.mjs) checks the exact rational against the decoded bits, verifies the reported round trip, derives both sets of nearest coefficients by integer division and checks the CTK text against the exact coefficient. The [original controls](../scripts/87-fields.lisp) are shared by SBCL and both CTK engines. Retain `FORMAT.E.26` as a discrepancy in every run where RT reported it. No change to the printer or to `RATIONALIZE` follows from these two observations.
+
+## Explain printer records with zero native invocations
+
+The [registry driver](../scripts/03-run.mjs) snapshots `s.describe().native.invocations` around each call to `RT:DO-TEST`. A change in this counter proves that the generated target was invoked during the observation. A zero change has several possible explanations. Look at what the selected backend was asked to do before deciding that it was not selected.
+
+In a native session the [machine](../../../../../../apps/common-lisp/src/world/machine.ts) calls `executable.resume` for each region of a compiled function. [native-abi.ts](../../../../../../apps/common-lisp/src/world/native-abi.ts) marks the lookup of a global variable and the publication of the final result as services of the machine. [native-transfer.ts](../../../../../../apps/common-lisp/src/world/native-transfer.ts) can return the service request directly when there is no generated work to perform first. [native.ts](../../../../../../apps/common-lisp/src/world/native.ts) still exposes the event through the observer. The `entries` and `regions` counters therefore answer different questions from `invocations`.
+
+```ts
+const events = []
+const engine = native(nativeWindow).observe(({op, invoked}) => events.push({op, invoked}))
+s.use(engine)
+const before = s.describe().native
+s.call(rtDoTest, originalTestSymbol)
+const after = s.describe().native
+const generatedCalls = after.invocations - before.invocations
+```
+
+Run the ten bare variable accesses in `printer/print-lines.lsp` and `printer/printer-control-vars.lsp` together with the latter file's two `NOTNOT` controls under [the same registry installation](../scripts/02-registry.mjs). The simpler alternative of measuring a recreated Lisp variable reference would not cover the interaction with the original test library. Compare the observer's invocation flags with the counters while retaining RT's own answer. Report the operations observed on this implementation. Requiring the same instruction sequence in future would prevent an optimizer from changing a correct code path.
+
+[All 12 original entries passed](../sources/88-services.txt). The [captured events](../sources/88-services-log.txt) agree with the counters around each call.
+
+| Original test body | Cases | Function entries per test | Observed requests per test | Physical invocations per test |
+|---|---|---|---|---|
+| A single special variable such as `*PRINT-BASE*` | 10 | 1 | `global`, `done` | 0 |
+| `(notnot *print-escape*)` or `(notnot *print-gensym*)` | 2 | 1 | `global`, `call`, `done` | 1 |
+
+A `global` event identifies the operation that needs the service. Its `invoked` flag says whether generated code ran on the way to that request. In both `NOTNOT` cases the flag is true for the first request. In the ten bare reads the two flags are both false. That distinction matters when reporting native coverage. These ten calls entered compiled functions, returned the expected values and required no execution of generated instructions. The VM still owns the dynamic lookup and publication of the returned value.

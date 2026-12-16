@@ -407,3 +407,60 @@ for old,new in zip(before_ctk,after_ctk):
     if old!=new: print(old, '=>', new)
 PY
 ```
+
+## Step 7 — Measure the difference between native function entry and generated execution
+
+The decimal comparison and fixed rounding checks are in `8f55b8d`. While examining the chapter logs, I found ten successful native printer entries with no recorded invocations. I inspected the original forms and executed the same twelve names under the native region observer.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+I read `native-abi.ts`, `native-transfer.ts`, `native.ts` and `machine.ts` alongside the existing native-transfer tests. I extended the ticket driver with the `services` selection. It records the requests and compares the invocation and region counts to the observer events for each registered symbol.
+
+### Why
+
+A release record should distinguish a function linked for native execution from an observation that actually invoked the target. An assertion requiring a generated invocation for a bare global reference would discard a supported service-only path.
+
+### What worked
+
+[All twelve entries passed](../sources/88-services-log.txt). The ten direct variable references each requested global lookup and completion without generated code. The two `NOTNOT` controls each had one generated invocation. The [initial diagnostic VM group](../sources/88-main-vm.txt) also completed. The printer chapter matched 2,393 of 2,398 entries. The four additional stream failures were the previously isolated scratch directory prerequisite.
+
+### What didn't work
+
+`rg -n 'backend|class Native' apps/common-lisp/src/native*.ts |head -33` reported `zsh:1: no matches found: apps/common-lisp/src/native*.ts`. The files are under `apps/common-lisp/src/world/`. I corrected that path and verified the actual implementations before writing the probe.
+
+### What I learned
+
+The program counter can already point at an operation that must be handled by the machine. In that case the transfer plan provides an immediate request without an exchange with generated code. The request record is still observable.
+
+### What was tricky to build
+
+The event names refer to the destination service. The `invoked` flag reports the preceding generated work. The two controls each report a `global` request with a true flag, followed by two immediate requests. This does not make global lookup a generated implementation.
+
+### What warrants a second pair of eyes
+
+Compare `PRINT-ESCAPE.INIT.1` and `PRINT-LEVEL.INIT.1` in the event log and the original test file. Review the distinction between `native.entries`, `native.regions` and `native.invocations` in `Machine.drive`.
+
+### What should be done in the future
+
+Confirm the zero-invocation names on both native printer runs. Keep the joined native counts and original statuses visible.
+
+### Code review instructions
+
+Use the `cl/print-services` probe. It runs the original RT predicate and checks consistency of the current event stream. It does not assert a fixed generated instruction sequence.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/a96e6a-j2/log --save 88-main-vm
+tar -xOzf /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/printer/print-lines.lsp |rg -n -i -A6 'print-lines\.1'
+tar -xOzf /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/printer/printer-control-vars.lsp |head -87
+sed -n '84,123p' apps/common-lisp/src/world/native-transfer.ts
+sed -n '35,53p;86,108p' apps/common-lisp/src/world/native-abi.ts
+sed -n '690,716p' apps/common-lisp/src/world/machine.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-services && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-services; npm run -s gate -- unlink 86-print-effects.local.ts
+grep -E '^#gate|^TREE|^REGISTERED|^DIGEST|^OBSERVE |^SERVICE' /home/manuel/.cache/ctk-gate/gated/local-jobs/3314a5-j2/log >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-services-log.txt
+```

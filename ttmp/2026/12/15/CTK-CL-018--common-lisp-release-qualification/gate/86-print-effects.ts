@@ -6,6 +6,7 @@ export default (g: GateConfig) => {
   if (!g.fetch.get(data)) bootstrap(g);
   const probes = {
     effects: 'Diagnose an earlier RT dispatch mutation at two observations of the same print',
+    services: 'Inspect service requests from the original printer control variables',
     suffix: 'Diagnose the interruption at FORMAT.A.58 and the rest of the printer chapter',
     'decimal-vm': 'Observe archived fixed-point and exponential RT cases in the VM',
     'decimal-native': 'Observe archived fixed-point and exponential RT cases in native code',

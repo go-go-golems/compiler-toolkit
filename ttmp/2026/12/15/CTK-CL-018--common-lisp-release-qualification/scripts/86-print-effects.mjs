@@ -28,6 +28,24 @@ withRegistry(args, ({ s, entries, previous }) => {
     console.log('OBSERVE', JSON.stringify([name, answer[0] === symbol, out]));
     return answer[0] === symbol;
   }
+  if (selection === 'services') {
+    const names = [...entries.keys()].filter(name => name === 'PRINT-LINES.1' || /^PRINT-.*\.INIT\.1$/.test(name));
+    assert.equal(names.length, 1 + 11); // print-lines.lsp and printer-control-vars.lsp
+    const events = [];
+    s.use(native(nativeWindow).observe(({ op, invoked }) => events.push({ op, invoked })));
+    for (const name of names) {
+      events.length = 0;
+      const before = s.describe().native;
+      assert.ok(observe(name), name);
+      const after = s.describe().native;
+      const entries = after.entries - before.entries, calls = after.invocations - before.invocations;
+      assert.equal(after.regions - before.regions, events.length);
+      assert.equal(calls, events.filter(event => event.invoked).length);
+      console.log('SERVICE', JSON.stringify({ name, entries, calls, events }));
+    }
+    w.heap.verify();
+    return;
+  }
   if (selection === 'decimal-vm' || selection === 'decimal-native') {
     const names = [...entries.keys()].filter(name => previous.get(name)?.chapter === 'printer' &&
       /^FORMAT(?:TER)?\.[FE]\./.test(name));

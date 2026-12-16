@@ -1,0 +1,31 @@
+#gate node_modules ready
+#gate cl/print-services: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/86-print-effects.mjs services /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3314a5-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:07:50.471Z
+#gate enforced: 544 of the tree's 9307 files (its declared inputs), traced
+TREE 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9 906
+REGISTERED 21830 SHARED 21829 BY-CHARACTER 82 EXTRA [ 'DISASSEMBLE.ERROR.3' ]
+DIGEST-RAW ad522199c293f9ad5cc8e88e34aac6b01bda7ab920ce7b4d64e8161a504db8eb DIGEST-COMMON 1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3
+OBSERVE ["PRINT-LINES.1",true,""]
+SERVICE {"name":"PRINT-LINES.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-BASE.INIT.1",true,""]
+SERVICE {"name":"PRINT-BASE.INIT.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-RADIX.INIT.1",true,""]
+SERVICE {"name":"PRINT-RADIX.INIT.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-CASE.INIT.1",true,""]
+SERVICE {"name":"PRINT-CASE.INIT.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-CIRCLE.INIT.1",true,""]
+SERVICE {"name":"PRINT-CIRCLE.INIT.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-ESCAPE.INIT.1",true,""]
+SERVICE {"name":"PRINT-ESCAPE.INIT.1","entries":1,"calls":1,"events":[{"op":"global","invoked":true},{"op":"call","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-GENSYM.INIT.1",true,""]
+SERVICE {"name":"PRINT-GENSYM.INIT.1","entries":1,"calls":1,"events":[{"op":"global","invoked":true},{"op":"call","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-LEVEL.INIT.1",true,""]
+SERVICE {"name":"PRINT-LEVEL.INIT.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-LENGTH.INIT.1",true,""]
+SERVICE {"name":"PRINT-LENGTH.INIT.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-LINES.INIT.1",true,""]
+SERVICE {"name":"PRINT-LINES.INIT.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-READABLY.INIT.1",true,""]
+SERVICE {"name":"PRINT-READABLY.INIT.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}
+OBSERVE ["PRINT-RIGHT-MARGIN.INIT.1",true,""]
+SERVICE {"name":"PRINT-RIGHT-MARGIN.INIT.1","entries":1,"calls":0,"events":[{"op":"global","invoked":false},{"op":"done","invoked":false}]}

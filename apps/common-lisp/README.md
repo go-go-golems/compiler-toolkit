@@ -403,6 +403,49 @@ expire at return. A resource disposer is synchronous and must not reenter
 Lisp. The [binding tests](test/foreign.test.ts) include nested calls, image
 restoration and a C constructor interrupted by a Lisp exit.
 
+### SQLite callbacks
+
+The [SQLite binding](src/node-sqlite.ts) takes the path to the reviewed
+SQLite 3.54.1 amalgamation containing `sqlite3.c` and `sqlite3.h`. Gate
+fetches and verifies that revision for the [integration tests](test/sqlite.ts).
+The host chooses the sources and compiles them once. Each invocation of
+`WITH-DATABASE` opens a separate private in-memory database.
+
+```ts
+import { Session, restore } from '@go-go-golems/ctk-common-lisp'
+import { sqlite, sqliteSource } from '@go-go-golems/ctk-common-lisp/node-sqlite'
+
+const addon = sqlite(directory).get('module')
+const s = new Session()
+addon.install(s)
+s.evaluate(sqliteSource, 'sqlite.lisp')
+const rows = s.evaluate(`
+  (ctk-sqlite:with-database (db)
+    (let ((seen nil))
+      (ctk-sqlite:exec db "select 1 as n union all select null"
+        (lambda (fields names) (push (list fields names) seen) nil))
+      (nreverse seen)))`)
+const image = s.image().save()
+s.close()
+
+const fresh = restore(image, session => addon.install(session))
+fresh.close()
+```
+
+`EXEC` visits each row in order with two copied vectors. SQL NULL becomes NIL,
+an empty string stays empty, and numbers arrive as text. A true primary return
+value stops the current batch and returns `:STOPPED`. Normal completion returns
+`:COMPLETE`. A Lisp nonlocal exit resumes after SQLite releases the statement.
+`WITH-DATABASE` uses `UNWIND-PROTECT` to close on both ordinary and nonlocal exits.
+The image preserves the Lisp functions and macros. A new process must register
+the same native declarations on restore. Open databases prevent a save.
+
+Use trusted SQL with NUL-free UTF-8 text. The `sqlite3_exec` interface returns
+NUL-terminated strings. Use `hex(blob)` for binary data. The binding disables
+extension loading and denies attachments, PRAGMA and file export via
+`VACUUM INTO`. The tests use rollback, nested queries during collection and
+cancellation, including a callback that transfers control across two native calls.
+
 ### Time
 
 The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns

@@ -410,3 +410,65 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 bash ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/43-replay.sh
 docmgr task check --ticket CTK-CL-016 --id d0ox
 ```
+
+## Step 8 — Verify the complete checkpoint and publish the native compiler report
+
+The implementation through `ff32cdc` has both a complete cumulative replay and a successful full checkpoint. I uploaded the updated guide and pushed the long-form report to go-go-parc. This closes CTK-CL-016 with native compilation available and the bytecode VM still selected by default.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Reconciled the timeout ledger and the resumed result with the two-host replay. Required Common Lisp, Run, Scheme, Mid, backend and toolkit coverage is visible in the retained files.
+- Compared costs per batch to SBCL, then related compile and load time to emitted images and runtime traffic. Preserved the original benchmark rows and the less favorable results.
+- Uploaded `CTK-CL-016 Resumable native compiler and measured program results` to `/ai/2026/12/16/Compiler-Toolkit/Common-Lisp`, verified the cloud listing and closed the publication task.
+- Pushed `Projects/2026/12/16/PROJECT REPORT - CTK-CL-016 - Native compilation of resumable Common Lisp functions.md` to go-go-parc. Local and remote main both reported `5472576e327fb6b3b32c021c74788992f3ba0fdf`. The report explains the counter, typed graph, host protocol, recovery cases, experiments and measurements. Updated the roadmap.
+
+### Why
+
+A native execution trace alone establishes neither a reusable architecture nor an improvement in time. The closure needs independent evidence for both the runtime and the shared compiler code, plus a clear conclusion about current costs.
+
+### What worked
+
+Cumulative r7792 on `d71162bf0c94fcf8` passed 42,612 of 42,612. Checkpoint r8518 on `e0a9f0ba2d6e693a` passed 2,655 of 2,655 with 60 run and 2,595 already proven. Common Lisp passed 679 in each checking mode on both targets. Both native-application profiles passed 43 per mode. The final docmgr doctor reported all checks passed.
+
+### What didn't work
+
+Checkpoint r7739 left 60 items in `test/apps/js @x64` unresolved. Job j7993 reported `timed out after 80.0 min on uu, attempt 2`. I tried a scheduling budget of the two observed limits combined. This invalidated previous results. I cancelled only my redundant r8440, which had zero completed items, removed the local link, and reused the original planner. The optional budget experiment is archived under `scripts/88-budget.ts` to avoid silent activation by directory linking. No allowance change was used for r8518. Terminal spaces on blank log lines were stripped for Git.
+
+### What I learned
+
+A Gate admission estimate does not measure the time spent executing a particular program. The resumed request was still queued after 85 minutes and finished in 86:34. The paired study uses a reserved timing run to measure compiler and program work.
+
+### What was tricky to build
+
+I checked both that the checkpoint retained its required item count and that the cumulative replay included the native probes and oracle jobs. Adding these counts together would count many tests twice.
+
+### What warrants a second pair of eyes
+
+Check `sources/43-js-timeout.txt` beside `cl16-resume.txt` and compare the VM and compiled counters in `42-paired.txt`. The aggregate 2.1818 ratio is native over VM, so lower is better.
+
+### What should be done in the future
+
+RET5 should isolate the cost of selecting, packing and publishing regions and review the generality of the low-level Run operation. CL-017 owns persisted code and worlds. CL-018 will compare complete workflows.
+
+### Code review instructions
+
+Read `design-doc/01-compiling-live-common-lisp-functions-through-mid-and-native-code.md` from “Implementation record”, then inspect the code table and `scripts/42-summary.py`. Use the report for a worked example across several transfers.
+
+### Technical details
+
+```sh
+bash ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/43-replay.sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base e888dc4 --no-supersede --also test/packages/backend,typecheck/packages/backend,test/packages/mid,typecheck/packages/mid,test/packages/toolkit,typecheck/packages/toolkit
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7739 test/apps/js@x64 --tail 35
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/88-budget.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base e888dc4 --no-supersede --also test/packages/backend,typecheck/packages/backend,test/packages/mid,typecheck/packages/mid,test/packages/toolkit,typecheck/packages/toolkit; npm run -s gate -- unlink 88-budget.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate cancel r8440
+if test -f .gate.d/88-budget.local.ts; then npm run -s gate -- unlink 88-budget.local.ts; fi; ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base e888dc4 --no-supersede --also test/packages/backend,typecheck/packages/backend,test/packages/mid,typecheck/packages/mid,test/packages/toolkit,typecheck/packages/toolkit
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/design-doc/01-compiling-live-common-lisp-functions-through-mid-and-native-code.md --name "CTK-CL-016 Resumable native compiler and measured program results" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp
+test ! -e '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-016 - Native compilation of resumable Common Lisp functions.md' && test -z "$(git -C ../go-go-parc log --oneline origin/main..HEAD)" && mkdir -p '../go-go-parc/Projects/2026/12/16' && mv ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources/article.md '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-016 - Native compilation of resumable Common Lisp functions.md' && git -C ../go-go-parc add -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-016 - Native compilation of resumable Common Lisp functions.md' && git -C ../go-go-parc diff --cached --check -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-016 - Native compilation of resumable Common Lisp functions.md' && git -C ../go-go-parc commit -m 'Explain resumable native Common Lisp compilation and compare measured programs with SBCL' -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-016 - Native compilation of resumable Common Lisp functions.md' && git -C ../go-go-parc push origin main && git -C ../go-go-parc rev-parse HEAD && git -C ../go-go-parc ls-remote origin refs/heads/main
+docmgr task check --ticket CTK-CL-016 --id y418 && docmgr doc relate --ticket CTK-CL-016 --file-note "apps/common-lisp/src/world/native.ts:Plan and link the resumable native path" --file-note "packages/run/src/native/window-image.ts:Check and compile the target memory interface" --file-note "apps/common-lisp/test/native-machine.test.ts:Relocation, dynamic callbacks and recovery" && docmgr ticket close --ticket CTK-CL-016 --changelog-entry "Completed native regions, checked activation transfer, both native platforms and paired SBCL study. Replay r7792 and checkpoint r8518 passed. Final guide uploaded and vault article 5472576 pushed." && docmgr doctor --ticket CTK-CL-016 --stale-after 30
+```

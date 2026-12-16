@@ -495,6 +495,21 @@ CTK compilation and writing took 48.35 ms for a 237,468-byte private V8 artifact
 
 The [flow, activation and lowering probes](../gate/86-native-evidence.ts) form part of the cumulative replay. [Run it](../scripts/43-replay.sh) from the repository root. For timing, link only `gate/64-paired.ts` and request `tools/bench/uu.sh LABEL` on uu. The file worker accepts only the artifacts created by its paired compiler in its own temporary directory. CL-017 replaces that experiment-specific private representation with an explicit file contract.
 
+### Final execution evidence
+
+Read the [completed checkpoint](../sources/cl16-resume.txt) together with the [original checkpoint](../sources/cl16-checkpoint.txt). The planner required 2,655 items, including the backend, Mid and toolkit tests added explicitly to its plan. On r7739 the x64 JavaScript test job ran past its second time allowance. Its [last batch](../sources/43-js-timeout.txt) shows interruption by the scheduler. The other 2,595 items passed. Changing the configured allowance also changed the job identities and would have repeated the whole checkpoint. I cancelled [that request](../sources/cl16-retry.txt) before it produced a result. On the original configuration, r8518 reused the 2,595 proven items and executed the remaining 60 to completion. The submitted tree for this final verdict was `e0a9f0ba2d6e693a`. The full wait of 86 minutes and 34 seconds included over 85 minutes in the queue.
+
+| Scope | x64 on uu | AArch64 on bling |
+|---|---:|---:|
+| Common Lisp, checks off and on | 679 each | 679 each |
+| Native execution subset in the replay | 43 each | 43 each |
+| Run package, checks off and on | 20 each | 20 each |
+| Scheme, checks off and on | 103 each | 103 each |
+
+The [cumulative request r7792](../sources/cl16-replay.txt) completed all 42,612 obligations in 134 minutes and 1 second on tree `d71162bf0c94fcf8`. Their units include test files, separate checking modes, both architectures, and suites that cover many Lisp forms in one item. The count cannot be used as an ANSI test count. In particular the transport probes, static control checks, native policy comparisons, relocated application and SBCL oracle have different roles. A code path can satisfy all of these application comparisons and still have an unsupported language operation. The later release review measures that question against the original registry.
+
+The completed experiment supports making the native backend selectable, keeping the portable VM as the default, and using the native backend to investigate lowering and boundary cost. It establishes no native speed advantage for the suite as a whole and no native artifact persistence. Recompile Core on each target. When reviewing a future change repeat the measurement with the same batch sizes and checksums before comparing times.
+
 ## Later
 
 - RET5 compares the Scheme and Common Lisp publication rules, value-to-slot assignment and use of toolkit passes on real emitted programs.

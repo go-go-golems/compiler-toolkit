@@ -55,8 +55,12 @@ RelatedFiles:
       Note: All two-host fault observations
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/95-verdict.txt
       Note: r9050 two-host verdict
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-final-assess-local.txt
+      Note: Gate reassessment of the complete archived records
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-first-local.txt
       Note: Per-profile measured endpoints
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-memory-raw.txt.gz
+      Note: Complete matched x64 and arm64 allocator records plus controls
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-repeat-raw.txt.gz
       Note: Three equal local peaks and subsequent calls
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-repeat.txt
@@ -447,3 +451,80 @@ Native checks-off gained another 5.71 and 5.01 MiB in successive reuse intervals
 Trace the explicit release path through [Machine.release](../../../../../../apps/common-lisp/src/world/machine.ts), [the native executable](../../../../../../apps/common-lisp/src/world/native.ts), [the runner's window wrapper](../../../../../../packages/run/src/native/window-image.ts) and [the Node-API close function](../../../../../../packages/run/src/native/window.c). A closing window removes the wrap, calls `dlclose` and frees its C allocation. The disappearing generated mappings confirm that the image ownership changed. That counter cannot tell how much of the surrounding JavaScript, loader or allocator state is resident.
 
 A useful follow-up is to keep the same schedule of held handles while comparing two distinct activities. The first opens multiple handles to one compiled image through the existing private `withWindowImage` callback in the runner. The second generates separate images via `nativeWindow`. [The existing runner test](../../../../../../packages/run/test/window.test.ts) demonstrates the first operation. Multiple handles to one image may share mappings, so count both handle releases and distinct mappings in that comparison. Preserve independent writable invocation scratch and explicit handle closure in either case. This belongs to the compilation-unit review.
+
+### What remained after matching both Linux workers
+
+All eight jobs in [the last two-host request](../sources/96-memory-verdict.txt) passed. Each of the following rows compares two fresh processes. Each performed 797 installations. The left number in a pair is the run that released batches at 43 retained functions. The right number is the run that kept up to 668 simultaneously. The two workloads verified 3,142 and 13,162 invocation packets respectively. The workload includes exercising every retained function, so the invocation counts necessarily differ.
+
+The [process records](../sources/96-memory-raw.txt.gz) are 515,161 uncompressed bytes with SHA-256 `00ce516579acb7bcbaeb7f88878700361b9b7f729bbd02b4560c356c5307b4ce`. The [record reader](../scripts/96-assess.mjs) recomputes the [summary](../sources/96-final-assess-local.txt). RSS and V8 physical heap refer to the observations after the no-op control, before requesting `malloc_trim(0)`. Returned memory is the decrease in RSS at that request. The last column subtracts the post-trim release observation from the post-trim retain observation. Every number in those columns is in MiB and the differences use unrounded bytes.
+
+| ISA | Engine | Checks | RSS | V8 physical | Returned | Extra after trim |
+|---|---|---|---|---|---|---:|
+| x64 | vm | off | 158.0 / 192.6 | 68.7 / 99.5 | 8.2 / 2.5 | 40.3 |
+| x64 | vm | on | 156.1 / 188.4 | 68.7 / 96.8 | 4.7 / 6.5 | 30.5 |
+| x64 | native | off | 282.1 / 311.4 | 161.0 / 162.0 | 3.7 / 6.7 | 26.2 |
+| x64 | native | on | 291.6 / 320.6 | 163.0 / 163.5 | 9.1 / 10.9 | 27.1 |
+| arm64 | vm | off | 165.6 / 173.3 | 79.0 / 75.2 | 10.9 / 10.7 | 7.9 |
+| arm64 | vm | on | 164.7 / 169.5 | 79.5 / 74.2 | 13.3 / 11.1 | 7.0 |
+| arm64 | native | off | 211.1 / 241.0 | 94.8 / 95.0 | 20.1 / 20.7 | 29.2 |
+| arm64 | native | on | 235.2 / 266.8 | 96.4 / 96.8 | 24.3 / 26.4 | 29.4 |
+
+All 16 trims reported success. In every case the observed RSS decrease equaled the decrease in anonymous memory while V8's physical heap reading was unchanged. The preceding no-op changed RSS by at most one 4 KiB page in these runs. The released workloads had an 8,192-word Lisp arena and the peak workloads had a 32,768-word arena. The live set at this point ranged from 3,640 to 3,643 Lisp words.
+
+On x64 the VM's larger V8 physical heap accounts for much of the observed gap. On arm64 the V8 physical figure is lower after the larger workload. Native execution leaves an additional 26–30 MiB on both ISAs despite very similar V8 physical heap sizes within each row. The native result therefore merits a separate loader and allocator experiment. A memory budget for a deployed process has to include all these owners. The explicit Lisp arena limit only budgets Lisp words.
+
+The same request observed eight positive preflight controls for `STORAGE-CONDITION` in addition to the allocation refusals. The [final assessment](../sources/96-final-assess.txt) validated the archived samples and controls. The records support separate claims for successful root release, normal condition dispatch and recovery from a failed host submission. They do not establish a Lisp-level exit from a genuinely full heap. That is a separate change.
+
+## Reproduce or review the records
+
+The code used for the trials is the private tree at `a98a6ae`, including the CL-018 integration at `d2416f2`. Changes from that point in this worktree are ticket-only. The churn driver is in `5ec3104`. The original fault fixtures are in `2928c42`. The positive storage observation and matched retention variant are in `820d7ef`. A new compiler revision requires a fresh run before making the same claims about it.
+
+The normal repository checkout and [private installation instructions](08-building-and-qualifying-an-offline-common-lisp-source-installation.md) describe the workspace dependencies. The Linux worker needs the existing native toolchain and Node headers. The query case uses the cached SQLite files. The host allocation case also uses glibc, `/proc/self/smaps_rollup` and the ordinary process's self-mapping files. The driver reads aggregate memory numbers from its own process. It installs C procedures only in the isolated diagnostic world.
+
+The short evidence review is independent of native compilers and SQLite. Use the repository root in a tmux session. Link only this ticket's record reader. Its single x64 Gate job reads the actual captured data from both hosts.
+
+```sh
+ticket=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/96-assess.ts"
+  trap 'npm run -s gate -- unlink 96-assess.local.ts' EXIT
+  npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/churn-records
+)
+```
+
+The following commands rerun the controlled experiments. They use the same baseline as the recorded branch. Substitute the actual branch base for a future candidate. The [request wrapper](../../../14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate) requires the project's existing access to the shared scheduler. A desktop `--here` trial only speaks for that host.
+
+```sh
+ticket=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification
+gate=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/90-endurance.ts" "$ticket/gate/91-churn.ts" \
+    "$ticket/gate/92-faults.ts" "$ticket/gate/96-memory.ts"
+  trap 'npm run -s gate -- unlink 90-endurance.local.ts 91-churn.local.ts 92-faults.local.ts 96-memory.local.ts' EXIT
+  "$gate" test --base 075da21 --no-supersede \
+    --suites cl/endurance-probe,cl/churn-pilot,cl/residency-probe
+  "$gate" test --base 075da21 --no-supersede \
+    --suites cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort
+  "$gate" test --base 075da21 --no-supersede \
+    --suites cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite
+  "$gate" test --base 075da21 --no-supersede \
+    --suites cl/residency-vm,cl/residency-native
+)
+```
+
+To repeat the local x64 peak experiment independently, link the same memory configuration after the previous shell has unlinked its files.
+
+```sh
+ticket=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/96-memory.ts"
+  trap 'npm run -s gate -- unlink 96-memory.local.ts' EXIT
+  npm run -s gate -- test --here --base 075da21 --no-supersede \
+    --suites cl/residency-repeat-vm,cl/residency-repeat-native
+)
+```
+
+The [diary](../log/90-sustained-execution-and-recovery-diary.md) records each actual submission and log retrieval. For a fresh candidate, keep its records in a distinct ticket directory and preserve the Gate request IDs together with the code revision. The `log` command defaults to a tail. Make sure each long process has a START and END, every intermediate SAMPLE is present, and the assessor can account for all 16 sessions. The raw full history is 2,341,865 bytes before compression, with SHA-256 `49fbbd948950f4cc21025b41b5ba65623034adaa87e5917dbe96e12349963ec8`. This identifies the recorded evidence. A future correct compiler can produce different counters, sizes and bytes.

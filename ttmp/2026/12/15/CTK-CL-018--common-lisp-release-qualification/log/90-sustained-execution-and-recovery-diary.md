@@ -514,3 +514,59 @@ docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
 docmgr doctor --ticket CTK-CL-018 --fail-on error
 ```
+
+## Step 9 — Close the two-host retention and fault assessment
+
+Gate r9071 completed all eight scheduled jobs. This finishes the matched process experiment on the compiler tree at `a98a6ae`. The preceding local peak analysis is commit `81c8ec6`.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--ground-the-exposure-and-fault-matrix-in-real-owners).
+
+### What I did
+
+Retrieved both architectures' full logs and compressed the combined stream. Extended the existing record reader to account for the positive storage controls, allocator observations and repeated peaks. Wrote the matched results and reproduction instructions in the reference guide.
+
+### Why
+
+The last diagnostic needed both backends on both hosts. The local repeated-peak experiment only reveals behavior on a single machine.
+
+### What worked
+
+Every trim released anonymous pages. Each intervention left V8's physical heap counter stable. Both local assessment jobs passed. The combined assessment covers the original 16 long sessions with 3,280 samples, 69,304 edits, 251,096 packets, eight allocator controls for preflight storage and the separate allocator and repeated-peak profiles.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+After trimming, native peak workloads retained an additional 26.2 to 29.4 MiB relative to batch release. V8 physical readings changed by at most 1 MiB between the two native workloads in each matched pair.
+
+### What was tricky to build
+
+Same edit counts with different retained populations still imply different historical invocation counts. The guide reports both, and the reader checks the expected packet totals separately.
+
+### What warrants a second pair of eyes
+
+The measurement does not partition the residual native anonymous memory across owners. Avoid interpreting the residual as evidence of unbounded growth.
+
+### What should be done in the future
+
+Carry loader closure and writable scratch isolation into the compilation-unit review. Investigate Lisp-level heap recovery in CTK-CL-019.
+
+### Code review instructions
+
+Read the last table in reference/90, then the RESERVE records in sources/96-final-assess-local.txt. Check how scripts/96-assess.mjs matches process identity, installation count and released checkpoints.
+
+### Technical details
+
+```sh
+for suite in churn-pilot fault-recovery residency-vm residency-native; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9071 cl/$suite@x64 --tail 220; done
+{ for suite in churn-pilot fault-recovery residency-vm residency-native; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9071 cl/$suite@arm64 --tail 220; done; } >> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-memory-raw.txt && wc -lc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-memory-raw.txt
+gzip -n ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-memory-raw.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/90-endurance.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-assess.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/endurance-probe,cl/churn-records; npm run -s gate -- unlink 90-endurance.local.ts 96-assess.local.ts
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-memory-raw.txt.gz:Complete matched x64 and arm64 allocator records plus controls' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-final-assess-local.txt:Gate reassessment of the complete archived records'
+docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
+docmgr doctor --ticket CTK-CL-018 --fail-on error
+```

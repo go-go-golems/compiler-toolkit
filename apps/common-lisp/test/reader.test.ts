@@ -149,6 +149,21 @@ test('circular pairs, vector padding, repeated strings and fresh symbols keep gr
   }
 })
 
+test('graph labels are exact identities even when adjacent integers round to the same Number', () => {
+  const w = new World()
+  // 2^53 and 2^53+1 share a binary64 representation. A leading zero
+  // does not create a different decimal label.
+  const input = reader(w, '(#9007199254740992=(a . #9007199254740992#) ' +
+    '#9007199254740993=(b) #09007199254740992# #9007199254740993#)')
+  const [x, y, x2, y2] = input.read()!.children.map(c => c.value)
+  assert.equal(w.heap.get(x, 1), x)
+  assert.equal(x, x2)
+  assert.equal(y, y2)
+  assert.notEqual(x, y)
+  input.close()
+  assert.throws(() => reader(w, '(#09007199254740992=1 #9007199254740992=2)').read(), /duplicate label/)
+})
+
 test('labels end with the form, and malformed input cannot reserve unbounded vectors or stack', () => {
   const w = new World(), input = reader(w, '#1=(X . #1#) #1#')
   const a = input.read()!

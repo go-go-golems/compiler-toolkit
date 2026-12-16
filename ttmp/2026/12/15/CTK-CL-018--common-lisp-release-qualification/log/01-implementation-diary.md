@@ -476,3 +476,62 @@ python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-inte
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --also cl/image-receive,cl/image-process --suites cl/image-receive,cl/image-process; npm run -s gate -- unlink 70-image-transfer.local.ts
 set -e; for arch in x64 arm64; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8809 cl/image-receive@$arch --tail 10 | sed -n 's/^.*| consumer /consumer /p'; done > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-restore.txt; wc -l ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-restore.txt; cut -c1-191 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-restore.txt
 ```
+
+## Step 8 — Separate numeric reader labels from storage sizes and preserve incomplete evidence
+
+The original registry exposed two reader errors after the printer interruption. I ran the remaining chapters in a fresh world, saved the interrupted prefixes separately and changed the exact representation of a label.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Changed only the standard label dispatch to use the original bigint. Kept numeric checks before host indexing and tested cyclic identities across the first adjacent collision in binary64.
+- Extended the reference probe for missing dispatch handlers during suppression. Preserved cursor advancement, escaping and the reserved reader errors.
+- Split the late chapter selections. Added a diagnostic-only output format for incomplete ledgers and recorded the two early stops.
+
+### Why
+
+Reporting 16,360 matches without the incomplete denominator would hide over five thousand cases. An interrupted run can provide actionable observations without constituting a completed test.
+
+### What worked
+
+`07-misc` matched 740/740. The first `07-reader` matched 957/959. The final `09-reader` matched 959/959. Gate `d53f48721bc0f270` passed type checking and 43 focused tests in each mode. SBCL reported `LABELS T T NIL` for the adjacent identities, `NIL 8` for `#garbage` and end-of-file for an isolated `#g` under suppression.
+
+### What didn't work
+
+The earlier tree `769da3e447830a92` stopped after 16,381 of 21,828 at `/rt.lsp:9402: /auxiliary/char-aux.lsp:3086: expected one character`. The I/O subgroup on `c3b52cba18b6b92e` stopped after 2,338 of 4,461 at `/rt.lsp:9402: <eval>:0: FORMAT field exceeds string length limit`. These led to `f6fc049` and `8131fa1` respectively. The first focused reader run failed with `reader-call.lisp:27: <stream>:2: unknown dispatch #g` and `<string>:19: dispatch prefix exceeds safe integer range`. The raw proof is in `09-label-before.txt`. The initial `git diff --cached --check` reported `trailing whitespace` at 723 and 724 of both reader TSVs. Those were empty counters for the two original omissions. I wrote a dash for a counter that cannot be observed and regenerated both tables.
+
+### What I learned
+
+The same textual prefix can describe an identity or a quantity. Only the latter is a host size. A dispatch continuation with no object resumes the ordinary reader.
+
+### What was tricky to build
+
+Suppressing the undefined prefix by returning NIL immediately would leave the rest of the token unread. Skipping through the next whitespace would break escaped tokens.
+
+### What warrants a second pair of eyes
+
+Look at the fresh read and the recursive read paths in `Reader.invoke`. Verify the bounds tests on vectors still run. Review the two pending sequence cases under `09-order.incomplete.json`.
+
+### What should be done in the future
+
+Implement compound sequence construction. Recheck the full registry with the printer and sequence fixes together.
+
+### Code review instructions
+
+The image fixture commit is `6aabc8a`. For this step compare `sources/07-reader.json` and `09-reader.json` and read the adjacent graph assertions.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm --suites cl/rt-vm; npm run -s gate -- unlink 52-observe.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm-language,cl/rt-vm-io --suites cl/rt-vm-language,cl/rt-vm-io; npm run -s gate -- unlink 54-chapters.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm-reader,cl/rt-vm-misc --suites cl/rt-vm-reader,cl/rt-vm-misc; npm run -s gate -- unlink 54-chapters.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/56-reader.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/55-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-reader,cl/rt-boundaries --suites cl/qual-reader,cl/rt-boundaries; npm run -s gate -- unlink 55-reference.local.ts; npm run -s gate -- unlink 56-reader.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/56-reader.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-reader,cl/rt-vm-reader,typecheck/apps/common-lisp --suites cl/qual-reader,cl/rt-vm-reader,typecheck/apps/common-lisp; npm run -s gate -- unlink 54-chapters.local.ts; npm run -s gate -- unlink 56-reader.local.ts
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial --save 09-io /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j3/log
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial --save 09-order /home/manuel/.cache/ctk-gate/gated/local-jobs/6b6b01-j2/log
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --save 09-reader /home/manuel/.cache/ctk-gate/gated/local-jobs/82dd20-j3/log
+```

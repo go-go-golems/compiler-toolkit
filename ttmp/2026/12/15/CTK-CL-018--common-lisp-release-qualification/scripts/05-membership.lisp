@@ -19,3 +19,13 @@
        (text (concatenate 'string (format nil "#~DA" rank) (make-string rank :initial-element #\()
                           "x" (make-string rank :initial-element #\)))))
   (format t "RANK ~D~%" (array-rank (read-from-string text))))
+
+(dolist (text '("#garbage" "#g" "#3gabsent:thing" "#gthing| and more|" "#<" "#)" "# "))
+  (let ((*read-suppress* t))
+    (handler-case
+        (multiple-value-bind (result end) (read-from-string text)
+          (format t "SUPPRESS ~S ~S ~D~%" text result end))
+      (error (c) (format t "SUPPRESS ~S ~S~%" text (type-of c))))))
+(let ((objects (read-from-string "(#9007199254740992=(a) #9007199254740993=(b) #09007199254740992# #9007199254740993#)")))
+  (format t "LABELS ~S ~S ~S~%" (eq (first objects) (third objects))
+          (eq (second objects) (fourth objects)) (eq (first objects) (second objects))))

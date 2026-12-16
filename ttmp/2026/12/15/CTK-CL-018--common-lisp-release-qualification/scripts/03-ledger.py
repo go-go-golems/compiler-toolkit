@@ -74,12 +74,18 @@ print(engine,arch,version,selection,'expected',len(expected),'completed',len(res
       'matched',len(results)-len(failures),'failed',len(failures),
       'entered',sum(c>0 for _,c in results.values()),'current',active)
 if args.save:
-    assert not args.partial
     stem=ticket/'sources'/args.save
+    if args.partial:
+        # A partial prefix can identify failures, never close a denominator.
+        # Do not write a case table or the filenames used by complete runs.
+        prefix = f'INCOMPLETE expected={len(expected)} completed={len(results)} next={active} sha256={digest.hexdigest()}\n'
+        stem.with_suffix('.incomplete.txt').write_text(prefix+''.join(metadata))
+        stem.with_suffix('.incomplete.json').write_text(json.dumps(failures,ensure_ascii=False,indent=2)+'\n')
+        raise SystemExit(0)
     stem.with_suffix('.txt').write_text(''.join(metadata))
     with stem.with_suffix('.tsv').open('w') as f:
         writer=csv.writer(f,delimiter='\t',lineterminator='\n')
         writer.writerow(('name','chapter','reference','result','native_entries'))
         for n in selected:
-            writer.writerow((n,rows[n]['chapter'],rows[n]['state'],*results.get(n,('omitted',''))))
+            writer.writerow((n,rows[n]['chapter'],rows[n]['state'],*results.get(n,('omitted','-'))))
     stem.with_suffix('.json').write_text(json.dumps(failures,ensure_ascii=False,indent=2)+'\n')

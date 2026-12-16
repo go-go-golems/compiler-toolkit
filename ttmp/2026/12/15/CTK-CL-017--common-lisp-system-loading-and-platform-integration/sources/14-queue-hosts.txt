@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+uu (x64): up, executor connected; may use 16 of 16 cores, 14.69 charged; load 21.52 18.77 17.54 of 32 CPUs, sampled 5 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 31.2 of 62.7 GiB free; 16 cores beside a timed run
+  j8288 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 4519 s, for ctk-cl-017-asdf
+  j8357 cl/asdf-native-ppcre-files @x64, 1 items, 1 cores, 2754 s, for ctk-cl-017-asdf
+  j8360 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 2588 s, for ctk-cl-017-asdf
+  j8364 test/apps/js @x64, 214 items, 4 cores, 4–16 workers, 4 now (batches of 1) (charged 3.27), 1487 s, for ctk-cl-ret5-qualify
+  j8568 ladder/js @x64, 42 items, 1 cores (charged 1.64, as measured), 423 s, for ctk-cl-017-qualify
+  j8579 realworld/zstd engine=native @x64, 28 items, 2 cores (charged 1.1, as measured), 361 s, for ctk-cl-017-qualify
+  j8578 realworld/sqlite engine=native @x64, 9 items, 2 cores (charged 1.01, as measured), 281 s, for ctk-cl-017-qualify
+  j8577 realworld/lua engine=native @x64, 43 items, 2 cores (charged 1.07, as measured), 143 s, for ctk-cl-017-qualify
+  j8655 cl/ansi-standard @x64, 1 items, 1 cores, 143 s, for ctk-cl-017-system
+  j8619 cl/ansi-sequences @x64, 1 items, 1 cores (charged 1.02, as measured), 112 s, for ctk-cl-017-system
+  j8657 cl/ansi-cons @x64, 1 items, 1 cores (charged 0.97, as measured), 112 s, for ctk-cl-017-system
+bling (arm64): up, executor connected; may use 10 of 10 cores, 4.17 charged; load 3.39 3.53 4.09 of 20 CPUs, sampled 9 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 63.0 of 121.7 GiB free
+  j8289 cl/asdf-ppcre-upstream @arm64, 1 items, 1 cores, 4751 s, for ctk-cl-017-asdf
+  j8361 cl/asdf-native-ppcre-upstream @arm64, 1 items, 1 cores (charged 2.17, as measured), 2702 s, for ctk-cl-017-asdf
+  j8592 cl/asdf-ppcre-upstream @arm64, 1 items, 1 cores, 1364 s, for ctk-cl-017-asdf

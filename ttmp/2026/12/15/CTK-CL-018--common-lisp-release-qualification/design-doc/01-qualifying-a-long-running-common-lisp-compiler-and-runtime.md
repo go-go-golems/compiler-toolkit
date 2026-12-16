@@ -188,6 +188,29 @@ The [six-chapter replay](../sources/04-language.txt) after implementing STEP and
 - `MAKE-CONDITION.4` requests `(and simple-error type-error)`. The archive marks the test with both `:make-condition-with-compound-name` and `:ansi-spec-problem`. [MAKE-CONDITION](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_cnd.htm) accepts a condition type specifier. SBCL 2.2.9 rejects the compound type. The CTK constructor can already choose a declared class satisfying the entire request. The two specified parent names alone give no such class. Replacing the result by an unrelated built-in type would violate the observable membership requirement. In particular [SIMPLE-TYPE-ERROR](https://www.lispworks.com/documentation/HyperSpec/Body/e_smp_tp.htm) does not require `SIMPLE-ERROR` in its precedence list.
 - `MAKE-ARRAY.28` revealed a genuine off-by-one error. The largest supported rank is `ARRAY-RANK-LIMIT - 1`. The dispatching macro, one list per axis and a terminal read require `1 + (limit - 1) + 1` simultaneously active reads. The previous budget had no room for the last element. The revised budget accepts a complete rank-255 literal and still rejects the next recursive depth. Run [the maximum-rank integration test](../../../../../../apps/common-lisp/test/array-integration.test.ts) together with [the hostile nesting tests](../../../../../../apps/common-lisp/test/reader.test.ts). The reference run uses its own exclusive limit, 129. Using the CTK limit for SBCL produced the wrong experiment.
 
+## Relate observed values to their representations
+
+Start with `(type-of 7)`. The machine tag tells the garbage collector and the dispatcher that the value is a fixnum. A program can ask an additional question. Does the reported type preserve the information that the number is an unsigned byte? A signed fixnum class alone cannot establish that fact. The original `TYPE-OF.1` checks membership and computable subtype relationships throughout its universe. The archived relaxed variant tests a weaker set of relationships. Keep the stronger observation. The [TYPE-OF contract](https://www.lispworks.com/documentation/HyperSpec/Body/f_tp_of.htm) explains the containment and recognition requirements.
+
+```text
+integer word ─── nominal classifier ─── class ─── applicable methods
+            └── TYPE-OF
+                  0 or 1           → BIT
+                  positive fixnum  → (INTEGER 0 most-positive-fixnum)
+                  positive bignum  → (INTEGER (most-positive-fixnum))
+                  negative         → nominal integer subtype
+```
+
+The diagram uses constant names for their values. Parentheses around a lower endpoint exclude that endpoint. Returning an integer singleton for every negative number would allocate extra lists without establishing another built-in class relationship here. Look in `src/world/types.ts` for the specifier builder and `test/types.test.ts` for the tests with collection during allocation. Check both values returned by `SUBTYPEP`. The second value establishes whether the answer is known.
+
+`src/world/nominal-types.ts` defines the superclass graph. In this implementation `CONDITION` and `METHOD` both lead to `STANDARD-OBJECT`. That graph determines method order and type relations. The representation of a method remains fixed even though a generic function can select a `STANDARD-OBJECT` method for it. Adding a special case in `TYPEP` would leave generic dispatch and class precedence inconsistent. Compare the descriptions of [STANDARD-OBJECT](https://www.lispworks.com/documentation/HyperSpec/Body/t_std_ob.htm), [STANDARD-METHOD](https://www.lispworks.com/documentation/HyperSpec/Body/t_std_me.htm) and the [metaclass rules](https://www.lispworks.com/documentation/HyperSpec/Body/04_caa.htm).
+
+A hash code and a key identity also serve separate operations. The [SXHASH contract](https://www.lispworks.com/documentation/HyperSpec/Body/f_sxhash.htm) covers similarity across images. `src/world/hashing.ts` uses the same zero contribution for both signs, including components of complex numbers and nested lists. Two colliding zero keys can still occupy separate entries in an `EQL` table. Test the lookups and the count, since comparing only the hashes cannot show this.
+
+An uncaught host exception ended a run in `CHARACTER.2`. The name supplied to `CHARACTER` contained several characters. The Lisp handler could not inspect the failing object. The corrected path uses the string designator view and its active length, then sends the original datum to `typeFault` on a length mismatch. The other character operations share array element checks. The substring and comparison operators use the existing sequence range function, whose only input requirement on the view is its length. This avoids another copy of integer and index checks. See `src/world/strings.ts`, `src/world/sequences.ts` and `test/world-strings.test.ts`.
+
+`sources/06-types-escape.txt` preserves eight mismatches and the interruption. `sources/06-types.tsv` records all 3,446 names in the new six-chapter run with zero mismatches. The run used an x64 VM and a fresh registry. It covers hash tables, packages, structures, types and classes, strings and characters. The targeted tests ran separately with checks off and on. These receipts make no assertion about the native backend or the state inherited by a chapter in a complete run.
+
 ## Read the current evidence correctly
 
 The [upstream ANSI tests](https://github.com/sbcl/ansi-test) are a source of executable examples. Registration identifies named tests and their expected values. The local harness supplies any helper definitions needed to execute an expression. A differential run executes a chosen input under another implementation, such as SBCL, and compares the observations. A semantic obligation can require many such cases, and a single case can exercise many obligations.

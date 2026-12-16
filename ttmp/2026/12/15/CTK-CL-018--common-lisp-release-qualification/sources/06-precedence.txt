@@ -1,0 +1,222 @@
+#gate node_modules ready
+#gate cl/qual-identity: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/types.test.ts test/object-types.test.ts test/condition-classes.test.ts test/hash-tables.test.ts test/arithmetic.test.ts test/printing.test.ts test/format.test.ts test/world-strings.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/types.test.ts test/object-types.test.ts test/condition-classes.test.ts test/hash-tables.test.ts test/arithmetic.test.ts test/printing.test.ts test/format.test.ts test/world-strings.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T06:12:34.708Z
+#gate enforced: 533 of the tree's 9229 files (its declared inputs), traced
+✔ a deferred constant owns one heap value and never allocates during tracing (31.991179ms)
+✔ named constants distinguish their value from their symbol in all four spellings (12748.920615ms)
+✔ decimal literals round once at destination precision and observe active reader bindings (4426.862887ms)
+✔ the shortest printed decimal recovers subnormals, normal boundaries and signed zero (5023.610008ms)
+✔ arithmetic, comparison and equality have distinct rules for contagion (5843.184635ms)
+✔ complex parts and explicit coercions preserve signed zero and the requested format (4959.356471ms)
+✔ the original operands and operation remain visible through handlers under collection (14596.764285ms)
+✔ a compiled file relocates named and literal values and publishes full packets in another heap (7921.428582ms)
+✖ condition families preserve both paths through multiple inheritance (276.483748ms)
+✔ TYPEP primitives recognize intersections, exact interval endpoints and typed literals (403.867759ms)
+✔ standard condition slots preserve their object identity, NIL defaults and inheritance under GC (4013.315423ms)
+✔ definition and construction obey distinct dynamic environments and share lexical captures (11565.352543ms)
+✔ condition definitions are usable while compiling and relocate defaults, accessors and reports (16577.034705ms)
+✔ a shared reader dispatches on the actual condition and the most specific slot (5558.541411ms)
+✔ bad slots, missing readers and invalid class options report structured conditions (9197.555294ms)
+✔ slot operations distinguish missing, unbound, bound NIL and inherited shared slots (6818.135667ms)
+✔ a redefinition drops old class roots and leaves same-spelled types in another world alone (9270.091758ms)
+✔ inherited default initargs, repeated keys and a lexical report function use Lisp evaluation rules (5948.751158ms)
+✔ redeclaring shared allocation inherits an initializer without sharing the parent cell (6034.568139ms)
+✔ old condition locals keep their original offsets across inherited changes and current shared cells (11673.594196ms)
+✔ condition readers, writers and handlers share ordered inherited keys and all slot type checks (9531.299418ms)
+✔ field derivation is passive and combines declarations in precedence order (0.415699ms)
+✔ a reentrant default preserves pending inherited lexical initializers only while needed (8409.202865ms)
+✔ condition storage keeps empty and singleton histories distinct after new declarations (7521.853676ms)
+✔ nested FORMAT controls preserve the right argument cursor and escape destination (11715.211161ms)
+✔ FORMATTER survives a fresh load and nested callback effects execute once on the selected stream (4949.152946ms)
+✔ WRITE obeys temporary overrides, printer bounds, graph labels and readable restrictions (6358.877199ms)
+✔ logical blocks lay out buffered actions once, observing the margin and dynamic print limits (6507.206049ms)
+✔ pprint dispatch copies keep captured closures live and honor priority and deletion (5214.537964ms)
+✔ graph labels span custom printers, fallback PRINT-OBJECT and PPRINT-POP across collection (8499.154221ms)
+✔ conditional breaks, character readback and explicit unreadability (7424.961853ms)
+✔ PPRINT-POP counts requests even when NIL supplies all popped values (9736.813438ms)
+✔ PRINC changes only letters affected by readtable case and recognizes digits inside words (7028.135704ms)
+✔ printing a huge empty array bounds repeated prefixes by both level and length (5672.237326ms)
+✔ nested FORMAT fields finish their own layout and observe the logical prefix column (5243.182106ms)
+✔ every non-graphic scalar has a readable name and ~:C uses it (10110.925965ms)
+✔ shared list tails contribute labels only when visible within the length limit (12173.761271ms)
+✔ default structure syntax keeps keyword markers when printing aesthetic slot values (7204.132655ms)
+✔ four tests distinguish identity, numeric type, exact projection and case folding (1640.478772ms)
+✔ logical array hashes observe active vector elements, full ranks and equalp specialization rules (508.662235ms)
+✔ empty NIL vectors have string equality and hash even with an inactive tail (640.760523ms)
+✔ rehash, current-entry removal, clearing and loss of the owner release exactly the expected edges (607.011208ms)
+✔ shared dags and deep lists hash without recursion, and equal cycles of different periods agree (3405.173134ms)
+✔ EQUALP table searches roll back failed cyclic candidate pairs and compare values by content (962.619142ms)
+✔ SXHASH is stable across worlds, differing allocations, sharing and changes invisible to EQUAL (2188.553425ms)
+✔ standard names and structured keys measure bucket distribution and survive each growth mode (1753.281724ms)
+ℹ {"family":"symbol","initial":0,"additive":false,"changes":10,"count":978,"size":1024,"occupied":637,"longest":5}
+ℹ {"family":"symbol","initial":978,"additive":false,"changes":0,"count":978,"size":978,"occupied":611,"longest":6}
+ℹ {"family":"pair","initial":978,"additive":false,"changes":0,"count":978,"size":978,"occupied":633,"longest":5}
+ℹ {"family":"pair","initial":0,"additive":true,"changes":1,"count":978,"size":979,"occupied":626,"longest":4}
+✔ zero and fractional thresholds are hints, additive and multiplicative growth preserve settings (4330.106715ms)
+✔ a compiled iterator evaluates the source once, visits NIL, supports removal and returns a single final NIL (8996.975275ms)
+✔ generated update, remove and lookup traces agree with a linear association list (888.560144ms)
+✔ tables used as keys use their own test, including deeply nested structural probes (649.529971ms)
+✔ invalid growth and threshold conditions describe their exact domains (11268.273762ms)
+✔ both precedence domains honor parent order, diamonds, ties and cycles (251.383065ms)
+✔ a forward name resolves once, detached identities and existing subtype edges survive collection (167.089795ms)
+✖ class objects, type algebra, condition ancestry and nominal structures agree (11644.247277ms)
+✔ a captured host entry may redirect without retaining a fresh host callback per closure (551.846751ms)
+✔ a redirect holds its new target and arguments across allocations until the callee takes ownership (720.781711ms)
+✔ metaclasses distinguish callable and method records from extensible stream instances (273.268271ms)
+✔ PRINT-OBJECT replacement, inherited methods, readable output and nested stream delegation (1724.251079ms)
+✔ pretty selection precedes ordinary methods, and its fallback keeps children dispatchable (424.364894ms)
+✔ custom slot graphs label repeated output once and preserve print-level (10782.224365ms)
+✔ work waiting on the printer stack remains traced after a callback cuts the original list (4988.507544ms)
+✔ condition reports use the supplied destination with a generic override and default delegation (155.765097ms)
+✔ DESCRIBE dispatches to user methods, ignores values and bounds recursion on the same stream (126.002935ms)
+✔ writes to an independent destination start new labels and escaping a printer restores the graph (191.572578ms)
+✔ DESCRIBE selects stream designators without requesting input or returning a packet (91.056423ms)
+✔ field widths and mixed pretty settings preserve circular references through a live stream (193.848791ms)
+✔ DEFTYPE optional and keyword defaults, nested destructuring, phases and fresh load (9492.226715ms)
+✔ SATISFIES preserves dynamic calls, multiple-value cases and condition transfers (9844.421287ms)
+✔ SUBTYPEP decides closed, open, unbounded and empty integer intervals and exact byte endpoints (1540.139173ms)
+✔ exact real bounds honor representable float neighbors and canonical rational complexes (117.077316ms)
+✔ array shapes, cons products, nominal conditions and opaque predicates have distinct certainty rules (6869.165632ms)
+✔ MAKE-CONDITION tests predicate constraints on the initialized record (4157.594869ms)
+✔ DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexical environments (10154.100748ms)
+✔ STRING is a union when discriminating and creates CHARACTER storage when constructing (2583.016237ms)
+✔ TYPE-OF returns a recognizable type for every visible representation including rank and capacity (2703.197165ms)
+✔ TYPE-OF reports a recognizable subtype of each integer class and sign restriction (2049.392658ms)
+✔ method and condition class precedence agrees with nominal membership and dispatch (2630.596047ms)
+✔ SXHASH treats signed zero as similar without changing EQL key identity (2035.252668ms)
+✔ character and string relations agree across equal, earlier and later scalar pairs (249.750746ms)
+✔ inequality checks nonadjacent duplicates, and scalar order differs from UTF-16 order (7323.699941ms)
+✔ bounded comparisons report first-string locations at mismatches and prefix ends (5138.783461ms)
+✔ all supported radices round-trip every digit and reject the first invalid one (22.577225ms)
+✔ scalar conversions, names, ASCII predicates and literal designators (3459.194206ms)
+✔ bounded case mapping resets word state at the range start and preserves aliases only for destructive forms (3579.899297ms)
+✖ setting CHAR and SCHAR evaluates the string, position and value once in order (3640.530432ms)
+✔ repeated string allocation charges exactly one header and a word per scalar before filling (0.627764ms)
+✔ character designators and argument domains signal through Lisp handlers (11155.641769ms)
+ℹ tests 87
+ℹ suites 0
+ℹ pass 84
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 182500.671062
+
+✖ failing tests:
+
+test at test/condition-classes.test.ts:16:1
+✖ condition families preserve both paths through multiple inheritance (276.483748ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      3925n,
+      3917n,
+      3921n,
+      1393n,
+      3101n,
+      1013n,
+  +   3361n
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/test/condition-classes.test.ts:29:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.start (node:internal/test_runner/test:1191:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [
+      3925n, 3917n,
+      3921n, 1393n,
+      3101n, 1013n,
+      3361n
+    ],
+    expected: [ 3925n, 3917n, 3921n, 1393n, 3101n, 1013n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/object-types.test.ts:64:1
+✖ class objects, type algebra, condition ancestry and nominal structures agree (11644.247277ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      13423n,
+      13295n,
+      13343n,
+      13119n,
+      13087n,
+      12351n,
+  +   12303n,
+      13535n
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/test/object-types.test.ts:92:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [
+      13423n, 13295n,
+      13343n, 13119n,
+      13087n, 12351n,
+      12303n, 13535n
+    ],
+    expected: [
+      13423n, 13295n,
+      13343n, 13119n,
+      13087n, 12351n,
+      13535n
+    ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/world-strings.test.ts:101:1
+✖ setting CHAR and SCHAR evaluates the string, position and value once in order (3640.530432ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /invalid string length/. Input:
+
+  'Error: text.lisp:0: sequence index out of bounds'
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/test/world-strings.test.ts:110:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: Error: text.lisp:0: sequence index out of bounds
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+        ... 2 lines matching cause stack trace ...
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/session.ts:230:17)
+        at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/session.ts:218:29)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/session.ts:309:44
+        at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/session.ts:187:14)
+        at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+      [cause]: Error: sequence index out of bounds
+          at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/conditions.ts:155:11)
+          at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+          at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+          at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+          at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+          at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/machine.ts:727:24)
+          at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+          at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/session.ts:286:35)
+          at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/session.ts:303:24
+          at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/89ea7f-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+    },
+    expected: /invalid string length/,
+    operator: 'throws',
+    diff: 'simple'
+  }

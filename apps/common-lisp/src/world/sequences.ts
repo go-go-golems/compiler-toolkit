@@ -49,7 +49,7 @@ export function sequence(w: World, word: Word, keep?: Keep): Sequence {
   };
 }
 
-export function range(w: World, seq: Sequence, first: Word = 0n, last: Word = w.nil) {
+export function range(w: World, seq: Pick<Sequence, 'length'>, first: Word = 0n, last: Word = w.nil) {
   const start = index(w, first, seq.length + 1);
   const end = last === w.nil ? seq.length : index(w, last, seq.length + 1);
   if (start > end) indexFault(w, first, end + 1);

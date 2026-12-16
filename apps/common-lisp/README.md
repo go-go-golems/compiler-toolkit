@@ -107,6 +107,8 @@ A class and its current name are distinct. Removing a FIND-CLASS binding leaves 
 
 The metaclass of `GENERIC-FUNCTION`, `STANDARD-GENERIC-FUNCTION`, `METHOD`, `STANDARD-METHOD` and `METHOD-COMBINATION` is `BUILT-IN-CLASS`. Their representations are private to the runtime. They are valid method specializers. `STREAM` has metaclass `STANDARD-CLASS` and contributes an empty layout to user-defined [Gray streams](#gray-streams).
 
+Use `CLASS-OF` for dispatch and `TYPE-OF` for a type specifier. The latter can describe a narrower set of values. For example, `(type-of 1)` returns `BIT` and `(type-of 7)` returns a bounded integer specifier. Use `TYPEP` and `SUBTYPEP` to test the result. Conditions and methods are instances of `STANDARD-OBJECT` here, even when their representations have fixed layouts. See the [membership, dispatch and identity tests](test/types.test.ts).
+
 A slot initializer or a `SATISFIES` check can run Lisp and change the receiver's layout. An assignment resolves its destination again after such a change. `SHARED-INITIALIZE` retains its original names and keyword associations, then looks up the current initializer, allocation and constraints for each chosen name. The [condition tests](test/condition-classes.test.ts) cover a separate case. A condition retains the names of its allocated fields, so a later inherited slot reorder cannot swap stored values. The condition and standard class protocols share [effective field construction](src/world/class-forms.ts).
 
 For a literal instance produced by a macro, supply a MAKE-LOAD-FORM method. This example saves the local slots while leaving class slots under control of the receiving world's definitions.

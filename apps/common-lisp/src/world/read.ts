@@ -83,6 +83,12 @@ export class Reading {
     return this.frame(input, file);
   }
 
+  /** LOAD borrows the caller's stream. Reader.close() releases only its form roots. */
+  stream(stream: Word, file: string): Reader {
+    this.io.require(stream, 'input');
+    return this.frame(this.input(stream), file);
+  }
+
   private frame(input: ReaderInput, file = '<stream>') {
     return new Reader(this.world, input, file).bindings(name => this.machine.value(name));
   }

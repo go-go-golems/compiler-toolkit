@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+r8238 cl/file-receive @arm64 (job j8244 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j8244/log, its last 12 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/file-receive: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/11-transfer.mjs --receive
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8244/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T04:10:08.048Z
+    | #gate enforced: 502 of the tree's 8808 files (its declared inputs), traced
+    | x64 -> arm64 e8d3e28b0dd2c17ddf005e5c94fe1c089254dd6f350d5ee5deecbaae5c949507 {
+    |   nativeCode: false,
+    |   packet: [ '41', '42', '-12345678901234567890123456789', '7/9', 'T', 'NIL' ]
+    | }
+    | x64 -> arm64 e8d3e28b0dd2c17ddf005e5c94fe1c089254dd6f350d5ee5deecbaae5c949507 {
+    |   nativeCode: true,
+    |   packet: [ '41', '42', '-12345678901234567890123456789', '7/9', 'T', 'NIL' ]
+    | }

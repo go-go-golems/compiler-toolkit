@@ -301,3 +301,64 @@ Read `file-loader.ts`, `session.ts`, `read.ts` and `files.ts` in order. The narr
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-calls,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/file-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
 ```
+
+## Step 6 — Exchange actual binaries between uu and bling and compare SBCL results
+
+**Commit** `ce9aed5` recorded portable file fixtures, fault injection, role-specific pathname checks and compact-literal work limits. Cross-host Gate verdicts `r8219` and `r8238` passed.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Generated one compiled file per architecture with actual COMPILE-FILE and the rooted Linux provider. Probed Base64 transport with bytes 0 and 255. Retrieved the file from each Gate log and consumed it in new processes on the other host.
+- Exercised the interpreter and host-native region backend on the received bytes. Recompiled a macro provider after changing its increment. Compared both variants with fresh SBCL processes using the same source files.
+- Injected short writes, write, finish, close and rename errors. Confirmed that the previous output remained loadable without temporary leftovers. Added explicit literal expansion budgets and iterative loading through structure type descriptors.
+
+### Why
+
+Independent same-host round trips miss accidental machine dependence. Saving the actual bytes and source digest in the ticket makes the receive experiment reproducible. The tests compare program results and validate transfer integrity against the digest of the supplying host.
+
+### What worked
+
+`r8219` on `6904792f9909065a` passed all three items. Both SAMPLE implementations returned 41, 42 and then 42, 44. `r8238` on `7fb1c2745f9705ee` passed all six demands, with 41 tests per mode on both hosts, type checking, SBCL and both receive directions. The received packets contained 41, 42, −12345678901234567890123456789, 7/9, T and NIL. The intact files had 2,464 bytes, three units, 19 literal slots and one initializer.
+
+### What didn't work
+
+No failed Gate items in either remote request. The first request spent over three minutes queued on uu. `gate explain r8219` reported `waiting for memory on uu: 3.1 GiB predicted, 48.3 GiB of 50.2 GiB planned`. These wall times include scheduler wait and are unsuitable as compiler speed measurements.
+
+### What I learned
+
+The same program ran across both upload directions using different Node versions. Its cyclic pair, integer, exact rational and TAGBODY result survived both linking paths.
+
+### What was tricky to build
+
+A failed close may have completed the host close before signaling an error. Cleanup treats a closing or closed temporary separately from an active handle and avoids a duplicate close. The provider verifies inode identity on abort.
+
+### What warrants a second pair of eyes
+
+Check `sources/16-x64.txt` and `sources/16-arm64.txt` against the opposite receive log and the logic of `scripts/11-transfer.mjs`. Fixtures are evidence for a producer, not an expected encoding for future compilers.
+
+### What should be done in the future
+
+Integrate ASDF and image support. The next work uses CLOS-based Gray stream protocols to load Trivial Gray Streams and Flexi Streams for CL-PPCRE.
+
+### Code review instructions
+
+Reproduce the first remote command and collect each producer log with the new request ID. Run the receive command with the saved logs as inputs. `gate/63-file-transfer.ts` also imports the complete focused file suite.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-emit,cl/file-sbcl && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/file-emit,cl/file-sbcl; npm run -s gate -- unlink 63-file-transfer.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r8219 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-status.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-status.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8219 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-queue.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-queue.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8219 cl/file-emit@arm64 --tail 20 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-arm64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-arm64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8219 cl/file-emit@x64 --tail 20 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-x64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-x64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8219 cl/file-sbcl@x64 --tail 40 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-sbcl.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-sbcl.txt|cut -c1-180
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp,cl/file-receive,cl/file-sbcl && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp,cl/file-receive,cl/file-sbcl; npm run -s gate -- unlink 63-file-transfer.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8238 cl/file-receive@x64 --tail 36 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-x64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-x64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8238 cl/file-receive@arm64 --tail 36 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-arm64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-arm64.txt|cut -c1-180
+```

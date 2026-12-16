@@ -1,0 +1,32 @@
+r7501 cl/ret4-graphs @x64 (job j7502 on uu): its items passed
+GRAPHS {"policy":"CL","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"movedWords":4096,"reclaimedWords":12288}
+GRAPHS {"policy":"direct","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"copiedBytes":[424,464,504,544],"reclaimedBytes":122880}
+GRAPHS {"policy":"checked","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"copiedBytes":[424,464,504,544],"reclaimedBytes":122880}
+CYCLES CL {"allocations":4096,"liveWords":3,"before":0,"after":204,"reclaimedWords":12240}
+CYCLES direct {"before":0,"after":1025,"reclaimedBytes":98304,"copiedBytes":328}
+CYCLES checked {"before":0,"after":1025,"reclaimedBytes":98304,"copiedBytes":328}
+SHA256 10-graphs.scm 742d88992f9dcb9b1bdabb55f9cf3b891e41217f73f696bdaa79a23e66aed982
+SHA256 10-cycles.scm 5ec2f38fccaba8835b738bf661c499758d4ce3dbdb421081778cae033f6178af
+RUNTIME v24.18.0 x64 checks true
+GRAPHS {"policy":"CL","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"movedWords":4096,"reclaimedWords":12288}
+GRAPHS {"policy":"direct","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"copiedBytes":[424,464,504,544],"reclaimedBytes":122880}
+GRAPHS {"policy":"checked","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"copiedBytes":[424,464,504,544],"reclaimedBytes":122880}
+CYCLES CL {"allocations":4096,"liveWords":3,"before":0,"after":204,"reclaimedWords":12240}
+CYCLES direct {"before":0,"after":1025,"reclaimedBytes":98304,"copiedBytes":328}
+CYCLES checked {"before":0,"after":1025,"reclaimedBytes":98304,"copiedBytes":328}
+r7501 cl/ret4-graphs @arm64 (job j7503 on bling): its items passed
+GRAPHS {"policy":"CL","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"movedWords":4096,"reclaimedWords":12288}
+GRAPHS {"policy":"direct","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"copiedBytes":[424,464,504,544],"reclaimedBytes":122880}
+GRAPHS {"policy":"checked","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"copiedBytes":[424,464,504,544],"reclaimedBytes":122880}
+CYCLES CL {"allocations":4096,"liveWords":3,"before":0,"after":204,"reclaimedWords":12240}
+CYCLES direct {"before":0,"after":1025,"reclaimedBytes":98304,"copiedBytes":328}
+CYCLES checked {"before":0,"after":1025,"reclaimedBytes":98304,"copiedBytes":328}
+SHA256 10-graphs.scm 742d88992f9dcb9b1bdabb55f9cf3b891e41217f73f696bdaa79a23e66aed982
+SHA256 10-cycles.scm 5ec2f38fccaba8835b738bf661c499758d4ce3dbdb421081778cae033f6178af
+RUNTIME v26.8.1 arm64 checks true
+GRAPHS {"policy":"CL","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"movedWords":4096,"reclaimedWords":12288}
+GRAPHS {"policy":"direct","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"copiedBytes":[424,464,504,544],"reclaimedBytes":122880}
+GRAPHS {"policy":"checked","cases":4096,"vertices":9216,"aliases":10752,"distinctPairs":8064,"collections":4096,"min":1,"max":1,"copiedBytes":[424,464,504,544],"reclaimedBytes":122880}
+CYCLES CL {"allocations":4096,"liveWords":3,"before":0,"after":204,"reclaimedWords":12240}
+CYCLES direct {"before":0,"after":1025,"reclaimedBytes":98304,"copiedBytes":328}
+CYCLES checked {"before":0,"after":1025,"reclaimedBytes":98304,"copiedBytes":328}

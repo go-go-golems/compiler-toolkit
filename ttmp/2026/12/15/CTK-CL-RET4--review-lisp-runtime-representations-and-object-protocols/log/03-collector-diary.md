@@ -11,15 +11,21 @@ Owners: []
 RelatedFiles:
     - Path: repo://ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/51-graphs.ts
       Note: Gate registration
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/10-cycles.scm
+      Note: Bounded cycle workload
     - Path: repo://ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/10-graphs.mjs
       Note: Shared graph observations
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/10-graphs.scm
+      Note: Compiled graph construction and identity observation
     - Path: repo://ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/10-probe.txt
       Note: Known-cycle control
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/10-results.txt
+      Note: Archive field definitions, results and replay
 ExternalSources: []
 Summary: Measure shared graph observations across Common Lisp and Scheme collectors.
 LastUpdated: 2026-12-15T20:08:35.188625287-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Reproduce and review experiment A of CTK-CL-RET4.
+WhenToUse: When reviewing graph identity and reclamation across Lisp collectors.
 ---
 
 # Collector diary
@@ -217,3 +223,75 @@ Read `build`, `trial`, `scan` and `visit` in the Scheme fixture. Compare `expect
 ### Technical details
 
 The bounded case uses the existing Scheme pressure test's 512-byte active budget and its 4,096 trips. A pair has three eight-byte words in both clients. The discarded cycles require at least 98,304 bytes over the run, 192 times the active capacity. Even leaving the entire budget occupied at the end, the collector must reclaim at least 97,792 bytes. The CL control samples before explicit cleanup and confirms one pair survives, then zero after release. Scheme's counter is read after `main`. Its stress policy is disabled for pressure.
+
+## Step 4 — Qualify both hosts and publish the case records
+
+Gate request `r7501` passed all four selected items on the clean fixture commit. The x86-64 and AArch64 hosts each ran the new graph and bounded-pressure driver in both toolkit check modes and passed the two existing heap files with 22 tests per mode. The [results and replay instructions](../sources/10-results.txt) identify each input, storage unit and ownership boundary.
+
+### Prompt Context
+
+**User prompt** See step 1.
+
+**Assistant interpretation** Deliver a reproducible, scoped validation result for integration with the other RET4 experiments.
+
+**Inferred user intent** Reuse a verified common behavioral contract without requiring the two compilers to adopt one physical layout.
+
+**Commit (code)** `7fe25c2cd98f0a23cb79f9c69b6c290307461e03` — Compare 4096 graph identities and bounded cycle reclamation on both Lisp collectors.
+
+### What I did
+
+I ran the following from the worktree in `ret4-graphs-remote`, using the roadmap's existing Gate transport. I collected the summaries from `ret4-graphs-summary` and unlinked the worktree-local suite after the verdict.
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 84ba92f --no-supersede --suites cl/ret4-graphs,cl/ret4-heap-controls
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7501 cl/ret4-graphs --tail 16
+npm run -s gate -- unlink
+```
+
+I saved [the job summaries](../sources/10-hosts.txt) from `j7502` and `j7503`, removing Gate formatting and unrelated lines. The [compressed CSV](../sources/10-graphs.csv.gz) comes from the matching local graph job. The remote log view is bounded, so the full local log supplies the per-case rows. The only change to the checkout by the end of the remote run was the new archive, as verified by `git diff --name-only 630743961bdb4c3f 7d574b6d7def0bfa`.
+
+### Why
+
+Each row records one claim for one fixture. A total alone would hide a swapped destination or a missing interval. Retaining a compressed copy keeps the evidence small and the results file explains how to regenerate it.
+
+### What worked
+
+Gate reported `PASS  test ctk-cl/ret4-graphs (r7501) on tree 630743961bdb4c3f after 1:18: 4 items, 4 run, 0 shared, 0 already proven`. This is a narrowed test verdict. The application code is unchanged from `84ba92f`. The server identified its Gate implementation as `b24aba9e4bbc` and the checkout's as `f00d4eacdefd`. The request used the submitted suite definitions, configuration `f4e8b4a30e30`.
+
+The gzip 1.12 probe `printf 'abc\n' | gzip -n | gzip -dc` returned `abc`. Python's CSV reader decoded a one-column compressed test row as `{'value': '1'}`. `gzip -t ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/10-graphs.csv.gz` passed. A separate read of the exported CSV found 12,291 data rows with revision and passing outcome, each graph ID 0 through 4,095 exactly once per path and one pressure record per path. The two local mode summaries matched each host's observed counts.
+
+### What didn't work
+
+`sha256sum /home/manuel/.cache/ctk-gate/gated/local-jobs/81b6ea-j2/enforce/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/10-*` reported `zsh:1: no matches found: /home/manuel/.cache/ctk-gate/gated/local-jobs/81b6ea-j2/enforce/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/10-*`. Gate had removed the enforced copy. `git cat-file -t 3be35e4f08627fc6` returned `tree` and `git diff --stat 3be35e4f08627fc6 HEAD` showed only the diary, proving the local and committed driver inputs matched.
+
+The first archive inspection command below checked column 7 for the outcome. After adding the revision the outcome is column 6, and column 7 is allocations. The mistaken check exited early with `gzip: stdout: Broken pipe`.
+
+```sh
+gzip -dc ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/10-graphs.csv.gz | awk -F, 'NR==1 {print $0; next} { if(NF!=24 || $7!="pass") exit 1; key=$2 FS $3 FS $4; count[key]++; if ($3=="graphs"&&($21-$20)!=1) exit 1 } END {for(key in count) print key, count[key]; if(NR!=12292) exit 1}'
+```
+
+I corrected it to column 6, retained all rows until end of file and checked the named columns with Python's `csv.DictReader` as well. All three views agreed.
+
+### What I learned
+
+The two Scheme routes and the CL heap all expose enough behavior to classify identity precisely. A stable handle adds direct evidence about an absent vertex. A relocating runtime can instead measure copied storage relative to the empty graph, then demonstrate bounded reclamation separately. No reference from one heap has to reach another.
+
+### What was tricky to build
+
+The checks-off and checks-on summaries are separate from the direct and checked Scheme lowerings. Each mode runs both lowerings. The CSV records the checks-off run once, and the host summaries retain both modes. The reported Gate turnaround includes scheduling and validation work. This is not a performance benchmark.
+
+### What warrants a second pair of eyes
+
+Review case 259 in the CSV and compare it with the deliberate mutation in step 3. For the cycle rows compare automatic reclamation and cleanup separately. CL live words are measured after explicit cleanup, while the cumulative reclamation figure stops before that cleanup.
+
+### What should be done in the future
+
+The coordinator owns the integrated checkpoint, campaign and final report. Native stack publication belongs to RET5. This branch contributes no production code and does not change the shared Gate configuration.
+
+### Code review instructions
+
+Begin at [the results](../sources/10-results.txt), then read `10-graphs.mjs` in tandem with `10-graphs.scm`. Use `gzip -dc` to inspect the retained CSV.
+
+### Technical details
+
+The archived case IDs encode four octal digits in ascending significance, starting with root mask, then rows 0, 1 and 2. Zero, one, two and three reached vertices occurred 512, 384, 768 and 2,432 times respectively per path. The distinct-pair counts sum to 8,064. Each CL vector contributes 32 arena bytes. Each Scheme vector contributes 40 bytes to the last copy.

@@ -364,3 +364,56 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-represe
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/ret4-classes,cl/reentrant-slots,typecheck/apps/common-lisp; npm run -s gate -- unlink 55-reentrant-slots.local.ts
 for label in integrated reuse assign assign-repeat; do node ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-compare.mjs "$label" > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-pairs-"$label".csv; done
 ```
+
+## Step 7 — Verify the combined tree and send the measured guide
+
+The integrated class and dispatch code at `0a88cf6` passed both remote requests. I used separate requests for the ordinary milestone and the broader historical replay to make each verdict interpretable.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I submitted the checkpoint without ticket links and added Scheme because the graph experiment uses both lowering paths. Then I submitted the replay with `scripts/05-replay.sh` and the historical joins. I added the decisions, exact measurements and consequences for the next compiler to the intern guide and uploaded the reading copy.
+
+### Why
+
+A worktree comparison selects changed workspaces. A ticket-specific configuration also declares experimental cases and the accumulated Lisp history. The first request answers the workspace question. The second checks the language-specific decisions and earlier clients.
+
+### What worked
+
+`r7540` on `45309f681c1713b8` passed 319/319 items in 11:04. `r7549` on `6292500fc2c2ad29` passed 407/407 in 10:49. Both ran all items, including 644 Common Lisp and 103 Scheme checks in each mode on uu and bling. The checkpoint also includes 56 workbench checks per mode on uu. The replay added the earlier Lisp cohorts and collector observations. All links were removed. `docmgr doctor` passed. The uploader reported `OK: uploaded CTK-CL-RET4 Runtime representation and dispatch review with results.pdf -> /ai/2026/12/15/Compiler-Toolkit/Common-Lisp`.
+
+### What didn't work
+
+Both remote logs warn that server revision `b24aba9e4bbc` and worktree Gate revision `f00d4eacdefd` differ. Both verdicts were judged against the submitted expectations. A later file search `rg -n -w 'numeric|specialized|declined|lowerKernel|Kernel|NumericLink|Backend|Executable' ttmp/2026/12/{14,15}/CTK-CL-*/scripts/{*.mjs,*.ts}` hit `zsh:1: no matches found: ttmp/2026/12/15/CTK-CL-*/scripts/*.ts`. I used rg's own path glob instead to identify clients of the previous arithmetic pilot.
+
+### What I learned
+
+The replay and checkpoint overlap. Their totals cannot be added to the 15,040 distinct names in CL-015's ledger. These results corroborate the same language behaviors across two hosts and additional object transitions.
+
+### What was tricky to build
+
+The Git tree of the Gate request includes the active job evidence files, so its IDs differ from the compiler commit. No application source changed between these requests. I retained both exact IDs and configurations.
+
+### What warrants a second pair of eyes
+
+Compare the two demand lists and source cases. The SBCL reference and registry suites run on uu. Both architectures ran the application tests and the graph, slot and dispatch probes marked for both hosts.
+
+### What should be done in the future
+
+Publish the project report to go-go-parc, record its revision here and close this review. Carry the reentrant store invariant and root requirements into the native design.
+
+### Code review instructions
+
+Start with `sources/ret4-checkpoint.txt` and `sources/ret4-replay.txt`. The decisions and reproductions are at the end of the design guide. Inspect `git diff 235f3ad..0a88cf6 -- apps/common-lisp` for the runtime changes.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 235f3ad --no-supersede --also test/apps/scheme,typecheck/apps/scheme
+bash ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/05-replay.sh
+docmgr doctor --ticket CTK-CL-RET4 --stale-after 30
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/design-doc/01-reviewing-object-layouts-and-library-boundaries-across-compiler-clients.md --name "CTK-CL-RET4 Runtime representation and dispatch review with results" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```

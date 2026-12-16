@@ -282,6 +282,86 @@ Check the baseline with the small probes first. Compare the selected implementat
 
 General CL execution still uses the stage graph in `apps/common-lisp/src/world/backend.ts`. The verified bytecode path has no separately scheduled optimizer. RET4 studies runtime ownership and selection validity. The native ticket should use this evidence when it exposes control and values to compilation passes. The cost of checking a class fact at runtime and the legality of moving that check across a call are separate questions.
 
+## Findings after integration
+
+The implemented review has four results. The starting tree is `235f3ad`. To repeat it, use a clean worktree and run `bash ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/05-replay.sh` from the repository root with the roadmap's Gate client available. For the compiler milestone use `checkpoint --base 235f3ad --also test/apps/scheme,typecheck/apps/scheme` on the same client without any local links.
+
+| Experiment and entry point | Simpler alternative tested | Decision and observation |
+|---|---|---|
+| A. `scripts/10-graphs.mjs` | Compare only reachable sets | A substitution in case 259 preserved masks and lost one distinct pair. Keep identity and liveness assertions in the fixture. Keep forwarding inside Scheme and handle resolution inside Common Lisp. |
+| B. `scripts/20-slots.mjs`, `20-lifetime.mjs` | Share the effective declarations but keep a name beside each local value | Keep a shared immutable creation order when a condition has multiple local slots. A batch of 256 eight-slot conditions needs 2,816 live arena words after the first, down from 4,608. |
+| C. `scripts/30-selections.mjs`, `31-holdout.mjs` | One generation for all class edits | Keep selected precedence arrays with each dispatch plan. Their validity check removed 9,726 of 9,728 misses on unrelated edits. A second global counter added no reliable benefit. |
+| D. `scripts/32-reentrant-slots.mjs` | Write the previously chosen slot after calling Lisp | The old store corrupted SPARE. Resolve a destination after callbacks and retain the names of the initialization plan until it completes. |
+
+### The physical representations
+
+```text
+standard instance       marker | class | owner | locals vector
+                                           |
+                        layout(order, slots, defaults) -> next owner
+
+condition, no locals    type
+one local               type | name | value
+many locals             type | names vector | value[0] | ... | value[n-1]
+```
+
+A condition's immutable order records what fits in that allocation. Its current effective definition supplies methods, constraints and shared fields. An order matching the current one gives direct access by index. Otherwise `ConditionClasses.offset` resolves the key against the allocated names. Old conditions do not keep every former method, closure or layout reachable. Replacing a parent invalidates the current condition layouts. The first order vector costs an allocation and two more words than the old representation for the first record. Each additional record with `n` local slots saves `n − 1` words. For the four-slot probe, a pair of objects and the order add 19 words. Retaining them across the first edit adds five, another edit adds zero and dropping the pair recovers 19. The current order remains. The close check counted zero definitions and layouts on both architectures. These counters describe the Lisp arena and application metadata. No estimate of V8 heap bytes follows.
+
+In contrast, an instance update on a standard object runs the update protocol. Each intermediate version can have an observable effect. In the edit workload 4,864 outstanding revisions leave 9,728 words of history even after the dispatch improvement. Touching the stale instance consumes those transitions. A reentrant initializer makes this distinction observable even inside one assignment.
+
+```text
+before callback          target PAYLOAD = offset 0     SPARE = offset 1
+callback                 redefine with order SPARE, PAYLOAD
+                         read SPARE, triggering migration
+old store                write offset 0       -> overwrites SPARE
+correct store            find PAYLOAD again   -> writes offset 1
+```
+
+The current slot may use a shared cell or have a new type constraint. A replacement initform can occupy the same name. The outer initialization plan retains its owner through `Heap.scope`. Previously the obsolete closure could be swept before execution. See the actual `unknown heap handle` in `sources/32-class-before.log`. A successful initializer result becomes a root before any further lookup. The assignment performs the type check while a nested edit is still possible. Once no intervening callback can change the layout, `Layouts.write` stores the value. `NIL` remains a bound value. The private sentinel still marks unbound slots.
+
+The independent check requires `(T (:CHANGED) T :UNTOUCHED)`. The two booleans establish that both fields are bound. Local SBCL 2.2.9.debian skipped the predicate and also updated the neighboring field on the explicit initializer. CTK completed one callback in each case and preserved both intended values. This is a CTK invariant for a completing reentrant operation, separate from an ANSI test result. See [SHARED-INITIALIZE](https://www.lispworks.com/documentation/HyperSpec/Body/f_shared.htm) and [class redefinition](https://www.lispworks.com/documentation/HyperSpec/Body/04_cf.htm) for the component operations.
+
+### Measured costs and decisions
+
+Timing jobs ran through `tools/bench/uu.sh` on uu. Use `scripts/20-compare.mjs assign` and `scripts/20-compare.mjs assign-repeat` for the matched slot runs. These tables group by operation, width and round. They require the same source digest, Node version, loop count and checksum. Smaller ratios in the first table mean lower elapsed time. Each cell gives a median over matched warm rounds against the same initial baseline (`r7497`, `2461eb5`).
+
+| Operation | Initial corrected version `r7532` | Reuse within a loop `r7534` | Checked field assignment `r7536` | Repeat `r7538` |
+|---|---:|---:|---:|---:|
+| Construct standard, four locals | 1.12 | 1.13 | 1.02 | 1.05 |
+| Construct standard, eight locals | 1.14 | 1.09 | 1.01 | 1.00 |
+| Publish standard, eight locals | 0.86 | 0.97 | 0.86 | 0.89 |
+| Construct condition, eight locals | 0.70 | 0.71 | 0.70 | 0.69 |
+| Read condition, eight locals | 0.73 | 0.71 | 0.70 | 0.69 |
+| Write condition, eight locals | 0.73 | 0.68 | 0.69 | 0.67 |
+| Revise and construct condition, eight locals | 1.09 | 1.06 | 1.07 | 1.02 |
+
+`85dff0b` made every pending assignment resolve the destination through the entire access protocol. The first alternative, `scripts/33-reuse.patch`, refreshed the layout between calls. Four-slot construction remained slower. `0a88cf6` retains `Classes.assign` as the only checked standard write and hands it a known field while the layout remains current. A predicate can invalidate the field. The changed case enters the full access protocol again. When a CHANGE-CLASS removes the field, SLOT-MISSING receives its name and value once. `test/classes.test.ts` checks this through a generated accessor. The small remaining cost on four-slot construction and the slower edit case are part of the decision. Neither the baseline nor the two isolated condition variants include the dispatch change. The earlier publication slowdown for standard classes (`r7528` and `r7530`) is specific to the isolated variants. Do not add these ratios to the integration numbers.
+
+`scripts/30-compare.py base orders plain` reports the reciprocal convention for dispatch. A factor above one means a faster candidate. The table quotes the median of four paired baseline/candidate ratios for the chosen guard versus the global generation. The separate time columns are medians of each series on uu. Look at `sources/30-results.csv` for ranges, checksums, retained words and the second candidate.
+
+| Program | Baseline ms | Chosen ms | Paired factor |
+|---|---:|---:|---:|
+| Ordinary calls | 199.650 | 214.723 | 0.965 |
+| Combined methods | 278.337 | 262.559 | 1.020 |
+| Edit a different family | 3,133.939 | 344.376 | 9.006 |
+| Edit slots on the receiver | 3,418.618 | 345.754 | 9.762 |
+| Change an ancestor and use ordinary methods | 406.453 | 367.420 | 1.087 |
+| Change an ancestor and use combination | 3,443.489 | 3,675.464 | 0.948 |
+
+The repeated edit cases alternate two source forms, and therefore revisit each ordering. The same-ancestor case deliberately changes the applicable order every iteration. It forces fresh method combination, even where the final sum remains unchanged. An additional SBCL program changes the class of a peer during reentry. It checks the sequence of auxiliary methods, EQL matching, shared mutation and multiple values on three interleaved worlds. The result on this program is agreement on all ten packets.
+
+### Consequences for the native compiler
+
+The useful shared property of the graphs is reachability across suspension. In `scripts/10-graphs.mjs` the CL side publishes handles. Scheme moves and rewrites references in memory. Each path produced 9,216 reached vertices, 10,752 matching repeated references and 8,064 distinct pairs. Keep that semantic comparison when testing root maps. `packages/mid/src/trace.ts` can emit memory scans for Scheme. A handle in Common Lisp still needs a machine root when a native operation requests a service and the service may collect.
+
+When compiling a method call, validate the facts the chosen call site actually relies on. An unchanged precedence order says nothing about slot offsets. A callback can also replace a global function or leave a dynamic extent. Put the continuation after all committed effects, spill all live handles before transferring control and re-establish any affected facts after the service. Each of these statements has a direct regression example in the ticket.
+
+### Qualification of the selected code
+
+The selected application code at `0a88cf6` completed two independent Gate requests. The [checkpoint](../sources/ret4-checkpoint.txt) `r7540` passed 319 of 319 items in 11 minutes 4 seconds. The [replay](../sources/ret4-replay.txt) `r7549` passed 407 of 407 items in 10 minutes 49 seconds. Each host ran 644 Common Lisp tests and 103 Scheme tests with toolkit checks both enabled and disabled. The checkpoint also ran 56 workbench checks in each mode on uu. The separate replay adds the ticket configurations, including earlier inventory, client, control and object checks. The requests overlap, so the totals do not add to a distinct test count.
+
+The registry remains at the CL-015 reviewed union of 15,040 distinct observations out of 21,829 registrations. A repeated observation through another collector or architecture strengthens confidence in that behavior without adding a distinct registry name. The general native compiler and qualification of complete systems remain ahead.
+
 ## Later
 
 - RET5 covers publication of live references at generated calls and return boundaries.

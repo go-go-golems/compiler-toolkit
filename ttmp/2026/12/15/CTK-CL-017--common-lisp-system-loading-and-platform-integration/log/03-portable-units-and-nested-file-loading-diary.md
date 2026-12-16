@@ -92,3 +92,54 @@ Read the initial file example in the guide and compare `sources/10-probe-details
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/artifact-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/artifact-probe; npm run -s gate -- unlink 62-files.local.ts
 ```
+
+## Step 2 — Bound the envelope and expose the pathname operation
+
+**Commits** `183f811` added shared frame validation. `e0e5fd9` resolved file pathnames and declared the dynamic controls. The ASDF port can now ask for the output pathname before opening an input.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Added `artifact.ts` with a version-specific ASCII prefix, CRC-32/IEEE, explicit length and strict UTF-8. The parser checks input sizes before allocating a JSON tree.
+- Added `Paths.compilePath`, the `COMPILE-FILE-PATHNAME` binding and eight dynamically scoped control variables. Exercised partial output names, defaults and accepted keywords.
+
+### Why
+
+Both the runtime image and compiled units need framing. The existing CRC in `apps/gb/compiler/frontend/records.ts` is private to another app. This local implementation keeps the Common Lisp browser import independent of Game Boy tooling. [CLHS COMPILE-FILE-PATHNAME](https://www.lispworks.com/documentation/HyperSpec/Body/f_cmp__1.htm) requires pathname calculation without compiling.
+
+### What worked
+
+The focused Gate suite passed twice per mode on `99e56613649b7bfb` and four times per mode on `fbad621c860a285d`. Both requests passed the workspace type check. See `sources/11-framing.txt` and `sources/11-path.txt`.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+Temporary output paths supplied by ASDF can override the type. LOAD must recognize the file prefix even if its extension changed.
+
+### What was tricky to build
+
+Nested arrays, escaped delimiters and nonzero byte offsets matter for embedded artifacts. The preflight counts only delimiters outside quoted strings and respects the original byte window.
+
+### What warrants a second pair of eyes
+
+Check the byte allowance against `storageLengthLimit` and parser budgets with large dependency systems. The checksum detects corruption. Authenticity depends on the calling build system.
+
+### What should be done in the future
+
+Validate and relocate Core with explicit reference tables, including paired lexical and global assignments.
+
+### Code review instructions
+
+Read `src/world/artifact.ts` and the two test files `artifact.test.ts` and `compile-file.test.ts`. Reproduce on the relevant commit with the command below, run once at each revision.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
+```

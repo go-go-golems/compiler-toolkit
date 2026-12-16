@@ -1,0 +1,24 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-closures.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/30-closures.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+checkpoint ctk/cl-perf-07-closures for ctk-perf07-closures on tree daaea92e53d56069 (HEAD d49fb49 + changes): 2 demands, 2 items before listing
+  required    cl/closures                         x64
+  required    cl/closures                         arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree daaea92e53d56069 in 5.4 s
+uu: copied tree daaea92e53d56069 in 12.1 s
+submitted r10882: checkpoint ctk/cl-perf-07-closures: 2 items, expected about 9 min (measured times)
+[1:03] r10882: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[2:00] r10882: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[3:00] r10882: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[4:00] r10882: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[5:00] r10882: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[6:01] r10882: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[7:00] r10882: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[8:00] r10882: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[9:04] r10882: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[10:03] r10882: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  checkpoint ctk/cl-perf-07-closures (r10882) on tree daaea92e53d56069 after 10:37: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/closures: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config e3c09b0049a1; this checkout is tree fbca304409405f61)
+pass  cl/closures @x64                     uu        ok 1
+pass  cl/closures @arm64                   bling     ok 1

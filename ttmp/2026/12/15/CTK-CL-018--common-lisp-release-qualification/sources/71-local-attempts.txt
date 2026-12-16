@@ -1,0 +1,8 @@
+f22701-j2
+{"exit":null,"signal":"SIGTERM","timedOut":false,"ms":1799888,"stopped":true,"enforced":{"files":543,"traced":true}}
+starts 10571 last COPY-SEQ.19
+scratch-gone
+f22701-j3
+{"exit":1,"signal":null,"timedOut":false,"ms":5326,"enforced":{"files":543,"traced":true},"outside":["ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/74-interrupt.lisp"],"firstError":"Error: Command failed: /home/manuel/.cache/ctk-gate/gated/local-jobs/f22701-j3/tmp/ctk-rt-GIKk6Z/.reference/confine sbcl --noinform --no-sysinit --no-userinit --disable-debugger --script /home/manuel/.cache/ctk-gate/gated/local-jobs/f22701-j3/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-q"}
+starts 0 last -
+scratch-gone

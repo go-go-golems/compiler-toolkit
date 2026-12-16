@@ -37,7 +37,7 @@ def frame(path):
     return json.loads(packet)
 
 
-def check(data, mode, manifest):
+def check(data, mode, manifest, *, summary=True):
     assert data['revision'] == 'b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b'
     assert data['digest'] == '751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9'
     assert data['order'] == order and data['mode'] == mode
@@ -62,7 +62,8 @@ def check(data, mode, manifest):
     else:
         assert list(data['failures']) == failed
         assert all(data['failures'].values())
-    print(mode, Counter(row[-1] for row in data['rows']))
+    if summary:
+        print(mode, Counter(row[-1] for row in data['rows']))
     return set(failed)
 
 

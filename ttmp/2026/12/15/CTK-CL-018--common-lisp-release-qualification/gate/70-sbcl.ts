@@ -8,7 +8,7 @@ export default (g: GateConfig) => {
     const name = 'cl/sbcl-rt-' + id;
     const paths = [scripts + '01-archive.mjs', scripts + '70-*'];
     if (args.length) paths.push(history, scripts + '71-run.mjs', scripts + '71-rt.lisp', scripts + '71-measure.mjs', scripts + '74-interrupt.lisp');
-    if (file.startsWith('72-')) paths.push(scripts + file);
+    if (file.startsWith('72-') || file.startsWith('76-')) paths.push(scripts + file);
     if (file.startsWith('74-')) paths.push(scripts + '74-*');
     if (file.startsWith('75-')) paths.push(scripts + file, ticket + '/sources/71-discrepancies.tsv');
     g.suite({
@@ -30,5 +30,7 @@ export default (g: GateConfig) => {
     suite('fresh-' + group, 'Recheck each ' + group + ' discrepancy first in a new SBCL process',
       '75-fresh.mjs', [history, ticket + '/sources/71-discrepancies.tsv', group], Math.ceil(count * 7 / 60));
   }
+  suite('history', 'Compare printer and package observations with one original predecessor',
+    '76-history.mjs', [history], Math.ceil(8 * 7 / 60));
   suite('stock', 'Validate the ordered SBCL observations against RT:DO-TESTS', '71-run.mjs', [history, 'stock']);
 };

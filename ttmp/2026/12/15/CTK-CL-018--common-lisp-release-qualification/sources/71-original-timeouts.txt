@@ -1,0 +1,7 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-sbcl.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/70-sbcl.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+id     created_for  suite               tree              attempt  state    host  timeout_ms  end_kind  timed_out  stop_reason
+-----  -----------  ------------------  ----------------  -------  -------  ----  ----------  --------  ---------  -----------
+j8842  r8841        cl/sbcl-rt-ordered  be85429aeaba6bf2  1        done     uu    1800000     stopped   0          timeout
+j8843  r8841        cl/sbcl-rt-stock    be85429aeaba6bf2  1        done     uu    1800000     stopped   0          timeout
+j9083  r8841        cl/sbcl-rt-ordered  be85429aeaba6bf2  2        running  uu    3600000
+j9084  r8841        cl/sbcl-rt-stock    be85429aeaba6bf2  2        running  uu    3600000

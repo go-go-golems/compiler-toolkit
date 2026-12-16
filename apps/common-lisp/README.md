@@ -144,6 +144,8 @@ The first packet contains `NIL`, `0.2d0` and `#C(-3/5 4/5)`. Equality compares t
 
 Each [arithmetic primitive](src/world/arithmetic.ts) checks its arguments and returns an ordered packet. On an arithmetic condition the operator and the original operands remain available to Lisp handlers. The [reader](src/world/reader.ts) rounds decimal input directly to the destination and checks `*READ-DEFAULT-FLOAT-FORMAT*` at each use. `Reader.bindings(lookup)` supplies the runtime lookup. The printer writes explicit `f` and `d` markers. SHORT and SINGLE use binary32. LONG and DOUBLE use binary64. The public floating domain is finite.
 
+For real `EXP` and approximate real powers of nonzero bases, the runtime keeps representable subnormal answers and signals `FLOATING-POINT-UNDERFLOW` when the result rounds to zero. Arithmetic such as `SCALE-FLOAT` retains its separate inexact tiny-result checks. See the [exponential boundary tests](test/complex.test.ts).
+
 The [numeric reference review](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/reference/01-exact-numeric-observations-and-reviewed-ansi-matrix.md) records 663 selected matches, including 509 additions to the two earlier batches. Through the numeric work, the union reached 2,175 distinct matches. Some expressions use reviewed helper definitions. Supplemental generated tests and elementary function comparisons are separate. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/design-doc/01-computing-with-exact-real-and-complex-numbers-in-a-live-lisp-runtime.md) for limits on transcendental precision, underflow and exact argument range.
 
 ## Sharing array storage and transforming sequences

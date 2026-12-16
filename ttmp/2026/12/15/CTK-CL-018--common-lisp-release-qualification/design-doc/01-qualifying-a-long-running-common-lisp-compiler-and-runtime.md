@@ -211,6 +211,22 @@ An uncaught host exception ended a run in `CHARACTER.2`. The name supplied to `C
 
 `sources/06-types-escape.txt` preserves eight mismatches and the interruption. `sources/06-types.tsv` records all 3,446 names in the new six-chapter run with zero mismatches. The run used an x64 VM and a fresh registry. It covers hash tables, packages, structures, types and classes, strings and characters. The targeted tests ran separately with checks off and on. These receipts make no assertion about the native backend or the state inherited by a chapter in a complete run.
 
+### Distinguish number generation from field rendering
+
+The archived `FORMAT.E` tests generate inputs by sampling exponents from a logarithmic interval. An error while computing the number can look like a formatting failure in the harness. Evaluate each producer before counting field mismatches. The [EXP and EXPT definitions](https://www.lispworks.com/documentation/HyperSpec/Body/f_exp_e.htm) and the [underflow condition](https://www.lispworks.com/documentation/HyperSpec/Body/e_floa_3.htm) provide the language context. The trapping policy here is an implementation choice.
+
+```lisp
+(let* ((small least-positive-single-float)
+       (candidate (exp (+ 1/4 (log small)))))
+  (values (float-precision candidate)
+          (= small candidate)
+          (= candidate (float (rationalize candidate) candidate))))
+```
+
+The reference and the corrected implementation produce a positive result with one significant bit. The mathematical factor exp(1/4) is strictly between 1 and 1.5. Rounding to nearest at the bottom of the format still gives one unit. The old tiny-result check for a function such as sine asked whether the **input** was zero. That test is unsuitable for a real exponential, which has no finite zero. Check for a host result of zero, then use the existing explicit conversion policy in `src/world/real.ts` for narrowing. The same rule applies to approximate real `EXPT` after handling zero, integer exponent and complex cases. Globally relaxing the arithmetic rule would also affect `SCALE-FLOAT` and rational arithmetic.
+
+`scripts/87-fields.lisp` observes the logarithm, sum, exponential, print and rationalization in sequence. Compare `sources/87-before-log.txt` with `sources/08-exp.txt`. Five of the eight CTK samples originally failed in `EXP`. All eight now complete and round-trip. SBCL and CTK can print different decimal strings that recover the same value. `test/complex.test.ts` separately checks rounded zero at half the least subnormal and below, both formats, exact subnormal units and the lower side of the normal range. `sources/08-numbers.txt` records the 663 historical numeric comparisons.
+
 ## Read the current evidence correctly
 
 The [upstream ANSI tests](https://github.com/sbcl/ansi-test) are a source of executable examples. Registration identifies named tests and their expected values. The local harness supplies any helper definitions needed to execute an expression. A differential run executes a chosen input under another implementation, such as SBCL, and compares the observations. A semantic obligation can require many such cases, and a single case can exercise many obligations.

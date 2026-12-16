@@ -1,0 +1,49 @@
+#gate node_modules ready
+#gate cl/print-fields: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/f1db13-j5/enforce on CPUs 0,1,2,3; whole; 2026-12-16T06:26:01.665Z
+#gate enforced: 535 of the tree's 9264 files (its declared inputs), traced
+SBCL
+FIELD "~2f" 1 "1."
+FIELD "~3@f" 1 "+1."
+FIELD "~2f" 1.1 "1."
+FIELD "~0f" 0.01 ".01"
+FIELD "~0,0f" 0.01 "."
+FIELD "~3f" 9.9999 "10."
+FIELD "~5e" 1.0 "1.e+0"
+FIELD "~6e" 1.0 "1.0e+0"
+FIELD "~7e" 1.0 " 1.0e+0"
+FIELD "~e" 1.0 "1.0e+0"
+FIELD "~1f" 1 "1."
+FIELD "~0f" 1 "1."
+FIELD "~2,0f" 1 "1."
+SMALL SINGLE-FLOAT 1 0 "1.4012985e-45" T
+SMALL SINGLE-FLOAT 1 1/4 "1.4012985e-45" T
+SMALL SINGLE-FLOAT 24 0 "1.1754907e-38" T
+SMALL SINGLE-FLOAT 24 1/4 "1.50936e-38" T
+SMALL DOUBLE-FLOAT 1 0 "4.940656458412465d-324" T
+SMALL DOUBLE-FLOAT 1 1/4 "4.940656458412465d-324" T
+SMALL DOUBLE-FLOAT 53 0 "2.2250738585072627d-308" T
+SMALL DOUBLE-FLOAT 53 1/4 "2.8570513883307885d-308" T
+
+CTK
+FIELD "~2f" 1 "1."
+FIELD "~3@f" 1 "+1."
+FIELD "~2f" 1.1 "1."
+FIELD "~0f" 0.01 "."
+FIELD "~0,0f" 0.01 "."
+FIELD "~3f" 9.9999 "10."
+FIELD "~5e" 1.0 "1.e+0"
+FIELD "~6e" 1.0 "1.0e+0"
+FIELD "~7e" 1.0 " 1.0e+0"
+FIELD "~e" 1.0 "1.0e+0"
+FIELD "~1f" 1 "1."
+FIELD "~0f" 1 "1."
+FIELD "~2,0f" 1 "1."
+SMALL SINGLE-FLOAT 1 0 "1.0e-45" T
+SMALL SINGLE-FLOAT 1 1/4 "1.0e-45" T
+SMALL SINGLE-FLOAT 24 0 "1.1754907e-38" T
+SMALL SINGLE-FLOAT 24 1/4 "1.5093599e-38" T
+SMALL DOUBLE-FLOAT 1 0 "5.0d-324" T
+SMALL DOUBLE-FLOAT 1 1/4 "5.0d-324" T
+SMALL DOUBLE-FLOAT 53 0 "2.2250738585072626d-308" T
+SMALL DOUBLE-FLOAT 53 1/4 "2.8570513883307883d-308" T

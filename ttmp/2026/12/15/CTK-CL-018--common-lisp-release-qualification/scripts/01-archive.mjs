@@ -12,13 +12,23 @@ import { memFS } from '@go-go-golems/ctk-run/wasi';
 export const revision = 'b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b';
 export const digest = '751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9';
 
-export function filesystem(cache) {
+// Both the CTK memory filesystem and the SBCL oracle import the same
+// reviewed bytes. The visitor runs synchronously while its tree exists.
+export function withArchive(cache, visit) {
   const file = join(cache,'archives','ansi-test-'+revision+'.tar.gz');
   const raw = readFileSync(file);
   assert.equal(createHash('sha256').update(raw).digest('hex'),digest);
   const dir = mkdtempSync(join(tmpdir(),'ctk-rt-'));
   try {
     execFileSync('tar',['-xzf','-','--strip-components=1','-C',dir],{input:raw});
+    return visit(dir);
+  } finally {
+    rmSync(dir,{recursive:true,force:true});
+  }
+}
+
+export function filesystem(cache) {
+  return withArchive(cache, dir => {
     // The plain WASI tree has no mtime. Import files through the real Lisp
     // provider so compile-and-load sees the time of each initial write.
     const fs = memoryFiles(memFS());
@@ -42,7 +52,5 @@ export function filesystem(cache) {
     collect('');
     console.log('TREE',digest,count);
     return fs;
-  } finally {
-    rmSync(dir,{recursive:true,force:true});
-  }
+  });
 }

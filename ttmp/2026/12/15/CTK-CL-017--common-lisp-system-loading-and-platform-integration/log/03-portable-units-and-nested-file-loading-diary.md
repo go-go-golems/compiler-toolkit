@@ -591,3 +591,125 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- plan test --base 54feebc --suites cl/octet-arrays,cl/file-receive,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-arrays,cl/file-receive,typecheck/apps/common-lisp
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- plan test --base 54feebc --suites cl/octet-regression,cl/octet-arrays,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-regression,cl/octet-arrays,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-octet.local.ts
 ```
+
+## Step 11 — Transfer revised compiled files between both host architectures
+
+The octet leaf changed the portable literal grammar. I regenerated the transport fixtures under runtime revision `ctk-cl-core/2` and verified both cross-architecture directions in `0b08620`.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Compiled a trusted fixture with a specialized constant containing 0, 128 and 255. Kept the existing bignum, rational, circular data, initializer and non-local control checks.
+- Captured the binary payload from each host’s Gate job in `16-v2-arm64.txt` and `16-v2-x64.txt`. Each receiving job reads the other host’s payload, verifies its recorded SHA-256 and calls both host and Lisp entry points.
+- Compared the sample package, macro and reader before and after an increment change with SBCL.
+
+### Why
+
+A same-host encode/decode pair cannot by itself demonstrate that the file excludes native addresses and host layout assumptions. Re-executing a decoded unit also tests that the load-time object table belongs to the load operation.
+
+### What worked
+
+Gate r8347 passed all three producer and reference items. Both producers emitted 3,129 bytes with digest `237f212a1c894baeca84d61f7ec1b1cebe5cae97f99b9cc489c535cbff0e45af`. Gate r8392 passed all six items including 42 portable cases per checks mode on each host. Both directions produced `((UNSIGNED-BYTE 8) (0 128 255))` through the VM and native execution. The SBCL reference returned `41 42` and `42 44`, matching both modes.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+Both runs spent much of their elapsed time queued for memory or cores. `16-v2-plan.txt` and `17-v2-wait.txt` preserve the scheduler explanations. These are correctness results. No file throughput estimate follows from the queue times.
+
+### What was tricky to build
+
+Reusing the previous revision’s logs would exercise the rejection of old data. Each receiver now lists its new input logs in the suite declaration so Gate can reproduce exactly which payload it saw.
+
+### What warrants a second pair of eyes
+
+The digest checks the transfer from a particular producer. The receiver’s assertion compares program results, so future legal encodings can differ between architectures.
+
+### What should be done in the future
+
+I merged the coordinator’s additional native resource-management changes as `906443f`. The combined host request repeats both receivers after this change.
+
+### Code review instructions
+
+Read `scripts/11-transfer.mjs` and the two `sources/17-v2-*.txt` per-host packet logs. The recorded inputs include the actual Base64 data for another run.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-emit,cl/file-sbcl && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/file-emit,cl/file-sbcl; npm run -s gate -- unlink 63-file-transfer.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8347 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-v2-plan.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-v2-plan.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8347 cl/file-emit@arm64 --tail 24 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-v2-arm64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-v2-arm64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8347 cl/file-emit@x64 --tail 24 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-v2-x64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-v2-x64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8347 cl/file-sbcl@x64 --tail 24 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-v2-sbcl.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/16-v2-sbcl.txt|cut -c1-180
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-receive,cl/portable-files,cl/file-sbcl,typecheck/apps/common-lisp && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/file-receive,cl/portable-files,cl/file-sbcl,typecheck/apps/common-lisp; npm run -s gate -- unlink 63-file-transfer.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8392 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-v2-wait.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-v2-wait.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8392 cl/file-receive@arm64 --tail 38 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-v2-arm64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-v2-arm64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8392 cl/file-receive@x64 --tail 38 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-v2-x64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-v2-x64.txt|cut -c1-180
+git merge --no-edit dfa00b6
+```
+
+## Step 12 — Measure both Flexi copy strategies across all 51 source and destination variants
+
+The file comparison group has no quick switch. Its exact cost depends on the text and copy strategy. I used every variant once as input and once as output for each strategy, then estimated all combinations using the measured cost of each source. Commit `980dd60` added the reproducible sample and quiet timing command.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Enumerated the pinned test files using the upstream `create-test-combinations` function. The filesystem independently supplied the complete set of expected filenames.
+- Selected the destination four positions after each source within a text family, wrapping around the end. The list contains groups of three line-ending variants. The offset advances to another group when available and changes line endings in every family.
+- Ran the upstream copying and byte comparison functions twice per source and varied the four direction pairs. Alternating the order of the two strategies limits warmup bias. Checked that every source and every target occurs exactly once per strategy.
+- Summarized the raw JSON lines using `scripts/13-project.mjs` and preserved the quiet-host CPU report alongside them.
+
+### Why
+
+An aggregate mean extrapolated from 102 copies would understate the cost. Within a family of n variants there are n squared source and destination pairs, two strategies and four direction pairs. Each observed source and strategy represents 4n cases. The Unicode family has both the largest files and the most targets.
+
+### What worked
+
+The one-source pilot passed through both upstream copy strategies. On uu, Gate r8400 measured 37.37 seconds for setup and 160.33 seconds for all 102 byte comparisons. The line strategy used 126.15 seconds and the sequence strategy 34.18 seconds. The total projection for 3,672 copies is 133.14 core-minutes before setup. CPU 11 measured 3,796 MHz before and 3,795 MHz after. Peer activity within the CPU group stayed at or below 1.1%.
+
+### What didn't work
+
+The first timing plan printed `gate: unknown argument --label`. The plan takes no label. A second attempt hit `error: unable to create temporary file: Read-only file system` while making the Git tree. The same command with Git access printed the single x64 timing demand. The state and plan commands are recorded below. `git diff --cached --check` caught `13-transit-plan2.txt:7: new blank line at EOF.` I removed the trailing blank line before committing. A separate inspection using `tail -4` on multiple files printed `tail: option used in invalid context -- 4` and succeeded with `tail -n 4`.
+
+### What I learned
+
+Unicode alone projects to 107.26 of the 133.14 core-minutes. The measured line strategy spent about 3.7 times as long as the bulk strategy for this set of inputs. The test calls include transcoding, I/O, and equality checks. Assigning the whole difference to the VM, dispatch or a particular encoding would require a separate profile.
+
+### What was tricky to build
+
+Use the same fixture in pilot, ordinary correctness and timed modes. Only the dedicated timing request samples a clock. An earlier `cl/flexi` run supplied the pinned data on uu. The measurement script checks that this data exists before starting the timer.
+
+### What warrants a second pair of eyes
+
+The projection assumes the sampled destination and open directions are representative for that input and strategy. It does not account for contention, queueing, warmup differences or progress reporting inside COMPARE-FILES.
+
+### What should be done in the future
+
+Partition the full Cartesian product by family. For Unicode use separate input encoding and byte order groups. This adds four more system loads, projected at 139.99 total core-minutes for all eleven groups.
+
+### Code review instructions
+
+Inspect `scripts/13-transcodes.mjs`, `gate/63-transcode.ts`, `sources/cl17-13-flexi.jsonl` and `sources/13-estimate.txt`. The full timing request and results are in `cl17-13-flexi.txt`. The row-level result records the source, destination, strategy, directions and elapsed time.
+
+### Technical details
+
+```sh
+npm run -s gate -- plan test --base 54feebc --suites cl/flexi-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-probe
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-transcode.ts && npm run -s gate -- plan timing --label cl17-13-flexi
+npm run -s gate -- plan timing
+sed -i '${/^$/d;}' ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-transit-plan2.txt
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate timing --label cl17-13-flexi --out ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources --
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8400 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-transit-wait.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-transit-wait.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8400 bench/timed@x64 --tail 8 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-transit-running.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-transit-running.txt|cut -c1-180
+node ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/13-project.mjs ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-13-flexi.jsonl | tee ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-estimate.txt
+npm run -s gate -- unlink 63-transcode.local.ts
+```

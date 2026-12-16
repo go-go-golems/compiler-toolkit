@@ -1,0 +1,27 @@
+CTK Flexi Streams projection, 980dd60+, v24.18.0 x64
+One fresh system load took 37.37 seconds. Each scheduled family adds one load.
+
+| Text family | Copies checked | Matrix | Line sample (s) | Sequence sample (s) | Projected matrix (min) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| kafka | 18 | 648 | 20.22 | 5.19 | 15.25 |
+| tilton | 12 | 288 | 9.79 | 2.53 | 4.93 |
+| mac_chars | 12 | 288 | 0.82 | 0.29 | 0.45 |
+| hebrew | 12 | 288 | 7.79 | 2.32 | 4.04 |
+| russian | 12 | 288 | 1.49 | 0.47 | 0.78 |
+| xjt | 6 | 72 | 1.30 | 0.86 | 0.43 |
+| unicode_demo | 30 | 1800 | 84.73 | 22.53 | 107.26 |
+
+Unicode by input encoding and byte order, setup included
+unicode_demo_utf8_lf.txt 360 18.45 minutes
+unicode_demo_ucs2_lf_le.txt 360 19.78 minutes
+unicode_demo_ucs2_lf_be.txt 360 20.93 minutes
+unicode_demo_ucs4_lf_le.txt 360 27.12 minutes
+unicode_demo_ucs4_lf_be.txt 360 24.09 minutes
+
+Measured 102 copies in 160.33 seconds.
+copy-stream 126.15 seconds.
+copy-stream* 34.18 seconds.
+Projected 3672 copies in 133.14 core-minutes, or 137.50 including one fresh system load per family.
+Scheduling Unicode in its five input groups adds four more fresh loads, bringing the projection to 139.99 core-minutes.
+Each source and copy method contributes its observed time multiplied by the number of target variants and four I/O direction pairs.
+The estimate ignores direction and target effects, variation in VM warmup, contention, queueing and the overhead of the upstream test runner.

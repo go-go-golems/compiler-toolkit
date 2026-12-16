@@ -1,0 +1,15 @@
+.gate.d/94-transport-timing.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/94-transport-timing.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 94-transport-timing.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/94-transport-timing.ts (1 .local: this worktree's own)
+timing timing/cl16-transport-repeat for ctk-cl-016-preflight on tree b19ef8ab2e60acfc (HEAD 00b4957 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree b19ef8ab2e60acfc in 5.3 s
+submitted r7672: timing timing/cl16-transport-repeat: 1 items, expected under a minute (measured times)
+PASS  timing timing/cl16-transport-repeat (r7672) on tree b19ef8ab2e60acfc after 0:08: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 9ebf1a008e43; this checkout is tree 677a1142da344f8c)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j7673: at its start 0 cores of other work (none), load 3.67 14.00 11.39
+timed job j7673: at its end 0 cores of other work (none), load 3.41 13.60 11.28
+results: /tmp/ctk-cl-016-preflight/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources/cl16-transport-repeat.jsonl, cl16-transport-repeat.state.txt
+removed .gate.d/94-transport-timing.local.ts

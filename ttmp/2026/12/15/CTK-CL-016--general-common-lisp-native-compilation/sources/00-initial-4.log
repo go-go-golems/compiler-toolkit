@@ -1,0 +1,5 @@
+#gate node_modules ready
+#gate cl/counter-sbcl: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/00-counter.mjs --reference
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3b0c21-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-16T01:42:51.270Z
+#gate enforced: 428 of the tree's 8521 files (its declared inputs), traced
+SBCL [ '(41 42)', '(42 :STOP)', '((42 41))' ]

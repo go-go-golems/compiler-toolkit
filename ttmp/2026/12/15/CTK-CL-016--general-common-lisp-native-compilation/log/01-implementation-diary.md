@@ -17,3 +17,130 @@ WhenToUse: "Read before planning or changing this subsystem."
 ---
 
 # Implementation diary
+
+## Step 1 — Check the callback fixture and host interfaces before selecting the design
+
+At the RET4 integration commit `0a88cf6` I opened an independent worktree for design measurements. This step adds ticket probes. The application and toolkit source are unchanged. The first task is to establish a reference for effects and to determine which native entry mechanisms actually work.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, the goal is to create an industrial-grade lisp compiler. continue following the roadmap and for whatever tickets ahead of you Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> As you then go trough the tickets and work (in parallel subagents or serially), before you start a ticket, make sure to flesh out the design document in full with all the gained new knowledge, and then start working on them, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each ticket is done,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>
+> Do add some "retrospective" tickets in there that are used to assess and refactor and tighten up things and take a step back, to stay in line with building a powerful reusable toolkit, using common lisp as a pressure point to make the thing coherent, elegant, reusable, consistent, around a set of sound core components.
+>
+> Leverage the fact that we can so easily define IRs and compiler passes and different approaches to be bold and not hesitate to run experiments and try different avenues.
+>
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation** Revisit the general native compiler guide using the completed runtime and the evidence from the object review before implementing CL-016.
+
+**Inferred user intent** Make compiler choices measurable and keep the semantics of closures, calls, control transfer and collection observable across implementations.
+
+### What I did
+
+I read the verified schedule in `bytecode.ts`, invocation and dynamic control in `machine.ts`, the initial guide and the Node native Run sources. `scripts/00-counter.mjs` inspects the already compiled stages of each top-level form. It compares the example to the required outcomes with forced collection. A separate run asks SBCL for the same values. `00-window.c` and `00-window.mjs` build and load a Node-API function with the installed Node headers and update a bounded subarray. `01-transport.mjs` generates two equivalent functions with `mid.program()` and links the module through `@go-go-golems/ctk-run/native`. The first entry receives scalar i64 arguments. The second uses constant i64 memory offsets. A fixture-specific Node addon invokes the actual array exports on a caller-owned buffer.
+
+### Why
+
+The retained closure changes the same cell across calls. The second invocation abandons the regular result path. The cleanups expose repeated work, and a live value crosses the callback. The host probe distinguishes the existing request protocol from the generated machine code and from the cost of dispatch between host and target.
+
+### What worked
+
+`npm install --offline --ignore-scripts` added 40 packages without a tracked change. The local scheduler passed all three initial cases on `0159650a347660db`. SBCL and CTK returned `(41 42)`, `(42 :STOP)` and `((42 41))`. The VM created one shared cell. The second invocation took 57 VM instructions after the preceding call, including the surrounding source form. The local Node v24.18.0 headers provided Node-API 10. The subarray moved from `0, 1` after the first call to `-2, -1` after the second and the outside words remained `-7, 42`. The same request on both hosts, `r7661`, passed 5/5 including SBCL on uu. The minimal linked module also passed locally on `26c98d5c5b6a7b35`.
+
+### What didn't work
+
+`ls ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/` returned `No such file or directory` on the fresh worktree because empty directories were absent from Git. I created gate, scripts and sources before writing the probes. `ls -td /home/manuel/.cache/ctk-gate/gated/local-jobs/* | head -1` reported `ls: write error: Broken pipe` after displaying the requested name. I checked the suite name and tree in its job log. No compiler or loader error in the local probes.
+
+### What I learned
+
+The generated descriptor has an array entry for each exported function. Its call ABI is already shared between AArch64 and x86-64. The runtime installation routine also installs signal handlers, reserves a memory and records pointers in process registries. A bounded synchronous call to a compiler-owned leaf function can avoid that global lifetime. The timing study will decide whether this narrower entry is useful.
+
+### What was tricky to build
+
+The C test knows its exact generated module and checks its ABI, arity and view length. Its temporary linkage is a controlled experiment. A production loader needs to validate its supported instruction subset and lifetime separately. A pointer to a subarray can only be used during the synchronous call.
+
+### What warrants a second pair of eyes
+
+The native loader and compiler must agree on the i64 representation and on which operations are legal when no runtime is installed. Read `packages/backend/src/abi.ts`, `packages/run/src/native/runtime.h`, and `scripts/01-transport.c` together.
+
+### What should be done in the future
+
+Measure the scalar pipe, scalar array entry and window entry under the timing scheduler. Use the observations to complete the intern guide. Upload that guide before starting the implementation.
+
+### Code review instructions
+
+Read the three local `sources/00-initial-*.log` files and `sources/01-transport-local.log`. The latter contains checksum observations only. The design file will name the selected mechanism and the failed alternatives.
+
+### Technical details
+
+```sh
+git worktree add -b ctk-cl/016-preflight /tmp/ctk-cl-016-preflight 0a88cf6
+cd /tmp/ctk-cl-016-preflight
+npm install --offline --ignore-scripts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/56-probes.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/window-probe,cl/counter-vm,cl/counter-sbcl; npm run -s gate -- unlink 56-probes.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/56-probes.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 235f3ad --no-supersede --suites cl/window-probe,cl/counter-vm,cl/counter-sbcl; npm run -s gate -- unlink 56-probes.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/57-transport.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/transport-probe; npm run -s gate -- unlink 57-transport.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/57-transport.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 235f3ad --no-supersede --suites cl/transport-probe; npm run -s gate -- unlink 57-transport.local.ts
+```
+
+## Step 2 — Measure the call boundary and complete the pre-implementation guide
+
+The two generated forms from `00b4957` passed both architectures. I replaced the preliminary child-host design with a measured fixed-memory entry for compiler-generated code, completed the implementation guide and uploaded the reading copy before any production work.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I compared scalar host calls, the existing array entry and generated loads and stores on a caller-owned scratch view. Six balanced orders used identical inputs and 4,864 calls per batch. I reran the entire timing after the concurrent RET4 requests finished. I read the source schedule in the job log, checked PCs 0 through 27 and described the required continuation and root ownership for each group. I checked prior numeric backend clients before deciding which tests need migration.
+
+### Why
+
+The preliminary plan allowed either growing the process protocol or testing a direct linker. The same CPU made the cost of process transitions measurable. The in-process caller must have a restricted domain and an independent module lifetime. RET4's class callback demonstrated the need to commit state before an unknown operation and reacquire any assumptions it can invalidate.
+
+### What worked
+
+`r7667` passed the native transport on x86-64 and AArch64. `r7672` on CPU 15 reported 16,910.89, 15,618.97 and 16,802.61 ns per call through the scalar host. The fixed memory form took 98.50, 97.08 and 100.68 ns for the same widths. The scalar array form took 103.01, 101.89 and 103.63 ns. All word and bounds checks passed. The in-process forms have similar crossing costs. A single fixed-memory signature supports the extent of a compiled frame. `docmgr doctor` passed. The guide had 7,332 words and 11 balanced examples. The upload reported `OK: uploaded CTK-CL-016 General native compilation after the runtime review.pdf -> /ai/2026/12/15/Compiler-Toolkit/Common-Lisp`.
+
+### What didn't work
+
+`r7670` passed, but the timing state recorded substantial use of neighboring CPUs, including 55.7% on CPU 30. I preserved it as a separate run. The repeat had zero other scheduler cores at its start and end and 0–0.7% observed utilization of adjacent CPUs. The first attempt to assemble the new guide in the orchestration tool failed before executing, with `SyntaxError: missing ) after argument list` in a quoted string replacement. I generated the text in sections and checked the written file. No production paths changed during this step.
+
+### What I learned
+
+The process call measures encoding, marshalling and the round trip. This experiment says little about total runtime with live packets, guards and debugger state. We need independent end-to-end measurements and throughput counters before deciding where generation pays.
+
+### What was tricky to build
+
+The fixture uses exactly two known functions and links them at build time. It can prove the array entry convention without solving arbitrary native module ownership. Production work still has to validate the permitted Mid operations, manage module handles and close them independently.
+
+### What warrants a second pair of eyes
+
+Review platform support and ownership at the loader boundary. Compare the effect table to the source switch in `bytecode.ts` and the expected request timing to `Machine.drive`. Check the counts of a multiple-value packet before attempting an optimization.
+
+### What should be done in the future
+
+Implement the site analysis, loader and lowering in independent worktrees. The coordinator owns the shared contract, application builder, machine integration, cumulative Gate verdict and report.
+
+### Code review instructions
+
+Read `design-doc/01-compiling-live-common-lisp-functions-through-mid-and-native-code.md`, `sources/01-transport-repeat.csv` and the two CPU state files. Recompute with `scripts/01-compare.py`. The ticket's design worktree is `/tmp/ctk-cl-016-preflight`. Its base is the RET4 production commit. Future verification compares to `e888dc4`, the final docmgr closure commit.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/94-transport-timing.ts && PATH="/tmp/ctk-cl-016-preflight/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-016-preflight/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources tools/bench/uu.sh cl16-transport; npm run -s gate -- unlink 94-transport-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/94-transport-timing.ts && PATH="/tmp/ctk-cl-016-preflight/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-016-preflight/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources tools/bench/uu.sh cl16-transport-repeat; npm run -s gate -- unlink 94-transport-timing.local.ts
+python3 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/01-compare.py cl16-transport-repeat > ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources/01-transport-repeat.csv
+docmgr doctor --ticket CTK-CL-016 --stale-after 30
+cd /home/manuel/code/wesen/go-go-golems/compiler-toolkit
+remarquee upload bundle /tmp/ctk-cl-016-preflight/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/design-doc/01-compiling-live-common-lisp-functions-through-mid-and-native-code.md --name "CTK-CL-016 General native compilation after the runtime review" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```

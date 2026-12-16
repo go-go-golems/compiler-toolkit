@@ -1,0 +1,10 @@
+#gate node_modules ready
+#gate cl/counter-vm: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/00-counter.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3b0c21-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T01:42:51.258Z
+#gate enforced: 428 of the tree's 8521 files (its declared inputs), traced
+definitions {"instructions":184,"calls":68,"cells":1,"collections":1232,"allocations":1232}
+after (funcall *next* #'1+) {"instructions":236,"calls":76,"cells":1,"collections":1242,"allocations":1241}
+after (catch 'stop (funcall *next* (lambda (x) (throw 'stop (values x :stop))))) {"instructions":293,"calls":86,"cells":1,"collections":1271,"allocations":1269}
+after *seen* {"instructions":295,"calls":87,"cells":1,"collections":1275,"allocations":1272}
+CTK [ '(41 42)', '(42 :STOP)', '((42 41))' ]
+units [[{"captures":[],"ops":["closure","defun","done"]},{"captures":[],"ops":["argument","bind","block","closure","leave","done"]},{"captures":[0],"ops":["argument","bind","scope","function","read","literal","call","one","bind","read","set","drop","leave","protect","read","function","read","read","call","one","values","cleanup","function","read","call","drop","resume","done"]}],[{"captures":[],"ops":["literal","specialDef","done"]}],[{"captures":[],"ops":["closure","defun","done"]},{"captures":[],"ops":["argument","bind","block","scope","read","bind","scope","function","read","global","call","one","bind","read","set","leave","leave","leave","done"]}],[{"captures":[],"ops":["function","literal","call","one","specialDef","done"]}],[{"captures":[],"ops":["function","global","function","call","done"]}],[{"captures":[],"ops":["literal","catch","function","global","closure","call","leave","done"]},{"captures":[],"ops":["argument","bind","literal","read","literal","values","throw","done"]}],[{"captures":[],"ops":["global","done"]}]]

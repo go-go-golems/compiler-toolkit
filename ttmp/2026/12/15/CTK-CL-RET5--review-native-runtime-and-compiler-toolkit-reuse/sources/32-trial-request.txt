@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-homes.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/70-homes.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/32-homes-trial for ctk-cl-ret5-homes on tree f312895600319f42 (HEAD c1a1058 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree f312895600319f42 in 6.7 s
+submitted r7962: timing timing/32-homes-trial: 1 items, expected about 1 min (measured times)
+[1:04] r7962: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[2:00] r7962: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[3:05] r7962: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[4:03] r7962: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[5:00] r7962: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[6:00] r7962: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[7:01] r7962: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+PASS  timing timing/32-homes-trial (r7962) on tree f312895600319f42 after 7:07: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config b6b14cfea2dd; this checkout is tree e80d07ed49745d28)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j7963: at its start 11 cores of other work (j7753 test/apps/js; j7786 bench-js-programs; j7809 ladder/js; j7815 front/js; j7838 cl/sequences; j7900 cl/method-long), load 14.86 16.98 17.00
+timed job j7963: at its end 11 cores of other work (j7753 test/apps/js; j7786 bench-js-programs; j7809 ladder/js; j7815 front/js; j7973 cl/scheme-roots-direct; j7975 cl/scheme-roots-checked), load 15.09 16.77 16.93
+results: /tmp/ctk-cl-ret5-homes/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/32-homes-trial.jsonl, 32-homes-trial.state.txt

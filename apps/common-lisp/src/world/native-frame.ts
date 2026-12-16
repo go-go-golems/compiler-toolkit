@@ -1,3 +1,4 @@
+import { assignSlots } from '@go-go-golems/ctk-mid';
 import type { Activation, Original, Request } from './backend.ts';
 import type { Code } from './bytecode.ts';
 import type { Word } from './heap.ts';
@@ -11,7 +12,7 @@ import type { World } from './world.ts';
  * number of values because an untouched packet stays on the activation. */
 export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): FrameLayout {
   let words: number = header.size;
-  const args = new Map<number, number>(), locals = new Map<number, number>(), functions = new Map<Word, number>();
+  const args = new Map<number, number>(), functions = new Map<Word, number>();
   function pair<T>(map: Map<T, number>, key: T) {
     if (!map.has(key)) { map.set(key, words); words += 2; }
   }
@@ -19,11 +20,11 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
   for (const id of code.optional) pair(args, id);
   if (code.rest !== undefined) pair(args, code.rest);
   for (const { id } of code.keys ?? []) pair(args, id);
-  for (const id of code.captures) pair(locals, id);
+  const groups = new Set<readonly number[]>();
   for (const name of kernel?.dependencies ?? []) pair(functions, name);
   const widths: number[] = [];
   for (const { pc, depth, active } of fn.points.values()) {
-    for (const id of active) pair(locals, id);
+    groups.add(active);
     const op = code.instructions[pc];
     if (op.op === 'function') pair(functions, op.name);
     if (op.op === 'call' && op.direct !== undefined) pair(functions, op.direct);
@@ -32,6 +33,15 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
       const d = depth - op.count;
       widths[d] = Math.max(widths[d], op.count);
     }
+  }
+  // The entry group already includes captures. Keep every active identity,
+  // including debugger-visible slots. Only a service can shorten the list.
+  const base = words;
+  const locals = assignSlots(groups);
+  for (const [id, slot] of locals) {
+    const offset = base + 2 * slot;
+    locals.set(id, offset);
+    words = Math.max(words, offset + 2);
   }
   const packets = widths.map(capacity => {
     const offset = words;

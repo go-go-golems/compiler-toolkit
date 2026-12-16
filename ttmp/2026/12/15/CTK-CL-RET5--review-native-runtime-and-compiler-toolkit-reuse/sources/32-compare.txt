@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-homes.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/70-homes.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret5-homes for ctk-cl-ret5-homes on tree 100197fbf2d88eb9 (HEAD eceb02f + changes): 1 demands, 1 items before listing
+  required    cl/stable-homes                     x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/stable-homes)
+submitted r1: test ctk-cl/ret5-homes: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/ret5-homes (r1) on tree 100197fbf2d88eb9 after 0:15: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/stable-homes: part of test's plan
+  (judged by the expectations it was submitted with, config 661d20ec3b70; this checkout is tree 8780c7b8c5f074a6)
+pass  cl/stable-homes @x64                 laptop    ok 1

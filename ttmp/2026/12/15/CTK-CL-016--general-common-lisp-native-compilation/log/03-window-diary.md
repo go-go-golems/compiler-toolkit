@@ -8,12 +8,22 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://packages/run/src/native/build.ts
+      Note: Runtime-free assembly and the Node-API loader
+    - Path: repo://packages/run/src/native/window-image.ts
+      Note: Static range proof and private image lifetime
+    - Path: repo://packages/run/src/native/window.c
+      Note: Native ABI checks and borrowed buffer
+    - Path: repo://packages/run/src/native/window.ts
+      Note: Public fixed-memory entry point
+    - Path: repo://packages/run/test/window.test.ts
+      Note: Typed views, negative cases and repeated release
 ExternalSources: []
-Summary: "Native scratch memory, instructions and lifetime evidence for CTK-CL-016."
+Summary: Native scratch memory, instructions and lifetime evidence for CTK-CL-016.
 LastUpdated: 2026-12-15T21:06:28.769791789-05:00
-WhatFor: "Review the checked in-process caller and reproduce the two-architecture experiments."
-WhenToUse: "Before changing generated leaf code, the node addon or the scratch memory contract."
+WhatFor: Review the checked in-process caller and reproduce the two-architecture experiments.
+WhenToUse: Before changing generated leaf code, the node addon or the scratch memory contract.
 ---
 
 # Window diary
@@ -151,3 +161,76 @@ npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites cl/window-
 npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites typecheck/packages/run,test/packages/run,cl/window-image-probe
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 0c908f6 --no-supersede --suites typecheck/packages/run,test/packages/run,cl/window-image-probe
 ```
+
+## Step 3 — Count mappings and exercise failures at both boundaries
+
+The new tests check Linux executable mappings independently of the loader's own bookkeeping. A successful `close()` must remove the final mapping even when JavaScript still holds the closed object. The caller uses that same method when retiring a compiled unit.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Verify the exact safety properties of the synchronous path and show that an actual release error is detected.
+
+**Inferred user intent** A long-lived session must be able to outlive earlier host limits and repeatedly replace code without growing a native registry.
+
+**Commit (code)** `d6340be` — expose `nativeWindow`, verify generated accesses and bind an image to the synchronous ABI.
+
+### What I did
+
+- Added `scripts/11-views.mjs`. It checks that the count of executable image mappings in `/proc/self/maps` increases by one, that shrinking a buffer invalidates its tail view and that growing the same buffer restores the view. Transferring the backing store detaches it. The final count returns to baseline.
+- Exercised 4,097 independent load, invoke and close operations against one assembled image via `withWindowImage`. Retained the count in caller-owned memory between calls. Separately linked two versions of a module, closed the first and invoked the second.
+- Tested negative and fractional indices, NaN, infinity, an out-of-range integer that would wrap to zero in u32, unsigned and shared arrays, detached storage, a forged length property, forbidden module state, a wrong signature and a wrong return, unsupported operators, high and negative offsets, dynamic addressing and a sparse switch. One custom Mid plan moves a valid store beyond the declared prefix after the ordinary optimizations.
+- Added an explicit native export index and kind check. `scripts/12-descriptor.mjs` deliberately reaches the private addon using known local compiler output. It supplies a version mismatch, a non-exported function, a scalar signature, the wrong function count and an oversized width. Every refusal must release its mapping. The test then opens a valid leaf, mutates the supplied widths, verifies the original bound and closes the handle.
+- Related the five implementation and test files with `docmgr doc relate --doc`. Kept the experiment configuration and evidence in the ticket.
+
+### Why
+
+An invocation counter cannot show that a library was unloaded. Even an image repeatedly opened at the same name can continue to work while a lost handle keeps its code mapped. Testing the actual mappings immediately after closing and also comparing two independently compiled images distinguishes these outcomes.
+
+### What worked
+
+The view probe passed locally on `abfa0c4c997a1b08`. The expanded Run suite passed on `87d4b0867fe153d3`. After restoring the planted fault and adding descriptor checks, the complete local request passed 12 items on `a850f579c7dbd75a`. Remote Gate `r7692` passed all **23 items** on `8c40905d204ec64e`. Run passed **19 tests in each checks mode on each host**, including the seven new tests. Both hosts passed the three native probes. Type checking passed on uu.
+
+The Gate test-file records on uu were 1,553 ms with checks off and 1,543 ms with checks on. Each mode completed the repeated image exercise in about 566 ms. These are enforced test costs under the scheduler. The compiler benchmark remains a separate timing request.
+
+### What didn't work
+
+- `sed -n '1,115p' packages/mid/test/plan.test.ts` reported `sed: can't read packages/mid/test/plan.test.ts: No such file or directory`. The actual plan customization examples are in `packages/mid/test/opt.test.ts`.
+- I temporarily replaced `dlclose(w->image);` in `release` with a comment. `npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites test/packages/run` on `24f749d9e723ce3e` failed as intended. It reported `checks-off 17 (2 failed), checks-on 17 (2 failed)`. In the log for `7c0c79-j2`, the first close left `2 !== 1` mappings and closing one independent image left `4 !== 3`. I restored the exact statement and verified its file diff was empty before tightening the separate descriptor checks. The planted leak was never committed.
+
+### What I learned
+
+The physical view length is essential even when the backing buffer is large enough to contain the requested prefix. A caller can present a shorter subarray and shadow its JavaScript length property. Node-API reports the actual count and byte offset. The C checks caught both short subarrays and invalidated resizable views.
+
+### What was tricky to build
+
+The addon's lifetime differs from the lifetime of any one image. The observer counts only executable mappings of private `.so` files. The `.node` module stays loaded and supplies future handles. The tests keep a signed word in host memory and increment it once per load, so an implementation that failed to invoke the function would also fail.
+
+### What warrants a second pair of eyes
+
+The trusted input is a compiler-built Mid program. The loader cannot make hostile machine code safe. Any change allowing calls, address calculations, vector accesses or unbounded native recursion would require a new argument for safety before extending the instruction set.
+
+### What should be done in the future
+
+The coordinator will run the integrated checkpoint against the Lisp lowering, pool ownership and callback tests. Reuse the supplied probes if changing the Node header setup or the descriptor ABI.
+
+### Code review instructions
+
+Start with `packages/run/test/window.test.ts` and compare the two mapping tests to `sources/15-planted-leak-local.txt`. Follow `scripts/12-descriptor.mjs` into `valid` and `release` in `window.c`. Read `sources/16-complete-remote.txt` for both architectures and `sources/16-window-file-x64.txt` for the seven test names and costs.
+
+### Technical details
+
+```sh
+npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites cl/window-views
+npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites typecheck/packages/run,test/packages/run,cl/window-image-probe,cl/window-views
+npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites typecheck/packages/run,test/packages/run,cl/window-image-probe,cl/window-views,cl/window-descriptor
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 0c908f6 --no-supersede --suites typecheck/packages/run,test/packages/run,cl/window-image-probe,cl/window-views,cl/window-descriptor
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7692 test/packages/run@x64 --tail 400
+```
+
+### Delivery
+
+**Commit (code)** `40096b4` — verify export indices in the addon, exercise the static and runtime bounds and prove mapping release beyond the previous host slot count.
+
+`docmgr validate frontmatter` and `docmgr doctor --ticket CTK-CL-016 --stale-after 30` passed. I ran `npm run -s gate -- unlink` to remove only the local `60-window` link. `git diff --check 0c908f6..HEAD` was clean. The coordinator owns integration, the combined checkpoint, the report and the upload.

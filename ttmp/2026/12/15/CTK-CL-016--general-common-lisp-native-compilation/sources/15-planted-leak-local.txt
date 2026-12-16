@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 60-window.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/60-window.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/016-window for ctk-cl-016-window on tree 24f749d9e723ce3e (HEAD d6340be + changes): 1 demands, 1 items before listing
+  required    test/packages/run                   x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/packages/run)
+submitted r1: test ctk-cl/016-window: 8 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+FAIL  test ctk-cl/016-window (r1) on tree 24f749d9e723ce3e after 0:12: 8 items, 8 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/run: part of test's plan
+  (judged by the expectations it was submitted with, config 951310e88ef7; this checkout is tree b5380a159a6d0b32)
+FAIL  test/packages/run @x64               laptop    checks-off 17 (2 failed), checks-on 17 (2 failed)
+      test/packages/run/checks-off on laptop: 2 failed (17 passed): checks-off/test/window.test.ts: fail: the same image can be opened, called and released beyond the spec host slot limit: Expected values to be strictly equal:
+      test/packages/run/checks-on on laptop: 2 failed (17 passed): checks-on/test/window.test.ts: fail: the same image can be opened, called and released beyond the spec host slot limit: Expected values to be strictly equal:
+ledger: 8 required items: 6 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/packages/run @x64  checks-off/test/window.test.ts  [j2]
+  fail     test/packages/run @x64  checks-on/test/window.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/packages/run@x64

@@ -1,0 +1,18 @@
+.gate.d/51-entry.local.ts -> ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/51-entry.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-entry.local.ts -> ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/51-entry.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret6-units for ctk-cl-ret6-units on tree d4584a0e41ed49e9 (HEAD b6a9837 + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/entry                            x64
+  --also typecheck/apps/common-lisp: test takes it already
+  --also cl/entry: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/entry)
+submitted r1: test ctk-cl/ret6-units: 2 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/ret6-units (r1) on tree d4584a0e41ed49e9 after 0:14: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/common-lisp,cl/entry: part of test's plan
+  (judged by the expectations it was submitted with, config 0017a7a3ad64; this checkout is tree 75c04573e79f6548)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/entry @x64                        laptop    checks-off 44, checks-on 44
+removed .gate.d/51-entry.local.ts

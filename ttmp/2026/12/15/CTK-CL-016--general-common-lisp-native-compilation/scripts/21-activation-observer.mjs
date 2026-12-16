@@ -133,7 +133,7 @@ function observe(s, linked) {
     if (frame.controls.some(c => c.kind === 'pending')) counts.pending++;
 
     let entry = pc;
-    if (frame.unit.executable) {
+    if (frame.executable) {
       assert.equal(event.id, id);
       assert.equal(event.pc, pc);
       assert.notEqual(point.effect, 'direct');

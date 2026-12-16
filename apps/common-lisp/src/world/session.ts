@@ -18,7 +18,7 @@ import { Paths, type FileSystem } from './files.ts';
 import type { FileContext } from './file-loader.ts';
 import { pathnameText } from './pathnames.ts';
 import { Reading } from './read.ts';
-import type { Backend } from './backend.ts';
+import type { Deployment } from './backend.ts';
 import { bytecodeCompiler } from './bytecode.ts';
 import { declarations, Environment, situations } from './environment.ts';
 import { Expansion, MacroRuntime } from './expand.ts';
@@ -54,7 +54,7 @@ export class KernelSession extends Documented {
   private result: Word[] = [];
   private running = false;
   private readonly listeners = new Set<(event: CompileEvent) => void>();
-  private backend?: Backend;
+  private backend?: Deployment;
   private release?: () => void;
 
   constructor(world = new World()) {
@@ -116,8 +116,8 @@ export class KernelSession extends Documented {
   /** Control selection reuse for future calls, including already loaded code. */
   dispatch(): DispatchControl { return this.generics.lookup; }
 
-  /** Select a backend for future units. Omit for bytecode. Existing functions retain their code. */
-  use(backend?: Backend): this { this.backend = backend; return this; }
+  /** Schedule a backend for future units. Omit for bytecode. Existing units keep their selection. */
+  use(backend?: Deployment): this { this.backend = backend; return this; }
   /** Receive detached descriptions of actual expansions. Omit to stop observation. */
   observe(observer?: (event: ExpansionEvent) => void): this { this.macros.observe = observer; return this; }
 

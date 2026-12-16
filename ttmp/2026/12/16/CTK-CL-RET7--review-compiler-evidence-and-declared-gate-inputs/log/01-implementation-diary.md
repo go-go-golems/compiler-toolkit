@@ -255,3 +255,56 @@ python3 ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/51-lineage.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --also cl/proof-lineage --suites cl/proof-lineage; npm run -s gate -- unlink 51-lineage.local.ts
 docmgr task check --ticket CTK-CL-RET7 --id 1lg1,hfv8 && docmgr doctor --ticket CTK-CL-RET7 --stale-after 30
 ```
+
+## Step 5 — Deliver the verified guide and trace the observation to the remote vault
+
+The execution ledger, auditor and corrected guide are committed as `ffd535f`. The full technical report [When a compiler test result belongs to another program](https://github.com/go-go-golems/go-go-parc/blob/main/Projects/2026/12/16/PROJECT%20REPORT%20-%20CTK-CL-RET7%20-%20When%20a%20compiler%20test%20result%20belongs%20to%20another%20program.md) is now published.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Uploaded the expanded PDF and checked its title in the remote Common Lisp library. Wrote a 3,880-word chapter on the path rule, deletion, historical reconstruction and two-host test. Committed just that article in go-go-parc and compared the pushed commit with the remote main reference.
+
+### Why
+
+The evidence needed by a reviewer includes a way to reproduce an attribution error even if the two program versions both exit successfully.
+
+### What worked
+
+Both vault references were `08861c141b74a1ea0f75eb4aea88cfefd1f11d27` when published. The guide appeared in the device folder alongside the initial design.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+The historical and live audits answer different questions. Preserve their input snapshots independently.
+
+### What was tricky to build
+
+Keep the submitting-client change and deployment of shared services separate. No service restart was necessary for the observed experiment.
+
+### What warrants a second pair of eyes
+
+When reviewing old releases, check dependency ownership before invalidating a reported result. The study looked at five actual requests.
+
+### What should be done in the future
+
+Use the corrected client to qualify the integrated Lisp branch. Track remaining infrastructure limits in the guide.
+
+### Code review instructions
+
+Open `sources/03-edits.txt` and the last two chapters of the guide, then run the commands in the vault report against the ticket directory.
+
+### Technical details
+
+```sh
+remarquee upload bundle /tmp/ctk-cl-ret7-evidence/ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/design-doc/01-preserving-the-identity-of-executable-ticket-inputs-in-gate.md --name "CTK-CL-RET7 Which inputs a Gate result proves - verified guide" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep RET7
+test ! -e '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET7 - When a compiler test result belongs to another program.md' && test -z "$(git -C ../go-go-parc log --oneline origin/main..HEAD)" && mkdir -p '../go-go-parc/Projects/2026/12/16' && mv ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/sources/article.md '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET7 - When a compiler test result belongs to another program.md' && git -C ../go-go-parc add -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET7 - When a compiler test result belongs to another program.md' && git -C ../go-go-parc diff --cached --check -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET7 - When a compiler test result belongs to another program.md' && git -C ../go-go-parc commit -m 'Trace compiler test results to declared Gate inputs and the jobs that ran them' -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET7 - When a compiler test result belongs to another program.md' && git -C ../go-go-parc push origin main && git -C ../go-go-parc rev-parse HEAD && git -C ../go-go-parc ls-remote origin refs/heads/main
+docmgr task check --ticket CTK-CL-RET7 --id upja && docmgr doc relate --ticket CTK-CL-RET7 --file-note "tools/gate/cache.ts:Index the complete Git tree" --file-note "tools/gate/inputs.ts:Resolve one declaration for selection, copy and hashing" --file-note "tools/gate/select.ts:Retain individually declared ticket inputs" --file-note "tools/gate/src/cli.ts:Recognize which nearby proofs can still apply" --file-note "tools/gate/test/cache.test.ts:Regressions for additions, edits, exclusions and deletion" && docmgr ticket close --ticket CTK-CL-RET7 --changelog-entry "Client e9d46aa verified at ffd535f. Passed r9514, observed independent changed driver executions and accurate note-only reuse. CL017 replay r9302 passed all 155. Published verified guide and vault chapter 08861c1." && docmgr doctor --ticket CTK-CL-RET7 --stale-after 30
+```

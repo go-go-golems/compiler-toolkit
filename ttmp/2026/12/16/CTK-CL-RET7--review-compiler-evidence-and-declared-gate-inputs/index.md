@@ -1,17 +1,27 @@
 ---
 Title: Review compiler evidence and declared Gate inputs
 Ticket: CTK-CL-RET7
-Status: active
+Status: complete
 Topics:
     - frontend
     - testing
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://tools/gate/cache.ts
+      Note: Index the complete Git tree
+    - Path: repo://tools/gate/inputs.ts
+      Note: Resolve one declaration for selection, copy and hashing
+    - Path: repo://tools/gate/select.ts
+      Note: Retain individually declared ticket inputs
+    - Path: repo://tools/gate/src/cli.ts
+      Note: Recognize which nearby proofs can still apply
+    - Path: repo://tools/gate/test/cache.test.ts
+      Note: Regressions for additions, edits, exclusions and deletion
 ExternalSources: []
 Summary: Trace declared test inputs from the Git tree through execution and evidence reuse.
-LastUpdated: 2026-12-16T03:40:33.50100535-05:00
+LastUpdated: 2026-12-16T04:39:23.366486671-05:00
 WhatFor: Prevent a changed ticket script from inheriting a result for the previous program.
 WhenToUse: Review a Gate path rule or investigate stale compiler evidence.
 ---

@@ -5,4 +5,4 @@
 - [x] Specify one selection and fingerprint rule with exclusions, scope and cost <!-- t:5y7u -->
 - [x] Fix Gate at the client input boundary with regression tests and documentation <!-- t:1lg1 -->
 - [x] Verify the changed client on declared suites and both hosts, requalify affected Lisp cases <!-- t:hfv8 -->
-- [ ] Publish the retrospective, evidence and release advice <!-- t:upja -->
+- [x] Publish the retrospective, evidence and release advice <!-- t:upja -->

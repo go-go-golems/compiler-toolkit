@@ -148,3 +148,61 @@ Link `gate/62-mid-dispatch.ts`, rerun the command above and compare `wasmBytes` 
 ### Technical details
 
 The probe checks every instruction index in the input schedule plus −1, 2³² and 2⁶³−1. Each multiplication is compared to the exact signed BigInt product shifted right by 64 bits.
+
+## Step 3: Lower the guarded and ordinary native regions
+
+The program now contains one zero-argument, zero-result export per lambda and a single scratch memory sized from the largest frame. PC-based continuations resume real Mid control flow. Every direct instruction up to the next request runs in the generated function. A failed inline guard transfers the original packet stack and requested PC to the machine.
+
+I reused kernel operation emission in `kernel.ts`. A bounded pure entry guards all original definitions, both signed interval endpoints and the tag bit of each argument. Success establishes required parameter bindings and one result packet at the ordinary final service. Failure records the rejected guard and enters the same ordinary body.
+
+### Prompt Context
+
+**User prompt.** See Step 1.
+
+**Assistant interpretation.** Implement native control and operation semantics over the verified schedule, with a test independent of the machine.
+
+**Inferred user intent.** Keep the optional optimization orthogonal to the choice of runtime.
+
+**Commit (probe).** `28922ab` — Probe native Lisp entry dispatch and high multiplication through Mid and WebAssembly.
+
+### What I did
+
+- Merged the coordinator's flow verifier at `5675a2d` via `git merge --no-edit 5675a2d`. The merge revision is `a290985`.
+- Wrote `lowerNative` and `inlineOperator` in `native-mid.ts`, factored `emitKernel`, and added a first WebAssembly differential suite in `native-mid.test.ts`.
+- Submitted `npm run -s gate -- test --here --base a267fee --no-supersede --suites cl/native-application,typecheck/apps/common-lisp` in tmux after linking `gate/58-native.ts`.
+
+### Why
+
+Block parameters carry step and fast-call counts across control joins. Contiguous direct instructions contribute one constant delta. This avoids a memory read and store for every counted instruction. The baseline path emits explicit lane accesses for packet and lexical values. Mid can forward loads where its alias proof permits.
+
+### What worked
+
+Local Gate `r1`, tree `bc9b6eb3ded9daba`, passed the app type check and 8 tests per checks mode. See `sources/31-initial.txt`. WebAssembly results under baseline and standard plans matched exact BigInt endpoints, signed high-product checks, stale callees, rejected tags and comparison results. The Run implementer separately confirmed dense dispatch and signed multiplication in native window request `r7677`.
+
+### What didn't work
+
+No failure in this validation. Application-level linkage and compiled source cases are still pending.
+
+### What I learned
+
+A failed point-of-use guard needs the old function packet, the evaluated arguments and the exact step count before the rejected operation. The guard can safely compute wrapping integer expressions speculatively as long as publication is restricted to the proved path.
+
+### What was tricky to build
+
+Multiplication must untag only one operand. Matching the high half of that product against the sign of the low half distinguishes the valid negative endpoint from positive overflow. The test enumerates the cartesian product of both endpoints and neighbours, signed zero-adjacent integers and the integers around each sign of the square-root limit.
+
+### What warrants a second pair of eyes
+
+Review `inline` and the control join at a failed call. For more than two operands, `/=` keeps the service implementation's set-based distinctness algorithm. An adjacent comparison chain would be incorrect and all-pairs code would grow quadratically.
+
+### What should be done in the future
+
+Check ordinary regions, repeated resume points, optional and required parameters and kernel decline against the newly combined compiler.
+
+### Code review instructions
+
+Start at `lowerNative`, follow `emitFunction` from the entry PC through its resume table, blocks and shared request exit. Run the above Gate suite with the temporary link enabled.
+
+### Technical details
+
+One Wasm page is 65,536 bytes and each signed lane is eight bytes. The program allocates exactly the ceiling of total bytes in the widest frame divided by that page size. The Mid verifier and the toolkit's SSA verifier run on both sides of the selected optimization plan.

@@ -82,3 +82,56 @@ Start at the new implementation section of the design guide and follow `Machine.
 ### Technical details
 
 The baseline scalar run reports nine links and about 134 ms of exclusive assembly time in the instrumented combined profile. RET6 also found that an eager application restore may prepare more than a thousand links, with most never entered. These are hypotheses about possible savings, not measurements of the new policy.
+
+## Step 2: Give one checked window independent entry ranges
+
+I committed the design at `eae1088`, then merged the shared linkage and helper substitution commits `8d2a9ba` and `65a5dec` into this worktree at `806409a`. Run now owns the operation that links several owners' frame lists together. Its returned handles use local function numbers.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Build and verify grouped preparation using the existing checked window loader.
+
+**Inferred user intent** Allow a measured compiler policy to change the unit of native preparation without changing callers' assumptions about local ids or ownership.
+
+### What I did
+
+- Moved the structural window contract to Run's portable module and added `linkWindows`. One call flattens the checked group widths and creates disjoint local ranges with a common remaining-owner count.
+- Added native window cases covering both close orders, call-after-close, cross-range requests, backing width checks and actual Linux executable mapping counts. Updated the Run README.
+
+### Why
+
+The simplest alternative copies relative offsets into each application-specific call. Putting the translation next to shared ownership also protects origin-independent users of the same image, including a future installed target and the current fresh link.
+
+### What worked
+
+Source inspection confirmed that the native bridge already guards each backing range on every invoke. No replacement loader, descriptor or C ABI change was needed.
+
+### What didn't work
+
+No implementation failure yet. Gate execution is planned at the application integration boundary.
+
+### What I learned
+
+A single installed window does not require an additional wrapper. A multiple-owner window does, since invoking beyond one range can reach a legal but unrelated entry in the parent.
+
+### What was tricky to build
+
+The closures returned by Run capture only a link receiver, integer bounds and a remaining-reference count. They do not retain the supplied Mid program, graph or callback.
+
+### What warrants a second pair of eyes
+
+The distribution of entry indices and the final close under skewed lifetimes. The surviving owner still pins the entire image.
+
+### What should be done in the future
+
+Use these handles from the Common Lisp installation and measure actual grouping against the independent control.
+
+### Code review instructions
+
+Inspect `packages/run/src/window.ts` and `packages/run/test/window.test.ts`. The latter measures live mappings by the existing path convention.
+
+### Technical details
+
+The native window still validates every generated function against its own fixed frame prefix twice. The API takes only an existing linker, an existing Mid program and a list of lists of widths.

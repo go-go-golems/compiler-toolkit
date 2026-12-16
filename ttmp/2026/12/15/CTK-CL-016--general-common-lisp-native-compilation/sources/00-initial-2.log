@@ -1,0 +1,6 @@
+#gate node_modules ready
+#gate cl/window-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/00-window.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3b0c21-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T01:42:51.282Z
+#gate enforced: 428 of the tree's 8521 files (its declared inputs), traced
+target x64 v24.18.0 N-API 10 headers /home/manuel/.nvm/versions/node/v24.18.0/include/node
+offset window [ -7n, -2n, -1n, 42n ] bounds checked

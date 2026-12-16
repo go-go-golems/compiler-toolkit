@@ -1,0 +1,83 @@
+#gate node_modules ready
+#gate cl/readability-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/scripts/01-round-trip.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/29242d-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T08:38:03.999Z
+#gate enforced: 538 of the tree's 9661 files (its declared inputs), traced
+INVOCATIONS vm 0
+vm layout file "(#\\ \n 123)"
+LAYOUT 32 32
+CASE ß ß ß SS SS NEUTRAL
+CASE é é é É É NEUTRAL
+CASE İ İ İ İ İ NEUTRAL
+CASE µ µ µ Μ Μ NEUTRAL
+CASE ſ ſ ſ S S NEUTRAL
+CASE ς ς ς Σ Σ NEUTRAL
+COLLISION T
+TOKEN UPCASE NIL bad NIL
+TOKEN UPCASE T bad NIL
+TOKEN DOWNCASE NIL bad |NIL|
+TOKEN DOWNCASE T bad |NIL|
+TOKEN invert nil bad ("a" "MiX" "A.b")
+TOKEN invert t bad nil
+TOKEN PRESERVE NIL bad NIL
+TOKEN PRESERVE T bad NIL
+GRAPH T same T shared T
+GRAPH NIL same T shared T
+RADIX NIL matched errors NIL
+RADIX T matched errors NIL
+UNPAIRED 16-to-10 10
+FLOAT SINGLE-FLOAT T signs T
+FLOAT DOUBLE-FLOAT T signs T
+UNPAIRED DOUBLE-to-SINGLE SINGLE-FLOAT
+
+INVOCATIONS native 4627
+native layout file "(#\\ \n 123)"
+LAYOUT 32 32
+CASE ß ß ß SS SS NEUTRAL
+CASE é é é É É NEUTRAL
+CASE İ İ İ İ İ NEUTRAL
+CASE µ µ µ Μ Μ NEUTRAL
+CASE ſ ſ ſ S S NEUTRAL
+CASE ς ς ς Σ Σ NEUTRAL
+COLLISION T
+TOKEN UPCASE NIL bad NIL
+TOKEN UPCASE T bad NIL
+TOKEN DOWNCASE NIL bad |NIL|
+TOKEN DOWNCASE T bad |NIL|
+TOKEN invert nil bad ("a" "MiX" "A.b")
+TOKEN invert t bad nil
+TOKEN PRESERVE NIL bad NIL
+TOKEN PRESERVE T bad NIL
+GRAPH T same T shared T
+GRAPH NIL same T shared T
+RADIX NIL matched errors NIL
+RADIX T matched errors NIL
+UNPAIRED 16-to-10 10
+FLOAT SINGLE-FLOAT T signs T
+FLOAT DOUBLE-FLOAT T signs T
+UNPAIRED DOUBLE-to-SINGLE SINGLE-FLOAT
+
+SBCL layout file "(#\\Space\n 123)"
+LAYOUT 32 32
+CASE ß ß ß ß ß NEUTRAL
+CASE é É É É É BOTH
+CASE İ İ İ İ İ NEUTRAL
+CASE µ µ µ Μ µ NEUTRAL
+CASE ſ ſ ſ S ſ NEUTRAL
+CASE ς ς ς ς ς NEUTRAL
+COLLISION NIL
+TOKEN UPCASE NIL bad NIL
+TOKEN UPCASE T bad NIL
+TOKEN DOWNCASE NIL bad NIL
+TOKEN DOWNCASE T bad ("A" "a" "MiX" "AA" "SS" "ß" "é" "A.b" "123" "2.0" "")
+TOKEN invert nil bad NIL
+TOKEN invert t bad ("A" "a" "MiX" "AA" "SS" "ß" "é" "A.b" "123" "2.0" "")
+TOKEN PRESERVE NIL bad NIL
+TOKEN PRESERVE T bad NIL
+GRAPH T same T shared NIL
+GRAPH NIL same T shared NIL
+RADIX NIL matched errors ((2 (0 -1 16 255 12345678912345678901234567890 -19/255 FACE 100.0 2.0 SS Z 1.25 1.0d-7 0.5d0 1.0e8)))
+RADIX T matched errors ((2 (0 -1 16 255 12345678912345678901234567890 -19/255 FACE 100.0 2.0 SS Z 1.25 1.0d-7 0.5d0 1.0e8)))
+UNPAIRED 16-to-10 10
+FLOAT SINGLE-FLOAT T signs T
+FLOAT DOUBLE-FLOAT T signs T
+UNPAIRED DOUBLE-to-SINGLE SINGLE-FLOAT

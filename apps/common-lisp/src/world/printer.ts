@@ -26,7 +26,7 @@ export type PrintSettings = {
 }
 
 export type PrintTarget = {
-  text(s: string): void
+  text(s: string, role?: 'literal'): void
   dispatch?(object: Word, depth: number): boolean
   open?(prefix: string): void
   close?(): void
@@ -339,7 +339,8 @@ export class Printer extends Documented {
             break
           case 'character': {
             const c = h.characterValue(value)
-            out(p.escape ? literalChar(c) : c)
+            if (p.escape) target.text(literalChar(c), 'literal')
+            else out(c)
             break
           }
           case 'pair':

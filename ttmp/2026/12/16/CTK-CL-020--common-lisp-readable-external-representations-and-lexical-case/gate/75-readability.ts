@@ -13,4 +13,13 @@ export default (g: GateConfig) => {
     expect: { ok: at(1) }, tiers: ALL,
   });
   g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
+  const suite = 'cl/readability';
+  const run = [...NODE, '--test', 'test/readability.test.ts'].join(' ');
+  g.suite({
+    name: suite, what: 'Round-trip readable Lisp values through UTF-8 files on the VM and native executor',
+    cwd: 'apps/common-lisp', report: 'node-test', argv: ['bash', '-ec', run + '\nTK_CHECKS=1 ' + run],
+    arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 20, workspaces,
+    inputs: { tools: NATIVE_TOOLS, npm: true }, expect: { 'checks-off': at(6), 'checks-on': at(6) }, tiers: ALL,
+  });
+  g.join('test', { suites: [suite], when: 'reached', strength: 'required', why: what });
 };

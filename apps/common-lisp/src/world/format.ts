@@ -331,7 +331,8 @@ export class Formatter {
         const x = next();
         if (h.kind(x) !== 'character') typeFault(w, x, 'CHARACTER', 'expected character in FORMAT');
         const c = h.characterValue(x);
-        put(colon ? displayChar(c) : at ? literalChar(c) : c);
+        if (at && !colon) pretty.literal(stream, literalChar(c));
+        else put(colon ? displayChar(c) : c);
         break;
       }
       case '%': case '~': case '|': put(repeat(code === '%' ? '\n' : code === '|' ? '\f' : '~', count(p[0], 1))); break;

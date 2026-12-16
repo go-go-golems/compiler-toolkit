@@ -246,6 +246,29 @@ try {
 
 The [guide](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/design-doc/01-building-lisp-stream-protocols-and-portable-file-operations.md) covers the component interfaces. The [evidence](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) accounts for 1,184 I/O programs and measures five ways of supplying the same input.
 
+### Reading printed data back
+
+Use `WITH-STANDARD-IO-SYNTAX` for both sides of a data file. In an existing
+session with a file provider, this expression returns `32` and `123` even when
+the pretty printer breaks immediately after the Space character.
+
+```lisp
+(with-standard-io-syntax
+  (with-open-file (out "data.sexp" :direction :output
+                                   :if-exists :supersede
+                                   :if-does-not-exist :create)
+    (write (list #\Space 123) :stream out :readably t :pretty t :right-margin 2))
+  (let ((*read-eval* nil))
+    (with-open-file (in "data.sexp")
+      (let ((copy (read in))) (values (char-code (first copy)) (second copy))))))
+```
+
+The [layout tape](src/world/pretty-layout.ts) preserves a literal blank in
+character syntax before removing separator blanks at a conditional line break.
+Custom `Printer.emit` text targets receive `'literal'` as the second argument
+for escaped characters. Plain text sinks may ignore it. The [file tests](test/readability.test.ts)
+exercise the VM and native executor.
+
 ## Selecting host services
 
 Each session has its own platform. The default implementation reports CTK 0.1.0.

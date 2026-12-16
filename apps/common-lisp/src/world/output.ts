@@ -234,7 +234,7 @@ export class Output {
     const settings = this.settings();
     this.graph(x, stream, settings, (state, active) => {
       pretty.collect(stream, tape => {
-        const text = (s: string) => io.write(stream, s);
+        const text = (s: string, role?: 'literal') => role === 'literal' ? pretty.literal(stream, s) : io.write(stream, s);
         const start = skipDispatch && active !== undefined ? active : state.depth;
         printer.emit(x, settings, {
           text, open: tape ? prefix => tape.open(prefix, ')') : undefined,

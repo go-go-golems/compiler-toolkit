@@ -11,3 +11,7 @@ Confirmed lost literal Space, case collisions and incorrectly qualified symbols 
 ## 2026-12-16
 
 Completed the design guide from the observations committed in f922ac3 and the applicable HyperSpec clauses. Ready for coordinator review and publication.
+
+## 2026-12-16
+
+Protected completed character literals from conditional whitespace removal. Both engines and both checking modes passed the six regression cases on local x86-64.

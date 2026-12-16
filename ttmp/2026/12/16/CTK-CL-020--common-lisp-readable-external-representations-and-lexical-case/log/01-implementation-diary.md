@@ -161,3 +161,64 @@ for document in [Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external
     print(document.name, len(links), pending)
 PY
 ```
+
+## Step 3 — Keep Space when a pretty-printed character precedes a break
+
+The coordinator reviewed `2dc46b1`, uploaded the guide and verified its name on reMarkable from the main worktree. I then added failing file and logical block tests, kept the literal token intact through the existing layout pass, and repeated the tests in both checking modes. No stream was re-opened or replayed during layout.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Added `apps/common-lisp/test/readability.test.ts` and the corresponding ticket Gate suite. Made the diagnostic explicitly close its caller-owned file provider as well as the session.
+- Marked escaped character text in `Printer.emit`. `Pretty.literal` writes on the existing stream and adds a width-zero `keep` mark after a literal ending in Space. Both `WRITE` and `FORMAT ~@C` use the same operation.
+- Changed the renderer to emit pending blanks at that boundary. Subsequent layout padding remains pending until the next decision.
+- Documented the file example and custom sink contract in the application README.
+
+### Why
+
+The current output path already updates the intercepted column and measures actual text. A zero-width mark expresses where token data ends. Nested `:pretty nil` writes inside a logical block still see their destination's outer capture.
+
+### What worked
+
+[The green verdict](../sources/04-layout.txt) reports typecheck, the diagnostic and 6 cases per checking mode on local x64. [Its job transcript](../sources/04-layout-job.txt) has `LAYOUT 32 32` and `GRAPH T same T shared T` in both engines. The three qualification failures under `:invert` remain for the next step.
+
+### What didn't work
+
+[The red run](../sources/03-red-layout.txt) reported `checks-off 0 (6 failed)`. [Its detailed log](../sources/03-red-job.txt) shows actual NIL `[ 1n ]` against expected true `[ 5n ]` for both engines. Bash exited after the first failing mode. No second-mode result was claimed for that run.
+
+Inspection slips were unrelated to Lisp. `head -n 55 strings.test.ts` and `head -n 43 native.test.ts` were pointed at absent files. Actual tests are `text.test.ts` and `native-machine.test.ts`. The first log filter `rg -n '✖|error:|Error:|error at|failed|actual|expected|pass [0-9]|not ok|^[|unknown'` failed with `error: unclosed character class`. A simpler search matched the assertion fields. One malformed orchestration call to read the README failed with `SyntaxError: missing ) after argument list` and succeeded when the stray semicolon was removed.
+
+### What I learned
+
+`~@C` calls the character spelling helper directly, so fixing only `Printer.emit` would leave the same bug in explicit FORMAT controls.
+
+### What was tricky to build
+
+The tape used by an outer logical block can exist even when a nested writer disables pretty layout. Preserve literal blanks through the destination's active tape independently of the nested writer's setting.
+
+### What warrants a second pair of eyes
+
+Check that ordinary spaces are still dropped at a mandatory break, explicit newlines preserve their preceding blanks and a nested writer runs once. Inspect the retained labels for cycles, shared lists and uninterned symbols.
+
+### What should be done in the future
+
+Unify scalar case handling and qualify package symbols in inversion mode.
+
+### Code review instructions
+
+Inspect the renderer mark in `pretty-layout.ts`, `Pretty.literal` and its two producers. The linked suite includes both VM and native clients.
+
+### Technical details
+
+```sh
+remarquee upload bundle /tmp/ctk-cl-020-readability/ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md --name "CTK-CL-020 Reading back printed Lisp data and preserving symbol identity" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep 020
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/7e9149-j2/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/03-red-job.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability,typecheck/apps/common-lisp,cl/readability-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability,typecheck/apps/common-lisp,cl/readability-probe; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/29242d-j3/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/04-layout-job.txt
+docmgr task check --ticket CTK-CL-020 --id eh0k && docmgr changelog update --ticket CTK-CL-020 --entry 'Protected completed character literals from conditional whitespace removal. Both engines and both checking modes passed the six regression cases on local x86-64.'
+```

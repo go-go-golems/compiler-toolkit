@@ -11,13 +11,14 @@ import { execFileSync } from 'node:child_process';
 const source = fileURLToPath(new URL('./01-round-trip.lisp', import.meta.url));
 const trial = mode => {
   const dir = mkdtempSync(join(tmpdir(), 'cl-020-'));
-  let session, result = '';
+  let session, files, result = '';
   try {
     if (mode === 'SBCL') {
       result = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit',
         '--disable-debugger', '--script', source], { cwd: dir, encoding: 'utf8' });
     } else {
-      session = new Session().files(nodeFiles(dir));
+      files = nodeFiles(dir);
+      session = new Session().files(files);
       if (mode === 'native') session.use(native(nativeWindow));
       session.output(text => { result += text; });
       session.evaluate(readFileSync(source, 'utf8'), '01-round-trip.lisp');
@@ -30,6 +31,7 @@ const trial = mode => {
     return result;
   } finally {
     session?.close();
+    files?.close();
     rmSync(dir, { recursive: true, force: true });
   }
 };

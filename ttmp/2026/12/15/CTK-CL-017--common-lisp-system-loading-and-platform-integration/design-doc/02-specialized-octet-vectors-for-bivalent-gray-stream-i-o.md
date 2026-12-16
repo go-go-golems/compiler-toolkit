@@ -191,6 +191,23 @@ Test this path with a real compiled definition and an instance whose slot captur
 
 The [recorded run](../sources/14-extended-flexi.txt) returned `T`, `(NIL NIL 42)`, `T` and `:EOF` in both checks modes. The path was used to compile and collect the bytes. The loader receives a new in-memory object with no file identity. Its method receives a specialized octet vector through the Gray protocol.
 
+### Resuming an octet stream from a saved image
+
+A CLOS instance can own a queue of compiled data without retaining a host stream. In [the process probe](../scripts/14-image-feed.mjs), a Lisp program compiles a definition, reads the resulting file into its own unsigned octet array, and stores that array and its current index in a Gray input object. A one-byte marker comes before the file. Reading the marker sets the index to one. Both files are closed and the provider is removed before saving the world.
+
+```text
+process A    memory file provider ──► specialized vector and cursor
+             close files, detach provider, collect, save image, close session
+                                      │
+              ┌───────────────────────┴─────────────────────────┐
+process B     restore with VM                          process C restore with native backend
+              assert cursor = 1                                  assert cursor = 1
+              LOAD the remaining octets                          LOAD the remaining octets
+              assert value, open state and EOF                   assert value, open state and EOF
+```
+
+The [local result](../sources/14-image-log.txt) confirms both cold processes read the same Lisp state in both checks modes. Each observed the original `(UNSIGNED-BYTE 8)` specialization, index 1 and an initially unbound answer. Loading initialized the answer to `(NIL NIL 42)`, kept the Gray object open and exhausted the remaining data. Neither child process was configured with a file provider.
+
 ## Later
 
 - Investigate packed byte storage only after measuring actual allocation or cache costs.

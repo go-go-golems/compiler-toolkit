@@ -191,3 +191,57 @@ Read [the verdict](../sources/50-first.txt), [worker reader](../scripts/51-summa
 ### Technical details
 
 The controlled request initially queued at rank zero behind an existing timed run and nine active work cores. `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r11054` distinguished wait time from execution. No other request was cancelled.
+
+## Step 4: Separate tail observations from typical request cost
+
+**Commit (reader and checks)** — `148148f`. The measured application campaign completed successfully on uu. The four rotations provided 16,000 exact real replies and 16,000 cached replies. The eleven highest-latency CTK reports in each worker aligned exactly with eleven collection marks.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 1.
+
+**Assistant interpretation** — Explain how collection overlaps the observed distribution without assigning it the entire cost of a request.
+
+**Inferred user intent** — Choose the next intervention with evidence.
+
+### What I did
+
+- Collected the `r11054` receipt, host state and all 17 JSONL records. The actual timing job took 310 seconds, with 10 minutes 27 seconds from submission to completion including the queue.
+- Ran `python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/51-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service.jsonl` and `python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/51-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service.jsonl --ranges` offline. Added explicit p99 mark, maximum unmarked time and capacity columns and regenerated both tables. Removed the local Gate configuration with `npm run -s gate -- unlink 82-service.local.ts`.
+- Reviewed all marked indices and sorted ranks. Recorded the observed medians, p95, p99, maxima, PING, drift, link size, allocations and limits in the reference.
+
+### Why
+
+A single outlying value could distort a mean. The marked indices explain which observations determine the p99 rank and how much of the total block response time falls inside those requests.
+
+### What worked
+
+The independent reader accepted the ordering, versions, oracle digests, image, counters and command schedule. All 12 CTK workers showed exactly the same eleven collection indices. The ten slowest and the nearest-rank p99 were all marked. The VM median across unmarked worker medians was 14.243 ms, while SBCL's overall median was 58.33 µs.
+
+### What didn't work
+
+There were no timing or replay failures. An early `ls ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/ | grep clperf07-service` returned no match before the job completed. Gate returned both files on completion. The hypothesis that these collections alone explain typical latency lacks support. Whole marked reports occupied only 4.40–4.89% of each worker's summed response time.
+
+### What I learned
+
+The application selections reduced VM dispatches by about 6.15% with 301 native invocations per report. Both had a higher median than the VM in all four rotations. Grouping reduced linked code bytes but left request counts unchanged. Readiness did not imply stationary latency.
+
+### What was tricky to build
+
+Each CTK worker had only eleven marked reports. That is enough to put one precisely at nearest-rank p99, but the shared image makes observations correlated. A mark records a change in a counter and cannot measure a pause duration.
+
+### What warrants a second pair of eyes
+
+Check the complete response time share calculation and the distinction between median worker summaries and absolute maxima. Compare marked rank with the unmarked maxima in the worker table.
+
+### What should be done in the future
+
+Measure collector duration directly and assess capacity as a controlled variable.
+
+### Code review instructions
+
+Use the [raw observations](../sources/clperf07-service.jsonl), [timing receipt](../sources/50-time.txt), [worker table](../sources/50-workers.tsv) and [ranges](../sources/50-ranges.tsv).
+
+### Technical details
+
+There are no clock fields in check blocks. The source producer uses `trial=check` in the measured file too. For each measured worker the controller has a `latency_ns` array of 1,000 values per command. The p99 is the 990th smallest and the maximum is the 1,000th.

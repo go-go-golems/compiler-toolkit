@@ -158,6 +158,70 @@ Each image was independently built on its host. Allocation totals matched **with
 
 On both hosts the grouped installer selected 15 units in four files. Each of the two native policies made 602 native invocations over the pair of reports and released every mapping. In [machine.ts](../../../../../../apps/common-lisp/src/world/machine.ts), `native.invocations` counts invocations of Native code from the dispatcher. The `instructions` count advances on VM dispatches. Neither is a processor instruction counter. Matching results, group selection and execution are checked independently. No latency estimates come from this run.
 
+## Measured result
+
+**The eleven slowest reports in every CTK worker were exactly the eleven reports marked for tagged-heap collection. Typical latency remained high between collections.** In each VM worker the median unmarked report still took between 14.03 and 14.52 ms. Across the SBCL workers median report latency ranged from 56.74 to 59.57 µs. The typical difference cannot be assigned to the time spent inside those eleven CTK collections. Allocating, initializing and accessing objects can still cost time throughout the workload. V8 collection remains unobserved here.
+
+[Gate r11054](../sources/50-time.txt) ran tree `d984a5b730703dfa` from `a02cbd7+`. The additional worktree files were check receipts. The [host record](../sources/clperf07-service.state.txt) shows 310 seconds on CPU 15 on uu, including bootstrap, worker creation and shutdown. The job used the timing slot while other suites ran on other CPU groups. The archived [17 records](../sources/clperf07-service.jsonl) contain an unclocked producer and the 16 measured workers. Node v24.18.0 restored identical private CTK image copies, SHA-256 `9f93cd295f2f6fb62667453dbd6e5ba13243b4739d34f9f76a48265083d6cdd9`. The SBCL workers loaded the same pinned source application. All 16,000 REPORT and 16,000 PING responses passed the exact oracle, in addition to readiness checks.
+
+### Caller-observed service
+
+Each cell except the largest observed time is the median of four **worker statistics**. The [worker table](../sources/50-workers.tsv) contains each independently computed median, p95, p99, maximum and throughput with its memory, execution and collection counters. The [ranges](../sources/50-ranges.tsv) give minimum, median and maximum across workers. The use of four processes per engine describes one crossover. It does not support production tail guarantees.
+
+| Engine | Median ms | p95 ms | p99 ms | Largest observed ms | Reports/s | Lifetime peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| VM | 14.299 | 24.087 | 55.326 | 104.179 | 63.21 | 394.60 |
+| On entry | 15.426 | 26.151 | 55.320 | 99.890 | 59.05 | 407.78 |
+| Grouped install | 16.042 | 26.788 | 58.078 | 110.039 | 56.01 | 410.97 |
+| SBCL | 0.05833 | 0.07118 | 0.07767 | 0.24647 | 16,296.44 | 158.71 |
+
+The ratio of the VM and SBCL median-of-medians is approximately 245. The reference's setup includes a source compiler, so its peak RSS cannot be treated as memory required for one request. The two native configurations had a higher median latency than the VM in all four rotations. On-entry had the lower median of the two in three rotations and grouped install in one. This crossover does not establish a general ranking of preparation strategies.
+
+| Cached reply | Median µs | p95 µs | p99 µs | Largest observed µs | Replies/s |
+|---|---:|---:|---:|---:|---:|
+| VM | 27.02 | 36.17 | 149.10 | 2,390.71 | 31,054 |
+| On entry | 26.23 | 31.85 | 144.28 | 2,413.05 | 33,862 |
+| Grouped install | 26.40 | 31.83 | 142.35 | 2,385.91 | 33,147 |
+| SBCL | 9.85 | 11.26 | 14.12 | 59.44 | 92,408 |
+
+The control is material to interpreting a 58 µs SBCL report. Cached Node medians also depended on block order. When PING came first the medians spanned 29.25–30.83 µs. When it followed REPORT they spanned 21.66–24.79 µs. The control measures the whole cached path. Subtracting its median from the report median would not produce a measurement of application CPU cost.
+
+### Where collections appear
+
+Each CTK REPORT block recorded 208,758 tagged allocations and eleven collections. Every CTK worker marked exactly the following response indices, starting at zero.
+
+```text
+3  94  185  277  368  459  550  641  733  824  916
+```
+
+The nearest-rank p99 is observation 990 after sorting 1,000 latencies. That observation and all ten above it had marks in every CTK worker. The alignment is reproducible for the shared image and input. Treating the 132 events as independent trials would overstate the evidence. Neither SBCL REPORT nor any PING block recorded an observed Lisp collection.
+
+| CTK policy | Median marked ms | Median unmarked ms | Worst unmarked ms | Range of response time in marked requests |
+|---|---:|---:|---:|---:|
+| VM | 64.931 | 14.243 | 46.419 | 4.47–4.89% |
+| On entry | 67.074 | 15.375 | 52.886 | 4.40–4.52% |
+| Grouped install | 69.423 | 15.982 | 42.301 | 4.42–4.65% |
+
+The percentages include the normal processing done in each marked request. A reduction confined to the observed response time of those requests has little scope to change total throughput, even though a large part of the empirical tail is concentrated there. A change in allocation behavior could also affect other requests. The current experiment gives no estimate of that effect.
+
+Each CTK REPORT block started at 126,369 used words with capacity 131,072 and ended at 250,581 with capacity 262,144. It reclaimed 1,393,632 words and moved 41,888 words. Used words include objects that might die in the next collection. Growth between two snapshots does not establish a leak. SBCL reported approximately 12,320 bytes consed per report. That value cannot be divided by CTK's object count to estimate a relative allocation cost. CTK's maximum recorded activation depth was 40. The SBCL worker's point sample in the command loop was 4,312 stack bytes.
+
+### What the selected compiler changed
+
+| CTK policy | VM dispatches/report | Calls/report | Native invocations/report | Words in/out per report | Links | Live code bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| VM | 25,098.893 | 3,618.536 | 0 | 0 / 0 | 0 | 0 |
+| On entry | 23,555.893 | 3,599.536 | 301 | 577 / 714 | 8 | 118,880 |
+| Grouped install | 23,555.893 | 3,599.536 | 301 | 577 / 714 | 4 | 86,424 |
+
+Both selective policies removed 1,543 VM dispatches per report, about 6.15%, while adding 301 native invocations. Grouping reduced linked code and did not change the observed request work counters. The large residual VM instruction count is a reason to examine library execution and service transitions before expanding the native selection. It does not attribute instruction cost to any specific function.
+
+**Readiness is weaker than stable performance.** Across workers the median VM latency in the first half of the block was 15.59 ms and in the second half 13.02 ms. The analogous pairs were 16.89 and 14.29 ms for on-entry, 17.13 and 14.94 ms for grouped install and 60.06 and 57.36 µs for SBCL. All twelve CTK workers improved in their second halves. This experiment deliberately retains those observations. It measures service from checked readiness over a finite 1,000 requests.
+
+### Decision
+
+Keep the VM as a control for this application. Retain grouped preparation as an option when linked bytes and code ownership matter. These measurements do not support switching the service to either selected native configuration for higher throughput. Separate the next latency experiment into an investigation of collection-associated tail cost and an investigation of recurring work in the 989 unmarked reports per CTK worker.
+
 ## Later
 
 - Separate V8 tracing needs a matched instrumentation study because collector callbacks themselves perturb latency.

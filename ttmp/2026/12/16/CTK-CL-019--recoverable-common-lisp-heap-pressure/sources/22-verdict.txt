@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:00] r9274: 0 of 4 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[2:01] r9274: 0 of 4 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[3:00] r9274: 0 of 4 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[4:03] r9274: 0 of 4 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[5:03] r9274: 1 of 4 items have an outcome; 1 job running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[6:04] r9274: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[7:00] r9274: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[8:00] r9274: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[9:00] r9274: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/019-storage (r9274) on tree 30de246b905d2f5d after 10:12: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-probe,cl/storage-demand: part of test's plan
+  (judged by the expectations it was submitted with, config 1559a873f27f; this checkout is tree 4c4821b41c0450a4)
+pass  cl/storage-probe @x64                uu        ok 1
+pass  cl/storage-probe @arm64              bling     ok 1
+pass  cl/storage-demand @x64               uu        ok 1
+pass  cl/storage-demand @arm64             bling     ok 1

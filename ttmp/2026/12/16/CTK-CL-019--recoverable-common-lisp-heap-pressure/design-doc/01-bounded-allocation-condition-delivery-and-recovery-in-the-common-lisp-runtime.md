@@ -23,6 +23,8 @@ RelatedFiles:
       Note: Handler and restart expansion selects an action before unwinding
     - Path: repo://apps/common-lisp/src/world/session.ts
       Note: Cold and restored initialization, result ownership and close
+    - Path: repo://apps/common-lisp/test/heap.test.ts
+      Note: Compaction and exact-boundary reservation checks
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs
       Note: Original CL-018 host-only refusal and preflight comparison
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts
@@ -39,6 +41,12 @@ RelatedFiles:
       Note: Historical full-heap and preallocated-record controls
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/04-reader.mjs
       Note: Valid 46-word integer classified as a reader error with 44 free words
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-arm64.txt
+      Note: Unchanged compiler on bling under 96 measured paths
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-x64.txt
+      Note: Unchanged compiler on uu under 96 measured paths
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-verdict.txt
+      Note: Independent Gate outcomes for both workers in r9274
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/26-reader-local.txt
       Note: Preimplementation VM and native observations with checks off and on
 ExternalSources: []
@@ -478,7 +486,7 @@ The [shared scheduler wrapper](../../../14/CTK-CL-ROADMAP--common-lisp-implement
 
 ### Hardware observations and chosen initial allowance
 
-The [x64 hardware record for r9274](../sources/22-demand-x64.txt) identifies the worker as an AMD Ryzen 9 3950X with Node v24.18.0. The probe and demand jobs both passed. Its eight demand profiles each have twelve rows, including the ordinary controls. Every profile peaked at 44 words. This matches the independent local x64 observations on an Intel Core i7-1165G7 with Node v24.18.0. At the time of design review the arm64 jobs and the second worker's exact-boundary controls were still queued. Their records will be added as separate evidence before qualification.
+The [x64 hardware record for r9274](../sources/22-demand-x64.txt) identifies the worker as an AMD Ryzen 9 3950X with Node v24.18.0. The probe and demand jobs both passed. Its eight demand profiles each have twelve rows, including the ordinary controls. Every profile peaked at 44 words. This matches the independent local x64 observations on an Intel Core i7-1165G7 with Node v24.18.0. The [arm64 records](../sources/22-demand-arm64.txt) identify Node v26.8.1. Node reported the CPU model as `unknown`. [All four hardware jobs passed](../sources/22-verdict.txt). Across the two worker architectures there are sixteen profiles and 192 demand rows. Every path in the table above had the same cumulative charge in all sixteen profiles. The record for each native invocation includes a strictly positive observed entry count.
 
 The proposed allowance is therefore **44 Lisp words inside the hard maximum**. The record itself costs a further two live words and is charged to ordinary capacity. For a bounded session the passive description should report `recoveryWords = 44`. For the unbounded session the value is zero. The active service does not change `HeapStats.maxWords`. The ordinary limit of the example 8,192-word heap is 8,148 words, including the condition record. A second, independent delivery after a transfer can be armed when at least 88 words are available for the first continuation and the next reserve.
 

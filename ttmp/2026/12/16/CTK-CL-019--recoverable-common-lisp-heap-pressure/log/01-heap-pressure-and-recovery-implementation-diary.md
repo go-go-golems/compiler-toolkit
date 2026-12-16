@@ -269,3 +269,61 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 for suite in storage-probe storage-demand; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9274 cl/$suite@x64 --tail 150; done
 docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```
+
+## Step 5 — Protect the measured allowance inside the hard ceiling
+
+The coordinator reviewed design commit `828c0e1`, uploaded it to reMarkable and verified the remote listing before authorizing production changes. The first two commands below were run by the coordinator from the main worktree. This step changes the arena and its focused tests.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Introduced a single internal reservation on `Heap`. The normal ceiling triggers the existing compact-and-protect path even when the backing store has spare capacity. Persistent pressure opens the allowance before raising the supplied refusal. The original `maxWords` check remains the hard ceiling. Added focused tests for in-flight strong, repeated and weak inputs, exact charging, a full allowance and lazy rearming.
+
+### Why
+
+A vector can exhaust ordinary space when a backing array still has capacity. Checking only backing growth misses that case. The existing collector already knows how to trace inputs under construction, so both limits use it.
+
+### What worked
+
+Gate r9274 passed all four jobs. Sixteen worker profiles had identical charges on each of twelve measured paths, including 44 words for all three longest paths. The focused local type check and 18 heap tests in each checks mode passed on the changed source.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+The test with a selected pair exercises the equality case. After removing a six-word pad, only the pending pair remains. Exactly one continuation and one new reserve fit, so a larger pending vector must trigger the ordinary refusal again.
+
+### What was tricky to build
+
+A phase that marks the possibility of rearming is distinct from having enough space to do it. The latter decision occurs at allocation after compaction has protected the inputs.
+
+### What warrants a second pair of eyes
+
+The reservation service is internal. It holds no Lisp words and must be installed exactly once for a synchronous outer drive. Nested execution shares the same state.
+
+### What should be done in the future
+
+Connect the reservation to the existing condition service and transfer destinations. Keep the emergency record alive only through its owning service.
+
+### Code review instructions
+
+Inspect `Heap.make` before handle publication and `heap.test.ts` at the three new boundary cases. Compare the hardware records in `sources/22-demand-*.txt`.
+
+### Technical details
+
+```sh
+remarquee upload bundle /tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --name "CTK-CL-019 Recovering from bounded heap pressure" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep 019
+docmgr task check --ticket CTK-CL-019 --id k8m4 && docmgr changelog update --ticket CTK-CL-019 --entry 'Coordinator reviewed 828c0e1 and verified the design guide in /ai/2026/12/16/Compiler-Toolkit/Common-Lisp on reMarkable before authorizing runtime changes.'
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-heap,typecheck/apps/common-lisp; npm run -s gate -- unlink 72-focused.local.ts
+for suite in storage-probe storage-demand; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9274 cl/$suite@arm64 --tail 150; done
+rg 'BOUND ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-{x64,arm64}.txt --no-filename | sed -r 's/.*"peak":([0-9]*),.*/\1/' |sort |uniq -c; rg 'DEMAND ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-{x64,arm64}.txt --no-filename | sed -r 's/.*"mode":"([^"]+)","source":"([^"]+)","total":([0-9]+),.*/\1 \2 \3/' |sort |uniq -c
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-x64.txt:Unchanged compiler on uu under 96 measured paths' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-arm64.txt:Unchanged compiler on bling under 96 measured paths' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-verdict.txt:Independent Gate outcomes for both workers in r9274' --file-note 'apps/common-lisp/test/heap.test.ts:Compaction and exact-boundary reservation checks'
+docmgr task check --ticket CTK-CL-019 --id t842 && docmgr changelog update --ticket CTK-CL-019 --entry 'All sixteen demand profiles reached the same peak of 44 charged words. Implement compaction before refusal and a single active reservation within the hard ceiling.'
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
+```

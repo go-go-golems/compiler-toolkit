@@ -15,3 +15,11 @@ Measure cumulative recovery allocation on the unchanged VM and native engines. R
 ## 2026-12-16
 
 Demonstrate that the current reader reports an oversized but valid bignum as READ failure. Add a separate regression for active literal construction.
+
+## 2026-12-16
+
+Coordinator reviewed 828c0e1 and verified the design guide in /ai/2026/12/16/Compiler-Toolkit/Common-Lisp on reMarkable before authorizing runtime changes.
+
+## 2026-12-16
+
+All sixteen demand profiles reached the same peak of 44 charged words. Implement compaction before refusal and a single active reservation within the hard ceiling.

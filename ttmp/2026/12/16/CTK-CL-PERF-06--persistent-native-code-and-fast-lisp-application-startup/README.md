@@ -7,4 +7,5 @@ Start with [Restoring a compiled Lisp application without rebuilding its native 
 - [CTK-CL-PERF-06 overview and dependencies](index.md)
 - [Implementation tasks](tasks.md)
 - [Engineering log](log/01-design-diary.md)
+- [Implementation diary](log/02-persistent-native-product-implementation-diary.md)
 - [Changelog](changelog.md)

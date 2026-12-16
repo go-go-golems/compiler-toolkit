@@ -40,6 +40,7 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-06--persistent-nativ
 
 - [Implementation checklist](tasks.md)
 - [Design diary](log/01-design-diary.md)
+- [Implementation diary](log/02-persistent-native-product-implementation-diary.md)
 - [Changelog](changelog.md)
 
 ## Reader copy

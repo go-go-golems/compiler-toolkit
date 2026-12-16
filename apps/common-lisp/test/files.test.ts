@@ -132,8 +132,13 @@ test('a logical rename preserves its requested host and reports both physical tr
     assert.deepEqual(run(`(handler-case (logical-pathname "DATA:%") (type-error () :invalid))`), [':INVALID']);
     assert.deepEqual(run(`(handler-case (directory (make-pathname :directory '(:absolute :up)))
       (file-error () :bad-root))`), [':BAD-ROOT']);
-    assert.deepEqual(run(`(namestring (make-pathname :defaults #P"/a/b/file.txt" :directory '(:relative "more")))`),
-      ['"/a/b/more/file.txt"']);
+    assert.deepEqual(run(`(let* ((base #P"/a/b/file.txt")
+                                   (relative (make-pathname :defaults base :directory '(:relative "more"))))
+                              (values (namestring relative)
+                                      (namestring (merge-pathnames relative base))
+                                      (namestring (make-pathname :defaults base :directory nil))
+                                      (namestring (make-pathname :defaults base :type "lisp"))))`),
+      ['"more/file.txt"', '"/a/b/more/file.txt"', '"file.txt"', '"/a/b/file.lisp"']);
     assert.deepEqual(run(`(progn
       (setf (logical-pathname-translations "BUILD") '(("DONE;**;*.*.*" "/out/**/*.*") ("**;*.*.*" "BUILD:DONE;**;*.*.*")))
       (namestring (translate-logical-pathname "BUILD:LIB;FOO.LISP.1")))`), ['"/out/lib/foo.lisp"']);

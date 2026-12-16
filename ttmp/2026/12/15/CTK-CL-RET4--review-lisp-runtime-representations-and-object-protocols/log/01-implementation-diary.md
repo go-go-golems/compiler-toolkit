@@ -143,3 +143,57 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-represe
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/53-selections.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/edit-selections,typecheck/apps/common-lisp,cl/object-cache; npm run -s gate -- unlink 53-selections.local.ts; npm run -s gate -- unlink 40-class.local.ts
 python3 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/30-compare.py base orders > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/30-results.csv
 ```
+
+## Step 3 — Eliminate the world-wide class counter and test a new reentrant call
+
+The first guarded implementation is `678a82d`. Its total version number was intended to make a normal hit faster. I then removed that redundant state and timed the same source. The comparison was close enough to keep the simpler implementation.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I removed the duplicate version on nominal types and generic entries. Direct membership of the original precedence arrays in the current type cache is the sole hierarchy validity test. The independent guard for the generic's own method revision and the combination definition cell remains. I wrote a held-out program with redefinition, a class change during a nested call, EQL specialization, before/after and around methods, two result values and shared slot counts.
+
+### Why
+
+Class selection already depends on exact lists that are owned by the type service. Any extra version number must be maintained at every graph mutation. The retained method and combination versions have different meanings, so removing those would be unsound.
+
+### What worked
+
+`r7495` on `59c49e3253c2fe27` passed in 26 seconds. Against direct validation, the version shortcut changed the paired factors from 0.961 to 1.021 across the six cases, with overlapping ranges throughout. The simpler variant reduced unrelated edit time from 3,133.939 ms to 344.376 ms and field-edit time from 3,418.618 to 345.754 ms, without changing checksums or retention. The [reference program](../scripts/31-holdout.mjs) matched all ten SBCL packets on three interleaved worlds under forced collection, `aaeaa5-j2`. The shared slot reached twelve in every world.
+
+### What didn't work
+
+The candidate made no clear improvement to a true ancestor edit with a combination. The paired factor compared to the original was 0.948. A fresh effective method is still required. Ordinary stable dispatch was 214.723 ms versus 199.650 with wide overlapping ranges. I kept the slower observations and do not infer a stable cost from them.
+
+### What I learned
+
+The second probe demonstrated an earlier point about the lifetime of a compiled literal. It is safe to keep it live across a slot-only update when the method set has not changed. Revising an ancestor removes the old ordering evidence immediately, including during GC before the next lookup.
+
+### What was tricky to build
+
+The holdout's active :OUTER method performs CHANGE-CLASS on a different receiver and invokes the generic recursively. Its nested result is :RIGHT, but the surrounding CALL-NEXT-METHOD still follows the selection captured on its original receiver.
+
+### What warrants a second pair of eyes
+
+Review ordering validity after a name change, nominal parent change or unresolved intermediate parent. The conservative branch still clears the whole order cache for these operations.
+
+### What should be done in the future
+
+Retest with the slot refactor and graph observations. Repeat the historical replay in an independent Gate request.
+
+### Code review instructions
+
+Compare `sources/30-results.csv` to `sources/30-no-version.csv`. The reference column is the first label supplied to the script. Read the exact reference packets in `sources/31-holdout.log`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/53-selections.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/edit-selections,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-selections.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/93-selections-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh ret4-select-plain; npm run -s gate -- unlink 93-selections-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/54-dispatch-holdout.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/dispatch-reentry; npm run -s gate -- unlink 54-dispatch-holdout.local.ts
+python3 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/30-compare.py orders plain > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/30-no-version.csv
+python3 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/30-compare.py base orders plain > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/30-results.csv
+```

@@ -16,7 +16,6 @@ type Key = (Word | undefined)[];
 type Slot = { key: Key; selection: Selection };
 type Entry = {
   revision: number;
-  classes: number;
   definition?: Cell;
   version?: number;
   eql: { position: number; candidates: Word[] }[];
@@ -83,7 +82,6 @@ export class Dispatch extends Documented<{ mode: Policy }> implements DispatchCo
   private valid(g: Generic, entry: Entry) {
     if (g.revision !== entry.revision || entry.definition?.version !== entry.version) return false;
     const types = this.world.types;
-    if (types.classVersion === entry.classes) return true;
     // Reuse the exact precedence lists that participated in the search.
     // They include ancestors of the arguments even when no method on one
     // of those ancestors was applicable. No callbacks or heap allocations.
@@ -121,14 +119,11 @@ export class Dispatch extends Documented<{ mode: Policy }> implements DispatchCo
 
   private entry(g: Generic) {
     const w = this.world, prior = this.entries.get(g);
-    if (prior && this.valid(g, prior)) {
-      prior.classes = w.types.classVersion;
-      return prior;
-    }
+    if (prior && this.valid(g, prior)) return prior;
     if (prior) this.invalidations++;
     const definition = g.combination.length ? w.symbol(g.combination[0]).methodCombination : undefined;
     const entry: Entry = {
-      revision: g.revision, classes: w.types.classVersion, definition, version: definition?.version,
+      revision: g.revision, definition, version: definition?.version,
       probe: [], eql: [], slots: [],
     };
     for (const position of g.order) {

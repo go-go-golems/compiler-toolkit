@@ -56,7 +56,6 @@ export abstract class NominalTypes {
   private readonly orders = new Map<Word, readonly Word[]>();
   private readonly pending = new Map<Word, Word>();
   private readonly generics = new Set<Word>();
-  private revision = 0;
 
   abstract of(value: Word): Word;
 
@@ -66,14 +65,11 @@ export abstract class NominalTypes {
     return () => { this.generics.delete(fn); };
   }
 
-  get classVersion() { return this.revision; }
-
   /** A standard class stores explicit parent identities. Revising those
    * edges can only affect previously computed orders containing this class.
    * Name and nominal edges can change through an absent intermediate name,
    * so edits to those tables still discard every cached order. */
   private changed(ancestor?: Word) {
-    this.revision++;
     if (ancestor === undefined) this.orders.clear();
     else for (const [cls, order] of this.orders)
       if (order.includes(ancestor)) this.orders.delete(cls);

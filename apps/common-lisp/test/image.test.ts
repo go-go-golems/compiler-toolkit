@@ -3,6 +3,8 @@ import test from 'node:test';
 import { Heap, Session, World } from '../src/index.ts';
 import { fromCore } from '../src/world/bytecode.ts';
 import { reindexTable } from '../src/world/hash-tables.ts';
+import { decodeArena, encoder } from '../src/world/image-arena.ts';
+import { frame, unframe } from '../src/world/artifact.ts';
 import { Machine } from '../src/world/machine.ts';
 import { BUCKETS, HASH } from '../src/world/table-storage.ts';
 
@@ -58,4 +60,86 @@ test('rehash restores identity lookup and retains the original table and nodes',
     assert.equal(h.get(buckets, 0), node);
     h.verify();
   } finally { s.close(); }
+});
+
+test('fresh ids preserve a package graph, shared cycles, raw limbs and negative zero', () => {
+  const old = new World(), h = old.heap, name = old.makePackage('PRIMARY','P');
+  const x = name.intern('X');
+  name.export(x);
+  old.makePackage('VIEW').use(name);
+  old.makePackage('OWNER').import(x);
+  const y = old.intern('Y');
+  const held = old.retain(h.string('λ🙂'));
+  const fields = [1n << 130n, -(1n << 98n), (1n << 63n)-1n, -1n << 63n, 1n << 62n];
+  const ratio = h.ratio(17n,-19n);
+  old.symbol(y).value.set(ratio);
+  const pair = h.cons(x, old.nil);
+  old.symbol(x).value.set(pair);
+  const data = h.scope(keep => {
+    const z = keep(h.float(-0,'double'));
+    const complex = keep(h.complex(ratio,h.integer(42n)));
+    return h.allocate('vector',[pair,held.get(),z,complex,keep(h.bits('1001')),...fields.map(v=>keep(h.integer(v)))]);
+  });
+  h.set(pair,1,data);
+  old.symbol(x).documentation('function').set(held.get());
+  held.release();
+  h.collect();
+
+  const bindings = { code:new Map(), methods:new Map() };
+  const out = encoder(old,bindings);
+  const names = old.saveNames(out.ref);
+  const arena = unframe('CL/heap',frame('CL/heap',out.finish()));
+  const fresh = new World(new Heap({ stress:true, verify:true })), heap = fresh.heap;
+  decodeArena(fresh,bindings,arena, read => fresh.restoreNames(names, read));
+  heap.collect();
+  const copy = fresh.package('P').find('X')!;
+  assert.notEqual(copy,x);
+  assert.equal(fresh.package('VIEW').find('X'),copy);
+  assert.equal(fresh.package('OWNER').find('X'),copy);
+  assert.equal(fresh.symbol(copy).home,fresh.package('PRIMARY'));
+  const a = fresh.symbol(copy).value.get(), b = heap.get(a,1);
+  assert.equal(heap.get(b,0),a);
+  assert.equal(heap.get(a,0),copy);
+  assert.equal(heap.get(b,1),fresh.symbol(copy).documentation('function').get());
+  assert.equal(heap.text(heap.get(b,1)),'λ🙂');
+  assert(Object.is(heap.floatValue(heap.get(b,2)),-0));
+  const r = fresh.symbol(fresh.intern('Y')).value.get();
+  assert.equal(heap.get(heap.get(b,3),0),r);
+  assert.equal(heap.integerValue(heap.get(r,0)),-17n);
+  assert.equal(heap.integerValue(heap.get(r,1)),19n);
+  assert.equal(heap.get(heap.get(b,4),1),0n);
+  fields.forEach((v,i)=>assert.equal(heap.integerValue(heap.get(b,i+5)),v));
+  heap.verify();
+});
+
+test('arena validation rejects malformed references, limbs, host bindings and tags', () => {
+  const bindings = { code:new Map(), methods:new Map() };
+  for (const data of [
+    [['fixnum','1']], [['integer',['-1']]], [['integer',['9223372036854775808']]],
+    [['pair',[0,1]]], [['host','wrong',[]]], [['float','1','single']],
+    [['method','missing']], [['symbol','X',null,0]], [['__proto__',[]]],
+    [['fixnum','2'],['fixnum','2']], [['ratio',[0,0]]],
+  ]) {
+    const w = new World();
+    assert.throws(() => decodeArena(w,bindings,data,()=>{}));
+    w.heap.collect();
+    w.heap.verify();
+  }
+});
+
+test('a saved host closure is resolved against the new registration, never its old number', () => {
+  const a = new World(), b = new World(), host = new Machine(a), target = new Machine(b);
+  try {
+    const src = host.procedure(()=>[a.t], 'test');
+    target.procedure(()=>[b.t], 'different');
+    const fn = target.procedure(()=>[b.nil], 'test');
+    const image = encoder(a, { code: host.hostCode(), methods:new Map() });
+    const i = image.ref(src);
+    decodeArena(b, { code: target.hostCode(), methods:new Map() }, image.finish(), read => {
+      assert.equal(read(i,false),fn);
+      assert.deepEqual(target.call(fn,[]),[b.nil]);
+    });
+    image.ref(host.procedure(()=>[a.nil]));
+    assert.throws(()=>image.finish(),/unregistered/);
+  } finally { host.close(); target.close(); }
 });

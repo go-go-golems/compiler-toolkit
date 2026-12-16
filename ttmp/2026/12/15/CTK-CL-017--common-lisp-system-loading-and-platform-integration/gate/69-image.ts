@@ -9,7 +9,7 @@ export default (g: GateConfig) => {
     report: 'node-test', arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 10,
     workspaces: ['apps/common-lisp', 'packages/mid', 'packages/toolkit','packages/run','packages/backend'],
     inputs: { tools:NATIVE_TOOLS, npm: true },
-    expect: { 'checks-off': at(3), 'checks-on': at(3) }, tiers: ALL,
+    expect: { 'checks-off': at(6), 'checks-on': at(6) }, tiers: ALL,
   });
   g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
 };

@@ -1,5 +1,6 @@
 import { Collection, Documented } from '@go-go-golems/compiler-toolkit';
 import { Heap } from './heap.ts';
+import { entries, flag, id, list, oneOf, optional, row, text, unique, value, type Read, type Ref } from './wire.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import { arrayConstants } from './arrays.ts';
@@ -10,6 +11,30 @@ import { Types } from './types.ts';
 import { standardNames } from './names.ts';
 import { Readtables } from './readtables.ts';
 import type { Readtable } from './readtable.ts';
+
+type SavedCell = { word?: Word; constant?: 'self' | 'constant'; deferred: boolean; version: number };
+const cell = row<SavedCell>({
+  word: optional(value), constant: optional(oneOf('self', 'constant')), deferred: flag, version: id,
+});
+type SymbolState = {
+  value: SavedCell; fn: SavedCell; definitions: Map<string, SavedCell>;
+  special: boolean; declaration: boolean; notinline: boolean; home?: number;
+};
+const symbolState = row<SymbolState>({
+  value: cell, fn: cell, definitions: entries(text, cell), special: flag,
+  declaration: flag, notinline: flag, home: optional(id),
+});
+type PackageState = {
+  name: string; aliases: string[]; documentation?: string; present: Word[];
+  external: Set<string>; shadows: Set<string>; uses: number[]; handle?: Word; registered: boolean;
+};
+const packageState = row<PackageState>({
+  name: text, aliases: list(text), documentation: optional(text), present: list(value),
+  external: unique(text), shadows: unique(text), uses: list(id), handle: optional(value), registered: flag,
+});
+const namespace = row<{ packages: PackageState[]; symbols: Map<Word, SymbolState> }>({
+  packages: list(packageState), symbols: entries(value, symbolState),
+});
 
 /** A bound cell may contain NIL. Bindings carry independent invalidation tokens. */
 export class Cell {
@@ -25,6 +50,21 @@ export class Cell {
     if (constant !== undefined) this.immutable = 'self';
     this.content = constant;
   }
+  /** @internal Deferred constants belong to the kernel, not the serializer. */
+  save(): SavedCell {
+    return { word: this.reference, constant: this.immutable,
+      deferred: typeof this.content === 'function', version: this.revision };
+  }
+  /** @internal Restore without invoking a user setter or a deferred initializer. */
+  restore(saved: SavedCell) {
+    if (saved.deferred && (typeof this.content !== 'function' || saved.word !== undefined))
+      throw Error('missing deferred constant ' + this.label);
+    if (!saved.deferred) this.content = saved.word;
+    this.immutable = saved.constant;
+    this.revision = saved.version;
+    this.publish(this.roots);
+  }
+
   /** @internal Change reachability without changing the definition version. */
   publish(roots?: Set<Cell>) {
     this.roots?.delete(this);
@@ -109,6 +149,28 @@ export class LispSymbol {
   /** Present on the internal function identity for (SETF accessor). */
   get accessor(): Word | undefined { return this.definitions?.get('accessor')?.get(); }
   set accessor(name: Word) { this.definition('accessor').set(name); }
+  /** @internal A symbol can own more than its value and function bindings. */
+  save(home?: number): SymbolState {
+    const definitions = new Map<string, SavedCell>();
+    for (const [key, cell] of this.definitions ?? []) definitions.set(key, cell.save());
+    return { value: this.value.save(), fn: this.function.save(), definitions, home,
+      special: this.special, declaration: this.declaration, notinline: this.notinline };
+  }
+  /** @internal Packages have already acquired their symbols. */
+  restore(state: SymbolState, home?: LispPackage) {
+    this.home = home;
+    this.special = state.special;
+    this.declaration = state.declaration;
+    this.notinline = state.notinline;
+    this.value.restore(state.value);
+    this.function.restore(state.fn);
+    for (const [key, c] of this.definitions ?? []) if (!state.definitions.has(key)) {
+      c.publish();
+      this.definitions!.delete(key);
+    }
+    for (const [key, c] of state.definitions) this.definition(key).restore(c);
+  }
+
   private *cells() {
     yield this.value;
     yield this.function;
@@ -179,6 +241,31 @@ export class LispPackage extends Documented {
     return { name: this.name, nicknames: [...this.nicknames], uses: [...this.uses].map(p => p.name),
       present: [...this.present.keys()], external: [...this.external], shadows: [...this.shadows] };
   }
+  /** @internal Preserve present identities separately from package membership.
+   * An imported symbol can be present in several packages, or have no home. */
+  save(ids: Map<LispPackage, number>, handle?: Word): PackageState {
+    return { name: this.name, aliases: [...this.nicknames], documentation: this.documentation,
+      present: [...this.present.values()], external: this.external, shadows: this.shadows,
+      uses: this.used().map(p => ids.get(p)!), handle, registered: this.world.registered(this) };
+  }
+  /** @internal Restore memberships before resolving use edges. */
+  restore(state: PackageState) {
+    this.documentation = state.documentation;
+    for (const word of state.present) {
+      const symbol = this.world.symbol(word);
+      if (this.present.has(symbol.name)) throw Error('duplicate symbol in package image');
+      this.install(symbol);
+    }
+    for (const name of state.external) {
+      if (!this.present.has(name)) throw Error('missing exported symbol in image');
+      this.external.add(name);
+    }
+    for (const name of state.shadows) {
+      if (!this.present.has(name)) throw Error('missing shadowing symbol in image');
+      this.shadows.add(name);
+    }
+  }
+
   /** @internal World updates the corresponding indices. */
   rename(name: string, aliases: string[]) { this.names = { name, aliases: [...new Set(aliases)] }; }
   /** @internal Detach all graph edges and release each symbol exactly once. */
@@ -433,10 +520,13 @@ export class World extends Documented {
     if (known !== undefined) return known;
     if (!this.registered(pkg)) throw Error('unregistered package ' + pkg.name);
     const word = this.heap.allocate('record', [this.cl('PACKAGE')]);
+    return this.packageHandle(pkg, word);
+  }
+  private packageHandle(pkg: LispPackage, word: Word) {
     this.handles.set(pkg, word);
     this.packageObjects.set(word, pkg);
     this.heap.attach(word, () => [], () => {
-      this.handles.delete(pkg);
+      if (this.handles.get(pkg) === word) this.handles.delete(pkg);
       this.packageObjects.delete(word);
     });
     return word;
@@ -519,6 +609,53 @@ export class World extends Documented {
       return name;
     });
   }
+  /** @internal Save an identity graph, including detached packages with live handles. */
+  saveNames(ref: Ref) {
+    const all = [...new Set([...this.canonical.values(), ...this.handles.keys()])];
+    const ids = new Map(all.map((p, i) => [p, i]));
+    const packages = all.map(p => p.save(ids, this.handles.get(p)));
+    const symbols = new Map<Word, SymbolState>();
+    for (const [word, symbol] of this.symbols.records)
+      symbols.set(word, symbol.save(symbol.home && ids.get(symbol.home)));
+    return namespace.write({ packages, symbols }, ref);
+  }
+
+  /** @internal Restore into a fresh kernel. Captured host package identities
+   * remain valid, as do any primitive names that were reused at reservation. */
+  restoreNames(data: unknown, read: Read) {
+    const { packages, symbols } = namespace.read(data, read);
+    const initial = new Map(this.canonical);
+    for (const pkg of initial.values()) this.deletePackage(pkg);
+    this.handles.clear();
+    this.packageObjects.clear();
+    const pkgs = packages.map(state => {
+      const old = state.registered && initial.get(state.name);
+      const pkg = old || new LispPackage(this, state.name, state.aliases, (n, k) => this.fresh(n, k));
+      pkg.rename(state.name, state.aliases);
+      if (state.registered) {
+        this.checkNames(pkg.name, pkg.nicknames);
+        this.register(pkg);
+      }
+      pkg.restore(state);
+      if (state.handle !== undefined) this.packageHandle(pkg, state.handle);
+      return pkg;
+    });
+    const at = (i: number) => {
+      if (!pkgs[i]) throw Error('unknown package in image');
+      return pkgs[i];
+    };
+    for (const [word, state] of symbols) {
+      const symbol = this.symbol(word);
+      const home = state.home === undefined ? undefined : at(state.home);
+      if (home && home.find(symbol.name) !== word) throw Error('invalid symbol home in image');
+      symbol.restore(state, home);
+    }
+    for (const [i, state] of packages.entries()) if (state.uses.length) pkgs[i].useAll(state.uses.map(at));
+    if (!this.registered(this.standard) || !this.registered(this.keywords) ||
+        this.cl('NIL') !== this.nil || this.cl('T') !== this.t)
+      throw Error('image lacks required standard packages');
+  }
+
   retain(word: Word) {
     const detach = this.heap.roots(() => [word]);
     let active = true;

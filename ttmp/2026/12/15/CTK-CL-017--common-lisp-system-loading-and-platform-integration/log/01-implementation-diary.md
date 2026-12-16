@@ -157,3 +157,60 @@ docmgr task check --ticket CTK-CL-017 --id su8e
 remarquee upload bundle /tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/01-loading-versioned-compiled-files-and-complete-lisp-systems.md --name "CTK-CL-017 Building a Lisp system with portable code and restorable state" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 remarquee cloud ls /ai/2026/12/15/Compiler-Toolkit/Common-Lisp | grep -F 'CTK-CL-017 Building'
 ```
+
+## Step 3 — Separate program installation from invocation and restore identity
+
+I followed the collector and program tables to identify what a saved session owns. A restoration that re-executes code would conceal drops in the namespace and repeat user effects. A byte copy of the heap would preserve stale hashes and code addresses.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- In `36fe3d0` imported the file owner's `183f811` frame implementation. Gate `39cc9051381e534d` exercised Unicode framing, owner counts and EQ hashing in ordinary and stress sessions. The observer is `scripts/40-observe.mjs`.
+- `04a3aa4` names primitive and binder code, separates pool publication from execution, retains the verified Core with the program, and adds reindexing of Lisp hash tables. Preserved the existing source path that publishes its entry frame before calling the native linker.
+- Integrated typed Core from `c88370b` in `35cda1a` and initial ASDF, pathname and platform dependencies in `f836d75`. Extracted their positional field grammar in `46f8e95`. Replaced the first independent draft of the image field helpers with this shared grammar.
+- Implemented a checked identity table, kernel registration lookup, toplevel cell, symbol and package state, cyclic graph relocation and raw numeric handling. Roots hold reservations until all edges link.
+
+### Why
+
+A negative host procedure code is meaningful only inside its own machine. An EQ hash is derived from a session-specific word. A symbol may be present in several packages yet have only one home. These three identities require separate reconstruction rules.
+
+### What worked
+
+Before the later platform additions a fresh kernel had 960 arena objects and 1,156 symbols. 122 host closures lacked a direct installed entry. Forced collection produced the same observed bootstrap order, but the EQ hashes differed. I chose names over relying on the order. Gate `2b6d7c5cdb86bca8` passed three pool, identity and rehash tests per mode and the typecheck. `c779f33b04d6252f` passed after the namespace additions. `6c26cfe2e4f084a6` passed the six file and three image tests per mode. `10417dcd99cf0190` passed six image tests in each mode plus typechecking.
+
+### What didn't work
+
+No failed Gate requests during this step. An exploratory search for `invalid Core record|invalid Core list|invalid Core string` in the application tests returned no matches. I verified the changed helper messages using the file suite.
+
+### What I learned
+
+The first usable representation of an app-wide field codec existed in the parallel file branch. Its read, write and map operations apply to both Core and symbol metadata. No general serializer for arbitrary JS functions is needed.
+
+### What was tricky to build
+
+Use a reservation before following each mutable field. Immutable ratios and complex components can be installed by numeric level after allocating their constituents. Hold aliases via the same image number even if the value is also a separate symbol value.
+
+### What warrants a second pair of eyes
+
+Review the original binding check after restoring a primitive whose symbol was redefined. Check the last limb sign and the weak package index retire callback when both an old and a new package object exist in the destination.
+
+### What should be done in the future
+
+Persist generic and class state, bind streams, install restored pools and exercise separate processes and native code.
+
+### Code review instructions
+
+Read world/machine.ts installPool and the ordered phases in world/image-arena.ts. Compare the graph tests in test/image.test.ts with sources/40-objects.log.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/68-state.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image-owners; npm run -s gate -- unlink 68-state.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts; npm run -s gate -- unlink 62-files.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+```

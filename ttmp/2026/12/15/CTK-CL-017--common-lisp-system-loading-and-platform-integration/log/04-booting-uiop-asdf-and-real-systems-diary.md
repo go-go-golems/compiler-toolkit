@@ -859,3 +859,58 @@ bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integra
 docmgr doctor --ticket CTK-CL-017
 git diff --check
 ```
+
+## Step 15 — Separate the two x86-64 VM passes from the failed historical native request
+
+The complete x86-64 eager VM log joined the previously retained AArch64 and local logs. This completes the historical request documented in `60ba61d`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I read all 437 lines returned by Gate for j8288, archived them together with the overall r8285 verdict and regenerated the ASDF action table. I linked the two additional artifacts in the test chapter.
+
+### Why
+
+The parent request failed for two different demands. Preserving its verdict together with the VM log makes both observations checkable.
+
+### What worked
+
+On x86-64 the eager VM completed 86 compilations and 86 loads in each mode. Both passes printed each test-group announcement, the upstream success summary, and completion of both ASDF test actions. The overall r8285 ledger also lists both native Alexandria demands as successful.
+
+### What didn't work
+
+The r8285 ledger says `FAIL  test ctk-cl/017-asdf (r8285) on tree 314a5a22f783676d`. Both early native CL-PPCRE processes exited 134. Their original heap diagnostics and points of failure are in Step 14. There was no additional failure in the last demand.
+
+### What I learned
+
+A request-level failure contains independent results. Reading the matching architecture's whole log verifies both check modes and avoids accidentally counting the two successful native Alexandria instances as CL-PPCRE.
+
+### What was tricky to build
+
+The same upstream success line contains the first ASDF completion. The counter uses independent matches for both records.
+
+### What warrants a second pair of eyes
+
+Distinguish the eager VM runs on this earlier tree from the integrated direct operation with one load on the newer tree.
+
+### What should be done in the future
+
+Collect the two remaining direct x86-64 demands as each settles.
+
+### Code review instructions
+
+Decompress `sources/25-full-remote.txt.gz` and compare the x86-64 row to `sources/25-eager-vm-x64.txt.gz` and the counter output.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-ppcre-upstream@x64 --tail 1500
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-x64-log.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-vm-x64.txt.gz; grep -q '^r8285 cl/asdf-ppcre-upstream @x64 .*its items passed' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-full-remote.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-full-remote.txt.gz; grep -q '^FAIL  test ctk-cl/017-asdf (r8285) on tree 314a5a22f783676d' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/25-test-op-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test-op-counts.txt
+git diff --check
+docmgr doctor --ticket CTK-CL-017
+```

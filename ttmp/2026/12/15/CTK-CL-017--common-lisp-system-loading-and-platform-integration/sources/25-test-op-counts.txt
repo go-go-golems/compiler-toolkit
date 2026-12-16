@@ -9,6 +9,10 @@ Pass attempt 2 compile 86 load 86 Perl/character/simple starts 1 1 1 success sum
 25-eager-vm-local.txt.gz
 Pass attempt 1 compile 86 load 86 Perl/character/simple starts 1 1 1 success summaries 1 test/parent completions 1 1
 Pass attempt 2 compile 86 load 86 Perl/character/simple starts 1 1 1 success summaries 1 test/parent completions 1 1
+25-eager-vm-x64.txt.gz
+r8285 cl/asdf-ppcre-upstream @x64 (job j8288 on uu): its items passed
+Pass attempt 1 compile 86 load 86 Perl/character/simple starts 1 1 1 success summaries 1 test/parent completions 1 1
+Pass attempt 2 compile 86 load 86 Perl/character/simple starts 1 1 1 success summaries 1 test/parent completions 1 1
 28-native-full.txt
 r8285 cl/asdf-native-ppcre-upstream @arm64 (job j8291 on bling): 1 item did not pass
 Pass attempt 1 compile 86 load 85 Perl/character/simple starts 0 0 0 success summaries 0 test/parent completions 0 0

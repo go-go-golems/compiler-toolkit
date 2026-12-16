@@ -8,12 +8,32 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/class-forms.ts
+      Note: Common pure declaration fold and traced dependencies
+    - Path: repo://apps/common-lisp/src/world/class-layouts.ts
+      Note: Standard layout storage and retained versions
+    - Path: repo://apps/common-lisp/src/world/classes.ts
+      Note: Shared slot protocol and receiver selection
+    - Path: repo://apps/common-lisp/src/world/condition-classes.ts
+      Note: Condition declaration and order lifetimes
+    - Path: repo://apps/common-lisp/src/world/object-protocol.ts
+      Note: Object protocol with previous adapter removed
+    - Path: repo://apps/common-lisp/src/world/session.ts
+      Note: Session ownership of condition and standard class registries
+    - Path: repo://apps/common-lisp/test/condition-classes.test.ts
+      Note: Inherited, reentrant and old instance behavior
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-compare.mjs
+      Note: Compute elapsed ratios from matched uu observations
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-lifetime.mjs
+      Note: Condition registry ownership across collection and redefinition
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-slots.mjs
+      Note: Matched allocation and timing workloads
 ExternalSources: []
 Summary: Experiment B, class and condition slot declarations, initialization and storage
-LastUpdated: 2026-12-15T20:08:48.800273399-05:00
-WhatFor: ""
-WhenToUse: ""
+LastUpdated: 2026-12-15T20:32:50-05:00
+WhatFor: Reproduce the measured tradeoff between per-object slot names and a shared immutable order.
+WhenToUse: Changing class or condition declaration processing, slot lookup or retention.
 ---
 
 # Slots diary
@@ -302,7 +322,7 @@ The declarations-only run `r7499` passed on uu, tree `6c8526816277f366`, job `j7
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/tmp/ctk-cl-ret4-slots/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret4-slots/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-fields; rc=$?; npm run -s gate -- unlink 92-slots-timing.local.ts; exit $rc
 ```
 
-I stored an empty condition as its name alone, one local as the original three fields and multiple locals as the type, a vector of local names and the sequence of values. Every layout uses its own order word. An instance and the active registry can each keep that order alive. I also removed the `ForeignSlots` interface and `recordSlots` adapter. The session supplies its condition registry to `Classes` at construction, and structure operations use the existing `Structures` owner.
+I stored an empty condition as its name alone, one local as the original three fields and multiple locals as the type, a vector of local names and the sequence of values. Layouts with multiple locals own a fresh order vector. A singleton order uses the symbol itself. An instance and the active registry can each keep that order alive. I also removed the `ForeignSlots` interface and `recordSlots` adapter. The session supplies its condition registry to `Classes` at construction, and structure operations use the existing `Structures` owner.
 
 ### Why
 
@@ -372,3 +392,96 @@ for arch in x64 arm64; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementa
 ```
 
 On x64 the live word counts after definition, holding two instances, the first edit, the second edit, release and close were 3176, 3195, 3200, 3200, 3181, 3157. On ARM64 they were 3173, 3192, 3197, 3197, 3178, 3154. The two instances add fourteen words and their shared order five. The first edit retains a second five-word order. The old captured class value and the intermediate order both die while the first two objects are still live. After releasing the two objects and the original order, each host retains five more words than at definition time. One current layout with five effective fields stays live alongside eleven direct definitions, including the built-ins. The layout count and direct definition count both reach zero on session close. The remaining VM data includes the session world's interned objects. The complete records are in `sources/20-lifetime.jsonl`.
+
+## Step 6 — Measure the selected representation twice
+
+I measured the complete candidate twice against the original compiler and the declarations-only commit. The two four-slot conditions from step 5 illustrated a retention benefit. This run quantifies it for a batch and records the cost of a single-use order.
+
+### Prompt Context
+
+**User prompt** See step 1.
+
+**Assistant interpretation** Report both wins and costs with enough information to replay the experiment independently.
+
+**Inferred user intent** Keep one production implementation backed by concrete language and memory observations.
+
+**Commit** `b5cc16f` — Share immutable local orders across conditions and remove the foreign slot adapter.
+
+### What I did
+
+The first candidate timing ran on uu as `r7528`, tree `a8909cc82b19e133`, job `j7529`, 21 seconds. Standard class publication at width eight took longer than expected, so I repeated the same workload in a fresh process. Request `r7530`, tree `1f23ebc4495fc18c`, job `j7531`, passed in 24 seconds. Each used CPU 15 with no other scheduled work in its L3 group. The state files include clock and neighboring CPU use. The measured node was v24.18.0.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/tmp/ctk-cl-ret4-slots/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret4-slots/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-after; rc=$?; npm run -s gate -- unlink 92-slots-timing.local.ts; exit $rc
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/tmp/ctk-cl-ret4-slots/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret4-slots/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-after-repeat; rc=$?; npm run -s gate -- unlink 92-slots-timing.local.ts; exit $rc
+sed -i 's/ *$//' ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-ret4-slots-after.state.txt && node ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-compare.mjs > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-pairs.csv && wc -l ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-pairs.csv && cat ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-ret4-slots-after.state.txt
+sed -i 's/ *$//' ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-ret4-slots-after-repeat.state.txt && node ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-compare.mjs > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-pairs.csv && node ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-compare.mjs after-repeat > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-pairs-repeat.csv && wc -l ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-pairs*.csv && cat ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-ret4-slots-after-repeat.state.txt
+```
+
+Each timing command ran in its own `tmux` session. The comparison commands read the saved files with no compiler invocation. I retained the two candidate runs independently. Every one of the 248 measurements in each run matched its baseline on source digest, Node release, family, width, operation, repetition, count and returned value. The `+` on revisions denotes a working tree containing additional ticket files. The measured runtime code and driver were committed before each full run.
+
+### Why
+
+A cold descriptor adds work each time a definition changes and only one instance is made. Many values of the same definition pay that cost only once. These are different workloads, so combining them would obscure the decision.
+
+### What worked
+
+Here are arena words after collecting at each boundary. First includes the descriptor if one is needed. Batch holds 256 more live objects. Residual counts only the extra words above the just-published class after all 257 handles have become unreachable.
+
+| Locals | Baseline first | Candidate first | Baseline batch | Candidate batch | Residual candidate | Standard batch |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 2 | 2 | 512 | 512 | 0 | 1536 |
+| 1 | 4 | 4 | 1024 | 1024 | 0 | 1792 |
+| 4 | 10 | 12 | 2560 | 1792 | 5 | 2560 |
+| 8 | 18 | 20 | 4608 | 2816 | 9 | 3584 |
+
+Each condition batch allocates 256 objects and keeps 256. The first multi-local instance allocates two objects. At width four, 4,608 consecutive warm constructions allocate 32,256 words against 46,080 originally. At width eight they allocate 50,688 against 82,944. None of these 4,608 transient objects survives collection. A standard batch with supplied initargs allocates 768 objects, of which 512 survive until release. The original and declarations-only versions have identical per-phase arena allocation and retained-word deltas. Both candidate runs agree on all allocation, allocated-word, live-object and live-word deltas. Every standard allocation and retention delta agrees with baseline.
+
+The timing table gives median elapsed ratios in the order declarations-only / full candidate / repeated full candidate. The denominator in all columns is the original implementation, matching each of the five warm rounds by ordinal. Below one means less elapsed time. Rows in `sources/20-pairs.csv` and `sources/20-pairs-repeat.csv` provide all individual ratios, ranges and median wall times in milliseconds including the separate first observations. The same baseline was reused for both candidate comparisons.
+
+| Family | Locals | Publish | Construct | Edit, construct and read | Read | Write |
+|---|---:|---:|---:|---:|---:|---:|
+| condition | 0 | 1.01 / 1.03 / 1.03 | 1.05 / 1.05 / 1.04 | 0.98 / 0.89 / 0.89 | 0.86 / 0.80 / 0.80 | 0.82 / 0.78 / 0.77 |
+| condition | 1 | 1.01 / 0.99 / 0.97 | 0.92 / 0.98 / 0.92 | 1.04 / 1.04 / 1.00 | 0.86 / 0.84 / 0.80 | 0.86 / 0.82 / 0.79 |
+| condition | 4 | 1.06 / 1.06 / 1.03 | 0.83 / 0.82 / 0.79 | 1.04 / 1.04 / 1.01 | 0.82 / 0.79 / 0.75 | 0.82 / 0.78 / 0.76 |
+| condition | 8 | 1.04 / 1.03 / 1.06 | 0.78 / 0.71 / 0.69 | 1.07 / 1.05 / 1.04 | 0.81 / 0.74 / 0.69 | 0.78 / 0.70 / 0.66 |
+| standard | 0 | 0.80 / 0.88 / 0.89 | 0.97 / 0.97 / 0.95 | 1.11 / 1.01 / 0.99 | 1.02 / 1.05 / 0.99 | 1.03 / 1.04 / 0.98 |
+| standard | 1 | 0.96 / 0.97 / 1.02 | 0.95 / 0.96 / 0.94 | 1.01 / 1.02 / 1.00 | 0.97 / 1.02 / 0.98 | 0.98 / 1.00 / 0.99 |
+| standard | 4 | 0.94 / 1.12 / 1.03 | 1.02 / 1.05 / 1.05 | 0.96 / 0.96 / 0.98 | 0.99 / 1.02 / 0.98 | 1.00 / 1.00 / 0.97 |
+| standard | 8 | 0.97 / 1.15 / 1.09 | 1.00 / 1.06 / 1.02 | 0.97 / 0.98 / 0.97 | 0.99 / 1.00 / 0.96 | 0.98 / 0.98 / 0.97 |
+
+### What didn't work
+
+Wide edits adding just one condition per publication pay the extra order allocation each time. For 1,024 edits at width eight, arena use rose from 40,960 allocations and 138,240 allocated words to 41,984 allocations and 140,288 words. No additional words survived that phase. Median elapsed ratios were 1.05 and 1.04. For width zero the single-process construction ratios spanned 0.88–1.27 in the first run. The sign of that change is uncertain.
+
+Standard publication for eight locals took 1.11–1.20 times the baseline per pair in the first candidate run, and 1.03–1.21 in the second. The declarations-only range was 0.90–1.05. Standard construction at width four was also slower in both candidate runs, with a median of 1.05. The difference from the declarations-only commit includes session wiring and slot access selection. The underlying standard layout builder is unchanged between those two versions. The timings do not isolate the cause.
+
+Two command details came up during preparation. `git diff --cached --check` reported `04-slots-diary.md:375: new blank line at EOF.` I removed that blank before committing. An early `head -3 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-ret4-slots-after.state.txt` returned `No such file or directory` while the job was still running. I read the completed file after Gate returned.
+
+### What I learned
+
+For k constructed conditions with n greater than one, the arena savings on one order are `k * (n - 1) - (n + 1)` words. Two instances already save words for n equal to four or eight. For n equal to two, four instances are needed to save one word. The direct zero- and one-slot cases keep the old size. The current vector remains live between uses until an edit or session close.
+
+### What was tricky to build
+
+Using the intermediate commit avoids conflating the benefit of the declaration fold with all later changes. At width eight, candidate read and write times divided by declarations-only times had paired medians 0.91 and 0.89 in the first measurement and 0.84 and 0.85 in the repeat. The comparison includes removing a layer of slot delegation. The arena result follows directly from the payload and descriptor counts.
+
+### What warrants a second pair of eyes
+
+A reviewer should inspect standard class publication costs in the integrated compiler. These measurements used separate processes in a fixed order and give no process-randomized confidence interval. The full baseline was measured once. The ticket's `20-lifetime` test checks host registry counts and live heap handles. JavaScript object sizes and copied bytes were not measured.
+
+### What should be done in the future
+
+The coordinator is comparing the combined compiler on this same script and running the historical conformance campaign. An integrated run labelled `20-ret4-slots-integrated` can be summarized with `node ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-compare.mjs integrated`.
+
+### Code review instructions
+
+Use `2461eb5` for the original runtime with the calibrated driver, `4692af4` for declarations-only and `b5cc16f` for the selected layout. Compare `git diff 84ba92f..2461eb5 -- apps/common-lisp/src` and `git diff 2461eb5..b5cc16f -- ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-slots.mjs ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-slots.sh` to verify those parts stayed fixed. Only the full candidate's linked Gate suite inspects its order registry. Use the matching commit's own test suite when replaying older candidates. The production change is 222 additions and 228 deletions across six files from `84ba92f`.
+
+### Technical details
+
+I kept the shared immutable order for the retained-word reduction, the improvements in repeated condition accesses, and the observed release of obsolete declarations. A separate standard record and vector for every condition would increase the arena cost for small cases. The simpler declarations-only variant preserves the original per-object names and already improves steady accesses. It cannot deliver the observed arena reduction at width four or eight.
+
+The CSV columns ending in `_min`, `_median` and `_max` summarize ratios for one phase and width. Columns ending in a round number record the underlying division. Raw JSONL includes source signatures, caller counts, checksums, allocations, collected live objects, explicit post-operation collection times and absolute arena totals. The measured timing excludes these explicit collections. Heap activity inside the operation remains included. Raw results for the successful sizing pilot, original runtime, intermediate implementation and both runs of the selected implementation remain in this ticket. After recording the commands and failures I removed my temporary session transcripts and the incomplete first pilot.
+
+The ten related source and script references resolve from this diary. Both `docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/log/04-slots-diary.md` and `docmgr doctor --ticket CTK-CL-RET4 --stale-after 30` passed. I also checked `git diff --check 84ba92f..HEAD` and unlinked both ticket suites after use.

@@ -254,3 +254,97 @@ test('dispatch controls have passive contextual help and keep selection private'
     control.select;
   }
 });
+
+test('plan lifetime follows the actual receiver hierarchy across slot and ancestor edits', t => {
+  const { session, world, dispatch, run } = fixture(t, 'two');
+  session.evaluate(`
+    (defclass first-choice () ()) (defclass second-choice () ())
+    (defclass root-choice (first-choice second-choice) ())
+    (defclass concrete (root-choice) ())
+    (defclass neighbor-choice (first-choice) ())
+    (defparameter *receiver* (make-instance 'concrete))
+    (defparameter *inits* 0)
+    (define-method-combination stamped ()
+      ((ordered ()))
+      (let ((stamp (list :compiled)))
+        \`(values ',stamp (call-method ,(first ordered)))))
+    (defgeneric choose (x) (:method-combination stamped))
+    (defmethod choose ((x first-choice)) :first)
+    (defmethod choose ((x second-choice)) :second)`);
+  dispatch.clear();
+  const [stamp, answer] = session.evaluate('(choose *receiver*)');
+  assert.equal(answer, world.keyword('FIRST'));
+  // The stamp is a fresh literal retained by the effective method. No
+  // Lisp variable or result packet holds it after the edit.
+  session.evaluate('(defclass neighbor-choice (second-choice) ())');
+  world.heap.collect();
+  assert.ok(world.heap.alive(stamp));
+  const before = dispatch.describe();
+  assert.deepEqual(dispatch.describe(), before);
+  assert.equal(session.evaluate('(choose *receiver*)')[0], stamp);
+  assert.equal(dispatch.describe().hits, before.hits + 1);
+  session.evaluate("(defclass concrete (root-choice) ((x :initform (incf *inits*))))");
+  assert.deepEqual(run("(list *inits* (slot-value *receiver* 'x) *inits*)"), ['(0 1 1)']);
+  assert.equal(session.evaluate('(choose *receiver*)')[0], stamp);
+
+  // Neither method mentions root-choice. The change to its local order
+  // must still invalidate the choice for its descendant before another call.
+  session.evaluate('(defclass root-choice (second-choice first-choice) ())');
+  world.heap.collect();
+  assert.ok(!world.heap.alive(stamp));
+  const [later, second] = session.evaluate('(choose *receiver*)');
+  assert.notEqual(later, stamp);
+  assert.equal(second, world.keyword('SECOND'));
+  assert.equal(dispatch.describe().invalidations, 1);
+});
+
+test('an earlier empty selection becomes applicable when an unmentioned ancestor acquires a base', t => {
+  for (const mode of ['direct', 'two'] as const) {
+    const { session, world, run } = fixture(t, mode);
+    session.evaluate(`
+      (defclass preferred () ())
+      (defclass middle () ())
+      (defclass tail-node (middle) ())
+      (defparameter *receiver* (make-instance 'tail-node))
+      (defmethod outcome ((x preferred)) :found)
+      (defmethod no-applicable-method ((g (eql #'outcome)) &rest args) :missing)`);
+    const outcome = () => run('(values (outcome *receiver*) (outcome *receiver*))');
+    assert.deepEqual(outcome(), [':MISSING', ':MISSING']);
+    session.evaluate('(defclass middle (preferred) ())');
+    world.heap.collect();
+    assert.deepEqual(outcome(), [':FOUND', ':FOUND']);
+    session.evaluate("(setf (find-class 'middle) nil) (defclass middle () ())");
+    assert.deepEqual(outcome(), [':FOUND', ':FOUND']);
+    session.evaluate('(defclass tail-node (middle) ())');
+    assert.deepEqual(outcome(), [':MISSING', ':MISSING']);
+  }
+});
+
+test('an escaped invocation owns its old method and argument through reentry and collection', t => {
+  const { session, world, dispatch, run } = fixture(t, 'two');
+  session.evaluate(`
+    (defclass early () ())
+    (defclass late () ())
+    (defclass active (early) ())
+    (defparameter *receiver* (make-instance 'active))
+    (defparameter *saved* nil)
+    (let ((kept (list :old)))
+      (defmethod revisit ((x early) y) (values kept y)))
+    (defmethod revisit ((x late) y) (values :new y))
+    (defmethod revisit :around ((x active) y)
+      (when (eq y :outer)
+        (setf *saved* #'call-next-method)
+        (defclass active (late) ())
+        (return-from revisit (revisit x :inner)))
+      (call-next-method))`);
+  dispatch.clear();
+  assert.deepEqual(run('(revisit *receiver* :outer)'), [':NEW', ':INNER']);
+  session.evaluate('(defmethod revisit ((x early) y) :replaced)');
+  world.heap.collect();
+  const [held, argument] = session.evaluate('(funcall *saved*)');
+  assert.equal(printer(world).print(held), '(:OLD)');
+  assert.equal(argument, world.keyword('OUTER'));
+  session.evaluate('(setf *saved* nil)');
+  world.heap.collect();
+  assert.ok(!world.heap.alive(held));
+});

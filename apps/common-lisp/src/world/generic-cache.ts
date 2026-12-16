@@ -81,8 +81,16 @@ export class Dispatch extends Documented<{ mode: Policy }> implements DispatchCo
   retire(g: Generic) { this.entries.delete(g); }
 
   private valid(g: Generic, entry: Entry) {
-    return g.revision === entry.revision && this.world.types.classVersion === entry.classes &&
-      entry.definition?.version === entry.version;
+    if (g.revision !== entry.revision || entry.definition?.version !== entry.version) return false;
+    const types = this.world.types;
+    if (types.classVersion === entry.classes) return true;
+    // Reuse the exact precedence lists that participated in the search.
+    // They include ancestors of the arguments even when no method on one
+    // of those ancestors was applicable. No callbacks or heap allocations.
+    for (const slot of entry.slots)
+      for (const order of slot.selection.precedence)
+        if (!types.currentOrder(order)) return false;
+    return true;
   }
 
   *references(g: Generic) {
@@ -113,7 +121,10 @@ export class Dispatch extends Documented<{ mode: Policy }> implements DispatchCo
 
   private entry(g: Generic) {
     const w = this.world, prior = this.entries.get(g);
-    if (prior && this.valid(g, prior)) return prior;
+    if (prior && this.valid(g, prior)) {
+      prior.classes = w.types.classVersion;
+      return prior;
+    }
     if (prior) this.invalidations++;
     const definition = g.combination.length ? w.symbol(g.combination[0]).methodCombination : undefined;
     const entry: Entry = {

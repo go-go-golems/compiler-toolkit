@@ -85,3 +85,61 @@ git rev-parse --short HEAD
 docmgr doctor --ticket CTK-CL-RET4 --stale-after 30
 remarquee upload bundle ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/design-doc/01-reviewing-object-layouts-and-library-boundaries-across-compiler-clients.md --name "CTK-CL-RET4 Review of runtime representations after the object system" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 ```
+
+## Step 2 — Relate method selection to the precedence lists read during its search
+
+The design and upload landed in `84ba92f`. I added the edit workload in `e695629`. The first implementation reuses computed class orders in each selection and checks the global revision first on the unchanged path.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Checked the existing [class redefinition rules](https://www.lispworks.com/documentation/HyperSpec/Body/04_cf.htm) and [method combination timing](https://www.lispworks.com/documentation/HyperSpec/Body/m_defi_4.htm). These constrain instance updates and when a combination can be used.
+- Probed six programs with two policies. Compared 4,864 edits on an unrelated class, the receiver itself and its ancestor using the old and proposed guards.
+- Changed the standard class publication step to recognize unchanged direct parent identities. Kept the layout update separate. I invalidated only cached orders containing a revised class when the binding remained the same. Name rebinding and nominal edits still clear the order cache.
+- Kept the original ordered lists computed by `select` and used them in `Dispatch.valid`. Added lifetime, empty method set, recursive redefinition and retained next-method tests.
+
+### Why
+
+An ordinary method search computes each argument's full precedence. That evidence can validate a selection without repeating the search, including a previously missing class specializer. The guard must remain passive during marking. Reconstructing an order in a callback during collection could signal or allocate.
+
+### What worked
+
+Local probe `82617d-j2` recorded 8 misses for four unrelated edits. `7c78b8-j3` recorded 2 misses with the new guard, then six hits. The focused request on `59908f97764ab79a` passed all three items. `dfa37e-j3` ran 47 tests. Under collection stress the old compiled literal stayed alive across a harmless edit, then died immediately after a change to precedence. The escape test also demonstrated release of a previously captured list when a lexical next function died.
+
+### What didn't work
+
+The old design treated every class revision as an invalidation. In the unrelated case it incurred 9,726 invalidations and 476,672 allocations, versus zero invalidations and 43,865 allocations with the candidate. A first attempt to extract the HyperSpec tool response as a structured content list reported `TypeError: Cannot read properties of undefined (reading 'map')`. I used the returned text directly.
+
+### What I learned
+
+On uu, `r7487` measured 3,133.939 ms for unrelated edits versus 339.248 in `r7489`, and 3,418.618 versus 327.181 ms on field-only edits. The edited ancestor with an added-method combination had no clear speedup. It still needed to recompute the effective method. The candidate and original preserved the retained-word count on every case.
+
+### What was tricky to build
+
+A layout-only change must still run MAKE-INSTANCES-OBSOLETE. A direct ancestor change can affect a declaration that did not appear in the previously selected method set. A cache for one generic may contain two selections. I check both against the validity of their recorded class orders and conservatively drop the whole entry on any failed fact.
+
+### What warrants a second pair of eyes
+
+Review the identity shortcut in `NominalTypes.defineStandard`. A name rebound to a fresh class must never take that path. Check `Dispatch.references` and the test of an old plan's lifetime before performing an invalidating lookup.
+
+### What should be done in the future
+
+Compare the fast revision check with simply reading the cached order identities on every hit, then add independent SBCL observations of the reentrant workload.
+
+### Code review instructions
+
+Inspect `scripts/30-selections.mjs` and the two probes. Use `scripts/30-compare.py base orders` for the measurements. The edit settlement interval is reported independently of the edit loop.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/53-selections.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/edit-selections; npm run -s gate -- unlink 53-selections.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/93-selections-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh ret4-select-base; npm run -s gate -- unlink 93-selections-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/53-selections.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/edit-selections,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-selections.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/93-selections-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh ret4-select-orders; npm run -s gate -- unlink 93-selections-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/53-selections.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/edit-selections,typecheck/apps/common-lisp,cl/object-cache; npm run -s gate -- unlink 53-selections.local.ts; npm run -s gate -- unlink 40-class.local.ts
+python3 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/30-compare.py base orders > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/30-results.csv
+```

@@ -68,9 +68,20 @@ export abstract class NominalTypes {
 
   get classVersion() { return this.revision; }
 
-  private changed() {
+  /** A standard class stores explicit parent identities. Revising those
+   * edges can only affect previously computed orders containing this class.
+   * Name and nominal edges can change through an absent intermediate name,
+   * so edits to those tables still discard every cached order. */
+  private changed(ancestor?: Word) {
     this.revision++;
-    this.orders.clear();
+    if (ancestor === undefined) this.orders.clear();
+    else for (const [cls, order] of this.orders)
+      if (order.includes(ancestor)) this.orders.delete(cls);
+  }
+
+  /** Passive even during marking. Never compute or republish an order here. */
+  currentOrder(order: readonly Word[]) {
+    return this.orders.get(order[0]) === order;
   }
 
   constructor(world: World) {
@@ -223,13 +234,19 @@ export abstract class NominalTypes {
       const cls = keep(old !== undefined && this.className(old) === name ? old : this.forward(name));
       if (!this.isStandard(cls)) fault('expected a standard class', 'ERROR');
       const parents = names.map(parent => keep(this.classes.get(parent) ?? this.forward(parent)));
+      // A layout-only revision still runs the instance update protocol.
+      // Its class identity and the precedence facts used by dispatch persist.
+      const previous = h.get(cls, 4);
+      if (cls === old && previous !== w.nil && h.length(previous) === parents.length &&
+          parents.every((parent, i) => h.get(previous, i) === parent)) return cls;
       const bases = keep(h.allocate('vector', parents));
       // Use the proposed edges just for this traversal. A forward reference
       // can postpone finalization, but a known cycle can already be rejected.
       linearize(cls, node => node === cls ? parents : this.direct(node, true));
       h.set(cls, 4, bases);
       this.pending.delete(name);
-      this.bindClass(name, cls);
+      if (cls === old) this.changed(cls);
+      else this.bindClass(name, cls);
       return cls;
     });
   }

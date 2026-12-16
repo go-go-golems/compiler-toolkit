@@ -17,7 +17,7 @@ export type Generic = {
   name: Word; fn: Word; methods: Method[]; signature?: Signature; parameters?: Word[];
   order: number[]; revision: number; combination: Word[];
 };
-export type Selection = { methods: Method[]; keys?: Set<Word>; plan?: Word };
+export type Selection = { precedence: (readonly Word[])[]; methods: Method[]; keys?: Set<Word>; plan?: Word };
 
 const trailing = (s: Signature) => s.rest || s.keys !== undefined;
 
@@ -74,10 +74,10 @@ export function select(w: World, g: Generic, args: Word[]): Selection {
     return 0;
   });
   const methods = applicable.map(item => item.method);
-  if (g.signature?.allowOtherKeys || methods.some(m => m.signature.allowOtherKeys)) return { methods };
+  if (g.signature?.allowOtherKeys || methods.some(m => m.signature.allowOtherKeys)) return { precedence, methods };
   const keys = new Set(g.signature?.keys);
   for (const method of methods) for (const name of method.signature.keys ?? []) keys.add(name);
-  return { methods, keys };
+  return { precedence, methods, keys };
 }
 
 /** CLHS 7.6.5. Validate against the union before entering any method.

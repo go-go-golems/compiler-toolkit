@@ -320,3 +320,56 @@ npm run -s gate -- checkpoint --base ab414dc --suites test/os/textbook,test/os/p
 ### Gate suite conventions
 
 The same narrowed checkpoint on 20634f1 (r10537) reused all four OS passes. The gate checks reported 285 passed, 2 failed, 5 skipped. node-tests.test.ts reported "this repository: every workspace's test suite is the runner over its test script, whose modes are the suite's expect keys: test/os/textbook". plans.test.ts reported "the plans differ from fixtures/plans.json in 57 places". The test/ prefix is reserved for node-tests.ts record suites. Registered these existing exit-based builds as os/textbook and os/pulse, included os/* alongside test/* in the same event rows and ran npm run -w tools/gate plans:update. The final command is npm run -s gate -- checkpoint --base ab414dc --suites os/textbook,os/pulse,test/tools/gate,typecheck/tools/gate.
+
+## Step 6: Complete the shared checkpoint
+
+The OS builds and gate checks now pass together. The first SSH connection ended between hosts. I resumed only the missing Git update, compared both checkouts with the submitted tree and confirmed the scheduler reused both staged directories.
+
+### Prompt Context
+
+**User prompt (verbatim)** "continue"
+
+**Assistant interpretation** Finish the interrupted clone synchronization and gate request.
+**Inferred user intent** Verify the changes on both architectures without repeating the full mobile upload.
+**Commit (code)** 988b9c0 — Register OS build checks separately from the Node test runner and refresh planner fixtures.
+
+### What I did
+
+- Compared git rev-parse HEAD in both clones and fast-forwarded bling from 20634f1 to 988b9c0 with the 3,511-byte bundle. Verified the checkout and staged the same tree on both machines.
+- Ran npm run -s gate -- checkpoint --base ab414dc --suites os/textbook,os/pulse,test/tools/gate,typecheck/tools/gate --detach and npm run -s gate -- wait r10539.
+
+### Why
+
+- The gate's exit-based OS builds have separate names and the same event selection as workspace tests. The checkpoint covers those entries and the gate's own configuration checks.
+
+### What worked
+
+- PASS r10539 on a12d01c75171e8a3 in 1:49. All 34 items ran. Textbook and Pulse passed on x64 and arm64. Gate type checking passed on x64 and gate tests passed 287 with 5 skipped.
+
+### What didn't work
+
+- The initial SSH bundle transfer ended with "client_loop: send disconnect: Broken pipe". Only uu had advanced. Retried the bling transfer via SSH and git fetch followed by git merge --ff-only FETCH_HEAD.
+
+### What I learned
+
+- The two clone updates can finish independently. Check both revisions before staging.
+
+### What was tricky to build
+
+- The cache identifies the tree, including documentation. A final documentation commit needs its own export for later gate reuse.
+
+### What warrants a second pair of eyes
+
+- This is a narrowed checkpoint. The running scheduler reported a different revision from the checkout. The clients used the checkout's suite configuration.
+
+### What should be done in the future
+
+- Automatic use of remote clones would require a separate gate change. The usual upload still uses rsync on a cache miss.
+
+### Code review instructions
+
+- Compare the OS suite definitions in .gate.d/45-os.ts with the event rows in .gate.d/90-events.ts and inspect r10539.
+
+### Technical details
+
+- The verified commit is 988b9c0ed65014730e4036774041d54525e4c523. This final entry and the ticket changelog are documentation only.

@@ -1,0 +1,62 @@
+#gate node_modules ready
+#gate cl/scheme-roots: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/10-scheme-probe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/de320e-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T02:55:53.346Z
+#gate enforced: 375 of the tree's 8650 files (its declared inputs), traced
+direct [ [ 0, 'enter', 'probe.scm:1:10' ] ]
+{
+  rootStack: { sp: 2, limit: 3 },
+  globals: [
+    1048,   16, 24,
+    1048, 1304,  0,
+       0,    0
+  ]
+}
+roots_reserved global.set %34, 2 undefined []
+roots_reserved i64.store %32, %37 align=8 volatile undefined []
+alloc.ok3.r5.i25 i64.store %32, %21 align=8 volatile undefined [ [ '%22 = call proc0()', 'probe.scm:3:5' ] ]
+proc0.ok2.i28 call collect() undefined [ [ '%22 = call proc0()', 'probe.scm:3:5' ] ]
+proc0.available1.i29 %38 = i64.load %32 align=8 volatile undefined [
+  [ '%22 = call proc0()', 'probe.scm:3:5' ],
+  [ '%21 = i64.or %19, %20', 'probe.scm:2:35' ]
+]
+ok2 global.set %32, 2 undefined []
+{
+  value: 42,
+  collections: 1,
+  blocks: 29,
+  fns: [
+    { name: 'forward', calls: 3 },
+    { name: 'collect', calls: 1 },
+    { name: '__collections', calls: 1 },
+    { name: 'main', calls: 1, loc: 'probe.scm:2:21' }
+  ]
+}
+checked [ [ 0, 'enter', 'probe.scm:1:10' ] ]
+{
+  rootStack: { sp: 2, limit: 3 },
+  globals: [
+    1048,   16, 24,
+    1048, 1304,  0,
+       0,    0
+  ]
+}
+roots_reserved global.set %34, 2 undefined []
+roots_reserved i64.store %32, %37 align=8 volatile undefined []
+alloc.ok3.r5.i25 i64.store %32, %21 align=8 volatile undefined [ [ '%22 = call proc0()', 'probe.scm:3:5' ] ]
+proc0.ok2.i28 call collect() undefined [ [ '%22 = call proc0()', 'probe.scm:3:5' ] ]
+proc0.available1.i29 %38 = i64.load %32 align=8 volatile undefined [
+  [ '%22 = call proc0()', 'probe.scm:3:5' ],
+  [ '%21 = i64.or %19, %20', 'probe.scm:2:35' ]
+]
+ok2 global.set %32, 2 undefined []
+{
+  value: 42,
+  collections: 1,
+  blocks: 29,
+  fns: [
+    { name: 'forward', calls: 3 },
+    { name: 'collect', calls: 1 },
+    { name: '__collections', calls: 1 },
+    { name: 'main', calls: 1, loc: 'probe.scm:2:21' }
+  ]
+}

@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 60-window.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/60-window.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/016-window for ctk-cl-016-window on tree 8f6394d49ac2586e (HEAD 0c908f6 + changes): 1 demands, 1 items before listing
+  required    cl/window-image-probe               x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/window-image-probe)
+submitted r1: test ctk-cl/016-window: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/016-window (r1) on tree 8f6394d49ac2586e after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/window-image-probe: part of test's plan
+  (judged by the expectations it was submitted with, config b3ed42ca09c9; this checkout is tree dcf20d3ce69a5c0e)
+pass  cl/window-image-probe @x64           laptop    ok 1

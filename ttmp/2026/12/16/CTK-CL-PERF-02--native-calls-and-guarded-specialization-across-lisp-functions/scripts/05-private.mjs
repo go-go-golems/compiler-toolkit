@@ -28,7 +28,7 @@ function lower(sites, world, loops, direct, sitesPerCaller) {
   } : emitKernel;
   for (const fn of sites.functions) {
     const name = 'fn' + fn.id, id = p.declare(name, [], []);
-    p.define(id, b => emitFunction(b, sites.program, fn, world, loops.get(fn.id), emit));
+    p.define(id, b => emitFunction(b, sites.program, fn, world, { loop: loops.get(fn.id), emit }));
     p.exportFunction(name, id);
   }
 

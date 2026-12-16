@@ -95,9 +95,34 @@ Declare further functions on the same builder and pass each required lane count 
 The [window checker](src/native/window-image.ts) validates a private copy before target preparation and again before linking. Inspect the original Mid through `program.ir.fns` before or after compilation. Run a chosen Mid plan before passing the program to Run. The supported subset has the following properties.
 
 - One wasm32 memory, optional memory export, one or more exported `() -> ()` functions and no other runtime state. Each declared prefix fits the initial memory.
-- Each `i64.load` and `i64.store` has a constant `i32` base and fixed nonnegative byte offset. The sum must address a complete aligned lane, with `align: 3`.
+- Each `i64.load` and `i64.store` has a constant `i32` base or an `i32.and` base with a constant mask. The nonnegative byte offset must address a complete aligned lane for every possible base, with `align: 3`. For a variable base, both the mask and offset must be multiples of eight and the unsigned mask plus offset plus eight must fit in the declared prefix. This proves the memory extent. Callers must still implement the logical range checks appropriate to their data.
 - Integer constants, comparisons, arithmetic without traps, shifts, rotations, signed and unsigned high products, overflow predicates, integer conversions and `select` are supported. Control uses typed block arguments, jumps, branches, dense zero-based switches and returns.
-- Calls, imports, traps, global state, data and element segments, tables, tags, memory growth and dynamic addresses are excluded.
+- Calls, imports, traps, global state, data and element segments, tables, tags, memory growth and unrestricted dynamic addresses are excluded.
+
+To link a program with independent lifetimes for different function ranges, pass
+the linker and one list of frame widths per owner. For example, given a program
+with three defined functions, the following owners address functions 0–1
+and 2 respectively.
+
+```ts
+import { linkWindows } from '@go-go-golems/ctk-run';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+const [a, b] = linkWindows(nativeWindow, program, [[1, 2], [3]]);
+a.close();
+try {
+  b.invoke(0, new BigInt64Array(3));
+} finally {
+  b.close();
+}
+```
+
+Each owner uses local indices starting at zero. A range checks an index before
+translating it. The existing window still checks the backing buffer and width.
+An owner cannot use its handle after closing it. The underlying window stays
+open until the last close. Each handle reports the full linked image size in
+`bytes`, so account once per group. The link callback runs once and takes the
+same program and flat width arguments as `nativeWindow`.
 
 Use `tk.instrument` to observe `window.target`, `window.assemble`, the first `window.loader` build in a process, and `window.open` for each acquired image. A failed observer releases a newly opened image before propagating the failure.
 

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
 import { mid } from '@go-go-golems/ctk-mid';
+import { linkWindows } from '@go-go-golems/ctk-run';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
 import { withWindowImage } from '../src/native/window-image.ts';
 
@@ -188,7 +189,43 @@ test('a window requires complete function metadata, no guest state and a represe
   assert.throws(() => nativeWindow(badBody, [1]), /verify-mid: leaf/);
 });
 
-test('unsupported effects, traps, sparse switches and dynamic or out-of-range addresses fail before loading', () => {
+test('a masked byte index addresses only aligned subarray lanes before and after optimization', () => {
+  for (const plan of [mid.baseline, mid.standard]) {
+    const program = leaf(b => {
+      const control = b['i64.load'](b['i32.const'](0), lane(0));
+      const address = b['i32.and'](b['i32.wrap_i64'](control), b['i32.const'](24));
+      const x = b['i64.load'](address, lane(1));
+      b['i64.store'](address, b['i64.add'](x, b['i64.const'](1n)), lane(1));
+      b.ret();
+    });
+    plan.run(program.ir);
+    const w = nativeWindow(program, [5]);
+    try {
+      const storage = BigInt64Array.of(3n, 0n, 10n, 20n, 30n, 40n, 5n);
+      const frame = storage.subarray(1, 6);
+      for (const index of [0n, 8n, 17n, -1n, 1n << 31n, (1n << 32n) + 24n]) {
+        frame[0] = index;
+        w.invoke(0, frame);
+      }
+      assert.deepEqual([...storage], [3n, (1n << 32n) + 24n, 12n, 21n, 31n, 42n, 5n]);
+      assert.throws(() => w.invoke(0, frame.subarray(0, 4)), /BigInt64Array/);
+    } finally { w.close(); }
+  }
+});
+
+test('masked addressing rejects unaligned, unknown or overflowing bounds', () => {
+  for (const [bits, offset] of [[1, 0], [7, 1], [8, 8], [-8, 0], [0, 2 ** 32], [undefined, 0]]) {
+    const p = leaf(b => {
+      const x = b['i32.wrap_i64'](b['i64.load'](b['i32.const'](0), lane(0)));
+      const mask = bits === undefined ? x : b['i32.const'](bits);
+      b['i64.load'](b['i32.and'](x, mask), { offset, align: 3 });
+      b.ret();
+    });
+    assert.throws(() => nativeWindow(p, [2]), /masked aligned/);
+  }
+});
+
+test('unsupported effects, traps, sparse switches and unchecked or out-of-range addresses fail before loading', () => {
   const before = mappings();
   const reject = (body: (b: AnyBuilder) => void, reason: RegExp) => {
     assert.throws(() => nativeWindow(leaf(body), [1]), reason);
@@ -240,4 +277,36 @@ test('window stages expose target and link work and release a new image on obser
   assert(names.includes('window.target'));
   assert(names.indexOf('window.assemble') > names.indexOf('window.target'));
   assert(names.indexOf('window.open') > names.indexOf('window.assemble'));
+});
+
+test('disjoint windows own one checked native image through the last close', () => {
+  const before = mappings();
+  for (const first of [0, 1]) {
+    const handles = linkWindows(nativeWindow, kernels(), [[1], [3]]);
+    assert.equal(mappings(), before + 1);
+    assert.equal(handles[0].bytes, handles[1].bytes);
+    const word = BigInt64Array.of(41n), frame = BigInt64Array.of(1n, 3n, 0n);
+    handles[0].invoke(0, word);
+    handles[1].invoke(0, frame);
+    assert.deepEqual([...word, ...frame], [42n, 1n, 3n, 9n]);
+    assert.throws(() => handles[1].invoke(0, word), /BigInt64Array/);
+    // The adjacent entry is valid in the parent, but belongs to another owner.
+    assert.throws(() => handles[0].invoke(1, frame), /partition function index/);
+    assert.throws(() => handles[1].invoke(-1, frame), /partition function index/);
+    handles[first].close();
+    handles[first].close();
+    assert.equal(mappings(), before + 1);
+    assert.throws(() => handles[first].invoke(0, frame), /closed/);
+    handles[1 - first].invoke(0, frame);
+    assert.equal(frame[0], first === 0 ? 1n : 2n);
+    handles[1 - first].close();
+    assert.equal(mappings(), before);
+  }
+});
+
+test('window groups cover every function before invoking the linker', () => {
+  const unit = kernels();
+  for (const groups of [[], [[1]], [[1, 3], []], [[1], [3, 2]]]) {
+    assert.throws(() => linkWindows(() => assert.fail('unexpected link'), unit, groups), /partition/);
+  }
 });

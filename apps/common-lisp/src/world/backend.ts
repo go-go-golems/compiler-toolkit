@@ -28,7 +28,7 @@ export interface Executable {
 /** Machine-owned facts for one synchronous installation. A backend may
  * borrow the current definition to derive a proof, never to root its pool. */
 export interface Linkage {
-  resolve(name: Word): { target: Word; id: number; core: CoreProgram } | undefined;
+  resolve(name: Word): { target: Word; id: number; core: CoreProgram; program: Bytecode } | undefined;
   /** Test a known Lisp closure, or the installed primitive when omitted. */
   matches(name: Word, current: Word, expected?: Word): boolean;
 }
@@ -36,6 +36,65 @@ export interface Linkage {
 export interface Backend {
   compile<N extends FormStages>(graph: FormGraph<N>, world: World, linkage: Linkage): Executable | undefined;
 }
+
+/** A group owns a single linked image. Each program gets its own local
+ * indices and independently releasable handle. */
+export interface GroupBackend extends Backend {
+  compileGroup<N extends FormStages>(graphs: readonly FormGraph<N>[], world: World, linkage: Linkage): readonly Executable[];
+}
+
+type Source = Readonly<Span>;
+type Group = string | number;
+
+/** Select programs on installation. Only an image offers multiple programs
+ * at once. A source initializer must remain observable in source order. */
+export class InstallPlan extends Documented<{ filtered: boolean; grouped: boolean }> implements Backend {
+  private readonly backend: GroupBackend;
+  private select?: (unit: Source) => boolean;
+  private key?: (unit: Source) => Group;
+
+  constructor(backend: GroupBackend) {
+    super();
+    this.backend = backend;
+    this.doc(({ params }) => ({ summary: 'Compile ' + (params.filtered ? 'selected' : 'all') +
+      ' programs at installation' + (params.grouped ? ', grouping restored programs by key.' : '.') }));
+  }
+
+  when(select: (unit: Source) => boolean) { this.select = select; return this; }
+  groupBy(key: (unit: Source) => Group) { this.key = key; return this; }
+  describe() { return { filtered: !!this.select, grouped: !!this.key }; }
+  protected settings() { return this.describe(); }
+
+  compile<N extends FormStages>(graph: FormGraph<N>, world: World, linkage: Linkage) {
+    if (!this.select || this.select({ ...graph.get('core').lambdas[0].body.span }))
+      return this.backend.compile(graph, world, linkage);
+  }
+
+  /** @internal Each returned group is immediately adopted by the machine. */
+  install<N extends FormStages>(pools: ReadonlyMap<Word, FormGraph<N>>, world: World, linkage: Linkage,
+      adopt: (owners: readonly Word[], targets: readonly Executable[]) => void) {
+    const { select, key, backend } = this;
+    const groups = new Map<Group | Word, Word[]>();
+    for (const [pool, graph] of pools) {
+      const source = { ...graph.get('core').lambdas[0].body.span };
+      if (select && !select(source)) continue;
+      const label = key ? key(source) : pool;
+      const owners = groups.get(label);
+      if (owners) owners.push(pool);
+      else groups.set(label, [pool]);
+    }
+    for (const owners of groups.values()) {
+      const targets = backend.compileGroup(owners.map(pool => pools.get(pool)!), world, linkage);
+      if (targets.length !== owners.length) {
+        for (const target of targets) target.close();
+        throw Error('expected one executable per program in a group');
+      }
+      adopt(owners, targets);
+    }
+  }
+}
+
+export function onInstall(backend: GroupBackend) { return new InstallPlan(backend); }
 
 /** One offer to compile a program. Index zero runs its initializer. */
 export interface ProgramEntry extends Readonly<Span> {
@@ -80,9 +139,22 @@ export interface Activation {
   readonly stack: Word[][];
 }
 
+/** State published by a generated call chain. A suspended caller has
+ * consumed its callee and arguments and is waiting for the result packet.
+ * The innermost activation still owns all operands of its next operation. */
+export interface SuspendedFrame {
+  readonly target: Word;
+  readonly pc: number;
+  readonly args: Word[];
+  readonly slots: Map<number, Word>;
+  readonly stack: Word[][];
+  readonly controls: readonly { start: number; depth: number; locals: number }[];
+}
+
 /** One completed region, stopping immediately before the operation at pc.
  * Word counts include Lisp values in both directions, not raw metadata. */
 export interface Request {
+  readonly chain?: { frames: readonly SuspendedFrame[]; calls: number; peak: number; full: boolean };
   readonly pc: number;
   /** Did this region enter generated code before requesting the service? */
   readonly invoked: boolean;

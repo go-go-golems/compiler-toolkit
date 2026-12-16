@@ -1094,6 +1094,49 @@ original reader or expansion state. Saving an image stores neither compiled
 targets nor callbacks. Restore always validates the saved state and applies
 the receiving session's deployment.
 
+### Selecting and grouping at installation
+
+A saved application already owns all its checked program pools before linking.
+Select which pools receive native code with `onInstall`. Grouping uses one
+library for each key, while a pool can keep its own frame layout and observer.
+
+```ts
+import { native, onInstall, restore } from '@go-go-golems/ctk-common-lisp';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+const plan = onInstall(native(nativeWindow))
+  .when(unit => unit.file.startsWith('/application/'))
+  .groupBy(unit => unit.file);
+const options = plan.describe();
+const help = plan.help();
+const app = restore(bytes, s => s.use(plan));
+try {
+  app.start();
+} finally {
+  app.close();
+}
+```
+
+Both callbacks receive a copy of the top-level source span with `file`,
+`start` and `end`. An unfiltered plan accepts every program. A declined
+program stays on bytecode. Without `groupBy`, each selected program is a
+separate preparation. Inspection runs neither callback. Restore captures
+the selectors once, visits programs in saved order and prepares groups in
+order of first accepted member. Keys can be strings or numbers. Source
+compilation and compiled-file loading still install one program at a time,
+checking `when` before compilation and never grouping across initializers.
+
+A `GroupBackend` implements `compileGroup(graphs, world, linkage)` for an
+ordered, nonempty set of checked programs. It returns one independently
+closable executable per graph, each describing the full image's byte size.
+The native implementation checks each program's sites, lowers all selected
+functions together and runs one Mid plan on the resulting module. It
+translates each pool's local entry index into its range of exports. New
+definitions can supersede individual members while saved closures still
+use their original code. `describe().native` counts each linked image and
+its bytes once. Any surviving member keeps the entire library resident.
+Use separate compilation for programs with independent edit lifetimes.
+
 ### Inspecting a backend
 
 To inspect a compilation without installing a definition, extend the form's graph.
@@ -1167,7 +1210,7 @@ try {
 - A trusted [Backend](src/world/backend.ts) implements `compile(graph, world, linkage)`.
   The third argument is a `Linkage` replacing the earlier primitive-only callback.
   `linkage.resolve(name)` borrows the currently installed Lisp definition (closure
-  identity, lambda index and verified Core) for analysis. It performs no activation.
+  identity, lambda index, verified Core and bytecode) for analysis. It performs no activation.
   `linkage.matches(name, current)` checks the original primitive and tracing state.
   Supply an expected closure as the third argument to check that target instead.
   A pending entry plan, tracing or an executable with observable effects rules out
@@ -1187,6 +1230,41 @@ try {
   `cl.verify-bytecode`, `cl.verify-sites`, graph stages, Mid passes and link stages.
   Use a separate uninstrumented run for elapsed times.
   See [mixed calls](test/native-machine.test.ts) and [guard tests](test/numeric.test.ts).
+
+### Bounded native calls
+
+An opt-in stack lets a named function with required arguments call itself or a known
+definition within one native invocation. Each eligible body is lowered from verified
+bytecode. A live closure check guards the group. Existing loop and arithmetic kernels
+take precedence. A function value passed to `FUNCALL` must match an admitted closure.
+
+```ts
+const page = 65536 / BigInt64Array.BYTES_PER_ELEMENT
+const backend = native(nativeWindow).stack(page)
+const session = new Session().use(backend)
+session.evaluate('(defun f (n) (if (< n 2) n (+ (f (1- n)) (f (- n 2)))))')
+session.evaluate('(f 8)')
+const counters = session.describe().native
+session.close()
+
+const recursionOnly = native(nativeWindow).stack(page)
+  .specialize(site => site.kind !== 'stack' || site.members === 1)
+const help = recursionOnly.help()
+```
+
+`stack(words)` limits the frame array in 64-bit words. The default is zero.
+Control metadata and the ordinary transfer prefix occupy additional words.
+At compile time the `'stack'` candidate reports member count, capacity in frames
+and total window words. At runtime `stackRuns` counts segment entries, `stackCalls`
+counts pushes, `stackPeak` measures the greatest segment depth including the root,
+`stackPublished` counts materialized frames, and `stackFull` counts capacity or
+work limit handoffs. Installing a region observer disables the stack.
+
+An unsupported operation, missed guard or full segment returns [a request](src/world/backend.ts)
+holding the suspended callers and current frame. The [machine](src/world/machine.ts)
+restores argument maps, locals, value packets and control regions before running that
+operation. An outer caller waits after its call. The leaf still owns the call operands
+if the call itself needs service. See the [two-target examples](test/native-stack.test.ts).
 
 ## Closed Mid compilation
 

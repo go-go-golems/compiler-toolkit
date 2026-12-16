@@ -1,7 +1,7 @@
 ---
 Title: Recoverable Common Lisp heap pressure
 Ticket: CTK-CL-019
-Status: active
+Status: complete
 Topics:
     - frontend
     - testing
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Deliver a bounded Lisp storage condition from a refused arena reservation in the active machine."
-LastUpdated: 2026-12-16T03:03:21.306039832-05:00
-WhatFor: "Support recovery with a finite hard word cap and an independently measured emergency allowance."
-WhenToUse: "When changing Lisp allocation, roots, invocation, transfer, condition dispatch or image initialization."
+Summary: Deliver a bounded Lisp storage condition from a refused arena reservation in the active machine.
+LastUpdated: 2026-12-16T05:37:36.130519021-05:00
+WhatFor: Support recovery with a finite hard word cap and an independently measured emergency allowance.
+WhenToUse: When changing Lisp allocation, roots, invocation, transfer, condition dispatch or image initialization.
 ---
 
 # Recoverable Common Lisp heap pressure
@@ -47,3 +47,7 @@ The [application guide](../../../../../apps/common-lisp/README.md#recovering-fro
 - The [first consolidated comparison](sources/68-cost-local.txt) gave −4.24% at a fixed finite budget, with [substantial activity on the other cores](sources/cl19-direct-3a2c81b.state.txt). This is insufficient evidence for a general speedup.
 - The [low-activity repetition](sources/70-final-local.txt) measured a +1.24% finite revision change (+0.26% to +1.58%) and a +0.67% paired median for enabling the limit on `6d2adb3` (−1.87% to +4.17%). Keep the single session reader. The result supports a much smaller direct-call penalty with a residual cost in this run. [All eleven archival checks](sources/70-verify.txt) passed.
 - The [reproduction guide](design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md#reproduce-the-comparisons) identifies each source revision and its matching historical data.
+
+## Publication
+
+[Recovering from allocation failure in Common Lisp](https://github.com/go-go-golems/go-go-parc/blob/main/Projects/2026/12/16/PROJECT%20REPORT%20-%20CTK-CL-019%20-%20Recovering%20from%20allocation%20failure%20in%20Common%20Lisp.md) accompanies the [review and delivery diary](log/02-review-and-delivery-diary.md). The project report describes the independently tested revision. The combined compiler has a separate qualification record.

@@ -83,3 +83,7 @@ Checkpoint r9897 passed all 366 fresh items including 810 Common Lisp tests per 
 ## 2026-12-16
 
 Quiet replay r10176 leaves +1.24 percent D/B and mixed +0.67 percent D/C. Preserve the small residual and the loaded-host control. Keep 6d2adb3. All eleven archival checks passed and the article draft is ready for coordinator review.
+
+## 2026-12-16
+
+Selected 6d2adb3 at 511a5b8. The final checkpoint passed all 366 items and timing replay r10176 measured a paired median 1.24 percent finite-budget change against the previous release. Guide verified on reMarkable. Report in go-go-parc 4e4810a. Combined qualification tracked separately.

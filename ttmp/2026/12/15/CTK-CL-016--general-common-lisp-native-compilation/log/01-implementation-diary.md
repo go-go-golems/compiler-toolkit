@@ -245,3 +245,59 @@ Start with `src/world/backend.ts` and `native.ts`. Read the failure and release 
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
 ```
+
+## Step 5 — Compare compiled calls, source, relocated definitions and independent arithmetic
+
+The live driver landed in `9cf039d`. The mixed call tests and program comparisons exercise it under direct evaluation, file relocation, forced collection, primitive replacement and debugger stops. I recorded which paths the generated code actually took.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I incorporated `1faed85` at `41024a4`, `40f16ed` and `1bf183b` through `e3059ac` and the pending-cleanup correction at `88b624c`. I wrote `native-machine.test.ts`, replaced the old backend walkthrough and added a generated-code workload to `scripts/40-program.lisp` and `40-qualify.mjs`. The parser constructs lists from parenthesized decimal expressions before a separate walk. The generic visitor runs :AROUND methods on cons and integer nodes. The four holdouts combine big integers with ratios, GO with cleanup, unsigned vectors and default parameters.
+
+### Why
+
+Source agreement can hide a silent return to the VM. The no-specialization test requires zero new VM instructions and the other tests check native entries, actual requests and transferred values. The long result packet crosses compiled and VM code while collection is forced.
+
+### What worked
+
+`r7687` passed 4/4. Each of nine configurations matched SBCL on 3,600 answers. Each of the eight compiled configurations recorded 625 proved hits and 2,975 rejected interval guards. Local `b229501e0b16ec52` passed 33 tests per mode. `r7702` passed 3/3 with 40 checksums and three parser failures under each policy, plus the 40 SBCL answers. `r7706` passed 3/3 including 37 tests in both modes on both CPUs. In the workload, general and combined execution both entered 2,375 functions. Requests fell from 26,108 to 23,479. Combined execution had 2,519 inline successes, 110 misses and 22 successful and 22 rejected entry kernels. Baseline, standard and Wasm had identical dynamic counts.
+
+### What didn't work
+
+The independent activation observer uncovered `missing transfer 0:23 -> 28` in the flow worktree. An invalid lexical return during pending cleanup can signal CONTROL-ERROR and a handler can take an enclosing CATCH. See `log/04-flow-diary.md` and its exact reproduction. The corrected graph allows the wider destination set in a pending region. In source navigation, `rg -n 'time|duration|observe|profile' packages/toolkit/src/graph.ts` reported `No such file or directory`. The graph is in `src/stages.ts`. Searching for `04-*.sh` in RET4 also hit zsh's no-match check. The previous paired benchmark lives under CL-015.
+
+### What I learned
+
+The unoptimized native path still executes the direct program and resumes more often. Collecting after each service in the closure and debugger cases passed. The wider control analysis is necessary even when over-retaining active roots happens to keep the heap safe.
+
+### What was tricky to build
+
+The callback in the callable-identity test restores the primitive while evaluating a late argument. Inspecting just the current function cell would compute 12. The previously evaluated replacement must compute 6 on the first call.
+
+### What warrants a second pair of eyes
+
+The workload carries a compiled file between two worlds. Review the different number of live units after forced collection. Compare total linked bytes separately from retained bytes. `tk.instrument` observed core, bytecode, flow, kernel, sites, mid and allocate+emit on the actual pipeline.
+
+### What should be done in the future
+
+Profile compiled-file creation, target preparation, assembly and steady-state calls on the reserved host. Retain both regression and speedup evidence.
+
+### Code review instructions
+
+Read `apps/common-lisp/test/native-machine.test.ts` and `sources/cl16-program.log`. Reproduce the corpus with `gate/63-workloads.ts` and inspect `sources/cl16-grid.log` for checksums and pass observations.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/82-grid.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e888dc4 --no-supersede --suites cl/grid,cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts; npm run -s gate -- unlink 82-grid.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7687 cl/grid@x64 --tail 300 > ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources/cl16-grid.log
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/63-workloads.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e888dc4 --no-supersede --suites cl/native-policies,cl/native-sbcl; npm run -s gate -- unlink 63-workloads.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7702 cl/native-policies@x64 --tail 70 > ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources/cl16-program.log
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
+docmgr task check --ticket CTK-CL-016 --id de0x,66wh
+```

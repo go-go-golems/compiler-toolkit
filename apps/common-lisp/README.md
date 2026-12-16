@@ -272,7 +272,7 @@ try {
 - `stop.describe()`, `frames().describe()` and `restarts().describe()` return detached data. Restart IDs are local to a stop. Only an explicit `report()` requests Lisp report text. `interactive()` asks the action for arguments. `Session.prompt(fn)` supplies text for interactive correction.
 - `stop.evaluate(text)` sees active dynamic bindings and starts a fresh lexical environment. Evaluation results and restart handles are borrowed until the callback exits. A nonlocal transfer leaves the callback immediately. Returning without a transfer propagates the diagnostic and runs cleanup.
 - [Output](src/world/output.ts) executes FORMAT and pretty-printing operations on the current stream. `Printer.print(word)` requires readable syntax. Select `'escape'` for debugging values including functions and records, or `'aesthetic'` for unquoted text. Neither printer mode calls user code. Lisp `PRINC` can call a custom report.
-- This implementation is synchronous. The [debugger](src/world/debugger.ts) inspects bytecode frames. See the [recovery tests](test/recovery.test.ts) for exact results, hook behavior, forced collection and cleanup.
+- This implementation is synchronous. The [debugger](src/world/debugger.ts) inspects live frames at bytecode and native service locations. See the [recovery tests](test/recovery.test.ts) for exact results, hook behavior, forced collection and cleanup.
 
 With a terminal attached, an unhandled error displays the condition and available
 restarts. Use `:stack`, `:locals 0` and `:eval FORM` to inspect a stop. Use
@@ -326,57 +326,83 @@ try {
 
 ## Selecting a second backend
 
-The default session runs verified bytecode. For a trusted interactive workload, supply a
-[backend](src/world/backend.ts) to `session.use(backend)`. It applies to future definitions.
-Each compiled function retains the code attached to its own literal pool. Close the
-session to release linked modules and its result root. Use one session per live world.
-
-The [numeric backend](src/world/numeric.ts) recognizes individual top-level DEFUNs with
-required lexical parameters, immutable LET or LET* bindings, fixnum literals and calls to
-the original `+`, `-`, `*`, `1+` and `1-`. Its [interval analysis](src/world/kernel.ts) proves
-a symmetric input bound that protects every intermediate. The following example needs a
-Linux x64 or Arm64 host with a C compiler. Each linked definition owns a native instance.
-This is an opt-in experiment in correctness and reuse. It has no established speed advantage.
+A new session runs verified bytecode. To compile new code to Linux x86-64 or AArch64,
+pass a [native backend](src/world/native.ts) to `session.use`. Install a C compiler and
+the development headers for the running Node version. The [Run window](../../packages/run/README.md)
+loads trusted, compiler-generated code in the Node process. See the
+[design and worked example](../../ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/design-doc/01-compiling-live-common-lisp-functions-through-mid-and-native-code.md) for the supported execution model.
 
 ```ts
-import { numeric, printer, Session } from '@go-go-golems/ctk-common-lisp';
-import { mid } from '@go-go-golems/ctk-mid';
-import { nativeInstance } from '@go-go-golems/ctk-run/instance';
+import { native, printer, Session } from '@go-go-golems/ctk-common-lisp';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
 
-const plan = mid.standard.derive('inspect').observe(event => console.log(event.name));
-const backend = numeric((program, arity) => {
-  const instance = nativeInstance(program);
-  const params = Array<'i64'>(arity).fill('i64');
-  return {
-    invoke: args => instance.invoke('run', args, { params, results: ['i64'] })[0],
-    close: () => instance.close(),
-  };
-}).plan(plan);
-
-const s = new Session().use(backend);
+const s = new Session().use(native(nativeWindow));
 try {
   s.evaluate('(defun square (n) (* n n))');
+  s.use(); // New forms run as bytecode. SQUARE keeps its native code.
   const result = s.evaluate('(values (square 7) (square 1/2))');
   console.log(result.map(x => printer(s.world).print(x))); // ['49', '1/4']
-  console.log(s.describe()); // specialized 1, declined 1
+  console.log(s.describe().native); // one kernel hit, one kernel miss
 } finally {
   s.close();
 }
 ```
 
-For inspection use `backend.extend(bytecodeCompiler(world, form), world)`. The returned
-graph has `kernel` and `mid` stages in addition to `core` and `bytecode`. Ineligible code
-has no kernel. `get('mid')` runs the selected plan without installing a definition.
-See [the backend tests](test/numeric.test.ts) for the WebAssembly linker, retaining older
-functions, restoring primitive definitions and switching plans.
+Every reachable function and the top level get a generated entry. The compiler lowers
+verified control flow, argument binding, direct lexical updates, packet construction,
+branches and guarded primitive calls into [Mid](src/world/native-mid.ts).
+Allocations, shared cell access, calls that cannot be inlined, condition handling and
+nonlocal control use the [machine](src/world/machine.ts). A linked unit keeps its
+chosen policy until its code pool dies or the session closes. Loading a compiled file
+links its functions in the receiving world. Keep one session per live world.
 
-A trusted synchronous `Backend.compile(graph, world, original)` may return an executable
-for the unit. `invoke(id, args)` receives a lambda index and already evaluated words.
-Return `undefined` before effects to use the VM, or return a packet of words, including
-`[]` for zero values. An exception propagates through ordinary cleanup. An executable's
-optional `close()` runs when the machine prunes its dead pool or the session closes.
-The numeric linker itself sees only untagged integers. Its arity and module must fit
-the chosen target's limits.
+To inspect a compilation without installing a definition, extend the form's graph.
+Here only call-site specialization is enabled. `specialize(() => false)` selects
+general native lowering throughout.
+
+```ts
+import { bytecodeCompiler, native, reader, Session } from '@go-go-golems/ctk-common-lisp';
+import { mid } from '@go-go-golems/ctk-mid';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+const plan = mid.standard.derive('inspect').observe(e => console.log(e.name));
+const target = native(nativeWindow).plan(plan)
+  .specialize(c => c.kind === 'call')
+  .doc(c => ({ summary: 'Use the ' + c.params.plan + ' plan.' }))
+  .observe(e => console.log(e.id, e.entry, e.pc, e.op));
+const s = new Session();
+const input = reader(s.world, '(defun next (x) (values (1+ x) x))');
+try {
+  const form = input.read()!;
+  const g = target.extend(bytecodeCompiler(s.world, form), s.world);
+  console.log(g.stages().describe()); // passive
+  console.log(g.get('sites').functions[1].layout); // selects guards
+  console.log(g.get('mid').module.exports); // runs the plan, no linking
+  s.use(target).evaluate(form); // executes a fresh linked unit
+} finally {
+  input.close();
+  s.close();
+}
+```
+
+- `flow` records ordinary and nonlocal edges, packet depths and active and live bindings.
+  `kernel` optionally proves an integer interval for a pure arithmetic definition.
+  `sites` assigns a [frame layout](src/world/native-frame.ts) and selects eligible guards.
+  A failed kernel guard enters the ordinary generated body. A failed call guard invokes
+  the already evaluated callable with the original operands.
+- `NativeLink(program, words)` produces a synchronous target with `bytes`,
+  `invoke(index, frame)` and `close()`. It may borrow only the indicated prefix of the
+  signed 64-bit array during that call. The [test linker](test/native-web.ts) runs
+  the same Mid on WebAssembly for independent comparisons.
+- A trusted [Backend](src/world/backend.ts) returns an executable for the unit or
+  leaves it on the VM. `resume(id, activation)` publishes the changed slots and
+  packet prefix, then reports the operation to perform. `observe` runs after publication
+  and before that service. Exceptions use the current cleanup stack.
+- `session.describe().instructions` counts VM instructions. `native` counts entries,
+  regions, direct steps, successful guarded calls, misses, kernel outcomes, requests
+  by operation, Lisp words transferred, linked and released units and image bytes.
+  The timing of a workload depends on the cost and frequency of its machine operations.
+  See [mixed calls](test/native-machine.test.ts) and [guard tests](test/numeric.test.ts).
 
 ## Closed Mid compilation
 

@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-common-lisp",
   "version": "0.1.0",
   "private": true,
-  "description": "Interactive Common Lisp bytecode, persistent heap and closed-program Mid lowering",
+  "description": "Interactive Common Lisp bytecode, resumable native compilation and a persistent heap",
   "license": "MIT",
   "type": "module",
   "engines": {

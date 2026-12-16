@@ -14,13 +14,11 @@ assert.equal(tk.checks(), false);
 
 // The 8192-word pilot had up to 3549 live words at rest. One 256-pair
 // list can exceed half that arena, which triggers the ordinary growth rule.
-// Keep that same stable arena. This experiment has no finite budget.
+// Use the next stable arena and put the finite cap one doubling beyond it.
 const initialWords = 2 * 8192;
-const maxWords = Number.MAX_SAFE_INTEGER;
+const maxWords = budget === 'bounded' ? 2 * initialWords : Number.MAX_SAFE_INTEGER;
 const h = new Heap({ initialWords, maxWords }), w = new World(h), s = new Session(w);
 if (backend === 'native') s.use(native(nativeWindow));
-assert.ok(budget === 'unlimited' || budget === 'inert');
-const extra = budget === 'inert' ? w.retain(w.nil) : undefined;
 const size = 1 << 8, n = h.integer(BigInt(size));
 const inputs = Array.from({ length: size }, (_, i) => h.integer(BigInt(i)));
 const charge = state => state.usedWords + state.reclaimedWords;
@@ -32,7 +30,7 @@ try {
   s.evaluate(readFileSync(input, 'utf8'), '47-input.lisp');
   const info = s.describe();
   assert.equal('recoveryWords' in info, version === 'candidate');
-  if (version === 'candidate') assert.equal(info.recoveryWords, 0);
+  if (version === 'candidate') assert.equal(info.recoveryWords > 0, budget === 'bounded');
   const cases = backend === 'host' ? [] : ['SUM-KERNEL', 'LIST-KERNEL'];
   if (backend !== 'native') cases.push('CONS'); // Direct primitive, no generated caller.
   for (const name of cases) {
@@ -79,7 +77,6 @@ try {
     }
   }
 } finally {
-  extra?.release();
   s.close();
   assert.equal(s.describe().programs, 0);
 }

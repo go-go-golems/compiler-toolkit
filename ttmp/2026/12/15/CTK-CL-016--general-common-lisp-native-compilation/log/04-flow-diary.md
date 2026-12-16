@@ -17,6 +17,10 @@ RelatedFiles:
       Note: Native flow and mutation cases
     - Path: repo://ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/20-flow-probe.mjs
       Note: Backward dataflow coverage probe
+    - Path: repo://ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/21-activation-observer.mjs
+      Note: Observed machine frames and protected activation transfers
+    - Path: repo://ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources/29-flow-observations.txt
+      Note: VM and native observer records on both hosts
 ExternalSources: []
 Summary: Control regions, active slots, liveness and resume verification for CTK-CL-016
 LastUpdated: 2026-12-15T21:09:39.517548277-05:00
@@ -244,3 +248,119 @@ See [the mutation matrix](../../../../../../apps/common-lisp/test/native-flow.te
 ### Technical details
 
 To obtain the per-case test times I used `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7683 cl/native-application@x64 --tail 65`. Neither timing a full application on the laptop nor invoking a direct test runner was necessary.
+
+## Step 4 — Check actual activations and correct abandoned lexical targets
+
+The coordinator supplied the integrated driver. I used it to check that each observed VM operation or generated service request had the packet depth, lexical order and predecessor that the static maps promised. The first thirteen programs passed both directly and through relocated files. A test I then added found a missing transfer caused by a lexical exit attempted from cleanup.
+
+The bug was in the computed control graph. The VM signaled CONTROL-ERROR as expected. The service still retained the complete active lexical state. After the fix, all seventeen examples produced the expected values and all observed transfers agreed with the maps on both execution architectures.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Use the two implementations to test the analysis against actual dynamic behavior and inspect any missing edge.
+
+**Inferred user intent** Record enough executable evidence that a new engineer can reproduce the finding and verify the repair.
+
+**Commits** `79ee8a5` — Probe actual Lisp slots and packet depths at VM and native service boundaries. `2fd30a0` — Keep recovery targets live when cleanup uses an abandoned Lisp exit.
+
+### What I did
+
+The coordinator confirmed `41024a4` contained driver `9cf039d` and test commit `1faed85`. `git merge-base --is-ancestor 1faed85 41024a4` succeeded, then `git merge --ff-only 41024a4` advanced only my branch. A second `npm install --offline --ignore-scripts` reported the installation up to date. I kept the experiment in [the ticket](../scripts/21-activation-observer.mjs) and registered [a separate experiment suite](../gate/61-flow-observe.ts). This probe reads the internal machine step on its own session. No production observer hooks or public APIs were added for it.
+
+First I verified that a single frame could be observed. The minimal form throws two values through a cleanup that changes its local slot. The VM reported 17 steps, the native tier reported seven service requests and both returned `8 17`. [Local Gate](../sources/25-flow-observe-probe.txt) passed on `72a6148ead1ef8a0` with job `31028c-j2`. The minimal version is in `79ee8a5`.
+
+The expanded experiment prepares the four shipped Lisp library modules. A compiler session produces the files and closes before either target uses them. Each target starts in a fresh heap with stress collection and heap verification enabled. The test loads all four modules and evaluates each case from source, then loads its compiled version. This covers all five examples under `apps/common-lisp/examples/`, plus library functions, nested transfers, defaults, recursive calls, dynamic bindings, recovery and bounded arithmetic.
+
+### Why
+
+Comparing final results alone could miss a transfer used by the VM and absent from the compiler's liveness graph. The handler fixture targets exactly that case. Direct inspection at the common machine boundary is sufficient for the question. Adding an instruction-by-instruction tracing interface to generated code would change the protocol under study.
+
+### What worked
+
+I ran the following commands in the isolated worktree, using dedicated tmux sessions for test requests. The first application link was removed after r7683. The first command below links the observer. The third command restores the integrated application suite for the correction.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/61-flow-observe.ts
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 41024a4 --no-supersede --suites cl/flow-observe
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 41024a4 --no-supersede --suites cl/flow-observe,cl/native-application,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 41024a4 --no-supersede --suites cl/flow-observe,cl/native-application,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7716 cl/flow-observe --tail 12
+```
+
+| Stage | Tree | Result |
+|---|---|---|
+| [Thirteen initial cases](../sources/26-flow-observe-local.txt) | `bb20d9633c96588e` | Local observer passed with 3,719 VM steps and 1,255 native requests. |
+| [Corrected abandoned block](../sources/28-flow-fix.txt) | `a6e1a2b8afc5b439` | Local app typecheck and 27 tests per checks mode passed. The observer passed with 15 cases. |
+| [Added abandoned GO and dynamic binding](../sources/29-flow-remote.txt) | `dbeb2e13591cbf83` | r7716 passed all five narrowed demands, including typecheck on uu, 27 checks in each mode on each host, and the observer on each host. |
+
+### What didn't work
+
+With the initial transfer rule, adding the `abandoned` fixture to the observer caused [this failure](../sources/27-flow-abandoned.txt). The exact failing command was `CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 41024a4 --no-supersede --suites cl/flow-observe`. The earliest mismatch came from the VM before native execution on tree `6971e9418e5253f6`. Local job `4f5fa5-j2` reported:
+
+```text
+Error: abandoned:0: missing transfer 0:23 -> 28
+  [cause]: AssertionError [ERR_ASSERTION]: missing transfer 0:23 -> 28
+```
+
+Here is the relevant form, preserved in the experiment.
+
+```lisp
+(handler-bind ((control-error
+                 (lambda (c) (declare (ignore c)) (throw :recover :caught))))
+  (catch :recover
+    (block outer
+      (block inner
+        (unwind-protect (return-from outer :bad)
+          (return-from inner :wrong))))))
+```
+
+### What I learned
+
+`Machine.target` deactivates intervening destinations before `Machine.unwind` runs the cleanup. The first RETURN-FROM targets OUTER. It abandons INNER. The request at PC 23 still has the lexical key for INNER and a pending control record. Searching for the key signals CONTROL-ERROR. The handler transfers to the enclosing CATCH and execution continues at PC 28. A declaration's lexical identity is insufficient to prove that its exit remains available.
+
+### What was tricky to build
+
+The handler can select a destination established inside the cleanup too. If the target search crosses a pending record, the static analysis must consider all available destinations starting at the original instruction. Selecting alternatives only outside the pending record misses exits created inside the cleanup. When the target is provably local before crossing a pending region, the next stop is the nearest intervening protect or the exact destination.
+
+```text
+on GO or RETURN-FROM
+    look outwards until reaching a pending cleanup
+    remember the first intervening protect
+    if the matching key is found, use that protect or the exact destination
+otherwise
+    scan again from the request's own innermost active region
+    add possible handler and transfer destinations
+    stop after adding the first protect
+```
+
+The static regression uses a value overwritten on the ordinary path. Only recovery needs the old value. It covers both GO and RETURN-FROM. The dynamic GO variant verifies that the original cons remains present under forced collection.
+
+### What warrants a second pair of eyes
+
+A successful visit demonstrates compatibility of the runtime slot sequence and packet count with the graph. It does not prove all possible branches, all value contents or minimal liveness. The native test checks reachability from the reported entry through the stated number of direct operations, allowing both edges at a conditional. A successful entry kernel has its own check at DONE. The observer relies on the private name `Machine.step` at this revision. Its purpose is a reproducible ticket experiment.
+
+### What should be done in the future
+
+Keep the integrated checkpoint and full performance comparisons with the coordinator. This isolated request narrows the test event and establishes no release verdict.
+
+### Code review instructions
+
+Read `transfers` and the final case in `native-flow.test.ts`. Then inspect `checkRegion` and `observe` in [the activation experiment](../scripts/21-activation-observer.mjs). Compare the [raw per-host job records](../sources/29-flow-observations.txt).
+
+### Technical details
+
+The two hosts reported the same counts. Each tier encountered 102 compiled programs, 210 function bodies and 3,838 verified PCs. The bodies include closures that were defined but never called. The following rows aggregate observed boundaries, including repeats, over the four modules and both submission modes.
+
+| Observation | VM | Native |
+|---|---:|---:|
+| Actual frame entries | 208 | 208 |
+| Machine operations checked | 3,943 | 1,365 |
+| Observed active slot occurrences | 16,015 | 4,570 |
+| Computationally live slot occurrences | 11,167 | 2,852 |
+| Packets at observed boundaries | 5,106 | 1,781 |
+| Boundaries inside pending cleanup | 240 | 88 |
+
+The native tier executed 2,562 direct operations, including 82 fast calls. It accepted two kernel guards and declined two. It executed zero VM instructions in these target sessions. Each tier recorded 66 non-ordinary transitions, comprising 10 from THROW, 14 from a suspended CALL, 26 from GO, eight from RETURN-FROM and eight from RESUME. Dynamic counts describe this corpus only. The lower number of observed native boundaries is not a speed measurement.

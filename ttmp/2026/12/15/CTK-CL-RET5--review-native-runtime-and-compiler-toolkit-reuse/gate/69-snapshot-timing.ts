@@ -6,7 +6,7 @@ export default (g: GateConfig) => {
   g.timing.replace('bench/timed', t => ({
     ...t, arch: ['x64'], list: undefined, build: undefined,
     workspaces: ['apps/scheme', 'packages/toolkit', 'packages/mid', 'packages/backend', 'packages/run'],
-    inputs: { paths: ['tools/uu/timed.sh', ticket + '/scripts/21-results.mjs', ticket + '/scripts/22-timing.sh'], tools: NATIVE_TOOLS, npm: true },
+    inputs: { paths: ['tools/uu/timed.sh', 'tools/uu/calib.c', ticket + '/scripts/21-results.mjs', ticket + '/scripts/22-timing.sh'], tools: NATIVE_TOOLS, npm: true },
     argv: ['bash', ticket + '/scripts/22-timing.sh', '{label}', '{commit}'],
     results: { dir: 'ctk-uu/results', files: ['{label}.jsonl', '{label}.state.txt'], to: ticket + '/sources' },
   }));

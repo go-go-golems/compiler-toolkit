@@ -13,8 +13,16 @@ RelatedFiles:
       Note: Native process memory and export lookup
     - Path: repo://packages/run/src/native/instance.ts
       Note: Long-lived synchronous host client
+    - Path: repo://packages/run/src/native/snapshot.ts
+      Note: Checked page-based host reply decoding
+    - Path: repo://packages/run/test/instance.test.ts
+      Note: Protocol, growth and lifetime controls
     - Path: repo://ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/20-memory-probe.mjs
       Note: Design probe of decoder and growth behavior
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/21-results.mjs
+      Note: Paired Scheme result representation experiment
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/24-transfer-review.md
+      Note: Transfer contract and experimental boundaries
 ExternalSources: []
 Summary: Implement and measure bounded reads from a persistent native instance.
 LastUpdated: 2026-12-15T21:54:15.114525462-05:00
@@ -148,4 +156,60 @@ Read `packages/run/src/native/snapshot.ts` and `host.c` together. Then inspect `
 ```sh
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites test/packages/run,cl/review-snapshot
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites test/packages/run,typecheck/packages/run,cl/review-snapshot
+```
+
+## Step 3 — Measure what a guest-defined bytevector changes
+
+I separated the language-level result representation from the host transport. The generated alternative evaluates the same three expressions and converts its answer to UTF-8 before returning. The host can then read an explicit count and a contiguous byte payload without following pairs, ratios and bignum limbs.
+
+### Prompt Context
+
+See Step 1 for the request. Commit `49e0dc3` preserved the decoder controls. Commit `935e0fe` added the guest-formatting comparison and timed driver.
+
+### What I did
+
+- Extended `scripts/21-results.mjs` to generate a second Scheme module using `number->string`, `string-append` and `string->utf8`. A probe on both routes exercised those library calls as compiled native code.
+- Read each returned bytevector count as an unsigned little-endian 32-bit field, then copied only the payload beginning eight bytes after the base. The client derives the base from the actual result tag. This encoding remains local to the Scheme trial.
+- Added `scripts/22-timing.sh` and `gate/69-snapshot-timing.ts` to isolate timed work on a reserved uu CPU. Added `scripts/23-summary.py` to check recorded observations and `sources/24-transfer-review.md` to explain range ownership.
+- Submitted focused remote test `r7965` with the final production code and four-way comparison. The Gate upload names tree `91ca28b4889b8695`. Its verdict is pending at this entry.
+
+### Why
+
+Copying the observed span is only a profile-based control. A caller needs an explicit convention for changing data. A single bytevector provides that convention when the consumer wants printable text. A smaller payload can still take more total time if generated formatting is expensive.
+
+### What worked
+
+The [local comparison](../sources/22-compact-result.txt) produced the complete answer on both routes. Two snapshot calls transferred 38 payload bytes, including a four-byte count, in 123 wire bytes. This reduced copied bytes without changing the Run API. `docmgr doctor --ticket CTK-CL-RET5 --stale-after 30` reported all checks passed.
+
+### What didn't work
+
+No command failed in this step.
+
+### What I learned
+
+The printable representation has a cost the ordinary list module does not pay. Count the transfer and decode for an already computed result, then separately repeat the guest computation and read the result on every iteration. Charge the result-formatting work only in the second comparison.
+
+### What was tricky to build
+
+The bytevector's count occupies the low half of one eight-byte word. A decoder that used four as the payload displacement would turn the padding into visible bytes. The native test checks every answer against the complete expected string.
+
+### What warrants a second pair of eyes
+
+Check that both programs evaluate the same arithmetic. A UTF-8 string no longer preserves object identity or arbitrary Scheme graphs. Confirm that the compact fixture's count is read afresh on each iteration.
+
+### What should be done in the future
+
+Wait for `r7965`, then run the paired comparison with the timing configuration alone. Keep raw rows and the clock/interference record with the ticket.
+
+### Code review instructions
+
+Compare `apps/scheme/src/vectors.ts` with `payload` and `compare` in the driver. The baseline `20-memory-probe.mjs` remains reproducible on commit `7fcff2a` with its original `gate/68-snapshot.ts`. Current `68-snapshot.ts` runs the extended comparison.
+
+### Technical details
+
+The four strategy orders are `0132`, `1203`, `2310` and `3021`. Every method occurs once per position and every directed adjacent pair occurs once. The two-page methods make 4,864 snapshot requests per measured phase and compiler route. This matches CL-016's scalar transport batch, so each of the four rows uses `4,864 / (2 × 4) = 608` operations per method after a warm batch. Clock reads happen only in the timed path.
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/review-snapshot
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base eb52f45 --no-supersede --suites test/packages/run,typecheck/packages/run,cl/review-snapshot
 ```

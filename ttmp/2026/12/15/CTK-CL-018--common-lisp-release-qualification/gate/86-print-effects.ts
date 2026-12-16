@@ -4,12 +4,15 @@ import bootstrap, { scripts, data, workspaces, registryInputs, registryArgs } fr
 
 export default (g: GateConfig) => {
   if (!g.fetch.get(data)) bootstrap(g);
-  for (const selection of ['effects', 'suffix']) {
+  const probes = {
+    effects: 'Diagnose an earlier RT dispatch mutation at two observations of the same print',
+    suffix: 'Diagnose the interruption at FORMAT.A.58 and the rest of the printer chapter',
+    'decimal-vm': 'Observe archived fixed-point and exponential RT cases in the VM',
+    'decimal-native': 'Observe archived fixed-point and exponential RT cases in native code',
+  };
+  for (const [selection, what] of Object.entries(probes)) {
     const name = 'cl/print-' + selection;
     const suffix = selection === 'suffix';
-    const what = suffix
-      ? 'Diagnose the interruption at FORMAT.A.58 and the rest of the printer chapter'
-      : 'Diagnose an earlier RT dispatch mutation at two observations of the same print';
     // 50-bootstrap.ts limits for the small probe and 54-chapters.ts for the suffix.
     g.suite({
       name, what, cwd: '.', report: 'exit',

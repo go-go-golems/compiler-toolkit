@@ -27,3 +27,15 @@
           (error (condition)
             (format t "FAULT ~s ~s ~s ~s ~s~%" (type-of x) (float-precision x)
                     offset stage (type-of condition))))))))
+
+;; Fixed arguments from the original FORMAT.E.26 discrepancy.
+(dolist (sample '((4.207796375563765d-35 15 -34) (6.902395e-32 7 -31)))
+  (destructuring-bind (x places exponent) sample
+    (let* ((q (rational x)) (near (rationalize x))
+           (control (format nil "~~,~d,,0e" places))
+           (*read-default-float-format* (type-of x)))
+      (multiple-value-bind (significand power sign) (integer-decode-float x)
+        (format t "COEFFICIENT ~d ~d ~d ~d ~d ~d ~d ~d ~s ~a~%"
+                places exponent (* sign significand) power
+                (numerator q) (denominator q) (numerator near) (denominator near)
+                (= x (float near x)) (format nil control x))))))

@@ -1,0 +1,35 @@
+.gate.d/86-print-effects.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 86-print-effects.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts, 87-fields.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts, 90-events.ts (3 .local: this worktree's own)
+plan test on tree 5b5e8dec91c1 against 1821c24: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 4 demands, 4 items, about 8 core-minutes; expected about 2 min on idle hosts (configured times)
+    why: Observe archived fixed-point and exponential RT cases in the VM (g.join in 86-print-effects.local.ts)
+    required    cl/print-decimal-vm                     x64        1 item    2.0 min on 1  dafe6275a1fc7dc6?
+    required    cl/print-decimal-vm                     arm64      1 item    2.0 min on 1  1ae13501d2cb301d?
+    why: Observe archived fixed-point and exponential RT cases in native code (g.join in 86-print-effects.local.ts)
+    required    cl/print-decimal-native                 x64        1 item    2.0 min on 1  15ae201e42d62dbc?
+    required    cl/print-decimal-native                 arm64      1 item    2.0 min on 1  e72a032bfeea990b?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 86-print-effects.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts, 87-fields.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-streams for ctk-cl-018-streams on tree 133c764884b9f049 (HEAD 166c444 + changes): 2 demands, 2 items before listing
+  required    cl/print-decimal-vm                 x64
+  required    cl/print-decimal-native             x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/print-decimal-vm, cl/print-decimal-native)
+submitted r1: test ctk-cl/018-streams: 2 items, expected about 2 min (configured times: no run of these suites measured yet)
+  cl/print-decimal-vm, cl/print-decimal-native: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+[2:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[5:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[6:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[7:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-cl/018-streams (r1) on tree 133c764884b9f049 after 7:27: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/print-decimal-vm,cl/print-decimal-native: part of test's plan
+  (judged by the expectations it was submitted with, config 8515d8b6aff4; this checkout is tree b045423bd25a30e1)
+pass  cl/print-decimal-vm @x64             laptop    ok 1
+pass  cl/print-decimal-native @x64         laptop    ok 1
+removed .gate.d/86-print-effects.local.ts

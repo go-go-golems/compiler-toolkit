@@ -330,3 +330,80 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
 tar -xOzf /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/printer/format/format-e.lsp | sed -n '330,462p'
 ```
+
+## Step 6 — Normalize once and distinguish the original random test from its exact replay
+
+Commit `78c1745` unifies the compact and explicit exponential rounding branch. I also recorded all the original real-field results and retained the specific arguments of a new discrepancy in a paired, deterministic reproducer.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+I replaced the separate exponent check with a digit-length test on the exact rounded coefficient. The only overflowing coefficient is the power of ten at the scale boundary. I removed the last zero and adjusted the exponent, then evaluated whether an optional zero or overflow marker now fits. I tested the same normalization through the exponential branch of `~G`. I ran the 56 fixed and 26 exponential RT names on each engine and brought their evidence into the ticket. When the random `FORMAT.E.26` case differed, I reran the actual two inputs with a direct integer checker.
+
+### Why
+
+Each operation has a different observer. The original RT suite compares a decimal string against a fraction supplied by `RATIONALIZE`. The direct check asks which decimal coefficient rounds the exact input at those positions. A third observation checks whether changing the execution engine alters a fixed answer.
+
+### What worked
+
+[The local Gate run](../sources/87-rounded.txt) passed typecheck, both modes of 63 tests and the paired field driver. I added the `~G` assertion after the local snapshot and confirmed the updated tests on [uu](../sources/87-precision-x64.txt). The [field-group collections](../sources/87-decimal.txt) each reached their last name. In the archived native selection all 82 observations invoked generated code. The [deterministic session comparison](../sources/87-frozen-log.txt) verified both exact results on both backends.
+
+### What didn't work
+
+The original comparisons report 76 matches in [VM](../sources/87-decimal-vm.txt) and 77 in [native](../sources/87-decimal-native.txt). On both, `FORMAT.F.5`, `FORMAT.F.8`, `FORMAT.F.45`, `FORMATTER.F.45` and `FORMAT.E.6` disagree on available space for a zero digit. The extra VM failure was `FORMAT.E.26`, whose failure packet ended with `"420779637556376" "420779637556377" NIL` and `"6902395" "6902396" NIL`. The [second remote run](../sources/87-precision-queue.txt) was also waiting for the ARM64 reservation when I finished the deterministic probe.
+
+### What I learned
+
+Both stored binary inputs fall below the corresponding decimal midpoint. The simpler round-tripping fractions fall above. SBCL, CTK VM and CTK native select the exact nearest coefficients. Altering `FORMAT` to use `RATIONALIZE` would introduce a different source of rounding error. The guide gives each significand, binary exponent and exact quotient calculation.
+
+### What was tricky to build
+
+The randomized case returns no trace when it passes. Only a replay on the original fixed arguments compares implementation choices for identical inputs. I kept the original VM failure separate from the subsequent successful direct checks. Neither group contributes additional names to the chapter denominator.
+
+### What warrants a second pair of eyes
+
+Read `auxiliary/printer-aux.lsp` under the pinned archive and compare its input to the fractions inspected by `87-fields.lisp`. Then check the two signed remainders in `87-fields.mjs`. The coefficient script is scoped to these two positive samples.
+
+### What should be done in the future
+
+Complete the remaining ordered groups, compare by exact name and keep their tree identities separate from this change. Collect the outstanding ARM64 jobs when Gate finishes them.
+
+### Code review instructions
+
+Check `format-numbers.ts` and its direct tests first. Then read the `DECIMAL` markers at the end of the focused RT logs, followed by `COEFFICIENT-CHECK` in the deterministic probe.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields,cl/qual-printing,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields,cl/qual-printing,typecheck/apps/common-lisp; npm run -s gate -- unlink 87-fields.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-decimal-vm,cl/print-decimal-native && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-decimal-vm,cl/print-decimal-native; npm run -s gate -- unlink 86-print-effects.local.ts
+npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing,typecheck/apps/common-lisp,cl/print-fields && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1821c24 --no-supersede --suites cl/qual-printing,typecheck/apps/common-lisp,cl/print-fields
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8818 >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-queue.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-queue.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8818 cl/qual-printing@x64 --tail 18 >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-x64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-x64.txt|cut -c1-180
+grep -E '^#gate|^TREE|^REGISTERED|^DIGEST|^OBSERVE |^DECIMAL' /home/manuel/.cache/ctk-gate/gated/local-jobs/3f1016-j2/log >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-decimal-vm.txt
+grep -E '^#gate|^TREE|^REGISTERED|^DIGEST|^OBSERVE |^DECIMAL' /home/manuel/.cache/ctk-gate/gated/local-jobs/3f1016-j3/log >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-decimal-native.txt
+tar -xOzf /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/auxiliary/printer-aux.lsp | rg -n -i -A46 'round-ratio-to-n-digits'
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md --file-note 'apps/common-lisp/src/world/format.ts:FORMAT control execution and callbacks' --file-note 'apps/common-lisp/src/world/format-plan.ts:Lower implicit fill opportunities into existing layout operations' --file-note 'apps/common-lisp/src/world/format-numbers.ts:Exact decimal coefficient rounding and exponent overflow' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/86-print-effects.mjs:Controlled RT experiments for priority mutations and floating-point output' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.lisp:Same finite input fields on CTK and SBCL' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/88-compare.py:Join original ordered outcomes across modes without substituting answers'
+python3 - <<'PY'
+from pathlib import Path
+def observations(label):
+    sections = {}
+    for line in Path('ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-' + label + '-log.txt').read_text().splitlines():
+        if line in ('SBCL', 'CTK'):
+            batch = sections[line] = []
+        if line.startswith('FIELD '):
+            batch.append(line)
+    return sections['SBCL'], sections['CTK']
+before_s, before_ctk = observations('scale')
+after_s, after_ctk = observations('rounded')
+print('SBCL', len(after_s), 'changed', sum(a!=b for a,b in zip(before_s,after_s)))
+print('CTK', len(after_ctk), 'changed', sum(a!=b for a,b in zip(before_ctk,after_ctk)))
+for old,new in zip(before_ctk,after_ctk):
+    if old!=new: print(old, '=>', new)
+PY
+```

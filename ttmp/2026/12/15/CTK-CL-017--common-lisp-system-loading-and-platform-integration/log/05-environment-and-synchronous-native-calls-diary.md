@@ -741,3 +741,58 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8372
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/05-environment-and-synchronous-native-calls-diary.md --file-note 'apps/common-lisp/src/world/platform.ts:Session-owned host providers, module resolution and terminal recording' --file-note 'apps/common-lisp/src/world/calendar.ts:Exact civil time and internal clock arithmetic' --file-note 'apps/common-lisp/src/world/inspection.ts:Apropos search and interactive inspection' --file-note 'apps/common-lisp/src/world/host-call.ts:Foreign handle lifetime and transfer roots' --file-note 'apps/common-lisp/src/node-foreign.ts:Typed C binding stages' --file-note 'apps/common-lisp/src/foreign/emit.ts:C11 code generation and ABI checks' --file-note 'apps/common-lisp/src/foreign/bridge.h:Checked N-API conversions and scoped C callbacks' --file-note 'apps/common-lisp/src/node-sqlite.ts:Pinned SQLite client' --file-note 'apps/common-lisp/test/sqlite.ts:Live handle, callback and restore integration tests' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs:Paired ANSI tests and standard package census'
 ```
+
+## Step 14 — Plan the remaining environment chapter before implementation
+
+The paired tests from `2df006f` passed remotely as r8372, seven of seven jobs. Reviewing the upstream symbol definitions exposed an omitted ED binding, three unregistered macros and a home directory service that always returned NIL. I reviewed the additional 38 cases with the coordinator and wrote the [design addendum](../design-doc/03-complete-the-environment-chapter-with-runtime-tracing-time-editor-and-directory-grants.md) before starting implementation.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+- Read the [TRACE and UNTRACE](https://www.lispworks.com/documentation/HyperSpec/Body/m_tracec.htm), [TIME](https://www.lispworks.com/documentation/HyperSpec/Body/m_time.htm), [ED](https://www.lispworks.com/documentation/HyperSpec/Body/f_ed.htm) and [home pathname](https://www.lispworks.com/documentation/HyperSpec/Body/f_user_h.htm) specifications.
+- Located the existing macro compiler, name normalization, packet dispatch, generic method table, debugger display and native identity checks.
+- Probed all five bindings and measured the function identity effect of the reference tracer. Set a synthetic slash directory in the child process. Replaced SBCL's editor callbacks with a single in-memory handler. No external editor ran.
+
+### Why
+
+A list of ordinary functions does not test macro registration or optional editor support. The minimal probe establishes the missing behavior independently of the intended implementation.
+
+### What worked
+
+The probe confirmed all three CTK macros were absent and both ED and USER-HOMEDIR-PATHNAME needed work. In SBCL the editor callback received REPORT-VALUE, the directory was #P"/", and the trace emitted output while preserving two values. Its function identity check returned NIL. CTK can observe the shared call service while retaining the original callable.
+
+### What didn't work
+
+The first probe request used only the ticket link. Gate reported `gate: 66-environment.local.ts: suite cl/platform-ansi: no fetch ctk-ansi-registry (g.fetch)`. Adding the existing coverage configuration fixed it. Static source searches also corrected two filenames. `sed -n '1,72p' apps/common-lisp/src/world/iteration.ts` returned `sed: can't read apps/common-lisp/src/world/iteration.ts: No such file or directory`. `rg -n '\b(pathname|parse|directory|DEFAULT-PATHNAME)\b' apps/common-lisp/src/world/paths.ts` returned `rg: apps/common-lisp/src/world/paths.ts: IO error for operation on apps/common-lisp/src/world/paths.ts: No such file or directory (os error 2)`. The actual modules are loop.ts, files.ts, pathnames.ts and path-operations.ts. A lookup of `https://www.sbcl.org/manual/index.html` returned `URL https://www.sbcl.org/manual/index.html is not accessible via this tool.` The canonical [SBCL manual](https://sbcl.org/manual/index.html) documents `sb-ext:*ed-functions*`. The initial `git diff --cached --check` reported `sources/39a-results.txt:12: new blank line at EOF.` I removed that blank line.
+
+### What I learned
+
+The omitted-host case requires a pathname. An absolute virtual directory can meet that requirement without discovering the host process's home directory or granting filesystem access.
+
+### What was tricky to build
+
+A traced generic function must remain the same object when a method is added or removed. The proposal uses a call observer and a Lisp cell for names, preserving image state without serializing reporters.
+
+### What warrants a second pair of eyes
+
+Review the distinction between an ordinary packet and a nonlocal transfer. Check the roots held around any dynamic output operation, including Gray output that can call Lisp.
+
+### What should be done in the future
+
+Implement the services and macros, then run direct and paired tests before refreshing the cross-host images.
+
+### Code review instructions
+
+Start with the probe output in `sources/39a-results.txt` and the design addendum. The 171-case verdict in `sources/39-verdict.txt` establishes the prior boundary.
+
+### Technical details
+
+```sh
+docmgr doc add --ticket CTK-CL-017 --doc-type design-doc --title 'Complete the environment chapter with runtime tracing, TIME, editor and directory grants'
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/environment-probe; npm run -s gate -- unlink 66-environment.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/environment-probe; npm run -s gate -- unlink 66-environment.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/03-complete-the-environment-chapter-with-runtime-tracing-time-editor-and-directory-grants.md --file-note 'apps/common-lisp/src/world/machine.ts:Call redirection, native guard and ordinary packet delivery' --file-note 'apps/common-lisp/src/world/platform.ts:Per-session host grants' --file-note 'apps/common-lisp/src/world/inspection.ts:Dynamic output and selected function names' --file-note 'apps/common-lisp/src/world/syntax.ts:Fresh symbols and function-name normalization' --file-note 'apps/common-lisp/src/world/expand.ts:Kernel macro registration' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39a-services.mjs:Pre-implementation comparison and explicit SBCL editor hook' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs:Original RT registrations and packet comparison'
+```

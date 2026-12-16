@@ -1,7 +1,7 @@
 ---
 Title: Persistent native code and fast Lisp application startup
 Ticket: CTK-CL-PERF-06
-Status: active
+Status: complete
 Topics:
     - backend
     - tooling
@@ -15,7 +15,7 @@ RelatedFiles:
       Note: Project roadmap
 ExternalSources: []
 Summary: Reuse trusted local machine code without confusing portable definitions, process addresses and live bindings.
-LastUpdated: 2026-12-16T10:25:09.870320376-05:00
+LastUpdated: 2026-12-16T12:48:08.083332636-05:00
 WhatFor: Persistent native code and fast Lisp application startup
 WhenToUse: Use once compilation costs and the native interface are specified.
 ---
@@ -47,3 +47,9 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-06--persistent-nativ
 ## Reader copy
 
 `CTK-CL-PERF-06 Native artifacts and startup.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
+
+## Project report
+
+[Reusing native code across fresh Lisp processes](reference/02-reusing-native-code-across-fresh-lisp-processes.md) is available in full in go-go-parc at `88eb82f` under `Projects/2026/12/16/PROJECT REPORT - CTK-CL-PERF-06 - Reusing native code across fresh Lisp processes.md`.
+
+The deployed key binds a checked Run input to the build. Reuse helped both selected workloads against uncached native installation. The VM still reached the first answer sooner, so the store remains opt-in.

@@ -1,0 +1,102 @@
+// Restrict the compiler-owned Mid sent to a synchronous, in-process entry.
+// The usual native host executes arbitrary guests behind a process boundary.
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { compileMid } from '@go-go-golems/ctk-backend';
+import { I32_BIN, I32_REL, I32_TEST, I32_UN, I64_BIN, I64_REL, I64_TEST, I64_UN, MULH_OPS, OVERFLOW_OPS, SIGN_EXT, TRAPPING, verifyMid } from '@go-go-golems/ctk-mid';
+import type { MidProgram, ModuleMeta } from '@go-go-golems/ctk-mid';
+import { PAGE } from '../runtime.ts';
+import { assembleSo, buildWindowLoader, hostTarget } from './build.ts';
+import type { NativeWindow } from './window.ts';
+
+const WORD = BigInt64Array.BYTES_PER_ELEMENT;
+const allowed = new Set<string>([
+  'arg', 'br', 'jump', 'switch', 'ret', 'select', 'i32.const', 'i64.const',
+  'i32.wrap_i64', 'i64.extend_i32_s', 'i64.extend_i32_u', ...SIGN_EXT, ...OVERFLOW_OPS, ...MULH_OPS,
+  ...I32_TEST, ...I64_TEST, ...I32_REL, ...I64_REL, ...I32_UN, ...I64_UN, ...I32_BIN, ...I64_BIN,
+].filter(kind => !TRAPPING.has(kind)));
+
+// Mid verifies value types and SSA. These additional obligations come from
+// running without an instance, a guard region or a guest trap handler.
+function verifyWindow({ module: m, ir }: MidProgram, words: readonly number[]): void {
+  const meta = ir.meta as ModuleMeta;
+  if (m.mems.length !== 1 || m.imports.length || m.start !== null || m.globals.length ||
+      m.tables.length || m.tags.length || m.elems.length || m.datas.length || meta.imports)
+    throw new Error('native window requires one memory and no imports, start, globals, tables, tags or segments');
+  const { min } = m.mems[0].limits;
+  if (!Number.isInteger(min) || min < 0 || min > 2 ** 32 / PAGE)
+    throw new Error('native window requires a wasm32 memory');
+  if (!words.length || words.length !== m.funcs.length || words.length !== ir.fns.length)
+    throw new Error('native window requires one word count per defined function');
+  const exported = new Set<number>();
+  for (const e of m.exports) {
+    if (e.kind === 'memory' && e.index === 0) continue;
+    if (e.kind !== 'func' || !Number.isInteger(e.index) || e.index < 0 || e.index >= words.length)
+      throw new Error('invalid native window export ' + e.name);
+    exported.add(e.index);
+  }
+  for (const fn of ir.fns) {
+    const i = fn.meta.index as number;
+    const type = m.types[m.funcs[i]], signature = meta.funcTypes[i];
+    if (!exported.delete(i) || fn.name !== meta.fnNames[i] || !type || type.params.length || type.results.length ||
+        !signature || signature.params.length || signature.results.length ||
+        fn.params.length || fn.meta.params.length || fn.meta.results.length)
+      throw new Error(fn.name + ': native window requires an exported () -> () function');
+    const width = words[i];
+    if (!Number.isInteger(width) || width < 0 || width > min * PAGE / WORD)
+      throw new Error(fn.name + ': invalid native window word count');
+    for (const v of fn.values()) {
+      if (v.kind === 'i64.load' || v.kind === 'i64.store') {
+        const base = v.args[0], { offset, align } = v.attrs;
+        // Memory32 zero-extends the base. Adding the immediate must not wrap.
+        if (base.kind !== 'i32.const' || !Number.isInteger(offset) || offset < 0 ||
+            align !== 3 || ((base.attrs.value >>> 0) + offset) % WORD ||
+            (base.attrs.value >>> 0) + offset + WORD > width * WORD)
+          throw new Error(fn.name + ': ' + v.kind + ' requires fixed, aligned offsets inside the native window');
+      } else if (!allowed.has(v.kind)) {
+        throw new Error(fn.name + ': native window does not support ' + v.kind);
+      } else if (v.kind === 'switch' && v.attrs.cases.some((k: unknown, j: number) => k !== j)) {
+        // Both native emitters use the selector directly as a table index.
+        throw new Error(fn.name + ': native window switch requires dense cases starting at zero');
+      }
+    }
+  }
+  ir.apply(tk.std.verifySSA);
+  ir.apply(verifyMid);
+}
+
+type Load = (path: string, words: Uint32Array) => Omit<NativeWindow, 'bytes'>;
+let loader: Load | undefined;
+
+/** Internal lifetime boundary. The opener is valid only during use. Each
+ * opened handle owns a reference to the code, independent of its disk file. */
+export function withWindowImage<T>(program: MidProgram, words: readonly number[], use: (open: () => NativeWindow) => T): T {
+  const widths = Array.from(words);
+  const unit = { ...program, ir: program.ir.clone() };
+  verifyWindow(unit, widths);
+  if (process.platform !== 'linux' || (process.arch !== 'x64' && process.arch !== 'arm64'))
+    throw new Error('native window requires Linux x64 or arm64');
+  const { asm } = compileMid(unit.module, unit.ir, { target: hostTarget(), features: unit.features, verify: true, vectorize: false });
+  // compileMid mutates its private Mid in target preparation. Recheck the
+  // operations it selected from before assembling or opening the image.
+  verifyWindow(unit, widths);
+  const counts = Uint32Array.from(widths);
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-window-'));
+  try {
+    // The loader can still hold an unlinked file. Never reuse its dlopen name.
+    const path = join(dir, randomUUID() + '.so');
+    assembleSo(asm, path);
+    const bytes = statSync(path).size;
+    const load = loader ??= createRequire(import.meta.url)(buildWindowLoader(dir)) as Load;
+    return use(() => {
+      const handle = load(path, counts);
+      return { bytes, invoke: (i, frame) => handle.invoke(i, frame), close: () => handle.close() };
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

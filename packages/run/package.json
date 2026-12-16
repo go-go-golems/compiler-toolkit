@@ -14,6 +14,10 @@
       "ctk-source": "./src/native/instance.ts",
       "default": "./src/native/instance.ts"
     },
+    "./window": {
+      "ctk-source": "./src/native/window.ts",
+      "default": "./src/native/window.ts"
+    },
     "./native": {
       "ctk-source": "./src/run/native.ts",
       "default": "./src/run/native.ts"

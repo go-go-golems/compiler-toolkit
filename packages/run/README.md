@@ -1,6 +1,6 @@
 # Execute a Mid program
 
-`@go-go-golems/ctk-run` is a private workspace. It accepts the [Mid program](../mid/README.md) produced by a frontend. It has no dependency on a language frontend. The `/native` and `/instance` entries require Node and a system C compiler.
+`@go-go-golems/ctk-run` is a private workspace. It accepts the [Mid program](../mid/README.md) produced by a frontend. It has no dependency on a language frontend. The `/native`, `/window` and `/instance` entries require Node and a system C compiler.
 
 ## Instance lifetime
 
@@ -34,6 +34,45 @@ try {
 The runner checks the signature against the compiled function and verifies the reply count before decoding. The current host accepts at most 510 scalar arguments, 512 scalar results and a 2,047-byte UTF-8 export name. These bounds follow from the parser and slot array in [host.c](src/native/host.c). A compiled trap raises `NativeTrap`. Closing an instance releases its pipes and private work directory. Calling `close()` again is safe.
 
 Use `instantiateWeb(bytes, imports)` from `@go-go-golems/ctk-run/web` to create a WebAssembly instance with the host engine. Imports default to an empty object. Use `runWebAssembly` for complete WASI commands.
+
+## Calling a fixed-memory leaf inside Node
+
+Use `nativeWindow(program, words)` for trusted, synchronous compiler output on Linux x86-64 or AArch64. It needs the system C compiler, dynamic loader and Node development headers (`node_api.h` under the Node installation, `/usr/include/node` or `/usr/local/include/node`). Compilation runs on demand. The first call in a Node environment builds the shared Node-API loader.
+
+```ts
+import { mid } from '@go-go-golems/ctk-mid';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+const builder = mid.program({ mems: [{ limits: { min: 1 } }] });
+const next = builder.declare('next', [], []);
+builder.define(next, b => {
+  const base = b['i32.const'](0), lane = { offset: 0, align: 3 };
+  const x = b['i64.load'](base, lane);
+  b['i64.store'](base, b['i64.add'](x, b['i64.const'](1n)), lane);
+  b.ret();
+});
+builder.exportFunction('next', next);
+const program = builder.finish();
+const code = nativeWindow(program, [1]);
+try {
+  const size = code.bytes;                 // ELF size, no execution
+  const frame = BigInt64Array.of(41n);
+  code.invoke(next, frame);                // frame[0] is now 42n
+} finally {
+  code.close();
+}
+```
+
+Declare further functions on the same builder and pass each required lane count at its defined function index. Export order and definition order can differ. A caller can allocate one scratch array of the maximum width and reuse it, including a subarray with a nonzero byte offset. Each call borrows only the declared prefix of an attached, non-shared `BigInt64Array`. `close()` releases this image and can be repeated.
+
+The [window checker](src/native/window-image.ts) validates a private copy before target preparation and again before linking. Inspect the original Mid through `program.ir.fns` before or after compilation. Run a chosen Mid plan before passing the program to Run. The supported subset has the following properties.
+
+- One wasm32 memory, optional memory export, one or more exported `() -> ()` functions and no other runtime state. Each declared prefix fits the initial memory.
+- Each `i64.load` and `i64.store` has a constant `i32` base and fixed nonnegative byte offset. The sum must address a complete aligned lane, with `align: 3`.
+- Integer constants, comparisons, arithmetic without traps, shifts, rotations, signed and unsigned high products, overflow predicates, integer conversions and `select` are supported. Control uses typed block arguments, jumps, branches, dense zero-based switches and returns.
+- Calls, imports, traps, global state, data and element segments, tables, tags, memory growth and dynamic addresses are excluded.
+
+The [loader](src/native/window.c) calls the generated ABI array entry without installing guest signal handlers. It clears the borrowed address before returning to JavaScript. Native code runs with the privileges and stack of the Node process. The frontend is responsible for termination and practical stack usage. Use the separate host for programs requiring guest traps or persistent state.
 
 ## Commands
 

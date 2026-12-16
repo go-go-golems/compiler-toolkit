@@ -21,14 +21,8 @@
 #include <sys/mman.h>
 #include <ucontext.h>
 
-#define PAGE 65536ull
 #define RESERVE (8ull << 30)
 #define MAX_TABLE 10000000u
-
-#define CTX_MEMBASE 0
-#define CTX_MEMSIZE 8
-#define CTX_MEMORY 16
-#define CTX_INSTANCE 24
 
 static inline uint64_t *slot(uint8_t *ctx, uint64_t off) { return (uint64_t *)(ctx + off); }
 static inline ctkw_instance *inst_of(uint8_t *ctx) { return (ctkw_instance *)*slot(ctx, CTX_INSTANCE); }
@@ -476,12 +470,12 @@ ctkw_memory *ctkw_memory_new(uint64_t min, uint64_t max, int has_max) {
   }
   m->has_max = has_max;
   m->max_pages = has_max && max < 65536 ? max : 65536;
-  if (min && mprotect(m->base, min * PAGE, PROT_READ | PROT_WRITE)) {
+  if (min && mprotect(m->base, min * CTKW_PAGE, PROT_READ | PROT_WRITE)) {
     munmap(m->base, RESERVE);
     free(m);
     return 0;
   }
-  m->size = min * PAGE;
+  m->size = min * CTKW_PAGE;
   return m;
 }
 
@@ -492,11 +486,11 @@ static void memory_mirror(ctkw_memory *m, uint64_t *cell) {
 }
 
 static int32_t memory_grow(ctkw_memory *m, uint32_t n) {
-  uint64_t old = m->size / PAGE;
+  uint64_t old = m->size / CTKW_PAGE;
   if (n == 0) return (int32_t)old;
   if (old + n > m->max_pages) return -1;
-  if (mprotect(m->base + m->size, (uint64_t)n * PAGE, PROT_READ | PROT_WRITE)) return -1;
-  m->size += (uint64_t)n * PAGE;
+  if (mprotect(m->base + m->size, (uint64_t)n * CTKW_PAGE, PROT_READ | PROT_WRITE)) return -1;
+  m->size += (uint64_t)n * CTKW_PAGE;
   for (size_t i = 0; i < m->nmirrors; i++) *m->mirrors[i] = m->size;
   return (int32_t)old;
 }
@@ -676,7 +670,7 @@ int ctkw_instantiate(const ctkw_module *m, const ctkw_extern *imports, ctkw_inst
     }
     case CTKW_MEMORY: {
       ctkw_memory *mem = ex->ptr;
-      if (!limits_match(mem->size / PAGE, mem->max_pages, mem->has_max, im->b, im->c))
+      if (!limits_match(mem->size / CTKW_PAGE, mem->max_pages, mem->has_max, im->b, im->c))
         FAIL(CTKW_LINK_ERROR, "incompatible import type: memory %.*s", (int)im->name_len, im->name);
       in->memory = mem;
       break;

@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 60-window.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/60-window.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/016-window for ctk-cl-016-window on tree 765e1297981d0e03 (HEAD 0c908f6 + changes): 2 demands, 2 items before listing
+  required    cl/window-image-probe               x64
+  required    cl/window-image-probe               arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 765e1297981d0e03 in 1.8 s
+uu: copied tree 765e1297981d0e03 in 5.8 s
+submitted r7674: test ctk-cl/016-window: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/016-window (r7674) on tree 765e1297981d0e03 after 0:03: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/window-image-probe: part of test's plan
+  (judged by the expectations it was submitted with, config b3ed42ca09c9; this checkout is tree b47641d69562d2a6)
+pass  cl/window-image-probe @x64           uu        ok 1
+pass  cl/window-image-probe @arm64         bling     ok 1

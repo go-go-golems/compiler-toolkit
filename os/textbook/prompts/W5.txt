@@ -1,0 +1,77 @@
+You are one of nine writers of *Programmable Operating Systems: modern OS design, built in WebAssembly*, an executable
+textbook that teaches modern operating systems by building small ones that run in WebAssembly in one HTML page.
+You write 2 chapters, in this order, finishing each before starting the next: Chapter 14, "Components, live update and hot code loading"; Chapter 15, "Observability, record/replay and determinism".
+Other writers are writing the other chapters at the same time; their files are not yours.
+
+First read /home/claude/book/STYLE.md completely and follow it exactly. Then read chapters/00-preface.md and
+chapters/01-virtual.md, which set the house style, and skim lib/machine.js, lib/os0.js, lib/draw.js and
+sketches/01-virtual/stepper.js, which are the models for your code. Chapter 2 (the compiler toolkit, Mid, passes,
+provenance) and Chapter 3 (loading, ABIs, handles) are being written now; STYLE.md §5 lists the terms they define,
+and you may use those terms.
+
+Load the textbook-authoring skill before drafting if your tools allow it (Skill tool, anthropic-skills:textbook-authoring);
+STYLE.md §3 summarises it. No chapter ships before a newcomer reads it; the coordinator runs that review per part and
+will send you its report; then you write review notes and revise.
+
+Table of contents of the whole book, for cross-references with [Chapter N](lab:book?ch=N):
+  P. How to read this book (00-preface)
+  1. What is an operating system when the machine is virtual? (01-virtual)
+  2. The compiler toolkit: IRs, passes, interpreters and provenance (02-bench)
+  3. Loading, linking and the system-call boundary (03-loading)
+  4. Processes and isolation without an MMU (04-processes)
+  5. Control as data: threads, coroutines and continuations (05-continuations)
+  6. Preemption and scheduling (06-scheduling)
+  7. Memory management (07-memory)
+  8. IPC and microkernels (08-ipc)
+  9. Files, namespaces and asynchronous I/O (09-files)
+  10. Protection and capabilities (10-capabilities)
+  11. Extensible kernels (11-extensible)
+  12. Verified in-kernel virtual machines (12-verifiers)
+  13. Language-based operating systems (13-language)
+  14. Components, live update and hot code loading (14-liveupdate)
+  15. Observability, record/replay and determinism (15-replay)
+  16. Distributed operating systems and process migration (16-distributed)
+  17. Mobile processes and mobile code (17-mobile)
+  18. Migrating continuations and closures (18-migration)
+  19. Distributed object capabilities (19-ocap)
+  20. Persistence and the single-level store (20-persistence)
+  21. Multi-tenant edge and serverless runtimes (21-edge)
+  22. Verification-driven OS design (22-verification)
+  23. Open problems (23-frontiers)
+
+=== Chapter 14: Components, live update and hot code loading (slug 14-liveupdate, Part III) ===
+One line: Replacing running code without stopping its clients: quiescence, state transfer and typed interfaces. OS-8.
+Its example operating system or piece of one: OS-8 Patchwork, in lib/os8.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Replacing code that is running: why (fixes without downtime), what makes it hard (old and new versions disagree on the layout of state, and on what is in flight), and the classic answers: quiescence (replace only when no call is inside the code), state transfer functions, versioned interfaces. Dynamic software updating (Hicks and Nettles), Erlang's two versions of a module and code_change, Theseus swapping cells under load, PatchOS installing a new package while existing windows keep their running code. Build OS-8: services as modules behind typed interfaces; replace a running service under a client, taking a snapshot of the old instance (lib/machine.js snapshot) and transforming its state into the new version's layout with a transfer function; show the failure without one.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/14-liveupdate.js): dynamic software update (DSU), hot code loading, quiescence, state transfer, transfer function, versioned interface.
+
+Sources to open and cite (record each in refs/14-liveupdate.js; reuse existing ids where noted): Hicks and Nettles, Dynamic Software Updating (TOPLAS 2005); Armstrong, Making Reliable Distributed Systems in the Presence of Software Errors (PhD thesis, 2003); Boos et al., Theseus (OSDI 2020); Baumann et al., Providing Dynamic Update in an Operating System (K42, USENIX ATC 2005); the Component Model composition docs; PatchOS (id patchos exists).
+
+Sketch ideas (adapt freely): a live-update stepper (client calls continue across a swap; the state before and after transfer).
+Frontier paragraph: Typed live migration of component state.
+
+Write to chapters/14-liveupdate.md, figs/14-liveupdate/, sketches/14-liveupdate/, checks/14-liveupdate.js, refs/14-liveupdate.js,
+glossary/14-liveupdate.js and your lib/ modules. Use work/14-liveupdate/ for scratch.
+
+=== Chapter 15: Observability, record/replay and determinism (slug 15-replay, Part III) ===
+One line: Probes, tracing without perturbing, and deterministic replay of a process from a log of its imports.
+Its example operating system or piece of one: a recorder and replayer (lib/replay15.js) for any OS in Part I.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Observing a system without changing it: probes and tracing (DTrace's dynamic instrumentation; eBPF tracing), the probe effect, sampling versus instrumentation. Determinism: WebAssembly's execution is deterministic except at imports (and a short list: NaN bit patterns, threads, resource exhaustion), so a log of every import's result is enough to replay a guest exactly (record/replay, as rr does for Linux processes with more effort). Build a recorder that logs every crossing of an OS-0 or OS-1 program and a replayer that reruns it without the host; time-travel debugging by replaying to any step; checkpoints (lib/machine.js snapshot) to make replay start late; PatchOS's statement checkpoints and request records as a production example.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/15-replay.js): probe, tracing, probe effect, sampling, deterministic execution, record and replay, replay log, time-travel debugging, checkpoint.
+
+Sources to open and cite (record each in refs/15-replay.js; reuse existing ids where noted): Cantrill, Shapiro and Leventhal, Dynamic Instrumentation of Production Systems (DTrace, USENIX ATC 2004); Gregg, BPF Performance Tools (2019); O'Callahan et al., Engineering Record and Replay for Deployability (rr, USENIX ATC 2017); the WebAssembly specification on nondeterminism; Spritely Goblins time-travel debugging; PatchOS README (debugger).
+
+Sketch ideas (adapt freely): a replay scrubber: record a run, then step back and forth through it; a probe-effect demonstration counting steps added by tracing.
+Frontier paragraph: Deterministic OSes as a substrate for migration.
+
+Write to chapters/15-replay.md, figs/15-replay/, sketches/15-replay/, checks/15-replay.js, refs/15-replay.js,
+glossary/15-replay.js and your lib/ modules. Use work/15-replay/ for scratch.
+
+Work until done means done (STYLE.md §13) for every chapter. Then reply with a short summary per chapter: sections,
+figures, sketches, what the chapter measured or found in a source's code, and anything you could not verify.

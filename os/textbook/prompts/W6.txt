@@ -1,0 +1,94 @@
+You are one of nine writers of *Programmable Operating Systems: modern OS design, built in WebAssembly*, an executable
+textbook that teaches modern operating systems by building small ones that run in WebAssembly in one HTML page.
+You write 3 chapters, in this order, finishing each before starting the next: Chapter 16, "Distributed operating systems and process migration"; Chapter 17, "Mobile processes and mobile code"; Chapter 18, "Migrating continuations and closures".
+Other writers are writing the other chapters at the same time; their files are not yours.
+
+First read /home/claude/book/STYLE.md completely and follow it exactly. Then read chapters/00-preface.md and
+chapters/01-virtual.md, which set the house style, and skim lib/machine.js, lib/os0.js, lib/draw.js and
+sketches/01-virtual/stepper.js, which are the models for your code. Chapter 2 (the compiler toolkit, Mid, passes,
+provenance) and Chapter 3 (loading, ABIs, handles) are being written now; STYLE.md §5 lists the terms they define,
+and you may use those terms.
+
+Load the textbook-authoring skill before drafting if your tools allow it (Skill tool, anthropic-skills:textbook-authoring);
+STYLE.md §3 summarises it. No chapter ships before a newcomer reads it; the coordinator runs that review per part and
+will send you its report; then you write review notes and revise.
+
+Table of contents of the whole book, for cross-references with [Chapter N](lab:book?ch=N):
+  P. How to read this book (00-preface)
+  1. What is an operating system when the machine is virtual? (01-virtual)
+  2. The compiler toolkit: IRs, passes, interpreters and provenance (02-bench)
+  3. Loading, linking and the system-call boundary (03-loading)
+  4. Processes and isolation without an MMU (04-processes)
+  5. Control as data: threads, coroutines and continuations (05-continuations)
+  6. Preemption and scheduling (06-scheduling)
+  7. Memory management (07-memory)
+  8. IPC and microkernels (08-ipc)
+  9. Files, namespaces and asynchronous I/O (09-files)
+  10. Protection and capabilities (10-capabilities)
+  11. Extensible kernels (11-extensible)
+  12. Verified in-kernel virtual machines (12-verifiers)
+  13. Language-based operating systems (13-language)
+  14. Components, live update and hot code loading (14-liveupdate)
+  15. Observability, record/replay and determinism (15-replay)
+  16. Distributed operating systems and process migration (16-distributed)
+  17. Mobile processes and mobile code (17-mobile)
+  18. Migrating continuations and closures (18-migration)
+  19. Distributed object capabilities (19-ocap)
+  20. Persistence and the single-level store (20-persistence)
+  21. Multi-tenant edge and serverless runtimes (21-edge)
+  22. Verification-driven OS design (22-verification)
+  23. Open problems (23-frontiers)
+
+=== Chapter 16: Distributed operating systems and process migration (slug 16-distributed, Part IV) ===
+One line: Transparency, naming, RPC; Amoeba, V, Sprite and Mach; why migration stalled on residual dependencies.
+Its example operating system or piece of one: two kernels in one page connected by a simulated network (lib/net16.js).
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Distributed operating systems of the 1980s: transparency (location, migration, failure), naming, remote procedure call (Birrell and Nelson) and its failure modes; V, Amoeba, Sprite, Mach, MOSIX, Condor. Process migration: what moves (address space, registers, kernel state), what stays behind (residual dependencies: open files, sockets, the home machine), why it was mostly abandoned (Milojičić et al.'s survey), and why heterogeneity (different processors) made it worse, which a portable instruction set removes. Build: two OS-1-style kernels connected by a message link with a latency model; RPC between them; count round trips and bytes.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/16-distributed.js): distributed operating system, transparency, remote procedure call (RPC), round trip, process migration, residual dependency, home node.
+
+Sources to open and cite (record each in refs/16-distributed.js; reuse existing ids where noted): Birrell and Nelson, Implementing Remote Procedure Calls (TOCS 1984); Mullender et al., Amoeba (IEEE Computer 1990); Cheriton, The V Distributed System (CACM 1988); Douglis and Ousterhout, Transparent Process Migration: Design Alternatives and the Sprite Implementation (SPE 1991); Accetta et al., Mach (USENIX 1986); Barak and La'adan, MOSIX; Litzkow, Livny and Mutka, Condor (1988); Milojičić et al., Process Migration (ACM CSUR 2000); Tanenbaum and van Steen, Distributed Systems.
+
+Sketch ideas (adapt freely): an RPC sequence stepper across two kernels; a migration cost explorer (what must move, what stays).
+Frontier paragraph: Heterogeneous migration made possible by portable code.
+
+Write to chapters/16-distributed.md, figs/16-distributed/, sketches/16-distributed/, checks/16-distributed.js, refs/16-distributed.js,
+glossary/16-distributed.js and your lib/ modules. Use work/16-distributed/ for scratch.
+
+=== Chapter 17: Mobile processes and mobile code (slug 17-mobile, Part IV) ===
+One line: CSP and the π-calculus, occam-π’s send-and-lose mobility, Emerald, Erlang: processes and channels as values that move. OS-9.
+Its example operating system or piece of one: OS-9 Courier, in lib/os9.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Mobility as a language feature. CSP (processes that share nothing and communicate on channels), the π-calculus (channels as values that can be sent on channels), occam-π (mobile data, mobile channel ends and mobile processes with send-and-lose semantics: after sending, the sender no longer has it, so nothing is aliased across machines), Emerald (objects, including running ones, that move), Telescript and mobile agents, Erlang (location-transparent processes). Build OS-9: processes and channel ends as values the kernel can send between two kernels (Chapter 16's link); a channel end moves with linear ownership; a whole process moves as a snapshot of its machine (lib/machine.js) and resumes on the other side; check that send-and-lose prevents two owners.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/17-mobile.js): communicating sequential processes (CSP), channel, π-calculus, mobile channel, mobile process, send-and-lose, linear ownership, mobile agent.
+
+Sources to open and cite (record each in refs/17-mobile.js; reuse existing ids where noted): Hoare, Communicating Sequential Processes (CACM 1978; book 1985); Milner, Communicating and Mobile Systems: the π-Calculus (1999); Welch and Barnes, Communicating Mobile Processes: introducing occam-pi (LNCS 3525, 2005); Jul, Levy, Hutchinson and Black, Fine-Grained Mobility in the Emerald System (TOCS 1988); Cardelli, A Language with Distributed Scope (Obliq, POPL 1995); White, Telescript; Armstrong (Erlang thesis).
+
+Sketch ideas (adapt freely): an OS-9 stepper with two kernels and a moving channel end; a process that migrates mid-run.
+Frontier paragraph: Channels stretched across networks (KRoC.net).
+
+Write to chapters/17-mobile.md, figs/17-mobile/, sketches/17-mobile/, checks/17-mobile.js, refs/17-mobile.js,
+glossary/17-mobile.js and your lib/ modules. Use work/17-mobile/ for scratch.
+
+=== Chapter 18: Migrating continuations and closures (slug 18-migration, Part IV) ===
+One line: Serializing a running computation: code identity, captured state, rebinding resources; moving a process between engines.
+Its example operating system or piece of one: OS-9b: migration between engines and machines, in lib/os9b.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+What it takes to move a running computation: its code (by identity, not by copy: content-addressed code, Unison), its captured state (closures: closure conversion; static pointers in Cloud Haskell), its stack (a continuation: Termite Scheme makes continuations serializable, so migration is capture plus send), and its resources (files, sockets: rebound on arrival, or wrapped as remote processes as Termite does). Wasm-level checkpoint and live migration research 2024–2026 (instrumented bytecode, interpreter snapshots, runtime-neutral checkpoints; label preprints); the gap: WasmFX continuations are opaque and not serializable. Build: migrate a running OS-1 program from one kernel to another, code by content hash (send only missing code), state by snapshot, open handles rebound through a table; validate the received snapshot before running it (a migrated state is untrusted input); measure bytes moved.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/18-migration.js): closure, closure conversion, static pointer, content-addressed code, serialized continuation, resource rebinding, checkpoint/restore.
+
+Sources to open and cite (record each in refs/18-migration.js; reuse existing ids where noted): Germain, Feeley and Monnier, Concurrency Oriented Programming in Termite Scheme (2006); Epstein, Black and Peyton Jones, Towards Haskell in the Cloud (Haskell Symposium 2011); Unison, The Big Idea (unison-lang.org); Fujii, Matsubara and Nakata (EdgeSys 2024); Tinto et al. (JSA 2025); MVVM (arXiv 2410.15894); Nakata and Matsubara (arXiv 2611.27225, 2026 preprint); Phipps-Costin et al., WasmFX (OOPSLA 2023); Feeley, Compiling for Multi-language Task Migration (DLS 2015).
+
+Sketch ideas (adapt freely): a migration stepper (capture, send code by hash, send state, rebind, resume) with bytes moved; a validation view of a received snapshot.
+Frontier paragraph: Typed, serializable, capability-rebinding continuations do not exist yet: the chapter states the open problem precisely.
+
+Write to chapters/18-migration.md, figs/18-migration/, sketches/18-migration/, checks/18-migration.js, refs/18-migration.js,
+glossary/18-migration.js and your lib/ modules. Use work/18-migration/ for scratch.
+
+Work until done means done (STYLE.md §13) for every chapter. Then reply with a short summary per chapter: sections,
+figures, sketches, what the chapter measured or found in a source's code, and anything you could not verify.

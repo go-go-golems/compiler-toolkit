@@ -7,7 +7,15 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://.gate.d/45-os.ts
+      Note: Shared scheduler registration
+    - Path: repo://os/pulse/os/kernel.ts
+      Note: Broker quoted by two chapters
+    - Path: repo://os/pulse/pulse/src/ctk.mjs
+      Note: Verified DSP lowering
+    - Path: repo://os/textbook/tools/ctk-entry.ts
+      Note: Compile the reader from current workspaces
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-16T08:19:03.331279162-05:00

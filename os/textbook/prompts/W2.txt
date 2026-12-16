@@ -1,0 +1,77 @@
+You are one of nine writers of *Programmable Operating Systems: modern OS design, built in WebAssembly*, an executable
+textbook that teaches modern operating systems by building small ones that run in WebAssembly in one HTML page.
+You write 2 chapters, in this order, finishing each before starting the next: Chapter 6, "Preemption and scheduling"; Chapter 7, "Memory management".
+Other writers are writing the other chapters at the same time; their files are not yours.
+
+First read /home/claude/book/STYLE.md completely and follow it exactly. Then read chapters/00-preface.md and
+chapters/01-virtual.md, which set the house style, and skim lib/machine.js, lib/os0.js, lib/draw.js and
+sketches/01-virtual/stepper.js, which are the models for your code. Chapter 2 (the compiler toolkit, Mid, passes,
+provenance) and Chapter 3 (loading, ABIs, handles) are being written now; STYLE.md §5 lists the terms they define,
+and you may use those terms.
+
+Load the textbook-authoring skill before drafting if your tools allow it (Skill tool, anthropic-skills:textbook-authoring);
+STYLE.md §3 summarises it. No chapter ships before a newcomer reads it; the coordinator runs that review per part and
+will send you its report; then you write review notes and revise.
+
+Table of contents of the whole book, for cross-references with [Chapter N](lab:book?ch=N):
+  P. How to read this book (00-preface)
+  1. What is an operating system when the machine is virtual? (01-virtual)
+  2. The compiler toolkit: IRs, passes, interpreters and provenance (02-bench)
+  3. Loading, linking and the system-call boundary (03-loading)
+  4. Processes and isolation without an MMU (04-processes)
+  5. Control as data: threads, coroutines and continuations (05-continuations)
+  6. Preemption and scheduling (06-scheduling)
+  7. Memory management (07-memory)
+  8. IPC and microkernels (08-ipc)
+  9. Files, namespaces and asynchronous I/O (09-files)
+  10. Protection and capabilities (10-capabilities)
+  11. Extensible kernels (11-extensible)
+  12. Verified in-kernel virtual machines (12-verifiers)
+  13. Language-based operating systems (13-language)
+  14. Components, live update and hot code loading (14-liveupdate)
+  15. Observability, record/replay and determinism (15-replay)
+  16. Distributed operating systems and process migration (16-distributed)
+  17. Mobile processes and mobile code (17-mobile)
+  18. Migrating continuations and closures (18-migration)
+  19. Distributed object capabilities (19-ocap)
+  20. Persistence and the single-level store (20-persistence)
+  21. Multi-tenant edge and serverless runtimes (21-edge)
+  22. Verification-driven OS design (22-verification)
+  23. Open problems (23-frontiers)
+
+=== Chapter 6: Preemption and scheduling (slug 06-scheduling, Part II) ===
+One line: Taking the processor back with fuel; scheduling policies as loadable, checked code; a watchdog. OS-3.
+Its example operating system or piece of one: OS-3 Fuel, in lib/os3.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Preemption without a timer interrupt (§1.4). Fuel on the teaching machine (fuel, refuel: a time slice measured in steps) and the general technique: a compiler pass that inserts a counter decrement and check at every loop header and function entry (Wasmtime's fuel and epoch interruption, Lunatic's reduction counting). Build that pass for the book's programs at the WAT or Mid level and measure its overhead in steps; explain why preempting on the browser's engine also needs the unwinding of Chapter 5 (point forward to §5.x when it exists; describe it). Scheduling policies: round-robin with a quantum, priority, multilevel feedback queue, lottery and stride (Waldspurger and Weihl), and Linux's fair schedulers (CFS, EEVDF) in one paragraph; metrics (turnaround, response, fairness). Policy as code: the kernel loads a scheduling policy as a small validated Wasm module and calls it to pick the next process, with a watchdog that unloads a policy that misbehaves (out of fuel, invalid choice) and falls back to round-robin. Linux's sched_ext does this with BPF programs since 6.12; ghOSt delegated scheduling to user space; compiler-toolkit's apps/scx compiles a JavaScript subset (a sliceNs function) through Mid to a BPF object for sched_ext, checking statically that every returned slice lies in 1 to 20,000,000 ns (read /home/claude/src/compiler-toolkit/apps/scx/README.md and its design doc under ttmp/2026/12/13/CTK-EBPF-001…); PatchOS's Service Lab compiles a weighted-priority selector to Wasm and installs, replaces and unloads it at run time (pulse-ir README). Build OS-3: preemptive kernel, three policies as Wasm modules, a starving policy caught by the watchdog.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/06-scheduling.js): preemption, time slice, quantum, round-robin, priority scheduling, multilevel feedback queue, lottery scheduling, stride scheduling, turnaround time, response time, fairness, scheduling policy, watchdog.
+
+Sources to open and cite (record each in refs/06-scheduling.js; reuse existing ids where noted): OSTEP chapters 7–10; Waldspurger and Weihl, Lottery Scheduling (OSDI 1994) and Stride Scheduling (MIT TR 1995); Humphries et al., ghOSt (SOSP 2021); the Linux kernel sched_ext documentation (docs.kernel.org/scheduler/sched-ext.html) and sched-ext/scx; Ousterhout et al., Shenango (NSDI 2019); Fried et al., Caladan (OSDI 2020); Wasmtime fuel documentation (id wasmtimefuel exists); Lunatic; compiler-toolkit apps/scx; PatchOS (id patchos exists).
+
+Sketch ideas (adapt freely): a scheduler race: the same workload under three policies side by side with a Gantt strip and the metrics; a policy editor whose WAT you can change and load, with the watchdog visible.
+Frontier paragraph: Verified scheduling policies; per-cgroup sub-schedulers in sched_ext; microsecond-scale scheduling.
+
+Write to chapters/06-scheduling.md, figs/06-scheduling/, sketches/06-scheduling/, checks/06-scheduling.js, refs/06-scheduling.js,
+glossary/06-scheduling.js and your lib/ modules. Use work/06-scheduling/ for scratch.
+
+=== Chapter 7: Memory management (slug 07-memory, Part II) ===
+One line: Allocators, fragmentation, a software MMU over linear memory, copy-on-write, and garbage collection as OS memory management.
+Its example operating system or piece of one: a memory layer (lib/mem7.js): an allocator the kernel runs over guest memory and a software MMU pass.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Allocation in a linear memory: bump allocation, free lists (first fit, best fit), size classes, the buddy system, slabs (Bonwick 1994); internal and external fragmentation, measured on a generated workload (draw the workload itself). Paging on real hardware (page tables, TLB, page faults, copy-on-write fork) and why WebAssembly has none: memory can only grow (memory.grow), never be unmapped or remapped; multi-memory and memory64 in Wasm 3.0. Build a software MMU: a compiler pass that routes every load and store through a page table kept in the guest's memory (or a host import), giving each process a sparse virtual address space over one shared memory; use it to implement copy-on-write fork and count bytes copied against an eager copy. Garbage collection as memory management that a runtime does for the program (Wasm GC; compiler-toolkit's keepGcRoots in packages/mid/README.md), and what that changes for the OS.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/07-memory.js): allocator, free list, fragmentation, size class, buddy system, slab, page table, page fault, translation lookaside buffer (TLB), copy-on-write, software MMU, garbage collection.
+
+Sources to open and cite (record each in refs/07-memory.js; reuse existing ids where noted): OSTEP chapters 13–23; Wilson, Johnstone, Neely and Boles, Dynamic Storage Allocation: A Survey and Critical Review (1995); Bonwick, The Slab Allocator (USENIX Summer 1994); Knowlton, A Fast Storage Allocator (buddy, 1965); the Wasm 3.0 specification on memories (id wasmspec exists); the multi-memory and memory64 proposals; compiler-toolkit packages/mid README (keepGcRoots); Shan et al., LegoOS (OSDI 2018) for disaggregated memory.
+
+Sketch ideas (adapt freely): an allocator race on one trace (heap maps over time for three allocators); a software-MMU stepper showing a translation and a copy-on-write fault.
+Frontier paragraph: CXL and disaggregated memory; hardware tagging; GC-aware kernels.
+
+Write to chapters/07-memory.md, figs/07-memory/, sketches/07-memory/, checks/07-memory.js, refs/07-memory.js,
+glossary/07-memory.js and your lib/ modules. Use work/07-memory/ for scratch.
+
+Work until done means done (STYLE.md §13) for every chapter. Then reply with a short summary per chapter: sections,
+figures, sketches, what the chapter measured or found in a source's code, and anything you could not verify.

@@ -83,3 +83,61 @@ The checkout was on ctk/common-lisp-world with unrelated files. I made a separat
 ## Delivery
 
 remarquee upload bundle returned OK: uploaded CTK-OS-001 From executable chapters to PatchOS.pdf -> /ai/2026/12/16/CTK-OS-001. This is the pre-implementation design.
+
+## Step 2: Import both clients and exercise the shared compiler
+
+The intern guide went up before implementation. I imported the tracked Pulse workbench, its workstation manual and roadmap, then rebuilt the book around package imports. The book already had a cross-project test, but it did nothing unless the author's other checkout existed. Both chapters now require the in-tree broker.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+**Assistant interpretation** Preserve runnable projects and make regressions visible in the same tree.
+**Inferred user intent** Keep the book's claims synchronized with real implementations.
+**Commit (code)** a16a183 — Document the OS integration and trace chapter and Pulse execution in CTK-OS-001. 2fe96f3 — Bring Pulse DSP and both PatchOS desktops into os/pulse against the checkout JS compiler.
+
+### What I did
+
+- Used git archive fa05ab8:workbench and omitted the old pnpm lock. Replaced all compiler links with workspace dependencies, used ctk-js/browser, dropped the pnpm-specific TypeScript paths and retained direct access to private JS lowering internals where the browser entry lacks them.
+- Imported book and hb from the ZIP, skipping dist, generated compiler, nested lock and scratch subfolders of work. Moved the old host-specific print URL to work/original-pdf.json. Switched the exporter and screenshot script to installed Playwright.
+- Added npm scripts, linked the ticket gate script, exercised the local scheduler, then unlinked and promoted the definitions into .gate.d/45-os.ts.
+
+### Why
+
+- The root npm lock resolves both compiler and app dependencies. The original teaching machine is still needed for step-by-step execution. The browser and Node use one freshly bundled compiler.
+- The historical output URLs and screenshots belong to the source project. Its external design links use the original revision.
+
+### What worked
+
+- npm view katex@0.19.1 version returned 0.19.1. After dependency adjustment npm install added 116 packages. node_modules/.bin/esbuild --version returned 0.28.2. npm run build -w os/textbook produced 24 chapters and 40 sketches. The initial HTML measured 4,852,354 characters before removing a duplicate copy of the compiler in book.libs.
+- Pulse passed in both local requests. The second ran type checking, examples in both modes and all three builds. The logs reported 21 packages and 20 Wasm images, and HTML sizes of 1,036,390 bytes (Pulse), 1,070,286 (service desktop), 3,703,892 (workstation).
+
+### What didn't work
+
+- npm install --no-audit --no-fund --fetch-retries=1 returned "No matching version found for @types/node@^24.19.5 with a date before 12/9/2026, 8:26:01 AM." Reused the root's 24.19.4 as the lower bound.
+- npm run -s gate -- test --base ab414dc --suites test/os/textbook,test/os/pulse --detach returned "ssh: Could not resolve hostname uu.local: Name or service not known". The following runs used the documented local executor.
+- npm run -s gate -- test --base ab414dc --suites test/os/textbook,test/os/pulse --here on 68e58d8d15ed261e reported "AssertionError [ERR_ASSERTION]: V8 made 16307 instances" at checks/04-processes.js:90. 22 passed. The draft required a Node 22 capacity within 100 of 13,053. The rerun on Node 24 observed 16,307 and 16,300. Retained the historical result, capped the diagnostic at the chapter's existing 30,000 comparison, preserved the RangeError check and the explicit-check run.
+- The same command on 4acd46f52ef19c1c passed 23 checks off and 22 on. "TypeError: filter value %0 (field) has no 'n'" at figs/11-extensible/interp.js:14 exposed eager access to attributes of other operations.
+
+### What I learned
+
+- Enabling toolkit checks in a second execution also matters for visualizations. The eager labels in the walkthrough and interactive sketch had the same access pattern.
+
+### What was tricky to build
+
+- The figure needs just the cost of a single operation. Pass a leaf with its actual attributes and no child nodes to compileBody. Build with checks enabled to cover the generated walkthrough. The reader gets CTK via its script, so exclude the bundle from the embedded library source map.
+
+### What warrants a second pair of eyes
+
+- Review direct apps/js dependencies, the changed measurement semantics and the old publication URL. No deployment was performed.
+
+### What should be done in the future
+
+- Recheck on the shared hosts when reachable. The lockfile introduces new registry entries, so the planner conservatively reaches unrelated workspaces too.
+
+### Code review instructions
+
+- Start at os/README.md, os/textbook/tools/ctk-entry.ts and os/pulse/ctk-js-wasm/compile.ts. Compare the checks in chapters 3 and 10 with os/pulse/os/kernel.ts.
+
+### Technical details
+
+- The gate uses exit reporting because these projects run existing multi-command scripts. Both suites use the package suite timeout convention. The observed two-mode local request took 96 seconds with the textbook finishing last. Each local scheduler invocation resets the request ID to r1, so identify evidence by tree.

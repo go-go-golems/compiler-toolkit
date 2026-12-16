@@ -1,0 +1,25 @@
+// Sources of Chapter 10, Protection and capabilities. Reused: hardy88 and miller03 (refs/03-loading.js), miller06
+// (refs/19-ocap.js), canonabi (refs/08-ipc.js), patchos and wasmspec (refs.js).
+module.exports = {
+  lampson71: { kind: 'paper', title: 'Protection', authors: 'Butler W. Lampson', year: '1971',
+    about: 'The access matrix: domains as rows, objects as columns, sets of access attributes in the cells; stored by row it is a list of capabilities, by column an access list.',
+    links: [['https://www.eecg.utoronto.ca/~yuan/teaching/gradOS/papers/protection.pdf', 'Princeton Symposium 1971; reprinted in Operating Systems Review 8(1), 1974 (PDF)']] },
+  dennis66: { kind: 'paper', title: 'Programming Semantics for Multiprogrammed Computations', authors: 'Jack B. Dennis and Earl C. Van Horn', year: '1966',
+    about: 'Capabilities and C-lists: each computation has a list of capabilities, a capability is used by its index in the list, and grant can pass on only access the granter has.',
+    links: [['https://doi.org/10.1145/365230.365252', 'CACM 9(3)'], ['https://cs.ucf.edu/courses/cop6614/fall2005/dennis-vanhorn.pdf', 'PDF']] },
+  levy84: { kind: 'book', title: 'Capability-Based Computer Systems', authors: 'Henry M. Levy', year: '1984',
+    about: 'The history of capability hardware and systems, from early descriptor machines to the Plessey System 250, CAP, Hydra, StarOS, System/38 and iAPX 432; free online from its author.',
+    links: [['https://homes.cs.washington.edu/~levy/capabook/', 'book (PDFs)']] },
+  shapiro99: { kind: 'paper', title: 'EROS: a fast capability system', authors: 'Jonathan S. Shapiro, Jonathan M. Smith and David J. Farber', year: '1999',
+    about: 'A reimplementation of KeyKOS: all authority is capabilities to pages, nodes and processes; invoking a capability is the only system call; a version number in each object revokes all its capabilities at once.',
+    links: [['https://doi.org/10.1145/319151.319163', 'SOSP 1999'], ['https://www.cs.yale.edu/flint/cs428/doc/eros.pdf', 'PDF']] },
+  watson15: { kind: 'paper', title: 'CHERI: A Hybrid Capability-System Architecture for Scalable Software Compartmentalization', authors: 'Robert N. M. Watson, Jonathan Woodruff, Peter G. Neumann, Simon W. Moore, Jonathan Anderson, David Chisnall, Nirav Dave, Brooks Davis, Khilan Gudka, Ben Laurie, Steven J. Murdoch, Robert Norton, Michael Roe, Stacey Son and Munraj Vadera', year: '2015',
+    about: 'Capabilities in the processor: bounded, permission-carrying pointers protected by a tag bit, whose rights instructions can only reduce, and sealed pairs for calls between compartments; on a 64-bit MIPS FPGA running CheriBSD.',
+    links: [['https://doi.org/10.1109/SP.2015.9', 'IEEE S&P 2015'], ['https://murdoch.is/research/oakland15cheri.pdf', 'PDF']] },
+  zirconhandles: { kind: 'docs', title: 'Zircon handles', authors: 'The Fuchsia project', year: '2026',
+    about: 'A handle is a process-local integer naming a kernel object together with rights; writing it to a channel takes it out of the writer’s process; duplicate and replace can drop rights.',
+    links: [['https://fuchsia.dev/fuchsia-src/concepts/kernel/handles', 'documentation']] },
+  zirconrights: { kind: 'docs', title: 'Zircon rights', authors: 'The Fuchsia project', year: '2026',
+    about: 'The rights a handle can carry (DUPLICATE, TRANSFER, READ, WRITE, EXECUTE, MAP, WAIT, …), defined per object type and reducible by zx_handle_duplicate and zx_handle_replace.',
+    links: [['https://fuchsia.dev/fuchsia-src/concepts/kernel/rights', 'documentation']] },
+};

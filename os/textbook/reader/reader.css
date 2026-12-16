@@ -1,0 +1,55 @@
+/* reader.css — the reader shell on top of Kiln: bar, contents rail, chapter, bench. Widths as in Kiln's Templates. */
+[hidden]:not([hidden=until-found i]) { display: none !important; }
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+.bar { flex: none; position: relative; z-index: 6; }
+.bar .grow { flex: 1; }
+.bar .benchbtn { display: none; }
+#work { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr) minmax(380px, 42%); }
+#work > .pane { min-width: 0; min-height: 0; overflow: auto; }
+#contents { border-right: 1px solid var(--hair); padding-bottom: 24px; }
+#benchpane { border-left: 1px solid var(--hair); }
+#doc .doc { margin: 0 auto; }
+.citem.on + .secs { display: block; }
+.secs { display: none; padding: 0 0 6px 46px; }
+.secs a { display: block; color: var(--ink-2); text-decoration: none; font-size: var(--fs-xs); padding: 2px 10px 2px 0; line-height: 1.4; }
+.secs a:hover, .secs a.on { color: var(--ink); }
+.secs a.on { font-weight: 700; }
+.chapmenu { position: absolute; top: 50px; left: 12px; width: min(360px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; z-index: 8; }
+.chapbtn .pcode { flex: none; }
+.bench { display: block; }
+.bench .stage canvas { width: auto; }
+.bench .params:empty::before { content: "This sketch has no parameters."; display: block; padding: 10px 14px; color: var(--ink-2); font-size: var(--fs-s); }
+.bench .ed { height: 300px; border-bottom: 1px solid var(--rule); }
+.bench .empty { padding: 18px 16px; color: var(--ink-2); font-size: var(--fs-m); line-height: 1.55; }
+.bench .empty b { color: var(--ink); }
+.refcard { border-bottom: 1px solid var(--hair); }
+.refcard .demo h2 { font-size: var(--fs-l); }
+.refcard .close { align-self: flex-start; }
+#refs:not(:empty) { border-bottom: 1px solid var(--ink); }
+.doc .eyebrow { margin: 0 0 6px; }
+.doc .pager { margin-top: 36px; }
+.doc figure.walk { margin: 14px 0 22px; }
+.doc .draft { border: 1px dashed var(--hair); padding: 8px 12px; color: var(--ink-2); font-size: var(--fs-s); margin: 0 0 16px; }
+.doc .draft b { color: var(--ink); }
+@media (max-width: 1180px) {
+  #work { grid-template-columns: minmax(0, 1fr) minmax(360px, 44%); }
+  #contents { display: none; }
+}
+@media (max-width: 760px) {
+  #work { grid-template-columns: minmax(0, 1fr); }
+  #doc .doc { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .bar .benchbtn { display: inline-flex; }
+  .bar .brand i { display: none; }
+  .bar { gap: 8px; }
+  .bar .brand { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 24px; }
+  .bar .chapbtn { flex: 0 1 auto; }
+  .bar a.pdfx { margin-right: 0; }
+  #benchpane { position: fixed; left: 0; right: 0; bottom: 0; height: 78vh; z-index: 7; background: var(--bg); border-left: 0; border-top: 1px solid var(--ink); transform: translateY(101%); transition: transform .18s ease; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  #benchpane.open { transform: none; }
+  .bench .ed { height: 220px; }
+}
+
+/* the printed edition's button in the bar */
+.bar a.pdfx { text-decoration: none; margin-right: 6px; }
+.bar a.pdfx[hidden] { display: none; }

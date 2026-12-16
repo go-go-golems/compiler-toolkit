@@ -1,0 +1,94 @@
+You are one of nine writers of *Programmable Operating Systems: modern OS design, built in WebAssembly*, an executable
+textbook that teaches modern operating systems by building small ones that run in WebAssembly in one HTML page.
+You write 3 chapters, in this order, finishing each before starting the next: Chapter 21, "Multi-tenant edge and serverless runtimes"; Chapter 22, "Verification-driven OS design"; Chapter 23, "Open problems".
+Other writers are writing the other chapters at the same time; their files are not yours.
+
+First read /home/claude/book/STYLE.md completely and follow it exactly. Then read chapters/00-preface.md and
+chapters/01-virtual.md, which set the house style, and skim lib/machine.js, lib/os0.js, lib/draw.js and
+sketches/01-virtual/stepper.js, which are the models for your code. Chapter 2 (the compiler toolkit, Mid, passes,
+provenance) and Chapter 3 (loading, ABIs, handles) are being written now; STYLE.md §5 lists the terms they define,
+and you may use those terms.
+
+Load the textbook-authoring skill before drafting if your tools allow it (Skill tool, anthropic-skills:textbook-authoring);
+STYLE.md §3 summarises it. No chapter ships before a newcomer reads it; the coordinator runs that review per part and
+will send you its report; then you write review notes and revise.
+
+Table of contents of the whole book, for cross-references with [Chapter N](lab:book?ch=N):
+  P. How to read this book (00-preface)
+  1. What is an operating system when the machine is virtual? (01-virtual)
+  2. The compiler toolkit: IRs, passes, interpreters and provenance (02-bench)
+  3. Loading, linking and the system-call boundary (03-loading)
+  4. Processes and isolation without an MMU (04-processes)
+  5. Control as data: threads, coroutines and continuations (05-continuations)
+  6. Preemption and scheduling (06-scheduling)
+  7. Memory management (07-memory)
+  8. IPC and microkernels (08-ipc)
+  9. Files, namespaces and asynchronous I/O (09-files)
+  10. Protection and capabilities (10-capabilities)
+  11. Extensible kernels (11-extensible)
+  12. Verified in-kernel virtual machines (12-verifiers)
+  13. Language-based operating systems (13-language)
+  14. Components, live update and hot code loading (14-liveupdate)
+  15. Observability, record/replay and determinism (15-replay)
+  16. Distributed operating systems and process migration (16-distributed)
+  17. Mobile processes and mobile code (17-mobile)
+  18. Migrating continuations and closures (18-migration)
+  19. Distributed object capabilities (19-ocap)
+  20. Persistence and the single-level store (20-persistence)
+  21. Multi-tenant edge and serverless runtimes (21-edge)
+  22. Verification-driven OS design (22-verification)
+  23. Open problems (23-frontiers)
+
+=== Chapter 21: Multi-tenant edge and serverless runtimes (slug 21-edge, Part V) ===
+One line: Thousands of short-lived programs from many owners: cold starts, snapshots, admission control and unikernels. OS-12.
+Its example operating system or piece of one: OS-12 Tenant, in lib/os12.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Edge and serverless platforms as operating systems: thousands of short-lived programs from many owners in one process, with cold-start latency as the first cost; isolates, Wasm runtimes (Sledge, Faasm's Faaslets with shared memory, Lucet, Fermyon Spin, wasmCloud), GRANNY's granular management with snapshots and migration; unikernels (MirageOS, Unikraft) and library OSes (Drawbridge, Demikernel) as the other answer; dataplane OSes (Arrakis, IX). Build OS-12: a multi-tenant runtime that starts instances from a pre-initialized snapshot rather than from scratch (cold versus warm start measured in steps), admits work against per-tenant fuel budgets, and reclaims idle instances.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/21-edge.js): serverless, cold start, warm start, tenant, admission control, unikernel, library operating system.
+
+Sources to open and cite (record each in refs/21-edge.js; reuse existing ids where noted): Gadepalli et al., Sledge (Middleware 2020); Shillaker and Pietzuch, Faasm (USENIX ATC 2020); Segarra et al., GRANNY (NSDI 2025); Madhavapeddy et al., Unikernels (ASPLOS 2013); Kuenzer et al., Unikraft (EuroSys 2021); Zhang et al., Demikernel (SOSP 2021); Peter et al., Arrakis (OSDI 2014); Wizer; Fermyon Spin and wasmCloud documentation.
+
+Sketch ideas (adapt freely): a tenant dashboard (instances over time, cold and warm starts, budget exhaustion).
+Frontier paragraph: Snapshot-based scheduling across machines.
+
+Write to chapters/21-edge.md, figs/21-edge/, sketches/21-edge/, checks/21-edge.js, refs/21-edge.js,
+glossary/21-edge.js and your lib/ modules. Use work/21-edge/ for scratch.
+
+=== Chapter 22: Verification-driven OS design (slug 22-verification, Part V) ===
+One line: Proving kernels correct: seL4, push-button verification, mechanized Wasm and verified sandboxes.
+Its example operating system or piece of one: a small checker (lib/verify22.js) that verifies invariants of OS-3-style schedulers by exhaustive search.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Verification as a design force: seL4's proof that the C implementation refines a specification, CertiKOS, push-button verification (Hyperkernel, Serval: design the interface so a solver can check it automatically), verified JITs (Jitterbug), mechanised WebAssembly (Watt), verified sandboxing compilers (vWasm, rWasm) and a verified WASI layer (WaVe). Specification, refinement, invariants, and the difference between testing and checking all states. Build: a bounded exhaustive checker for scheduler invariants (no runnable process starves within k slices, the run queue is a permutation) over all workloads up to a size, finding a bug in a deliberately wrong policy and none in a correct one.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/22-verification.js): formal verification, specification, refinement, invariant, model checking, push-button verification.
+
+Sources to open and cite (record each in refs/22-verification.js; reuse existing ids where noted): Klein et al., seL4 (SOSP 2009); Gu et al., CertiKOS (OSDI 2016); Nelson et al., Hyperkernel (SOSP 2017); Nelson et al., Serval (SOSP 2019); Watt, Mechanising and Verifying the WebAssembly Specification (CPP 2018); Bosamiya, Lim and Parno, Provably-Safe Multilingual Software Sandboxing using WebAssembly (USENIX Security 2022); Johnson et al., WaVe (IEEE S&P 2023).
+
+Sketch ideas (adapt freely): a state-space explorer for a small scheduler, with the counterexample trace.
+Frontier paragraph: Verified policy plugins.
+
+Write to chapters/22-verification.md, figs/22-verification/, sketches/22-verification/, checks/22-verification.js, refs/22-verification.js,
+glossary/22-verification.js and your lib/ modules. Use work/22-verification/ for scratch.
+
+=== Chapter 23: Open problems (slug 23-frontiers, Part V) ===
+One line: Typed continuation serialization, capability-safe migration, verified policies and other questions the book leaves open.
+Its example operating system or piece of one: none new: the chapter compares the thirteen example OSes side by side.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+The capstone. The example operating systems side by side (what each adds, its code size, its cost in steps, crossings and bytes on one shared workload, measured with each OS's module), then the open problems the book reached and could not close, each stated precisely with what exists and what is missing: typed, serializable continuations; capability-correct migration; verified scheduling and policy plugins; deterministic distributed replay; operating systems for agents (MVVM; PatchOS's coding agent with one eval tool and per-call approval); heterogeneous migration (compiler-toolkit lowers Mid to Wasm, x86-64 and RV32). Shorter than other chapters (15,000–25,000 characters).
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/23-frontiers.js): none required; define any new term in bold.
+
+Sources to open and cite (record each in refs/23-frontiers.js; reuse existing ids where noted): The sources of earlier chapters (reuse ids); MVVM (arXiv 2410.15894); PatchOS README (coding agent); compiler-toolkit README (backends).
+
+Sketch ideas (adapt freely): an atlas of the example OSes (choose two and compare their counters on one workload).
+Frontier paragraph: This chapter is the frontier.
+
+Write to chapters/23-frontiers.md, figs/23-frontiers/, sketches/23-frontiers/, checks/23-frontiers.js, refs/23-frontiers.js,
+glossary/23-frontiers.js and your lib/ modules. Use work/23-frontiers/ for scratch.
+
+Work until done means done (STYLE.md §13) for every chapter. Then reply with a short summary per chapter: sections,
+figures, sketches, what the chapter measured or found in a source's code, and anything you could not verify.

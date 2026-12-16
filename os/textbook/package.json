@@ -1,0 +1,26 @@
+{
+  "name": "@go-go-golems/ctk-os-textbook",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "bundle": "esbuild tools/ctk-entry.ts --bundle --format=iife --global-name=CTK --platform=browser --conditions=ctk-source --minify --outfile=lib/ctk.bundle.js",
+    "build": "npm run bundle && node build.js",
+    "test": "TK_CHECKS=1 npm run build && node plan.js && node harness/check.js && npm run claims && TK_CHECKS=1 npm run claims",
+    "print": "sh exporter/make-pdf.sh",
+    "claims": "node --test --test-concurrency=1 checks/*.js"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "*",
+    "@go-go-golems/ctk-mid": "*",
+    "@go-go-golems/ctk-wasm": "*",
+    "@go-go-golems/ctk-run": "*"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "esbuild": "^0.28.2",
+    "katex": "^0.19.1",
+    "wabt": "^1.0.39",
+    "playwright": "^1.56.0"
+  }
+}

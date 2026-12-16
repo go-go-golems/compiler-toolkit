@@ -1,0 +1,28 @@
+// refs/07-memory.js — the sources Chapter 7 links. It also links ostep, xv6 and wasmspec (refs.js), and cage24
+// (refs/04-processes.js).
+module.exports = {
+  wilson95: { kind: 'paper', title: 'Dynamic Storage Allocation: A Survey and Critical Review', authors: 'Paul R. Wilson, Mark S. Johnstone, Michael Neely and David Boles', year: '1995',
+    about: 'Defines internal and external fragmentation, separates allocator strategy, policy and mechanism, and shows why random synthetic workloads hide the phases, few sizes and size–lifetime correlations of real programs.',
+    links: [['https://doi.org/10.1007/3-540-60368-9_19', 'IWMM 1995'], ['https://www.cs.hmc.edu/~oneill/gc-library/Wilson-Alloc-Survey-1995.pdf', 'PDF']] },
+  bonwick94: { kind: 'paper', title: 'The Slab Allocator: An Object-Caching Kernel Memory Allocator', authors: 'Jeff Bonwick', year: '1994',
+    about: 'The SunOS 5.4 kernel allocator: object caches that keep freed objects constructed, slabs carved into equal objects with a reference count, internal fragmentation at most 1/n per slab, limited to 12.5%.',
+    links: [['https://www.usenix.org/legacy/publications/library/proceedings/bos94/bonwick.html', 'USENIX Summer 1994']] },
+  knowlton65: { kind: 'paper', title: 'A Fast Storage Allocator', authors: 'Kenneth C. Knowlton', year: '1965',
+    about: 'The binary buddy system: blocks of power-of-two sizes, split into buddies on allocation and recombined with their buddies on release.',
+    links: [['https://doi.org/10.1145/365628.365655', 'CACM 8(10), 623–625'], ['https://ics.uci.edu/~dhirschb/pubs/p615-hirschberg.pdf', 'Hirschberg, 1973, describing it']] },
+  wasm3news: { kind: 'docs', title: 'Wasm 3.0 Completed', authors: 'WebAssembly Community Group', year: '2025',
+    about: 'The 3.0 standard of September 2025: 64-bit memories and tables, multiple memories per module, and garbage-collected structs and arrays managed by the engine apart from linear memory.',
+    links: [['https://webassembly.org/news/2025-09-17-wasm-3.0/', 'announcement']] },
+  memory64: { kind: 'spec', title: 'Memory64 proposal: overview', authors: 'WebAssembly Community Group', year: '2025',
+    about: 'Memories with an i64 address type, so that addresses can exceed 4 GiB; no new instructions, and bounds checks with the same meaning as for 32-bit memories.',
+    links: [['https://github.com/WebAssembly/memory64/blob/main/proposals/memory64/Overview.md', 'overview']] },
+  ctkmid: { kind: 'docs', title: 'compiler-toolkit packages/mid: Construct a Mid program', authors: 'go-go-golems', year: '2026',
+    about: 'The Mid IR’s README, including keepGcRoots: values live across a collecting call stored where a conservative collector’s scan finds them, or, in its precise mode, in a root stack a moving collector updates.',
+    links: [['https://github.com/go-go-golems/compiler-toolkit/tree/main/packages/mid', 'README'], ['https://github.com/go-go-golems/compiler-toolkit/blob/main/packages/mid/src/opt/gcroots.ts', 'gcroots.ts']] },
+  legoos18: { kind: 'paper', title: 'LegoOS: A Disseminated, Distributed OS for Hardware Resource Disaggregation', authors: 'Yizhou Shan, Yutong Huang, Yilun Chen and Yiying Zhang', year: '2018',
+    about: 'The splitkernel: processor, memory and storage as network-attached components, each managed by its own monitor, with performance comparable to Linux on monolithic servers.',
+    links: [['https://www.usenix.org/conference/osdi18/presentation/shan', 'OSDI 2018']] },
+  clove26: { kind: 'paper', title: 'Clove: Object-Level CXL Memory Management in Managed Runtimes', authors: 'Sam Son, Zhihong Luo, Wen Zhang, Sylvia Ratnasamy and Scott Shenker', year: '2026 (preprint)',
+    about: 'A JVM that tracks object hotness and moves objects between local and CXL memory, with 22–84% less slowdown than tiering by pages. An arXiv preprint.',
+    links: [['https://arxiv.org/abs/2605.20370', 'arXiv 2605.20370']] },
+};

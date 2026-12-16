@@ -1,0 +1,21 @@
+// Sources of Chapter 14, each opened by its writer.
+module.exports = {
+  hicks05: { kind: 'paper', title: 'Dynamic Software Updating', authors: 'Michael Hicks and Scott Nettles', year: '2005',
+    about: 'Type-safe dynamic patches for C-like programs: new code plus transition code, as verifiable native code, linked in at programmer-determined times; FlashEd, an updatable web server, pays typically under one percent for it.',
+    links: [['https://doi.org/10.1145/1108970.1108971', 'ACM TOPLAS 27(6)'], ['https://www.cs.umd.edu/~mwh/papers/HicksMN01a.html', 'PLDI 2001 version']] },
+  armstrong03: { kind: 'book', title: 'Making Reliable Distributed Systems in the Presence of Software Errors', authors: 'Joe Armstrong', year: '2003',
+    about: 'The Erlang thesis. Section 3.8 describes dynamic code change: two versions of each module, fully qualified calls reaching the new one, and a third load killing processes still in the oldest.',
+    links: [['https://erlang.org/download/armstrong_thesis_2003.pdf', 'PhD thesis, KTH (PDF)']] },
+  otpgenserver: { kind: 'docs', title: 'gen_server: the code_change callback', authors: 'Erlang/OTP', year: '2026',
+    about: 'Module:code_change(OldVsn, State, Extra) returns {ok, NewState} during a release upgrade or downgrade; an {error, Reason} rolls the upgrade back.',
+    links: [['https://www.erlang.org/doc/apps/stdlib/gen_server.html', 'OTP documentation']] },
+  baumann05: { kind: 'paper', title: 'Providing Dynamic Update in an Operating System', authors: 'Andrew Baumann, Gernot Heiser, Jonathan Appavoo, Dilma Da Silva, Orran Krieger, Robert W. Wisniewski and Jeremy Kerr', year: '2005',
+    about: 'Dynamic update of K42 objects: quiescence detected with thread generations and a mediator that holds new calls, state transfer through a negotiated intermediate format, and factories that track instances and versions.',
+    links: [['https://www.usenix.org/legacy/event/usenix05/tech/general/full_papers/baumann/baumann_html/index.html', 'USENIX ATC 2005']] },
+  cmcompose: { kind: 'docs', title: 'Composing components', authors: 'Bytecode Alliance', year: '2026',
+    about: 'How the component model plugs one component’s exports into another’s imports with wac, producing a new component; interface names are matched with their versions.',
+    links: [['https://component-model.bytecodealliance.org/composing-and-distributing/composing.html', 'Component Model book']] },
+  wyns26: { kind: 'paper', title: 'Dynamic Software Updates using CRDTs', authors: 'Seppe Wyns, Jim Bauwens and Elisa Gonzalez Boix', year: '2026 (preprint)',
+    about: 'Replicates application code tagged with semantic versions as a CRDT, buffers messages between incompatible versions, and leaves state migration to developer-written handlers.',
+    links: [['https://arxiv.org/abs/2606.10920', 'arXiv 2606.10920']] },
+};

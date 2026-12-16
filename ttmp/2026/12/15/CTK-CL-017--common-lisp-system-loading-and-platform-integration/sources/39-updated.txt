@@ -1,0 +1,20 @@
+.gate.d/74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts
+.gate.d/66-environment.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 66-environment.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts, 66-platform.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts, 67-foreign.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-platform for ctk-cl-017-platform on tree c61b1c70ceb00a17 (HEAD fd1299c + changes): 1 demands, 1 items before listing
+  required    cl/platform-ansi                    x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/017-platform: 1 items, expected about 5 min (configured times: no run of these suites measured yet)
+  cl/platform-ansi: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[2:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[3:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[4:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/017-platform (r1) on tree c61b1c70ceb00a17 after 4:44: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/platform-ansi: part of test's plan
+  (judged by the expectations it was submitted with, config 924068007780; this checkout is tree 98eae11110155d2f)
+pass  cl/platform-ansi @x64                laptop    ok 1
+removed .gate.d/66-environment.local.ts
+removed .gate.d/74-inventory.local.ts

@@ -3,7 +3,8 @@ Title: Integrate the programmable OS textbook and Pulse IR
 Ticket: CTK-OS-001
 Status: active
 Topics:
-    - architecture
+    - js
+    - testing
 DocType: index
 Intent: long-term
 Owners: []

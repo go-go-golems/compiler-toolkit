@@ -3,7 +3,8 @@ Title: Diary
 Ticket: CTK-OS-001
 Status: active
 Topics:
-    - architecture
+    - js
+    - testing
 DocType: log
 Intent: long-term
 Owners: []
@@ -141,3 +142,58 @@ The intern guide went up before implementation. I imported the tracked Pulse wor
 ### Technical details
 
 - The gate uses exit reporting because these projects run existing multi-command scripts. Both suites use the package suite timeout convention. The observed two-mode local request took 96 seconds with the textbook finishing last. Each local scheduler invocation resets the request ID to r1, so identify evidence by tree.
+
+## Step 3: Qualify the integration
+
+The narrowed x64 checkpoint passed. I built all four HTML pages in the worktree as well because the gate builds in its own isolated copy. The OS suite fingerprints stayed the same after committing the import and updating the ticket.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+**Assistant interpretation** Verify executable examples as clients of the checkout.
+**Inferred user intent** Keep the projects working as the compiler evolves.
+**Commit (code)** 8efbca1 — Build the executable OS textbook from workspace sources and check its PatchOS claims. 5b81c7e — Run both OS consumers through gated on workspace and compiler changes.
+
+### What I did
+
+- Ran npm run -s gate -- checkpoint --base ab414dc --suites test/os/textbook,test/os/pulse --here and reviewed the two job logs.
+- Probed plan checkpoint --changed separately for packages/mid/src/ir.ts, apps/js/src/browser.ts and os/pulse/os/kernel.ts.
+- Built the pages with the four commands in os/README.md. Recorded tasks and checked docmgr metadata.
+
+### Why
+
+- The phone connection could reach GitHub over IPv4 but could not resolve the lab host. The local gate retains enforced inputs. The checkpoint was narrowed to the two new consumers because the root lock and registration conservatively select 100 demands and this change edits no shared compiler code.
+
+### What worked
+
+- PASS on 79843498892cd154 after 1:46, both required x64 items. The book checked 50 terms, 24 chapters and 40 sketches, with 0 editorial errors or warnings. Both Node runs passed 23 of 23. Pulse passed type checking and both example runs. No skipped chapter checks.
+- Mid reached both suites, JS browser reached Pulse, and the broker reached both. Each plan included x64 and arm64.
+- The reader shrank from 4,852,354 to 4,555,040 characters after omitting the redundant compiler source and editing the chapter and reference. Standalone workstation build reported 3,749,488 bytes versus 3,703,892 inside the gate. Output size is diagnostic.
+
+### What didn't work
+
+- docmgr doctor --ticket CTK-OS-001 --stale-after 30 reported "unknown topics value(s): architecture (3 docs)". Replaced with registered js and testing topics. The same command then reported "All checks passed".
+
+### What I learned
+
+- The dependency graph covers compiler revisions. The three explicit Pulse paths cover the textbook's quotations without pulling in the whole desktop for unrelated edits.
+
+### What was tricky to build
+
+- Committing the source and editing the diary while the isolated checkpoint ran changed the checkout tree ID. Replanning yielded identical x64 input fingerprints for both jobs.
+
+### What warrants a second pair of eyes
+
+- Browser interaction, physical audio and print export were not exercised. The two OS jobs are the extent of this verdict.
+
+### What should be done in the future
+
+- Run the shared checkpoint when uu and bling are reachable. No ARM or repository-wide verdict is claimed.
+
+### Code review instructions
+
+- Start at os/README.md. Use npm run gate -- plan checkpoint --base ab414dc to inspect selection.
+
+### Technical details
+
+- x64 plan fingerprints 789e491277620454 (book) and 0ee5f00f139ad1b2 (Pulse). The runtime gate file is .gate.d/45-os.ts. No worktree-local link remains.

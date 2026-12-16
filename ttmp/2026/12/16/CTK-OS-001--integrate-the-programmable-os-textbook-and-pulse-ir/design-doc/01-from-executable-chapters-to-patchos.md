@@ -3,7 +3,8 @@ Title: From executable chapters to PatchOS
 Ticket: CTK-OS-001
 Status: active
 Topics:
-    - architecture
+    - js
+    - testing
 DocType: design-doc
 Intent: long-term
 Owners: []

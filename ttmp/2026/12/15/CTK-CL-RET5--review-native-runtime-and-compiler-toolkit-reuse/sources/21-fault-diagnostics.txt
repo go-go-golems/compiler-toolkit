@@ -1,0 +1,19 @@
+test at test/instance.test.ts:70:1
+✖ native snapshots own exactly the requested bytes across calls, growth and close (243.273922ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 184666684668n
+  - -1162209624804426500n
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f59ff4-j2/enforce/packages/run/test/instance.test.ts:114:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ '(0 . 0)'
+- '(1/3 1/1180591620717411303424 5/2)'
+
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/f59ff4-j3/enforce/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/21-results.mjs:42:12
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)

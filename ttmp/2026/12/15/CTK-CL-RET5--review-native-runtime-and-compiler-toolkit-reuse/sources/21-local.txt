@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 68-snapshot.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/68-snapshot.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret5-transport for ctk-cl-ret5-transport on tree a921c5c9fdc65cac (HEAD 7fcff2a + changes): 3 demands, 3 items before listing
+  required    test/packages/run                   x64
+  required    typecheck/packages/run              x64
+  required    cl/review-snapshot                  x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (test/packages/run, cl/review-snapshot)
+submitted r1: test ctk-cl/ret5-transport: 10 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+PASS  test ctk-cl/ret5-transport (r1) on tree a921c5c9fdc65cac after 0:16: 10 items, 10 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/run,typecheck/packages/run,cl/review-snapshot: part of test's plan
+  (judged by the expectations it was submitted with, config 4efd6544e1f1; this checkout is tree 14d60205d8b99ac3)
+pass  test/packages/run @x64               laptop    checks-off 23, checks-on 23
+pass  typecheck/packages/run @x64          laptop    ok 1
+pass  cl/review-snapshot @x64              laptop    ok 1

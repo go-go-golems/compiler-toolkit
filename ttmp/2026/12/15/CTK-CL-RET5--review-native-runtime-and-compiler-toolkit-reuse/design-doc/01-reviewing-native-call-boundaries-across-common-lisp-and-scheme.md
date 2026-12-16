@@ -389,6 +389,41 @@ The [RET2 ablation](../../../14/CTK-CL-RET2--review-lisp-optimization-and-toolki
 2. For each proposed extraction, show two actual call sites, the invariant both require, the simplest local option and the measured effect. Keep `tk.std.liveness` if it already answers both queries. Require evidence before changing its API. Remove superseded code and temporary selection flags.
 3. Run the reached checkpoint on both hosts, including the relevant toolkit, Mid, Run, backend, Lisp and Scheme suites. Include the conformance counts and per-case observations. Review additional public API against `packages/toolkit/docs/api-design.md` and update the owning guide and tests. Publish the review with the retained owners, rejected experiments and open costs.
 
+## Measured decisions after integration
+
+Each number below describes a particular compiler configuration. The comparisons use the wall time of the same program for the same inputs. A ratio below one favors the numerator. For each workload the analysis takes the median of paired ratios taken within a rotation. The last column is a geometric mean of eight such medians, so the long parser workload does not dominate the answer. Read [the aggregation script](../scripts/47-paired.py) together with [the worker](../scripts/45-paired.mjs). They print absolute times in microseconds and retain CPU time separately.
+
+### Which changes pay for themselves?
+
+The two independent changes are (1) handling an immediate request in the host when there is no arithmetic for a native region to execute and (2) packing just the inputs the selected region can read. To separate their effects, the diagnostic program constructs all four combinations using the same compiler. The fifth implementation is the virtual machine. Each one occupies each position in the execution order once. There are eight programs, five rotations and five choices, giving 200 records per reservation. The 256-element workload also exercises every octet value. These diagnostic choices stay in the experiment. The public API has one native path.
+
+| Numerator and denominator | First reservation | Repeat | Repeat wins |
+|---|---:|---:|---:|
+| Immediate handling / all crossings | 0.8476 | 0.8133 | 38/40 |
+| Input projection / all crossings | 0.7263 | 0.7328 | 39/40 |
+| Both / immediate alone | 0.7632 | 0.7519 | 38/40 |
+| Both / projection alone | 0.8547 | 0.8298 | 37/40 |
+| Both / all crossings | 0.6287 | 0.6161 | 40/40 |
+| Both / VM | 1.7170 | 1.6919 | 3/40 |
+
+Compare [the first summary](../sources/47-paired.txt) with [the repeat](../sources/47-repeat.txt). The repeat used CPU 15 on uu for 47 seconds. Its clock changed from 3,796 MHz to 3,790 MHz. The busiest other CPU in the group was active 0.3% of the interval, compared with 5.0% in the first reservation. The repeat's analogous CPU ratios for the last two rows were 0.6162 and 1.6921. These observations support both changes. They also show why a native default is premature. Only the numeric case has a median native/VM ratio below one in that run, at 0.9904. The other seven lie between 1.4717 and 2.3390.
+
+The parser makes the competing costs visible. Its logical request count remained 181,646 per batch. The immediate path reduced real invocations from 181,646 to 96,006. Input projection reduced the 1,583,645 words packed into scratch storage to 190,087. The output count stayed at 114,182. The wall median fell from 789,338 to 488,563 microseconds. The VM completed in 208,881 microseconds. A reduction in the number of arguments crossing this interface cannot remove the cost of every remaining call.
+
+The [broader six-engine measurement](../sources/44-summary.txt) includes startup, loading and SBCL. It recorded 600 rows. The optimized native strategy took 1.6985 times the VM time on the execution comparison and won four of 48 pairs. Its geometric mean relative to SBCL was 2,763.62. Load medians were 12.807 ms for CTK bytecode, 1,953.363 ms for the combined native strategy and 1.065 ms for SBCL. The native baseline with the less extensive Mid plan took 1.061 times the combined plan's execution time in this run. Cold code creation remains an important cost for short-lived clients. The SBCL number is a workload result, not an estimate for unrelated applications. Keep the VM default.
+
+### A reusable primitive and two distinct runtime contracts
+
+The shared primitive assigns a stable slot to each value subject to the simultaneous requirements at each program point. The simplest local rule, a distinct slot for every identity, is inexpensive but wastes memory across nonoverlapping lifetimes. Counting just the maximum width of a site is not sufficient either. Three two-element sites with pairwise conflicts can require three slots. [The placement study](../sources/37-stable-homes.md) gives a worked example and a direct comparison with the previous owners. On a repeat with all seven neighboring CPUs idle, the sparse placement took 3,121.10 µs across 1,656 Scheme functions versus 7,505.80 µs for the old Scheme placement. For 197 Lisp functions, compare the 205.50 µs with **170.24 µs**, the old distinct policy. The local cost increased by 35.26 µs. Use the client that actually existed as the baseline.
+
+The shared invariant stops at placement. [The root publication study](../sources/15-scheme-publication.md) shows how Scheme repairs a live pointer after a moving collection. Lisp retains stable handles and a resumable VM activation. The two clients cannot share a rule about which bits are addresses or when a root ceases to belong to a frame. Similarly, [the native range study](../sources/24-transfer-review.md) measured a drop from about 1,300 µs to 63–68 µs for invocation and decoding on one bounded Scheme result. That supports the existing checked range copy. A single observed span does not bound a future result graph. Neither a general graph serializer nor a new execution framework follows from these data.
+
+### How to check the evidence
+
+1. Read the program, the two changes and the counters in [45-paired.mjs](../scripts/45-paired.mjs). Compare the checked client with the VM, including the order of service events.
+2. Inspect [the first raw rows](../sources/ret5-factorial.jsonl) and [the repeat](../sources/ret5-repeat.jsonl). Run `python3 scripts/47-paired.py ret5-repeat` from this ticket directory. A win counts one paired wall measurement. Its magnitude appears in the ratio, independently of the win count.
+3. Check the [combined Lisp replay](../sources/ret5-replay.txt). Gate r8054 ran all 155 selected items on the qualification tree. It covers the earlier studies and the new review exercises. The repository-wide checkpoint is tracked separately.
+
 ## Later
 
 - CL-017 covers portable artifact loading and foreign calls across independent runtimes.

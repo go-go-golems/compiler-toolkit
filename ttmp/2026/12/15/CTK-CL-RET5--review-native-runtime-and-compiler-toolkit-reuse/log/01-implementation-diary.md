@@ -362,3 +362,55 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-c
 npm run -s gate -- plan checkpoint --base ff32cdc --also test/packages/toolkit,typecheck/packages/toolkit && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base ff32cdc --no-supersede --also test/packages/toolkit,typecheck/packages/toolkit
 bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh
 ```
+
+## Step 7 — Repeat the paired experiment in a quieter group
+
+The two changes make a consistent difference against the original native interface. The measurement does not support a general change of default. This step records the small numeric exception and the inconvenient cases alongside the improvements.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Committed `f56cd4e` with the initial timing analysis and the combined replay. Checked the 155-item r8054 verdict. Collected r8212 and reran the audit over all 200 repeat rows. Added both paired experiments, the six-engine comparison and the separate client decisions to the design.
+
+### Why
+
+A current timing reservation cannot reproduce another reservation's frequency or neighboring jobs. Comparing each alternative against the matching controls inside each reservation is more convincing than dividing old medians by new ones.
+
+### What worked
+
+r8212 measured on CPU 15 for 47 seconds after a queue wait. Its neighbors peaked at 0.3%. Combined / all measured 0.6161 for wall time and 0.6162 for CPU time. Every paired wall trial favored the combined variant. Combined / VM was 1.6919 with three wins out of 40. The raw output retains a high visitor outlier for input projection alone.
+
+### What didn't work
+
+The first staged whitespace check for `f56cd4e` reported `sources/44-summary.txt:63: new blank line at EOF.` Removed the trailing empty line and repeated the check. No result was filtered or edited for performance.
+
+### What I learned
+
+The parser's logical services and the number of output words did not change. Removing redundant native transitions cannot eliminate the remaining 96,006 invocations or 114,182 outgoing words in one measured batch.
+
+### What was tricky to build
+
+The previous Lisp slot assignment was the distinct map. Comparing its sparse assignment to the older Scheme method would overstate a cross-client benefit. The guide now gives the local cost of both comparisons explicitly.
+
+### What warrants a second pair of eyes
+
+Check the pairing order, the CPU group readings and the interpretation of numeric results within a percent of parity. Do not use a single numeric median as a compiler-wide claim.
+
+### What should be done in the future
+
+Finish the reached repository checkpoint. Record any new failures independently of the historical Lisp replay.
+
+### Code review instructions
+
+Compare 47-repeat.txt, 47-paired.txt and 44-summary.txt to the table in the guide. See the raw JSONL and CPU state files for each reservation.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/76-exchange.ts && PATH="/tmp/ctk-cl-ret5-review/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh ret5-repeat; npm run -s gate -- unlink 76-exchange.local.ts
+python3 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/47-paired.py ret5-repeat > ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/47-repeat.txt
+git diff --cached --check
+```

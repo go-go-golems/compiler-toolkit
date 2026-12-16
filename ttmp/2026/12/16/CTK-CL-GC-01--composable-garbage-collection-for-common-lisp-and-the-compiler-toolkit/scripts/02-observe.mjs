@@ -2,6 +2,7 @@
 // Never retain an arena, provider, word, or slot lookup across the slide.
 import assert from 'node:assert/strict';
 import { NativeHeap } from '@go-go-golems/ctk-common-lisp/node-heap';
+import { replay } from './07-index.mjs';
 
 function windowAfter(old) {
   return {old, stores:new Set(), copies:new Set(), scalarWrites:0, bulkWrites:0};
@@ -120,6 +121,7 @@ export class ObservedHeap extends NativeHeap {
     let observed;
     if (this.#deliver) this.scan = g => {
       observed = sample(g,scan,this.#window);
+      observed.data.indexCheck = replay(this,g,this.#window.old,observed.marked);
       return observed.marked;
     };
     const before = this.describe();

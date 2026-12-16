@@ -11,7 +11,7 @@ export default (g: GateConfig) => {
     name:probe, what:'Probe the observation seam on one full collection', cwd: '.', report: 'exit',
     argv:['node','--conditions=ctk-source',scripts+'00-probe.mjs'],
     arch: ['x64','arm64'], jobs:1, minutes:1, timeout:2, workspaces,
-    inputs: {paths:[scripts+'00-probe.mjs',scripts+'01-study.mjs',scripts+'02-*.mjs'], tools:NATIVE_TOOLS, npm:true},
+    inputs: {paths:[scripts+'00-probe.mjs',scripts+'01-study.mjs',scripts+'02-*.mjs',scripts+'07-index.mjs'], tools:NATIVE_TOOLS, npm:true},
     expect:{ok:at(1)}, tiers:ALL,
   });
   g.join('test', { suites:[probe], when:'reached', strength:'required', why:'Check hook visibility and passive help' });

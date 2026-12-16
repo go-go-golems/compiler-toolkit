@@ -288,3 +288,94 @@ coverage(trace, selected sources)
 ```
 
 The observer uses the completed full mark to restrict old sources and to identify exactly which host callbacks ran. This is an oracle for identifying omissions. An independent young collector cannot know the same old reachability without tracing the old graph. Nor does this result estimate how much garbage an unreachable old holder might keep alive. Section 7 addresses that distinction.
+
+## 5. What the traces establish
+
+### 5.1 Controlled counterexamples
+
+Use [02-controls.mjs](../scripts/02-controls.mjs) before the application. Four old objects require eight words. Nine young pairs and a two-word source vector require 29 more. The test assigns exactly 37 words so neither the test population nor the intermediate stores trigger a collection.
+
+```text
+old cell -------- set ---------> a
+old vector ---- bulk copy -----> b
+old owner ---- host metadata --> c
+symbol ------- host metadata --> d
+root --------------------------> e <----> f
+                                  |
+                              host metadata
+                                  |
+                                  v
+                                  g
+old weak ----- weak field -----> h        unreachable self-owner --> i
+```
+
+The source vector that supplied b becomes unreachable. Seven young records a through g must survive. The weak container remains allocated and its payload becomes NIL. The self-owner's callback must never be visited. A second version of the graph makes the scalar holder and symbol reachable only through the old provider. Releasing all roots must retire the remaining owners exactly once.
+
+| Rule | Young records missed | Explanation |
+|---|---:|---|
+| Direct roots and young fields | 5 | Only e and f are reachable. |
+| Also scalar stores | 4 | The old cell reaches a. |
+| Also bulk writes | 3 | The old vector reaches b even though its source vector is dead. |
+| Also observed host edges | 0 | The old owner, immediate symbol and young owner supply c, d and g. |
+
+The control exposed a bug in the first observer. Its wrapper recorded edges but did not yield them to the scanner. The resulting mark lost c, d and g. The test's independent expected set caught this before collecting service evidence. A recorder changing both its input and its answer can otherwise appear internally consistent.
+
+### 5.2 Service and edit
+
+The [driver](../scripts/03-study.py) uses the same pinned sources, build worker and independent answer checks as PERF-01. It restores the VM service, verifies a primer and compares 1,000 reports. It then forces a full collection, changes the slow-request threshold from 400 to 200 ms while restoring the file's timestamp, checks that rules, parser and summary recompile, verifies the changed packet and performs a warm load that must compile nothing. A final collection and another report test continued usability. Gate `r11088` ran this sequence on each host. The study records counts only.
+
+A complete interval runs from one full slide to the next. The first automatic cycle includes setup since the previous slide. The forced flush covers only the remaining part of the last interval. Exclude both when estimating steady survival. For a group of cycles, compute `sum(liveYoungWords) / sum(youngWords)`. Averaging per-cycle percentages would give a short interval the same weight as one that filled a large arena.
+
+| Host and phase | Cycles | New objects | Survived | New words | Surviving words | Survival |
+|---|---:|---:|---:|---:|---:|---:|
+| uu, interior service | 10 | 190,457 | 234 | 1,386,005 | 2,865 | 0.2067% |
+| bling, interior service | 10 | 190,913 | 272 | 1,385,548 | 3,299 | 0.2381% |
+| uu, edit | 3 | 174,935 | 6,654 | 903,065 | 34,730 | 3.8458% |
+| bling, edit | 3 | 175,111 | 6,514 | 903,263 | 33,774 | 3.7391% |
+| uu, warm load | 2 | 144,478 | 6,101 | 753,672 | 31,800 | 4.2193% |
+| bling, warm load | 2 | 144,747 | 6,092 | 754,129 | 32,287 | 4.2814% |
+
+A phase labels the operation interrupted by a collection. The interval can begin in an earlier phase. These are intervals ending in that phase, not an allocation census of every instruction in it. The hosts used independent images and different Node versions. The table is reproducible from [03-study.tsv](../sources/03-study.tsv) with [04-audit.py](../scripts/04-audit.py).
+
+Three results matter for the design.
+
+- **Old scanning.** In each set of ten service intervals, marked old objects supplied 311,040 strong fields. Only 30 belonged to dirty old holders. This measures a possible reduction in field visits. It excludes the barrier work on 442,263 scalar writes on uu and 441,792 on bling.
+- **Host edges.** The uu interval set invoked 89,969 providers and consumed 638,732 fields. Omitting host edges missed 32 young survivors on uu and 40 on bling. During the edited compilation on uu four immediate-owner edges contributed to a difference of eight reachable objects. A small number of incoming edges can lead to a whole subgraph.
+- **Old death.** The warm-load intervals on uu reclaimed 33,643 old words. A collector that always retains old objects would accumulate this cost. The same ten interior service intervals lost only 2,679 old words. A policy must account for changes in workload.
+
+The data justify attempting a generational experiment. They also suggest testing a less invasive explanation first. A repeated scan of the same code can consume substantial time even when allocation survival is small.
+
+### 5.3 A full-collector intervention
+
+`names(program)` in `machine.ts` yields binding names, function names, keyword names and references in individual bytecode instructions. It is a generator over the program structure. Its work recurs when a reachable pool is traced. A name repeated in hundreds of instructions has a single identity. Once the mark queue has discovered that identity, another occurrence cannot change reachability.
+
+The [projection experiment](../scripts/05-pools.mjs) identifies pools through the machine's program map after restoring one image and running the checked primer. For each registered pool it evaluates the ordered distinct names once. It supplies those identities when the original owner is reached. The provider still participates in every full collection. It never remembers whether the symbol was live or interned on the preceding cycle.
+
+```text
+for each live installed code pool at a quiescent service boundary
+    old = the registered name enumerator for that exact pool
+    names = preserve first occurrence of each word from old()
+    replace only this pool's enumerator with one returning names
+
+at each later full collection
+    discover a pool according to the normal root and layout rules
+    for each name in its list
+        resolve current identity and current attached state
+```
+
+The supported experiment is a stable program during a fixed request stream. The check build recomputes the old sequence and compares the ordered set every time the replacement is demanded. The timing build pays for preparing the lists and uses them directly. No other provider is changed. The harness checks report text, capture offsets, package and random state, live objects and words after forced collection, allocation work and collection positions. The latter two isolate this intervention. They are not requirements on a different collector.
+
+Both campaigns built separate images. Each crossed two scanners with two name representations and rotated the four settings through all four positions. Every worker checked 1,000 reports and 1,000 PING replies. The [receipts](../sources/08-receipts.txt) identify the two images. Each preparation visited 1,629 pools and reduced 56,246 name occurrences to 25,712 stored words across those pools.
+
+| Image and scanner | Median compact, ms | p99, ms | Maximum, ms | Setup increase, ms | Total compact saved, ms |
+|---|---:|---:|---:|---:|---:|
+| First, portable | 32.01 → 17.37 | 37.24 → 24.41 | 65.19 → 50.36 | 19.05 | 162.24 |
+| First, native | 32.58 → 17.82 | 38.24 → 25.82 | 69.21 → 51.88 | 19.23 | 156.80 |
+| Second, portable | 32.97 → 17.39 | 39.27 → 25.82 | 69.94 → 51.51 | 19.03 | 166.17 |
+| Second, native | 33.93 → 18.76 | 40.32 → 26.54 | 69.72 → 52.87 | 19.39 | 166.31 |
+
+The first three numeric columns compare medians of worker statistics. The last two are median within-rotation differences, so subtracting the displayed medians need not reproduce them. See the paired ranges for [r11101](../sources/06-pairs.tsv) and [r11106](../sources/06-repeat-pairs.tsv). The direct interval is the complete call to `Heap.compact`, including queue work, weak processing, movement and retirement. It does not isolate one C loop or one generator.
+
+All sixteen pairs reduced total compaction time, p99 and maximum response latency. Twelve reduced the charged total through 1,000 replies. In the second portable group, the total ranged from an 878 ms improvement to a 231 ms regression within pairs. The second native group included an 895 ms regression. Peak RSS changed in both directions. No result here establishes a consistent process memory or total throughput improvement.
+
+The [driver](../scripts/05-drive.py) prepares lists only for already installed programs. This is important. Preparing them for every transient form during compilation could move work to startup and retain additional host storage. The simplest exact production experiment is to make this an explicit choice for a stable code pool. Retain the original enumeration for mutable providers. Reclaim the prepared data with the pool. Measure the cost through build and installation before deciding when to enable it.

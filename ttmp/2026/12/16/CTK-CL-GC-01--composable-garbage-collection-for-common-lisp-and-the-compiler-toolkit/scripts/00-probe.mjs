@@ -74,3 +74,6 @@ try {
   assert(fields > 0);
   console.log('Verified explicit program ownership and names after projection and collection');
 } finally { session.close(); }
+
+import { collision } from './07-index.mjs';
+collision();

@@ -246,3 +246,78 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/86-pools.ts
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dbf24a3 --no-supersede --also cl/service-heap,cl/service-prime,cl/gc-names --suites cl/service-heap,cl/service-prime,cl/gc-names
 ```
+
+## Step 4: Measure the stable projection and replay suffix index mutations
+
+I committed the intervention at `b45cc69`. The first matched timing request reduced individual pauses. A fresh image reproduced the direction in all eight additional scanner pairs. I then tested a constraint on the proposed nursery that a full mark cannot measure, namely whether the old prefix can remain indexed without rehashing it.
+
+This is still a diagnostic experiment. It changes no released collector and decides no object's actual lifetime.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Design a small collector grammar and measure its assumptions against real Common Lisp heaps. Keep the experiment in the ticket and deliver a technical guide on reMarkable.
+
+**Inferred user intent**
+
+Determine how to compare and reuse sound collectors with explicit boundaries between plan construction, execution and inspection.
+
+### What I did
+
+- Ran two balanced four-arm timings and replayed their independent answer and workload checks. Catalogued the Gate receipts, hashes, projected word counts and per-rotation differences.
+- Probed the existing heap's bucket method with two colliding handles at the last bucket. Implemented reverse suffix removal on private arrays and checked every original key against the expected post-slide membership and ordinal.
+- Ran `cl/gc-age` and `cl/gc-names` together as checkpoint `r11114` on both hosts.
+
+### Why
+
+A full index rebuild visits every mature object. If the table can safely forget exactly the most recent insertions, that source of old-generation work can be removed. No alternative hash function is needed.
+
+### What worked
+
+The timing comparison `r11101` saved a paired median 162.24 ms in portable compactions and 156.80 ms in native ones. `r11106` saved 166.17 and 166.31 ms. Preparation added about 19 ms in each group. The second image was different and the source hashes matched. The two replays checked 844,641 and 844,793 key outcomes over 18 full traces each. Original scans, full publication and output checks all passed.
+
+### What didn't work
+
+Simple forward removal failed the intended negative control in `r11111`. Clearing the home bucket hid the second colliding key at bucket zero. A lookup can stop at the first hole. Removing in reverse order kept the earlier key reachable. A full-service latency win was not uniform. Four of sixteen comparisons regressed through setup and all reports.
+
+### What I learned
+
+Allocation order makes the young suffix a suffix of insertions even after a resize, because the current rebuild inserts in slot order. This is an implementation invariant to test when changing the index.
+
+### What was tricky to build
+
+The replay keeps even the old records that the full mark declared dead. This is intentional for the data structure test. It does not show that every retained old edge is valid after a real young collection.
+
+### What warrants a second pair of eyes
+
+Check the signed charge deltas in both `06-*-pairs.tsv` and `06-pairs.tsv`. Look at individual rotations, not just the medians. Check that the test uses copies of starts, arena and buckets and the exact production lookup.
+
+### What should be done in the future
+
+Separate the effects of materialization and deduplication. Describe the actual integration point and why the retained program must not change under a cache.
+
+### Code review instructions
+
+Read `07-index.mjs` from the collision witness through replay. Run `08-receipts.py` to verify every measurement and summarize the reverse index replay. The state receipts have trailing blanks removed. Raw timed JSONL is unchanged.
+
+### Technical details
+
+```sh
+tmux new-session -d -s 'clgc01-pools' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$PWD/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources" tools/bench/uu.sh clgc01-pools ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-pools.log 2>&1'
+tmux new-session -d -s 'clgc01-repeat' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$PWD/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources" tools/bench/uu.sh clgc01-repeat ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-repeat.log 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dbf24a3 --no-supersede --also cl/gc-probe --suites cl/gc-probe
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base dbf24a3 --no-supersede --also cl/gc-age,cl/gc-names --suites cl/gc-age,cl/gc-names
+set -e
+python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/06-compare.py ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-pools.jsonl > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/06-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/06-compare.py ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-pools.jsonl --pairs > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/06-pairs.tsv
+set -e
+python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/06-compare.py ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-repeat.jsonl > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/06-repeat-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/06-compare.py ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-repeat.jsonl --pairs > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/06-repeat-pairs.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/04-audit.py 07-replay > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/07-replay.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/08-receipts.py > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/08-receipts.txt
+```

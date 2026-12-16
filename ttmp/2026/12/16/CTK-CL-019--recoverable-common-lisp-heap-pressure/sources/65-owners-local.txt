@@ -1,0 +1,6 @@
+#gate node_modules ready
+#gate cl/storage-owners: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/11-owners.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/687ded-j6/enforce on CPUs 0,1,2,3; whole; 2026-12-16T10:03:04.280Z
+#gate enforced: 574 of the tree's 9801 files (its declared inputs), traced
+{"arch":"x64","checks":false,"control":{"kind":"control","idle":6,"live":3250,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"inert":{"kind":"inert","idle":7,"live":3247,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"bounded":{"kind":"bounded","idle":6,"live":3252,"recovery":44,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3}}
+{"arch":"x64","checks":true,"control":{"kind":"control","idle":6,"live":3250,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"inert":{"kind":"inert","idle":7,"live":3249,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"bounded":{"kind":"bounded","idle":6,"live":3252,"recovery":44,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3}}

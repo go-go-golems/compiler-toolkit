@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+uu (x64): up, executor connected; may use 16 of 16 cores, 13.31 charged; load 18.45 19.93 16.77 of 32 CPUs, sampled 7 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 41.3 of 62.7 GiB free; 16 cores beside a timed run
+  j8996 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 10508 s, for ctk-cl-018-qualify
+  j9931 cl/rt-native @x64, 1 items, 1 cores, 1213 s, for ctk-cl-023-profiles
+  j9929 cl/rt-vm @x64, 1 items, 1 cores (charged 0.63, as measured), 1213 s, for ctk-cl-023-profiles
+  j9940 cl/asdf-native-ppcre-preload @x64, 1 items, 1 cores, 1205 s, for ctk-cl-023-upstream
+  j9936 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores (charged 0.66, as measured), 1205 s, for ctk-cl-023-upstream
+  j9938 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 1150 s, for ctk-cl-023-upstream
+  j9943 test/apps/common-lisp @x64, 180 items, 4 cores, 2–16 workers, 4 now (batches of 1) (charged 3.25), 97 s, for ctk-cl-023-integrated
+  j9945 test/apps/workbench @x64, 16 items, 4 cores, 2–16 workers, 4 now (batches of 1) (charged 3.55), 97 s, for ctk-cl-023-integrated
+bling (arm64): up, executor connected; may use 10 of 10 cores, 8.92 charged; load 6.23 6.58 5.76 of 20 CPUs, sampled 2 s ago; CPU wait 1 % on the gate's CPUs (host PSI 0 %); 57.8 of 121.7 GiB free
+  j8997 cl/asdf-native-ppcre-upstream @arm64, 1 items, 1 cores (charged 2.17, as measured), 5595 s, for ctk-cl-018-qualify
+  j9932 cl/rt-native @arm64, 1 items, 1 cores (charged 1.14, as measured), 1213 s, for ctk-cl-023-profiles
+  j9930 cl/rt-vm @arm64, 1 items, 1 cores (charged 1.2, as measured), 1213 s, for ctk-cl-023-profiles
+  j9941 cl/asdf-native-ppcre-preload @arm64, 1 items, 1 cores, 1205 s, for ctk-cl-023-upstream
+  j9937 cl/asdf-ppcre-upstream @arm64, 1 items, 1 cores (charged 1.24, as measured), 1205 s, for ctk-cl-023-upstream
+  j9939 cl/asdf-native-ppcre-upstream @arm64, 1 items, 1 cores (charged 2.17, as measured), 1107 s, for ctk-cl-023-upstream

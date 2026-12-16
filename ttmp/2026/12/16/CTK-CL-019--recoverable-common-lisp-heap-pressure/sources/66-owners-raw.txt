@@ -1,0 +1,40 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 90-events.ts (1 .local: this worktree's own)
+r9903 cl/storage-owners @x64 (job j9924 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j9924/log, its last 6 lines:
+    | #gate node_modules ready
+    | #gate cl/storage-owners: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/11-owners.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j9924/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T10:05:41.765Z
+    | #gate enforced: 574 of the tree's 9809 files (its declared inputs), traced
+    | {"arch":"x64","checks":false,"control":{"kind":"control","idle":6,"live":3250,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"inert":{"kind":"inert","idle":7,"live":3249,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"bounded":{"kind":"bounded","idle":6,"live":3252,"recovery":44,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3}}
+    | {"arch":"x64","checks":true,"control":{"kind":"control","idle":6,"live":3250,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"inert":{"kind":"inert","idle":7,"live":3249,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"bounded":{"kind":"bounded","idle":6,"live":3252,"recovery":44,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3}}
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 90-events.ts (1 .local: this worktree's own)
+r9903 cl/storage-dispose @x64 (job j9926 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j9926/log, its last 8 lines:
+    | #gate node_modules ready
+    | #gate cl/storage-dispose: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/12-dispose.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j9926/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T10:05:41.814Z
+    | #gate enforced: 574 of the tree's 9809 files (its declared inputs), traced
+    | {"arch":"x64","checks":false,"restored":false,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}
+    | {"arch":"x64","checks":false,"restored":true,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}
+    | {"arch":"x64","checks":true,"restored":false,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3258},{"where":"inside-disposer","usedWords":3256},{"where":"after-close","usedWords":3252}]}
+    | {"arch":"x64","checks":true,"restored":true,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3258},{"where":"inside-disposer","usedWords":3256},{"where":"after-close","usedWords":3252}]}
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 90-events.ts (1 .local: this worktree's own)
+r9903 cl/storage-owners @arm64 (job j9925 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j9925/log, its last 6 lines:
+    | #gate node_modules ready
+    | #gate cl/storage-owners: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/11-owners.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j9925/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T10:05:41.459Z
+    | #gate enforced: 574 of the tree's 9809 files (its declared inputs), traced
+    | {"arch":"arm64","checks":false,"control":{"kind":"control","idle":6,"live":3249,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"inert":{"kind":"inert","idle":7,"live":3250,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"bounded":{"kind":"bounded","idle":6,"live":3252,"recovery":44,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3}}
+    | {"arch":"arm64","checks":true,"control":{"kind":"control","idle":6,"live":3249,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"inert":{"kind":"inert","idle":7,"live":3247,"recovery":0,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3},"bounded":{"kind":"bounded","idle":6,"live":3252,"recovery":44,"normal":{"added":2,"extraPeak":2},"failed":{"added":5,"extraPeak":5},"closed":3}}
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 90-events.ts (1 .local: this worktree's own)
+r9903 cl/storage-dispose @arm64 (job j9927 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j9927/log, its last 8 lines:
+    | #gate node_modules ready
+    | #gate cl/storage-dispose: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/12-dispose.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j9927/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T10:05:48.504Z
+    | #gate enforced: 574 of the tree's 9809 files (its declared inputs), traced
+    | {"arch":"arm64","checks":false,"restored":false,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}
+    | {"arch":"arm64","checks":false,"restored":true,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}
+    | {"arch":"arm64","checks":true,"restored":false,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}
+    | {"arch":"arm64","checks":true,"restored":true,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}

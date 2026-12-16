@@ -133,12 +133,46 @@ RelatedFiles:
       Note: Measured +10.87 and +11.07 percent direct-call changes in the inert experiment
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/64-verify.txt
       Note: Independent checks for two constrained and six timing datasets
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/65-focused.txt
+      Note: Consolidation regression typecheck, pressure, heap and adjacent suites
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/65-verdict.txt
+      Note: Final 366-item checkpoint and both 810-test Common Lisp configurations per architecture
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-exits-raw.txt
+      Note: Revised transfers and exact hard-limit attempts
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-hardware-raw.txt
+      Note: Revised full-pressure, literal and historical measurements
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-host-raw.txt
+      Note: Requalified direct budget control after consolidation
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-owners-raw.txt
+      Note: Revised idle root count and exceptional close on both architectures
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-verdict.txt
+      Note: Twenty-four fresh qualifications and probes after consolidation
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/67-constrained-local.txt
+      Note: All constrained charges and generated invocation totals in the new session
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-cost-local.txt
+      Note: All direct cost medians for the consolidated candidate under simultaneous work
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-timing-log.txt
+      Note: Host conditions and the explicit timing warning for the occupied processor group
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-verify.txt
+      Note: Ten tested archive readers over every distinct workload to this stage
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/69-direct.txt
+      Note: Direct replay on the same CPU with only six other scheduled jobs
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/70-final-local.txt
+      Note: Final paired finite revision change +1.24 percent
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/70-verify.txt
+      Note: Eleven fresh checks covering every hardware and timing dataset in the reproduction guide
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.jsonl
       Note: Quiet-host replay with identical userspace digests
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl
       Note: Direct host call repeats with the prepared reservation
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.state.txt
       Note: Cache group activity during r9879
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay.jsonl
+      Note: Low-activity repetition of the same four direct-call budget variants
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay.state.txt
+      Note: Other CPUs in the same group had 0.1–0.3 percent activity during the repetition
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b.jsonl
+      Note: Budget comparison after root consolidation on the occupied host
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-5d26273.jsonl
       Note: Long direct-call workload on the original implementation
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-inert-624a799.jsonl
@@ -158,13 +192,14 @@ WhenToUse: Before changing the heap, condition service, invocation boundary or s
 
 ## Using this guide
 
-Read the first sections to understand the original allocation path and derive the recovery bound. For the public caller, go directly to [the embedding examples](#embedding-api). The guide distinguishes the historical measurements, the first working implementation and a follow-up experiment that isolates the cost of entering the runtime.
+At production revision `6d2adb3`, an initialized bounded session reserves 44 Lisp words **inside** the hard ceiling during an outer execution. The same machine, condition service and selected nonlocal exit govern recovery on both engines. [The implemented ownership](#implementing-the-single-reader) uses one session root reader to protect the prepared condition and the active result packet. [The embedding examples](#embedding-api) show the public caller. The rest of the guide explains the original behavior, the measurement of the allowance and the experiments that led to this implementation.
 
 - [Choosing the allowance](#hardware-observations-and-chosen-initial-allowance) explains why the runtime protects 44 Lisp words within a finite budget.
 - [Constrained execution](#constrained-execution-on-the-implemented-runtime) follows actual recovery with all ordinary space occupied and deliberate failures at the hard ceiling.
 - [The isolated direct call](#measured-cost-of-an-isolated-call) separates the cost of a fresh outer execution from list and arithmetic kernels.
 - [The lifetime experiment](#experiment-with-reservation-lifetime) describes the later, session-owned reservation and its activation boundaries.
 - [The registration experiment](#separating-a-root-source-from-reservation-entry) isolates the additional collector owner from the active reservation. The [shutdown probe](#the-exact-end-of-the-temporary-owners-lifetime) determines when that owner may be released.
+- [The decision](#repetition-with-an-idle-processor-group-and-the-final-decision) compares the three production candidates and the controlled root experiment.
 - [Reproducing the comparisons](#reproduce-the-comparisons) identifies the exact code and offers a local Gate command over the archived records. [The checkpoint](#integrated-production-checkpoint) gives the separate branch verdict.
 
 ## The question this ticket answers
@@ -511,6 +546,7 @@ A configurable second quota would let a caller accidentally choose a value insuf
 - Bootstrap and reader pressure before any live Lisp activation need an embedding diagnostic policy.
 - Unbounded interactive recovery needs an application-level resource policy.
 - Program-specific automatic retry needs application semantics for already completed effects.
+- A general change to root registration would require measurements with different applications, host engines and numbers of long-lived roots. The isolated direct-call result alone cannot justify changing the heap registry.
 
 ## Preimplementation observations
 
@@ -1010,6 +1046,67 @@ ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
 
 The registration probe reports the idle count and the increment while an operation is active. Sum those two numbers for the peak. Its failed primitive path must return to the idle number. To see the effect of one additional independent owner before consolidation, use a tree at `a75b075`. In that tree `01ccbcf` supplies the production source and the ticket contains both tests.
 
+### Implementing the single reader
+
+Revision `6d2adb3` stores the condition, refusal marker and reservation in [Machine.storage](../../../../../../apps/common-lisp/src/world/machine.ts). [Conditions.prepareStorage](../../../../../../apps/common-lisp/src/world/conditions.ts) allocates the slotless instance and publishes that record without another Lisp allocation in between. The condition service no longer keeps its own `World.retain` handle. The delivery branch reads `storage.condition` only when the incoming fault has exactly the associated identity. The ordinary constructor and its temporary scope are unchanged.
+
+The [session](../../../../../../apps/common-lisp/src/world/session.ts) already owned a temporary root reader for the current packet. The reader is registered before bootstrap or restoration begins. When the collector invokes it, a bounded session includes the current prepared condition in addition to the result. Until the storage record exists and in all ordinary unlimited sessions, it returns the result directly. It never changes the caller’s packet. The revision therefore introduces no per-call copying for this purpose. The existing release function is captured locally when shutdown begins, and detached in the original `finally` immediately before condition teardown.
+
+```text
+                 persistent world state                session reader
+                          │                            /            \
+                 symbols, globals, ...         current packet       storage.condition
+                          │                              \         /
+                          ▼                               ▼       ▼
+                   image traversal                   live collector
+                          │                               ▲
+                          └───────── also traced ──────────┘
+```
+
+The [focused test request](../sources/65-focused.txt) passed the Common Lisp typecheck, 19 heap tests, 9 pressure tests and 82 adjacent regressions per checks mode. A new permanent test verifies exception identity and condition lifetime inside a collecting host disposer. The local [owner trace](../sources/65-owners-local.txt) and [shutdown trace](../sources/65-close-local.txt) also passed. [Gate request r9903](../sources/66-verdict.txt) ran all 24 items afresh. Across both architectures and checks modes, [the independently instrumented readers](../sources/66-owners-raw.txt) now show six idle registrations for a bounded session, eight for direct `CONS` and eleven for the failure path. The intentionally added `NIL` owner continues to give seven, nine and twelve. All eight disposal traces preserve the condition during the disposer and release it after close.
+
+The [full-data observations](../sources/66-hardware-raw.txt) and [exit records](../sources/66-exits-raw.txt) passed the [same independent assessment](../sources/67-constrained-local.txt) as the earlier implementations. The [three archive readers](../sources/67-assess.txt) each covered 192 control and demand rows for the twelve calibration paths, 288 near-full attempts, 96 completed transfers and 32 hard failures. Each native profile recorded 999 generated invocations in the near-full trial and 291 in the separate transfer trial. The charged costs after the refusal remained 29 words for the exact and parent clauses, 36 for restart, callback and debugger and 12 for the decline. Peak samples remained at 8,168 words with ordinary collection and 8,162 under stress.
+
+For the final comparison, `3a2c81b` reinstates the exact original budget groups. The timing worker, runner, probe program, shell wrappers, Lisp fixture and timing configuration match `5d26273`. The only changes in `scripts/08-timing` from the original direct test are the candidate revision constant, reverse patch and source manifest. The [new manifest](../sources/53-6d2adb3.json) has application digest `4c024272616b…` for C/D. A/B retain `dab64b6d5377…`. All four [qualification workers](../sources/66-host-raw.txt) verified the new script pin `19593408fae3a6b844805e5018b6eae580732ac3a6f8bc63e757281690d9b646`. Only D had a positive protected allowance, exactly 44.
+
+### The first bounded measurement with the shared reader
+
+[Gate r9933](../sources/67-direct.txt) used the consolidated application and the original budget controls. The [timing log](../sources/68-timing-log.txt) shows sustained activity on CPU 15's cache group through the wrapper's two-minute wait. CPU 31, its second hardware thread, was fully occupied in the last three startup checks. The wrapper then proceeded with the timed job. During the actual 323-second measurement the [state file](../sources/cl19-direct-3a2c81b.state.txt) reports 6.8–9.7% activity on the other logical processors in that group. CPU 15 measured 3,690 MHz before and 3,786 MHz after the run. [The host snapshot](../sources/67-hosts.txt) gives the simultaneous load, including work from other Common Lisp qualification branches.
+
+The result is a valid workload execution. [All ten archive readers](../sources/68-verify.txt) passed. Its [128 recorded rows](../sources/cl19-direct-3a2c81b.jsonl) matched all four qualified fingerprints, the four orders and all phases. The [analysis](../sources/68-cost-local.txt) reports 245 collections and 3,145,728 words in every one of the 96 timed batches. Each batch again lasted more than one second. A/B/C/D took 2.4095, 2.4919, 2.4132 and 2.2712 μs per call at the respective late medians.
+
+| Comparison | Four paired changes | Median |
+|---|---|---:|
+| Budget on the consolidated implementation, D/C | −10.16%, −7.60%, −10.84%, +1.85% | −8.88% |
+| Default revision change, C/A | +10.43%, −1.40%, +12.03%, −4.30% | +4.52% |
+| Finite revision change, D/B | −3.34%, −13.48%, −4.51%, −3.97% | −4.24% |
+| Original budget control, B/A | +2.65%, +5.30%, +4.60%, +1.51% | +3.62% |
+
+The positive direct-call penalty observed in the earlier bounded measurements did not recur. The earlier B/A control centered near zero when other activity was low. Here B/A was positive in every block and C/A varied by more than sixteen percentage points. A general speedup claim would require much stronger evidence. The appropriate follow-up is one independent repetition of the same workload with fewer concurrent jobs on the host. Preserve both observations and apply the same summaries.
+
+### Repetition with an idle processor group and the final decision
+
+[The first placement check](../sources/69-before.txt) still showed the two four-worker test requests and six long-running applications on uu. [A second check](../sources/69-before2.txt) showed only the six long-running jobs. The [repetition r10176](../sources/69-direct.txt) used CPU 15 again. Those six applications were present at both endpoints. The [processor record](../sources/cl19-direct-3a2c81b-replay.state.txt) reports 0.1–0.3% activity on the other logical processors in the same group and 3,794 and 3,788 MHz at its endpoints. The timed interval was 252 seconds.
+
+The [recorded workload](../sources/cl19-direct-3a2c81b-replay.jsonl) contains the same 128 rows by schedule, four worker digests, two application inventories and Node v24.18.0 as r9933. Gate recorded the submitting revision as `24c40bc+`. No timing input or application source had changed from `3a2c81b`. [All eleven archival analyses](../sources/70-verify.txt) passed. The [paired summary](../sources/70-final-local.txt) again verified exactly 1,048,576 direct calls, 3,145,728 charged words and 245 collections in each of 96 timed batches. Every timed batch lasted more than one second.
+
+| Control | A | B | C | D |
+|---|---:|---:|---:|---:|
+| Late elapsed μs per call | 1.9903 | 1.9497 | 1.9638 | 1.9739 |
+| Late CPU μs per call | 1.9901 | 1.9495 | 1.9635 | 1.9736 |
+| Early elapsed μs per call | 1.9651 | 1.9725 | 1.9840 | 1.9890 |
+
+| Comparison | Four paired changes | Paired median |
+|---|---|---:|
+| Budget on consolidated implementation, D/C | +0.21%, +1.14%, −1.87%, +4.17% | +0.67% |
+| Default revision change, C/A | −1.38%, −5.44%, +3.15%, −4.46% | −2.92% |
+| Finite revision change, D/B | +1.13%, +1.58%, +0.26%, +1.35% | +1.24% |
+| Original budget control, B/A | −2.27%, −5.85%, +0.95%, −1.81% | −2.04% |
+
+**Keep the implementation at `6d2adb3`.** The design has one reusable reservation per bounded session and one temporary session reader for the condition and packet. It preserves the measured allowance and all tested lifetimes. Across the three lower-activity direct comparisons, the paired finite revision change D/B was +13.97% with setup on each drive, +12.54% with a reusable reservation and +1.24% after sharing the root reader. All four final D/B changes remain positive. The final comparison within `6d2adb3` between finite and default budgets had mixed signs. The data support a substantial reduction in the observed penalty for these host calls. They provide no assurance of zero cost, no general application speedup and no independent estimate of the effect on other JavaScript engines. The controlled `NIL` registration experiment explains why simply moving reservation construction earlier was insufficient.
+
+A new root registry, specialized single-primitive call path or different collector would complicate ownership and require separate evidence. None is needed to keep the actual bounded execution envelope and remove the extra registration. The direct timing is sensitive to the set of owners installed in a session. Long-running application kernels should be measured with their own profiles and real workloads.
+
 ## Reproduce the comparisons
 
 The following analysis runs on the evidence committed with this ticket. It does not run a timer or need new worker reservations. Use tmux from the repository root. The two configuration links select only the evidence readers.
@@ -1021,11 +1118,11 @@ ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
   npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
   trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
   npm run -s gate -- test --here --base 8df03f6 --no-supersede \
-    --suites cl/storage-records,cl/storage-replay,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat,cl/storage-inert
+    --suites cl/storage-records,cl/storage-replay,cl/storage-constrained,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat,cl/storage-inert,cl/storage-session-cost,cl/storage-final
 )
 ```
 
-Each distinct driver has a recorded instrumentation revision. An exact repetition uses the same driver. To rerun one of them, prepare a private worktree containing the exact revision and its workspace dependencies. Use the corresponding configuration in the table. The comparison checks the public application's source graph against the baseline `8df03f6` and the specified candidate manifest. The first three use [the original candidate](../sources/53-c07e5ea.json). The next two use [the lifetime change](../sources/53-01ccbcf.json). Running it on a newer application revision would change the question.
+Each distinct driver has a recorded instrumentation revision. An exact repetition uses the same driver. To rerun one of them, prepare a private worktree containing the exact revision and its workspace dependencies. Use the corresponding configuration in the table. The comparison checks the public application's source graph against the baseline `8df03f6` and the specified candidate manifest. The first three use [the original candidate](../sources/53-c07e5ea.json). The next two use [the lifetime change](../sources/53-01ccbcf.json). The last uses [the consolidated owner](../sources/53-6d2adb3.json). Running it on a newer application revision would change the question.
 
 | Measurement | Driver revision | Gate file | Profiles |
 |---|---|---|---|
@@ -1034,6 +1131,7 @@ Each distinct driver has a recorded instrumentation revision. An exact repetitio
 | Direct, per-drive setup | `5d26273` | `76-host.ts` | `a` through `d` on `host` only |
 | Direct, session setup and repetition | `3960f94` | `76-host.ts` | `a` through `d` on `host` only |
 | Direct, inert owner | `624a799` | `76-host.ts` | `a` through `d` on `host` with no finite budget |
+| Direct, combined owner and repetition | `3a2c81b` | `76-host.ts` | `a` through `d` on `host` with the original budget groups |
 
 The direct-call measurements use the selection below. The preceding comparisons use the staging suite `cl/storage-stage` plus the eight corresponding `cl/storage-check-<variant>-<profile>` suites. Use a fresh timing label and output directory so an independent repetition keeps the archived files intact.
 
@@ -1066,3 +1164,5 @@ To compare the new records, point the matching entry in `gate/75-costs.ts` at th
 The production branch at `c07e5ea` passed [r9296](../sources/31-verdict.txt) with 366 of 366 items freshly run on tree `577ed8df21643a97`. Both x64 and arm64 ran 807 Common Lisp tests with checks off and 807 with checks on. Workbench reported 56 tests per mode on x64. Both x64 typechecks passed. The [request](../sources/31-checkpoint.txt) records the scheduler code revision warning. These numbers describe the configured checkpoint, which does not run every optional conformance program. The separate worker and workload probes complement that verdict.
 
 The session-owned implementation at `01ccbcf` passed [r9842](../sources/53-verdict.txt) with all 366 items freshly run on tree `e1355600351a5f5b`. Each architecture ran 809 Common Lisp tests in each checks mode. Workbench again reported 56 per mode and both typechecks passed. The [submitted request](../sources/53-checkpoint.txt) records the same scheduler warning. Gate reported deployed scheduler `b24aba9e4bbc` and checkout `f00d4eacdefd`.
+
+The consolidated session at `6d2adb3` passed [r9897](../sources/65-verdict.txt) with **366 of 366 fresh items** on tree `ce0c90ad29fe33cb`. Both x64 and arm64 passed 810 Common Lisp tests with checks off and 810 with checks on. Workbench passed 56 tests in each mode on x64. Both x64 typechecks passed. The [submission record](../sources/65-checkpoint.txt) includes the deployed-scheduler warning described above.

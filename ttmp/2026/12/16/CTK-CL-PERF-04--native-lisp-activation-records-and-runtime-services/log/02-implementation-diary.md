@@ -143,3 +143,61 @@ Read `native-stack.ts` then `native-stack-mid.ts`. Follow `Native.compileGroup` 
 ### Technical details
 
 Reproduction uses `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/gate/76-stack.ts`, then the command in the failure note. The two configurations exercise `mid.standard` with the processor and `mid.baseline` with WebAssembly.
+
+## Step 3: Recheck the private call comparison after merging both compiler changes
+
+Combined the first native activation implementation (`b650c78`) with the completed helper work (`f3172eb`) and grouped compilation work (`ee9741a`). Merge commits are `cabaec1` and `46c709a`.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Let generated callers and callees share a bounded execution stack and publish precise state at service exits.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+Resolved the shared emitter parameter list with named internal options. Adjusted the isolated comparison to use the common verified sites while keeping the get/put exports inside the experiment's own linker.
+
+### Why
+
+Run checks that the linked function list is exactly partitioned into windows. The isolated program contains extra functions for remote inspection. Its implementation details do not belong to a window owner.
+
+### What worked
+
+`r10739` passed all five items. Both processors verified the private comparison including its actual answers and identity checks after redefinition. Three items had previously passed.
+
+### What didn't work
+
+`git merge --no-edit f3172eb` reported `CONFLICT (content): Merge conflict in apps/common-lisp/src/world/native-mid.ts`. After resolving the signature, `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base de5728f --no-supersede --also typecheck/apps/common-lisp,cl/stack,cl/helper-private --suites typecheck/apps/common-lisp,cl/stack,cl/helper-private` produced `r10728`. Both private comparisons failed with `Error: window groups must partition the defined functions`.
+
+### What I learned
+
+An experiment may change a private module's internal call graph. It still owes the original host the exact set of callable Lisp functions.
+
+### What was tricky to build
+
+The secondary lowering had been replacing the graph's Mid result, which previously had a single owner. Moving that choice inside the linker preserves all partition checks.
+
+### What warrants a second pair of eyes
+
+Check that only the experiment invokes the isolated module. Production code still uses the ordinary verified module and does not expose arbitrary internal exports.
+
+### What should be done in the future
+
+Exercise nonlocal transfers and suspended callers across reentry.
+
+### Code review instructions
+
+Inspect [the merged test](../sources/04-join.log), [error](../sources/r10728.txt) and [repeated test](../sources/05-private.log).
+
+### Technical details
+
+The additional Gate configuration is `ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/52-private.ts`. All three suites can be requested together.

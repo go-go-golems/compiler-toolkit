@@ -7,8 +7,7 @@ import { compileMid } from '@go-go-golems/ctk-backend';
 import { nativeInstance } from '@go-go-golems/ctk-run/instance';
 import { Native, Session } from '@go-go-golems/ctk-common-lisp';
 import { emitFunction } from '../../../../../../apps/common-lisp/src/world/native-mid.ts';
-import { emitKernel, kernelLookup } from '../../../../../../apps/common-lisp/src/world/kernel.ts';
-import { verifySites } from '../../../../../../apps/common-lisp/src/world/native-sites.ts';
+import { emitKernel } from '../../../../../../apps/common-lisp/src/world/kernel.ts';
 
 function lower(sites, world, loops, direct, sitesPerCaller) {
   const width = Math.max(...sites.functions.map(fn => fn.layout.words));
@@ -74,12 +73,14 @@ function link(program, widths) {
 // One measured workload site, then the smallest example sharing a leaf
 // across two sites and the next doubling to test code growth.
 for (const count of [1,2,4]) for (const direct of [false,true]) {
+  // The main graph has exactly one exported window per Lisp function.
+  // Only the isolated linker needs get, put, and the optional private leaf.
+  let verified;
   class Candidate extends Native {
     extend(g, world, linkage) {
       const graph = super.extend(g,world,linkage);
-      const sites = graph.get('sites');
-      const loops = verifySites(sites,world,graph.get('kernel'),kernelLookup(world,linkage));
-      return graph.set('mid',lower(sites,world,loops,direct,count));
+      verified = graph.get('verified');
+      return graph;
     }
   }
   const s = new Session();
@@ -89,7 +90,8 @@ for (const count of [1,2,4]) for (const direct of [false,true]) {
       `(incf s (affine-norm (+ i ${j}) (- n i)))`).join('\n');
     const source = `(defun batch (n)
       (let ((s 0)) (dotimes (i n s) ${body})))`;
-    s.use(new Candidate(link)).evaluate(source);
+    s.use(new Candidate((_, widths) =>
+      link(lower(verified.sites, s.world, verified.loops, direct, count), widths))).evaluate(source);
     s.use();
     function check(n, expected, hit) {
       const before = s.describe().native;

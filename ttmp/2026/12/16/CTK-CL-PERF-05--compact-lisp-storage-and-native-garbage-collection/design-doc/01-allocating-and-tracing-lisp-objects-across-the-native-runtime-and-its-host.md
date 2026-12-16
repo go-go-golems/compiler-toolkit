@@ -162,3 +162,31 @@ Use the same reachability routine with persistent world roots for [image writing
 
 - A generational collector needs measured age distributions and a proven write barrier across all mutation paths.
 - Concurrent collection needs a synchronization design for borrowed execution and host metadata.
+
+## First implementation boundary, 16 December 2026
+
+The first independent change starts at `9b64a50`. [The checked PERF-01 scalar run](../../CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10529.tsv) and [the registry comparison](../../CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10231-comparison.txt) identify the control implementation. Neither measures the cost of tracing a large cons population. Take fresh control measurements before modifying `Heap`. Native allocation depends on the precise suspended maps in PERF-04. This phase covers the stable handle index, the collector, live data attribution and release controls used by the existing VM and native deployments.
+
+### Matched workload
+
+Use [the CL-018 exposure](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/90-observe.mjs) to size a large heap. One independent list per retained definition, each with the 256 items in the scalar suite, gives 668 × 256 = 171,008 live pairs. Interleave a dead pair before each live one. The arena starts with exactly enough capacity for both. Every survivor moves on collection. The witness is a list of known length and sum, with a single forward chain from the current head. Use the same three peak and release cycles as the prior repeated cohort. Each cycle has an allocation, sweep, read and release observation. Distinct diagnostic processes collect V8 and OS counters while the timed processes avoid explicit host GC. Reuse the full CL-018 retention and allocator comparison as a separate system control with its original edit order.
+
+For end-to-end validation, compile an actual list constructor and reader once, then invoke it with the same 256 elements per call for the smaller 43-file active cohort in both deployments. Assert the returned sum, list length and actual native invocations. Rotate the three independent processes through every order position, using identical worker sources in the control and candidate timing requests. Report per-process variation and avoid claiming causality from fluctuations within that range.
+
+### Representation experiment
+
+Start by keeping full-key map lookup. Store each entry as a dense integer slot with a byte for its kind and an exactly representable word offset in a Float64Array. The length follows from subtracting adjacent start offsets and one header word. A final offset describes the end of the used region. Adjacent offsets stay valid through a forward compaction because each written start is at or below the current read slot and writes to the next slot happen only after advancing the read cursor. Update surviving key-to-slot mappings and invalidate discarded identities. Shrink empty metadata after a full release, then measure the cost when peaks recur.
+
+```text
+for each allocation in physical order:
+    read both bounding offsets and the kind before writing
+    if dead, remove its key and proceed
+    if weak, inspect referent against completed liveness
+    copy the words toward the front
+    write survivor start, kind and key-to-slot association
+set the sentinel offset to the final word count
+```
+
+Keep exact tracing over host metadata, temporary roots and persistent image roots. If the live-key set still dominates collection time, exploit dense slots for marks and a bounded work list. Resolve weak edges and dead side tables before moving slots if membership depends on a slot. A failed trace must not leave marks for the next collection. Verify a metadata cycle spanning a symbol and a pair, weak references in both allocation orders, callback failure, alternating worlds with unrelated serials, repeated empty and high-water populations and stable image snapshots. Compare intermediate results before adding another representation. New indexes must retain the existing field bounds, signed word validation and symbol identity rules.
+
+Record independent effects on heap space, steady traversal, collection and generated requests. Keep changes with convincing value for the actual workloads. An unexplained residual in the native process remains visible even if the Lisp metadata gets smaller.

@@ -141,3 +141,58 @@ remarquee upload bundle /tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--rev
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/72-transfers.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/native-application,typecheck/apps/common-lisp,cl/flow-observe,cl/review-boundaries,cl/native-policies; npm run -s gate -- unlink 72-transfers.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/72-transfers.ts && PATH="/tmp/ctk-cl-ret5-review/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh ret5-skip; npm run -s gate -- unlink 72-transfers.local.ts
 ```
+
+## Step 3 — Project the values a native region can read
+
+In `67a2a42` I used the existing toolkit solver to compute the demand on each resume. Each set is a bigint mask of physical input positions. There is one entry in the plan per verified resume point.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Read `bytecode.ts` and `native-flow.ts`. The bytecode verifier permits back edges to known addresses, so a reverse traversal alone would not be sound.
+- Applied `tk.std.dataflow` with union and an empty boundary. Propagation stops at an unconditional service. A branch merges both arms. Kernel attempts add the argument and dependency inputs at entry zero.
+- Changed `pack` to follow pre-resolved offsets. It still clears write markers and counts, and `publish` still owns validation and installation of changed values. No host root was removed.
+- Verified the original cases and wrote direct checks for a branch, a replaced lexical, repeated execution and a primary projection from an empty packet.
+
+### Why
+
+Complete activation liveness pre-dates specialization. An activation needed for a handler, debugger or GC can have no current use in the native computation. Retaining it in the machine is sufficient in that case. An input cache across invocations would have to account for every callback and function cell change.
+
+### What worked
+
+Local Gate `e532df4ae118f616` passed all five focused items. The targeted rerun `5b534feb85a91afe` included 47 checks per mode. The parser at n = 2 now transfers 1,492 input words. The three observed totals were 12,528, 6,926 and 1,492. No timing conclusion follows from this count alone.
+
+### What didn't work
+
+Two lookups during repository inspection failed. `rg -n 'interface GraphView|…' packages/toolkit/src/{function,view}.ts` reported `packages/toolkit/src/view.ts: No such file or directory`. The actual interface is in `function.ts`. Looking for `ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/*.lisp` gave `zsh:1: no matches found`. The visitor is embedded in `31-holdout.mjs`.
+
+### What I learned
+
+Every write mark must be cleared on resume because the scratch array also serves nested invocations. The demand set limits values crossing into the native leaf. It never supplies validation evidence for a leaf result.
+
+### What was tricky to build
+
+The `one` operation may change only the count word and preserve the old primary. Include a demand on that primary when the packet was not built locally. Repeated zero-value cases make a stale primary visible.
+
+### What warrants a second pair of eyes
+
+Read the `bind`, `values` and `call` rules alongside the delayed stores in the Mid emitter. Verify the home assignment relies on service boundaries to shorten an active prefix.
+
+### What should be done in the future
+
+Repeat the exact CL-016 timing through Gate and pair the alternatives inside a single measurement if host interference obscures comparisons.
+
+### Code review instructions
+
+The projection phase appears as `g.get('transfers')`. Check that imperative callbacks run in exactly the same phase as before. Compare `sources/40-immediate.log` and `41-projection.log`.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/native-application,typecheck/apps/common-lisp,cl/flow-observe,cl/review-boundaries,cl/native-policies
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base ff32cdc --no-supersede --suites cl/native-application,typecheck/apps/common-lisp
+if test -L .gate.d/72-transfers.local.ts; then PATH="/tmp/ctk-cl-ret5-review/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh ret5-project; else npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/72-transfers.ts && PATH="/tmp/ctk-cl-ret5-review/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh ret5-project; npm run -s gate -- unlink 72-transfers.local.ts; fi
+```

@@ -20,6 +20,7 @@
 
 import { accessWidth } from '../ir.ts';
 import { STORES } from '../opcodes.ts';
+import { directCall, indirectCall } from '../functions.ts';
 import { i32Of } from './util.ts';
 import type { AnyFn, V } from './util.ts';
 
@@ -151,8 +152,8 @@ export class GlobalEscapes {
   }
   /** what a call reaches by name in `sets`: a set, or null for anything */
   reach(v: V, sets: Map<number, Set<string> | null>): ReadonlySet<string> | null {
-    if (v.kind === 'call') return sets.has(v.attrs.func) ? sets.get(v.attrs.func)! : NONE;
-    if (v.kind === 'call_indirect' && this.table && this.types) {
+    if (directCall(v)) return sets.has(v.attrs.func) ? sets.get(v.attrs.func)! : NONE;
+    if (indirectCall(v) && this.table && this.types) {
       const key = `${sets === this.mods ? 'w' : 'r'}${v.attrs.sig}`;
       if (this.indirect.has(key)) return this.indirect.get(key)!;
       const k = typeKey(this.types.types[v.attrs.sig as number]);
@@ -173,7 +174,7 @@ export class GlobalEscapes {
   }
   /** v's access (accessOf), a call with what it may store to by name */
   access(v: V): Access {
-    if (v.kind === 'call' || v.kind === 'call_indirect') return { root: null, bytes: 0, mods: this.reach(v, this.mods) };
+    if (directCall(v) || indirectCall(v)) return { root: null, bytes: 0, mods: this.reach(v, this.mods) };
     return accessOf(v);
   }
   update(fn: AnyFn): void {
@@ -217,8 +218,8 @@ function effectSets(fns: readonly AnyFn[], meta: ModuleTypes | undefined, tableF
     const callees: number[] = [];
     let any = false;
     for (const v of f.values() as V[]) {
-      if (v.kind === 'call') callees.push(v.attrs.func as number);
-      else if (v.kind === 'call_indirect') {
+      if (directCall(v)) callees.push(v.attrs.func as number);
+      else if (indirectCall(v)) {
         if (tableFunctions && meta) callees.push(...(byType.get(typeKey(meta.types[v.attrs.sig as number])) ?? []));
         else any = true;
       } else if (STORE_KINDS.has(v.kind) || v.kind === 'memory.fill' || v.kind === 'memory.copy') {

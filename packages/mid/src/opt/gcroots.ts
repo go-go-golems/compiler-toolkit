@@ -91,6 +91,7 @@ import { ROOT_SLOT_BYTES } from '../trace.ts';
 import { COLD } from '../ir.ts';
 import type { MidIR, ModuleMeta } from '../ir.ts';
 import { SsaBuilder } from '../ssa.ts';
+import { directCall, indirectCall } from '../functions.ts';
 import { removeDeadParams } from './util.ts';
 import type { AnyBlock, AnyFn, V } from './util.ts';
 
@@ -148,11 +149,11 @@ function reaching(ir: ModuleOf<MidIR>, collectors: string[]): Set<number> {
     for (const v of f.values() as V[]) {
       // A tail transfer releases this frame, but its caller can still have
       // live roots. Propagate reachability without saving a tail frame.
-      if (v.kind === 'call' || v.kind === 'tail.call') {
+      if (directCall(v)) {
         const s = callers.get(v.attrs.func) ?? new Set<number>();
         s.add(f.meta.index);
         callers.set(v.attrs.func, s);
-      } else if (v.kind === 'call_indirect' || v.kind === 'tail.call_indirect') indirect.add(f.meta.index);
+      } else if (indirectCall(v)) indirect.add(f.meta.index);
     }
   const out = new Set<number>();
   const work: number[] = [];

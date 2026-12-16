@@ -1,0 +1,175 @@
+#gate node_modules ready
+#gate cl/tail-references: bash -ec node --conditions=ctk-source --stack-size=4000 --test packages/mid/test/tail-references.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test packages/mid/test/tail-references.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/bdb629-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:05:25.751Z
+#gate enforced: 138 of the tree's 8660 files (its declared inputs), traced
+✖ a tail-only function stays reachable and its index follows removal and serialization (4.340226ms)
+✖ adding a profiling import preserves a direct tail target and its export (1.019068ms)
+✖ direct tail transfer propagates callee memory effects through an ordinary caller (3.81641ms)
+✖ direct tail transfer verifies argument and result agreement with the enclosing function (0.738167ms)
+✖ indirect tail transfer propagates callee memory effects through an ordinary caller (1.132722ms)
+✖ indirect tail transfer verifies argument and result agreement with the enclosing function (0.32094ms)
+✖ a mixed tail and ordinary recursion cycle is visible to the inliner (2.592589ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 0
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 439.795144
+
+✖ failing tests:
+
+test at packages/mid/test/tail-references.test.ts:20:1
+✖ a tail-only function stays reachable and its index follows removal and serialization (4.340226ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  2 !== 1
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bdb629-j2/enforce/packages/mid/test/tail-references.test.ts:22:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.start (node:internal/test_runner/test:1191:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at packages/mid/test/tail-references.test.ts:32:1
+✖ adding a profiling import preserves a direct tail target and its export (1.019068ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  1 !== 2
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bdb629-j2/enforce/packages/mid/test/tail-references.test.ts:36:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at packages/mid/test/tail-references.test.ts:46:3
+✖ direct tail transfer propagates callee memory effects through an ordinary caller (3.81641ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + Set(0) {}
+  - Set(1) {
+  -   'dest'
+  - }
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bdb629-j2/enforce/packages/mid/test/tail-references.test.ts:69:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: Set(0) {},
+    expected: Set(1) { 'dest' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at packages/mid/test/tail-references.test.ts:77:3
+✖ direct tail transfer verifies argument and result agreement with the enclosing function (0.738167ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /argument 0 is i64, the callee takes i32/. Input:
+
+  ''
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bdb629-j2/enforce/packages/mid/test/tail-references.test.ts:89:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /argument 0 is i64, the callee takes i32/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at packages/mid/test/tail-references.test.ts:46:3
+✖ indirect tail transfer propagates callee memory effects through an ordinary caller (1.132722ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + Set(0) {}
+  - Set(1) {
+  -   'dest'
+  - }
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bdb629-j2/enforce/packages/mid/test/tail-references.test.ts:69:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: Set(0) {},
+    expected: Set(1) { 'dest' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at packages/mid/test/tail-references.test.ts:77:3
+✖ indirect tail transfer verifies argument and result agreement with the enclosing function (0.32094ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /argument 0 is i64, the callee takes i32/. Input:
+
+  ''
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bdb629-j2/enforce/packages/mid/test/tail-references.test.ts:89:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /argument 0 is i64, the callee takes i32/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at packages/mid/test/tail-references.test.ts:94:1
+✖ a mixed tail and ordinary recursion cycle is visible to the inliner (2.592589ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  1 !== 0
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bdb629-j2/enforce/packages/mid/test/tail-references.test.ts:103:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

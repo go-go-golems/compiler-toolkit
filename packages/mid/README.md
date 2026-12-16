@@ -34,6 +34,20 @@ emitTraceRange(control, firstField, end, { slots: 'fields', type: 'i32', forward
 
 `forward` is a callback emitting the update of one word of the selected type. Here it calls the language's declared forwarding function. Each call emits an ordinary Mid loop. Root slots occupy eight bytes for both i32 and i64. Fields advance by their word width. The caller selects only traced words, ensures the last increment cannot wrap, and reloads the growing copy queue's end after each object. See the Scheme and Elixir heap emitters for i64 compaction and i32 semispace collection.
 
+## Calls and function indices
+
+Mid distinguishes `call` and `call_indirect` from `tail.call` and `tail.call_indirect`.
+The tail forms transfer control to the callee, whose results must match the
+enclosing function. They have no result attribute. Supply a block terminator
+after the transfer, as in [Scheme lowering](../../apps/scheme/src/lower.ts).
+
+`removeDeadFunctions(module, ir)` follows direct calls, tail calls, function
+addresses and references, exports, table entries and the start function.
+It shares [function renumbering](src/functions.ts) with `addFunctionImport`.
+Both change the module and its IR together. A function's table position and
+an indirect signature index are independent of this renumbering. See the
+[tail transfer tests](test/tail-references.test.ts) for executable examples.
+
 ## Edit the optimizer
 
 A plan operates on an owned Mid module. The shared toolkit supplies pass definitions, parameters, documentation, provenance, instrumentation and checkpoint storage. Mid supplies the order of its transforms, call graph cleanup, the point where a linker fact is usable, and names for each occurrence of a pass. A frontend can choose `mid.baseline` (no optional Mid passes), `mid.standard` or a derived `MidPlan`. Each preset is sealed. Supply the plan directly in the `midPlan` option of C, JavaScript, Elixir and Wasm.

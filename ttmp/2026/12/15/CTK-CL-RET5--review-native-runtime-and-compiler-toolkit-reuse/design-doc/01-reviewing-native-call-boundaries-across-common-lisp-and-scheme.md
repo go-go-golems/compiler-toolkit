@@ -359,6 +359,22 @@ The simplest alternative for this one case is a Scheme function that returns an 
 4. Compare performance and costs by phase. Retain one implementation for each job. Review the public author surface with `packages/toolkit/docs/api-design.md`. Update source documentation, workspace guides and ticket references before final qualification.
 5. Preserve the host verdicts with the versions and measurements. The final report should make it possible to reproduce both an accepted change and a rejected proposal.
 
+### Follow a tail edge through the shared compiler
+
+The real Scheme study exposed a further obligation. In `apps/scheme/src/lower.ts` a self-call can become a loop, a known other procedure can use `tail.call` and a dynamic procedure can use `tail.call_indirect`. These may return control directly to the enclosing caller. Mid represents either using a call-effect instruction followed by a separate terminator. Neither produces an ordinary SSA result. The receiving caller expects the **enclosing** function's declared results.
+
+Before changing Mid, seven focused cases in `packages/mid/test/tail-references.test.ts` failed on the local Gate. See `sources/42-tails-before.log`. An exported function with a direct tail edge to a private function lost its only callee during dead function removal. A profiling import changed that same callee's index without changing the tail instruction. Both transfer forms lost read and write information. The verifier accepted inconsistent arguments and results, and the inliner misclassified a recursive component entered from outside.
+
+| Consumer | Required interpretation |
+|---|---|
+| Dead function removal, profiling imports | A direct target is a function index even if the caller never resumes. A table slot and a signature number are separate index spaces. |
+| Whole-program effects | A callee can read or write before returning to the caller's caller. Union those effects over all possible targets. |
+| Call graph | An ordinary edge in one direction plus a tail edge back still makes a recursive component. Inlining a body that contains a tail transfer remains a separate decision. |
+| Verifier | Check actual argument types, indirect selector and target results. The ordinary result attribute is absent on tail transfers. |
+| Root publication | Propagate possible collection through tail edges. The old frame is not a suspended continuation at its own tail transfer. |
+
+The simplest patch adds two strings to two local opcode lists. That leaves the remaining consumers inconsistent. Share direct and indirect classification and one function-index rewrite over definitions, instruction attributes and module references. Keep instruction-specific decisions, such as which calls can be inlined or require reloads, in their existing passes. Verify the altered module by name and index after serialization. Execute a real result through a qualified engine as an independent check.
+
 ## Measurement and decision record
 
 Collect cold lowering, linking and instantiation separately from warm execution. For timed runs on uu pair the same input sequence across variants. Use both hosts for functional qualification. Measure a scalar echo, a generated loop performing the same work inside one entry, repeated host crossings, and the actual workload. Vary packet widths using the observed service-size distribution. An echo estimates the fixed cost of the transport. It cannot predict the total time saved by deleting a service that also performs allocation.

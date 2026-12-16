@@ -52,6 +52,16 @@ unrecognized extension name. A separate, detached resolver has no dynamic
 condition handlers. See [compiler interface tests](test/compiler-interface.test.ts)
 for the return values reported by `COMPILE`.
 
+`COMPILE` and `COMPILE-FILE` report two flags after the function, name or
+output pathname. A warning or error reaching the current compiler sets
+`warnings-p`. An ordinary warning or error also sets `failure-p`. A
+`STYLE-WARNING` alone leaves `failure-p` false. Each nested compilation
+tracks its own pair. A macro can handle an error or muffle a warning locally
+without flagging its successful expansion. Once a warning reaches the
+compiler, a caller can still muffle the display. CTK keeps the flags set in
+that case, unlike the SBCL run documented in the
+[diagnostic guide](../../ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md).
+
 `session.world.describe()` counts packages, symbol records and symbols without a home
 package. This last count includes imported symbols whose original home no longer
 contains them. Use `session.describe()` for code and arena counters.

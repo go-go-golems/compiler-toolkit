@@ -15,6 +15,22 @@ export default (g: GateConfig) => {
     const inputs = paths.map(p => [p, readFileSync(g.root + '/' + p, 'utf8')]);
     return '--fixture=' + createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
   }
+  function join(name: string, why: string) {
+    for (const event of ['test', 'checkpoint'])
+      g.join(event, { suites: [name], when: 'reached', strength: 'required', why });
+  }
+  const tests = ['compiler-interface', 'compile-file', 'condition-classes', 'recovery', 'recovery-macros']
+    .map(file => 'apps/common-lisp/test/' + file + '.test.ts');
+  const name = 'cl/diagnostic-focused', what = 'Check compiler diagnostic boundaries, recovery and handler dispatch';
+  g.suite({
+    name, what, cwd: '.', report: 'exit',
+    argv: ['bash', '-ec', '"$@" && TK_CHECKS=1 "$@"', 'both', ...NODE, '--test', ...tests],
+    arch: ['x64','arm64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp','packages/toolkit','packages/mid','packages/run','packages/backend'],
+    inputs: { paths: tests, tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  join(name, what);
   for (const sbcl of [false, true]) {
     const name = 'cl/diagnostic-observe' + (sbcl ? '-sbcl' : '');
     const what = 'Observe the local and outward compilation conditions of ' + (sbcl ? 'SBCL' : 'CTK');
@@ -28,7 +44,7 @@ export default (g: GateConfig) => {
       inputs: { paths, tools: sbcl ? NATIVE_TOOLS : ['node'], npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });
-    g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
+    join(name, what);
   }
   for (const engine of ['vm', 'native', 'sbcl']) {
     const name = 'cl/diagnostic-schema-' + engine;
@@ -46,6 +62,6 @@ export default (g: GateConfig) => {
       inputs: { paths, tools: NATIVE_TOOLS, npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });
-    g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
+    join(name, what);
   }
 };

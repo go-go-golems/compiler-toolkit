@@ -11,3 +11,7 @@ Recorded the pre-change compiler packets, SBCL driver differences, and multi-fil
 ## 2026-12-16
 
 Completed the pre-implementation guide. Confirmed strict ASDF rejects a valid handled fallback and isolated a Gate script fingerprint issue.
+
+## 2026-12-16
+
+Count diagnostics only at the active compiler boundary. Verified nested ownership, outward warning flags and strict receipt rebuild with local Gate.

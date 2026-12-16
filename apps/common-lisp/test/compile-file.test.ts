@@ -139,6 +139,29 @@ test('warnings, print controls, nested diagnostics and subscriber disposal are s
   } finally { close(); }
 });
 
+test('COMPILE and COMPILE-FILE own separate diagnostics in either nesting order', () => {
+  const { write, run, close } = fixture();
+  try {
+    write('inner.lisp', `(eval-when (:compile-toplevel) (warn "inner"))`);
+    write('outer.lisp', `(eval-when (:compile-toplevel)
+        (handler-bind ((warning #'muffle-warning)) (warn "local"))
+        (handler-case (parse-integer "?") (parse-error () nil))
+        (setf *inner* (cdr (multiple-value-list (compile nil '(lambda () (via-file)))))))
+      (defun result () 46)`);
+    run(`(defparameter *inner* nil)
+         (defparameter *inner-file* nil)
+         (defmacro via-file ()
+           (setf *inner-file* (cdr (multiple-value-list (compile-file "/inner.lisp"))))
+           (signal (make-condition 'style-warning))
+           47)`);
+    assert.deepEqual(run(`(handler-bind ((warning (lambda (c)
+        (unless (typep c 'style-warning) (muffle-warning c)))))
+      (multiple-value-bind (path w f) (compile-file "/outer.lisp")
+        (load path)
+        (values (result) w f *inner* *inner-file*)))`), ['46', 'NIL', 'NIL', '(T NIL)', '(T T)']);
+  } finally { close(); }
+});
+
 test('a borrowed stream reads one form at a time and remains positioned at the nonlocal exit', () => {
   const { write, run, close } = fixture();
   try {

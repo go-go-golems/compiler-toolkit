@@ -72,6 +72,51 @@ test('COMPILE reports diagnostics during expansion and restores the enclosing si
   s.close();
 });
 
+test('COMPILE observes diagnostics after expansion-local handlers and before caller handlers', () => {
+  const { s, run } = fixture(true);
+  try {
+    let output = '';
+    s.output(text => { output += text; });
+    run(`(defmacro quiet ()
+           (handler-case (error "handled") (error () nil))
+           (handler-bind ((warning #'muffle-warning)) (warn "muffled"))
+           (signal (make-condition 'storage-condition))
+           (handler-case (parse-integer "?") (parse-error () 42)))
+         (defmacro audible ()
+           (handler-bind ((warning (constantly nil))) (warn "passed on"))
+           (warn (make-condition 'style-warning))
+           43)
+         (defmacro advice () (warn (make-condition 'style-warning)) 44)`);
+    assert.deepEqual(run(`(multiple-value-bind (name w f) (compile 'receipt '(lambda () (quiet)))
+      (values name w f (receipt)))`), ['RECEIPT', 'NIL', 'NIL', '42']);
+    assert.equal(output, '');
+    assert.deepEqual(run(`(multiple-value-bind (fn w f) (compile nil '(lambda () (audible)))
+      (values (funcall fn) w f))`), ['43', 'T', 'T']);
+    assert.match(output, /passed on.*STYLE-WARNING/s);
+    output = '';
+    assert.deepEqual(run(`(handler-bind ((warning (lambda (c)
+        (signal (make-condition 'error)) ; the handler is outside this compiler
+        (muffle-warning c))))
+      (multiple-value-bind (fn w f) (compile nil '(lambda () (advice)))
+        (values (funcall fn) w f)))`), ['44', 'T', 'NIL']);
+    assert.equal(output, '');
+  } finally { s.close(); }
+});
+
+test('COMPILE restores its parent after a transfer out of the inner expansion', () => {
+  const { s, run } = fixture();
+  try {
+    run(`(defmacro abandon () (warn "inner") (throw :leave 45))
+         (defmacro resume ()
+           (let ((n (catch :leave (compile nil '(lambda () (abandon))))))
+             (signal (make-condition 'style-warning)) n))`);
+    assert.deepEqual(run(`(handler-bind ((warning (lambda (c)
+        (unless (typep c 'style-warning) (muffle-warning c)))))
+      (multiple-value-bind (fn w f) (compile nil '(lambda () (resume)))
+        (values (funcall fn) w f)))`), ['45', 'T', 'NIL']);
+  } finally { s.close(); }
+});
+
 test('implementation limits describe the indexed storage and character domains', () => {
   const { s, run } = fixture();
   assert.deepEqual(run(`(values (<= 50 lambda-parameters-limit call-arguments-limit)

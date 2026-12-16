@@ -192,3 +192,75 @@ PY
 docmgr doctor --ticket CTK-CL-021
 git diff --check
 ```
+
+## Step 3 — Place diagnostic accounting at the first caller handler
+
+The coordinator reviewed guide commit `560a803`, uploaded the intern bundle and verified it in the requested reMarkable directory before I edited production code. Remote observer request `r9287` completed across both architectures on the original compiler. All eight observers ran on the submitted tree. Their [receipts](../sources/02-isolated.txt.gz) and the eight `02-remote-*.txt.gz` files retain the incorrect compiler results along with the reference data.
+
+The first implementation commits the ownership decision to the existing dynamic handler search. A macro-local parser error now leaves both flags clear. On this tree the strict VM build compiles `codec,report`, emits the expected record and completes the load phase, including the validation performed by the generated encoder.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Extended `Conditions.compiling` with the handler list at entry. `signal` classifies a condition as the cursor reaches this saved list, including an empty list.
+- Added stress tests of anonymous, named and nested compiler calls, a handler signaling a new condition outside the compiler, ordinary and style warnings, an expansion that exits through `THROW`, and `STORAGE-CONDITION` as a sibling of `ERROR`.
+- Added a focused test suite for the live compiler interface and recovery tests. Used the existing workspace typecheck. Joined the ticket suites to the checkpoint event and documented the flag policy in the application README.
+
+### Why
+
+The previous code marked the compiler immediately on entry to `signal`. A local transfer can resolve the condition without exposing it to the compiler. A caller may still muffle a warning that has already reached the compiler. Checking at the caller's first handler group distinguishes those situations.
+
+### What worked
+
+Local Gate tree `7ce580428f2aff32` passed all four selected items. The [focused suite](../sources/03-focused.txt.gz) passed 63 tests with checks disabled and 63 with checks enabled. The [direct observer](../sources/03-observe.txt.gz) recorded clean flags for caught errors, caught parse failures and locally muffled warnings. The [VM system](../sources/03-schema-vm.txt.gz) built the strict fallback in both modes.
+
+### What didn't work
+
+The two generated source failures still escaped to JavaScript as expected at this stage. For the file cases the direct observer recorded `01-conditions.lisp:1852: broken.lisp:42: wrong number of operands` and `01-conditions.lisp:1852: expected a variable name`. The local command below measures this remaining defect separately from the handler change.
+
+### What I learned
+
+A caller handler can signal a new error while handling an outward style warning. The new search starts after the original handler group because dispatch dynamically removes the active group. This must leave the compiler's existing warning at style severity.
+
+### What was tricky to build
+
+The last position in an empty search is significant. Stopping at NIL before testing the identity of the saved list would lose ordinary unhandled warning diagnostics. I reused the machine's dynamically retained list instead of allocating another handler.
+
+### What warrants a second pair of eyes
+
+The shared dispatch logic runs during ordinary signaling too. Review the ordering relative to `*BREAK-ON-SIGNALS*` and the temporary rebinding around a handler. The recovery and break tests ran in both modes.
+
+### What should be done in the future
+
+Route the observed resolver and declaration failures through Lisp's existing condition path. Strengthen the observers into acceptance checks after those changes.
+
+### Code review instructions
+
+Read [Conditions.signal](../../../../../../apps/common-lisp/src/world/conditions.ts) first. Compare the new [compiler](../../../../../../apps/common-lisp/test/compiler-interface.test.ts) and [file](../../../../../../apps/common-lisp/test/compile-file.test.ts) tests with the direct observer. The upload commands ran in the coordinator's main worktree. The remaining commands ran in the ticket worktree.
+
+### Technical details
+
+```sh
+remarquee upload bundle /tmp/ctk-cl-021-diagnostics/ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md --name "CTK-CL-021 Compiler diagnostics and build phases in Common Lisp" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep 021
+docmgr task check --ticket CTK-CL-021 --id o790
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9287 cl/diagnostic-observe@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9287 cl/diagnostic-observe@arm64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9287 cl/diagnostic-observe-sbcl@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9287 cl/diagnostic-schema-vm@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9287 cl/diagnostic-schema-vm@arm64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9287 cl/diagnostic-schema-sbcl@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9287 cl/diagnostic-schema-native@x64 --tail 300
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9287 cl/diagnostic-schema-native@arm64 --tail 300
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/diagnostic-focused,typecheck/apps/common-lisp,cl/diagnostic-observe,cl/diagnostic-schema-vm
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/027b16-j3/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/03-focused.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/027b16-j4/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/03-observe.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/027b16-j5/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/03-schema-vm.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+docmgr task check --ticket CTK-CL-021 --id x5s4
+docmgr changelog update --ticket CTK-CL-021 --entry "Count diagnostics only at the active compiler boundary. Verified nested ownership, outward warning flags and strict receipt rebuild with local Gate."
+docmgr doctor --ticket CTK-CL-021
+git diff --check
+```

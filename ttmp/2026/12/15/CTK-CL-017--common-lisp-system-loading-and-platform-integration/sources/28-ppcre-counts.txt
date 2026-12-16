@@ -1,0 +1,80 @@
+SBCL input enumeration
+job-4 INPUT perltestdata forms 1629 skipped (636 638 662 790 1439) remaining 1624
+job-4 INPUT simple forms 80 skipped NIL remaining 80
+
+Standalone verbose character sweep on the local VM
+PASS  test ctk-cl/017-asdf (r1) on tree a256249358b1fb71 after 78:01: 1 items, 1 run, 0 shared, 0 already proven
+pass  cl/asdf-character-sweep @x64         laptop    ok 1
+Probability is 0
+Probability is 0.001
+Probability is 0.01
+Probability is 0.1
+Probability is 1cl-ppcre (cl-ppcre-test::test-optimized-test-functions :verbose t) ["T"]
+
+Independent file groups on the local VM
+PASS  test ctk-cl/017-asdf (r1) on tree 6395fe81d6a45cf6 after 40:24: 3 items, 3 run, 0 shared, 0 already proven
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/asdf-interface @x64               laptop    ok 1
+pass  cl/asdf-ppcre-files @x64             laptop    ok 1
+........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+
+Independent file groups on uu and bling
+PASS  test ctk-cl/017-asdf (r8351) on tree 72a3c2625b942e9b after 87:53: 7 items, 7 run, 0 shared, 0 already proven
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/asdf-interface @x64               uu        ok 1
+pass  cl/asdf-interface @arm64             bling     ok 1
+pass  cl/asdf-ppcre-files @x64             uu        ok 1
+pass  cl/asdf-ppcre-files @arm64           bling     ok 1
+pass  cl/asdf-native-ppcre-files @x64      uu        ok 1
+pass  cl/asdf-native-ppcre-files @arm64    bling     ok 1
+r8351 cl/asdf-native-ppcre-files @arm64 (job j8358 on bling): its items passed
+    | cl-ppcre cl-ppcre-test::*tests-to-skip* ["(636 638 662 790 1439)"]
+    | ........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+    | ...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+    | Running tests in file "perltestdata" 1629 forms, 5 upstream skips, 1624 checked
+    | Simple tests from file "simple" 80 forms, 0 upstream skips, 80 checked
+    | Post-load native invocations 194168928
+    | cl-ppcre cl-ppcre-test::*tests-to-skip* ["(636 638 662 790 1439)"]
+    | ........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+    | ...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+    | Running tests in file "perltestdata" 1629 forms, 5 upstream skips, 1624 checked
+    | Simple tests from file "simple" 80 forms, 0 upstream skips, 80 checked
+    | Post-load native invocations 194168928
+r8351 cl/asdf-native-ppcre-files @x64 (job j8357 on uu): its items passed
+    | cl-ppcre cl-ppcre-test::*tests-to-skip* ["(636 638 662 790 1439)"]
+    | ........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+    | ...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+    | Running tests in file "perltestdata" 1629 forms, 5 upstream skips, 1624 checked
+    | Simple tests from file "simple" 80 forms, 0 upstream skips, 80 checked
+    | Post-load native invocations 194168928
+    | cl-ppcre cl-ppcre-test::*tests-to-skip* ["(636 638 662 790 1439)"]
+    | ........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+    | ...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+    | Running tests in file "perltestdata" 1629 forms, 5 upstream skips, 1624 checked
+    | Simple tests from file "simple" 80 forms, 0 upstream skips, 80 checked
+    | Post-load native invocations 194168928
+r8351 cl/asdf-ppcre-files @arm64 (job j8356 on bling): its items passed
+    | cl-ppcre cl-ppcre-test::*tests-to-skip* ["(636 638 662 790 1439)"]
+    | ........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+    | ...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+    | Running tests in file "perltestdata" 1629 forms, 5 upstream skips, 1624 checked
+    | Simple tests from file "simple" 80 forms, 0 upstream skips, 80 checked
+    | cl-ppcre cl-ppcre-test::*tests-to-skip* ["(636 638 662 790 1439)"]
+    | ........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+    | ...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+    | Running tests in file "perltestdata" 1629 forms, 5 upstream skips, 1624 checked
+    | Simple tests from file "simple" 80 forms, 0 upstream skips, 80 checked
+r8351 cl/asdf-ppcre-files @x64 (job j8355 on uu): its items passed
+    | cl-ppcre cl-ppcre-test::*tests-to-skip* ["(636 638 662 790 1439)"]
+    | ........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+    | ...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+    | Running tests in file "perltestdata" 1629 forms, 5 upstream skips, 1624 checked
+    | Simple tests from file "simple" 80 forms, 0 upstream skips, 80 checked
+    | cl-ppcre cl-ppcre-test::*tests-to-skip* ["(636 638 662 790 1439)"]
+    | ........cl-ppcre (cl-ppcre-test::simple-tests) ["T"]
+    | ...cl-ppcre (cl-ppcre-test::perl-test) ["T"]
+    | Running tests in file "perltestdata" 1629 forms, 5 upstream skips, 1624 checked
+    | Simple tests from file "simple" 80 forms, 0 upstream skips, 80 checked

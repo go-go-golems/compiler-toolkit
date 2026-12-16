@@ -425,6 +425,10 @@ test('owner, alias and aggregate budget checks protect product publication', () 
   chmodSync(root, 0o755);
   assert.throws(() => store.link(kernels(), [1, 3]), /owner-only/);
   chmodSync(root, 0o700);
+  const redirect = join(root, 'redirect');
+  symlinkSync(root, redirect);
+  assert.throws(() => windowStore(redirect + '/', 'builder', budget).link(kernels(), [1, 3]));
+  unlinkSync(redirect);
   const h = store.link(kernels(), [1, 3]);
   h.close();
   const file = join(root, readdirSync(root)[0]), alias = join(root, 'unrelated');

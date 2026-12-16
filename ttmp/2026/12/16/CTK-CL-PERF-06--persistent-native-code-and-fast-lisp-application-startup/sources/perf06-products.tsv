@@ -1,0 +1,130 @@
+toolchain ('x64', 'v24.18.0', '3db8eab+') ['perf06-products']
+workload scalar
+perf06-products 5456d3bdeec0714bcc67899ac05b8f747ccc8c78efa480925bbbf09f3628ccc8
+metric	vm	plain	empty	warm
+restore_ms	201.5385 [196.2544, 208.2681]	1283.1808 [1184.9448, 1455.3734]	1281.5928 [1261.3261, 1334.5308]	701.0530 [664.2214, 743.4065]
+restore_cpu_ms	201.4370 [196.1480, 208.1190]	1182.0140 [1088.5030, 1349.7110]	1180.6480 [1163.4340, 1232.3670]	621.6540 [585.3650, 663.9030]
+launch_to_answer_ms	902.2537 [887.7453, 1003.6049]	1958.6189 [1951.4290, 2268.8664]	1961.1900 [1940.3317, 2020.0059]	1388.3420 [1327.4300, 1425.5241]
+second_ms	21.8498 [21.5758, 25.0867]	0.0861 [0.0852, 0.0886]	0.0881 [0.0845, 0.0923]	0.0869 [0.0837, 0.0897]
+process_ms	960.9662 [941.3979, 1057.3035]	2000.7350 [1994.4984, 2316.0645]	2004.8226 [1984.2449, 2066.2828]	1451.5390 [1386.6051, 1489.6002]
+peak_MiB	143.4180 [139.5586, 145.5898]	200.1270 [198.7500, 200.8047]	201.2949 [198.0312, 202.0547]	188.3125 [187.5742, 189.0742]
+disk	0.0000 [0.0000, 0.0000]	0.0000 [0.0000, 0.0000]	56136.0000 [56136.0000, 56136.0000]	56136.0000 [56136.0000, 56136.0000]
+image	347145.0000 [347145.0000, 347145.0000]	347145.0000 [347145.0000, 347145.0000]	347145.0000 [347145.0000, 347145.0000]	347145.0000 [347145.0000, 347145.0000]
+live	0.0000 [0.0000, 0.0000]	56104.0000 [56104.0000, 56104.0000]	56104.0000 [56104.0000, 56104.0000]	56104.0000 [56104.0000, 56104.0000]
+pair	metric	median [low, high]	differences
+warm minus plain	restore_ms	-549.3379 [-791.1521, -507.1181]	-559.6427,-539.0331,-791.1521,-507.1181
+warm minus plain	launch_to_answer_ms	-570.2769 [-941.4364, -525.9049]	-549.9453,-525.9049,-941.4364,-590.6085
+warm minus plain	peak_MiB	-11.5547 [-12.2500, -11.1758]	-11.4570,-12.2500,-11.1758,-11.6523
+warm minus plain	process_ms	-549.1959 [-929.4594, -504.8983]	-522.8342,-504.8983,-929.4594,-575.5576
+empty minus plain	restore_ms	24.3138 [-194.0473, 97.7825]	50.6088,-1.9813,-194.0473,97.7825
+empty minus plain	launch_to_answer_ms	2.8191 [-328.5348, 68.0811]	68.0811,7.4184,-328.5348,-1.7803
+empty minus plain	peak_MiB	1.2598 [-1.6914, 2.0391]	1.2695,1.2500,2.0391,-1.6914
+empty minus plain	process_ms	5.0501 [-331.8196, 69.8595]	69.8595,9.9927,-331.8196,0.1074
+warm minus vm	restore_ms	493.7065 [467.9669, 546.7544]	516.0112,546.7544,467.9669,471.4019
+warm minus vm	launch_to_answer_ms	458.5392 [398.3747, 518.3275]	398.3747,518.3275,439.6848,477.3936
+warm minus vm	peak_MiB	45.3965 [42.4805, 48.0156]	46.8281,43.9648,48.0156,42.4805
+warm minus vm	process_ms	460.8621 [416.2855, 520.6397]	416.2855,520.6397,445.2072,476.5171
+launches including publisher restore_ms 2
+launches including publisher launch_to_answer_ms 2
+profile	perf06-products	vm	stage	runs	self_ms
+profile	perf06-products	vm	stage/core	40	0.0408
+profile	perf06-products	vm	stage/cl.verify-bytecode	40	23.4646
+profile	perf06-products	vm	stage/bytecode	40	4.427
+profile	perf06-products	plain	stage	runs	self_ms
+profile	perf06-products	plain	stage/core	40	0.0396
+profile	perf06-products	plain	stage/cl.verify-bytecode	40	22.1646
+profile	perf06-products	plain	stage/bytecode	40	4.5387
+profile	perf06-products	plain	stage/flow	8	14.0248
+profile	perf06-products	plain	stage/kernel	8	9.4906
+profile	perf06-products	plain	stage/sites	8	3.1159
+profile	perf06-products	plain	stage/cl.verify-sites	8	23.325
+profile	perf06-products	plain	stage/verified	8	0.1062
+profile	perf06-products	plain	stage/cl.group-mid	1	53.6782
+profile	perf06-products	plain	stage/transfers	8	7.0222
+profile	perf06-products	plain	stage/allocate+emit	1	303.1404
+profile	perf06-products	plain	stage/window.target	1	16.9166
+profile	perf06-products	plain	stage/window.assemble	1	24.7988
+profile	perf06-products	plain	stage/window.loader	1	81.0299
+profile	perf06-products	plain	stage/window.open	1	0.1101
+profile	perf06-products	warm	stage	runs	self_ms
+profile	perf06-products	warm	stage/core	40	0.0399
+profile	perf06-products	warm	stage/cl.verify-bytecode	40	23.5663
+profile	perf06-products	warm	stage/bytecode	40	4.6529
+profile	perf06-products	warm	stage/flow	8	13.897
+profile	perf06-products	warm	stage/kernel	8	8.0534
+profile	perf06-products	warm	stage/sites	8	2.9032
+profile	perf06-products	warm	stage/cl.verify-sites	8	24.5942
+profile	perf06-products	warm	stage/verified	8	0.0952
+profile	perf06-products	warm	stage/cl.group-mid	1	61.5786
+profile	perf06-products	warm	stage/transfers	8	3.5718
+profile	perf06-products	warm	stage/window.key	1	20.4673
+profile	perf06-products	warm	stage/window.lookup	1	0.6356
+profile	perf06-products	warm	stage/window.loader	1	92.7121
+profile	perf06-products	warm	stage/window.open	1	0.1143
+workload asdf
+perf06-products 18ec760634a08ab01c05e192523cb27b282185c1811e1e5310e2ebd930cc9a19
+metric	vm	plain	empty	warm
+restore_ms	1007.5377 [961.2532, 1164.9815]	1227.8063 [1189.1058, 1347.7640]	1226.0232 [1209.5011, 1296.5991]	1182.2991 [1162.8247, 1200.8289]
+restore_cpu_ms	1006.8220 [960.5510, 1161.0020]	1121.0185 [1086.1020, 1176.1000]	1122.9940 [1101.2300, 1187.7610]	1104.8325 [1085.3850, 1115.8270]
+launch_to_answer_ms	1649.0338 [1606.9977, 1837.2240]	1871.6403 [1828.6653, 1995.4452]	1872.9001 [1850.6944, 1940.0750]	1838.0320 [1832.9684, 1845.9843]
+second_ms	0.1312 [0.1290, 0.1361]	0.3092 [0.2958, 0.3484]	0.3349 [0.2948, 0.3727]	0.3084 [0.1493, 0.4406]
+process_ms	1693.7816 [1668.7129, 1886.1475]	1921.9987 [1874.2578, 2040.9147]	1918.9177 [1903.0804, 1991.2264]	1887.5170 [1881.4549, 1908.6704]
+peak_MiB	292.2832 [274.7500, 294.9688]	294.6992 [293.9414, 295.0391]	295.2070 [294.2852, 296.4297]	291.9688 [282.3086, 295.1602]
+disk	0.0000 [0.0000, 0.0000]	0.0000 [0.0000, 0.0000]	41424.0000 [41424.0000, 41424.0000]	41424.0000 [41424.0000, 41424.0000]
+image	4517239.0000 [4517239.0000, 4517239.0000]	4517239.0000 [4517239.0000, 4517239.0000]	4517239.0000 [4517239.0000, 4517239.0000]	4517239.0000 [4517239.0000, 4517239.0000]
+live	0.0000 [0.0000, 0.0000]	41328.0000 [41328.0000, 41328.0000]	41328.0000 [41328.0000, 41328.0000]	41328.0000 [41328.0000, 41328.0000]
+pair	metric	median [low, high]	differences
+warm minus plain	restore_ms	-56.8728 [-162.2082, 11.7231]	-162.2082,11.7231,-58.2517,-55.4939
+warm minus plain	launch_to_answer_ms	-37.8289 [-154.0356, 17.3190]	-154.0356,17.3190,-27.5872,-48.0706
+warm minus plain	peak_MiB	-3.0273 [-12.1367, 1.2188]	-12.1367,-4.7188,1.2188,-1.3359
+warm minus plain	process_ms	-40.3097 [-132.2442, 18.8532]	-132.2442,18.8532,-30.0485,-50.5709
+empty minus plain	restore_ms	-10.1603 [-51.1649, 37.1499]	-51.1649,37.1499,-11.5752,-8.7454
+empty minus plain	launch_to_answer_ms	-5.8725 [-55.3702, 36.2938]	-55.3702,36.2938,-9.8612,-1.8839
+empty minus plain	peak_MiB	0.5586 [0.2422, 1.3906]	0.7734,1.3906,0.3438,0.2422
+empty minus plain	process_ms	-7.7201 [-49.6882, 38.1009]	-49.6882,38.1009,-8.4230,-7.0171
+warm minus vm	restore_ms	174.2891 [20.5743, 217.7891]	20.5743,174.6037,173.9745,217.7891
+warm minus vm	launch_to_answer_ms	190.4426 [4.1856, 227.6567]	4.1856,177.6358,203.2494,227.6567
+warm minus vm	peak_MiB	-1.3906 [-8.9648, 18.8672]	-8.9648,-2.9727,0.1914,18.8672
+warm minus vm	process_ms	193.5014 [22.5229, 213.2102]	22.5229,179.3810,207.6218,213.2102
+launches including publisher restore_ms 1
+launches including publisher launch_to_answer_ms 1
+plan perf06-products [{'phaseName': 'initial', 'compiled': ['package', 'macro', 'helper', 'consumer', 'independent'], 'current': 42, 'count': 1}, {'phaseName': 'current', 'compiled': [], 'current': 42, 'old': 42, 'count': 1}, {'phaseName': 'macro', 'compiled': ['macro', 'consumer'], 'current': 43, 'old': 42, 'count': 2}, {'phaseName': 'helper', 'compiled': ['helper', 'consumer'], 'current': 45, 'old': 44, 'count': 3}] {'session': {'ms': 194.03853500000002, 'cpuMs': 193.981}, 'boot-asdf': {'ms': 18949.023005000003, 'cpuMs': 18947.799}, 'initial': {'ms': 630.4583819999971, 'cpuMs': 592.454}, 'save-base': {'ms': 408.2748139999967, 'cpuMs': 408.268}, 'current': {'ms': 278.36701299999913, 'cpuMs': 278.51}, 'macro': {'ms': 357.41521600000124, 'cpuMs': 337.321}, 'save-macro': {'ms': 259.2784439999996, 'cpuMs': 259.268}, 'helper': {'ms': 371.8530460000002, 'cpuMs': 356.292}, 'save-helper': {'ms': 239.77137399999992, 'cpuMs': 239.788}}
+profile	perf06-products	vm	stage	runs	self_ms
+profile	perf06-products	vm	stage/core	1045	0.3364
+profile	perf06-products	vm	stage/cl.verify-bytecode	1045	130.605
+profile	perf06-products	vm	stage/bytecode	1045	134.0649
+profile	perf06-products	plain	stage	runs	self_ms
+profile	perf06-products	plain	stage/core	1045	0.3361
+profile	perf06-products	plain	stage/cl.verify-bytecode	1045	136.6958
+profile	perf06-products	plain	stage/bytecode	1045	117.5155
+profile	perf06-products	plain	stage/flow	3	2.1437
+profile	perf06-products	plain	stage/kernel	3	0.6929
+profile	perf06-products	plain	stage/sites	3	0.902
+profile	perf06-products	plain	stage/cl.verify-sites	3	1.2487
+profile	perf06-products	plain	stage/verified	3	0.0378
+profile	perf06-products	plain	stage/mid	3	9.805
+profile	perf06-products	plain	stage/transfers	3	2.0347
+profile	perf06-products	plain	stage/allocate+emit	3	20.7196
+profile	perf06-products	plain	stage/window.target	3	4.9386
+profile	perf06-products	plain	stage/window.assemble	3	37.7583
+profile	perf06-products	plain	stage/window.loader	1	78.7367
+profile	perf06-products	plain	stage/window.open	3	0.2993
+profile	perf06-products	warm	stage	runs	self_ms
+profile	perf06-products	warm	stage/core	1045	0.3453
+profile	perf06-products	warm	stage/cl.verify-bytecode	1045	155.8808
+profile	perf06-products	warm	stage/bytecode	1045	125.7836
+profile	perf06-products	warm	stage/flow	3	2.1245
+profile	perf06-products	warm	stage/kernel	3	0.6781
+profile	perf06-products	warm	stage/sites	3	0.9048
+profile	perf06-products	warm	stage/cl.verify-sites	3	1.3224
+profile	perf06-products	warm	stage/verified	3	0.0379
+profile	perf06-products	warm	stage/mid	3	11.1346
+profile	perf06-products	warm	stage/transfers	3	2.0801
+profile	perf06-products	warm	stage/window.key	3	2.0857
+profile	perf06-products	warm	stage/window.lookup	3	0.7028
+profile	perf06-products	warm	stage/window.loader	1	79.5316
+profile	perf06-products	warm	stage/window.open	3	0.3232
+edit macro -3 55232 1874.9029 [{'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': False}]
+edit macro -4 55232 1786.6832 [{'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': True}]
+edit helper -3 69040 1789.3053 [{'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': False}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': True}]
+edit helper -4 69040 1779.8941 [{'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': True}]

@@ -29,7 +29,9 @@ function digest(key: string, payload: Buffer) {
 // Hold the checked directory for the duration of this synchronous operation.
 // The deployment controls its ancestors, mounts and all writers.
 function directory<T>(path: string, use: (root: string) => T) {
-  const fd = openSync(path, f.O_RDONLY | f.O_DIRECTORY | f.O_NOFOLLOW);
+  // A trailing slash would make a final symlink an intermediate component.
+  const leaf = path.replace(/\/+$/, '') || '/';
+  const fd = openSync(leaf, f.O_RDONLY | f.O_DIRECTORY | f.O_NOFOLLOW);
   try {
     const s = fstatSync(fd);
     if (s.uid !== process.geteuid!() || (s.mode & 0o077))

@@ -187,3 +187,59 @@ Read [the worker](../scripts/02-application.mjs), [the controller](../scripts/02
 ### Technical details
 
 The application selects helper, consumer and independent source files. The store budget permits one library the size of the largest grouped PERF-03 library plus digest for each of three files in each of three generations. The controller gives every timed empty launch a new private directory. Every warm launch uses the product of a separate receiving process.
+
+## Step 4: Measure the first deployment rotation and review the directory boundary
+
+The experiment and provider fixture were committed at `3db8eab`. The first complete timed rotation found a substantial saving on the grouped arithmetic workload and a smaller, inconsistent saving on the ASDF system. While reviewing publication I also examined a trailing slash in the trusted directory argument.
+
+### Prompt Context
+
+**User prompt** — Same implementation, diary and report request as Step 1.
+
+**Assistant interpretation** — Test the practical effect of warm deployment and confirm the directory boundary follows the stated trust model.
+
+**Inferred user intent** — A useful performance optimization should have a reproducible cost model and retain its safeguards for ordinary path spelling.
+
+### What I did
+
+- Ran `PATH="/tmp/ctk-perf06-products/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf06-products/ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources tools/bench/uu.sh perf06-products` and reduced the returned records with `python3 ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources/perf06-products.jsonl > ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources/perf06-products.tsv`.
+- Tightened the Linux directory open to remove trailing separators before `O_NOFOLLOW` applies to the final component. Added a test for a directory symlink ending in a slash. Moved the usage guide into Run's fixed-memory leaf section.
+- Requested `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base c7b7d82 --suites cl/product-launch,test/packages/run,typecheck/packages/run`.
+
+### Why
+
+A terminal slash can turn the final directory name into an intermediate path component, escaping the intended final-component check. This spelling is common. The trusted parent requirement still applies.
+
+### What worked
+
+[r10778](../sources/04-time.txt) ran 104 seconds of measured work on uu CPU 11. Every scalar pair favored a populated store, with 570.3 ms saved through the first response at the median of paired differences. The VM still launched faster in all pairs. The new ASDF launch savings ranged from −17.3 to +154.0 ms and the store saved 37.8 ms at the paired median.
+
+### What didn't work
+
+ASDF reuse did not make the entire launch inexpensive. Even a populated store still reconstructed and verified 1,045 bytecode programs. A hit elides only the target work in the selected files. No timing or correctness assertion failed in the first trial.
+
+### What I learned
+
+The larger the fraction of startup spent in bytecode and image reconstruction, the smaller the opportunity for a late target cache. Bytecode construction itself accounted for 125.8 ms of exclusive profile time on the warm ASDF worker, with another 155.9 ms in verification.
+
+### What was tricky to build
+
+The first four ASDF pairs straddled zero while the scalar pairs all had the same sign. The final revision deserves an independent rotation with the same cases and clock boundaries. Distinguish those runs by build revision rather than accepting incompatible data into a single reduction.
+
+### What warrants a second pair of eyes
+
+Review whether the workload justifies spending disk space for the ASDF files. Guard against conflating reduced target work with an equivalent whole-process improvement.
+
+### What should be done in the future
+
+Repeat the timed protocol on the final code revision. Run the narrowed checkpoint without local ticket links.
+
+### Code review instructions
+
+Read [the paired data](../sources/perf06-products.tsv) together with [the machine state](../sources/perf06-products.state.txt) and the [raw worker records](../sources/perf06-products.jsonl). The guide now follows the native window example in the Run README.
+
+### Technical details
+
+The first trial used the same compiled path and private directory layout as the follow-up, without a terminal slash in the actual benchmark argument. Only the terminal path spelling check and documentation change between the code revisions.
+
+[Hardening check r10784](../sources/05-hardening.txt) passed all 23 selected items on both native hosts, including 33 Run tests per mode per host, type checking and the full deployment script.

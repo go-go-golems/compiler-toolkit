@@ -32,7 +32,7 @@ import { occurrence, Syntax } from './syntax.ts';
 import { link, snapshot, UnitBuilder } from './unit.ts';
 import type { CompiledFile, LoadForms } from './unit.ts';
 import { World } from './world.ts';
-import { describeLibrary, prepareLibrary } from './library.ts';
+import { describeLibrary, prepareLibrary, startupModules } from './library.ts';
 import { sources } from './library-sources.ts';
 
 type FileMode = { builder: UnitBuilder; alsoNow: boolean; status: { compileOnly: boolean } };
@@ -185,8 +185,10 @@ export class KernelSession extends Documented {
     try {
       return perform();
     } finally {
-      try { this.streams.reap(); }
-      finally { this.running = false; }
+      try {
+        try { this.platformServices.reap(); }
+        finally { this.streams.reap(); }
+      } finally { this.running = false; }
     }
   }
 
@@ -344,7 +346,7 @@ let prepared: ReturnType<typeof prepareLibrary> | undefined;
 function standardLibrary() {
   if (!prepared) {
     const compiler = new KernelSession();
-    try { prepared = prepareLibrary(compiler, sources.filter(s => !s.module)); }
+    try { prepared = prepareLibrary(compiler, startupModules); }
     finally { compiler.close(); }
   }
   return prepared;
@@ -384,7 +386,7 @@ export class Session extends KernelSession {
       } else {
         const files = standardLibrary();
         for (const { unit } of files) this.load(unit);
-        this.initialized = { entry: undefined, library: describeLibrary(files) };
+        this.initialized = { entry: undefined, library: files.map(({ unit }) => unit.describe()) };
       }
     } catch (error) {
       this.close();
@@ -402,11 +404,6 @@ export class Session extends KernelSession {
   start(...args: Word[]): readonly Word[] { return this.invokeEntry(this.initialized.entry, args); }
 
   override describe() {
-    const library = this.initialized.library.map(({ units, literals, initializers }, i) => {
-      const { name, file, sha256, requires, functions, macros } = sources[i];
-      return { name, file, sha256, units, literals, initializers,
-        requires: [...requires], functions: [...functions], macros: [...macros] };
-    });
-    return { ...super.describe(), library };
+    return { ...super.describe(), library: describeLibrary(this.initialized.library) };
   }
 }

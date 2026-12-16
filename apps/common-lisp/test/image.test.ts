@@ -2,6 +2,8 @@ import { definition, fields } from '../src/world/class-forms.ts';
 import { classFields } from '../src/world/class-wire.ts';
 import { Streams } from '../src/world/streams.ts';
 import { Readtable } from '../src/world/readtable.ts';
+import { memoryFiles } from '../src/index.ts';
+import { memFS } from '@go-go-golems/ctk-run/wasi';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Heap, Session, World, restore, printer } from '../src/index.ts';
@@ -393,4 +395,52 @@ test('saving enforces an idle session, reader, file and metadata boundary', () =
     s.close();
     assert.throws(() => image.save(), /session is closed/);
   } finally { s.close(); }
+});
+
+test('named host requirements include equivalent argument ranges and reject different ones', () => {
+  const install = (s: Session, arity: number | [number,number?]) =>
+    s.platform().install(s.world.intern('ECHO-PAIR'), arity, args => args);
+  const bytes = savedSession('(defvar *echo* #\'echo-pair)', s => install(s, 2));
+  assert.throws(() => restore(bytes, s => install(s, [2])), /incompatible image binding/);
+  assert.throws(() => restore(bytes, s => install(s, 1)), /incompatible image binding/);
+  const s = restore(bytes, s => install(s, [2,2]));
+  try { assert.deepEqual(printed(s, '(funcall *echo* :x :y)'), [':X',':Y']); }
+  finally { s.close(); }
+});
+
+test('restoring modules loaded with REQUIRE preserves them without a new file capability', () => {
+  const files = memoryFiles(memFS()), s = new Session().files(files);
+  const path = ['meter.lisp'];
+  const file = files.open(path, { input: false, output: true, exists: 'SUPERSEDE', missing: 'CREATE' })!;
+  file.write(0, new TextEncoder().encode('(defvar *calls* 0) (incf *calls*) (provide :meter)'));
+  file.close(false);
+  let bytes: Uint8Array;
+  try {
+    s.platform().modules(() => '/meter.lisp');
+    assert.deepEqual(printed(s, '(require :meter) (require :meter) *calls*'),['1']);
+    s.evaluate('(defvar *f* (open "/meter.lisp"))');
+    assert.throws(() => s.image().save(), /open file stream/);
+    s.evaluate('(close *f*)');
+    bytes = s.image().save();
+  } finally { s.close(); files.close(); }
+  const fresh = restore(bytes);
+  try {
+    assert.deepEqual(printed(fresh, '(require :meter) (values *calls* (open-stream-p *f*) (namestring *f*))'),
+      ['1','NIL','"/meter.lisp"']);
+  } finally { fresh.close(); }
+});
+
+test('optional stream modules preserve bootstrap identity whether required before or after restore', () => {
+  for (const loaded of [false,true]) {
+    const src = `(require :ctk-gray)
+      (defclass sample-source (ctk.gray:fundamental-character-input-stream) ())
+      (defvar *source* (make-instance 'sample-source))`;
+    const s = restore(savedSession(loaded ? src : 'nil'));
+    try {
+      if (!loaded) s.evaluate(src);
+      assert.deepEqual(printed(s, `(require :ctk-gray)
+        (values (typep *source* 'stream) (stream-element-type *source*) (close *source*))`),
+        ['T','CHARACTER','T']);
+    } finally { s.close(); }
+  }
 });

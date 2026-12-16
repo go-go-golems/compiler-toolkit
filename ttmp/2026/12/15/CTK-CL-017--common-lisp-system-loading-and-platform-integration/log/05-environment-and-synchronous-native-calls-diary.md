@@ -393,3 +393,107 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/ffi-probe,test/packages/run,typecheck/packages/run; npm run -s gate -- unlink 67-foreign.local.ts
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8231
 ```
+
+## Step 8 — Fetch the exact SQLite archives on a fresh Gate runner
+
+The local build in `d4f9388d645f8eaa1e85084370858d03bcbaff78` used a source tree already present on this machine. Remote [r8215](../sources/34-platform-hosts.txt) passed both platform architectures and the SBCL calendar oracle. The separate native probe exposed a missing input on bling.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Replaced the preinstalled-data constraint with g.fetch. The fetch script loads the existing C manifest, checks version 3.54.1 and delegates archive verification and extraction to fetchProject. This uses the same data name, SHA-256 pins and source directory as the workbench and C workloads.
+
+### Why
+
+Gate can prepare a missing dependency on the assigned machine before the job starts. Making this explicit is reproducible on a fresh runner.
+
+### What worked
+
+[Gate r8245](../sources/35-fetch-verdict.txt) built the Node-API module and ran the scoped SQLite callback probe on both uu x64 and bling arm64.
+
+### What didn't work
+
+The first command below reported `cl/ffi-probe: error: no arm64 host has data:sqlite-3.54.1` and `(no log: no job ran them)`. While locating the existing implementation `rg -n 'fetch|extract' apps/c/realworld/{README*,*.ts} |head -35` returned `zsh:1: no matches found: apps/c/realworld/README*`. The file listing located apps/c/realworld/fetch.ts.
+
+### What I learned
+
+Data pinning and data availability are separate in Gate. The existing real-world suite declared the archive identities. Its setup alone did not download them for a new host.
+
+### What was tricky to build
+
+This check uses the public amalgamation archive and the full source archive referenced by the manifest. Avoid creating a second directory with the same pin and incomplete contents.
+
+### What warrants a second pair of eyes
+
+The version check prompts a deliberate review when the C workload pin changes.
+
+### What should be done in the future
+
+Use this same fetch for the generated SQLite binding test.
+
+### Code review instructions
+
+Read gate/67-foreign.ts, scripts/35-sqlite.mjs and apps/c/realworld/fetch.ts.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8231 cl/ffi-probe@arm64 --tail 40
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/ffi-probe; npm run -s gate -- unlink 67-foreign.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8245
+```
+
+## Step 9 — Retain synchronous exits and lease handles through nested calls
+
+Commit `c9bdc1ad37323cacf5ef6ad9811bb435beafaee7` fixed host data placement. The portable half of a native invocation can now be tested independently of C code generation.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Installed names use a per-call HostCall context. It roots callback closures and input packets, counts active borrows, registers opaque records with Heap.attach and holds a pending transfer until the host procedure returns. The JavaScript resource table is keyed by Lisp record identity. Disposer identity selects the exact binding. A released record contains only a type marker. The platform exposes open handle, active call and retained callback counts to inspection and checks for active resources at image creation.
+
+### Why
+
+A nested Machine.call stops at the current frame floor. Its Crossing packet is temporarily absent from the active VM frames. A collection after returning to C would discard a newly built return list unless that pending packet had a separate root.
+
+### What worked
+
+[Gate 67687bc7b1944d08](../sources/36-ownership.txt) passed [ten tests per mode](../sources/36-ownership-results.txt). A nested callback threw two newly allocated list values. The host collected after each callback had returned and the outer CATCH still received both lists. The independent handle test observed exactly one disposal for explicit release, one after collection and one at session close. [Gate 6c21e2f81b503e36](../sources/36-verified.txt) repeated both checks modes and the type check after restoring the planted fault.
+
+### What didn't work
+
+Removing the transferRoots loop deliberately caused [Gate a8cc6a341a869677](../sources/36-missing-packet.txt) to fail with `Error: unknown heap handle` in [the post-transfer printer](../sources/36-packet-fault-results.txt). Restoring the loop fixed it. `rg -n 'collect|stress|CTK.*GC|native\(' apps/common-lisp/test/{native,session}.test.ts |head -18` reported `rg: apps/common-lisp/test/native.test.ts: No such file or directory (os error 2)`. The native tests are in native-machine.test.ts.
+
+### What I learned
+
+Heap.attach retirement executes during collection. Like Streams.reap, the host table queues work for a later safe point. File cursors always abort orphaned streams. Foreign records carry a distinct disposer per declaring module. Keeping their queues with those respective owners avoids mixing resource types or adding an ownership protocol to Heap.
+
+### What was tricky to build
+
+A borrowed resource cannot be closed by a nested call. Each invocation owns its retained count, references and pending transfer. The callback converts a transfer to a stop signal immediately. The enclosing finally drops borrows and roots before handing the same cause back to the unwinder.
+
+### What warrants a second pair of eyes
+
+The C destructor must be synchronous and supplied by the trusted host. An inert record has no address, token or authority that could be activated by restoring an image.
+
+### What should be done in the future
+
+Generate C scalar, octet, string, handle and callback converters. Exercise the real C path through SQLite and a separate C library.
+
+### Code review instructions
+
+Inspect world/host-call.ts, transferRoots in machine.ts, the platform lifecycle and the two focused tests. Check that neither detaching a callback nor closing a handle can accidentally drop a parent invocation.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
+```

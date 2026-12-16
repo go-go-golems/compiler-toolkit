@@ -256,6 +256,40 @@ resolves paths once and calls LOAD on each in order using the current session.
 Passing paths directly to REQUIRE replaces the lookup. The loaded module calls
 PROVIDE when ready. Install a filesystem provider for actual loads.
 
+### Synchronous host calls
+
+A host function can accept a second parameter, the active `HostCall`. A call
+can retain a Lisp function, convert arguments in a temporary root scope and
+accept a synchronous stop decision.
+
+```ts
+const w = session.world
+session.platform().install(w.intern('VISIT'), 1, ([fn], call) => {
+  const visit = call.callback(fn, ([text]: [string], keep) => [keep(w.heap.string(text))])
+  for (const line of ['first', 'second']) if (visit(line)) break
+  return []
+})
+session.evaluate('(visit (lambda (text) (write-line text) nil))')
+const { activeCalls, openHandles, retainedCallbacks } = session.platform().describe()
+```
+
+The callback returns zero for NIL and one for any true value. An escaping
+condition or nonlocal transfer also requests cancellation. The suspended
+caller receives that transfer after the host function returns and releases
+its borrows. Never save the callback beyond the synchronous invocation.
+
+`call.own(dispose, value)` creates an opaque Lisp record. Use the same
+disposer identity for `call.borrow(dispose, word)` and `call.close(dispose, word)`.
+A borrow lasts until the call returns, including through recursive callbacks.
+Closing a borrowed handle is an error. Lisp should close resources explicitly
+in UNWIND-PROTECT. Collection queues forgotten handles for disposal outside
+the collector on the next host call or submission boundary. After a direct
+host-side collection, `platform.reap()` drains that queue. Session close
+releases every remaining handle. Active calls and live handles prevent
+image creation.
+
+### Gray streams
+
 The bundled module `(require :ctk-gray)` loads the `CTK.GRAY` classes and
 stream methods into the current world. This module is available before host
 module lookup. Ordinary CLOS subclasses participate in stream predicates.
@@ -616,7 +650,8 @@ The host chooses IO, registered functions and an execution backend for the
 new session. For example, `restore(bytes, s => s.files(files).use(native(nativeWindow)))`
 rebuilds the saved Core programs as native regions. Omit `use` for the VM.
 The callback runs once while the fresh kernel is idle, before reconnecting
-saved names. Install the same named platform operations there. Evaluation
+saved names. Install platform operations there with matching package, symbol, setter
+status and argument range. A fixed arity of `2` and `[2, 2]` agree. Evaluation
 and nested saves during setup are unavailable. The optional third argument
 sets the same `ArtifactLimits` as a compiled file.
 

@@ -113,6 +113,8 @@ Use `CLASS-OF` for dispatch and `TYPE-OF` for a type specifier. The latter can d
 
 A slot initializer or a `SATISFIES` check can run Lisp and change the receiver's layout. An assignment resolves its destination again after such a change. `SHARED-INITIALIZE` retains its original names and keyword associations, then looks up the current initializer, allocation and constraints for each chosen name. The [condition tests](test/condition-classes.test.ts) cover a separate case. A condition retains the names of its allocated fields, so a later inherited slot reorder cannot swap stored values. The condition and standard class protocols share [effective field construction](src/world/class-forms.ts).
 
+[`MAKE-CONDITION`](src/world/condition-classes.ts) also accepts positive intersections of nominal condition types. For `(and simple-error type-error)` the result has both sets of fields. When no term already supplies the requested type, the world defines a private subclass with the distinct most specific parents in first occurrence order. Repeating a request with the same ordered parents reuses that class, including after image restore. A `SATISFIES` constraint inspects the initialized object. This supports multiple inheritance without changing any relationship between standard condition classes.
+
 For a literal instance produced by a macro, supply a MAKE-LOAD-FORM method. This example saves the local slots while leaving class slots under control of the receiving world's definitions.
 
 ```lisp

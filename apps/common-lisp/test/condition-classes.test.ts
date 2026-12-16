@@ -9,7 +9,7 @@ import { MacroRuntime } from '../src/world/expand.ts';
 import { definition, fields, slotNames, suppliedValue } from '../src/world/class-forms.ts';
 import { ConditionClasses } from '../src/world/condition-classes.ts';
 import { printer } from '../src/world/printer.ts';
-import { Session } from '../src/world/session.ts';
+import { Session, restore } from '../src/world/session.ts';
 
 const stress = () => new World(new Heap({ stress: true, verify: true }));
 
@@ -177,6 +177,56 @@ test('a shared reader dispatches on the actual condition and the most specific s
               (type-of (make-condition '(and first-error both-errors))))`),
       ['1', '2', '3', 'BOTH-ERRORS']);
   } finally { session.close(); }
+});
+
+test('condition intersections preserve built-in precedence and reuse their class across image restore', () => {
+  const s = new Session(stress());
+  const inspect = `(let* ((type '(and simple-error type-error))
+      (c (make-condition type :datum 27 :expected-type 'symbol :format-control "bad"))
+      (class (class-of c)))
+    (values (typep c type) (subtypep (type-of c) type)
+            (not (subtypep 'simple-type-error 'simple-error))
+            (simple-condition-format-control c) (type-error-datum c) (type-error-expected-type c)
+            (eq class (class-of *saved*)) (eq class (find-class (type-of c)))
+            (null (symbol-package (type-of c)))))`;
+  const expected = ['T','T','T','"bad"','27','SYMBOL','T','T','T'];
+  try {
+    s.evaluate(`(defparameter *saved* (make-condition '(and simple-error type-error)))`);
+    assert.deepEqual(show(s, inspect), expected);
+    s.world.heap.collect();
+    const reopened = restore(s.image().save());
+    try {
+      assert.deepEqual(show(reopened, inspect), expected);
+      reopened.world.heap.verify();
+    } finally { reopened.close(); }
+  } finally { s.close(); }
+});
+
+test('positive conjunctions reuse inherited slots and respect requested local order and predicate timing', () => {
+  const s = new Session(stress());
+  try {
+    assert.deepEqual(show(s, `
+      (defvar *events* nil)
+      (define-condition left-issue (error)
+        ((a :reader left-value :initform (progn (push :init *events*) (list 3)))))
+      (define-condition right-issue (error) ((b :reader right-value :initarg :b)))
+      (define-condition unrelated (left-issue right-issue)
+        ((z :initform (push :unrelated *events*))))
+      (defmethod direction ((c left-issue)) :left)
+      (defmethod direction ((c right-issue)) :right)
+      (defun valid-pair (c) (push :check *events*) (= (car (left-value c)) (right-value c)))
+      (deftype two-issues () '(and (and left-issue error) right-issue left-issue))
+      (let ((l (make-condition '(and two-issues (satisfies valid-pair)) :b 3))
+            (r (make-condition '(and right-issue left-issue) :b 5)))
+        (values (left-value l) (right-value r) (direction l) (direction r) *events*
+                (typep l 'unrelated) (eq (class-of l) (class-of r))
+                (eq (class-of l) (class-of (make-condition (list 'and (find-class 'left-issue) 'right-issue) :b 3)))))`),
+    ['(3)','5',':LEFT',':RIGHT','(:INIT :CHECK :INIT)','NIL','NIL','T']);
+    assert.deepEqual(show(s, `(handler-case
+        (make-condition '(and two-issues (satisfies valid-pair)) :b 5)
+        (type-error (c) (right-value (type-error-datum c))))`), ['5']);
+    s.world.heap.verify();
+  } finally { s.close(); }
 });
 
 test('bad slots, missing readers and invalid class options report structured conditions', () => {

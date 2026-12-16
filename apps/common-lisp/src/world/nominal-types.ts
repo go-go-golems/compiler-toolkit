@@ -395,6 +395,14 @@ export abstract class NominalTypes {
     this.orders.set(name, order);
   }
 
+  /** Lookup by ordered direct supertypes uses symbol identity, including
+   * for private names that survive an image without a package binding. */
+  findDerived(parents: readonly Word[], accept: (name: Word) => boolean) {
+    for (const [name, bases] of this.parents)
+      if (bases.length === parents.length && bases.every((base, i) => base === parents[i]) && accept(name))
+        return name;
+  }
+
   /** With proposed parents, compute the order before publishing a definition. */
   precedence(name: Word, parents?: Word[]): readonly Word[] {
     if (parents) return linearize(name, key => key === name ? parents : this.parents.get(key) ?? []);

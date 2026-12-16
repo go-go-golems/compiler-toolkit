@@ -1,0 +1,149 @@
+#gate node_modules ready
+#gate cl/qual-condition-shapes: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/condition-classes.test.ts test/types.test.ts test/object-types.test.ts test/image.test.ts test/sequences.test.ts test/recovery.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/condition-classes.test.ts test/types.test.ts test/object-types.test.ts test/image.test.ts test/sequences.test.ts test/recovery.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T07:05:05.693Z
+#gate enforced: 535 of the tree's 9524 files (its declared inputs), traced
+✔ condition families preserve both paths through multiple inheritance (83.68828ms)
+✔ TYPEP primitives recognize intersections, exact interval endpoints and typed literals (188.058466ms)
+✔ standard condition slots preserve their object identity, NIL defaults and inheritance under GC (1585.733385ms)
+✔ definition and construction obey distinct dynamic environments and share lexical captures (10178.828211ms)
+✔ condition definitions are usable while compiling and relocate defaults, accessors and reports (14139.164773ms)
+✔ a shared reader dispatches on the actual condition and the most specific slot (3800.0628ms)
+✖ condition intersections preserve built-in precedence and reuse their class across image restore (3603.786565ms)
+✖ positive conjunctions reuse inherited slots and respect requested local order and predicate timing (7796.83372ms)
+✔ bad slots, missing readers and invalid class options report structured conditions (7738.699809ms)
+✔ slot operations distinguish missing, unbound, bound NIL and inherited shared slots (6148.514495ms)
+✔ a redefinition drops old class roots and leaves same-spelled types in another world alone (7741.057088ms)
+✔ inherited default initargs, repeated keys and a lexical report function use Lisp evaluation rules (4487.08211ms)
+✔ redeclaring shared allocation inherits an initializer without sharing the parent cell (4099.355341ms)
+✔ old condition locals keep their original offsets across inherited changes and current shared cells (5232.285271ms)
+✔ condition readers, writers and handlers share ordered inherited keys and all slot type checks (4128.138216ms)
+✔ field derivation is passive and combines declarations in precedence order (6.820442ms)
+✔ a reentrant default preserves pending inherited lexical initializers only while needed (3502.672327ms)
+✔ condition storage keeps empty and singleton histories distinct after new declarations (3448.742869ms)
+✔ publishing a pool for restored closures performs no top-level calls (1215.682791ms)
+✔ host bindings follow names across different registration orders (97.066596ms)
+✔ rehash restores identity lookup and retains the original table and nodes (1064.874069ms)
+✔ fresh ids preserve a package graph, shared cycles, raw limbs and negative zero (420.088153ms)
+✔ arena validation rejects malformed references, limbs, host bindings and tags (134.376197ms)
+✔ a saved host closure is resolved against the new registration, never its old number (75.289428ms)
+✔ direct and inherited class slots retain one shared cell across field relocation (1.278365ms)
+✔ stream state drops completed constituents and resumes a terminal chunk without a host read (91.835765ms)
+✔ readtable entries relocate syntax and Lisp handlers, opaque reader callbacks are rejected (7.76581ms)
+✔ session image resumes the next call, never replays initialization, retains old bindings and macros (854.286371ms)
+✔ saved worlds require the current kernel bindings and built-in type relationships (573.681575ms)
+✔ obsolete layouts migrate lazily and preserve shared cells, future classes and condition readers (1200.7629ms)
+✔ method identities survive removal, ordered reattachment, dispatch and redefinition (489.995001ms)
+✔ world liveness excludes externally retained weak targets while preserving strong aliases (463.72285ms)
+✔ restored hash keys, cycles, displaced arrays and captured variables preserve shared storage (498.674342ms)
+✔ reader functions, formatters, printers and logical translations are reattached (585.590316ms)
+✔ saving enforces an idle session, reader, file and metadata boundary (273.267895ms)
+✔ named host requirements include equivalent argument ranges and reject different ones (873.830553ms)
+✔ restoring modules loaded with REQUIRE preserves them without a new file capability (491.5722ms)
+✔ optional stream modules preserve bootstrap identity whether required before or after restore (1700.515417ms)
+✔ direct calls observe redefinition and protect packets without reading any source (514.656036ms)
+✔ reframing does not bypass digest, entry, program and closure checks (1434.823714ms)
+✔ both precedence domains honor parent order, diamonds, ties and cycles (275.834372ms)
+✔ a forward name resolves once, detached identities and existing subtype edges survive collection (123.893251ms)
+✔ class objects, type algebra, condition ancestry and nominal structures agree (9451.521481ms)
+✔ a captured host entry may redirect without retaining a fresh host callback per closure (580.901152ms)
+✔ a redirect holds its new target and arguments across allocations until the callee takes ownership (749.612143ms)
+✔ metaclasses distinguish callable and method records from extensible stream instances (163.62148ms)
+✔ a primitive failure carries its operands into a live Lisp handler before cleanup (10530.181263ms)
+✔ the runtime distinguishes cell, type, control and argument failures (7117.513494ms)
+✔ a declining warning handler permits output, MUFFLE-WARNING exits through cleanup (5930.103978ms)
+✔ CERROR offers a lazy report and returns only through its own CONTINUE (6096.804514ms)
+✔ reports write streamed text and invoke lexical closures, object output respects escaping (5296.769729ms)
+✔ the debugger hook executes with its previous value disabled and can recover without a client (3767.227875ms)
+✔ a live debugger separates passive inspection, report callbacks and lexical transfer (4463.063848ms)
+✔ BREAK disables the hook, and break-on-signals pauses before normal handler search (3360.428345ms)
+✔ returning interactive actions retain packets, leaving the stop runs protected cleanups exactly once (3859.045201ms)
+✔ bounds refer to active length while ARRAY-DIMENSION and AREF retain physical extent (934.771294ms)
+✔ overlapping displaced REPLACE and SUBSEQ writers snapshot only the selected range (4406.372003ms)
+✔ result planning uses fixed dimensions and element restrictions across a normalized type (4737.120258ms)
+✔ compound sequence requests choose storage before calling the mapper (111.806492ms)
+✔ construction preserves specialization, shape and fixed lengths across result operators (188.463911ms)
+✔ mapping and quantification use shortest length, primary values and early exits (78.840408ms)
+✔ REDUCE preserves association, projection order, fresh accumulators and NIL seeds (4549.744027ms)
+✔ all item and predicate variants agree on directional filtering and preserve nonselected positions (136.909973ms)
+✔ SEARCH, MISMATCH and duplicate comparisons root projected keys across a second allocation (4888.572606ms)
+✔ destructive operators retain specialization and update only the selected active range (81.314852ms)
+✔ MERGE and bottom-up stable sorting retain ties and handle uneven tails, empty runs and active vectors (3824.043743ms)
+✔ sequence callbacks run inside the caller dynamic extent and unwind through nested Machine.call (4396.836088ms)
+✔ adjustment in a callback keeps displaced vector accesses on the current backing store (3843.038477ms)
+✔ a compiled unit relocates keyword arguments, callbacks, projections and SETF writers into a fresh world (2597.32739ms)
+✔ MERGE tries the first sequence key first and retains both fresh keys across a second predicate call (3990.723071ms)
+✔ a transfer during a callback publishes no new active length and leaves the machine usable (3289.923498ms)
+✔ nested callbacks preserve pairwise projections across further Lisp execution and collection (3589.965753ms)
+✔ DEFTYPE optional and keyword defaults, nested destructuring, phases and fresh load (4473.632004ms)
+✔ SATISFIES preserves dynamic calls, multiple-value cases and condition transfers (4653.375349ms)
+✔ SUBTYPEP decides closed, open, unbounded and empty integer intervals and exact byte endpoints (813.749858ms)
+✔ exact real bounds honor representable float neighbors and canonical rational complexes (128.214221ms)
+✔ array shapes, cons products, nominal conditions and opaque predicates have distinct certainty rules (5350.700389ms)
+✔ MAKE-CONDITION tests predicate constraints on the initialized record (2607.853441ms)
+✔ DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexical environments (4338.413019ms)
+✔ STRING is a union when discriminating and creates CHARACTER storage when constructing (1756.879609ms)
+✔ TYPE-OF returns a recognizable type for every visible representation including rank and capacity (2218.732788ms)
+✔ TYPE-OF reports a recognizable subtype of each integer class and sign restriction (1718.385535ms)
+✔ method and condition class precedence agrees with nominal membership and dispatch (1647.269548ms)
+✔ SXHASH treats signed zero as similar without changing EQL key identity (1122.973822ms)
+ℹ tests 84
+ℹ suites 0
+ℹ pass 82
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 103212.318501
+
+✖ failing tests:
+
+test at test/condition-classes.test.ts:182:1
+✖ condition intersections preserve built-in precedence and reuse their class across image restore (3603.786565ms)
+  Error: <string>:22: expected a condition type
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: expected a condition type
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/conditions.ts:155:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/machine.ts:727:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }
+
+test at test/condition-classes.test.ts:205:1
+✖ positive conjunctions reuse inherited slots and respect requested local order and predicate timing (7796.83372ms)
+  Error: <string>:644: expected a condition type
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: expected a condition type
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/conditions.ts:155:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/machine.ts:727:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0615ee-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }

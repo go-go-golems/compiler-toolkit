@@ -276,6 +276,25 @@ Trying each branch by running the mapping function is unsound. The function can 
 
 In commit-level verification `Types.withType` supplies a normalized node and a membership operation scoped to its heap roots. `resultKind` uses the direct array case or proves coverage of a candidate with `subset`. For a compound vector constraint the candidates are exactly the storage representations defined in `arrays.ts`, each with the requested length and simple storage. The mapper runs only after selection. The two new tests failed on the previous constructor. `sources/10-sequences.tsv` records the rerun through all 3,287 original sequence cases. Every case matched. This is a VM observation. The targeted type and sequence group passed 51 per checking mode.
 
+### Construct conditions from positive nominal constraints
+
+The archived `MAKE-CONDITION.4` asks for `(and simple-error type-error)`. The original name is marked as a specification question. SBCL rejects that request in the independent comparison. The [constructor](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_cnd.htm) accepts a type specifier for a subtype of condition. CTK can support a useful class of compound requests without changing any relationship between the standard classes. In particular, making [SIMPLE-TYPE-ERROR](https://www.lispworks.com/documentation/HyperSpec/Body/e_smp_tp.htm) a subtype of SIMPLE-ERROR would add an edge between two standard condition types. The [condition hierarchy rules](https://www.lispworks.com/documentation/HyperSpec/Body/e_cnd.htm) allow an implementation to introduce further common subtypes while reserving relationships between the specified ones.
+
+Continue accepting class and symbol designators, aliases, existing witnesses in alternatives, and a constraint whose predicate inspects initialized slots. For a positive conjunction of nominal condition classes, flatten nested conjunctions, remove duplicates and discard a class when another parent already implies it. Preserve the first occurrence order among the remaining parents. If a named term satisfies the whole request, use it. Otherwise choose a private subclass with precisely those parents and no declarations of its own. Use the regular precedence algorithm, inherited fields, initforms and generic dispatch. A conflicting local precedence order is checked by the existing graph builder.
+
+```text
+normalize once inside the rooted type scope
+look for a named term proved to satisfy the constraint
+if a predicate needs a record, postpone it until after initialization
+if a positive intersection still needs a common subclass
+    use the same private identity for the same ordered parents
+    define it in the existing nominal graph on first use
+initialize exactly one condition using the ordinary creation path
+evaluate a remaining predicate on that record
+```
+
+The simplest alternative of choosing an arbitrary user-defined descendant can introduce unrelated initializers or default arguments. The implementation instead uses a private uninterned name and the existing nominal graph. The graph and the class records already persist in the image. A separate unbounded object cache would duplicate that owner. Like explicit condition definitions, distinct synthesized class identities live in the current world. The test needs to distinguish reuse of one shape from allocating a class for every call. Leave arbitrary Boolean constraint solving and searching for values satisfying Lisp predicates to later work.
+
 ## Read the current evidence correctly
 
 The [upstream ANSI tests](https://github.com/sbcl/ansi-test) are a source of executable examples. Registration identifies named tests and their expected values. The local harness supplies any helper definitions needed to execute an expression. A differential run executes a chosen input under another implementation, such as SBCL, and compares the observations. A semantic obligation can require many such cases, and a single case can exercise many obligations.

@@ -535,3 +535,109 @@ python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03
 python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial --save 09-order /home/manuel/.cache/ctk-gate/gated/local-jobs/6b6b01-j2/log
 python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --save 09-reader /home/manuel/.cache/ctk-gate/gated/local-jobs/82dd20-j3/log
 ```
+
+## Step 9 — Resolve compound sequence shapes before constructing a result
+
+Commit `ee7a339` closes the two MAP discrepancies from the first ordered run. I integrated the system, deployment and printer branches at `99389c3`, `29058bb` and `ef02a23` respectively.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Replaced the one-use array-only type accessor with `Types.withType`. The normalized type and its membership callback live within the same root scope. The caller can retain an expanded type while Lisp code constructs a new result.
+- Kept direct selection for list, cons, null and concrete array types. For compound vectors, reused the storage inventory and subtype proof at a fixed length. No mapper runs during the proof.
+- Added two focused tests including a stressed GC run and allocated arguments. Exercised MAP, COERCE, CONCATENATE, MERGE and MAKE-SEQUENCE.
+
+### Why
+
+Original `MAP.48` specified a length that matched the second alternative. `MAP.ERROR.11` requested a length matching neither. Retrying a function with a different representation could duplicate effects.
+
+### What worked
+
+At tree `4185c239bc6010af` the focused tests passed 51 in each mode. Typecheck passed. The VM chapter matched all 3,287 original cases in `10-sequences.tsv`, with digest `21edd488b16324ea4a10aaf8d8349aa0e8d132d42e5b902012856d2e3469cc14`.
+
+### What didn't work
+
+The initial runs failed at `sequences.lisp:89: expected a concrete sequence result type` and `sequences.lisp:340: expected a concrete sequence result type`. The original negative MAP case caught the right condition but found that the reported offending datum satisfied its purported expected type. The new mismatch path reports the requested length and the actual type constraint.
+
+### What I learned
+
+The subtype operation already models disjunction and intersection, including upgraded element types. Allocation can ask a finite number of concrete questions without reverse engineering the syntax or running callbacks.
+
+### What was tricky to build
+
+CHARACTER and NIL are both specializations accepted by STRING. Preserve the existing rule that a requested string uses CHARACTER. For an unspecified element use T. Leave incompatible specializations ambiguous rather than taking the first term.
+
+### What warrants a second pair of eyes
+
+Review `withType` in types.ts and the lifetime of a constructed list during a SATISFIES predicate. Inspect the two directions of the length mismatch test.
+
+### What should be done in the future
+
+Apply the same rooted type scope to the unresolved condition conjunction. Compare both application and installed module behavior on the integrated build.
+
+### Code review instructions
+
+Read `sources/09-order.incomplete.json` entries MAP.48 and MAP.ERROR.11 alongside `test/sequences.test.ts`. The complete sequence receipt is independent of the initial stopped tree.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/59-shapes.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-shapes --suites cl/qual-shapes; npm run -s gate -- unlink 59-shapes.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/59-shapes.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-shapes,cl/rt-vm-sequences,typecheck/apps/common-lisp --suites cl/qual-shapes,cl/rt-vm-sequences,typecheck/apps/common-lisp; npm run -s gate -- unlink 54-chapters.local.ts; npm run -s gate -- unlink 59-shapes.local.ts
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --save 10-sequences /home/manuel/.cache/ctk-gate/gated/local-jobs/7114d0-j3/log
+```
+
+## Step 10 — Construct positive condition intersections inside the existing nominal graph
+
+The original `MAKE-CONDITION.4` uses two built-in condition types. There is no declared term with both contracts. I implemented the intersection as an additional private condition subtype. The standard type graph retains the same answers for queries between existing types.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Reviewed the constructor, the condition section of the HyperSpec and the existing class, slot, method, type proof and image machinery. Wrote two stress cases and the Gate configuration first. Refactored `ConditionClasses.make` to run its initializer under the normalized type scope. Added a lookup on the ordered direct parents of a class and kept all condition-specific policy in the constructor. Added nested order and computed class designators to the second test after inspecting the traversal.
+
+### Why
+
+Reparenting SIMPLE-TYPE-ERROR changes a standard relationship. Choosing an arbitrary user-defined subclass makes unrelated initforms run. A separate registry of synthetic classes would duplicate the authoritative state restored by the image loader.
+
+### What worked
+
+The first corrected attempt passed type checking and 84 cases in each checking mode. The tests inspect class identity before and after restore, inherited state, dispatch, checks after initialization, a predicate rejection and forced collection.
+
+### What didn't work
+
+The baseline job 0615ee-j2 completed 82 of 84 checks. The two new cases stopped with `Error: <string>:22: expected a condition type` and `Error: <string>:644: expected a condition type`. See `sources/11-before.txt`. The first working traversal used breadth-first search, which could prioritize a later sibling over an earlier nested class. I changed it to a left-to-right stack walk and strengthened the test.
+
+### What I learned
+
+The existing subtype proof never calls a SATISFIES function. Calling it after initialization makes a user slot reader legal and gives a precise object to a handler on a false result. The same strategy keeps the derived class name private across restore.
+
+### What was tricky to build
+
+Projection onto most-specific parents must follow alias expansion and preserve relative order. The method chosen by the two reverse requests in the test differs. A class set sorted by numeric heap handles would not preserve this distinction.
+
+### What warrants a second pair of eyes
+
+Review definition invalidation of the derived layouts and the retention of names over a long-lived world. The intended scope is positive nominal constraints with constructible witnesses. General solving of arbitrary user predicates is out of scope.
+
+### What should be done in the future
+
+Finish the strengthened case and full ordered execution. Preserve both native service-only cases and code invocations in the evidence.
+
+### Code review instructions
+
+Read apps/common-lisp/src/world/condition-classes.ts starting at intersection, then nominal-types.ts, followed by the two adjoining tests in test/condition-classes.test.ts.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/60-condition-shapes.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-condition-shapes --suites cl/qual-condition-shapes; npm run -s gate -- unlink 60-condition-shapes.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/60-condition-shapes.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-condition-shapes,typecheck/apps/common-lisp --suites cl/qual-condition-shapes,typecheck/apps/common-lisp; npm run -s gate -- unlink 60-condition-shapes.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/60-condition-shapes.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-native-lists,cl/qual-condition-shapes,typecheck/apps/common-lisp --suites cl/rt-native-lists,cl/qual-condition-shapes,typecheck/apps/common-lisp; npm run -s gate -- unlink 60-condition-shapes.local.ts; npm run -s gate -- unlink 54-chapters.local.ts
+```

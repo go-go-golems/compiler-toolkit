@@ -346,7 +346,12 @@ export class Formatter {
       case 'T': {
         const target = count(p[0], 1), step = count(p[1], 1);
         if (colon) pretty.tab(stream, at ? 'SECTION-RELATIVE' : 'SECTION', target, step);
-        else put(repeat(' ', tabSpaces(io.column(stream), target, step, at)));
+        else {
+          const column = io.column(stream);
+          const spaces = tabSpaces(column, target, step, at);
+          if (!io.directGray(stream) || !io.gray.test(stream, 'ADVANCE-TO-COLUMN', h.integer(BigInt(column + spaces))))
+            put(repeat(' ', spaces));
+        }
         break;
       }
       case 'I': pretty.indent(stream, colon, count(p[0], 0, true)); break;

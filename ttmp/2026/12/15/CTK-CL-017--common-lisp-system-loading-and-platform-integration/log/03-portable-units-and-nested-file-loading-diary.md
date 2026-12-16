@@ -362,3 +362,63 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8238 cl/file-receive@x64 --tail 36 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-x64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-x64.txt|cut -c1-180
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8238 cl/file-receive@arm64 --tail 36 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-arm64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/17-arm64.txt|cut -c1-180
 ```
+
+## Step 7 — Load the upstream stream systems and protect named constants
+
+`223f68e` loads Trivial Gray Streams and Flexi Streams through the real ASDF port. This step establishes method and class ownership. The next step connects the I/O primitives.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Merged ASDF and platform work. Registered stream class layout and CLOS fallback methods in every kernel. Added the CTK.GRAY implementation module to REQUIRE. Checked both source hashes before adding a CTK feature branch to the two TGS files in the fixture. Kept aggregate constants as global references in Core.
+
+### Why
+
+The first port probe established that STREAM had no inheritable layout and CLOSE had an incompatible non-generic binding. Compiling a direct table reference inside a later compilation unit would duplicate its identity.
+
+### What worked
+
+`sources/18-agg-log.txt` records compilation and loading of both systems on tree `2f08e166fc0bf5f8`. `18-activation.txt` records typechecking and nine tests with checks off and on. The library generator included the separate module in the manifest.
+
+### What didn't work
+
+The probe captured `Error: <string>:0: expected a standard instance class`, `Error: <string>:0: cannot redefine a non-generic binding as a generic function` and `Error: asdf.lisp:294104: /trivial-gray-streams/package.lisp:2051: invalid dot token`. Upstream includes a deliberate unsupported-implementation reader branch. The first Flexi run reported `Error: asdf.lisp:294104: cannot save record literal`. A diagnostic run with `--trace` identified `Error: asdf.lisp:294104: /flexi-streams/external-format.lisp: cannot save record literal HASH-TABLE`. See the probe, flexi and record logs in sources.
+
+### What I learned
+
+The named Flexi constant was a hash table. Inlining makes two EQ references to one named object turn into different objects across files. Symbols and scalar numbers can still be represented directly.
+
+### What was tricky to build
+
+CTK.GRAY must load within the current dynamic world and leave the package of its caller intact. Fresh kernels need the host methods before restoring a world that already has Lisp methods.
+
+### What warrants a second pair of eyes
+
+Review `world/resolve.ts` with the cross-file named aggregate test. The change deals with named constants. Arbitrary quoted host records are still rejected.
+
+### What should be done in the future
+
+Connect the native stream protocol to Lisp methods and check upstream invocations and clients.
+
+### Code review instructions
+
+Start with `scripts/12-gray-port.mjs` and `lib/gray.lisp`. Inspect the compiled module manifest and the order of class and generic setup in session.ts.
+
+### Technical details
+
+```sh
+git merge --no-edit 14baaa0
+git merge --no-edit 64fe4da
+git merge --no-edit cd96c18
+git merge --no-edit c9d95e3
+npm run -s embed-library --workspace apps/common-lisp
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/12-gray-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/12-gray-probe; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/gray,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/gray,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/flexi && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/flexi && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/flexi && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/gray,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/gray,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-gray.local.ts
+```

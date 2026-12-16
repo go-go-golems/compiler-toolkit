@@ -1,0 +1,26 @@
+.gate.d/81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts
+.gate.d/82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts
+.gate.d/83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts
+.gate.d/84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+test ctk-cl/018-install for ctk-cl-018-install on tree 1b71a0ccdc350529 (HEAD 83a378b + changes): 11 demands, 11 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/install-probe                    x64
+  required    cl/install-probe                    arm64
+  required    cl/install-clean                    x64
+  required    cl/install-clean                    arm64
+  required    cl/install-artifacts                x64
+  required    cl/install-artifacts                arm64
+  required    cl/install-upgrade                  x64
+  required    cl/install-upgrade                  arm64
+  required    cl/install-systems                  x64
+  required    cl/install-systems                  arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 1b71a0ccdc350529 in 2.2 s
+uu: copied tree 1b71a0ccdc350529 in 9.7 s
+submitted r8794: test ctk-cl/018-install: 11 items, expected about 2 min (measured times)
+r8794
+npm run gate -- wait r8794   (explain ID: why one waits)
+removed .gate.d/81-install.local.ts, .gate.d/82-artifacts.local.ts, .gate.d/83-compatibility.local.ts, .gate.d/84-systems.local.ts

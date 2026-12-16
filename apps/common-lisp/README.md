@@ -1,5 +1,7 @@
 # Common Lisp on CTK
 
+[Install the private source workspace offline](docs/install.md) for a separate runtime with its own dependency lock and native tools.
+
 ## Interactive bytecode
 
 From the repository root, start a persistent session or send it the [counter example](examples/counter.lisp).

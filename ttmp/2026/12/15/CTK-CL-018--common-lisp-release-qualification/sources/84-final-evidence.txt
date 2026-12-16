@@ -1,0 +1,254 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+r8794 cl/install-clean @x64 (job j8798 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8798/log, its last 22 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/install-clean: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-clean.mjs /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8798/work
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8798/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T06:37:07.718Z
+    | #gate enforced: 577 of the tree's 9345 files (its declared inputs), traced
+    | tools linux x64 v24.18.0 11.16.0 cc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0 GNU ld (GNU Binutils for Ubuntu) 2.38
+    | production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+    | inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+    | built node e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | built npm e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+    | imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+    | consumer v24.18.0 x64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+    | REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+    | imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+    | consumer v24.18.0 x64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+    | refusal Error: expected a locked workspace for @go-go-golems/rv32
+    | refusal Error: stale apps/common-lisp/src/world/library-sources.ts, run npm run embed-library -w apps/common-lisp
+    | refusal Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@go-go-golems/compiler-toolkit' imported from /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8798/work/second root/deeper/release/apps/common-lisp/src/index.ts
+    | REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+    | imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+    | consumer v24.18.0 x64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+    | reinstalled after removal
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+r8794 cl/install-artifacts @x64 (job j8800 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8800/log, its last 53 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/install-artifacts: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-artifacts.mjs /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8800/work
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8800/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T06:37:08.068Z
+    | #gate enforced: 576 of the tree's 9345 files (its declared inputs), traced
+    | tools linux x64 v24.18.0 11.16.0 cc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0 GNU ld (GNU Binutils for Ubuntu) 2.38
+    | production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+    | inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+    | built node e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | built npm e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | checks false writer vm reader native
+    | write vm call native entries 0 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",325014,"5d46a79ac97085a478b78a27eaad80327c7c44d4961a77c048e13e1632bb7c8b"]]
+    | rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+    | rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/3
+    | read native call native entries 27 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native call native entries 27 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | checks false writer native reader vm
+    | write native call native entries 27 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",325019,"52155338890382303f504046a09e4a68cc1b37e02520c14496e6b9e54f95ea2f"]]
+    | rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+    | rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/3
+    | read vm call native entries 0 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm call native entries 0 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | checks true writer vm reader native
+    | write vm call native entries 0 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",325014,"46a0429b9feba08ccf2ee41ed64eef6523d318443ab0038814337fdd81fd47b0"]]
+    | rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+    | rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/3
+    | read native call native entries 27 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native call native entries 27 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | checks true writer native reader vm
+    | write native call native entries 27 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",325011,"0b257a85d1fbc2bf7913b699813dd6b5536c5ed7a07f94f51be81f6af3e816fc"]]
+    | rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+    | rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/3
+    | read vm call native entries 0 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm call native entries 0 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+r8794 cl/install-systems @x64 (job j8804 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8804/log, its last 43 lines:
+    | #gate node_modules ready (another job prepared it)
+    | cached input ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc/cl-asdf/make-asdf.sh
+    | #gate cl/install-systems: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-systems.mjs /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8804/work /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8804/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T06:37:08.205Z
+    | #gate enforced: 581 of the tree's 9345 files (its declared inputs), traced
+    | tools linux x64 v24.18.0 11.16.0 cc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0 GNU ld (GNU Binutils for Ubuntu) 2.38
+    | production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+    | inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+    | built node e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | built npm e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | A unchecked cold
+    | installed v24.18.0 x64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7"}
+    | cold compiled ["macros","logic"] loaded ["macros","logic"]
+    | call 41 native entries 4
+    | call 42 native entries 4
+    | same session compiled [] loaded []
+    | call 43 native entries 4
+    | call 44 native entries 4
+    | saved 4515893 8cb776a9c7878321210be2de8fe49c78f853d41b52b80b6a9aec6f16df9b18ca
+    | B checked restore
+    | installed v24.18.0 x64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7"}
+    | restored 8cb776a9c7878321210be2de8fe49c78f853d41b52b80b6a9aec6f16df9b18ca
+    | start 45 native entries 4
+    | resumed load compiled [] loaded []
+    | call 46 native entries 4
+    | call 47 native entries 4
+    | B checked warm, provider edit, repair
+    | installed v24.18.0 x64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7"}
+    | new session compiled [] loaded ["macros","logic"]
+    | call 41 native entries 4
+    | call 42 native entries 4
+    | provider edit compiled ["macros","logic"] loaded ["macros","logic"]
+    | call 42 native entries 4
+    | call 44 native entries 4
+    | dependent inputs [["/sample/provider.asd","dd7f2f0721e24ba9b41abdb45be6c910c613f1ed48eeeb74533287f7f279d822"],["/sample/macros.lisp","1867138a33fc5389d3ac2b31823be480af3d78ea8da5ba7853cad5250c4a1fee"],["/cache/sample/macros.ctkfasl","b968d00d080dfbb944bedd78f2d788984803ab94ec9ebc7c76d331c8852127e9"],["/sample/client.asd","9ecdc210c48032fc57e0f6a1527a4ba29694b2530c6dd4028b26f0d21714a8c7"],["/sample/logic.lisp","e0361b0a815363f2ef62c720fb309a8a05ab9a425807c02a7cf2db40e5df8729"]]
+    | repair client compiled ["logic"] loaded ["logic"]
+    | call 42 native entries 4
+    | call 44 native entries 4
+    | A unchecked clean build of edited provider
+    | installed v24.18.0 x64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7"}
+    | clean rebuild compiled ["macros","logic"] loaded ["macros","logic"]
+    | call 42 native entries 4
+    | call 44 native entries 4
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+r8794 cl/install-clean @arm64 (job j8799 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j8799/log, its last 22 lines:
+    | #gate node_modules ready
+    | #gate cl/install-clean: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-clean.mjs /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8799/work
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8799/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T06:38:32.939Z
+    | #gate enforced: 577 of the tree's 9345 files (its declared inputs), traced
+    | tools linux arm64 v26.8.1 11.19.0 cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 GNU ld (GNU Binutils for Ubuntu) 2.42
+    | production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+    | inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+    | built node e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | built npm e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+    | imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+    | consumer v26.8.1 arm64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+    | REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+    | imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+    | consumer v26.8.1 arm64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+    | refusal Error: expected a locked workspace for @go-go-golems/rv32
+    | refusal Error: stale apps/common-lisp/src/world/library-sources.ts, run npm run embed-library -w apps/common-lisp
+    | refusal Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@go-go-golems/compiler-toolkit' imported from /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8799/work/second root/deeper/release/apps/common-lisp/src/index.ts
+    | REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+    | imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+    | consumer v26.8.1 arm64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+    | reinstalled after removal
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+r8794 cl/install-artifacts @arm64 (job j8801 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j8801/log, its last 53 lines:
+    | #gate node_modules ready
+    | #gate cl/install-artifacts: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-artifacts.mjs /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8801/work
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8801/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T06:38:01.622Z
+    | #gate enforced: 576 of the tree's 9345 files (its declared inputs), traced
+    | tools linux arm64 v26.8.1 11.19.0 cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 GNU ld (GNU Binutils for Ubuntu) 2.42
+    | production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+    | inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+    | built node e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | built npm e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | checks false writer vm reader native
+    | write vm call native entries 0 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",325011,"bd94f57348f27b148cd9f8fe4e6bf2403975364385c97e3c35e6f43297256385"]]
+    | rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+    | rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/3
+    | read native call native entries 27 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native call native entries 27 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | checks false writer native reader vm
+    | write native call native entries 27 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",325019,"2856a9882cb45e761fb7e79a4a2540112cf86feeca34d13ec3651e1d892dfd7f"]]
+    | rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+    | rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/3
+    | read vm call native entries 0 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm call native entries 0 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | checks true writer vm reader native
+    | write vm call native entries 0 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",325014,"40a4b88ada81b07ff97fb9edfce7b7c346629ce317afffda5f3a7aec0d4c1612"]]
+    | rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+    | rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/3
+    | read native call native entries 27 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native call native entries 27 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | checks true writer native reader vm
+    | write native call native entries 27 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",325011,"1c372021e6f67cc07f324118bb0378135f977a8ec14a3794d74ed1d5ca6fca05"]]
+    | rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+    | rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/3
+    | read vm call native entries 0 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm call native entries 0 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | read vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+    | rollback native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+r8794 cl/install-systems @arm64 (job j8805 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j8805/log, its last 43 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | cached input ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc/cl-asdf/make-asdf.sh
+    | #gate cl/install-systems: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-systems.mjs /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8805/work /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8805/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T06:37:07.288Z
+    | #gate enforced: 581 of the tree's 9345 files (its declared inputs), traced
+    | tools linux arm64 v26.8.1 11.19.0 cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 GNU ld (GNU Binutils for Ubuntu) 2.42
+    | production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+    | inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+    | built node e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | built npm e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | A unchecked cold
+    | installed v26.8.1 arm64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7"}
+    | cold compiled ["macros","logic"] loaded ["macros","logic"]
+    | call 41 native entries 4
+    | call 42 native entries 4
+    | same session compiled [] loaded []
+    | call 43 native entries 4
+    | call 44 native entries 4
+    | saved 4515873 e2be96aa6744818d63119ac959c25e717568269f0669b329608a5f57d4f663c9
+    | B checked restore
+    | installed v26.8.1 arm64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7"}
+    | restored e2be96aa6744818d63119ac959c25e717568269f0669b329608a5f57d4f663c9
+    | start 45 native entries 4
+    | resumed load compiled [] loaded []
+    | call 46 native entries 4
+    | call 47 native entries 4
+    | B checked warm, provider edit, repair
+    | installed v26.8.1 arm64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7"}
+    | new session compiled [] loaded ["macros","logic"]
+    | call 41 native entries 4
+    | call 42 native entries 4
+    | provider edit compiled ["macros","logic"] loaded ["macros","logic"]
+    | call 42 native entries 4
+    | call 44 native entries 4
+    | dependent inputs [["/sample/provider.asd","dd7f2f0721e24ba9b41abdb45be6c910c613f1ed48eeeb74533287f7f279d822"],["/sample/macros.lisp","1867138a33fc5389d3ac2b31823be480af3d78ea8da5ba7853cad5250c4a1fee"],["/cache/sample/macros.ctkfasl","b968d00d080dfbb944bedd78f2d788984803ab94ec9ebc7c76d331c8852127e9"],["/sample/client.asd","9ecdc210c48032fc57e0f6a1527a4ba29694b2530c6dd4028b26f0d21714a8c7"],["/sample/logic.lisp","e0361b0a815363f2ef62c720fb309a8a05ab9a425807c02a7cf2db40e5df8729"]]
+    | repair client compiled ["logic"] loaded ["logic"]
+    | call 42 native entries 4
+    | call 44 native entries 4
+    | A unchecked clean build of edited provider
+    | installed v26.8.1 arm64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7"}
+    | clean rebuild compiled ["macros","logic"] loaded ["macros","logic"]
+    | call 42 native entries 4
+    | call 44 native entries 4

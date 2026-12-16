@@ -1,0 +1,10 @@
+#gate node_modules ready
+#gate cl/install-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-probe.mjs /home/manuel/.cache/ctk-gate/gated/local-jobs/aced74-j2/work
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/aced74-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:56:20.357Z
+#gate enforced: 570 of the tree's 9200 files (its declared inputs), traced
+Node v24.18.0 linux x64 Node-API 10 cc cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+npm 11.16.0
+added 2 packages in 839ms
+installed [ '@stage-probe/app', '@stage-probe/lib' ]
+17 file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aced74-j2/work/stage%20with%20space/apps/test/main.ts
+literal node_modules 1     throw new ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING(filename);

@@ -1,0 +1,53 @@
+#gate node_modules ready
+#gate cl/install-artifacts: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-artifacts.mjs /home/manuel/.cache/ctk-gate/gated/local-jobs/09170c-j2/work
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/09170c-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T06:12:13.955Z
+#gate enforced: 576 of the tree's 9220 files (its declared inputs), traced
+tools linux x64 v24.18.0 11.16.0 cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0 GNU ld (GNU Binutils for Ubuntu) 2.42
+production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+built node f6f291a22c5fee21bc4575b3d68222acfe1c30ac9d1c6e06d87b5f1692eba9ac 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+built npm f6f291a22c5fee21bc4575b3d68222acfe1c30ac9d1c6e06d87b5f1692eba9ac 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+checks false writer vm reader native
+write vm call native entries 0 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",324824,"8ea9d5278dd72855399e501986ab27fa0e830e22528182c823f8c57f1748a662"]]
+rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/2
+read native call native entries 27 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read native call native entries 27 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+rollback vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+rollback vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+checks false writer native reader vm
+write native call native entries 27 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",324824,"71bea7ebfc893b429ce23f67ef0c1039b1265b8ea79e4b25514bc160bc7c6e9b"]]
+rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/2
+read vm call native entries 0 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read vm call native entries 0 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+rollback native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+rollback native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+checks true writer vm reader native
+write vm call native entries 0 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",324821,"b5c44d881b6afaee33269a8ca52494c703d00a0b27997b7a06f2d057624f0a26"]]
+rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/2
+read native call native entries 27 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read native call native entries 27 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+rollback vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+rollback vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+checks true writer native reader vm
+write native call native entries 27 ["45","1","3","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+sent [["state.lisp",1214,"6d8beb9015ff9b559c8620a0838b7262a9867f98af97f3102b92d056186fe10e"],["state.fasl",9030,"974db005ded8d84103e7dae400461fc9f38b4018fc06f4898c9b13dc04244ba0"],["state.img",324821,"72b3c34863d49f42af4c054edac8c075047fc499b48e816a87bf7b2e6bff0e7d"]]
+rejected wrong format, truncation, corrupt checksum for CTK-FASL/1
+rejected wrong format, truncation, corrupt checksum for CTK-IMAGE/2
+read vm call native entries 0 ["43","1","1","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read vm call native entries 0 ["50","1","8","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read vm start native entries 0 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+read vm start native entries 0 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+rollback native start native entries 27 ["48","1","6","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]
+rollback native start native entries 27 ["55","1","13","T","T","T","(UNSIGNED-BYTE 8)","(128 255)"]

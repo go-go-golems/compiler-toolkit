@@ -713,3 +713,63 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 node ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/13-project.mjs ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-13-flexi.jsonl | tee ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-estimate.txt
 npm run -s gate -- unlink 63-transcode.local.ts
 ```
+
+## Step 13 — Partition the upstream product and verify the non-comparison suites
+
+The long request is partitioned by inputs. I kept all data files, upstream copy functions and comparisons. Commit `8b6d2f8` adds the selection logic, scheduled groups, initial job evidence and the coverage verifier.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Bound `*test-files*` to one text family and called the original `compare-files` function. The GBK family provided the smallest complete probe with 3 inputs, 3 outputs and 8 strategy/direction combinations.
+- Tested a one-row subset on the same family. The selection callback receives the original cross-product, checks its length and retains complete rows by source filename. UNWIND-PROTECT restores the original function in the private fixture. The five Unicode jobs each select three input names and retain all fifteen destinations.
+- Added `13-coverage.mjs` to read the per-job terminal summaries and the original upstream progress dots, compare them to independently counted files and check for source overlaps or omissions. The first deliberately incomplete run confirmed missing files were caught.
+- Rechecked both host architectures after merging the native resource-management and foreign-call changes.
+
+### Why
+
+One unsplit Unicode request would consume most of the projected time. The five natural input groups exercise UTF-8 and both byte orders of UTF-16 and UTF-32. Each one independently covers LF, CR and CRLF, avoiding arbitrary time cutoffs or repeated subsets.
+
+### What worked
+
+XJT succeeded in 72 comparisons and the subset probe in 24. The full Russian and Mac families passed 288 each. Gate r8422 passed 13/13 items including 66 Gray cases, 6 octet cases and 80 array regressions in both modes on each architecture. TGS, Flexi and the bidirectional artifact receivers also passed. The long local `cl/flexi-corpus` run completed all eight non-comparison groups, including `sequence-tests`, `unread-char-tests` and `string-tests`. `sources/13-corpus-log.txt` contains the primary results.
+
+### What didn't work
+
+The planned partial-input check `13-coverage-before.txt` failed as intended. It reported `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:` after enumerating only fifteen source files. The saved log lists missing Hebrew, Kafka, Tilton and Unicode inputs. The subset pilot has its own filename so it cannot inflate the final count.
+
+### What I learned
+
+Each upstream dot is one completed check in the file suite. Other suites choose different progress intervals. The coverage verifier relies only on the file suite’s one-to-one progress convention and the upstream Boolean result. The other eight groups are reported by their success values.
+
+### What was tricky to build
+
+An ordinary LET on the input file list is sufficient for six families. Splitting the Unicode group by restricting its encoding list would also remove valid output columns. Keeping all outputs requires selecting the source half of each generated pair after the upstream enumerator constructs it.
+
+### What warrants a second pair of eyes
+
+The group selector only affects the test fixture. Review the four arguments to COPY-FILE and the nested loops in `flexi-streams/test/test.lisp`. Verify `13-coverage.mjs` includes exactly the production job logs, with each actual source listed once.
+
+### What should be done in the future
+
+Collect the remaining logs from r8436 and r8506 and rerun `cl/flexi-coverage` on the full inventory. The latter five jobs are submitted through the ordinary shared scheduler so queued times can differ from the projection.
+
+### Code review instructions
+
+Start with `gate/62-gray.ts` and `scripts/13-transcodes.mjs`, inspect the full XJT output in `13-files-xjt.txt` and the single-source probe in `13-subset-log.txt`. The negative audit case is `13-coverage-before-log.txt`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/flexi-corpus && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-corpus; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- plan test --base 54feebc --suites cl/flexi-files-xjt && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-files-xjt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-receive,cl/gray,cl/tgs,cl/flexi,cl/octet-arrays,cl/octet-regression,typecheck/apps/common-lisp && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/file-receive,cl/gray,cl/tgs,cl/flexi,cl/octet-arrays,cl/octet-regression,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-octet.local.ts; npm run -s gate -- unlink 63-file-transfer.local.ts
+npm run -s gate -- plan test --base 54feebc --suites cl/flexi-files-russian,cl/flexi-files-mac_chars && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-files-russian,cl/flexi-files-mac_chars
+npm run -s gate -- plan test --base 54feebc --suites cl/flexi-files-xjt-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-files-xjt-probe
+npm run -s gate -- plan test --base 54feebc --suites cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-hebrew && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-hebrew
+npm run -s gate -- plan test --base 54feebc --suites cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be
+npm run -s gate -- plan test --base 54feebc --suites cl/flexi-coverage && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-coverage
+```

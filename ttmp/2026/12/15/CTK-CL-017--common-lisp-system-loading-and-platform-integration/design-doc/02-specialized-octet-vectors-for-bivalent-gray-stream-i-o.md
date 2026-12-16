@@ -11,6 +11,10 @@ Owners: []
 RelatedFiles:
     - Path: repo://apps/common-lisp/src/world/arrays.ts
       Note: Descriptor grammar and public array element selection
+    - Path: repo://apps/common-lisp/src/world/artifact.ts
+      Note: Shared envelope length and integrity checks before payload decoding
+    - Path: repo://apps/common-lisp/src/world/file-loader.ts
+      Note: Borrowed octet and character stream loading with ordinary dynamic bindings
     - Path: repo://apps/common-lisp/src/world/heap.ts
       Note: Typed leaf storage and field validation
     - Path: repo://apps/common-lisp/src/world/image-arena.ts
@@ -19,6 +23,8 @@ RelatedFiles:
       Note: Type inclusion and public compound specifiers
     - Path: repo://apps/common-lisp/src/world/unit-wire.ts
       Note: Compiled-file literal records
+    - Path: repo://apps/common-lisp/test/compile-file.test.ts
+      Note: Ownership, short reads, non-local exits and malformed frame cases
 ExternalSources: []
 Summary: Preserve binary element types and certify octet data in runtime arrays, compiled files and saved worlds.
 LastUpdated: 2026-12-15T23:36:47.38693509-05:00
@@ -129,6 +135,61 @@ The public type specifier for OCTET is a newly allocated Lisp list. The internal
 - A fresh compiled-file load and an image restore preserve the original element type, inactive storage and shared mutation. Validation rejects malformed octets before running the first load initializer.
 - The two Flexi type predicates hold for an octet buffer. The test using a general vector and character stream must still choose text.
 - The existing ABI reads arrayInfo and rowMajorRef. The same accessors expose the new specialization to the checked foreign-call code.
+
+## Loading compiled data through a borrowed octet stream
+
+The first LOAD implementation recognized binary input only when a stream had a direct file handle. A CLOS stream that read the same bytes from a vector went to the character reader. This distinction matters to user code that transports a compiled artifact in memory, splits the data across streams or counts calls while loading. The input contract is one complete, finite CTK-FASL with no surrounding data after the current stream position, on an open input stream with a declared unsigned octet element type. A borrowed stream stays open. The stream can implement `CTK.GRAY:STREAM-READ-BYTE` and inherit the default sequence method, or specialize `CTK.GRAY:STREAM-READ-SEQUENCE` for block transfers. A compound stream can concatenate octet sources.
+
+Character input retains the incremental source reader and its early exit behavior. The binary operation first gathers and validates the entire artifact, then evaluates the existing ordered load actions. An ordinary file stream retains its file pathname and truename. An in-memory stream contributes NIL for both dynamic variables. Passing a stream that has no file handle does not require installing a file provider.
+
+```text
+LOAD
+  │
+  ├─ character stream ──► source reader, one top-level form at a time
+  │
+  ├─ open octet file ──► existing bounded provider read ──────┐
+  │                                                          │
+  └─ Gray or composed octet stream ──► CL:READ-SEQUENCE ─────┤
+                                                              ▼
+                                           CompiledFile.decode(bytes)
+                                                              │
+                                            checked, relocated Core
+                                                              ▼
+                                                  session load actions
+```
+
+Use the element classifier from [types.ts](../../../../../../apps/common-lisp/src/world/types.ts), so a named DEFTYPE that denotes unsigned octets also works. Follow the current endpoint through [streams.ts](../../../../../../apps/common-lisp/src/world/streams.ts). The simplest alternative is reading individual bytes until EOF into a growing array. That delays rejection of a bogus length and bypasses a Gray method that implements efficient block reads. Instead, split out the existing envelope length check from [artifact.ts](../../../../../../apps/common-lisp/src/world/artifact.ts) and reuse it before allocating the payload. The ordinary [file loader](../../../../../../apps/common-lisp/src/world/file-loader.ts) still calls the same decoder after reading. The frame version, literal grammar, image format and kernel function inventory are unchanged.
+
+```text
+read the fixed prefix and length fields
+check the format and total byte budget
+allocate exactly the advertised byte array
+while more bytes are needed
+    ask READ-SEQUENCE for up to one block
+    copy the returned unsigned octets
+check EOF
+decode the complete array and dispatch to the existing loader
+```
+
+One rooted scratch vector suffices. Set its length to the ceiling of the square root of the artifact byte limit. This balances the maximum number of temporary Lisp words and full-block callbacks. A short read can require additional calls. Count only the elements actually returned. Leave Lisp calls outside the host error translator so that an enclosing CATCH can receive a THROW from the stream. Decode errors on a borrowed stream use the existing stream condition. An oversized declaration is recognized from the header before requesting the body.
+
+Test this path with a real compiled definition and an instance whose slot captures the remaining bytes. Check open state, exhaustion, dynamic pathname bindings, short reads, concatenation, a damaged checksum and a non-local exit from the method. See [compile-file.test.ts](../../../../../../apps/common-lisp/test/compile-file.test.ts) and [artifact.test.ts](../../../../../../apps/common-lisp/test/artifact.test.ts).
+
+### An end-to-end Flexi caller
+
+[The upstream exercise](../scripts/12-gray-systems.mjs) uses the ASDF-loaded Flexi test system to obtain octets. After creating `/cache/borrowed.lisp` with a form that defines `*from-bytes*` as `(list *load-pathname* *load-truename* 42)`, run the following expression.
+
+```lisp
+(let* ((file (compile-file "/cache/borrowed.lisp"))
+       (data (flexi-streams-test::file-as-octet-vector file))
+       (stream (flex:make-in-memory-input-stream data)))
+  (values (load stream)
+          *from-bytes*
+          (open-stream-p stream)
+          (read-byte stream nil :eof)))
+```
+
+The [recorded run](../sources/14-extended-flexi.txt) returned `T`, `(NIL NIL 42)`, `T` and `:EOF` in both checks modes. The path was used to compile and collect the bytes. The loader receives a new in-memory object with no file identity. Its method receives a specialized octet vector through the Gray protocol.
 
 ## Later
 

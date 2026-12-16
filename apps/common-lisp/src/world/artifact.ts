@@ -34,18 +34,21 @@ function prefix(format: string) {
   return encoder.encode(format + '\0');
 }
 
+const headerFields = 2 * Uint32Array.BYTES_PER_ELEMENT;
+export function headerLength(format: string) { return prefix(format).length + headerFields; }
+
 /** A versioned magic string, then two little-endian u32 fields (payload
  * length and CRC), then UTF-8 JSON. Each client owns its record grammar. */
 export function frame(format: string, value: unknown): Uint8Array {
   const magic = prefix(format);
   const payload = encoder.encode(JSON.stringify(value));
   if (!payload.length || payload.length > 0xffffffff) throw Error('invalid artifact payload length');
-  const out = new Uint8Array(magic.length + 8 + payload.length);
+  const out = new Uint8Array(magic.length + headerFields + payload.length);
   out.set(magic);
   const header = new DataView(out.buffer, magic.length);
   header.setUint32(0, payload.length, true);
   header.setUint32(4, checksum(payload), true);
-  out.set(payload, magic.length + 8);
+  out.set(payload, magic.length + headerFields);
   return out;
 }
 
@@ -74,15 +77,26 @@ function checkSize(payload: Uint8Array, limits: ArtifactLimits) {
   }
 }
 
-export function unframe(format: string, bytes: Uint8Array, limits: ArtifactLimits = {}): unknown {
-  if (bytes.byteLength > limit(limits.maxBytes ?? artifactBytes)) throw Error('artifact byte limit exceeded');
+/** A stream may supply just the fixed header. Check the declared length
+ * against the same byte budget before allocating or requesting a body. */
+export function frameHeader(format: string, bytes: Uint8Array, maxBytes = artifactBytes) {
+  const budget = limit(maxBytes);
+  if (bytes.byteLength > budget) throw Error('artifact byte limit exceeded');
   const magic = prefix(format);
-  if (bytes.length < magic.length + 8) throw Error('truncated artifact header');
+  if (bytes.length < magic.length + headerFields) throw Error('truncated artifact header');
   if (!magic.every((b, i) => bytes[i] === b)) throw Error('expected artifact format ' + format);
-  const header = new DataView(bytes.buffer, bytes.byteOffset + magic.length, 8);
-  const body = bytes.subarray(magic.length + 8);
-  if (body.length !== header.getUint32(0, true)) throw Error('wrong artifact length');
-  if (checksum(body) !== header.getUint32(4, true)) throw Error('wrong artifact checksum');
+  const header = new DataView(bytes.buffer, bytes.byteOffset + magic.length, headerFields);
+  const offset = magic.length + headerFields;
+  const total = offset + header.getUint32(0, true);
+  if (total > budget) throw Error('artifact byte limit exceeded');
+  return { total, offset, crc: header.getUint32(4, true) };
+}
+
+export function unframe(format: string, bytes: Uint8Array, limits: ArtifactLimits = {}): unknown {
+  const { total, offset, crc } = frameHeader(format, bytes, limits.maxBytes);
+  if (bytes.length !== total) throw Error('wrong artifact length');
+  const body = bytes.subarray(offset);
+  if (checksum(body) !== crc) throw Error('wrong artifact checksum');
   checkSize(body, limits);
   return JSON.parse(decoder.decode(body));
 }

@@ -20,7 +20,7 @@ export default (g: GateConfig) => {
     arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 60,
     workspaces: ['apps/common-lisp', 'packages/mid', 'packages/toolkit'],
     inputs: { tools: ['node'], npm: true },
-    expect: { 'checks-off': at(9), 'checks-on': at(9) }, tiers: ALL,
+    expect: { 'checks-off': at(11), 'checks-on': at(11) }, tiers: ALL,
   });
   g.join('test', { suites: [calls], when: 'reached', strength: 'required', why: 'Lisp file operations' });
   const focus = 'cl/portable-files';
@@ -31,7 +31,7 @@ export default (g: GateConfig) => {
     arch: ['x64', 'arm64'], jobs: 1, minutes: 2, timeout: 120,
     workspaces: ['apps/common-lisp', 'packages/mid', 'packages/toolkit'],
     inputs: { tools: ['node'], npm: true },
-    expect: { 'checks-off': at(42), 'checks-on': at(42) }, tiers: ALL,
+    expect: { 'checks-off': at(44), 'checks-on': at(44) }, tiers: ALL,
   });
   g.join('test', { suites: [focus], when: 'reached', strength: 'required', why: 'File phase and artifact regression checks' });
 };

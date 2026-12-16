@@ -58,8 +58,18 @@ function receive() {
     assert.deepEqual(packet,expected);
     assert.deepEqual(run('(tick)'),['43']);
     assert.deepEqual(run('(load "/from-'+sender+'.ctkfasl") (tick)'),['43']);
+    const borrowed = run(`(require :ctk-gray)
+      (defclass borrowed (ctk.gray:fundamental-binary-input-stream)
+        ((source :initarg :source :reader borrowed-source)))
+      (defmethod ctk.gray:stream-read-sequence ((s borrowed) seq start end)
+        (read-sequence seq (borrowed-source s) :start start :end end))
+      (with-open-file (file "/from-${sender}.ctkfasl" :element-type '(unsigned-byte 8))
+        (let ((stream (make-instance 'borrowed :source file)))
+          (values (load stream) (tick) (open-stream-p stream) (open-stream-p file)
+                  (= (file-position file) (file-length file)))))`);
+    assert.deepEqual(borrowed,['T','43','T','T','T']);
     if (nativeCode) assert(s.describe().native.invocations > 0);
-    console.log(sender, '->',process.arch,sha(bytes),{nativeCode,packet});
+    console.log(sender, '->',process.arch,sha(bytes),{nativeCode,packet,borrowed});
   });
 }
 function compare() {

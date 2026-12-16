@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { coordinates, type FileSystem } from './world/files.ts';
 import { publish, readBytes } from './world/file-loader.ts';
 import { parse } from './world/pathnames.ts';
+import { fileRuntime } from './world/unit-wire.ts';
 
 export function digest(input: string | Uint8Array) {
   return createHash('sha256').update(input).digest('hex');
@@ -96,14 +97,14 @@ export class SystemFacts {
     return data ? digest(data) : null;
   }
   private manifest(action: Action, state: Evidence, sha: string, world?: string) {
-    return JSON.stringify({ key: state.key, policy: this.policy, port: action.port,
+    return JSON.stringify({ key: state.key, fileRuntime, policy: this.policy, port: action.port,
       features: action.features, inputs: state.inputs, object: [action.output, sha], world });
   }
   check(action: Action): Status {
     const { operation, component, input, output, features, dependencies } = action;
     if (!input || operation === 'test-op') return { current: true };
     const inputs = dependencies.map(p => [p, this.hash(p)] as const);
-    const key = digest(JSON.stringify([this.policy, action.port, operation, component, features, inputs, output]));
+    const key = digest(JSON.stringify([fileRuntime, this.policy, action.port, operation, component, features, inputs, output]));
     if (operation !== 'compile-op') {
       const previous = action.previous;
       const current = !previous || previous === key;

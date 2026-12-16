@@ -4,6 +4,7 @@ import { memFS } from '@go-go-golems/ctk-run/wasi';
 import { memoryFiles, Session } from '../src/index.ts';
 import { bytes, SystemFacts } from '../src/system-facts.ts';
 import { systems } from '../src/systems.ts';
+import { fileRuntime } from '../src/world/unit-wire.ts';
 
 const action = {
   operation: 'compile-op', component: 'consumer', input: '/source', output: '/cache/consumer.ctkfasl',
@@ -32,6 +33,12 @@ test('a record binds the translated object, compiler policy, features and ordere
     assert.deepEqual(built.inputs!.map(([p]) => p), action.dependencies);
     assert.equal(fresh().check(action).current, true);
     assert.equal(fresh('compiler-2').check(action).current, false);
+    const path = action.output + '.inputs';
+    const manifest = new TextDecoder().decode(bytes(files, path));
+    assert.equal(JSON.parse(manifest).fileRuntime, fileRuntime);
+    fs.write(path, manifest.replace(fileRuntime, 'previous-runtime'));
+    assert.equal(fresh().check(action).current, false);
+    fs.write(path, manifest);
     assert.equal(app.check({ ...action, features: ['CTK', 'DEBUG'] }).current, false);
     assert.equal(app.check({ ...action, dependencies: action.dependencies.slice().reverse() }).current, false);
     for (const path of [...action.dependencies, action.output, action.output + '.inputs']) {

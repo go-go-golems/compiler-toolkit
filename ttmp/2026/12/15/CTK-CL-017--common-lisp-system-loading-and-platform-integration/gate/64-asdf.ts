@@ -20,6 +20,11 @@ export default (g: GateConfig) => {
     const name = 'cl/asdf-' + entry;
     const argv = [...NODE, scripts + script + '.mjs', '{thirdParty}/' + data, ...args];
     const native = args.includes('--native'), upstream = args.includes('--upstream');
+    // A verbose sweep reached probability .001 after ~14 min at 0.
+    // Five probabilities in both modes plus Perl and simple tests can
+    // fit the VM budget. Native Gate runs of the real report took more
+    // than four times as long as the VM before retention was fixed.
+    const exhaustiveNative = upstream && native && !args.includes('--files');
     const workspaces = ['apps/common-lisp','packages/toolkit','packages/mid'];
     if (native) workspaces.push('packages/run', 'packages/backend');
     const paths = [...new Set([scripts + '20-*', scripts + script.slice(0, 2) + '-*', scripts + 'sample/*'])];
@@ -29,8 +34,8 @@ export default (g: GateConfig) => {
       name, what, cwd: '.', report: 'exit',
       argv: reference || args.includes('--sweep') ? argv : ['bash', '-ec', '"$@" && TK_CHECKS=1 "$@"', 'two-modes', ...argv],
       arch: reference ? ['x64'] : ['x64','arm64'], jobs: 1,
-      minutes: upstream ? 60 : entry === 'native-events' ? 16 : native ? 6 : 2,
-      timeout: upstream ? 240 : entry === 'native-events' ? 60 : 20, fetch: [data], workspaces,
+      minutes: exhaustiveNative ? 4 * 60 : upstream ? 60 : entry === 'native-events' ? 16 : native ? 6 : 2,
+      timeout: exhaustiveNative ? 4 * 240 : upstream ? 240 : entry === 'native-events' ? 60 : 20, fetch: [data], workspaces,
       inputs: { paths, tools: reference || native ? NATIVE_TOOLS : ['node'], npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });
@@ -43,6 +48,10 @@ export default (g: GateConfig) => {
   suite('cl-ppcre', '23-libraries', 'Compile CL-PPCRE and check the scanner and capture packets', ['cl-ppcre']);
   suite('native-alexandria', '23-libraries', 'Compile Alexandria and its RT suite to native', ['alexandria', '--native']);
   suite('native-cl-ppcre', '23-libraries', 'Compile CL-PPCRE and its scanner to native', ['cl-ppcre', '--native']);
+  suite('ppcre-files', '23-libraries', 'Exercise CL-PPCRE simple and Perl cases independently of the character sweep',
+    ['cl-ppcre', '--upstream', '--files']);
+  suite('native-ppcre-files', '23-libraries', 'Compile CL-PPCRE simple and Perl cases to native independently of the sweep',
+    ['cl-ppcre', '--upstream', '--files', '--native']);
   suite('character-sweep', '23-libraries', 'Exercise the upstream optimized character tests independently',
     ['cl-ppcre', '--upstream', '--sweep']);
   suite('ppcre-upstream', '23-libraries', 'Run the complete upstream CL-PPCRE tests on the VM', ['cl-ppcre', '--upstream']);

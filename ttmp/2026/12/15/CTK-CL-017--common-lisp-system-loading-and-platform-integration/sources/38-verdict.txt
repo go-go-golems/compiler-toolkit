@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:00] r8324: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[2:08] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[3:00] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[4:00] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[5:00] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[6:04] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[7:05] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[8:08] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[9:03] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[10:00] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[11:04] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[12:07] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[13:00] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[14:05] r8324: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[15:03] r8324: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/017-platform (r8324) on tree 6fe86273c79961e1 after 16:10: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/sqlite: part of test's plan
+  (judged by the expectations it was submitted with, config b8e6687649af; this checkout is tree f6be2266d51bfc70)
+pass  cl/sqlite @x64                       uu        ok 1
+pass  cl/sqlite @arm64                     bling     ok 1

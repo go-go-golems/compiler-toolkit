@@ -489,3 +489,118 @@ CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gat
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-ppcre-upstream,cl/asdf-native-ppcre-upstream,cl/asdf-native-alexandria
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-character-sweep
 ```
+
+## Step 9 — Bind cache evidence to the actual file and test an editable application
+
+Commit `320c1ad` added the native and VM library checks described above. `3dd8490` makes an ASDF action validate the bytes it accepts and publishes. `67c3644` adds a real, editable system and public usage instructions. `d685b50` then integrated the startup library correction from `decd18c`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Used the same filesystem abstraction for manifest checks, the open handle acquired by Lisp and the temporary file from the compiler's completion observer.
+- Added simulated writer replacement before and after opening for LOAD, replacement before publication and source changes mid-compilation. The record now carries the port digest and reader settings explicitly.
+- Wrote `event-report`. The parser uses CL-PPCRE captures over service logs, the summary uses Alexandria and the macro in rules.lisp controls slow-response classification. Read the same input after rebuilding at an unchanged source timestamp and after restoring a quiescent session.
+- Staged SBCL separately under the same pinned source versions and compared forced rebuilds to the two expected result packets.
+
+### Why
+
+There is a window between an ASDF freshness decision and execution, and another between compilation and a sidecar rename. Computing a hash of whatever final filename happens to exist would attest a competing writer's output. The application also needed a case in which an unchanged consumer's expansion changes.
+
+### What worked
+
+The first x64 build in each mode produced three service rows and rejected line 3. After changing the threshold from 400 to 200 the API slow count rose from 1 to 2. Both reports matched SBCL. Before fixing the first scheduling assertion, the native caller alone crossed into native execution 4,164 and 4,124 times. The local compiler interface and type checks passed with all publication guards. On the next VM run, the unchanged phase compiled zero files and the edit compiled only rules, parser and summary.
+
+### What didn't work
+
+The `26-events` command below reported `FAIL  test ctk-cl/017-asdf (r1) on tree f98684d290c95c13`. Both VM and native failed `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:` when 43 files compiled on the second operation. The app already returned the expected packets. I split the feature change and source change into separate operations. The `27-cache` command then failed with `Error: image requires a different Lisp library`. Gate r8311 also reported image failures. The optional Gray library entry was in the full source inventory but absent from the startup inventory. `git merge --no-ff decd18c -m 'Align optional Gray modules with the image startup library'` first reported `error: Your local changes to the following files would be overwritten by merge: apps/common-lisp/README.md`. I committed the example and its documentation together before repeating the same merge successfully. A diagnostic loop using `echo ==== $i` also gave `zsh:1: === not found`, so I used `echo $i`. `git log -n6 --oneline ctk-cl/017` failed with `fatal: ambiguous argument 'ctk-cl/017': unknown revision or path not in the working tree.` I switched to commit IDs.
+
+### What I learned
+
+The load-time PUSHNEW in CL-PPCRE specials.lisp adds `:CL-PPCRE` to `*FEATURES*`. The next invocation must revalidate reader-conditionals under this new state. A claim about a minimal source edit therefore requires a stabilized reader environment first.
+
+### What was tricky to build
+
+UIOP can rename the compiler's output after the compiler observer has returned. The observer retains the digest of its temporary, and publication verifies it against the translated destination. Reading from a validated handle also uses explicit offsets, preserving the caller's initial position.
+
+### What warrants a second pair of eyes
+
+This is integrity evidence inside a trusted build root. A hostile writer with the ability to change both artifacts and metadata is outside the trust model. In-place modification after opening is outside the stable-input contract. Independent concurrent builds with different policies should select separate destinations.
+
+### What should be done in the future
+
+Check the merged image runtime on both architectures, keep the application edit assertions and record the native memory findings separately.
+
+### Code review instructions
+
+See `src/system-facts.ts`, `test/systems.test.ts`, `examples/event-report` and `scripts/26-application.mjs`. The public protocol, cache assumptions and example appear in the application's README under Loading systems with ASDF.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-events-reference,cl/asdf-events,cl/asdf-native-events
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-events,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-sample,cl/asdf-resume,cl/asdf-edges,cl/asdf-events,cl/asdf-events-reference,typecheck/apps/common-lisp
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-events,cl/asdf-interface,cl/asdf-resume,cl/asdf-events-reference,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-events,cl/asdf-native-events,cl/asdf-interface,cl/asdf-resume,cl/asdf-events-reference,cl/asdf-sample,cl/asdf-edges,typecheck/apps/common-lisp
+```
+
+## Step 10 — Separate test groups and reproduce ARM64 native retention
+
+After startup-module selection was corrected the VM build, the edited image, restoration, the reference run, the compiler interface and the type check passed together on tree `11dedeac1a7c6b46`. The two image files were 8,523,765 and 8,523,612 bytes. A separate failure in the upstream native workload was reported to the integration owner with the exact load order.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Captured the ARM64 job at `sources/28-native-full.txt`, including 43 initial compilation actions and 43 more after CL-PPCRE advertised its feature.
+- Integrated octet arrays from `d647bf2` as `4a0d655` and the public file runtime identifier from `975c735` as `c399c0b`. Commit `5f855f7` now binds ASDF keys and manifests to the same revision the compiled file decoder verifies.
+- Started independent upstream SIMPLE-TESTS and PERL-TEST calls on the explicitly loaded test system for both backends. The complete suite now directly requests TEST-OP from a fresh world, which lets ASDF order and load its own dependencies.
+- Integrated the native lifetime fix `1116b1c` as `ab24914` and submitted r8359 for the full native TEST-OP again. The JavaScript heap setting was unchanged.
+
+### Why
+
+Each validation targets a distinct issue. Calling the two file-based groups independently preserves useful failure information while the exhaustive character check runs. The ASDF test method is still exercised in the complete pass. The runtime revision prevents a previous file-format generation being selected from stale metadata before the loader even sees it.
+
+### What worked
+
+The complete VM TEST-OP advanced past all 163 progress dots for the Perl records without diagnostic output. The independent verbose sweep passed probability 0 and reached .001. This is intermediate progress only. For the edited application, both restored sessions returned the packet previously checked against SBCL.
+
+### What didn't work
+
+`r8285 cl/asdf-native-ppcre-upstream @arm64` reported `exited 134`. Its output ended with `FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory` after the second compile of perl-tests.lisp. The final collection retained 4,062.9 MB. The first log request before a failure was settled reported `r8285: no item that has an outcome failed`. I repeated it on the failing demand. Piping a large log through `cat .../28-native-full.txt | head -n10 | cut -c1-150` also emitted `write error: Broken pipe` when head closed the pipe.
+
+### What I learned
+
+An executable retaining its compilation context can keep both the original and private Mid graphs alive across thousands of loaded functions. Repeated real compilation exposed this earlier than a scanner-only run. An independent replay in the parent branch loads the test system twice to verify retention on the original path.
+
+### What was tricky to build
+
+The upstream DO-TESTS macro prints before every tenth read, including the final end-of-file attempt. Its progress output only checks rounded counts. Exact counts come from enumerating the pinned forms with the reference script. The independent calls also require a true primary return, and the full invocation requires a successful summary and the actual ASDF test-system event.
+
+### What warrants a second pair of eyes
+
+The first exhaustive VM probability consumed about 14 minutes of Gate wall time. The earlier x64 native event report consumed over four times its VM Gate duration. I therefore allowed four times the VM job timeout for the native full suite. Scheduler wall durations inform timeout selection only. They are not benchmark data.
+
+### What should be done in the future
+
+Collect the direct file-based and complete upstream verdicts on both architectures, keeping any differences between native and VM visible.
+
+### Code review instructions
+
+Compare `sources/27-report.txt`, `sources/27-retest.txt`, `sources/28-native-full.txt` and `scripts/23-libraries.mjs`. No CL-PPCRE library or test forms are edited.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-ppcre-upstream@x64 --tail 7
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-ppcre-upstream@arm64 --tail 46
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-ppcre-upstream@arm64 --tail 400
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-ppcre-files,cl/asdf-native-ppcre-files,cl/asdf-interface,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-native-ppcre-upstream
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-ppcre-files,cl/asdf-interface,typecheck/apps/common-lisp
+```

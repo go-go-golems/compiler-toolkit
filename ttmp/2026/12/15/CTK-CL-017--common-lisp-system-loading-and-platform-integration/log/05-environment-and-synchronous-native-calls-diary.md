@@ -8,12 +8,32 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/foreign/bridge.h
+      Note: Checked N-API conversions and scoped C callbacks
+    - Path: repo://apps/common-lisp/src/foreign/emit.ts
+      Note: C11 code generation and ABI checks
+    - Path: repo://apps/common-lisp/src/node-foreign.ts
+      Note: Typed C binding stages
+    - Path: repo://apps/common-lisp/src/node-sqlite.ts
+      Note: Pinned SQLite client
+    - Path: repo://apps/common-lisp/src/world/calendar.ts
+      Note: Exact civil time and internal clock arithmetic
+    - Path: repo://apps/common-lisp/src/world/host-call.ts
+      Note: Foreign handle lifetime and transfer roots
+    - Path: repo://apps/common-lisp/src/world/inspection.ts
+      Note: Apropos search and interactive inspection
+    - Path: repo://apps/common-lisp/src/world/platform.ts
+      Note: Session-owned host providers, module resolution and terminal recording
+    - Path: repo://apps/common-lisp/test/sqlite.ts
+      Note: Live handle, callback and restore integration tests
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs
+      Note: Paired ANSI tests and standard package census
 ExternalSources: []
-Summary: "Platform services, module resolution and scoped foreign call ownership."
+Summary: Platform services, module resolution and scoped foreign call ownership.
 LastUpdated: 2026-12-15T22:41:29.396250159-05:00
-WhatFor: "Reproduce the environment and foreign function integration evidence."
-WhenToUse: "Review the standard names, host boundary, tests and remaining risks."
+WhatFor: Reproduce the environment and foreign function integration evidence.
+WhenToUse: Review the standard names, host boundary, tests and remaining risks.
 ---
 
 # Environment and synchronous native calls diary
@@ -609,4 +629,170 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/sqlite; npm run -s gate -- unlink 67-foreign.local.ts
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8324
 npm install --ignore-scripts --offline --no-audit --no-fund --package-lock-only
+```
+
+## Step 12 — Share the octet array checks and verify condition payloads
+
+SQLite reached `99600f7`. I fast-forwarded the local branch to the combined `fd1299c`, including `d647bf2`, which adds specialized octet storage and new image and unit versions. The ABI now has a second user of the same element check. The investigation also caught a diagnostic problem that ordinary value and error-class assertions missed.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+- Sent both T vectors and specialized `(UNSIGNED-BYTE 8)` arrays through a displaced, fill-pointer-limited view. During the native scan, Lisp mutates the backing vector. The second callback must still see the original byte. A later independent scan must see the mutation.
+- Added assertions that a rejected datum fails TYPEP with its own TYPE-ERROR-EXPECTED-TYPE. Covered negative sleep durations, impossible dates, offset range and precision, negative universal time, invalid octets, text and multidimensional arrays.
+- Used `checkElement(w, 'OCTET', item)` from the shared array implementation on the foreign path. Removed the independent integer-range predicate. Added bounded Lisp type specifiers to the civil time and duration checks.
+
+### Why
+
+Saying a rejected negative value requires REAL, or a rejected octet 256 requires UNSIGNED-BYTE, leaves an interactive caller with a type the rejected value already satisfies. The handler case can expose that contradiction without matching a particular diagnostic string.
+
+### What worked
+
+The revised tests pass all 10 platform and 5 C binding tests in each checks mode, including the VM and native callbacks under forced collection. TypeScript also passes. The same copy and handle code serves specialized and general arrays.
+
+### What didn't work
+
+The first focused run failed two new assertions. The platform log shows `AssertionError [ERR_ASSERTION]: (sleep -1)`. The C ABI log shows `AssertionError [ERR_ASSERTION]: #(256)`. Both emitted `actual: [ 'T' ]` and `expected: [ 'NIL' ]`. See `sources/39-constraints-2.txt` and `sources/39-constraints-3.txt`. A file search with `rg -n 'seed|RANDOM-STATE' apps/common-lisp/src/world/*random*` returned `zsh:1: no matches found: apps/common-lisp/src/world/*random*`. Searching the tree located the library-defined state and its test fixture.
+
+### What I learned
+
+Tests that catch the condition type alone can pass while datum metadata remains misleading. Reusing the array check makes the condition for an out-of-range octet identical to the condition produced by array assignment.
+
+### What was tricky to build
+
+Time zone validity has two parts. A rational hour count must be in [-24,24]. The computed offset in seconds must also be an integer. For an invalid fraction, the second check reports the exact rational seconds as the datum. Similarly, a combination of valid date parts can put the derived universal time before the epoch.
+
+### What warrants a second pair of eyes
+
+Check the typed and general views in `apps/common-lisp/test/foreign.test.ts` and follow them to `checkElement`. The owner of a displaced array stays reachable while allocating an error condition.
+
+### What should be done in the future
+
+Finish the merged-tree paired environment sweep and collect the Gate verdicts from both worker architectures.
+
+### Code review instructions
+
+Read the two red logs next to `sources/39-boundaries-3.txt` and `sources/39-boundaries-4.txt`. Re-run the second command group below under Gate to verify the corrected path.
+
+### Technical details
+
+```sh
+git merge --ff-only fd1299c
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi,cl/platform; npm run -s gate -- unlink 67-foreign.local.ts; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi,cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-foreign.local.ts; npm run -s gate -- unlink 66-platform.local.ts
+```
+
+## Step 13 — Cross-check the standard bindings and all 171 applicable environment tests
+
+With `5add07d` in place, the first test group now includes 153 directly located and 18 macro-generated cases. The earliest environment census in CL-015 could not call SYMBOL-FUNCTION on 26 names. That missing-binding exception is absent from this script. The original DOCUMENTATION.FUNCTION.T.9 now returns its single archived NIL.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+- Reviewed the pinned archive and the original setup dependencies. Linked the CL coverage archive provider to a dedicated Gate suite. Used the CL-011 registrar and CL-015 RT fixture to check source identity, registration order, archived packets and observed values.
+- Extended the CL-004 SBCL driver with an explicit producer proof. The producer macro is expanded once per call, then its name, pending state, body and expected values must match the registered entry before SBCL observes the form. CL-015’s CPL driver has the same small NDJSON append loop. Its proof is specific to two CPL macros so the new ticket keeps the environment-specific proof alongside this fixture.
+- Checked every upstream name for external visibility. Independently scanned the function, accessor and generic-function lists with FBOUNDP before executing DOCUMENTATION.
+- Repeated the run with the merged array and ABI changes and a reproducible initial random state, preserving every original loop iteration. Saved both mode summaries and exact packets. Attached file references with docmgr.
+
+### Why
+
+The symbol package only guarantees name lookup. FBOUNDP catches a missing binding. The original RT assertions then exercise behavior, including specialized strings, exact time arithmetic, package scope, output and arity. Two checks modes help expose assumptions in construction and execution.
+
+### What worked
+
+The local merged-tree Gate job passed in both checks modes. Every one of 978 expected symbols is external. The upstream lists contain 544 functions, 67 accessors and 24 generic functions with zero missing entries. CTK matches all 171 case expectations, 169 of them also checked by SBCL. SQLite Gate r8324 passed x64 and arm64. Its 16:10 wall time includes a queue wait of more than 14 minutes. Gate reported `waiting for memory on uu: 3.1 GiB predicted, 49.8 GiB of 50.2 GiB planned`. The cross-host follow-up r8372 is pending.
+
+### What didn't work
+
+The first command below, run twice while refining the assertion, yielded `AssertionError [ERR_ASSERTION]: APROPOS.ERROR.2: reference-error T	SIMPLE-ERROR SBCL mismatch APROPOS.ERROR.2	observed NIL` and then `AssertionError [ERR_ASSERTION]: APROPOS-LIST.ERROR.2: reference-error T	SIMPLE-ERROR SBCL mismatch APROPOS-LIST.ERROR.2	observed NIL (%X,(&AUX,(*COMPLEXES*,…`. See the full failures in `sources/39-ansi-error.txt` and `sources/39-arity-error.txt`. The common registrar writes `; compilation unit aborted` and `;   caught 1 fatal ERROR condition` during the upstream registration phase, including on passing runs. It still checks the archive count independently.
+
+### What I learned
+
+SBCL accepts a third APROPOS argument, returning normally. The test suite expects a program error. A mismatch here must not remove either identity from the work. The script recognizes only the two specific reference packets and marks each archive-only. Every other packet must be checked.
+
+### What was tricky to build
+
+The final DISASSEMBLE.ERROR.3 form is explicitly under #-sbcl in the upstream source. Only the first thirteen registrations have an SBCL registry identity. The VM reads the corresponding section, then checks registered names and order against the paired set. The generated cases retain a separate source offset and provenance.
+
+### What warrants a second pair of eyes
+
+The upstream function census comments out ED and excludes macros. A zero result for these three lists is a bounded observation. The remaining 38 environment registrations need their own review. We also do not claim that 171 environment clients imply full ANSI language conformance.
+
+### What should be done in the future
+
+Extend the guide before implementing the remaining chapter. Keep the runtime grant for ED explicit. The Lisp home directory must use virtual filesystem names, never process variables.
+
+### Code review instructions
+
+Inspect `scripts/39-reference.lisp` for the producer proof, then `scripts/39-environment.mjs` for the paired and archive-only classifications. Compare the two SUMMARY records and DOCUMENTATION.FUNCTION.T.9 in `sources/39-updated-results.txt`. Use the numbered ticket configurations for remote verification.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform-ansi; npm run -s gate -- unlink 66-environment.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8324
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/platform,cl/ffi,cl/sqlite,cl/platform-ansi; npm run -s gate -- unlink 67-foreign.local.ts; npm run -s gate -- unlink 66-platform.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8372
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/05-environment-and-synchronous-native-calls-diary.md --file-note 'apps/common-lisp/src/world/platform.ts:Session-owned host providers, module resolution and terminal recording' --file-note 'apps/common-lisp/src/world/calendar.ts:Exact civil time and internal clock arithmetic' --file-note 'apps/common-lisp/src/world/inspection.ts:Apropos search and interactive inspection' --file-note 'apps/common-lisp/src/world/host-call.ts:Foreign handle lifetime and transfer roots' --file-note 'apps/common-lisp/src/node-foreign.ts:Typed C binding stages' --file-note 'apps/common-lisp/src/foreign/emit.ts:C11 code generation and ABI checks' --file-note 'apps/common-lisp/src/foreign/bridge.h:Checked N-API conversions and scoped C callbacks' --file-note 'apps/common-lisp/src/node-sqlite.ts:Pinned SQLite client' --file-note 'apps/common-lisp/test/sqlite.ts:Live handle, callback and restore integration tests' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs:Paired ANSI tests and standard package census'
+```
+
+## Step 14 — Plan the remaining environment chapter before implementation
+
+The paired tests from `2df006f` passed remotely as r8372, seven of seven jobs. Reviewing the upstream symbol definitions exposed an omitted ED binding, three unregistered macros and a home directory service that always returned NIL. I reviewed the additional 38 cases with the coordinator and wrote the [design addendum](../design-doc/03-complete-the-environment-chapter-with-runtime-tracing-time-editor-and-directory-grants.md) before starting implementation.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+- Read the [TRACE and UNTRACE](https://www.lispworks.com/documentation/HyperSpec/Body/m_tracec.htm), [TIME](https://www.lispworks.com/documentation/HyperSpec/Body/m_time.htm), [ED](https://www.lispworks.com/documentation/HyperSpec/Body/f_ed.htm) and [home pathname](https://www.lispworks.com/documentation/HyperSpec/Body/f_user_h.htm) specifications.
+- Located the existing macro compiler, name normalization, packet dispatch, generic method table, debugger display and native identity checks.
+- Probed all five bindings and measured the function identity effect of the reference tracer. Set a synthetic slash directory in the child process. Replaced SBCL's editor callbacks with a single in-memory handler. No external editor ran.
+
+### Why
+
+A list of ordinary functions does not test macro registration or optional editor support. The minimal probe establishes the missing behavior independently of the intended implementation.
+
+### What worked
+
+The probe confirmed all three CTK macros were absent and both ED and USER-HOMEDIR-PATHNAME needed work. In SBCL the editor callback received REPORT-VALUE, the directory was #P"/", and the trace emitted output while preserving two values. Its function identity check returned NIL. CTK can observe the shared call service while retaining the original callable.
+
+### What didn't work
+
+The first probe request used only the ticket link. Gate reported `gate: 66-environment.local.ts: suite cl/platform-ansi: no fetch ctk-ansi-registry (g.fetch)`. Adding the existing coverage configuration fixed it. Static source searches also corrected two filenames. `sed -n '1,72p' apps/common-lisp/src/world/iteration.ts` returned `sed: can't read apps/common-lisp/src/world/iteration.ts: No such file or directory`. `rg -n '\b(pathname|parse|directory|DEFAULT-PATHNAME)\b' apps/common-lisp/src/world/paths.ts` returned `rg: apps/common-lisp/src/world/paths.ts: IO error for operation on apps/common-lisp/src/world/paths.ts: No such file or directory (os error 2)`. The actual modules are loop.ts, files.ts, pathnames.ts and path-operations.ts. A lookup of `https://www.sbcl.org/manual/index.html` returned `URL https://www.sbcl.org/manual/index.html is not accessible via this tool.` The canonical [SBCL manual](https://sbcl.org/manual/index.html) documents `sb-ext:*ed-functions*`. The initial `git diff --cached --check` reported `sources/39a-results.txt:12: new blank line at EOF.` I removed that blank line.
+
+### What I learned
+
+The omitted-host case requires a pathname. An absolute virtual directory can meet that requirement without discovering the host process's home directory or granting filesystem access.
+
+### What was tricky to build
+
+A traced generic function must remain the same object when a method is added or removed. The proposal uses a call observer and a Lisp cell for names, preserving image state without serializing reporters.
+
+### What warrants a second pair of eyes
+
+Review the distinction between an ordinary packet and a nonlocal transfer. Check the roots held around any dynamic output operation, including Gray output that can call Lisp.
+
+### What should be done in the future
+
+Implement the services and macros, then run direct and paired tests before refreshing the cross-host images.
+
+### Code review instructions
+
+Start with the probe output in `sources/39a-results.txt` and the design addendum. The 171-case verdict in `sources/39-verdict.txt` establishes the prior boundary.
+
+### Technical details
+
+```sh
+docmgr doc add --ticket CTK-CL-017 --doc-type design-doc --title 'Complete the environment chapter with runtime tracing, TIME, editor and directory grants'
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/environment-probe; npm run -s gate -- unlink 66-environment.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/environment-probe; npm run -s gate -- unlink 66-environment.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/03-complete-the-environment-chapter-with-runtime-tracing-time-editor-and-directory-grants.md --file-note 'apps/common-lisp/src/world/machine.ts:Call redirection, native guard and ordinary packet delivery' --file-note 'apps/common-lisp/src/world/platform.ts:Per-session host grants' --file-note 'apps/common-lisp/src/world/inspection.ts:Dynamic output and selected function names' --file-note 'apps/common-lisp/src/world/syntax.ts:Fresh symbols and function-name normalization' --file-note 'apps/common-lisp/src/world/expand.ts:Kernel macro registration' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39a-services.mjs:Pre-implementation comparison and explicit SBCL editor hook' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs:Original RT registrations and packet comparison'
 ```

@@ -2,6 +2,7 @@ import { numeric, realValue } from './arithmetic.ts';
 import { integer, integerValue } from './bounds.ts';
 import { typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
+import { list } from './list.ts';
 import type { Machine } from './machine.ts';
 import { asFraction } from './real.ts';
 import type { World } from './world.ts';
@@ -57,7 +58,7 @@ export function installCalendar(w: World, m: Machine, clock: (kind: Clock) => bi
     const kind = h.kind(x);
     if (!numeric(kind) || kind === 'complex') typeFault(w, x, 'REAL', 'expected a real duration');
     const [n, d] = asFraction(realValue(h, x));
-    if (n < 0n) typeFault(w, x, 'REAL', 'expected a nonnegative duration');
+    if (n < 0n) typeFault(w, x, list(h, [w.cl('REAL'), 0n]), 'expected a nonnegative duration');
     sleep((n * units + d - 1n) / d); // ceil so a positive duration stays positive
     return [w.nil];
   });
@@ -67,8 +68,10 @@ export function installCalendar(w: World, m: Machine, clock: (kind: Clock) => bi
     const k = h.kind(zone);
     if (!integer(k) && k !== 'ratio') typeFault(w, zone, 'RATIONAL', 'expected a rational time zone');
     const [n, d] = asFraction(realValue(h, zone));
-    if (n < -24n * d || n > 24n * d || (n * 3600n) % d !== 0n)
-      typeFault(w, zone, 'RATIONAL', 'expected a time zone within 24 hours in integral seconds');
+    if (n < -24n * d || n > 24n * d)
+      typeFault(w, zone, list(h, [w.cl('RATIONAL'), h.integer(-24n), h.integer(24n)]), 'expected a time zone within 24 hours');
+    if ((n * 3600n) % d !== 0n)
+      typeFault(w, h.ratio(n * 3600n, d), 'INTEGER', 'expected a time zone in integral seconds');
     return n * 3600n / d;
   }
 
@@ -86,13 +89,15 @@ export function installCalendar(w: World, m: Machine, clock: (kind: Clock) => bi
 
   function part(word: Word, min: number, max: number) {
     const n = integerValue(w, word);
-    if (n < min || n > max) typeFault(w, word, 'INTEGER', 'time component outside ' + min + ' to ' + max);
+    if (n < min || n > max)
+      typeFault(w, word, list(h, [w.cl('INTEGER'), h.integer(BigInt(min)), h.integer(BigInt(max))]),
+        'time component outside ' + min + ' to ' + max);
     return Number(n);
   }
 
   m.define('ENCODE-UNIVERSAL-TIME', [6, 7], ([ss, mm, hh, dd, mo, yy, zone = h.integer(0n)]) => {
     let year = integerValue(w, yy);
-    if (year < 0n) typeFault(w, yy, 'INTEGER', 'expected a nonnegative year');
+    if (year < 0n) typeFault(w, yy, 'UNSIGNED-BYTE', 'expected a nonnegative year');
     if (year < 100n) {
       const first = split(now()).year - 50n;
       year = first + (100n + year - first % 100n) % 100n;
@@ -102,7 +107,7 @@ export function installCalendar(w: World, m: Machine, clock: (kind: Clock) => bi
     for (let i = 1; i < month; i++) index += daysInMonth(year, i);
     const seconds = part(hh, 0, 23) * 3600 + part(mm, 0, 59) * 60 + part(ss, 0, 59);
     const time = (before(year) - epoch + BigInt(index)) * day + BigInt(seconds) + west(zone);
-    if (time < 0n) typeFault(w, yy, 'INTEGER', 'time is before the universal epoch');
+    if (time < 0n) typeFault(w, h.integer(time), 'UNSIGNED-BYTE', 'time is before the universal epoch');
     return [h.integer(time)];
   });
 }

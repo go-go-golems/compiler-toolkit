@@ -1,0 +1,32 @@
+#gate node_modules ready
+#gate cl/platform-ansi: bash -ec node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs "$@" && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs "$@" cl/platform-ansi /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-reference.lisp
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c96dec-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:40:24.883Z
+#gate enforced: 518 of the tree's 8929 files (its declared inputs), traced
+;
+; compilation unit aborted
+;   caught 1 fatal ERROR condition
+WARNING: slot name of NIL indicates probable syntax error in DEFSTRUCT
+WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: APROPOS.ERROR.2: reference-error T	SIMPLE-ERROR SBCL mismatch APROPOS.ERROR.2	observed NIL
++ actual - expected
+
++ 'reference-error'
+- 'checked'
+
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c96dec-j2/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs:37:10
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'reference-error',
+  expected: 'checked',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.18.0

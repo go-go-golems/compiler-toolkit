@@ -137,3 +137,57 @@ Start with `schedule`, `command_lines` and `verify` in `scripts/50-drive.py`. In
 ### Technical details
 
 The scheduling estimate uses the prior [repeat measurements](../sources/clperf07-events.tsv). At 72.18 ms per call, 12,000 CTK calls would take 866 seconds. The configured 17 minutes adds time for the producer, restores, reference service and control blocks. This estimate does not set a latency acceptance criterion.
+
+## Step 3: Validate both hosts and prepare the offline reader
+
+**Commit (workers and protocol)** — `a02cbd7`. Gate r11049 passed all three requested items in 1 minute 56 seconds. I retained the verdict and all three job logs. I submitted the measured campaign from the committed worker code and kept the replay code independent of the worker executables.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 1.
+
+**Assistant interpretation** — Compare complete request distributions and control blocks per independent worker.
+
+**Inferred user intent** — Learn how often the implementation collects, and whether expensive responses persist outside those events.
+
+### What I did
+
+- Collected `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11049 cl/service@x64 --tail 35`, the corresponding `cl/service@arm64` and `cl/service-sbcl@x64` logs. The direct Gate logs are in `sources/50-first-*.txt`.
+- Submitted `PATH="/tmp/ctk-perf07-closures/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf07-closures/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources tools/bench/uu.sh clperf07-service` via tmux, request r11054. The timing tree includes untracked check receipts. All worker, producer and configuration sources are at `a02cbd7`.
+- Added `51-summary.py`. It audits the crossover and data identity before computing one record per worker and command. It can also print across-worker ranges for each metric. Recorded both the worker APIs and commands in the reference.
+
+### Why
+
+Pooling the 4,000 requests per engine would hide differences in worker startup state, time and order. The worker is the replication unit. Splitting each worker block into two equal halves permits an additional check for drift.
+
+### What worked
+
+Both CTK hosts selected 15 initialization units grouped into four links, compared with eight links under on-entry. Each native worker made 602 invocations over the two checked reports. All mappings were released. SBCL returned the same complete answer. No timing clock was used to summarize those observations.
+
+### What didn't work
+
+An exploratory search `rg -n 'random.*median|median.*random|alexandria:median' apps/common-lisp ttmp/2026/12/{15,16}/*PERF* -g '*.md' | head -12` gave `zsh:1: no matches found: ttmp/2026/12/15/*PERF*`. Repeating with the two date directories and no ticket glob found no documented cause of the counter difference below. I left the cause unassigned.
+
+### What I learned
+
+The pair of reports allocated 434 objects on uu and 414 on bling. Each host had an independently built image and a different Node version. Each host's policies agreed exactly with each other. The measured experiment uses one shared image identity for the CTK workers.
+
+### What was tricky to build
+
+Counter semantics differ. `instructions` counts VM dispatch steps, and `native.invocations` counts entries into generated code. Neither indicates CPU instructions. The reader preserves the units and reports both counters separately.
+
+### What warrants a second pair of eyes
+
+Check the crossover columns, ordered predecessor balance, units and offline digest verification. Ensure the marked median is absent when no collection was observed.
+
+### What should be done in the future
+
+Read the returned timing archive, compare REPORT with its PING control and inspect overlap with collections.
+
+### Code review instructions
+
+Read [the verdict](../sources/50-first.txt), [worker reader](../scripts/51-summary.py) and [the implementation guide](../reference/50-measuring-sustained-event-report-service.md). The host logs include all before and after statistics.
+
+### Technical details
+
+The controlled request initially queued at rank zero behind an existing timed run and nine active work cores. `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r11054` distinguished wait time from execution. No other request was cancelled.

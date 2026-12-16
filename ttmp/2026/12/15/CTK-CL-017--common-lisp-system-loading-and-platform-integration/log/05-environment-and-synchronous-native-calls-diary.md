@@ -86,3 +86,156 @@ Read the gate declaration next to the probe and source log. Compare the case dis
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform-probe; npm run -s gate -- unlink 66-platform.local.ts
 ```
+
+## Step 2 — Give module resolution one dynamic owner
+
+The ASDF port needs implementation identities before the larger host interface. I made `Session.platform()` the documented owner of host-specific choices and gave REQUIRE access to the existing dynamic bindings. Commit `e470f74` is the first revision other worktrees can integrate.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+- Added the nine implementation and host observations, dynamic *MODULES*, PROVIDE and REQUIRE, along with the optional module locator. Added minimal, composed and inspection examples in the application README.
+- Used the same Machine.call entry as higher-order primitives. The runtime asks for the actual LOAD function at each call. The loader's owner handles the file effects.
+- Added stress tests for case, rebinding and pending paths that the previous load disconnects from the argument list. Tested that inspecting docs cannot invoke a locator.
+
+### Why
+
+Reusing the symbol's dynamic cell makes a LET of *MODULES* authoritative within that call chain. A second, private set would disagree with Lisp when it changes that list.
+
+### What worked
+
+Local Gate tree `8ea776d6bbe7b3a2` passed the application type check and three focused tests per checks mode. The two test processes reported 3.49 s and 3.33 s respectively. [Saved observations](../sources/31-modules-results.txt) include the test names. The first revision was shared with the UIOP port.
+
+### What didn't work
+
+`git diff --cached --check` initially reported `ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/30-probe-results.txt:12: new blank line at EOF.` Removed the extra final empty line emitted by console.log with `sed -i '${/^[[:space:]]*$/d;}' ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/30-probe-results.txt`. Restaged and repeated the check successfully.
+
+### What I learned
+
+A path list is itself mutable. Copying its words into a JS array does not root them. Register this array during ordered LOAD calls.
+
+### What was tricky to build
+
+The PATH argument to a user-defined load operation may replace a reference to later paths. The test retains those paths only through the call scope and forces a collection in the first callback.
+
+### What warrants a second pair of eyes
+
+The focused test for path ordering installs an instrumented LOAD. The real nested loader is separate work and needs its own integrated exercise.
+
+### What should be done in the future
+
+Implement integer calendar conversion, time sources, real disassembly, bounded inspection and terminal recording.
+
+### Code review instructions
+
+Read src/world/platform.ts beside the module probes and apps/common-lisp/test/platform.test.ts. Confirm per-session facts are detached on describe() and that the callback runs only for a missing module.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
+```
+
+## Step 3 — Share named host registration with the system loader
+
+The ASDF work needs synchronous host operations for cache digests and action observations. The C bindings will use the same function namespace. This gives a second caller for a single installation API.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added `platform.install(symbol, arity, procedure)`. It checks for an interned function name or an accessor with an interned name. Machine.install publishes the checked function in the World and records the installed identity for image restore. The platform keeps its World and Machine private.
+
+### Why
+
+Host functions survive image restore by package and symbol name. A fresh uninterned name cannot identify the corresponding host code in a different session.
+
+### What worked
+
+[Local Gate tree 03a4346f2c8a388a](../sources/31-named.txt) passed both modes and type checking. The host echo function collects during an ordinary Lisp call. The bad-arity case reaches Lisp HANDLER-CASE.
+
+### What didn't work
+
+The first run of the command below failed type checking. `src/world/platform.ts(72,33): error TS2341: Property 'world' is private and only accessible within class 'Machine'.` The corrected implementation uses the World supplied to the platform constructor. During an earlier history search `rg -n 'DOCUMENTATION.FUNCTION.T.9|UNBOUND function|UNBOUND\s+function|missing\.length|\b26\b' ttmp/2026/12/15/CTK-CL-015*/scripts/*.{js,mjs} 2>/dev/null |cut -c1-170|head -24` hit `zsh:1: no matches found: ttmp/2026/12/15/CTK-CL-015*/scripts/*.js`. Searching the directory directly found the documentation test.
+
+### What I learned
+
+The existing checked helper already implements exact and ranged arities and emits the same Lisp fault as standard functions.
+
+### What was tricky to build
+
+SETF names are themselves uninterned. Validate the home of the underlying accessor.
+
+### What warrants a second pair of eyes
+
+Callbacks that retain words beyond an individual host call need their own World roots. The installation API stores code only.
+
+### What should be done in the future
+
+Use the same registration path for synchronous generated C calls.
+
+### Code review instructions
+
+Read the host example in apps/common-lisp/README.md, world/platform.ts and the ECHO-HOST test.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
+```
+
+## Step 4 — Exercise exact calendar arithmetic against SBCL
+
+Commit `992fbb06a1cd3049145c7895dd584454bbcfb304` installed named host functions. The next group consists of six missing standard functions, the internal time constant and a shared conversion for FILE-WRITE-DATE.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Moved GET-UNIVERSAL-TIME into world/calendar.ts. Added both internal clocks, GET-DECODED-TIME, ENCODE-UNIVERSAL-TIME, DECODE-UNIVERSAL-TIME and SLEEP. The platform owns clock and delay callbacks. Added an SBCL comparison at every UTC month end from 1900 through 2299 in four zones, plus stress tests of two-digit years, leap centuries, a bignum year, subsecond times and clock independence.
+
+### Why
+
+The Gregorian calendar repeats every 400 years. The year estimate counts 365 days per year inside one cycle. At most 97 leap days remain in that cycle, so the estimate can be high by at most one year. One correction followed by a month scan works even for arbitrarily large years. A host Date conversion would limit the year range.
+
+### What worked
+
+The [oracle](../sources/32-reference-results.txt) checked all nine decoded values and exact encode round trips in 19,200 cases. Four focused tests passed in each mode, [3.14 s and 2.95 s](../sources/32-calendar-results.txt). [Gate fa76cff200bbbbff](../sources/32-calendar-verified.txt) rechecked types, both modes and the comparison after restoring the planted fault.
+
+### What didn't work
+
+I temporarily omitted the 400-year exception from daysInMonth. The second command below failed as intended with `AssertionError [ERR_ASSERTION]: 3160857599 59 59 23 29 2 2000 1 NIL 0`. The [diff](../sources/32-century-fault-results.txt) shows March 1 in place of February 29. I restored the exception and repeated the first command.
+
+### What I learned
+
+[Decoded time](https://www.lispworks.com/documentation/HyperSpec/Body/25_ada.htm) allows two-digit years in a sliding century. Explicit zones count rational hours west in whole seconds. CTK chooses a fixed UTC session, which also avoids reading local clock configuration.
+
+### What was tricky to build
+
+Rounding after adding the epoch delta avoids truncating a negative Unix timestamp toward zero. Convert a requested SLEEP duration to the ceiling of its exact rational value in microseconds. The delay is injectable, so the tests never require a wall-clock threshold.
+
+### What warrants a second pair of eyes
+
+Node supplies all three clocks and synchronous Atomics.wait. Embeddings without a CPU clock or a blocking primitive must supply their own callbacks. Documented this bound in the app README.
+
+### What should be done in the future
+
+Use the existing stream and machine context for dynamic APROPOS, INSPECT, DISASSEMBLE, ROOM and DRIBBLE.
+
+### Code review instructions
+
+Read world/calendar.ts, src/host.ts and the cross-check in scripts/32-calendar.mjs. The comparison script runs only on x64 with SBCL. The deterministic platform tests run in both checks modes.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+```

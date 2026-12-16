@@ -1,6 +1,9 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
-import { machineType, softwareType } from '../host.ts';
+import { clocks, delay, machineType, softwareType } from '../host.ts';
+import { type Clock, installCalendar } from './calendar.ts';
 import { fault } from './faults.ts';
+import type { Word } from './heap.ts';
+import { checked, type Arity } from './primitives.ts';
 import { unpack } from './list.ts';
 import type { Machine } from './machine.ts';
 import { spelling } from './package-macros.ts';
@@ -18,13 +21,19 @@ type Settings = { identity: Identity; moduleLookup: boolean };
 
 /** Per-session capabilities. Only execution reads provider callbacks. */
 export class Platform extends Documented<Settings> {
+  declare private readonly world: World;
+  declare private readonly machine: Machine;
   private readonly identity: Identity = { ...defaults };
   private locate?: ModulePaths;
+  private readonly times = { ...clocks };
+  private sleep = delay;
 
   constructor(w: World, m: Machine) {
     super();
+    this.world = w;
+    this.machine = m;
     const { heap: h, nil } = w;
-    this.doc({ summary: 'Set implementation host facts and the module locator used by REQUIRE.' });
+    this.doc({ summary: 'Set host identity, clock and module providers, and install named host operations.' });
     m.define('LISP-IMPLEMENTATION-TYPE', 0, () => [h.string('CTK')]);
     m.define('LISP-IMPLEMENTATION-VERSION', 0, () => [h.string('0.1.0')]);
     for (const name of Object.keys(defaults) as HostField[]) {
@@ -34,6 +43,7 @@ export class Platform extends Documented<Settings> {
       });
     }
 
+    installCalendar(w, m, kind => this.times[kind](), us => this.sleep(us));
     const modules = w.cl('*MODULES*');
     w.symbol(modules).special = true;
     if (!m.bound(modules)) m.assign(modules, nil);
@@ -62,6 +72,17 @@ export class Platform extends Documented<Settings> {
     });
   }
 
+  /** Install trusted synchronous host code in this machine's function namespace. */
+  install(symbol: Word, arity: Arity, procedure: (args: Word[]) => Word[]): this {
+    const w = this.world, fn = w.symbol(symbol);
+    if (!w.symbol(fn.accessor ?? symbol).home) throw Error('host function needs an interned name');
+    this.machine.install(symbol, checked(fn.name, arity, procedure));
+    return this;
+  }
+
+  /** Each function is read only by its corresponding time operation. All units are microseconds. */
+  clock(kind: Clock, read: () => bigint): this { this.times[kind] = read; return this; }
+  delay(wait: (microseconds: bigint) => void): this { this.sleep = wait; return this; }
   identify(field: HostField, value?: string): this { this.identity[field] = value; return this; }
   modules(locate?: ModulePaths): this { this.locate = locate; return this; }
   protected settings() { return this.describe(); }

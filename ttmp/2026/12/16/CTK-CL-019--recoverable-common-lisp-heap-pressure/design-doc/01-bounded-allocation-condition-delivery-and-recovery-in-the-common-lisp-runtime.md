@@ -23,6 +23,18 @@ RelatedFiles:
       Note: Cold and restored initialization, result ownership and close
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs
       Note: Original CL-018 host-only refusal and preflight comparison
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts
+      Note: Reproducible demand and accounting requests
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/71-before.ts
+      Note: Historical negative control only
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/01-probe.mjs
+      Note: Trace five charged words and check exact class and parent dispatch
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/02-demand.lisp
+      Note: Twelve protected paths including caller, handler, restart, debugger and host callback
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/02-demand.mjs
+      Note: Measure charged words across moving collection and controlled exits
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/03-before.mjs
+      Note: Historical full-heap and preallocated-record controls
 ExternalSources: []
 Summary: Translate a configured word-budget refusal into a live Lisp condition with measured headroom.
 LastUpdated: 2026-12-16T03:03:22.010114787-05:00
@@ -376,3 +388,57 @@ A configurable second quota would let a caller accidentally choose a value insuf
 - Bootstrap and reader pressure before any live Lisp activation need an embedding diagnostic policy.
 - Unbounded interactive recovery needs an application-level resource policy.
 - Program-specific automatic retry needs application semantics for already completed effects.
+
+## Preimplementation observations
+
+### Verify counting and delivery before measuring
+
+The x64 [accounting probe](../sources/20-first-local.txt) charged three words for a pair and two for a one-element vector. A refused empty vector left the allocation count at two and the cumulative charge at five. Releasing the pair and collecting moved the live vector to the start of the arena. The charge was still five. Releasing the vector changed the split to zero used and five reclaimed. This validates the arithmetic of `A` on an arena whose contents both move and disappear.
+
+[The Lisp probe](../scripts/01-probe.lisp) uses a condition constructed in advance and the checked hash-table boundary. Both entered the exact handler once and reached a clause for `SERIOUS-CONDITION`. Neither entered the `ERROR` clause. Only the prepared case received the original identity. The two-word cost of the prepared record is observed from its actual payload length and the existing header layout.
+
+### Measure paths against the unchanged compiler
+
+The [driver](../scripts/02-demand.mjs) runs the [same Lisp source](../scripts/02-demand.lisp) through the VM and the native window backend. Each case records the cumulative charge at `BEGIN`, `HANDLER`, `DETAIL`, any pending callback or debugger, `CLEANUP`, `SELECTED` and `RESULT` as applicable. The first charge is subtracted from every subsequent sample. The driver collects and verifies the heap at those boundaries. The stress schedule additionally collects on every allocation.
+
+The [first local measurements](../sources/21-demand-local.txt) are in words. Each displayed value covers the entire path from the mark before the trigger to the return from the submission, including any result allocation. Blank cells are cases that intentionally use a different trigger.
+
+| Path | Ordinary | Prepared condition | Hash-table preflight |
+|---|---:|---:|---:|
+| Successful expression, allocating cleanup | 6 | | |
+| Exact `HANDLER-CASE` | | 29 | 37 |
+| Parent `SERIOUS-CONDITION` | | 29 | 37 |
+| `RESTART-CASE` with argument | | 36 | 44 |
+| Same restart crossing a synchronous host callback | | 36 | 44 |
+| Host debugger choosing a live restart | | 36 | 44 |
+| Declining handlers and an unhandled diagnostic | | | 20 |
+
+Inspect the preflight path through the synchronous host callback. The record below lists **cumulative** words. The handler is reached after eight words. Two default float objects in `hash-tables.ts` cost three words each. A slotless condition consumes two more. The handler constructs a pair of list cells for six words. The pending host call must keep the selected transfer alive while marking a further observation. No callback root is inferred from a JavaScript local.
+
+```text
+BEGIN      HANDLER     DETAIL     PENDING     CLEANUP     SELECTED     RESULT
+    0 ───────► 8 ───────► 14 ───────► 22 ───────► 28 ───────► 32 ───────► 44
+                +6           +8          +6           +4          +12
+```
+
+The four result elements account for the last twelve words. The prepared condition gives the same selected outcome with no charge before `HANDLER`. Its peak charge of 36 is a closer model of emergency delivery. The preflight peak of 44 includes the additional first-use path through ordinary construction. Choosing the larger observed amount also covers a conservative allowance for that difference. The separate prepared record is already live at `BEGIN`. It is *not* subtracted a second time from the recovery allowance.
+
+### Demonstrate exhaustion with live data
+
+The [historical driver](../scripts/03-before.mjs) first observed the warm fixture's 8,192-word capacity. In the bounded session it retained a real vector inside the protected call until a collection reported exactly 8,192 live words. The [local full-heap records](../sources/23-before-local.txt) show that each of the first three submissions completed its single write and failed before the cleanup witness could be installed.
+
+| Remaining words | Trigger | Entry to handler | Completed witness | Effect seen by caller |
+|---:|---|---|---|---|
+| 0 | Empty Lisp vector | No | No | Host diagnostic |
+| 0 | Checked hash-table construction | No | No | Host diagnostic |
+| 0 | Already constructed condition | Yes | No | Host diagnostic |
+| 44 | Already constructed condition | Yes | Yes | Selected packet after 36 charged words |
+| 44 | Checked hash-table construction | Yes | Yes | Selected packet after 44 charged words |
+
+The full case reports `02-demand.lisp:1274: heap word limit exceeded`. The source position is the allocating cleanup. It can replace the earlier failure during unwinding. This is why the marks matter. The prepared object allowed entry to the handler at zero available words. It did not allow the handler to allocate even its two-element detail list. The unchanged checks-off VM record has `BEGIN` and `HANDLER` at 8,192 live words with a zero charge difference, followed by the host diagnostic. This is a concrete negative result for the simpler preallocated-record-only design.
+
+### Preserve historical expectations
+
+In [CL-018's archived test](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs), `PRESSURE` installed a declining handler. That test explicitly expected a host failure, zero signals and no debugger visits. Preserve those records as evidence about the release candidate. With this change the *same Lisp fixture* must instead report one storage visit and one debugger stop for each declined refusal, with the original store and allocating witness still visible. A declined failure can still end at the host. A second fixture with an escaping handler must deliver a normal caller result. These two expectations test different recovery choices.
+
+The regression for a user-held condition must keep the delivered object in a Lisp global, force collection, save an image and restore it into another bounded world. A reference in the restored global should still classify as `STORAGE-CONDITION`. New refusals should use the destination's freshly initialized service object. Clear the global and the borrowed result before inspecting liveness after close. A dormant service reference alone must never force a dormant record into an image.

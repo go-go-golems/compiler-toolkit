@@ -150,3 +150,62 @@ for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressur
 PY
 docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```
+
+## Step 3 — Measure the recovery path on an unchanged compiler
+
+The initial design is `336bba9`. The first measurements now justify a candidate 44-word allowance. They also show why a single preconstructed record does not solve recovery at a full live heap.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Added `01-probe` for the charging equation and existing condition hierarchy, `02-demand` for complete recovery paths, and `03-before` for a finite arena padded at a live service call. Kept the historical negative test in its own Gate file so the later implementation never inherits its expectation of failure.
+
+### Why
+
+A case with hundreds of words still free cannot distinguish a viable recovery strategy from one that attempts allocation at a full physical limit. The original CL-018 oversize test and this new exact-boundary test are both needed.
+
+### What worked
+
+Gate on local x64 passed the probe, demand and before suites. Both checks modes entered the VM and native paths. The 96 demand rows included collection stress. A successful cleanup cost six words. Exact handling cost 29 with a prepared condition and 37 with preflight. The longest restart, callback and debugger paths cost 36 and 44 respectively.
+
+### What didn't work
+
+The expected negative control at 8,192 live words returned `02-demand.lisp:1274: heap word limit exceeded` three times with no installed cleanup witness. `03-before.mjs` was run by the exact `cl/storage-before` command below. The third trial reached the handler with zero additional words charged but could not run its allocating body. The other tests passed.
+
+### What I learned
+
+The failing source position is the cleanup's `(list *place* :cleanup)`. Without the pre-handler marks the final diagnostic would hide the difference between a failed dispatch and a successful entry into an underprovisioned handler.
+
+### What was tricky to build
+
+Retain the padding only after the protected dynamic bindings are active and collect it before verifying the target. Release it in a host finally after the submission. Calculate end charges before the snapshot call or Lisp printing can change counters.
+
+### What warrants a second pair of eyes
+
+The 44-word figure is an upper bound for the tested work, not a minimum required live set. Keeping this distinction explicit is more useful than tuning the allowance to the smallest passing value.
+
+### What should be done in the future
+
+Collect the identical hardware profiles in r9274 and r9279 before finalizing the guide. The application and toolkit sources are untouched.
+
+### Code review instructions
+
+Inspect `sources/23-before-local.txt` for the full, declining and successful controls. Then compare `sources/21-demand-local.txt` with the prepared and preflight paths in `scripts/02-demand.lisp`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-probe; npm run -s gate -- unlink 70-pressure.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-demand; npm run -s gate -- unlink 70-pressure.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-probe,cl/storage-demand; npm run -s gate -- unlink 70-pressure.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9274
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/71-before.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-before; npm run -s gate -- unlink 71-before.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/71-before.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-before; npm run -s gate -- unlink 71-before.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9279
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/01-probe.mjs:Trace five charged words and check exact class and parent dispatch' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/02-demand.lisp:Twelve protected paths including caller, handler, restart, debugger and host callback' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/02-demand.mjs:Measure charged words across moving collection and controlled exits' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/03-before.mjs:Historical full-heap and preallocated-record controls' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts:Reproducible demand and accounting requests' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/71-before.ts:Historical negative control only'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Measure cumulative recovery allocation on the unchanged VM and native engines. Reproduce an actual full live heap and show why preallocating a condition alone fails.'
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
+```

@@ -1,0 +1,94 @@
+---
+Title: Portable units and nested file loading diary
+Ticket: CTK-CL-017
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Compiled Core records and Lisp-level file operations across sessions."
+LastUpdated: 2026-12-15T22:40:15.845787413-05:00
+WhatFor: "Reproduce artifact and file tests and inspect the implementation decisions."
+WhenToUse: "Read alongside the CL-017 guide when modifying the loader."
+---
+
+# Portable units and nested file loading diary
+
+
+## Step 1 — Locate the portable boundary and probe the missing file bindings
+
+I started from `54feebc` after the coordinator revised the guide and uploaded it to reMarkable. This diary covers the file loader implementation in `ctk-cl/017-files` and the Core records reused by image restoration.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, the goal is to create an industrial-grade lisp compiler. continue following the roadmap and for whatever tickets ahead of you Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> As you then go trough the tickets and work (in parallel subagents or serially), before you start a ticket, make sure to flesh out the design document in full with all the gained new knowledge, and then start working on them, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each ticket is done,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>
+> Do add some "retrospective" tickets in there that are used to assess and refactor and tighten up things and take a step back, to stay in line with building a powerful reusable toolkit, using common lisp as a pressure point to make the thing coherent, elegant, reusable, consistent, around a set of sound core components.
+>
+> Leverage the fact that we can so easily define IRs and compiler passes and different approaches to be bold and not hesitate to run experiments and try different avenues.
+>
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**User prompt (verbatim)**
+
+> ok continue with the main work, this is good enough for now
+
+> continue
+
+**Assistant interpretation** Implement durable Core, validation and nested Lisp file operations. Keep system planning with the ASDF owner and live image state with the runtime owner.
+
+**Inferred user intent** A real build should survive a process change and preserve the effects of compiling and loading in their correct phases.
+
+### What I did
+
+- Read the existing unit builder, Core and bytecode analysis, path providers, phase behavior, toolkit API checklist and Gate user guide.
+- Registered an isolated Gate suite for the ticket. Checked UTF-8 rejection, preservation of IEEE negative zero, a CRC-32 vector and the initial binding inventory.
+- Created this document with `docmgr doc add --ticket CTK-CL-017 --doc-type log --title 'Portable units and nested file loading diary'`.
+
+### Why
+
+`packages/mid/src/serial.ts` describes Mid modules. The file compiler has a different contract with names, initialization order and lexical IDs. Keep Core-specific traversal in this application. The same framing can serve both compiled files and live images.
+
+### What worked
+
+The local Gate request `r1` on tree `234ad220f6cd3dcf` passed one diagnostic item. The probe found all three operations and eight dynamic variables unbound. Negative zero produced the bit pattern `8000000000000000`, the invalid UTF-8 input was rejected and the CRC-32 answer was `cbf43926`.
+
+### What didn't work
+
+`rg -n 'maxBytes|maxDepth|load limit|byte limit|budget|nesting limit|Limit|1 <<|0x[a-eA-F0-9]+n?' apps/common-lisp/src/world/{reader,read,format-plan,arrays,heap,integer*,complex*.ts}.ts 2>/dev/null|head -40` reported `zsh:1: no matches found: apps/common-lisp/src/world/complex*.ts.ts`. Fixed the duplicated suffix and located the reader and array limits.
+
+### What I learned
+
+The workbench imports the Lisp package. Its root must remain usable in a browser. The loader can check build corruption with portable typed arrays while the system manifest supplies authenticated digests independently.
+
+### What was tricky to build
+
+The code emitter can add an implicit NIL literal to TAGBODY. The typed Core visitor must relocate words before lowering to avoid confusing the numeric slot 1 with the NIL word.
+
+### What warrants a second pair of eyes
+
+Audit all word-bearing fields, especially SET targets, guard names, lambda-list keywords and private SETF names. Confirm checks finish before a user initializer executes.
+
+### What should be done in the future
+
+Build a single record grammar for wire transfer and typed mapping. Share framing and bounds with the image implementation. Use .ctkfasl as the default compiled pathname type.
+
+### Code review instructions
+
+Read the initial file example in the guide and compare `sources/10-probe-details.txt` with `scripts/10-wire-probe.mjs`. The probe observes absence at this revision and must remain usable when the functions are installed.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/artifact-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/artifact-probe; npm run -s gate -- unlink 62-files.local.ts
+```

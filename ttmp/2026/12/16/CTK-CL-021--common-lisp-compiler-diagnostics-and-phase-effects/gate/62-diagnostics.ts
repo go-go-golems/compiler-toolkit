@@ -33,7 +33,7 @@ export default (g: GateConfig) => {
   join(name, what);
   for (const sbcl of [false, true]) {
     const name = 'cl/diagnostic-observe' + (sbcl ? '-sbcl' : '');
-    const what = 'Observe the local and outward compilation conditions of ' + (sbcl ? 'SBCL' : 'CTK');
+    const what = 'Verify the local and outward compilation conditions of ' + (sbcl ? 'SBCL' : 'CTK');
     const paths = [scripts + '01-conditions.mjs', scripts + '01-conditions.lisp'];
     const argv = [...NODE, paths[0], fixture(paths)];
     g.suite({

@@ -264,3 +264,67 @@ docmgr changelog update --ticket CTK-CL-021 --entry "Count diagnostics only at t
 docmgr doctor --ticket CTK-CL-021
 git diff --check
 ```
+
+## Step 4 — Recover from generated source errors in the live compiler
+
+Ownership commit `af9b9ce` fixed false failure flags. It left malformed resolver input outside Lisp's condition system. I changed the resolver's source rejection helper and the declaration checks to invoke the existing `fault` function, preserving each message. I also promoted the shared CTK and SBCL driver to an exact comparison.
+
+Both compiler entry points now deliver the two malformed expansions to a Lisp `PROGRAM-ERROR` handler. A subsequent submission can compile, load and execute corrected code. A JavaScript listener throwing after a successful file compile still raises a host exception.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- In `resolve.ts` changed the central source-error helper. In `environment.ts` changed the checks for empty declarations and invalid `SPECIAL` names.
+- Added `UNWIND-PROTECT` assertions, restoration after a nested source error and retry in the same live session. Verified the corrected file in another session and the source location on an unhandled failure.
+- Captured SBCL output and compared ordered rows from both implementations against the documented policy, with 16 macro inputs for each compiler entry. The revised driver intentionally has no JavaScript catch around a CTK submission.
+
+### Why
+
+The machine already recognizes `LispFault` and invokes the condition dispatcher while Lisp control frames are live. Converting the known source errors there preserves working restarts and user handlers.
+
+### What worked
+
+The [local recovery run](../sources/04-recovery.txt) passed typecheck, direct observation and all 65 focused tests in both modes. [CTK](../sources/04-compare-ctk.txt.gz) reported `(:CONDITION :PROGRAM-ERROR NIL)` on both malformed cases. [SBCL](../sources/04-compare-sbcl.txt.gz) independently returned a product with both flags true. [The comparison](../sources/04-comparison.txt) passed all 32 rows for each invocation.
+
+### What didn't work
+
+All acceptance tests passed on the first run. An inspection command for the next system test used a nonexistent directory glob. Zsh reported `zsh:1: no matches found: apps/common-lisp/src/systems/*`. I used `rg --files` to confirm the public facade is a single file.
+
+### What I learned
+
+The generated file expression keeps its own path and source offset through the fault path. Testing the caught condition and the uncaught message covers different obligations. Converting all exceptions at a session boundary would also let the Lisp handler absorb a broken host callback.
+
+### What was tricky to build
+
+An inner rejected compilation can leave the parent compiler active while the handler resumes. The parent must return a usable result with both flags clear if the error is handled within its own body. The nested regression executes this path with collection stress enabled.
+
+### What warrants a second pair of eyes
+
+Review the resolver's existing callers of `fail`. They now share the same rejection path. Review the exact packet table for intentional SBCL differences around exterior suppression, bare style signals and generated source.
+
+### What should be done in the future
+
+Check the full provider edit sequence against forced SBCL builds, then exercise the saved system and compiled files after the source session closes.
+
+### Code review instructions
+
+Begin with [the resolver](../../../../../../apps/common-lisp/src/world/resolve.ts), [declaration processing](../../../../../../apps/common-lisp/src/world/environment.ts), the [direct packet table](../scripts/01-conditions.mjs) and the [focused evidence](../sources/04-focused.txt.gz).
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/diagnostic-focused,typecheck/apps/common-lisp,cl/diagnostic-observe
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/diagnostic-observe,cl/diagnostic-observe-sbcl
+rg -n '(type Action|output:|operation:|describe\()' apps/common-lisp/src/systems*.ts apps/common-lisp/src/systems/* 2>/dev/null|head -n17
+rg --files apps/common-lisp/src|grep systems
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/187e90-j3/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/04-focused.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/79dbdf-j2/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/04-compare-ctk.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/79dbdf-j3/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/04-compare-sbcl.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+docmgr task check --ticket CTK-CL-021 --id ebh7
+docmgr changelog update --ticket CTK-CL-021 --entry "Signal resolver and declaration errors to the live caller. Added same-session recovery, JavaScript observer separation and checked all 32 CTK and SBCL packets."
+docmgr doctor --ticket CTK-CL-021
+git diff --check
+```

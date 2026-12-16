@@ -62,6 +62,12 @@ compiler, a caller can still muffle the display. CTK keeps the flags set in
 that case, unlike the SBCL run documented in the
 [diagnostic guide](../../ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md).
 
+A malformed expansion such as `(if t)` or an invalid `SPECIAL` variable
+name signals `PROGRAM-ERROR` to a Lisp caller at the corresponding resolver
+or declaration check. `HANDLER-CASE` around the compiler can recover, then
+compile corrected source in the same session. Host callback exceptions stay
+on their existing JavaScript error path.
+
 `session.world.describe()` counts packages, symbol records and symbols without a home
 package. This last count includes imported symbols whose original home no longer
 contains them. Use `session.describe()` for code and arena counters.

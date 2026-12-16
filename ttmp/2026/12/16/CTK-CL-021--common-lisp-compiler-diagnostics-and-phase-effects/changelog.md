@@ -15,3 +15,7 @@ Completed the pre-implementation guide. Confirmed strict ASDF rejects a valid ha
 ## 2026-12-16
 
 Count diagnostics only at the active compiler boundary. Verified nested ownership, outward warning flags and strict receipt rebuild with local Gate.
+
+## 2026-12-16
+
+Signal resolver and declaration errors to the live caller. Added same-session recovery, JavaScript observer separation and checked all 32 CTK and SBCL packets.

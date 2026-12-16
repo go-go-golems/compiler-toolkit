@@ -117,6 +117,28 @@ test('COMPILE restores its parent after a transfer out of the inner expansion', 
   } finally { s.close(); }
 });
 
+test('a Lisp caller can recover from malformed expansions and recompile in the same session', () => {
+  const { s, run } = fixture(true);
+  try {
+    run(`(defparameter *trace* nil)
+         (defmacro generated () '(if t))
+         (defmacro recover ()
+           (handler-case
+               (unwind-protect (compile 'result '(lambda () (generated)))
+                 (push :cleanup *trace*))
+             (program-error () (push :handled *trace*) 48)))`);
+    assert.deepEqual(run(`(multiple-value-bind (fn w f) (compile nil '(lambda () (recover)))
+        (values (funcall fn) w f (reverse *trace*)))`), ['48', 'NIL', 'NIL', '(:CLEANUP :HANDLED)']);
+    assert.throws(() => run("(compile nil '(lambda () (generated)))"), /<compile>:0: wrong number of operands/);
+    for (const decl of ['(special 10)', '()'])
+      assert.deepEqual(run(`(handler-case (compile nil '(lambda () (declare ${decl}) 49))
+        (program-error () :handled))`), [':HANDLED']);
+    assert.deepEqual(run(`(defmacro generated () 49)
+      (multiple-value-bind (name w f) (compile 'result '(lambda () (generated)))
+        (values name w f (result)))`), ['RESULT', 'NIL', 'NIL', '49']);
+  } finally { s.close(); }
+});
+
 test('implementation limits describe the indexed storage and character domains', () => {
   const { s, run } = fixture();
   assert.deepEqual(run(`(values (<= 50 lambda-parameters-limit call-arguments-limit)

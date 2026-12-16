@@ -162,6 +162,34 @@ test('COMPILE and COMPILE-FILE own separate diagnostics in either nesting order'
   } finally { close(); }
 });
 
+test('COMPILE-FILE reports source errors to Lisp and leaves host exceptions with the host', () => {
+  const { s, files, run, close, write } = fixture();
+  try {
+    const events: string[] = [];
+    s.onCompile(event => events.push(event.input));
+    run('(defparameter *cleanup* 0)');
+    write('bad.lisp', `(defmacro expression () '(if t)) (defun result () (expression))`);
+    assert.deepEqual(run(`(handler-case (unwind-protect (compile-file "/bad.lisp") (incf *cleanup*))
+      (program-error () (values :caught *cleanup* *compile-file-pathname*)))`), [':CAUGHT', '1', 'NIL']);
+    assert.throws(() => run('(compile-file "/bad.lisp")'), /bad\.lisp:\d+: wrong number of operands/);
+    write('bad.lisp', `(defun result () (declare (special 10)) 50)`);
+    assert.deepEqual(run(`(handler-case (compile-file "/bad.lisp") (program-error () :caught))`), [':CAUGHT']);
+    assert.deepEqual(events, []);
+    write('bad.lisp', `(defmacro expression () 50) (defun result () (expression))`);
+    assert.deepEqual(run(`(multiple-value-bind (path w f) (compile-file "/bad.lisp")
+      (values (namestring path) w f))`), ['"/bad.ctkfasl"', 'NIL', 'NIL']);
+    assert.deepEqual(events, ['/bad.lisp']);
+    const fresh = new Session().files(files);
+    try {
+      assert.deepEqual(fresh.evaluate('(load "/bad.ctkfasl") (result)').map(x => printer(fresh.world).print(x)), ['50']);
+    } finally { fresh.close(); }
+    const detach = s.onCompile(() => { throw Error('host observer failed'); });
+    assert.throws(() => run(`(handler-case (compile-file "/bad.lisp") (error () :wrong))`), /host observer failed/);
+    detach();
+    assert.deepEqual(run('(load (compile-file "/bad.lisp")) (result)'), ['50']);
+  } finally { close(); }
+});
+
 test('a borrowed stream reads one form at a time and remains positioned at the nonlocal exit', () => {
   const { write, run, close } = fixture();
   try {

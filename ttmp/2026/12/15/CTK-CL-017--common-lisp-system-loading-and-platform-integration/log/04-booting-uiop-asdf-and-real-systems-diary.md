@@ -726,3 +726,79 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 for f in ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/29-rt-*.txt; do gzip -nc "$f" > "$f.gz" && gzip -dc "$f.gz" | cmp - "$f" && mv "$f" /tmp/ctk17-asdf-spare-0449/ || exit 1; done
 bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/29-rt-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/29-rt-counts.txt
 ```
+
+## Step 13 — Distinguish eight file-group passes from a full ASDF test
+
+Commit `6d7f92d` archived the Alexandria RT inventory. This step preserves the independent CL-PPCRE checks, the successful AArch64 VM test operation from the earlier request and the calculation of how many characters each sweep must check. Three different paths through the upstream tests now have their own evidence.
+
+The full direct test operation on the combined branch is still running. The isolated tests call the upstream group functions directly. They supply more diagnostic detail if a full operation fails or exceeds a job's budget.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Fast-forwarded to `2a67aad` for the combined Gray Stream and executable artifact support. Commit `1d273ca` reserves additional time for the full VM job. The initial allowance was 240 minutes for both modes. The first VM file group needed about 25 Gate minutes in one mode and a single verbose probability needed about 24. Five such groups plus file tests in each mode could exceed the original allowance. I reserved the original allowance once per mode. Nothing changed in the test inputs or character limit.
+- Submitted the direct VM test operation as r8590. Its x64 job waited for a slot while uu was running a timing request. Both architectures eventually started.
+- Collected the independent group results from r8351 plus the local VM file groups and the local standalone character sweep. Captured the complete 437-line log of r8285's successful AArch64 VM job, including both test operations.
+- Added `scripts/28-ppcre-evidence.sh` to extract the independent test returns, skip list, counts and backend invocation measurements from the archived logs. Expanded the reference chapter to derive the comparison count.
+
+### Why
+
+The file reader, scanner and character representations exercise different code. A single success line loses the distinction. A single failure in a separate native job must also leave the VM evidence available.
+
+### What worked
+
+Request r8351 passed all seven demands on tree `72a3c2625b942e9b`. Its four library jobs covered two architectures and two backends, each in both toolkit modes. All eight calls to SIMPLE-TESTS and all eight calls to PERL-TEST returned true. Each native mode reported 194,168,928 invocations during the post-load workload including the scanner and stream probes. The two files yield 1,624 applicable Perl cases plus 80 simple forms per mode. The eight remote passes therefore cover 13,632 file-case executions.
+
+Local Gate tree `6395fe81d6a45cf6` passed three demands including both modes of the file groups. Local tree `a256249358b1fb71` passed the standalone verbose sweep with all five probabilities through 1. The AArch64 VM demand j8289 from r8285 on `314a5a22f783676d` reported `All tests passed.` twice, with the ASDF events for CL-PPCRE/TEST and CL-PPCRE each time. The first local eager VM mode on `3d15c59d90bd41e5` reported the same. Its second mode was still running at this point.
+
+### What didn't work
+
+The known native failures in r8285 remain. Both indicated `FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory` before this branch integrated `1116b1c`. They do not erase j8289's result. No new failures occurred during the isolated checks.
+
+### What I learned
+
+CTK's CODE-CHAR returns NIL for the 2,048 surrogate values, so a complete sweep compares 1,112,064 valid scalar values across six variants and five probabilities. The resulting 33,361,920 comparisons are implied by successful completion of the upstream loops. They exclude the separate construction of the six predicates. This is one randomized sample for each probability, not exhaustive enumeration of all character subsets.
+
+### What was tricky to build
+
+CL-PPCRE's verbose sweep prints `Probability is 1` without a newline. The direct function's return packet appears on the same line. I preserved it unedited. The pinned skip list and the SBCL enumeration establish the exact file counts because progress dots alone resolve counts only in groups of ten.
+
+### What warrants a second pair of eyes
+
+Check the difference between the file-group path and the fresh ASDF TEST-OP path in `23-libraries.mjs`. The combined rerun is needed to assess the latter on the integrated tree. The elapsed values in Gate logs are job reports, unsuitable for performance comparisons.
+
+### What should be done in the future
+
+Retain the complete eager VM and direct VM/native results as individual demand logs. Report differences by tree and backend, including the pre-fix failures.
+
+### Code review instructions
+
+Run `scripts/28-ppcre-evidence.sh` under Bash and compare its output with `sources/28-ppcre-counts.txt`. Inspect the two AArch64 VM test operation summaries with `gzip -dc sources/25-eager-vm-arm64.txt.gz`.
+
+### Technical details
+
+```sh
+git merge --ff-only 2a67aad
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-ppcre-upstream
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8590
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8351 cl/asdf-ppcre-files --tail 360
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r8351
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8351
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8351 cl/asdf-ppcre-files --tail 900
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8351 cl/asdf-native-ppcre-files --tail 900
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8351 cl/asdf-ppcre-files@x64 --tail 900
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8351 cl/asdf-native-ppcre-files@x64 --tail 900
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r8285
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-ppcre-upstream --tail 1500
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/ff7444-j2/log; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-sweep-job.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/aa7fd2-j4/log; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-files-job.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-sweep.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-sweep.txt.gz; grep -q '^PASS  test ctk-cl/017-asdf (r1) on tree a256249358b1fb71' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-files.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-files.txt.gz; grep -q '^PASS  test ctk-cl/017-asdf (r1) on tree 6395fe81d6a45cf6' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-separate.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-separate.txt.gz; grep -q '^PASS  test ctk-cl/017-asdf (r8351) on tree 72a3c2625b942e9b' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-first.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-vm-arm64.txt.gz; grep -q '^r8285 cl/asdf-ppcre-upstream @arm64 .*its items passed' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/28-ppcre-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-counts.txt
+docmgr doctor --ticket CTK-CL-017
+```

@@ -85,7 +85,7 @@ export function select(w: World, g: Generic, args: Word[]): Selection {
  * them against effective slots plus the introspected method keyword set. */
 export function validateKeys(w: World, g: Generic, selection: Selection, args: Word[]) {
   const s = g.signature!;
-  if (!s.keys && !g.methods.some(m => m.signature.keys)) return;
+  if (!s.keys && !selection.methods.some(m => m.signature.keys)) return;
   if (selection.methods.some(m => m.initargs)) return;
   const at = s.required + s.optional;
   if (args.length > at) parseKeywords(w, args, at, [...(selection.keys ?? [])], !selection.keys);

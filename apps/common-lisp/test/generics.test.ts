@@ -120,6 +120,24 @@ test('generic keyword union is validated before dispatch and does not rewrite th
   assert.throws(() => run('(defmethod f (x) nil)'), /incongruent/);
 });
 
+test('a rest argument list becomes keyword syntax only for calls with an applicable key declaration', t => {
+  const { session, run } = fixture();
+  t.after(() => session.close());
+  assert.deepEqual(run(`(defgeneric route-arg (x &rest args))
+    (defmethod route-arg ((x integer) &rest args) args)
+    (route-arg 1 42)`), ['(42)']);
+  assert.deepEqual(run(`(defmethod route-arg ((x string) &key foo) foo)
+    (values (route-arg 1 42) (route-arg "s" :foo 9) (route-arg 1 42 7 6))`),
+    ['(42)', '9', '(42 7 6)']);
+  assert.deepEqual(run(`(defmethod route-arg :before ((x integer) &key bar) nil)
+    (values (route-arg 1 :bar 7)
+            (handler-case (route-arg 1 42) (error () :odd))
+            (handler-case (route-arg 1 :foo 9) (error () :unknown)))`),
+    ['(:BAR 7)', ':ODD', ':UNKNOWN']);
+  assert.deepEqual(run(`(defmethod route-arg :before ((x integer) &rest args) nil)
+    (route-arg 1 42)`), ['(42)']);
+});
+
 test('lexical next methods retain old ordered methods and arguments after redefinition and collection', t => {
   const { session, run } = fixture(true);
   t.after(() => session.close());

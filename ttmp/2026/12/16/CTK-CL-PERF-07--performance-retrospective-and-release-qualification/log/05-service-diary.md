@@ -245,3 +245,60 @@ Use the [raw observations](../sources/clperf07-service.jsonl), [timing receipt](
 ### Technical details
 
 There are no clock fields in check blocks. The source producer uses `trial=check` in the measured file too. For each measured worker the controller has a `latency_ns` array of 1,000 values per command. The p99 is the 990th smallest and the maximum is the 1,000th.
+
+## Step 5: Design a scanner and capacity comparison
+
+**Commit (sustained baseline)** — `2bc74b2`. The application data justified a direct test of collector duration, entry frequency and memory. The coordinator requested an isolated follow-up on the same branch.
+
+### Prompt Context
+
+**User prompts (verbatim)**
+
+> what does "reconstructing the suspended lisp calls" mean?
+
+> should we try different garbage collection architectures? the GC Handbook got a new release recently in 2025 I think, I think a lot of progress has been made. What kind of GC do we use?
+
+**Assistant interpretation** — The coordinator handles the conceptual answer. Test two existing scanner choices and two capacities on the warm application, keeping the execution engine fixed.
+
+**Inferred user intent** — Determine whether measured collector behavior warrants a new architecture.
+
+### What I did
+
+- Read `heap.ts`, `node-heap.ts`, PERF-05's scanner setup, CL-016's compaction wrapper and the existing `restore` world injection example.
+- Created a [second design](../reference/52-scanner-and-capacity.md) with `docmgr doc add` before implementing the new experiment. Defined the timer boundary, liveness controls, comparison units and limits.
+
+### Why
+
+At eleven collections per 1,000 reports the baseline p99 is precisely on a collection. Changing frequency independently of scanner cost should distinguish rank effects from shorter pauses.
+
+### What worked
+
+The VM can restore into an explicit World with either heap. The existing service controller already handles both command orders and exact replies.
+
+### What didn't work
+
+`rg -n 'compact|collect|constructor|initialWords|maxWords|arena|capacity' apps/common-lisp/src/world/{heap,node-heap}.ts` reported `rg: apps/common-lisp/src/world/node-heap.ts: No such file or directory (os error 2)`. `cat apps/common-lisp/src/world/node-heap.ts` likewise reported `cat: apps/common-lisp/src/world/node-heap.ts: No such file or directory`. Searching `rg -n 'class NativeHeap|interface NativeHeap' apps/common-lisp` located the Node adapter at `apps/common-lisp/src/node-heap.ts`.
+
+### What I learned
+
+NativeHeap replaces only the scan implementation. The allocator's growth copy is separate from compaction, so its time is outside the wrapper.
+
+### What was tricky to build
+
+The native scanner builds its addon lazily. The larger heap might defer this into measured work. Calling `scanner()` before restore measures setup separately for both native arms.
+
+### What warrants a second pair of eyes
+
+Review timing boundaries, the independent state check after forced collection and selection of 524,288 words.
+
+### What should be done in the future
+
+Probe interception, run checked requests on both hosts and submit a separate timing campaign.
+
+### Code review instructions
+
+Follow `Heap.make` into `compact` and `mark`, then inspect the overridable `scan` implementation in `NativeHeap`.
+
+### Technical details
+
+One extra doubling beyond the 262,144-word finale gives 524,288 eight-byte words. This changes starting capacity and leaves policy defaults untouched.

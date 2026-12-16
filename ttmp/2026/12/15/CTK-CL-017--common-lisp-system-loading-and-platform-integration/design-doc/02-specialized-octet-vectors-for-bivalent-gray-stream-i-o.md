@@ -254,6 +254,16 @@ The jobs are defined in [62-gray.ts](../gate/62-gray.ts). The local input for `c
 
 The [complete audit](../sources/13-coverage-log.txt) matched **11 production jobs, 51 distinct inputs, 459 ordered pairs and 3,672 successful byte comparisons**. It ran separately after the underlying jobs. The [GBK](../sources/13-xjt.txt) and [Mac and Russian](../sources/13-small.txt) jobs ran on the local Gate executor. The [Kafka, Tilton and Hebrew](../sources/13-medium.txt) and [five Unicode](../sources/13-unicode.txt) groups ran on uu through the normal correctness queue. Each per-job log contains the actual upstream progress report. The logs in this directory include different development commits, whose Gate tree identifiers are recorded in each verdict. The nine upstream groups were run separately. The eight non-comparison groups and the full comparison matrix ran in ordinary checks-off mode. The shorter [Flexi smoke suite](../sources/14-extended-flexi.txt) also ran in checks-on mode and exercises the subsequent generic LOAD extension.
 
+### Audit a second candidate without changing the original logs
+
+`13-coverage.mjs` takes two directories. The first contains the pinned `flexi-streams/test` inputs. The second contains exactly the eleven `13-files-*.txt` reports of the candidate being assessed. It may be an absolute path or a path relative to the Gate job's working directory. Each report contains one terminal family record and one progress dot for every original comparison. Keep the pilot and other logs under different names. The checker still compares source sets and progress with the pinned files. It does not infer candidate identity from the terminal summaries. Retain the Gate tree identifier and verdict alongside the reports.
+
+```text
+node <ticket>/scripts/13-coverage.mjs <pinned-system-tree> <candidate-sources>
+```
+
+The [historical suite](../gate/62-gray.ts) passes this ticket's `sources` directory explicitly. A new Gate suite passes its own evidence directory and declares those files in `inputs.paths`. Replacing the original eleven logs would make a later review of their development trees impossible. Reading both directories together would double-count the same sources.
+
 ## Later
 
 - Investigate packed byte storage only after measuring actual allocation or cache costs.

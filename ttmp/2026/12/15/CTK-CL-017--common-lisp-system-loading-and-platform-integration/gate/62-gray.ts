@@ -4,13 +4,13 @@ import pinned, { data, scripts } from './61-pinned.ts';
 
 export default (g: GateConfig) => {
   pinned(g);
-  const coverage = 'cl/flexi-coverage';
+  const coverage = 'cl/flexi-coverage', evidence = scripts.replace(/scripts\/$/, 'sources');
   g.suite({
     name: coverage, what: 'Audit every upstream Flexi source row and comparison count',
-    cwd: '.', argv: [...NODE, scripts + '13-coverage.mjs', '{thirdParty}/' + data], report: 'exit',
+    cwd: '.', argv: [...NODE, scripts + '13-coverage.mjs', '{thirdParty}/' + data, evidence], report: 'exit',
     arch: ['x64'], jobs: 1, minutes: 1, timeout: 10, fetch: [data],
     workspaces: ['apps/common-lisp'],
-    inputs: { paths: [scripts + '13-coverage.mjs', scripts.replace(/scripts\/$/, 'sources/13-files-*.txt')], tools: ['node'] },
+    inputs: { paths: [scripts + '13-coverage.mjs', evidence + '/13-files-*.txt'], tools: ['node'] },
     expect: { ok: at(1) }, tiers: ALL,
   });
   g.join('test', { suites: [coverage], when: 'reached', strength: 'required', why: 'Disjoint upstream matrix results' });

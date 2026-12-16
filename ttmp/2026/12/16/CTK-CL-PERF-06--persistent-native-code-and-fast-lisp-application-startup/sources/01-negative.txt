@@ -1,0 +1,25 @@
+.gate.d/50-probe.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/50-probe.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-probe.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/50-probe.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-06 for ctk-perf06-products on tree 04bd5425fc98aade (HEAD dddf342 + changes): 2 demands, 2 items before listing
+  required    cl/product-probe                    x64
+  required    cl/product-probe                    arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 04bd5425fc98aade in 4.2 s
+uu: copied tree 04bd5425fc98aade in 10.1 s
+submitted r10701: test ctk/cl-perf-06: 2 items, expected about 1 min (configured times: no run of these suites measured yet)
+FAIL  test ctk/cl-perf-06 (r10701) on tree 04bd5425fc98aade after 0:00: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/product-probe: part of test's plan
+  (judged by the expectations it was submitted with, config 767175d74e05; this checkout is tree 781ba64ea87904d4)
+FAIL  cl/product-probe @x64                uu        ok 0 (1 failed)
+      cl/product-probe on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j10702/log
+      cl/product-probe/ok on uu: 0 passed, expected at least 1; 1 failed
+FAIL  cl/product-probe @arm64              bling     ok 0 (1 failed)
+      cl/product-probe on bling: exited 1; log bling:~/ctk-arm64/gated/jobs/0cfb9f-j10703/log
+      cl/product-probe/ok on bling: 0 passed, expected at least 1; 1 failed
+ledger: 2 required items: 0 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     cl/product-probe @x64  cl/product-probe  [j10702]
+  fail     cl/product-probe @arm64  cl/product-probe  [j10703]
+  why they failed: npm run gate -- log r10701 (a job's log: --job J)
+  log: npm run gate -- log r10701 cl/product-probe@x64
+  log: npm run gate -- log r10701 cl/product-probe@arm64

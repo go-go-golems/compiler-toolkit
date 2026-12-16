@@ -97,6 +97,28 @@ RelatedFiles:
       Note: Exact article command verifies four archived data cohorts
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/51-direct-local.txt
       Note: Measured 13.97 percent paired finite regression on 1048576 calls per batch
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-01ccbcf.json
+      Note: Inventory of the session-owned implementation in the timed source pair
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-c07e5ea.json
+      Note: Original per-drive inventory kept with all earlier timing records
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-verdict.txt
+      Note: All 366 fresh checkpoint items with 809 CL tests per mode and worker
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-exits-raw.txt
+      Note: Nested and hard-limit transfer observations after the lifetime change
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-hardware-raw.txt
+      Note: Rerun of the original full-data and trigger set
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-host-raw.txt
+      Note: Four fresh worker qualifications with the original direct workload
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-verdict.txt
+      Note: Twenty fresh Gate jobs on the session-owned candidate
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/57-replay-local.txt
+      Note: Independent profile and charge summary of the second implementation
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/58-reused-local.txt
+      Note: Paired medians with wide dispersion in the unchanged controls for r9879
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl
+      Note: Direct host call repeats with the prepared reservation
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.state.txt
+      Note: Cache group activity during r9879
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-5d26273.jsonl
       Note: Long direct-call workload on the original implementation
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.jsonl
@@ -111,6 +133,16 @@ WhenToUse: Before changing the heap, condition service, invocation boundary or s
 ---
 
 # Bounded allocation, condition delivery and recovery in the Common Lisp runtime
+
+## Using this guide
+
+Read the first sections to understand the original allocation path and derive the recovery bound. For the public caller, go directly to [the embedding examples](#embedding-api). The guide distinguishes the historical measurements, the first working implementation and a follow-up experiment that isolates the cost of entering the runtime.
+
+- [Choosing the allowance](#hardware-observations-and-chosen-initial-allowance) explains why the runtime protects 44 Lisp words within a finite budget.
+- [Constrained execution](#constrained-execution-on-the-implemented-runtime) follows actual recovery with all ordinary space occupied and deliberate failures at the hard ceiling.
+- [The isolated direct call](#measured-cost-of-an-isolated-call) separates the cost of a fresh outer execution from list and arithmetic kernels.
+- [The lifetime experiment](#experiment-with-reservation-lifetime) describes the later, session-owned reservation and its activation boundaries.
+- [Reproducing the comparisons](#reproduce-the-comparisons) identifies the exact code and offers a local Gate command over the archived records. [The checkpoint](#integrated-production-checkpoint) gives the separate branch verdict.
 
 ## The question this ticket answers
 
@@ -552,11 +584,11 @@ This is a reproducible bound for the listed paths rather than a claim about ever
 
 ## Implemented ownership and first regressions
 
-At [the arena boundary](../../../../../../apps/common-lisp/src/world/heap.ts) `reserve` returns two operations. The outermost drive installs the reservation. Calling `delivered` marks the selected transfer as eligible for rearming. Calling `release` removes this reservation when the drive leaves. A nested machine call installs no other owner. The normal check and the physical limit share the same allocation and compaction routine.
+The first implementation at `c07e5ea` used a per-drive `reserve` operation at [the arena boundary](../../../../../../apps/common-lisp/src/world/heap.ts). The outermost drive installed the reservation. Calling `delivered` made the selected transfer eligible for rearming. Calling `release` removed this reservation when the drive left. The [lifetime experiment](#experiment-with-reservation-lifetime) separates preparation from activation. A nested machine call installs no other owner. The normal check and the physical limit share the same allocation and compaction routine.
 
 [Conditions.prepareStorage](../../../../../../apps/common-lisp/src/world/conditions.ts) retains the condition after the session has either loaded its library or completed image restoration. It supplies the machine with the measured count and a distinguished Lisp fault. Both fault boundaries use [Machine.dispatchFault](../../../../../../apps/common-lisp/src/world/machine.ts). If a normal fault hits this refusal during its construction, the method makes one further dispatch attempt. During emergency delivery any crossing that escapes the handler can be identified by the original transfer object at `unwind`. It remains ineligible until that object reaches its destination. Another ordinary condition with the same printed text has no access to the prepared record.
 
-The [seven permanent regressions](../../../../../../apps/common-lisp/test/storage-pressure.test.ts) cover the prepared condition, rest-list creation before frame publication, partial condition construction, repeated recovery, hard failure during handler or pending cleanup, direct primitive entry, raw host errors, reader classification, image liveness and session close. [The first local session request](../sources/29-session.txt) passed the type check and both checks modes. [The adjacent regression request](../sources/30-previous.txt) passed 82 existing tests in each mode, including the native machine and reader suites. The [application reference](../../../../../../apps/common-lisp/README.md#recovering-from-a-bounded-lisp-heap) documents the public budget and passive session description.
+The [first seven permanent regressions](../../../../../../apps/common-lisp/test/storage-pressure.test.ts) cover the prepared condition, rest-list creation before frame publication, partial condition construction, repeated recovery, hard failure during handler or pending cleanup, direct primitive entry, raw host errors, reader classification, image liveness and session close. [The first local session request](../sources/29-session.txt) passed the type check and both checks modes. [The adjacent regression request](../sources/30-previous.txt) passed 82 existing tests in each mode, including the native machine and reader suites. The [application reference](../../../../../../apps/common-lisp/README.md#recovering-from-a-bounded-lisp-heap) documents the public budget and passive session description.
 
 ## Constrained execution on the implemented runtime
 
@@ -745,7 +777,7 @@ All 96 samples exceeded the one-second target. The isolated experiment confirms 
 
 ### The observed duplication
 
-The current implementation at `c07e5ea` prepares a condition object and its distinguished refusal once per bounded session. `Machine.drive` calls `Heap.reserve` for every fresh outer drive. That method independently constructs a record with limits and phase, a result object and methods for marking delivery and releasing ownership. `Machine` tracks both a configured `storage` field and an active `reservation` field. The heap also retains a reference to the active reservation.
+The original implementation at `c07e5ea` prepares a condition object and its distinguished refusal once per bounded session. `Machine.drive` calls `Heap.reserve` for every fresh outer drive. That method independently constructs a record with limits and phase, a result object and methods for marking delivery and releasing ownership. `Machine` tracks both a configured `storage` field and an active `reservation` field. The heap also retains a reference to the active reservation.
 
 The direct-call workload makes 1,048,576 outer drives per timed batch. The configured word count, refusal identity and hard limit are identical across all of those drives. The phase, selected transfer and heap's active owner have narrower lifetimes. Repeating the construction of the stable fields on every entry is unnecessary. The observed extra cost could instead be due to steps such as the allocator's fast-path predicate. This experiment tests one hypothesis while keeping the predicate and the generated caller unchanged.
 
@@ -817,6 +849,29 @@ Retain the revision if it preserves every tested behavior and gives a simpler ow
 4. Freeze the candidate source and repeat the same direct A/B/C/D workload. Keep A/B at `8df03f6`. Only replace the candidate graph in C/D, its reverse patch and source manifest. Preserve old records and their own inventory. Verify that the timed worker, coordinator, schedule, fixture and wrappers are byte-for-byte the earlier instrumented programs, then qualify all four new fingerprints on uu before measuring. Use `tools/bench/uu.sh` in tmux and the same analysis of early and late medians. Compare within-block effects in each measurement. A subtraction of wall times across different timing requests would confound changes in execution conditions with changes to the runtime.
 5. Interpret the results and explain which implementation remains. Keep the unchanged Lisp workload and the negative results in the ticket and article.
 
+### Evidence for the session-owned candidate
+
+The implemented change is `01ccbcf`. [Heap.reservation](../../../../../../apps/common-lisp/src/world/heap.ts) constructs the fixed limits and returns an object with `words`, `enter()`, `delivered()` and `leave()`. [Conditions.prepareStorage](../../../../../../apps/common-lisp/src/world/conditions.ts) gives [the machine](../../../../../../apps/common-lisp/src/world/machine.ts) this reservation with the typed refusal. The machine no longer retains a separate active reservation field. Its existing outer-drive test guards `enter` and `leave`, while `Machine.unwind` still identifies the selected transfer before calling `delivered`. [Session.describe](../../../../../../apps/common-lisp/src/world/session.ts) reads the configured count directly from that reservation. There is no change to `Heap.make`'s allocation decision.
+
+Two additional permanent tests isolate the ownership changes. The [heap test](../../../../../../apps/common-lisp/test/heap.test.ts) fills the entire hard capacity before the first drive. It tries to install a second owner, asks that inactive owner to leave, then proves that the original owner's refusal still applies. It exits during delivery and tries another drive at the same budget. The [session test](../../../../../../apps/common-lisp/test/storage-pressure.test.ts) verifies all remaining words are available to the embedder between submissions. At a debugger stop it attempts to close an active session. The session refuses. Both a Lisp function and a direct primitive reach delivery on subsequent independent calls. The host can still fill all remaining words after closing.
+
+[The first focused run](../sources/52-reservation.txt) passed the typecheck and 19 heap, 8 session and 82 adjacent tests in each checks mode. [Request r9855](../sources/54-verdict.txt) ran 20 fresh Gate items, including the 19 heap and 8 session tests on each worker, six hardware probes on each worker and four new timing qualifications. [The independent archive audit](../sources/57-replay-local.txt) checks the new [full-data](../sources/54-hardware-raw.txt) and [exit](../sources/54-exits-raw.txt) records. Both versions produced 288 bounded cases, 96 successful transfers and 32 controlled hard failures each. Charges after refusal were 29, 36 and 12 words for the same respective classes of exit. Every native profile again recorded 999 entries on the constrained calls and 291 on the exit controls. Sampled peak occupancy was 8,168 words with ordinary collection and 8,162 under stress. The post-release live set again occupied 3,410–3,413 words.
+
+For the comparison, only the revision constant, the generated manifest and the patch changed inside `scripts/08-timing` between `5d26273` and `3960f94`. The [new unclocked records](../sources/54-host-raw.txt) contain four fresh worker fingerprints and all 32 expected observations. The pin is `d501553f78001777e96f2f0df15f362edbd58b97c8fc5b0809dce72e2d6483f7`. The source inventory changed from `e18746995d62…` to `8ee6583727a0…` in C/D. The A/B application digest remained `dab64b6d5377…`. The exact command in the diary compares the actual timing worker, coordinator, wrapper, Lisp fixture and configuration with their earlier Git contents.
+
+### Timing with one reservation per session
+
+[Request r9879](../sources/56-direct.txt) ran the revised direct comparison on CPU 11. The [checked summary](../sources/58-reused-local.txt) confirms that all 128 [measured records](../sources/cl19-direct-3960f94.jsonl) came from the independently qualified input graphs. All 96 timed batches exceeded one second and each performed 1,048,576 calls, charged 3,145,728 words and triggered 245 collections. The [six archive readers](../sources/58-verify.txt) all passed.
+
+The [host record](../sources/cl19-direct-3960f94.state.txt) shows a run time of 286 seconds and clocks of 3,795 and 3,784 MHz at the two endpoints. Other CPUs in the same cache group showed 2.8–9.4% activity. In the earlier direct comparison those figures were 0.1–0.2%. The measured B/A control used the same two baseline sources as before, yet the four changes ranged from −13.99% to +3.83%. Both revised bounded comparisons were positive in every block, with a large spread. An independent repetition of the identical qualified workload and schedule can check the sensitivity to the host conditions. Keep this first measurement in the report and the archive.
+
+| Run | A μs | B μs | C μs | D μs | D/C | C/A | D/B | B/A |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Per drive, `r9698` | 1.8650 | 1.8611 | 1.8956 | 2.1322 | +12.36% | +1.50% | +13.97% | −0.68% |
+| Per session, `r9879` | 2.1750 | 2.0872 | 2.2676 | 2.4343 | +8.55% | +4.20% | +16.98% | −4.04% |
+
+The time columns give the median of the four late per-call medians. Compute each percentage separately within each block first and then summarize those four percentages by their median. For `r9879` the finite revision changes D/B were +18.18%, +6.51%, +15.78% and +30.61%. The current budget changes D/C were +10.20%, +3.33%, +15.92% and +6.90%. Changes in both other comparisons crossed zero. CPU and wall D/C and D/B agreed to the displayed precision. Such agreement does not eliminate shared cache or memory interference.
+
 ## Reproduce the comparisons
 
 The following analysis runs on the evidence committed with this ticket. It does not run a timer or need new worker reservations. Use tmux from the repository root. The two configuration links select only the evidence readers.
@@ -828,19 +883,20 @@ ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
   npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
   trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
   npm run -s gate -- test --here --base 8df03f6 --no-supersede \
-    --suites cl/storage-records,cl/storage-costs,cl/storage-late,cl/storage-direct
+    --suites cl/storage-records,cl/storage-replay,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused
 )
 ```
 
-Each timing has a distinct instrumentation revision. To rerun one of them, prepare a private worktree containing the exact revision and its workspace dependencies. Use the corresponding configuration in the table. The comparison checks the public application's source graph against the `8df03f6` and `c07e5ea` manifests. Running it on a newer application revision would change the question.
+Each timing has a distinct instrumentation revision. To rerun one of them, prepare a private worktree containing the exact revision and its workspace dependencies. Use the corresponding configuration in the table. The comparison checks the public application's source graph against the baseline `8df03f6` and the specified candidate manifest. The first three use [the original candidate](../sources/53-c07e5ea.json). The last uses [the lifetime change](../sources/53-01ccbcf.json). Running it on a newer application revision would change the question.
 
 | Measurement | Driver revision | Gate file | Profiles |
 |---|---|---|---|
 | Short | `120ed7b` | `73-compare.ts` | Staging and `a` through `d` on `vm` and `native` |
 | Repeated | `ea0e106` | `73-compare.ts` | Staging and `a` through `d` on `vm` and `native` |
-| Direct | `5d26273` | `76-host.ts` | `a` through `d` on `host` only |
+| Direct, per-drive setup | `5d26273` | `76-host.ts` | `a` through `d` on `host` only |
+| Direct, session setup | `3960f94` | `76-host.ts` | `a` through `d` on `host` only |
 
-The direct-call selection is shown below. The preceding comparisons use the staging suite `cl/storage-stage` plus the eight corresponding `cl/storage-check-<variant>-<profile>` suites. Use a fresh timing label and output directory so an independent repetition keeps the archived files intact.
+Both direct-call measurements use the selection below. The preceding comparisons use the staging suite `cl/storage-stage` plus the eight corresponding `cl/storage-check-<variant>-<profile>` suites. Use a fresh timing label and output directory so an independent repetition keeps the archived files intact.
 
 ```sh
 ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
@@ -869,3 +925,5 @@ To compare the new records, point the matching entry in `gate/75-costs.ts` at th
 ## Integrated production checkpoint
 
 The production branch at `c07e5ea` passed [r9296](../sources/31-verdict.txt) with 366 of 366 items freshly run on tree `577ed8df21643a97`. Both x64 and arm64 ran 807 Common Lisp tests with checks off and 807 with checks on. Workbench reported 56 tests per mode on x64. Both x64 typechecks passed. The [request](../sources/31-checkpoint.txt) records the scheduler code revision warning. These numbers describe the configured checkpoint, which does not run every optional conformance program. The separate worker and workload probes complement that verdict.
+
+The session-owned implementation at `01ccbcf` passed [r9842](../sources/53-verdict.txt) with all 366 items freshly run on tree `e1355600351a5f5b`. Each architecture ran 809 Common Lisp tests in each checks mode. Workbench again reported 56 per mode and both typechecks passed. The [submitted request](../sources/53-checkpoint.txt) records the same scheduler warning. Gate reported deployed scheduler `b24aba9e4bbc` and checkout `f00d4eacdefd`.

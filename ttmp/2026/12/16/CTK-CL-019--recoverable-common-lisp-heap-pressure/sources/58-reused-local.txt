@@ -1,0 +1,28 @@
+#gate node_modules ready
+#gate cl/storage-reused: python3 -B ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/10-costs.py ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-01ccbcf.json ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-host-raw.txt ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/5524a8-j7/enforce on CPUs 0,1,2,3; whole; 2026-12-16T09:45:17.051Z
+#gate enforced: 6 of the tree's 9771 files (its declared inputs), traced
+Qualified 32 observations for 4 separate workers
+A host v24.18.0 d3507748687e82117e29dc11b9c647db4f8b2d9af7c5a8ca0dd52b6dd5ed7cbc
+B host v24.18.0 0b88dd5ee164cd24908d1a45d44d8cebc37818e75ef59d3a6eecf71a67a1a3a2
+C host v24.18.0 e9a7e3295e7756af80bb687ffe03af6cad357f9b2a5460f8500c252f1bf6fe60
+D host v24.18.0 9617fca3cab66f7b64c8a56f912e46d84297474d2f30fed8666e8fec5bf3c6c5
+cl19-direct-3960f94 revisions ['3960f94+'] records 128
+host CONS: 4 rounds, 0/96 samples < 1000ms
+  reps: [4096]  calls: [1048576]  words: [3145728]  entries: [0]  gc: [245]  live: [3551, 3552, 3553, 3554]
+    batch 1 us, median 2.2852 range 2.0926..2.8260
+    batch 2 us, median 2.1580 range 1.8939..2.6352
+    batch 3 us, median 2.1976 range 1.9053..2.6767
+    batch 4 us, median 2.2828 range 1.8755..2.5273
+    batch 5 us, median 2.1855 range 1.8962..2.4919
+    batch 6 us, median 2.2054 range 1.9411..2.7538
+          us A B C D: 2.1750 2.0872 2.2676 2.4343
+         cpu A B C D: 2.1746 2.0870 2.2673 2.4341
+       first A B C D: 8.7771 9.0047 9.0095 7.9002
+   warmRatio A B C D: 0.8255 0.8715 0.9023 0.8848
+       early A B C D: 2.1744 2.0852 2.2027 2.4613
+   lateEarly A B C D: 1.0003 0.9929 1.0096 0.9927
+  D/C: +8.55% [+3.33,+15.92] CPU +8.55% rounds +10.20 +3.33 +15.92 +6.90
+  C/A: +4.20% [-4.52,+7.02] CPU +4.20% rounds +3.32 +7.02 -4.52 +5.08
+  D/B: +16.98% [+6.51,+30.61] CPU +16.98% rounds +18.18 +6.51 +15.78 +30.61
+  B/A: -4.04% [-13.99,+3.83] CPU -4.03% rounds -3.66 +3.83 -4.41 -13.99

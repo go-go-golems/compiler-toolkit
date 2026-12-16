@@ -7,9 +7,8 @@ import re
 from statistics import median
 import sys
 
-here = Path(__file__).resolve().parent
-inventory = json.loads((here / '08-timing' / 'sources.json').read_text())
-proof_file, file = map(Path, sys.argv[1:])
+inventory_file, proof_file, file = map(Path, sys.argv[1:])
+inventory = json.loads(inventory_file.read_text())
 proof = proof_file.read_text()
 direct = '"backend": "host"' in proof
 variants = {'A': ('before', 'unlimited'), 'B': ('before', 'bounded'),

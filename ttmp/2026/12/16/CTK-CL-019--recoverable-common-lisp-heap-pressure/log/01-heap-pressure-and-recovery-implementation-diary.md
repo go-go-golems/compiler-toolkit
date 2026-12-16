@@ -918,3 +918,70 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap
 docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-verdict.txt:Twenty fresh Gate jobs on the session-owned candidate' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-hardware-raw.txt:Rerun of the original full-data and trigger set' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-exits-raw.txt:Nested and hard-limit transfer observations after the lifetime change' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/57-replay-local.txt:Independent profile and charge summary of the second implementation' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-host-raw.txt:Four fresh worker qualifications with the original direct workload'
 docmgr changelog update --ticket CTK-CL-019 --entry 'Coordinator reviewed and uploaded b579eb9 before 01ccbcf. Reuse the prepared reservation on each outer drive. All 20 hardware items and both constrained record audits passed.'
 ```
+
+## Step 15 — Measure the session-owned candidate and check the baseline spread
+
+The timing input revision is `3960f94`. The resource tests for `01ccbcf` and their independent reader were committed in `8ddf511`. The timing order, worker, fixture and wrapper were unchanged from `5d26273`.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Archived the two exact source inventories, prepared the patch for the original baseline and requalified four workers. Submitted the same direct-only timing through uu. Kept the earlier graph attached to its historical measurements and the new graph attached to this run. Extended the archive check to consume all four timing results.
+
+### Why
+
+A fixed source and schedule allow comparison of the finite revision and budget effects within each individual measurement. Editing the shared inventory in place would attribute earlier timing records to the wrong candidate.
+
+### What worked
+
+Request r9842 ran all 366 items afresh. Each worker reported 809 CL tests in each checks mode plus the x64 workbench and typechecks. The six archive readers passed. In r9879 each of the 96 measured batches took longer than one second for the expected 1,048,576 direct calls, 3,145,728 words and 245 collections. The CPU and elapsed changes in both bounded comparisons matched to two decimal places.
+
+### What didn't work
+
+D/B remained +16.98% in the aggregate and positive in every block. D/C was +8.55%, with each block positive. The control change B/A ranged from −13.99% to +3.83%. CPU 11 finished in 286 seconds with 2.8–9.4% activity on other cores in the group. These results cannot determine how much of the slowdown came from setting up the reservation on each invocation. There was no failing test or command in this step.
+
+### What I learned
+
+The runtime and schedule are controlled independently of host load. A qualified worker with matching checksum and charges can still have different performance when other processors are busy. The SHA-256 of the incoming state file was `4731a8e189eb31cce4278de82640e095f0e92769b5d4428c880b5637cc19f72d` before removing the trailing space on the CPU list for the Git check. The JSONL records were retained unchanged.
+
+### What was tricky to build
+
+The workload pin changes even though the program exercised by the runner is identical. The driver inventory includes the application manifests and reverse patch. The new pin `d501553f78001777e96f2f0df15f362edbd58b97c8fc5b0809dce72e2d6483f7` was verified by all four unclocked probes and the timed driver.
+
+### What warrants a second pair of eyes
+
+The late median of the numerator divided by the late median of the denominator can differ from the median of the four paired ratios. Use the latter for all percentage changes.
+
+### What should be done in the future
+
+Repeat the same qualified timing once under a new label. Preserve both observations. Revisit the remaining sources of overhead before deciding what to keep.
+
+### Code review instructions
+
+Inspect the direct-call outputs beside one another, then verify the application graph change from `c07e5ea` to `01ccbcf` in `sources/53-*.json` and the Git diff under `scripts/08-timing`.
+
+### Technical details
+
+```sh
+cp ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.json ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-c07e5ea.json
+python3 -B ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.py && cp ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.json ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-01ccbcf.json && cat ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.json && git diff --exit-code 5d26273 -- ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/{measure.sh,worker.mjs,runner.py,probe.py,probe.mjs} ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/{73-compare,76-host}.ts ttmp/2026/12/15/CTK-CL-015*/scripts/47-input.lisp tools/uu/{timed.sh,calib.c} && git diff --stat -- ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/
+for suite in storage-check-a-host storage-check-b-host storage-check-c-host storage-check-d-host; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9855 cl/$suite@x64 --tail 25; done
+rg -o '"fingerprint": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-host-raw.txt |sort|uniq -c; rg -c '^r9855 ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-host-raw.txt; rg -o '"phase": "[^"]+"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-host-raw.txt |sort|uniq -c; rg '^    \| #gate cl/storage-' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-host-raw.txt |awk '{print $NF}'|sort|uniq -c
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts && PATH="/tmp/ctk-cl-019-storage/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources tools/bench/uu.sh cl19-direct-3960f94; npm run -s gate -- unlink 76-host.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9879
+wc -lc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94*; cat ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.state.txt; grep '^PASS' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/56-direct.txt
+sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.state.txt && sed -i 's/ *$//' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.state.txt
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
+  trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-records,cl/storage-replay,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused
+)
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-01ccbcf.json:Inventory of the session-owned implementation in the timed source pair' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-c07e5ea.json:Original per-drive inventory kept with all earlier timing records' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-verdict.txt:All 366 fresh checkpoint items with 809 CL tests per mode and worker' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl:Direct host call repeats with the prepared reservation' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.state.txt:Cache group activity during r9879' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/58-reused-local.txt:Paired medians with wide dispersion in the unchanged controls for r9879'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Production checkpoint r9842 passed 366 fresh items. The first timing replay r9879 had higher activity on the cache group and large baseline drift. Keep it and request an exact second replay.'
+```

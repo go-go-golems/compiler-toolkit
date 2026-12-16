@@ -55,3 +55,7 @@ Confirm the narrow direct-call slowdown on uu in r9698, +13.97 percent for the f
 ## 2026-12-16
 
 Coordinator reviewed and uploaded b579eb9 before 01ccbcf. Reuse the prepared reservation on each outer drive. All 20 hardware items and both constrained record audits passed.
+
+## 2026-12-16
+
+Production checkpoint r9842 passed 366 fresh items. The first timing replay r9879 had higher activity on the cache group and large baseline drift. Keep it and request an exact second replay.

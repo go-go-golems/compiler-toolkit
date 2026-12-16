@@ -195,3 +195,53 @@ Read `native-abi.ts`, `native-frame.ts` and `test/native-frame.test.ts`. The syn
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
 ```
+
+## Step 4 — Link every function and resume the same machine across targets
+
+The first integrated implementation now executes the top-level function, general definitions and guarded arithmetic through the same generated entry convention. The machine remains responsible for operations that can allocate Lisp objects, affect the dynamic environment or call back into a live computation.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I merged the flow analysis (`5675a2d`), Run window (`9de4855`) and Mid emitter (`5929e35`). I replaced the old numeric interface with `native(link)`, a graph extension backed by `native-sites.ts` and `native-frame.ts`. The graph snapshots plan selection, the executable snapshots observation, and `Session.use()` reselects the VM for later units. I updated RET2's grid, the CL-015 bytecode assertion and the original arithmetic integration tests. I retained a small Wasm test linker for independent execution of the same Mid programs.
+
+### Why
+
+Falling back at function entry cannot represent mixed control, a failed guard after effects or a callee returning a dynamic packet. The producer and consumer each need a precise machine boundary.
+
+### What worked
+
+Gate tree `92cc0611f7fa570f` passed Common Lisp type checking and 17 focused tests per mode on x86-64. It ran native code and Wasm, exercised redefinition and old callers, collected discarded modules and checked malformed guards, stale slots and a failed target after an observable write. The Step 3 frame commit was `582bbd1`.
+
+### What didn't work
+
+No failures in the integrated Gate request. During source navigation, `rg -n 'export (function|const) .*\\b' packages/run/src/web.ts` yielded `No such file or directory`, `fd -t f 'native|kernel' /tmp/ctk-cl-016-mid/apps/common-lisp/src/world` yielded `zsh:1: command not found: fd`. `rg --files` located `packages/run/src/run/web.ts` and the new files. Searches using `.gate.d/*workspace*`, `apps/common-lisp/test/*{class,slot}*.ts` and `.gate.d/*local*` also hit zsh's no-match check. I used directory searches instead.
+
+### What I learned
+
+The entry frame can be created before the executable exists. Retaining the unit itself on that frame lets linking happen after pool publication. Guards for the current primitive and the evaluated callable can then run at the actual operation.
+
+### What was tricky to build
+
+An observer can force collection. Before observation the machine publishes the service's PC, all packet contents and every new lexical slot. Statistics and events contain numbers, operation names and detached source locations. A throwing request unwinds through existing controls, with no retry.
+
+### What warrants a second pair of eyes
+
+Check that `Machine.drive` handles exactly one service and that bytecode counters remain independent. Review the scratch view lifetime in Run and the literal pool and callable roots in `machine.ts`.
+
+### What should be done in the future
+
+Exercise mixed continuations, relocation, object dispatch, restarts, high-cardinality returns and the generated grid on both architectures. Measure the costs of the policies on real programs.
+
+### Code review instructions
+
+Start with `src/world/backend.ts` and `native.ts`. Read the failure and release tests in `test/numeric.test.ts` and the damaged schedule tests in `test/native-sites.test.ts`. `sources/cl16-combined.log` contains both mode results.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
+```

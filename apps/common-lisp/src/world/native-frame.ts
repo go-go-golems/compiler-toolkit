@@ -1,4 +1,4 @@
-import type { Activation, Request } from './backend.ts';
+import type { Activation, Original, Request } from './backend.ts';
 import type { Code } from './bytecode.ts';
 import type { Word } from './heap.ts';
 import type { Kernel } from './kernel.ts';
@@ -40,7 +40,7 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
   return { words, args, locals, functions, packets };
 }
 
-export function pack(world: World, original: (name: Word, current: Word) => boolean, fn: FunctionSites,
+export function pack(world: World, original: Original, fn: FunctionSites,
     frame: Activation, data: BigInt64Array) {
   const { pc, args, slots, stack } = frame;
   const point = fn.points.get(pc);

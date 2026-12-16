@@ -48,7 +48,7 @@ for await (const request of io) {
     }
   }
   const elapsed = cpu() - start, after = h.describe(), data = s.describe();
-  if (data.specialized || data.declined) throw Error('unexpected native attempt in bytecode benchmark');
+  if (data.native.linked || data.native.entries) throw Error('unexpected native attempt in bytecode benchmark');
   const bytes = 8 * (after.usedWords - before.usedWords + after.reclaimedWords - before.reclaimedWords);
   hits = data.dispatch.hits - stats.dispatch.hits;
   misses = data.dispatch.misses - stats.dispatch.misses;

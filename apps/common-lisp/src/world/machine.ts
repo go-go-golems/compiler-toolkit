@@ -1,5 +1,6 @@
 import type { Backend, Executable, FormGraph, FormStages } from './backend.ts';
 import type { Bytecode, Code, Instruction } from './bytecode.ts';
+import { effect } from './native-abi.ts';
 import type { Context } from './core.ts';
 import type { Word } from './heap.ts';
 import type { Arity } from './primitives.ts';
@@ -38,6 +39,8 @@ type Control = {
   | { kind: 'pending'; saved: Packet | Transfer });
 
 type Frame = {
+  unit: Unit;
+  id: number;
   code: Code;
   program: Bytecode;
   pool: Word;
@@ -79,6 +82,7 @@ function* names(program: Bytecode): Iterable<Word> {
     if (code.keys) for (const param of code.keys) yield param.keyword;
     for (const op of code.instructions) {
       if ('name' in op) yield op.name;
+      if (op.op === 'call' && op.direct !== undefined) yield op.direct;
       if (op.op === 'set' && typeof op.target === 'bigint') yield op.target;
     }
   }
@@ -91,8 +95,11 @@ export class Machine {
   private readonly world: World;
   private readonly programs = new Map<Word, Unit>();
   private readonly installed = new Map<Word, Word>();
-  private specialized = 0;
-  private declined = 0;
+  private readonly native = {
+    linked: 0, released: 0, bytes: 0, liveBytes: 0,
+    entries: 0, regions: 0, steps: 0, fast: 0, misses: 0, kernelHits: 0, kernelMisses: 0,
+    wordsIn: 0, wordsOut: 0, requests: {} as Partial<Record<Instruction['op'], number>>,
+  };
   private readonly host: ((args: Word[], self: Word) => Packet | Call)[] = [];
   private collections = 0;
   private readonly frames: Frame[] = [];
@@ -177,27 +184,29 @@ export class Machine {
     if (this.world.heap.kind(fn) === 'closure') return this.functionCode(fn)?.doc;
   }
 
+  private release(key: Word, { executable }: Unit) {
+    this.programs.delete(key);
+    if (!executable) return;
+    this.native.released++;
+    this.native.liveBytes -= executable.bytes;
+    executable.close();
+  }
   private prune() {
     const { heap } = this.world;
     const { collections } = heap.describe();
     if (this.collections === collections) return;
     this.collections = collections;
     for (const fn of this.docs.keys()) if (!heap.alive(fn)) this.docs.delete(fn);
-    for (const [key, unit] of this.programs) if (!heap.alive(key)) {
-      this.programs.delete(key);
-      unit.executable?.close?.();
-    }
+    for (const [key, unit] of this.programs) if (!heap.alive(key)) this.release(key, unit);
   }
   close() {
     this.docs.clear();
-    for (const [key, unit] of this.programs) {
-      this.programs.delete(key);
-      unit.executable?.close?.();
-    }
+    for (const [key, unit] of this.programs) this.release(key, unit);
   }
   describe() {
     this.prune();
-    return { specialized: this.specialized, declined: this.declined, programs: this.programs.size, instructions: this.executed, calls: this.calls,
+    return { native: { ...this.native, requests: { ...this.native.requests } },
+      programs: this.programs.size, instructions: this.executed, calls: this.calls,
       maximumDepth: this.depth, cells: this.cells, primitives: this.host.length };
   }
   private *roots() {
@@ -285,7 +294,7 @@ export class Machine {
     else this.world.symbol(name).value.set(value);
   }
 
-  /** Suppliedness is distinct from the value NIL. Defaults execute as bytecode. */
+  /** Suppliedness is distinct from NIL. Defaults execute in the callee. */
   private arguments(code: Code, actual: Word[]) {
     const supplied = new Map<number, Word>();
     let i = 0;
@@ -329,20 +338,12 @@ export class Machine {
         const pool = heap.get(fn, 1);
         const unit = this.programs.get(pool);
         if (!unit) throw Error('unknown code pool');
-        const { program, executable } = unit;
-        if (id !== 0 && executable) {
-          const packet = executable.invoke(id, args);
-          if (packet !== undefined) {
-            this.specialized++;
-            return packet;
-          }
-          this.declined++;
-        }
+        const { program } = unit;
         const code = program.functions[id];
         const slots = new Map<number, Word>();
         code.captures.forEach((slot, i) => slots.set(slot, heap.get(fn, i + 2)));
         const supplied = this.arguments(code, args);
-        this.frames.push({ code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
+        this.frames.push({ unit, id, code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
           dynamic: this.dynamic.length, controls: [] });
         this.depth = Math.max(this.frames.length, this.depth);
         return undefined;
@@ -560,10 +561,7 @@ export class Machine {
     }
   }
 
-  private original = (symbol: Word) => {
-    const cell = this.world.symbol(symbol).function;
-    return cell.bound && this.installed.get(symbol) === cell.get();
-  };
+  private original = (symbol: Word, current: Word) => this.installed.get(symbol) === current;
 
   run<N extends FormStages>(graph: FormGraph<N>, backend?: Backend): Word[] {
     const program = graph.get('bytecode');
@@ -576,7 +574,12 @@ export class Machine {
       this.programs.set(pool, unit);
       this.invoke(entry, []);
       // Link after the entry frame publishes its pool, before executing any code.
-      if (backend) unit.executable = backend.compile(graph, this.world, this.original);
+      unit.executable = backend?.compile(graph, this.world, this.original);
+      if (unit.executable) {
+        this.native.linked++;
+        this.native.bytes += unit.executable.bytes;
+        this.native.liveBytes += unit.executable.bytes;
+      }
       return undefined;
     });
   }
@@ -609,9 +612,34 @@ export class Machine {
       if (direct !== undefined) return direct;
       for (;;) {
         const frame = this.frames[this.frames.length - 1];
-        const op = frame.code.instructions[frame.pc++];
-        this.executed++;
+        const { executable } = frame.unit;
+        const entry = frame.pc;
+        let op = frame.code.instructions[entry];
         try {
+          if (executable) {
+            const request = executable.resume(frame.id, frame);
+            const service = frame.code.instructions[request.pc];
+            if (!service || effect(frame.program, service) === 'direct') throw Error('expected native service point');
+            op = service;
+            frame.pc = request.pc + 1;
+            const stats = this.native;
+            if (entry === 0) stats.entries++;
+            stats.regions++;
+            stats.steps += request.steps;
+            stats.fast += request.fast;
+            stats.misses += request.misses;
+            stats.wordsIn += request.wordsIn;
+            stats.wordsOut += request.wordsOut;
+            if (request.kernel === 1) stats.kernelHits++;
+            if (request.kernel === -1) stats.kernelMisses++;
+            stats.requests[op.op] = (stats.requests[op.op] ?? 0) + 1;
+            // A callback may collect or enter Lisp. The activation and its
+            // service PC have already been published and own all live words.
+            executable.observe?.({ ...request, ...op.span, entry, id: frame.id, op: op.op });
+          } else {
+            frame.pc++;
+            this.executed++;
+          }
           const result = this.step(frame, op);
           if (result) return result;
         } catch (cause) {

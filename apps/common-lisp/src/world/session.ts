@@ -91,8 +91,8 @@ export class KernelSession extends Documented {
   /** Control selection reuse for future calls, including already loaded code. */
   dispatch(): DispatchControl { return this.generics.lookup; }
 
-  /** Select a backend for future units. Existing functions retain their own code. */
-  use(backend: Backend): this { this.backend = backend; return this; }
+  /** Select a backend for future units. Omit for bytecode. Existing functions retain their code. */
+  use(backend?: Backend): this { this.backend = backend; return this; }
   /** Receive detached descriptions of actual expansions. Omit to stop observation. */
   observe(observer?: (event: ExpansionEvent) => void): this { this.macros.observe = observer; return this; }
 

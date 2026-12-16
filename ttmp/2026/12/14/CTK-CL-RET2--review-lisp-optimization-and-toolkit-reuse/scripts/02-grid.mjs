@@ -5,10 +5,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mid } from '@go-go-golems/ctk-mid';
-import { Session, bytecodeCompiler, numeric, printer, reader } from '@go-go-golems/ctk-common-lisp';
-import { instantiateWeb } from '@go-go-golems/ctk-run/web';
-import { nativeInstance } from '@go-go-golems/ctk-run/instance';
-import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { Session, bytecodeCompiler, native, printer, reader } from '@go-go-golems/ctk-common-lisp';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+import { web } from '../../../../../../apps/common-lisp/test/native-web.ts';
 
 const bodies = new Set();
 for (const outer of '+-*') for (const inner of '+-*') {
@@ -30,7 +29,7 @@ function inputs(def, name) {
   const session = new Session(), w = session.world;
   const input = reader(w, def);
   try {
-    const graph = numeric(() => assert.fail('passive analysis must not link')).extend(bytecodeCompiler(w, input.read()), w);
+    const graph = native(() => assert.fail('passive analysis must not link')).extend(bytecodeCompiler(w, input.read()), w);
     const { bound: b } = graph.get('kernel');
     const limit = 1n << 62n;
     const points = new Set([0n, 1n, -1n, b, -b, b+1n, -b-1n, -limit, limit-1n, -limit-1n, limit, '1/2']);
@@ -84,29 +83,24 @@ for (const [target, planName, plan] of configurations) {
     let executed = 0;
     let bytes;
     try {
-      if (plan) s.use(numeric((p, arity) => {
+      if (plan) s.use(native((p, words) => {
         modules++;
-        if (target === 'web') {
-          const binary = wasmBinary(p);
-          bytes = binary.length;
-          const fn = instantiateWeb(binary).exports.run;
-          return { invoke: args => fn(...args) };
-        }
-        const vm = nativeInstance(p);
-        const sig = { params: Array(arity).fill('i64'), results: ['i64'] };
-        return { invoke: args => vm.invoke('run', args, sig)[0], close: () => vm.close() };
+        const unit = (target === 'web' ? web : nativeWindow)(p, words);
+        bytes = unit.bytes;
+        return unit;
       }).plan(plan.derive('measure').observe(e => { if (e.status === 'executed') executed++; if (e.changed) changes.push(e.slot); })));
       s.evaluate(def);
+      s.use(); // Compile the definition once. Calls exercise that module from bytecode.
       for (const { call, eligible, expected } of cases) {
         const before = s.describe();
         const got = s.evaluate(call).map(x => output.print(x));
         assert.deepEqual(got, [expected], [target, planName, def, call, expected, got].join(' '));
         const after = s.describe();
-        assert.equal(after.specialized - before.specialized, plan && eligible ? 1 : 0, call);
-        assert.equal(after.declined - before.declined, plan && !eligible ? 1 : 0, call);
+        assert.equal(after.native.kernelHits - before.native.kernelHits, plan && eligible ? 1 : 0, call);
+        assert.equal(after.native.kernelMisses - before.native.kernelMisses, plan && !eligible ? 1 : 0, call);
         observations++;
       }
-      const { specialized, declined: fallback } = s.describe();
+      const { kernelHits: specialized, kernelMisses: fallback } = s.describe().native;
       accepted += specialized;
       declined += fallback;
       console.log('ROW', JSON.stringify({ target, planName, body, training: training.has(body), bound, specialized, fallback, bytes, executed, changes }));

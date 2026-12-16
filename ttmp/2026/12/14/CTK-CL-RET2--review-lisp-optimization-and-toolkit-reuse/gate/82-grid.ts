@@ -8,7 +8,7 @@ export default (g: GateConfig) => {
     name, what: 'Compare the two-level arithmetic grammar with SBCL across boundary inputs',
     cwd: '.', argv: [...NODE, script], report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
     workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/backend', 'packages/run'],
-    inputs: { paths: [script], tools: NATIVE_TOOLS, npm: true }, expect: { ok: at(1) }, tiers: ALL,
+    inputs: { paths: [script, 'apps/common-lisp/test/native-web.ts'], tools: NATIVE_TOOLS, npm: true }, expect: { ok: at(1) }, tiers: ALL,
   });
   g.join('test', { suites: [name], when: 'reached', strength: 'required', why: 'Check exact arithmetic and guard decisions' });
 };

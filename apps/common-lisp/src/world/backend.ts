@@ -1,6 +1,6 @@
 import type { StageGraph } from '@go-go-golems/compiler-toolkit';
-import type { Bytecode } from './bytecode.ts';
-import type { CoreProgram } from './core.ts';
+import type { Bytecode, Instruction } from './bytecode.ts';
+import type { CoreProgram, Span } from './core.ts';
 import type { Word } from './heap.ts';
 import type { World } from './world.ts';
 
@@ -8,15 +8,25 @@ import type { World } from './world.ts';
 export type FormStages = { core: CoreProgram; bytecode: Bytecode };
 export type FormGraph<N extends FormStages = FormStages> = StageGraph<N>;
 
-/** A linked unit owns its resources until its pool dies or the session closes.
- * Returning undefined declines a call before any effect. [] returns zero values. */
-export interface Executable {
-  invoke(id: number, args: readonly Word[]): Word[] | undefined;
-  close?(): void;
+export interface RegionEvent extends Request, Span {
+  readonly id: number;
+  readonly entry: number;
+  readonly op: Instruction['op'];
 }
 
+/** A linked unit owns its resources until its pool dies or the session closes.
+ * A resume publishes values and requests one machine operation. */
+export interface Executable {
+  readonly bytes: number;
+  readonly observe?: (event: RegionEvent) => void;
+  resume(id: number, frame: Activation): Request;
+  close(): void;
+}
+
+export type Original = (name: Word, current: Word) => boolean;
+
 export interface Backend {
-  compile<N extends FormStages>(graph: FormGraph<N>, world: World, original: (name: Word) => boolean): Executable | undefined;
+  compile<N extends FormStages>(graph: FormGraph<N>, world: World, original: Original): Executable | undefined;
 }
 
 /** The machine owns this state even while a generated region runs. */

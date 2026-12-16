@@ -462,3 +462,58 @@ Read the previous compaction table and the charged time formula together.
 ### Technical details
 
 The full comparison uses the existing 16-worker crossover with two cases per capacity and two capacities per case.
+
+## Step 9: Share the instrumented worker and charge the primer
+
+**Commit (intervention design)** — `d7d270b`. The extra comparison reuses the previous balanced runner and instrumented worker. The intervention occurs on receipt of the first statistics command, after readiness validation. It has its own elapsed interval inside a longer preparation measurement.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 5.
+
+**Assistant interpretation** — Make the intervention explicit, matched and auditable, preserving the earlier campaign's replay.
+
+**Inferred user intent** — Decide whether preparation is a viable operational latency choice.
+
+### What I did
+
+- Shared the heap campaign's four-arm mapping, worker dispatch, Gate configuration and summary reader between 52 and 53. No changes to the original 50 pipe timing loop.
+- Added `53-drive.py` checks for one and only one intervention, a matching before/after pair, no native scan calls, unchanged controls and timing disabled in checks.
+- Submitted `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/85-service-prime.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --suites cl/service-heap,cl/service-prime` to verify both the scanner comparison and the preparation comparison on each host.
+- Replayed `python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-heap.jsonl` with the three prior output modes. Offline comparisons with `52-workers.tsv`, `52-events.tsv` and `52-ranges.tsv` matched all previously recorded tables.
+
+### Why
+
+Reusing the executable and controller isolates the single extra collection. A second copy of the protocol would introduce an avoidable source of measurement drift.
+
+### What worked
+
+Gate planned all four configurations across the two hosts. The extended replay functions preserved the reported values for the previous experiment.
+
+### What didn't work
+
+Static review caught that the previous range reader expected both command types. This report has one row per REPORT and an attached PING median. I added a guard for the absent PING group before running the new reader and replayed the previous ranges again.
+
+### What I learned
+
+The preparation stopwatch can be independent of the process launcher, excluding imports and directory copying while charging the checked replies, restore and intervention.
+
+### What was tricky to build
+
+The explicit collection also appears in the first boundary's interval list. It must never enter the first measured block's automatic collection count. The independent before and after snapshots enforce that separation.
+
+### What warrants a second pair of eyes
+
+Review the automatic arm's identical no-op branch and the use of the first snapshot rather than first REPORT position for the intervention.
+
+### What should be done in the future
+
+Compare charged time and maxima against the movement and collection counts in each matched rotation.
+
+### Code review instructions
+
+Read `52-ctk.mjs` around the STATS branch and `53-drive.py` around `verify_preparation`. The reader is `53-summary.py`.
+
+### Technical details
+
+Preparation starts at worker code after module imports. The caller clock measures only the REPORT block. The charged sum intentionally omits the separate PING calibration block, before and after statistics commands and final forced validation.

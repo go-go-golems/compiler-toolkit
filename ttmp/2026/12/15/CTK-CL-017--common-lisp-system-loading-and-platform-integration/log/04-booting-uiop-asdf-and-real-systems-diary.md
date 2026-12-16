@@ -271,3 +271,113 @@ CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gat
 ```
 
 Final local check `608963780559e6d5` passed the three requested items including the directory-preserving translation. `sources/21-verdict.txt` contains the scoped verdict and `sources/21-sample.txt` records actual actions and keys.
+
+## Step 5 — Compile two pinned libraries and compare the upstream tests
+
+The ASDF cache in `64fe4da` passed its seven scoped Gate items on uu and bling, request `r8223`. The next workloads share a nested-module idiom. Their first definitions exposed a pathname bug before either library compiled.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Booted the same pinned ASDF source under SBCL using isolated roots and ignored inherited configuration. Captured pathname, library and test-operation observations.
+- Fixed MAKE-PATHNAME in `cd96c18` with a regression distinguishing it from MERGE-PATHNAMES. Ran CTK using the actual ASDF definitions in both TK_CHECKS modes.
+- Verified Alexandria IOTA, FLATTEN and MEAN, its own TEST-OP with RT and both modes of the registered tests. Compiled CL-PPCRE and verified SCAN captures, SCAN-TO-STRINGS with an unmatched group and a reused scanner on three inputs.
+
+### Why
+
+A nested ASDF :MODULE supplies a relative directory plus a parent default pathname. CTK eagerly combined the directories and UIOP then rejected the resulting absolute pathname. The [HyperSpec definition of MAKE-PATHNAME](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_pn.htm) says the defaults fill omitted components. The old regression expected a merge even with an explicit directory.
+
+### What worked
+
+On `757a18cff9782829` SBCL returned `"more/file.txt"` and `"inside/"`. After the fix, local Gate `f8a1ad86c23fdbf9` passed all four items. Gate `3c5749e9464e6ede` also passed both libraries with TK_CHECKS off and on, plus the SBCL comparison. CTK’s Alexandria TEST-OP reported 250/250, no failures, twice per run. SBCL reported 251/251 twice. The extra test is GAUSSIAN-RANDOM.2 guarded by #+SBCL in alexandria-1/tests.lisp. The CL-PPCRE packets matched exactly. SBCL ran all three CL-PPCRE suites. The independent input count found 1,629 Perl records including five upstream skips and 80 simple forms.
+
+### What didn't work
+
+The CTK request on `6794a4f87be29fc8` reported `Invalid pathname #P"/cl-alexandria/alexandria-1/": Expected a relative pathname` and `Invalid pathname #P"/cl-ppcre/test/": Expected a relative pathname`. An initial edit command had a quoting error, `SyntaxError: Unexpected identifier 'DIRECTORY'`. Reissuing it with a multiline string applied the changes.
+
+### What I learned
+
+The portable library tests select :SB-RT only under SBCL. The CTK source registry must contain the independent RT package. The comparison cannot assume the two runtimes register identical counts.
+
+### What was tricky to build
+
+Upstream CL-PPCRE prints dots for progress rather than an exact count. The SBCL reference re-read both files through Flexi Streams and enumerated the skipped IDs. The observed CTK scanner packets do not establish a CTK upstream test pass.
+
+### What warrants a second pair of eyes
+
+The initial failure was a CTK language bug. The ASDF port still leaves the planner, package definitions and user methods untouched.
+
+### What should be done in the future
+
+Run CL-PPCRE/TEST on CTK when the actual Gray and Flexi implementations are integrated.
+
+### Code review instructions
+
+See `scripts/23-reference.lisp`, `scripts/23-libraries.mjs` and the selected Gate lines in `sources/23-packets.txt`. The first line of each library job records the execution command.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-boot,cl/asdf-sample,typecheck/apps/common-lisp
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-alexandria,cl/asdf-cl-ppcre
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-reference
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-alexandria,cl/asdf-cl-ppcre,cl/asdf-interface,typecheck/apps/common-lisp
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-alexandria,cl/asdf-cl-ppcre,cl/asdf-reference
+```
+
+## Step 6 — Try a narrower dependency key and show the counterexample
+
+A conservative graph can rebuild more than necessary. The candidate in `scripts/22-edges.mjs` records the macro export used by the consumer, the direct provider source and the consumer bytes while all other policy inputs are fixed.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Built an executable ASD with an active and inactive feature branch, shared prerequisites, independent definitions, a TEST-OP side effect and an EVAL-WHEN compile-only side effect.
+- Compared definition identities and values under edits to independent and unused prerequisites, an indirectly invoked expansion helper, a feature, a package export and a constant.
+- Loaded the actual archived consumer under the narrower decision and compared it with ASDF’s conservative result.
+- Corrected expansion-event rendering in `bb08628`. Detached inspection uses the printer’s escape mode for opaque literals. Added a focused test using a live instance in a macro expansion.
+
+### Why
+
+CL macros can inspect function cells. An export name and the direct provider source cannot describe every expansion dependency.
+
+### What worked
+
+Local Gate `6c3ab31a8048e5aa` passed the edge experiment, 22 focused tests in both modes and typechecking. The independent edit recompiled one file and retained consumer identity. Editing an unused dependency recompiled two files, one more than the narrower candidate needed. An indirect helper edit recompiled three files, changed the value from 41 to 42 and demonstrated the unsoundness of the candidate. Compile-only setup ran again in a new World. The changed constant rebuilt five components and gave the same 54 as the clean eight-component build. Both loads of the undeclared-data system recorded `undeclared reads /edges/data`.
+
+### What didn't work
+
+`cl/asdf-edges` on `e62453b2f71f4b4e` failed with `Error while trying to load definition for system edges from pathname /edges/edges.asd: PRINT-NOT-READABLE`. Expansion observation had requested readable serialization of an embedded EQL specializer. The expansion was legal. The representation requested by the observer caused the failure.
+
+### What I learned
+
+The narrower key remained unchanged while the macro invoked AMOUNT through SYMBOL-FUNCTION. Loading the previous compiled consumer returned 41 in the corrected World. This is a miscompilation, so the product retains ASDF’s transitive inputs.
+
+### What was tricky to build
+
+The experiment archives an actual CTK object, then asks LOAD to install it only in the throwaway execution used for the negative control. It never overrides the ASDF scheduler.
+
+### What warrants a second pair of eyes
+
+A feature or export change presently invalidates every component that depends on the package. That conservatism is intentional until stronger dependency evidence exists.
+
+### What should be done in the future
+
+Check that image restoration preserves the identity evidence for previously installed definitions.
+
+### Code review instructions
+
+Inspect the literal packets, the candidate key, and the order printed in `sources/22-edges.txt`. The two independent repetitions are TK_CHECKS off and on.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-edges
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-edges,cl/asdf-interface,typecheck/apps/common-lisp
+```

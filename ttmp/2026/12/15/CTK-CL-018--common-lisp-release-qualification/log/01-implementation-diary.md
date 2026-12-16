@@ -879,3 +879,60 @@ set -o pipefail; for f in kafka tilton mac_chars hebrew russian xjt unicode_demo
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/63-receipts.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qualification-flexi --suites cl/qualification-flexi; npm run -s gate -- unlink 63-receipts.local.ts
 docmgr task check --ticket CTK-CL-018 --id z54a,idbw
 ```
+
+## Step 15 — Join the completed four-profile registry by identity
+
+The x64 native receipt closes the only remaining language row. I replayed all four original compressed receipts and independently checked differences across processors. One clock-polling case accounts for all of the variation in native invocation counts.
+
+I kept the original SBCL registration control fixed and added an explicit receipt directory parameter so a subsequent compiler can use the same procedure without replacing the reference.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Retrieved the full packed result for x64 native on tree `89e9fb8c1e428066` and verified 906 files, the name correspondence, counts, order and final pending names.
+- Recomputed the [chapter table](../sources/15-chapters.tsv), [exceptions](../sources/15-exceptions.tsv), [native scope](../sources/15-native-scope.tsv) and [profile comparison](../sources/15-matrix.txt).
+- Updated the application coverage entry points. Retained the distinction between earlier static compilation and the live upstream study.
+
+### Why
+
+Total counts by themselves conceal substitutions and missing test names. Native selection also does not establish entry to generated code. Retain separate counts for both.
+
+### What worked
+
+All four r8844 jobs ran and completed in 177:26. The [join](../sources/15-native-x64.join.txt) reports 21,818 matches and ten disagreements in x64 native, with identical classifications and reports on the other three profiles. The default projection and the explicit directory projection agreed. Both native runs invoked generated code during 21,795 cases and selected native execution in 21,817 cases.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+GET-UNIVERSAL-TIME.3 waits for a whole-second change. Its x64 and arm64 counts were 38,104 and 300,952. Subtracting them gives the same 262,848 difference as the complete native invocation totals. The clock test and its restriction on time going backwards succeeded on each architecture.
+
+### What was tricky to build
+
+The raw native counts also include programs that only publish a request or return a direct service. Describing a profile as running every Lisp test entirely inside machine code would misrepresent the data.
+
+### What warrants a second pair of eyes
+
+Review the four named omissions and extra file cases against the actual registrations, particularly the distinction between the two omitted by DOIT and the four additional cases disabled on SBCL.
+
+### What should be done in the future
+
+Retain the direct complete upstream operation as a separate decision input. Finish the deployment report when both native application jobs finish.
+
+### Code review instructions
+
+Replay scripts/15-matrix.py directly from the root. Check sources/15-native-scope.tsv against the counters saved in both native projections and the clock source. Check each of the ten reports against the reference section on decimal precision and LOOP.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8844 cl/rt-native@x64 --tail 12 >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-x64.gate.txt && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --packed --save 15-native-x64 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-x64.gate.txt && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/73-compare.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-x64.tsv >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-x64.join.txt && head -19 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-x64.join.txt && python3 -c 'import json;print(list(json.load(open("ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-native-x64.json"))))'
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/15-matrix.py >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-matrix.txt
+tar -xOzf /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz --wildcards '*/environment/get-universal-time.lsp' | sed -E '/^;+/d;/^\s*$/d'
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/15-matrix.py >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-matrix.txt && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/15-matrix.py --receipts r8844 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/ | diff -u ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-matrix.txt - && grep -E "^No native|^Observed|^Cross-ISA" ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-matrix.txt && wc -l ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-{chapters,exceptions,native-scope}.tsv
+```

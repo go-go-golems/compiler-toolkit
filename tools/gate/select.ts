@@ -8,7 +8,7 @@
 //   - a changed file reaches the suites whose declared inputs hold it (a workspace's file reaches the suites of that
 //     workspace and of the workspaces that depend on it, unless they declare they read less of it: tests and documents
 //     are their own workspace's, a real-world project's directory is its own suites');
-//   - a change under an inert path reaches nothing;
+//   - a change under an inert path reaches only families that declare it;
 //   - the root package.json, package-lock.json and any .gitignore: what roots.ts finds they reach (a workspace's entry:
 //     as a change to its package.json; anything else: every suite);
 //   - any other file outside the workspaces reaches the suites that declare it;
@@ -19,7 +19,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NPM, reads } from './inputs.ts';
+import { NPM, reader } from './inputs.ts';
 import type { Resolved } from './inputs.ts';
 import { rootReach } from './roots.ts';
 import type { Reach } from './roots.ts';
@@ -71,7 +71,7 @@ export function changedFiles(repo: string, base: string, tree?: string): string[
 export interface Affected {
   /** a root file's change reaches every suite */
   all: boolean;
-  /** the changed files that count: not under an inert path; a root file read precisely as the package.json of each
+  /** changed paths for input matching, including explicit paths under inert directories. A root file counts as the package.json of each
    * workspace it reaches; the paths whose ignore status a .gitignore changed */
   files: string[];
   /** workspaces with a changed file (not Markdown) */
@@ -100,7 +100,11 @@ export function affected(ws: Workspace[], files: string[], roots: Map<string, Re
   const wsOf = (f: string) => byDepth.find(x => f.startsWith(`${x.dir}/`));
   const isIgnore = (f: string) => f === '.gitignore' || f.endsWith('/.gitignore');
   for (const f of files) {
-    if (inert.some(p => f.startsWith(p))) continue;
+    if (inert.some(p => f.startsWith(p))) {
+      // An explicitly selected file is still an input. Skip broad workspace and root-file rules.
+      out.add(f);
+      continue;
+    }
     const w = wsOf(f);
     const r = f === NPM ? undefined : roots.get(f);
     if (w) (f.endsWith('.md') ? docs : direct).add(w.dir);
@@ -159,7 +163,7 @@ export function changeAgainst(repo: string, o: { base: string; head?: string; sn
  * workspaces */
 export function reachOf(a: Affected, r: Resolved): { reached: boolean; own: boolean } {
   if (a.all) return { reached: true, own: r.own.some(w => a.direct.has(w) || a.docs.has(w)) };
-  const hit = a.files.filter(f => reads(r, f));
+  const hit = a.files.filter(reader(r));
   return { reached: hit.length > 0, own: hit.some(f => r.own.some(w => f.startsWith(`${w}/`))) };
 }
 

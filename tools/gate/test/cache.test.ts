@@ -2,11 +2,15 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { changedFiles } from '../select.ts';
+import { affected, changedFiles, reachOf } from '../select.ts';
+import { filesOf, resolve } from '../inputs.ts';
+import { Catalogue } from '../src/catalogue.ts';
+import { fingerprinter } from '../src/inputs.ts';
+import { CONFIG } from './repo.ts';
 import { materialize, treeIndex, treeInfo } from '../cache.ts';
 
 const git = (dir: string, ...args: string[]) =>
@@ -98,5 +102,56 @@ test('moving a file between workspaces changes both owners', () => {
     assert.deepEqual(changedFiles(dir, 'HEAD'), ['after/x.ts', 'before/x.ts']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an explicit input under an inert directory is copied, reached and fingerprinted by its own family', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ctk-gate-input-'));
+  try {
+    git(root, 'init', '-q');
+    mkdirSync(join(root, 'notes/a'), { recursive: true });
+    const file = 'notes/a/check.ts', moved = 'notes/a/other.ts', excluded = 'notes/a/skip.ts';
+    writeFileSync(join(root, 'README'), 'baseline');
+    git(root, 'add', '-A');
+    git(root, 'commit', '-q', '-m', 'baseline');
+
+    const inert = ['notes/'];
+    const cat = new Catalogue({ config: { ...CONFIG, root, inert }, tool: '' });
+    const families = [
+      { name: 'exact', paths: [file] },
+      { name: 'glob', paths: ['notes/**', '!notes/a/skip.ts'] },
+      { name: 'other', paths: ['notes/b/**'] },
+      { name: 'broad', paths: [file], unenforced: 'whole tree' },
+    ].map(({ name, ...inputs }) => ({ inputs: resolve({ name, workspaces: [], inputs }, [], { inert }) }));
+    const snapshot = () => {
+      const tree = treeInfo(root).hash;
+      const key = fingerprinter(cat, tree, { env: {}, toolchains: { x64: { node: 'fixture' } } });
+      return { tree, keys: families.map(f => key(f)) };
+    };
+    let prev = snapshot();
+    const check = (paths: string[], expected: boolean[]) => {
+      const next = snapshot();
+      assert.notEqual(next.tree, prev.tree);
+      const a = affected([], paths, new Map(), inert);
+      assert.deepEqual(families.map(f => filesOf(f.inputs, paths).length > 0), expected);
+      assert.deepEqual(families.map(f => reachOf(a, f.inputs).reached), expected);
+      assert.deepEqual(next.keys.map((k, i) => k !== prev.keys[i]), expected);
+      prev = next;
+    };
+    const selected = [true, true, false, true];
+    writeFileSync(join(root, file), 'A');
+    check([file], selected);
+    writeFileSync(join(root, file), 'B');
+    check([file], selected);
+    writeFileSync(join(root, excluded), 'ignored');
+    check([excluded], [false, false, false, false]);
+    renameSync(join(root, file), join(root, moved));
+    check([file, moved], selected);
+    rmSync(join(root, moved));
+    check([moved], [false, true, false, false]);
+    writeFileSync(join(root, 'README'), 'changed');
+    check(['README'], [false, false, false, true]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

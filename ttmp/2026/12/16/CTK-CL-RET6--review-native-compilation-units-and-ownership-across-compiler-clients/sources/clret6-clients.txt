@@ -1,0 +1,7 @@
+.gate.d/50-census.local.ts -> ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/50-census.ts
+.gate.d/51-entry.local.ts -> ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/51-entry.ts
+.gate.d/52-measure.local.ts -> ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/52-measure.ts
+gate: 87-review.local.ts: suite cl/window-probe: declared already (in 50-census.local.ts); a later file changes it with suite.replace
+removed .gate.d/52-measure.local.ts
+removed .gate.d/51-entry.local.ts
+removed .gate.d/50-census.local.ts

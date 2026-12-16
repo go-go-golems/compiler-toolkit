@@ -253,3 +253,56 @@ npm run -s gate -- plan checkpoint --base 8df03f6 >ttmp/2026/12/16/CTK-CL-RET6--
 bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 8df03f6
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/50-census.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/51-entry.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/52-measure.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 8df03f6 --no-supersede --also cl/entry,cl/entry-restore,cl/entry-cold,cl/window-census,cl/window-restore --suites cl/entry,cl/entry-restore,cl/entry-cold,cl/window-census,cl/window-restore; npm run -s gate -- unlink 52-measure.local.ts; npm run -s gate -- unlink 51-entry.local.ts; npm run -s gate -- unlink 50-census.local.ts
 ```
+
+## Step 5 — Use the pinned executable in the white-box flow observer
+
+The independent replay found a stale reference in the instrumentation for CL-016. Its observation occurs inside Machine.step and therefore sees the private frame. The new owner of the active executable is that frame. I changed the field access and retained all the assertions comparing live requests with the checked flow graph.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Committed the prior implementation record as `9e7ea04`. Collected the qualification client's changed plan and results, then fetched both original failure logs.
+- Searched the ticket scripts for `.unit.executable` and found this one use. Replaced it with `frame.executable`. Ran the same observer on both hosts.
+
+### Why
+
+The code pool may have become native during a nested call. Asking which backend the pool currently owns is the wrong question for an earlier suspended frame.
+
+### What worked
+
+r9265 passed all eight entry, system and census jobs. r9470 executed both corrected observer cases and passed. No compiler behaviour was changed in this step.
+
+### What didn't work
+
+r9129 failed two of 155 items. Both `cl/flow-observe` jobs reported `Error: lib/package.lisp:145: Cannot read properties of undefined (reading 'executable')`. Jobs j9244 and j9245 pointed to `21-activation-observer.mjs`. The first command below was issued from the qualification worktree. Its original failure is retained.
+
+### What I learned
+
+White-box diagnostics are part of a private representation refactor. Other clients using the backend interface needed no such change.
+
+### What was tricky to build
+
+Unchanged input paths do not imply unchanged contents. The RET7 audit is investigating a general reuse issue. The two repaired jobs both ran anew under the independent script registration.
+
+### What warrants a second pair of eyes
+
+Check that the probe compares point depth, ordered active slots, live slots and transfer targets before the operation and did not relax any checks.
+
+### What should be done in the future
+
+Compare the six policies and qualify the complete replay against the updated observer.
+
+### Code review instructions
+
+The one-line access change is in `CTK-CL-016/scripts/21-activation-observer.mjs` near line 136. Compare both logs under `sources/06-flow-*.txt` and the independent r9470 verdict.
+
+### Technical details
+
+```sh
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 8df03f6
+for a in x64 arm64; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9129 "cl/flow-observe@$a" --tail 56 >ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources/06-flow-"$a".txt && tail -19 ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources/06-flow-"$a".txt|cut -c1-168;done
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/61-flow-observe.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 8df03f6 --no-supersede --also cl/flow-observe --suites cl/flow-observe; npm run -s gate -- unlink 61-flow-observe.local.ts
+```

@@ -1,0 +1,34 @@
+.gate.d/70-image-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-image-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/017-system for ctk-cl-017-system on tree e0da29f750f8e622 (HEAD 2ac8508 + changes): 9 demands, 9 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/image                            x64
+  required    cl/image                            arm64
+  required    cl/image-process                    x64
+  required    cl/image-process                    arm64
+  required    cl/image-stress                     x64
+  required    cl/image-stress                     arm64
+  required    cl/image-emit                       x64
+  required    cl/image-emit                       arm64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree e0da29f750f8e622 in 1.9 s
+uu: copied tree e0da29f750f8e622 in 8.3 s
+submitted r8292: test ctk-cl/017-system: 9 items, expected about 4 min (measured times)
+[1:00] r8292: 4 of 9 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[2:00] r8292: 4 of 9 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[3:03] r8292: 4 of 9 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+PASS  test ctk-cl/017-system (r8292) on tree e0da29f750f8e622 after 4:00: 9 items, 9 run, 0 shared, 0 already proven
+  narrowed to --suites cl/image-emit,cl/image-process,cl/image,cl/image-stress,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 98276fb61e6e; this checkout is tree 2a6c6e1d02e0e34c)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/image @x64                        uu        checks-off 19, checks-on 19
+pass  cl/image @arm64                      bling     checks-off 19, checks-on 19
+pass  cl/image-process @x64                uu        ok 1
+pass  cl/image-process @arm64              bling     ok 1
+pass  cl/image-stress @x64                 uu        ok 1
+pass  cl/image-stress @arm64               bling     ok 1
+pass  cl/image-emit @x64                   uu        ok 1
+pass  cl/image-emit @arm64                 bling     ok 1
+removed .gate.d/70-image-transfer.local.ts

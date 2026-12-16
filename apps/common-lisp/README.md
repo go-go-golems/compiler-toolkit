@@ -552,6 +552,11 @@ The entry is optional. Each save visits the world at the time of that
 call. A restored session supports `evaluate`, `compile`, `load` and further
 images. The entry is a package and function name, so later rebinding applies.
 Use exact package and symbol spellings. Each session has independent storage.
+For a different entry use `session.call(fn, ...args)`. The function designator
+and arguments are live words of this session. A symbol observes its current
+function binding. A closure keeps the particular function that was captured.
+Both calls return the full packet of multiple values without compiling an
+extra wrapper. Retain values that must outlive the next submission.
 
 The host chooses IO, registered functions and an execution backend for the
 new session. For example, `restore(bytes, s => s.files(files).use(native(nativeWindow)))`

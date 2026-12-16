@@ -180,3 +180,5 @@ export function restoreImage(rt: Runtime, [arena, body]: unknown[]) {
   h.verify();
   return restored;
 }
+
+export { format as imageFormat };

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { World, printer } from '@go-go-golems/ctk-common-lisp';
 import { Machine } from '../../../../../../apps/common-lisp/src/world/machine.ts';
+import { Streams } from '../../../../../../apps/common-lisp/src/world/streams.ts';
 import { Platform } from '../../../../../../apps/common-lisp/src/world/platform.ts';
 
 const world = new World(), machine = new Machine(world), h = world.heap, show = printer(world);
-new Platform(world,machine);
+new Platform(new Streams(world,machine));
 const decode = world.cl('DECODE-UNIVERSAL-TIME'), encode = world.cl('ENCODE-UNIVERSAL-TIME');
 try {
   for (const [n,d] of [[0n,1n],[5n,1n],[-11n,2n],[1n,60n]]) h.scope(keep => {

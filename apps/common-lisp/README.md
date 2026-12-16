@@ -282,6 +282,37 @@ session.platform()
 session.evaluate('(sleep 1/3) (get-internal-real-time)') // 333334
 ```
 
+### Interactive inspection
+
+- `(apropos-list "read" :cl-user)` searches accessible symbols by the same
+  case rules as CTK strings. Omitting the package or passing NIL searches all
+  packages, preserving distinct namesakes and deduplicating inherited identities.
+  APROPOS writes matches and binding kinds to dynamic standard output.
+- `(room nil)` displays occupied and available heap capacity. ROOM adds
+  collection statistics. `(room t)` includes package and code counts.
+- `(disassemble 'f)` prints verified instruction offsets, operands, literals
+  and source spans. It accepts a function, symbol, SETF name or lambda expression.
+  A lambda expression is compiled anonymously. A host function is identified
+  by its registered name when available. The listing shows the common bytecode
+  representation, including for code that has a native executable.
+- `(inspect object)` runs a command loop on `*query-io*`. Enter `:car`,
+  `:cdr`, `:value`, `:function`, a row-major array index or `(:slot name)` to
+  descend. Enter `:up` to return to the parent. `(:set field datum)` uses
+  the ordinary SETF function. Enter `?` for help or `:quit` to leave. The
+  command reader disables `*read-eval*` and values are literal data.
+
+### Terminal recording
+
+`(dribble "session.log")` opens a transcript through the session's filesystem
+provider, appending to an existing file. A second path closes the previous file
+first. `(dribble)` and session close finish recording. The file receives consumed
+terminal input and writes to terminal output and error channels, including
+through aliases. Peeks, UNREAD-CHAR replay and private string streams do not
+duplicate characters. The bundled Repl adds input lines and printed results
+through `session.platform().record(text)`. Other interactive hosts can record
+their own out-of-band text the same way. `platform.describe().dribble` reports
+whether a transcript is open. `platform.assertIdle()` rejects an active transcript.
+
 ## Recovering before unwind
 
 A condition carries data. A handler runs while the signaling function's dynamic

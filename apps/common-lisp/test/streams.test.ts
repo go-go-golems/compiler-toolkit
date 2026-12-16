@@ -331,3 +331,26 @@ test('a macro sees one shared cursor for unread and seek while outer spans stay 
     assert.equal(heap.integerValue(second.value), 43n);
   } finally { input.close(); }
 });
+
+test('component direction is an inspectable type requirement for the offending stream', t => {
+  const { s, run } = fixture(true);
+  t.after(() => s.close());
+  assert.deepEqual(run(`
+    (let* ((in (make-string-input-stream "x")) (out (make-string-output-stream))
+           (*standard-input* in) (alias (make-synonym-stream '*standard-input*)))
+      (flet ((check (thunk bad good)
+               (handler-case (funcall thunk)
+                 (type-error (c)
+                   (let ((expected (type-error-expected-type c)))
+                     (and (eq bad (type-error-datum c))
+                          (not (typep bad expected)) (typep good expected)
+                          (not (typep 1 expected))))))))
+        (values
+          (check (lambda () (make-broadcast-stream out alias)) alias out)
+          (check (lambda () (make-concatenated-stream in out)) out alias)
+          (check (lambda () (make-two-way-stream out out)) out in)
+          (check (lambda () (make-two-way-stream in in)) in out)
+          (check (lambda () (make-echo-stream out out)) out in)
+          (check (lambda () (make-broadcast-stream 1)) 1 out)
+          (read-char alias))))`), ['T', 'T', 'T', 'T', 'T', 'T', '#\\x']);
+});

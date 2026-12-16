@@ -18,6 +18,12 @@ export function count(param: Parameters[number], fallback = 0, signed = false): 
   return n;
 }
 
+/** A negative minimum cannot force padding. Keep the exact Lisp integer
+ * until after this check, including minima larger than any host index. */
+export function minimum(param: Parameters[number]) {
+  return typeof param === 'bigint' && param < 0n ? 0 : count(param);
+}
+
 export function character(param: Parameters[number], fallback = ' ') {
   if (param === undefined) return fallback;
   if (typeof param !== 'string') fault('expected character FORMAT parameter');
@@ -88,7 +94,7 @@ export function digits(x: bigint, base: number) {
 }
 
 export function integerField(n: bigint, code: string, p: Parameters, colon: boolean, at: boolean) {
-  if (code === 'R' && !p.length) return at ? roman(n, colon) : english(n, colon);
+  if (code === 'R' && p.every(param => param === undefined)) return at ? roman(n, colon) : english(n, colon);
   const base = code === 'R' ? count(p[0], 10) : code === 'D' ? 10 : code === 'B' ? 2 : code === 'O' ? 8 : 16;
   const [min, pad, separator, interval] = code === 'R' ? p.slice(1) : p;
   let body = digits(n < 0n ? -n : n, base);
@@ -100,7 +106,7 @@ export function integerField(n: bigint, code: string, p: Parameters, colon: bool
     body = parts.reverse().join(character(separator, ','));
   }
   const result = (n < 0n ? '-' : at ? '+' : '') + body;
-  return repeat(character(pad), count(min) - width(result)) + result;
+  return repeat(character(pad), minimum(min) - width(result)) + result;
 }
 
 // Work on the magnitude. Rounding takes place once, after decimal scaling,

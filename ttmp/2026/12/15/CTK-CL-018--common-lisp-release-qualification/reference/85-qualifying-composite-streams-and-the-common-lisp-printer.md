@@ -1,0 +1,233 @@
+---
+Title: Qualifying composite streams and the Common Lisp printer
+Ticket: CTK-CL-018
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: reference
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/pretty.ts
+      Note: Ownership of the dispatch table entries
+    - Path: repo://apps/common-lisp/src/world/printer.ts
+      Note: Readtable-sensitive symbol emission
+    - Path: repo://apps/common-lisp/src/world/streams.ts
+      Note: Direction queries and composite stream construction
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-run.mjs
+      Note: Original registered tests and chapter observations
+ExternalSources: []
+Summary: Preserve constructor contracts, Lisp-visible error fields, readable symbol identity and original RT comparisons.
+LastUpdated: 2026-12-16T01:03:20.361886051-05:00
+WhatFor: Interpret the archive through the runtime operations it actually exercises.
+WhenToUse: Before implementing, testing or reviewing stream and printer qualification changes.
+---
+
+# Qualifying composite streams and the Common Lisp printer
+
+
+## Scope and observations
+
+Read [the release guide](../design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md) for the candidate and supported platforms. This supplement follows the actual calls made in the `streams` and `printer` chapters. The input to these experiments is the pinned `sbcl/ansi-test` suite, revision `b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b`, in the same synchronous Lisp environment as that guide. The Common Lisp application owns the changes. No new toolkit primitives, runtime dependencies or image layout are needed for these observations.
+
+The registry contains 803 stream tests and 2,398 printer tests. Its printer chapter includes generated `FORMAT` cases. Reading just the literal `DEFTEST` forms would omit much of that chapter. The [first partial capture](../sources/85-initial.txt) from local x64 VM job `7647d9-j3` ends at the start of `PRINT.SYMBOL.RANDOM.4`. It records 800 successful stream tests and three failures. Another four failures were already visible in the printer chapter. These are results for that execution prefix. They do not predict the remaining tests.
+
+| Upstream identity in the prefix | Expected behavior | What the recorded result shows |
+|---|---|---|
+| `MAKE-BROADCAST-STREAM.ERROR.2` | A caller can distinguish an unsuitable argument with `TYPE-ERROR` | A `STREAM-ERROR` escaped |
+| `MAKE-TWO-WAY-STREAM.ERROR.5`, `.7` | The condition identifies the wrong input or output operand | A `STREAM-ERROR` escaped for each direction |
+| `COPY-PPRINT-DISPATCH.ERROR.2` | The supplied object fails membership in the reported expected type | `TYPEP` accepted the object because the runtime reported `T` |
+| `PRINT.SYMBOL.RANDOM.1` through `.3` | A readable rendering of an interned symbol resolves to the original symbol | A name such as lowercase `a` was read as uppercase `A` |
+
+The first step in reviewing one row is to identify its observer. The archive's `CHECK-TYPE-ERROR` both handles a condition and inspects its slots. Its result is an empty discrepancy list, represented in Common Lisp by `NIL`, on success. A failed test can therefore print a list of examples even when the runtime did signal the correct class of condition. The function `RANDOMLY-CHECK-READABILITY` in `auxiliary/printer-aux.lsp` prints with randomized controls, restores a standard readtable when readability is required, binds the read radix to the print radix and reads the output. Its observer is the identity or structure of the reconstructed object.
+
+## How an operation reaches the runtime
+
+A `Session` owns a live `World` and a `Machine`. The world contains interned symbols, a typed heap, the class and type relations, and the readtables. A `Word` is a Lisp value in this world. It can designate a heap object, so an object's Lisp identity must survive any host operation that allocates or calls a user method. A JS string such as `"STREAM"` names a standard type only after resolution to the corresponding symbol in this world. A Lisp list of symbols can express a more specific condition.
+
+```text
+RT:DO-TEST on the registered Lisp symbol
+  |
+  +-- evaluate the original entry.form in its dynamic context
+  |     |
+  |     +-- MAKE-...-STREAM ---------> Streams.group or Streams.pair
+  |     |                                -> direction query -> port or Gray method
+  |     +-- COPY-PPRINT-DISPATCH ----> Pretty.copy -> Pretty.entries -> map by Word
+  |     +-- WRITE / FORMAT ----------> Output -> Printer or selected Lisp printer
+  |                                        -> logical layout -> stream operations
+  |
+  +-- check the actual Lisp value packet with RT's predicate
+          |
+          +-- return the registered symbol on success, NIL on failure
+```
+
+When diagnosing a bad value, inspect the decoded `RESULT` row after the `START` record for that exact name. On errors `typeFault(world, datum, expected, message)` in [faults.ts](../../../../../../apps/common-lisp/src/world/faults.ts) supplies the Lisp condition fields. A Lisp handler can call both [`TYPE-ERROR-DATUM` and `TYPE-ERROR-EXPECTED-TYPE`](https://www.lispworks.com/documentation/HyperSpec/Body/e_tp_err.htm). A JavaScript exception with the same message cannot implement that interface.
+
+## Validate the actual stream component
+
+The supported constructors take existing streams that implement the requested direction. They include built-in string and file streams, synonym streams resolved under a dynamic binding, other composite streams, and Common Lisp Object System (CLOS) methods from the Gray extension. The APIs have different shapes.
+
+| Constructor | Roles checked during construction |
+|---|---|
+| [`MAKE-BROADCAST-STREAM`](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_bro.htm) | All arguments support output. Zero arguments are allowed. |
+| [`MAKE-CONCATENATED-STREAM`](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_con.htm) | All arguments support input. Zero arguments are allowed. |
+| [`MAKE-TWO-WAY-STREAM`](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_two.htm) | The first supports input and the second supports output. |
+| [`MAKE-ECHO-STREAM`](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_ech.htm) | The same two roles apply. Echo uses the same constructors as a CTK implementation choice. |
+
+[stream-ops.ts](../../../../../../apps/common-lisp/src/world/stream-ops.ts) registers these functions and the direction predicates. [streams.ts](../../../../../../apps/common-lisp/src/world/streams.ts) owns the port graph. `Streams.direction` already follows synonyms and invokes a Gray property method when appropriate. Reuse that query. Checking the record tag alone cannot distinguish an input string stream from an output string stream, which share a tag. The port stores the direction.
+
+The simple change of replacing `Streams.require` with a type error everywhere would change operating a stream after construction. That helper also serves `READ-SEQUENCE`, `FRESH-LINE` and other I/O. Keep those checks. Make construction a separate caller of the same direction query. Report an unsuitable component as the original word supplied to the constructor, including when that word denotes a synonym.
+
+```text
+checkComponent(component, role)
+    if direction(component, role) succeeds, continue
+    predicate = INPUT-STREAM-P or OUTPUT-STREAM-P according to role
+    expected = (AND STREAM (SATISFIES predicate))
+    report "expected an input stream" or "expected an output stream"
+            with component and expected
+
+pair(input, output)
+    checkComponent(input, input role)
+    checkComponent(output, output role)
+    allocate the pair using the supplied stream words
+```
+
+The order of the clauses in `AND` matters for a useful type specifier. `STREAM` first restricts the domain of the direction predicate. [arrays.ts](../../../../../../apps/common-lisp/src/world/arrays.ts) uses this technique for vectors with fill pointers. [types.ts](../../../../../../apps/common-lisp/src/world/types.ts) already evaluates `SATISFIES` in the live machine. Build the type only when signaling, so the successful path performs one direction query. Do not cache direction on the composite. A synonym target can change through a later special binding.
+
+An authored test should retrieve both fields and check more than the class.
+
+```lisp
+(let ((wrong (make-string-input-stream "x"))
+      (good (make-string-output-stream)))
+  (handler-case (make-broadcast-stream good wrong)
+    (type-error (problem)
+      (let ((expected (type-error-expected-type problem)))
+        (values (eq (type-error-datum problem) wrong)
+                (typep wrong expected)
+                (typep good expected))))))
+```
+
+The ordered results should be `T`, `NIL`, `T`. A test which checked the condition alone would miss the overly broad expected type. A test which checked only rejection of the datum would permit reporting the empty type on every error.
+
+## Reuse the pretty-printer's nominal type
+
+A pretty-print dispatch table maps Lisp type specifiers to printing functions with priorities. `Pretty.select` picks an entry in priority order. Calling a type predicate can execute Lisp, mutate the table and cause collection, so the existing implementation takes a snapshot of the entries and protects their values. Keep that lifetime rule. The problem in the failing case occurs before printing, during table lookup.
+
+[`COPY-PPRINT-DISPATCH`](https://www.lispworks.com/documentation/HyperSpec/Body/f_cp_ppr.htm) creates a fresh table from an existing one. `NIL` selects the original dispatch defaults. [`PPRINT-DISPATCH`](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_di.htm) also accepts `NIL`. [`SET-PPRINT-DISPATCH`](https://www.lispworks.com/documentation/HyperSpec/Body/f_set_pp.htm) updates a table. These operations default an omitted table to the special binding of `*PRINT-PPRINT-DISPATCH*`. A caller can distinguish an omitted table from explicitly selecting the original defaults.
+
+[pretty.ts](../../../../../../apps/common-lisp/src/world/pretty.ts) already labels the heap record with `CTK::PPRINT-DISPATCH-TABLE`. `Types.of` returns the first symbol of a tagged record, and `NominalTypes.derives` accepts identity of the actual and requested symbol. Resolve that tag from the current world for allocation and for the expected type on a failed lookup. Include `NULL` in the expected type of the two operations that accept it. Do not capture heap words in a process-global constant. A restored session has its own package and record identities.
+
+The alternative of adding a predicate as a new kernel primitive would repeat the existing tag check and change the startup manifest. A broad `T` type also loses the information that an actual dispatch table must satisfy the reported type. Exercise all three operations with a table, `NIL` where supported, and a non-table. Verify that the copied table has independent entries and that an error handler can distinguish it from an unrelated record such as a readtable.
+
+## Print a symbol for the reader that will consume it
+
+The case of the characters in a symbol name is part of its identity. The [effect of readtable case on the printer](https://www.lispworks.com/documentation/HyperSpec/Body/22_accb.htm) governs display. The separate [`*PRINT-READABLY*` rule](https://www.lispworks.com/documentation/HyperSpec/Body/v_pr_rda.htm) requires output that can be read using a standard readtable. This second rule is observable when the writer has a nonstandard case mode.
+
+```lisp
+(let* ((symbol (intern "a"))
+       (*readtable* (copy-readtable nil)))
+  (setf (readtable-case *readtable*) :invert)
+  (let ((text (write-to-string symbol :readably t)))
+    (let ((*readtable* (copy-readtable nil)))
+      (values text (eq symbol (read-from-string text))))))
+```
+
+The unescaped rendering `A` appears to work if tested using `:INVERT` both times. A standard reader upcases that spelling to `A` and interns the wrong name. The quoted spelling `|a|` preserves the lowercase name. The same issue can occur in a package prefix. The prefix and symbol must both survive a standard read.
+
+[output.ts](../../../../../../apps/common-lisp/src/world/output.ts) resolves dynamic controls and [printer.ts](../../../../../../apps/common-lisp/src/world/printer.ts) emits symbols, including prefixes and escaping. Its current ordinary token check already rejects potential numbers, dot-only tokens, syntax characters and spellings that change under the active case rule. Extend that one check with the standard-fold condition for readable output. For the existing bare token grammar all letters are ASCII and the standard fold is uppercase. Non-ASCII names and punctuation outside that grammar already take the quoted path. Reuse the escaping code for vertical bars and backslashes. Keep ordinary display under the current case rules. Running the Lisp reader on candidate output would intern symbols or execute reader macros during printing and is therefore unsuitable.
+
+```text
+token(name)
+    candidate = display according to readtable and print case
+    if ordinary bare token checks pass and
+       (readability was not requested or standard fold(candidate) equals name)
+        use candidate
+    else
+        use multiple-escape syntax with embedded escapes
+```
+
+Test all four readtable case settings and the three print case choices. Include upper, lower, mixed and numeric-looking spellings, package qualification, escapes and strings with punctuation. Confirm that ordinary non-readable output still follows the active case mode. The matrix dimensions come from the language controls. Compare symbol identity after reading rather than freezing a particular valid spelling.
+
+## Replay and review
+
+Use a ticket-local Gate declaration that imports `registryInputs` and `registryArgs` from [50-bootstrap.ts](../gate/50-bootstrap.ts). Use the original [03-run.mjs](../scripts/03-run.mjs) invocation with selection `streams,printer`. It installs all 906 inputs, runs both registry drivers in order, checks registration against the historical inventory and executes the selected tests through the original RT code. Using a smaller hand-written driver for the measurement would discard generated cases. Run unit regressions in both `TK_CHECKS` modes. Exercise the VM and native profiles separately. The runner switches the evaluator after registry construction. Native invocation counts measure actual calls into generated code during a test. A nonzero count does not establish that all helper code ran natively.
+
+For each replay, run [03-ledger.py](../scripts/03-ledger.py) against the Gate job log. Require 3,201 original identities in the same order, check the group counts and row digest, and inspect each failure packet. The Gate exit status of a collection job shows only that it collected the results. Retain all additional printer and `FORMAT` failures and extend this design before each additional change. Local regression examples belong in application tests and must never inflate the archived count.
+
+## Later
+
+- The combined release run must check the effect of upstream chapters preceding these two. An isolated chapter replay cannot reproduce prior mutations.
+- The release matrix must distinguish an observed result from complete review of a language requirement. A chapter count alone cannot establish conformance.
+
+## Follow the effects of an earlier printer test
+
+The first replay reached dozens of similar errors soon after the first symbol cases. The [next diagnostic selection](../sources/86-observations.txt) retains the exact forms and packets for ten representative cases. A simple `PPRINT-FILL` of a list containing a single symbol can fail in the full registry even when the same call succeeds in a fresh session.
+
+In the archived `auxiliary` sources, `*INITIAL-PRINT-PPRINT-DISPATCH*` captures the live default table. The helper `MY-WITH-STANDARD-IO-SYNTAX` binds `*PRINT-PPRINT-DISPATCH*` to that original table. A change made to its entries therefore outlives a particular call. `SET-PPRINT-DISPATCH.ERROR.4` creates a local table, but the inner call omits the optional table argument. Consequently the destination of that call is the dynamic default.
+
+```text
+earlier                                  later
+  *PRINT-PPRINT-DISPATCH*                  MY-WITH-STANDARD-IO-SYNTAX
+            |                                       |
+            v                                       v
+       mutable table  <-------------- *INITIAL-PRINT-PPRINT-DISPATCH*
+            |
+            +-- entry with type T and function IDENTITY
+                       |
+                  invocation with two arguments when printing any value
+```
+
+This is a hypothesis about the observed `PROGRAM-ERROR`, and can be tested. Use [02-registry.mjs](../scripts/02-registry.mjs) to load all forms. In the same session run `PPRINT-FILL.4` before and after `SET-PPRINT-DISPATCH.ERROR.4` and inspect the two values of `PPRINT-DISPATCH` on a symbol. The alternative of skipping the earlier test or reinstating defaults between all examples would discard the observable problem. Report the targeted sequence separately from the full chapter. Both invocations of the repeated case belong only to the diagnostic.
+
+The [priority parameter](https://www.lispworks.com/documentation/HyperSpec/Body/f_set_pp.htm) is real. Currently comparing against an existing entry happens to inspect the value. The first insertion and replacement of the sole existing entry can avoid that comparison. Use the same real-number predicate as the numerical primitives at the point of accepting a priority, independent of the size of the table. Preserve ordering of integers, ratios and floats using `compareReal`. Exercise an empty table and a table with an existing entry of the same key. This makes a valid user-specified function independent of the order in which a table was populated.
+
+[`PPRINT-NEWLINE`](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_nl.htm) admits four named kinds. [`PPRINT-INDENT`](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_in.htm) and [`PPRINT-TAB`](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_ta.htm) share the name-selection code but have their own sets of keywords. Reuse the exact lists passed to `Pretty.mode` when reporting a Lisp `MEMBER` type. The simpler generic program diagnostic loses the accepted choices and prevents the upstream type observer from asking whether `:FILL` is an acceptable newline parameter.
+
+### Structure names and unreadable-object separators
+
+The structure class and slot keys in [the default structure syntax](https://www.lispworks.com/documentation/HyperSpec/Body/22_acl.htm) carry identity in their packages. A caller may use `PRINC` or request `:ESCAPE NIL` for the values of the slots while still relying on those identifiers. The printer already emits a slot keyword using a local escape override. Extend the same treatment to the structure name. Turning escaping on for every part of the structure would also add quotes around its string data. Use a structure in another package and a string field to verify both observations at once.
+
+[`PRINT-UNREADABLE-OBJECT`](https://www.lispworks.com/documentation/HyperSpec/Body/m_pr_unr.htm) places a space after an included type and before an included identity. The two delimiters coincide when both fields are included and the macro body is absent. An explicitly supplied body with no output is a different case. Look at the presence of the body thunk, independent of its result and independent of stream position. Buffering the body just to test its length would alter stream effects.
+
+| Type requested | Body supplied | Identity requested | Fields between the brackets |
+|---|---|---|---|
+| yes | no | no | type then one space |
+| no | no | yes | one space then identity |
+| yes | no | yes | type, one space, identity |
+| yes | yes | yes | type, space, body output, space, identity |
+
+The identity spelling is implementation-defined. Compare it across writes of the same object without depending on an address value. The macro evaluates each of its body forms once, returns one `NIL` and preserves the existing `PRINT-NOT-READABLE` behavior when readable output is mandatory.
+
+### Omitted and negative FORMAT parameters
+
+The [parameter rules](https://www.lispworks.com/documentation/HyperSpec/Body/22_c.htm) make `V` consume an argument. If that argument is `NIL` the parameter is omitted. This distinction matters in [the radix directive](https://www.lispworks.com/documentation/HyperSpec/Body/22_cba.htm) because a completely unspecified radix selects cardinal, ordinal or Roman notation. The existing `Formatter.params` already converts that argument to `undefined`. Inspect the effective parameter values when selecting the integer rendering rule. Inspecting the length of the parameter array alone would treat `~vR` with a `NIL` argument as a supplied decimal radix. Do not filter elements from the array because all later parameter positions would then shift.
+
+An integer directive has a [minimum field width](https://www.lispworks.com/documentation/HyperSpec/Body/22_cbb.htm). Negative minima can never require left padding because the rendered width is a nonnegative character count. The upstream `FORMAT.D.28` uses a negative value well outside the host's exact integer domain, and `FORMAT.D.29` supplies a negative bignum as a runtime variable. Preserve the parameter as a `bigint` until checking its sign. For an integer minimum, normalize any negative minimum to zero. Positive counts still go through the bounded `count` helper. Do not permit negative sizes in every directive or drop the existing allocation bounds. The same integer field code is used for arbitrary radix, decimal, binary, octal and hexadecimal. Apply the rule there once and exercise both `FORMAT` and a compiled `FORMATTER` closure.
+
+```text
+arguments -> Formatter.params -> bigint, character or omitted
+                                  |
+                                  +-- integerField
+                                        no effective radix arguments -> English or Roman
+                                        supplied radix -> digits, sign and grouping
+                                        width minimum -> bounded nonnegative padding
+```
+
+The simplest alternative would coerce all parameters to JS numbers and test their sign during string construction. That loses exactness before the implementation decides whether a value actually requires storage. Keeping the change at the width consumer preserves signed exponent parameters, iteration counts and the rest of the `FORMAT` grammar.
+
+### The first interrupted directive
+
+The original job stopped during `FORMAT.A.58`. Its literal control is `~-100000000000000000000a`. The active width check attempted to budget the magnitude of a negative constraint as allocated string space. This is the second caller for the minimum-bound calculation above. In [`~A`](https://www.lispworks.com/documentation/HyperSpec/Body/22_caa.htm) and [`~S`](https://www.lispworks.com/documentation/HyperSpec/Body/22_cab.htm), the presented object and any requested padding already occupy a nonnegative number of positions. Normalize their minimum width and minimum padding in the same helper used by the integer field. The increment still controls the spacing between possible output widths. Keep the distinct [justification rule](https://www.lispworks.com/documentation/HyperSpec/Body/22_cfb.htm) separate because its chosen width is measured from a specified origin. The existing guard on positive counts remains necessary even when the input is trusted.
+
+Record the interruption as a missing completion. A successful later invocation of the same expression is a new observation with its own tree identity. It cannot complete the earlier process retrospectively.
+
+## Differential probes for finite real values
+
+The original `FORMAT.E.1`, `.2` and `.26` diagnostics say `FLOATING-POINT-UNDERFLOW`. Before changing rendering, isolate the expression that generated the argument. In `printer/format/format-e.lsp` the test draws an exponent between the logarithms of the least and greatest finite positive float of a selected format. The subsequent computation may never reach the formatter. A fixed input at the least positive value and another between that value and the next representable number exercise the smallest endpoint. Include the normalized boundary as a control and run the equivalent checks for both physical float formats. Record each stage separately. Comparing the same small Lisp program with SBCL identifies a difference but does not by itself establish the standard's choice.
+
+For `~F` and `~E`, the treatment of a missing digit count is separate from an explicit zero. Probe controls on either side of the shortest integral mantissa, controls with an explicit sign, a magnitude below one and a rounding carry. Collect both `FORMAT` and `FORMATTER` outputs in the application. Check the original upstream case after any rule changes. The [fixed-point rules](https://www.lispworks.com/documentation/HyperSpec/Body/22_cca.htm) and [exponential rules](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) set different constraints on omitted precision. Keep the existing exact numerator and denominator calculations, including the handling of ties. A JS decimal conversion would introduce a different rounding policy and erase the distinction between the two Lisp float formats.
+
+### Inspecting the suffix after an interrupted execution
+
+Use the same registered symbols in a fresh registry to diagnose the remaining forms after `FORMAT.A.58` while the full replay runs. The order experiment in [86-print-effects.mjs](../scripts/86-print-effects.mjs) deliberately repeats one name, which makes it a suitable place for an optional diagnostic suffix. Use the independent chapter metadata from `withRegistry`. Start with the interrupted symbol, stop at the end of the printer chapter and emit an observation before advancing. Check that the anchor is found so an empty suffix cannot look useful. This avoids another handwritten loader. The suffix has no standing as release evidence because it excludes earlier program effects. A full `03-run.mjs` and `03-ledger.py` run is still required.

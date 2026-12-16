@@ -11,7 +11,7 @@ import type { World } from './world.ts';
 
 const ZERO: Fraction = [0n, 1n], ONE: Fraction = [1n, 1n];
 const rational = (k: WordKind) => integer(k) || k === 'ratio';
-const real = (k: WordKind) => rational(k) || k === 'float';
+export const real = (k: WordKind) => rational(k) || k === 'float';
 export const numeric = (k: WordKind) => real(k) || k === 'complex';
 
 // Project immutable heap values only after the caller has checked their kinds.

@@ -1,10 +1,10 @@
-import { numeric, realValue } from './arithmetic.ts';
+import { real, realValue } from './arithmetic.ts';
 import { isString, text } from './array-text.ts';
 import { integer, integerValue } from './bounds.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
 import { floatFormat } from './float-formats.ts';
-import { character, count, integerField, padding, realField, repeat, tabSpaces, width, type Parameters } from './format-numbers.ts';
+import { character, count, integerField, minimum, padding, realField, repeat, tabSpaces, width, type Parameters } from './format-numbers.ts';
 import { formatCompiler, type Block, type Directive, type FormatOp, type FormatPlan } from './format-plan.ts';
 import type { Word } from './heap.ts';
 import { list, unpack } from './list.ts';
@@ -294,7 +294,7 @@ export class Formatter {
         const print = (out: Word) => colon && x === nil ? io.write(out, '()') : object(x, code === 'S', out);
         if (!p.length) print(stream);
         else pretty.padded(stream, () => print(stream), size =>
-          repeat(character(p[3]), padding(size, count(p[0], 0, true), count(p[1], 1), count(p[2]))), at);
+          repeat(character(p[3]), padding(size, minimum(p[0]), count(p[1], 1), minimum(p[2]))), at);
         break;
       }
       case 'W': {
@@ -309,7 +309,7 @@ export class Formatter {
       case 'F': case 'E': case 'G': case '$': {
         const x = next(), kind = h.kind(x);
         const floating = 'FEG$'.includes(code);
-        if (floating && numeric(kind) && kind !== 'complex')
+        if (floating && real(kind))
           put(realField(realValue(h, x), code, p, colon, at, floatFormat(w, m.value(w.cl('*READ-DEFAULT-FLOAT-FORMAT*'))) ?? 'single'));
         else if (!floating && integer(kind)) put(integerField(h.integerValue(x), code, p, colon, at));
         else {

@@ -45,7 +45,7 @@ export class Heap extends Documented<HeapStats> {
   private readonly persistent = new Set<() => Iterable<Word>>();
   private readonly sources = new Set<() => Iterable<Word>>();
   private readonly maxWords: number;
-  private reservation?: Reservation;
+  private activeReservation?: Reservation;
   private readonly stress: boolean;
   private readonly checking: boolean;
   private used = 0;
@@ -73,17 +73,21 @@ export class Heap extends Documented<HeapStats> {
     };
   }
 
-  /** @internal Protect words during one outer drive. Nested calls share its
-   * allowance. Only the selected transfer reaching its destination permits
-   * rearming, and its continuation may itself need the same amount of space. */
-  reserve(words: number, refusal: Error) {
-    if (this.reservation) throw Error('heap reservation already active');
+  /** @internal Prepare once per session. The heap holds this owner only
+   * during an outer drive. Its nested calls share the same allowance. */
+  reservation(words: number, refusal: Error) {
     const limit = this.maxWords - words;
     const r: Reservation = { limit, rearmAt: limit - words, refusal, phase: 'armed' };
-    this.reservation = r;
     return {
+      words,
+      enter: () => {
+        if (this.activeReservation) throw Error('heap reservation already active');
+        r.phase = 'armed';
+        this.activeReservation = r;
+      },
+      // Wait until both this continuation and the next delivery fit.
       delivered() { r.phase = 'eligible'; },
-      release: () => { if (this.reservation === r) this.reservation = undefined; },
+      leave: () => { if (this.activeReservation === r) this.activeReservation = undefined; },
     };
   }
 
@@ -350,7 +354,7 @@ export class Heap extends Documented<HeapStats> {
   private make(kind: Kind, fields: readonly Word[] | { length: number; initial: Word }): Word {
     const size = fields.length + 1;
     const full = this.used + size > this.arena.length;
-    const r = this.reservation;
+    const r = this.activeReservation;
     if (this.stress || full || (r && r.phase !== 'delivering' && this.used + size > r.limit)) {
       // The weak referent must survive construction, even though the resulting field won't mark it.
       const trace = layouts[kind].firstStrong !== undefined || kind === 'weak';

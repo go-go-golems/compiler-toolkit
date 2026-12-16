@@ -102,7 +102,8 @@ export class Conditions {
     const { world, machine } = this;
     if (world.heap.describe().maxWords === Number.MAX_SAFE_INTEGER) return;
     this.prepared = world.retain(this.classes.allocate(world.cl('STORAGE-CONDITION')));
-    machine.storage = { words: 44, refusal: new LispFault('heap word limit exceeded', 'STORAGE-CONDITION', {}) };
+    const refusal = new LispFault('heap word limit exceeded', 'STORAGE-CONDITION', {});
+    machine.storage = { refusal, reservation: world.heap.reservation(44, refusal) };
   }
 
   close() {

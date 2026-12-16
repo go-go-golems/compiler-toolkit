@@ -22,6 +22,7 @@ function bounded(source: string, body: (s: Session, limit: Word) => void) {
     assert.ok(heap.collect().capacityWords <= maxWords);
     heap.verify();
   } finally { s.close(); }
+  return heap;
 }
 
 // Pad inside the protected call after its handlers have been installed.
@@ -196,4 +197,29 @@ test('images preserve saved conditions but derive recovery ownership from the de
     h.collect();
     assert.throws(() => h.kind(prepared), /unknown heap handle/);
   });
+});
+
+test('an idle session leaves all remaining words available before and after a failed drive', () => {
+  function fill(h: Heap) {
+    const { maxWords, usedWords } = h.collect();
+    h.filled('vector', maxWords - usedWords - 1, 0n);
+    assert.equal(h.describe().usedWords, maxWords);
+    h.collect();
+  }
+  const heap = bounded('(defun attempt (n) (make-array n))', (s, n) => {
+    const w = s.world;
+    fill(w.heap);
+    let visits = 0;
+    s.debug(stop => {
+      assert.equal(stop.describe().type, 'STORAGE-CONDITION');
+      assert.throws(() => s.close(), /cannot close an active session/);
+      visits++;
+    });
+    for (const fn of [w.intern('ATTEMPT'), w.cl('MAKE-ARRAY')]) {
+      assert.throws(() => s.call(fn, n), /heap word limit exceeded/);
+      fill(w.heap);
+    }
+    assert.equal(visits, 2);
+  });
+  fill(heap); // The session has closed. The host still owns the heap.
 });

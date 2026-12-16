@@ -159,7 +159,7 @@ export class KernelSession extends Documented {
     }
   }
   describe() {
-    return { ...this.machine.describe(), heap: this.world.heap.describe(), recoveryWords: this.machine.storage?.words ?? 0,
+    return { ...this.machine.describe(), heap: this.world.heap.describe(), recoveryWords: this.machine.storage?.reservation.words ?? 0,
       streams: this.streams.describe(), dispatch: this.generics.lookup.describe() };
   }
 

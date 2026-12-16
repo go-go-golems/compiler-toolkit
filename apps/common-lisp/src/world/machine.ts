@@ -125,8 +125,7 @@ export class Machine {
   private floor = 0;
   private running = false;
   onFault?: (problem: LispFault) => never;
-  storage?: { words: number; refusal: LispFault };
-  private reservation?: ReturnType<Heap['reserve']>;
+  storage?: { refusal: LispFault; reservation: ReturnType<Heap['reservation']> };
   private recoveryExit?: Transfer;
   /** Selection is passive. The native identity check can ask whether a
    * function requires observation without reporting a call to that function. */
@@ -459,7 +458,7 @@ export class Machine {
           // close the allowance while the selected packet is still pending.
           if (transfer === this.recoveryExit) {
             this.recoveryExit = undefined;
-            this.reservation!.delivered();
+            this.storage!.reservation.delivered();
           }
           if (record.kind === 'tagbody') {
             f.controls.push(record);
@@ -704,8 +703,7 @@ export class Machine {
   private drive(start: () => Packet | undefined): Packet {
     const floor = this.frames.length, dynamic = this.dynamic.length;
     const previous = this.floor, outer = this.running;
-    if (!outer && this.storage)
-      this.reservation = this.world.heap.reserve(this.storage.words, this.storage.refusal);
+    if (!outer) this.storage?.reservation.enter();
     const restoreTypes = this.world.types.enter(this);
     const release = outer ? undefined : this.world.heap.roots(() => this.roots());
     this.floor = floor;
@@ -767,8 +765,7 @@ export class Machine {
       this.floor = previous;
       this.running = outer;
       if (!outer) {
-        this.reservation?.release();
-        this.reservation = undefined;
+        this.storage?.reservation.leave();
         this.recoveryExit = undefined;
         this.prune();
       }

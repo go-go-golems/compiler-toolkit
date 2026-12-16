@@ -15,7 +15,7 @@ export default (g: GateConfig) => {
     });
     g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
   }
-  tests('heap', ['heap'], 18);
-  tests('session', ['storage-pressure'], 7);
+  tests('heap', ['heap'], 19);
+  tests('session', ['storage-pressure'], 8);
   tests('regressions', ['recovery', 'recovery-macros', 'reader', 'reader-stream', 'image', 'native-machine'], 82);
 };

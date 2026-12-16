@@ -1219,10 +1219,12 @@ function allocate(budget: number, length: number) {
 }
 ```
 
-An initialized bounded `Session` protects `recoveryWords` inside the cap during Lisp
-execution. The current allowance is 44 words, measured across handler, restart,
-debugger and native callback paths. An additional two-word condition record is part
-of the ordinary live set. An unlimited session reports zero protected words. The
+An initialized bounded `Session` prepares one reservation. Each outer Lisp call
+activates it until control returns to the host. Between calls the host can use
+the full heap. The allowance reported by `session.describe().recoveryWords` is
+44 words, measured across handler, restart, debugger and native callback paths.
+An additional two-word condition record is part of the ordinary live set.
+An unlimited session reports zero protected words. The
 [measurement guide](../../ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md)
 explains the measurements and ownership.
 

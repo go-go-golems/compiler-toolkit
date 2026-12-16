@@ -288,3 +288,82 @@ for cohort in 04-language 06-types 88-context-vm 88-context-native; do python3 t
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-fresh-printer,cl/sbcl-rt-fresh-other
 docmgr doctor --ticket CTK-CL-018
 ```
+
+## Step 5 — Compare 149 isolated worlds and preserve the original unbounded attempts
+
+Commit `8fa375f` retained the complete ordered and stock reference. I used the ordered result to choose every failure and the interrupted name for a fresh run, plus the three names that differed across the two SBCL versions. Each replay had a private filesystem and a new SBCL process with all 21,829 definitions registered.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I extracted the two r9080 packets, verified the compressed records, order digest, all flags, selected identities and original dispositions, then joined the 149 single-entry results to the ordered run. I kept all original printouts. I added a separate classification of the changed bytes and designed two history controls. I also retained the first unbounded local and remote attempts, including the local scheduler's failed retry.
+
+### Why
+
+A test can remain a mismatch while returning a different list or printing different randomized arguments. Reading only RT's status bit would hide the second observation. Conversely, changes in a printed object identifier alone are weak evidence of different behavior.
+
+### What worked
+
+Both r9080 jobs on `bc360bd6aaca78df` passed their observation protocol. All 149 statuses agreed with the ordered run. There were 145 mismatches, one interruption at COPY-SEQ.19 and three passing controls. Exactly 61 mismatch reports were identical, 69 differed only in hexadecimal object tokens and one differed only in a temporary job path. The 14 others include an uninterned name, nine randomized backquote tests, three randomized float-formatting tests and APROPOS-LIST.ERROR.2. The fresh diagnostics contain 1,660,916 UTF-8 bytes. The script prints its checksums in `75-fresh-summary.txt`. I changed the summary printing of `71-ledger.py` to be optional when called on each single case and verified that saving the primary ledger still produced the same output.
+
+### What didn't work
+
+The first ordered and stock jobs j8842 and j8843 hit the 30-minute scheduler deadline. The log query said `r8841: no item that has an outcome failed`. The job-specific query returned `gate: j8842 is not a job of r8841: log shows the jobs whose outcomes r8841 has (none yet)`. The first query of the still-running printer replay likewise returned `r9080: no item that has an outcome failed`. I fetched the complete frame once its job settled. A minimal Gate DB query returned `sbcl_probe` with value 1. A query restricted to request r8841 and its tree showed `stop_reason=timeout` for both original attempts. At the coordinator's direction I cancelled that request after saving those records. Its automatic duplicate retries j9083 and j9084 ended with `stop_reason=unneeded`. The cancelled request carries no conformance verdict.
+
+The first local job f22701-j2 reached `START COPY-SEQ.19` and stayed there through the deadline. Gate automatically prepared f22701-j3 from the live worktree under the original declaration, which predated the new timer file. The result was `Couldn't load` the path ending `scripts/74-interrupt.lisp`, `file does not exist.` and `read outside its inputs: ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/74-interrupt.lisp`. That attempt ran zero cases. Both later successful profiles used the driver and declaration together. The local job records and retained logs show the difference.
+
+The first `git diff --cached --check` reported `sources/71-local-attempts.txt:7: trailing whitespace.` The retry's absent marker now prints a dash. Three incidental diagnostics were `cmp: EOF on - after byte 1392, line 24` when I first compared stdout without the original `--save` option, `zsh:1: no matches found: /tmp/ctk-rt-*/.reference/flags` when checking scratch location, and `grep: write error: Broken pipe` from an early-closing source preview. The proper comparison includes `--save`, Gate puts temporary files beneath each job's own `tmp/` and the next source previews consume the whole stream.
+
+### What I learned
+
+The scheduler's stop reason and the agent's own timeout flag are distinct fields. The two scheduler deadlines have `timed_out=0` and `stop_reason=timeout`. The remote Gate log API only gives access to jobs with reported outcomes. The local job log establishes the last observed name directly. I kept the evidence for those two facts separate.
+
+### What was tricky to build
+
+The earlier committed manifest used a dash for the missing diagnostic digest of the interrupted case. The submitted r9080 tree had an empty final field before that whitespace correction. The selection reads only name and chapter. The independent comparer recomputes the expected list from the protected ordered frame and verifies each name. I probed the token matching against digit and letter patterns in the original reader case, including a one-letter negative control.
+
+### What warrants a second pair of eyes
+
+Inspect the stored raw reports before interpreting the classification. The classification is a statement about displayed tokens and cannot prove two arbitrary Lisp objects equal. A local retry can reread an edited worktree with stale declared inputs. Use an unchanged checkout for local long-running jobs.
+
+### What should be done in the future
+
+Complete the targeted predecessor trials in r9118. Compare both occurrences of each condition and look for differences in the printed argument and membership lists.
+
+### Code review instructions
+
+Reproduce `75-fresh-comparison.tsv` from the two `75-*-log.txt.gz` packets and `74-ordered-log.txt.gz`. Compare `71-original-timeouts.txt` with `71-original-stopped.txt`. Check that the ongoing `76-history.mjs` experiment invokes the original RT entries.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-ordered,cl/sbcl-rt-stock
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-ordered
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8841
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8841 cl/sbcl-rt-ordered@x64 --tail 85
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8841 --job j8842 --tail 64
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate db 'SELECT 1 AS sbcl_probe'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate db "SELECT id, created_for, suite, tree, attempt, state, host, timeout_ms, end_kind, timed_out, stop_reason FROM jobs WHERE created_for='r8841' AND tree='be85429aeaba6bf2' ORDER BY attempt,suite"
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate cancel r8841
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate db "SELECT id, created_for, suite, tree, attempt, state, host, timeout_ms, end_kind, timed_out, stop_reason FROM jobs WHERE created_for='r8841' AND tree='be85429aeaba6bf2' ORDER BY attempt,suite"
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/f22701-j2/log; a=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/71-local-stalled-log.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/f22701-j3/log; a=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/71-local-retry-log.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+for d in /home/manuel/.cache/ctk-gate/gated/local-jobs/f22701-j2 /home/manuel/.cache/ctk-gate/gated/local-jobs/f22701-j3; do echo "${d##*/}";cat "$d/end.json";echo;awk '/^START/{last=$2;n++} END{print "starts",n+0,"last",last}' "$d/log";test -d "$d/tmp" && echo scratch-present || echo scratch-gone;done > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/71-local-attempts.txt
+for d in /home/manuel/.cache/ctk-gate/gated/local-jobs/f22701-j2 /home/manuel/.cache/ctk-gate/gated/local-jobs/f22701-j3; do echo "${d##*/}";cat "$d/end.json";echo;awk '/^START/{last=$2;n++} END{print "starts",n+0,"last",(last?last:"-")}' "$d/log";test -d "$d/tmp" && echo scratch-present || echo scratch-gone;done > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/71-local-attempts.txt
+ls -ld /tmp/ctk-rt-*/.reference/flags 2>/dev/null |tail -n8
+rg -n 'Local\(|new .*Local|local\.|from .*/local.ts' tools/gate -g '*.ts'|grep -v 'test/'|head -n31|cut -c1-147
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-fresh-printer,cl/sbcl-rt-fresh-other
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r9080
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9080 cl/sbcl-rt-fresh-printer@x64 --tail 48
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9080 cl/sbcl-rt-fresh-other@x64 --tail 48
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9080 cl/sbcl-rt-fresh-printer@x64 --tail 48
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/71-ledger.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-ordered-log.txt.gz ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-stock-log.txt.gz --compare ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-local-ordered.txt.gz | cmp - ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/71-ledger.txt
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/71-ledger.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-ordered-log.txt.gz ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-stock-log.txt.gz --compare ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/74-local-ordered.txt.gz --save | cmp - ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/71-ledger.txt
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/75-compare.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/75-printer-log.txt.gz ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/75-other-log.txt.gz --save > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/75-fresh-summary.txt
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-history
+docmgr doctor --ticket CTK-CL-018
+git diff --check
+```

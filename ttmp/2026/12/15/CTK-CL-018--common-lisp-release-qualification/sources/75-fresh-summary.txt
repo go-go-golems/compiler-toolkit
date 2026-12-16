@@ -1,0 +1,7 @@
+74-ordered-log.txt.gz json-bytes 2715608 base64-bytes 494864 sha256 68f41aafdca3408ecd165550af1f9e992e1c4a190e692433c2f8adabffb7a117
+ordered Counter({'pass': 21677, 'fail': 145, 'unrun': 6, 'timeout': 1})
+75-printer-log.txt.gz json-bytes 1652374 base64-bytes 374324 sha256 eefa43020f51992650ca967ff8e63fa64bfda4bf989424001d22eae6e8db8315
+75-other-log.txt.gz json-bytes 168065 base64-bytes 18544 sha256 4830ebeb3304135f05ca767e26a103aaa2d339d00d70a9bd0d4b1ce6a157f376
+Ordered, fresh, report Counter({('fail', 'fail', 'different'): 84, ('fail', 'fail', 'same'): 61, ('pass', 'pass', 'absent'): 3, ('timeout', 'timeout', 'absent'): 1})
+Printed differences Counter({'object-token': 69, 'other': 14, 'job-path': 1})
+Fresh RT failure reports 145 total bytes 1660916

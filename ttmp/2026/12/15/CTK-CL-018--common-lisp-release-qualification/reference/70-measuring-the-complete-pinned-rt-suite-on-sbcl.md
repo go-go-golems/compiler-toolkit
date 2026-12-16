@@ -121,6 +121,8 @@ The archive's [review index](../sources/03-review.tsv) calls out file effects, t
 
 Run the trusted SBCL process with a private home and temporary directory, no inherited startup configuration, and ordinary file writes confined to its copy. The [Gate pilot](../sources/70-kernel.txt) confirmed a Linux Landlock restriction for writes. Landlock associates filesystem permissions with a process and a directory hierarchy. For this trusted workload the policy only needs to restrict modifications. SBCL must still read its installed core and system libraries. The pilot must demonstrate a permitted file inside the allowed directory and a denied write to a sibling controlled by this same experiment. Never attempt a write to a real host file as the negative control. If the executor lacks the needed mechanism, resolve that isolation requirement before running the file chapter.
 
+There are two cleanup boundaries. The archive helper removes the private copy in a `finally` clause after normal execution or an exception. A scheduler deadline may stop the process before this clause can finish. [The Gate executor](../../../../../../tools/gate/job.ts) sets `TMPDIR` to the job's own `tmp/`, and its completion path removes both `work/` and `tmp/`. The retained job log, including the compressed packet on a completed run, is separate from those directories. A new attempt always extracts fresh inputs.
+
 The simplest alternative is just changing directories. That makes normal relative paths work, but it places no process-level restriction on writes to other paths. A fully virtual filesystem inside CTK already exists for the candidate. It cannot substitute for the behavior of the host SBCL implementation we are measuring.
 
 ### What the pilot established
@@ -144,6 +146,7 @@ The runner therefore writes the per-entry observations to a file inside the disp
 | `scripts/73-compare.py` | Join a single CTK ledger by identity and keep differently enabled cases visible. |
 | `scripts/74-*` | Use RT's public continuation for a nonreturning host operation. |
 | `scripts/75-*` | Replay individual discrepancies before any other test. |
+| `scripts/76-*` | Isolate a producer of symbols and a consumer of random numbers while retaining complete failure reports. |
 | `scripts/03-ledger.py` | Existing independent CTK ledger. Join by the exact SBCL identity, using the documented CTK reader-name mapping. |
 
 ## 6. Inter-case effects and review
@@ -154,13 +157,17 @@ For the CTK comparison, count names observed by both jobs, outcomes accepted by 
 
 ## 7. The nonreturning reference case
 
-The first ordered run stopped producing entries after `COPY-SEQ.19`, the 10,571st pending case. Its entire form is small.
+The first **local** ordered run stopped producing entries after `COPY-SEQ.19`, the 10,571st pending case. Its entire form is small.
 
 ```lisp
 (copy-seq (make-array '(0) :element-type nil))
 ```
 
 The storage type `NIL` has no possible element. The array has length zero. The [earlier array investigation](../../CTK-CL-014A--common-lisp-arrays-and-sequences/log/03-array-and-sequence-differential-diary.md) observed the same reference stall in vector copying and recorded it separately from successful comparisons. Treating the timeout as a mismatch would invent an actual result. Omitting it from registration would misstate upstream coverage.
+
+The [first local log](../sources/71-local-stalled-log.txt.gz) contains 10,571 `START` lines. [The terminal records](../sources/71-local-attempts.txt) show the scheduler stopped the first attempt after the deadline and both job scratch directories were removed. There is a separate [local retry failure](../sources/71-local.txt.gz). Gate's `--here` mode reads the worktree when it prepares a new attempt. The retry copied the new driver with the original input list, which predated `74-interrupt.lisp`. [Its log](../sources/71-local-retry-log.txt.gz) therefore reports a missing file and contains no `START` lines. The later successful requests explicitly declared that file. Keep a local checkout unchanged through automatic retries when measuring a single revision.
+
+Both original unbounded jobs on uu also stopped at the scheduler's 30-minute deadline. [Gate's DB rows](../sources/71-original-timeouts.txt) identify ordered `j8842` and stock `j8843` on tree `be85429aeaba6bf2`. The scheduler records `stop_reason=timeout` when it requests a stop. The agent's separate `timed_out` flag is zero for these external stops. See [scheduler.ts](../../../../../../tools/gate/src/scheduler.ts) and [db.ts](../../../../../../tools/gate/src/db.ts). Neither job reported an item, so neither [the suite log](../sources/71-origin-ordered.txt) nor [the job query](../sources/71-initial-j8842.txt) can tell us which case was active on uu. After the scoped control had completed, we [cancelled the request](../sources/71-attempt.txt.gz) to stop [only the duplicate one-hour retries](../sources/71-original-stopped.txt). No conformance result derives from those stopped jobs.
 
 RT already has a public way to continue an interrupted test. `RT:CONTINUE-TESTING` leaves the active `DO-ENTRY` through its own catch and preserves the pending bit. The [interruption helper](../scripts/74-interrupt.lisp) arranges a recurring SBCL timer on the test thread. The callback only acts if RT is currently inside `COPY-SEQ.19`. It requires two observations separated by five seconds, the cost of the complete registration-only run used for the CL-014A bound. This is a per-case diagnostic limit supported by the earlier stall. It is unrelated to release performance.
 
@@ -205,6 +212,16 @@ The [controlled experiment](../scripts/72-effects.mjs) on uu created four new pr
 
 [The reports](../sources/72-effect-records.json) identify the missing file in both failing trials. [The reversed pair](../sources/72-effects-summary.txt) rules out an explanation based on residual files from an earlier run. The result also explains why creating the directory in a shared setup function would change the suite. The original prerequisite checks what happens when its own operation creates a previously absent directory. Keep that operation in the history when selecting this chapter.
 
+### Isolating a difference in the result instead of its status
+
+For every discrepancy in the [primary ordered run](../sources/71-discrepancies.tsv), run that case before all other attempts in a fresh process after registration. Add the three cases that only failed on the local version. [Gate request r9080](../sources/75-fresh.txt) used one process and one extraction per selected name. The [comparison](../sources/75-fresh-comparison.tsv) shows that every classification remained the same. The 145 mismatches still failed. `COPY-SEQ.19` still required an interruption. All three controls still passed on uu. Nevertheless, only 61 of the 145 actual reports are byte-identical. Compare the complete [ordered](../sources/71-failures.json.gz) and [fresh](../sources/75-fresh-failures.json.gz) reports before drawing a conclusion about the returned values.
+
+[The comparison program](../scripts/75-compare.py) classifies the 84 reports with changed bytes. For 69, the only differences were hexadecimal object identifiers printed between braces. In one other report the temporary job pathname differed. The remaining 14 include a generated symbol in `DEFINE-COMPILER-MACRO.8`, nine randomized backquote reports, three randomized exponential formatting reports and an unexpected list of package symbols. [The summary](../sources/75-fresh-summary.txt) reports the measured counts. The classification leaves the original texts and RT decisions unchanged.
+
+Two differing reports suggest controlled experiments. First, `FORMAT.E.1` and `FORMAT.E.2` in `printer/format/format-e.lsp` both draw random exponents and float types, with opposite signs for the resulting values. Second, `READ-SYMBOL.24` in `reader/reader-test.lsp` interns 1,000 names formed by two letters between digit strings. The later `APROPOS-LIST.ERROR.2` in `environment/apropos-list.lsp` calls `APROPOS-LIST` with three arguments and expects a program error. On uu SBCL instead returns a list of names containing X, which RT prints as an unexpected value.
+
+For each pair, run the target alone, then with its original predecessor, then repeat the two conditions in reverse order. Register all definitions each time. Leave the original random state and package behavior untouched. Compare exact target report bytes between repetitions and across conditions. When the texts differ, inspect the first change. For the package test, count printed tokens matching the producer's digit and letter pattern. Tokens in a printed report are an observation of the displayed list, not a count of all symbols interned by the reader. The simpler alternative of comparing only the failure bits misses these effects.
+
 ### Reproduce the comparison
 
 Start in the repository root, with the ticket suite linked by itself. The commands below use the archived job frames, so the first group works without a running SBCL installation. The last group requests a new observation. Use the ticket's original branch base when reproducing its Gate policy.
@@ -216,9 +233,13 @@ python3 "$ticket/scripts/71-ledger.py" \
   --compare "$ticket/sources/74-local-ordered.txt.gz"
 python3 "$ticket/scripts/72-inspect.py" "$ticket/sources/72-effects-log.txt.gz"
 python3 "$ticket/scripts/73-compare.py" "$ticket/sources/04-language.tsv"
+python3 "$ticket/scripts/75-compare.py" \
+  "$ticket/sources/75-printer-log.txt.gz" "$ticket/sources/75-other-log.txt.gz"
 npm run -s gate -- link "$ticket/gate/70-sbcl.ts"
 npm run -s gate -- test --base 1cc4a2c --no-supersede \
   --suites cl/sbcl-rt-interrupt,cl/sbcl-rt-ordered,cl/sbcl-rt-stock
+npm run -s gate -- test --base 1cc4a2c --no-supersede \
+  --suites cl/sbcl-rt-effects,cl/sbcl-rt-fresh-printer,cl/sbcl-rt-fresh-other,cl/sbcl-rt-history
 ```
 
 Pass `--save` to [the ledger program](../scripts/71-ledger.py) to regenerate the primary table and diagnostic files. The [CTK comparison program](../scripts/73-compare.py) accepts one recorded CTK profile at a time. The optional `--rows` switch prints every joined name, including unobserved names. In the [historical six-chapter comparison](../sources/73-profile-comparison.txt), 5,198 names satisfy both implementations' RT checks. Another ten satisfy RT on CTK but fail on SBCL. Five fail on both. For a name that fails on both implementations, inspect both actual packets before claiming equal behavior. A previous CTK run describes its own revision, so these results cannot qualify a later compiler.

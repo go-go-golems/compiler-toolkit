@@ -16,6 +16,17 @@ fixture(['sample'], (world, dir, files) => {
   // Restoration must only bind the live services, without loading or
   // compiling the bootstrap a second time.
   renameSync(join(dir,'cl-asdf'), join(dir,'unavailable'));
+  // Restoring connects services without source reads. The first action
+  // must still match the registry encoded by the saved planner.
+  let wrong;
+  const redirected = restore(image, fresh => {
+    wrong = systems(fresh.readEval(), files).sources('/sample').artifacts('/alternative/', 'ctk-cl-017').resume();
+  });
+  try {
+    assert.throws(() => wrong.load('sample'), /ASDF registry or implementation differs/);
+    assert.deepEqual(wrong.actions().describe(), []);
+    console.log('Rejected a redirected cache before performing an action');
+  } finally { redirected.close(); }
   let app;
   const session = restore(image, fresh => {
     app = systems(fresh.readEval(), files).sources('/sample').artifacts('/cache/', 'ctk-cl-017').resume();

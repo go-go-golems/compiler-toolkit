@@ -27,8 +27,11 @@ export default (g: GateConfig) => {
     const exhaustiveNative = upstream && native && !args.includes('--files');
     const workspaces = ['apps/common-lisp','packages/toolkit','packages/mid'];
     if (native) workspaces.push('packages/run', 'packages/backend');
-    const paths = [...new Set([scripts + '20-*', scripts + script.slice(0, 2) + '-*', scripts + 'sample/*'])];
-    if (upstream) paths.push(scripts + '12-*');
+    const paths = [scripts + '20-fixture.mjs', scripts + script + '.mjs'];
+    if (['boot', 'resume', 'sample'].includes(entry)) paths.push(scripts + 'sample/*');
+    if (upstream) paths.push(scripts + '12-gray-port.mjs');
+    if (reference || script === '26-application') paths.push(scripts + '20-reference.mjs');
+    if (reference) paths.push(scripts + script.slice(0, 2) + '-reference.lisp');
     if (script === '26-application') paths.push('apps/common-lisp/examples/event-report/*');
     g.suite({
       name, what, cwd: '.', report: 'exit',

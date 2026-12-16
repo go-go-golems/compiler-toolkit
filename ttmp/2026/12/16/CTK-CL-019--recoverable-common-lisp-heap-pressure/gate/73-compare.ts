@@ -8,7 +8,7 @@ const timing = scripts + '08-timing/';
 const fixture = 'ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/47-input.lisp';
 const workspaces = ['apps/common-lisp', 'packages/toolkit', 'packages/run', 'packages/mid', 'packages/backend', 'packages/rv32'];
 
-export default (g: GateConfig) => {
+export function compare(g: GateConfig, backends: readonly string[]) {
   // This base omits ttmp/ from the tree index. Pin all workload files in the job
   // definition and verify the same bytes at execution in scripts/08-timing/sources.py.
   const paths = [fixture, 'tools/uu/timed.sh', 'tools/uu/calib.c',
@@ -17,14 +17,16 @@ export default (g: GateConfig) => {
   for (const path of paths.sort()) hash.update(path + '\0').update(createHash('sha256').update(readFileSync(path)).digest());
   const pin = hash.digest('hex');
   const inputs = { paths, tools: NATIVE_TOOLS, npm: true };
-  const name = 'cl/storage-stage', what = 'Verify both isolated source trees, imports, checksums and live arena sizes';
-  g.suite({
-    name, what, cwd: '.', report: 'exit', argv: ['python3', '-B', timing + 'probe.py', pin],
-    arch: ['x64'], jobs: 1, minutes: 1, timeout: 10, workspaces, inputs,
-    tiers: ALL, expect: { ok: at(1) },
-  });
-  g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
-  for (const variant of ['A', 'B', 'C', 'D']) for (const backend of ['vm', 'native']) {
+  if (backends.includes('vm')) {
+    const name = 'cl/storage-stage', what = 'Verify both isolated source trees, imports, checksums and live arena sizes';
+    g.suite({
+      name, what, cwd: '.', report: 'exit', argv: ['python3', '-B', timing + 'probe.py', pin],
+      arch: ['x64'], jobs: 1, minutes: 1, timeout: 10, workspaces, inputs,
+      tiers: ALL, expect: { ok: at(1) },
+    });
+    g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
+  }
+  for (const variant of ['A', 'B', 'C', 'D']) for (const backend of backends) {
     const trial = 'cl/storage-check-' + variant.toLowerCase() + '-' + backend;
     const check = 'Verify the ordinary source graph and checksum for ' + variant + ' on ' + backend;
     g.suite({
@@ -39,8 +41,10 @@ export default (g: GateConfig) => {
     ...t, arch: ['x64'], list: undefined, build: undefined, workspaces,
     inputs,
     needs: ['timing'],
-    argv: ['bash', timing + 'measure.sh', '{label}', '{commit}', pin],
+    argv: ['bash', timing + 'measure.sh', '{label}', '{commit}', pin, backends.join(',')],
     results: { dir: 'ctk-uu/results', files: ['{label}.jsonl', '{label}.state.txt'],
       to: scripts.slice(0, -'scripts/'.length) + 'sources' },
   }));
-};
+}
+
+export default (g: GateConfig) => compare(g, ['vm', 'native']);

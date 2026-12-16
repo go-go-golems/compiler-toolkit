@@ -1,0 +1,19 @@
+.gate.d/76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/019-storage for ctk-cl-019-storage on tree 384edaed697a61dd (HEAD faa2048 + changes): 4 demands, 4 items before listing
+  required    cl/storage-check-a-host             x64
+  required    cl/storage-check-b-host             x64
+  required    cl/storage-check-c-host             x64
+  required    cl/storage-check-d-host             x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/019-storage: 4 items, expected about 2 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/019-storage (r1) on tree 384edaed697a61dd after 0:07: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-check-a-host,cl/storage-check-b-host,cl/storage-check-c-host,cl/storage-check-d-host: part of test's plan
+  (judged by the expectations it was submitted with, config 8276e4d6a231; this checkout is tree ace8c727b322a313)
+pass  cl/storage-check-a-host @x64         laptop    ok 1
+pass  cl/storage-check-b-host @x64         laptop    ok 1
+pass  cl/storage-check-c-host @x64         laptop    ok 1
+pass  cl/storage-check-d-host @x64         laptop    ok 1
+removed .gate.d/76-host.local.ts

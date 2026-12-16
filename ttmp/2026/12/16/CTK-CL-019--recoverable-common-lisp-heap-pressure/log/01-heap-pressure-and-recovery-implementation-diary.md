@@ -728,3 +728,57 @@ sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sour
 docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/43-verdict.txt:Exclude the reused single-batch qualification at the historical Gate base' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt:Qualify eight fresh fingerprints with six sample positions' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-repeat-ea0e106.jsonl:Balanced six-batch measurement on uu' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/47-late-local.txt:Check paired differences and early-versus-late drift'
 docmgr changelog update --ticket CTK-CL-019 --entry 'Verify all 791 records from the repeated uu comparison r9535. Separate the mixed budget effect from the consistently slower finite direct-call result, and design a focused run.'
 ```
+
+## Step 12 — Isolate the effect of a fresh drive per primitive call
+
+The two full-application series and the targeted experiment design are in `faa2048`. Kept the earlier driver at `ea0e106` reproducible through its commit. Added the separate direct-only selection to the same worker and coordinator.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Loaded the same application fixture but selected only CONS. Configured four distinct host checks for the two source versions and both choices of finite limit. Pinned every workload byte and verified the 32 untimed records before requesting measurement.
+
+### Why
+
+The original direct calls ran after arithmetic and list kernels in each process. Those prior executions change the history of the worker. Isolating the direct workload tests a more precise question about the effect of frequent new drives.
+
+### What worked
+
+The four local jobs and all four fresh jobs in r9693 passed. Every unclocked phase occurred four times, once per configuration. Four worker fingerprints shared the script and fixture pin `1225fbe42ef699a9a85497222359b5bcb7c82761b0be11a6d94b656b4b11e6ed`.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+The qualifying jobs establish identity and verify a single group of 256 applications in each phase. Timing at the prespecified higher count must still establish the actual cost and collection behavior.
+
+### What was tricky to build
+
+A host primitive call uses the ordinary application entry point and does not require emitted machine code. The explicit host profile checks zero native invocations.
+
+### What warrants a second pair of eyes
+
+The finite baseline also pays for the existing hard ceiling. Compare against both the old finite baseline and the new unlimited session.
+
+### What should be done in the future
+
+Request the long direct batches on uu via tools/bench/uu.sh and cross-check the resulting records against r9693.
+
+### Code review instructions
+
+Read the small selection in `gate/76-host.ts` alongside the shared `gate/73-compare.ts` and the worker in `scripts/08-timing`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-check-a-host,cl/storage-check-b-host,cl/storage-check-c-host,cl/storage-check-d-host; npm run -s gate -- unlink 76-host.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-check-a-host,cl/storage-check-b-host,cl/storage-check-c-host,cl/storage-check-d-host; npm run -s gate -- unlink 76-host.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9693
+for suite in storage-check-a-host storage-check-b-host storage-check-c-host storage-check-d-host; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9693 cl/$suite@x64 --tail 25; done
+rg -o '"fingerprint": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt |sort|uniq -c; rg -c '^r9693 ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt; rg -o '"phase": "[^"]+"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt |sort|uniq -c; rg '^    \| #gate cl/storage-' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt |awk '{print $NF}'|sort|uniq -c
+```

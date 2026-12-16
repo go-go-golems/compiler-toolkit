@@ -5,7 +5,7 @@ import subprocess
 import sys
 from sources import staged, verified_inputs
 
-action, arg1, arg2, pin = sys.argv[1:]
+action, arg1, arg2, pin, backends = sys.argv[1:]
 fixture, driver = verified_inputs(pin)
 workload = sha256(fixture.read_bytes()).hexdigest()
 variants = {'A': ('before', 'unlimited'), 'B': ('before', 'bounded'),
@@ -34,7 +34,10 @@ def run(variant, backend, mode, counts, block=None, position=None):
             print(json.dumps(dict(label=label, gateRevision=revision, source=facts, fixture=workload,
                                   driver=driver, fingerprint=fingerprint,
                                   block=block, position=position, variant=variant, **row)), flush=True)
-        assert set(last) == {'SUM-KERNEL', 'LIST-KERNEL'} | ({'CONS'} if backend == 'vm' else set())
+        expected = set() if backend == 'host' else {'SUM-KERNEL', 'LIST-KERNEL'}
+        if backend != 'native':
+            expected.add('CONS')
+        assert set(last) == expected
         return last
 
 
@@ -42,9 +45,14 @@ if action == 'probe':
     run(arg1, arg2, 'probe', {})
 else:
     assert action == 'measure'
-    for backend in ['vm', 'native']:
-        pilots = [run(v, backend, 'pilot', {}) for v in variants]
-        counts = {name: max(row[name] for row in pilots) for name in pilots[0]}
+    for backend in backends.split(','):
+        if backend == 'host':
+            # Fastest repeated batch took 1.8417 us per primitive call.
+            # First doubling that predicts at least a second per batch.
+            counts = {'CONS': 4096}
+        else:
+            pilots = [run(v, backend, 'pilot', {}) for v in variants]
+            counts = {name: max(row[name] for row in pilots) for name in pilots[0]}
         for block, order in enumerate(orders):
             for position, variant in enumerate(order):
                 run(variant, backend, 'measure', counts, block, position)

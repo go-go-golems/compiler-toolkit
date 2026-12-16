@@ -31,8 +31,8 @@ try {
   const info = s.describe();
   assert.equal('recoveryWords' in info, version === 'candidate');
   if (version === 'candidate') assert.equal(info.recoveryWords > 0, budget === 'bounded');
-  const cases = ['SUM-KERNEL', 'LIST-KERNEL'];
-  if (backend === 'vm') cases.push('CONS'); // Direct primitive, no generated caller.
+  const cases = backend === 'host' ? [] : ['SUM-KERNEL', 'LIST-KERNEL'];
+  if (backend !== 'native') cases.push('CONS'); // Direct primitive, no generated caller.
   for (const name of cases) {
     const direct = name === 'CONS', fn = direct ? w.cl(name) : w.intern(name);
     function run(repetitions, phase) {

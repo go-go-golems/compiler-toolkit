@@ -61,6 +61,8 @@ export default (g: GateConfig) => {
     ['cl-ppcre', '--upstream', '--sweep']);
   suite('ppcre-upstream', '23-libraries', 'Run the complete upstream CL-PPCRE tests on the VM', ['cl-ppcre', '--upstream']);
   suite('native-ppcre-upstream', '23-libraries', 'Run the complete upstream CL-PPCRE tests natively', ['cl-ppcre', '--upstream', '--native']);
+  suite('native-ppcre-preload', '23-libraries', 'Run native CL-PPCRE TEST-OP after a full explicit load',
+    ['cl-ppcre', '--upstream', '--native', '--preload']);
   suite('events', '26-application', 'Rebuild the service latency report after a macro edit and restore it');
   suite('native-events', '26-application', 'Compile and run the latency report natively, then restore its session', ['--native']);
   suite('events-reference', '26-application', 'Compare both reports to a forced SBCL rebuild', ['--sbcl'], true);

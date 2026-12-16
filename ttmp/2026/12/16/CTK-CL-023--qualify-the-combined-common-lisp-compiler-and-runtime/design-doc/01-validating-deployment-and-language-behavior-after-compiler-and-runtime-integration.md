@@ -398,3 +398,11 @@ A successful qualification requires correct answer packets and cleanup for the c
 - Additional host operating systems need native, filesystem and foreign interface qualification on their own runners.
 - A full standards claim needs separate resolution of unsupported features, disabled cases and randomized discrepancies.
 - Publishing binaries and updating an installed scheduler are separate deployment decisions.
+
+## 10. Additional regression selected at integration
+
+CL-017 has now completed direct `TEST-OP` in both engines, on both architectures, in both check modes. Its [comparison of the action histories](../../../15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test-op-counts.txt) exposes a second execution history. The original eager native application first calls `app.load('cl-ppcre/test')` and then runs `app.perform('test-op', 'cl-ppcre')`. The initial load changes the Lisp features. The normal invalidation rules consequently rebuild the components. Before the executable lifetime fix in `1116b1c` both native workers exhausted the host heap. The independent reload experiment succeeded after the fix. A full upstream pass with that additional load still needs a positive observation.
+
+Repeat the original sequence on this combined compiler with the ordinary process memory settings. Reuse the existing [library worker](../../../15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/23-libraries.mjs), the pinned archive, the port, the same upstream result checks and the existing two-mode registration. One explicit preload option selects the earlier history. Keep the separate direct operation as the application control. Record the actual compile and load actions, all test groups, the completed ASDF operations and native activity on both hosts. The elapsed time of the direct native job in `r8359` was 312 minutes for the two checks modes. The current full-job limit covers that time and a second build. There is no need for a different library, worker, cache policy or memory limit.
+
+Repeating only the shorter reload test would leave the original failure path through the full test operation unexamined. Changing the compiler to bypass feature-dependent invalidation would make the experiment inconclusive. The comparison must keep the observed action order and execute the real tests.

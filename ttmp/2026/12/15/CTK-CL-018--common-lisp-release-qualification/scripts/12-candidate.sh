@@ -13,6 +13,11 @@ case "$1" in
     cl/asdf-ppcre-upstream
     cl/asdf-native-ppcre-upstream
   ) ;;
+  combined) suites=(
+    cl/asdf-ppcre-upstream
+    cl/asdf-native-ppcre-upstream
+    cl/asdf-native-ppcre-preload
+  ) ;;
   deploy) suites=(
     cl/asdf-sample
     cl/asdf-resume
@@ -45,6 +50,6 @@ case "$1" in
   ) ;;
 esac
 selection=$(IFS=, ; echo "${suites[*]}")
-args=(--base 1cc4a2c --also "$selection" --suites "$selection")
+args=(--base "${2:-1cc4a2c}" --also "$selection" --suites "$selection")
 npm run -s gate -- plan test "${args[@]}"
 "$client" test "${args[@]}" --no-supersede

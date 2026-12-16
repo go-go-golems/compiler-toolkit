@@ -96,3 +96,67 @@ docmgr task check --ticket CTK-CL-023 --id gr93 && docmgr doc relate --doc ttmp/
 remarquee upload bundle /tmp/ctk-cl-023-integrated/ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/design-doc/01-validating-deployment-and-language-behavior-after-compiler-and-runtime-integration.md --name "CTK-CL-023 Qualifying the integrated Common Lisp compiler and runtime" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep 023
 ```
+
+## Step 2 — Integrate the product and exercise a complete restored client
+
+The product state is `68463ac`. No files under `packages/` changed from the CL-018 control. The integrated session now uses both entry-time executable selection and bounded storage recovery. A directly invoked client can measure them through public counters.
+
+I added the original eager rebuild as a separate experiment after receiving the final CL-017 counts. I revised the guide and verified its new reMarkable upload before adding the preload selection.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Merged RET7 at `5c3573c`, RET6 at `5068534`, CL-020 at `39c26fc`, CL-021 at `8739239`, CL-022 at `bea785b` and CL-019 at `1a527b2`. Imported the finished CL-017 control in `08c9af2`, then the selected CL-019 implementation in `68463ac`.
+- Inspected the auto-merged activation, condition, session and control-flow paths. Recorded the [product identifiers](../sources/00-product.txt).
+- Implemented the [raster program](../scripts/01-raster.lisp), [driver](../scripts/01-deployment.mjs) and [Gate declaration](../gate/50-deployment.ts). Reused the existing system driver for a preload study.
+
+### Why
+
+The reported CL-017 memory failure was triggered by first explicitly installing the test system and then requesting TEST-OP. Its replacement run proved both the reload and the full tests separately. Retain the shorter direct comparison and repeat the original combined path.
+
+### What worked
+
+Local request `r1` passed two items on `056e472ec809a20b`. [The deployment log](../sources/01-local.txt) shows the complete sequence in both checks modes. The restored client observed two recoveries before the named entry was redefined. An old function held by Lisp still entered its own program and recovered after the edit. The original 8,192-word capacity sufficed and included the 44-word allowance. The restored deferred run linked six units and the eager run linked 38.
+
+### What didn't work
+
+Before importing the finished reference I looked up `ls ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test*` in the new tree and zsh reported `no matches found: ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test*`. Merging the completed CL-017 receipts supplied that reference. After the local run `ls .gate.d/*local*` reported `zsh:1: no matches found: .gate.d/*local*` because Gate had removed its local link.
+
+### What I learned
+
+A materialized call path and a source-evaluation path had the same answer, recovery and kernel counters. The number of activated units differed. The session receiving the image chose its own deployment.
+
+### What was tricky to build
+
+The final addition must overflow the immediate range after several successful iterations. A width of floor(maximum/3) and four rows gives a largest product of three widths but a last sum of six widths. A second ordinary input checks that the miss did not corrupt later entries.
+
+### What warrants a second pair of eyes
+
+Review the exact point when the result packet is cleared, the condition is released and the previous executable remains attached to its older frame.
+
+### What should be done in the future
+
+Submit the ordered language, full system, initial installation, historical and focused studies on the isolated product.
+
+### Code review instructions
+
+Inspect the small client and its returned value packets before the counters. Compare each kernel hit or miss against the native observation callback. Verify the preloaded ASDF study still uses the original upstream acceptance conditions.
+
+### Technical details
+
+```sh
+git merge --no-ff --no-stat 6f3cbc9 -m "Merge RET7 explicit study inputs for combined Common Lisp qualification"
+git merge --no-ff --no-stat 76e003c -m "Merge RET6 activation policy for combined Common Lisp qualification"
+git merge --no-ff --no-stat 748a3fa -m "Merge CL-020 readable file values for combined Common Lisp qualification"
+git merge --no-ff --no-stat 9327936 -m "Merge CL-021 live compilation conditions for combined Common Lisp qualification"
+git merge --no-ff --no-stat 8599848 -m "Merge CL-022 guarded loops for combined Common Lisp qualification"
+git merge --no-ff --no-stat a75b075 -m "Merge CL-019 storage recovery and registration controls for combined Common Lisp qualification"
+git merge --no-ff --no-stat 835cf24 -m "Merge CL-017 original system-operation results for combined Common Lisp qualification"
+git merge --no-ff --no-stat 6d2adb3 -m "Merge CL-019 consolidated root lifetime for combined Common Lisp qualification"
+remarquee upload bundle /tmp/ctk-cl-023-integrated/ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/design-doc/01-validating-deployment-and-language-behavior-after-compiler-and-runtime-integration.md --name "CTK-CL-023 Integrated qualification including the original eager system rebuild" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1e9ec88 --no-supersede --also cl/deployment,typecheck/apps/common-lisp --suites cl/deployment,typecheck/apps/common-lisp; npm run -s gate -- unlink 50-deployment.local.ts
+git ls-tree 68463ac apps/common-lisp/src apps/common-lisp/test packages tools/gate .gate.d package.json package-lock.json >ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/sources/00-product.txt && git diff --check 1e9ec88 68463ac -- apps packages tools .gate.d && docmgr task check --ticket CTK-CL-023 --id sl6f
+```

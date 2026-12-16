@@ -34,7 +34,8 @@ function run({ app, session, show }) {
   try {
     // TEST-OP discovers and loads its own dependencies. The independent
     // groups exercise explicit eager loading before calling the suites.
-    if (!testOperation) app.load(upstream ? 'cl-ppcre/test' : name);
+    // The preload study repeats the original two builds before TEST-OP.
+    if (!testOperation || process.argv.includes('--preload')) app.load(upstream ? 'cl-ppcre/test' : name);
     const before = session.describe().native.invocations;
     if (testOperation) app.perform('test-op', name);
     if (alex) {

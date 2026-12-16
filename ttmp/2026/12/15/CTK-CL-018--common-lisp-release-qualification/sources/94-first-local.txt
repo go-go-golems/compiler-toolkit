@@ -1,0 +1,61 @@
+#gate node_modules ready
+#gate cl/fault-native: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 --expose-gc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/94-native.mjs /home/manuel/.cache/ctk-gate/gated/local-jobs/67954c-j2/work
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/67954c-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:17:37.858Z
+#gate enforced: 580 of the tree's 9422 files (its declared inputs), traced
+SERVICES {"arch":"x64","node":"v24.18.0","checks":false,"backend":"vm","variant":"vm","history":[["6","NIL","(3 2)","7","99","(:EXIT :ORDINARY)"],["8","T","(2 4)","7","99","(:EXIT :ORDINARY :EXIT :ORDINARY)"],["1","(1)"],["6","1"],["9","2"],["((4 . 7) 1)"],["(NIL 2)"]],"counts":{},"stops":0,"resumes":0,"events":0,"resumptions":0,"regions":0,"invocations":0,"guard":{"writes":86,"misses":0,"fast":0},"missing":[]}
+SERVICES {"arch":"x64","node":"v24.18.0","checks":false,"backend":"native","variant":"native","history":[["6","NIL","(3 2)","7","99","(:EXIT :ORDINARY)"],["8","T","(2 4)","7","99","(:EXIT :ORDINARY :EXIT :ORDINARY)"],["1","(1)"],["6","1"],["9","2"],["((4 . 7) 1)"],["(NIL 2)"]],"counts":{},"stops":0,"resumes":0,"events":0,"resumptions":0,"regions":2974,"invocations":1614,"guard":{"writes":86,"misses":43,"fast":129},"missing":[]}
+SERVICES {"arch":"x64","node":"v24.18.0","checks":false,"backend":"native","variant":"observed","history":[["6","NIL","(3 2)","7","99","(:EXIT :ORDINARY)"],["8","T","(2 4)","7","99","(:EXIT :ORDINARY :EXIT :ORDINARY)"],["1","(1)"],["6","1"],["9","2"],["((4 . 7) 1)"],["(NIL 2)"]],"counts":{"ifBound":2,"specialDef":6,"done":236,"closure":9,"defun":5,"block":269,"scope":377,"bind":6,"reserve":2,"catch":88,"protect":92,"read":14,"call":324,"set":267,"leave":557,"throw":2,"global":443,"resume":92,"mvBind":2,"mvCall":2,"progv":2,"cleanup":45,"tagbody":1,"go":1,"return":1},"stops":43,"resumes":43,"events":2845,"resumptions":1427,"regions":2845,"invocations":1614,"guard":{"writes":86,"misses":43,"fast":129},"missing":["function"]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+... Skipped lines
+
+  [
+    'bind',
+    'block',
+    'call',
+    'catch',
+...
+    'done',
+-   'function',
+    'global',
+    'go',
+    'ifBound',
+    'leave',
+    'mvBind',
+
+    at withSession.configure.configure (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/67954c-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/94-native.mjs:107:16)
+    at withSession (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/67954c-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-session.mjs:24:26)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/67954c-j2/enforce/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/94-native.mjs:39:9 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [
+    'bind',    'block',      'call',
+    'catch',   'cleanup',    'closure',
+    'defun',   'done',       'global',
+    'go',      'ifBound',    'leave',
+    'mvBind',  'mvCall',     'progv',
+    'protect', 'read',       'reserve',
+    'resume',  'return',     'scope',
+    'set',     'specialDef', 'tagbody',
+    'throw'
+  ],
+  expected: [
+    'bind',    'block',   'call',
+    'catch',   'cleanup', 'closure',
+    'defun',   'done',    'function',
+    'global',  'go',      'ifBound',
+    'leave',   'mvBind',  'mvCall',
+    'progv',   'protect', 'read',
+    'reserve', 'resume',  'return',
+    'scope',   'set',     'specialDef',
+    'tagbody', 'throw'
+  ],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.18.0

@@ -10,6 +10,7 @@ import { Environment, declarations, situations } from './environment.ts';
 import type { Declarations } from './environment.ts';
 import { asSyntax, functionName, occurrence, Syntax } from './syntax.ts';
 import { analyze } from './analyze.ts';
+import { fault } from './faults.ts';
 
 type Forms = readonly Form[];
 type Scope = {
@@ -22,7 +23,7 @@ type Scope = {
 };
 
 function fail(form: Form, reason: string): never {
-  throw new Error(form.file + ':' + form.start + ': ' + reason);
+  fault(form.file + ':' + form.start + ': ' + reason);
 }
 
 function params(): Params {

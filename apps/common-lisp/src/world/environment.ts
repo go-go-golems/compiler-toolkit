@@ -1,4 +1,5 @@
 import { isString } from './array-text.ts';
+import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Occurrence } from './reader.ts';
 import { functionName } from './syntax.ts';
@@ -31,13 +32,13 @@ export type Declarations = { specials: Set<Word>; notinline: Map<Word, boolean> 
 function declaration(expansion: Expansion, spec: Word, info: Declarations) {
   const { syntax: s, host } = expansion;
   const [name, ...args] = s.items(spec);
-  if (name === undefined) throw Error('expected a declaration');
+  if (name === undefined) fault('expected a declaration');
   const kind = s.name(name);
   switch (kind) {
     case 'SPECIAL':
       for (const arg of args) {
         if (s.world.heap.kind(arg) !== 'symbol' || s.world.symbol(arg).value.constant)
-          throw Error('expected a variable name');
+          fault('expected a variable name');
         info.specials.add(arg);
       }
       break;

@@ -1,0 +1,60 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-diagnostics.local.ts -> ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/gate/62-diagnostics.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+checkpoint ctk-cl/021-diagnostics for ctk-cl-021-diagnostics on tree 373ddf0034220a0a (HEAD 9838d8e + changes): 15 demands, 15 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  required    cl/diagnostic-focused               x64
+  required    cl/diagnostic-focused               arm64
+  required    cl/diagnostic-observe               x64
+  required    cl/diagnostic-observe               arm64
+  required    cl/diagnostic-observe-sbcl          x64
+  required    cl/diagnostic-schema-vm             x64
+  required    cl/diagnostic-schema-vm             arm64
+  required    cl/diagnostic-schema-native         x64
+  required    cl/diagnostic-schema-native         arm64
+  required    cl/diagnostic-schema-sbcl           x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 373ddf0034220a0a in 4.1 s
+uu: copied tree 373ddf0034220a0a in 9.3 s
+submitted r9476: checkpoint ctk-cl/021-diagnostics: 372 items, expected about 15 min (measured, and configured for 2 of 15 demands not measured yet)
+  listed 2 of 2 suites' items on uu in 4.1 s
+[1:00] r9476: 0 of 372 items have an outcome; 0 jobs running, 15 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 15 demands not measured yet)
+[2:04] r9476: 0 of 372 items have an outcome; 0 jobs running, 15 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 15 demands not measured yet)
+[3:00] r9476: 0 of 372 items have an outcome; 0 jobs running, 15 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 15 demands not measured yet)
+[4:00] r9476: 0 of 372 items have an outcome; 0 jobs running, 15 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 15 demands not measured yet)
+[5:02] r9476: 0 of 372 items have an outcome; 0 jobs running, 15 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 15 demands not measured yet)
+[6:02] r9476: 1 of 372 items have an outcome; 0 jobs running, 14 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 1 of 14 demands not measured yet)
+[7:00] r9476: 1 of 372 items have an outcome; 1 job running, 13 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 1 of 14 demands not measured yet)
+[8:01] r9476: 2 of 372 items have an outcome; 1 job running, 12 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 1 of 13 demands not measured yet)
+[9:03] r9476: 2 of 372 items have an outcome; 1 job running, 12 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 1 of 13 demands not measured yet; some of its jobs have run past their estimates)
+[10:03] r9476: 2 of 372 items have an outcome; 1 job running, 12 queued, 0 provisional item reports in running jobs; about 9 min more (measured, and configured for 1 of 13 demands not measured yet; some of its jobs have run past their estimates)
+[11:01] r9476: 3 of 372 items have an outcome; 3 jobs running, 9 queued, 4 provisional item reports in running jobs; about 8 min more (measured, and configured for 1 of 12 demands not measured yet)
+[12:01] r9476: 3 of 372 items have an outcome; 3 jobs running, 9 queued, 16 provisional item reports in running jobs; about 7 min more (measured, and configured for 1 of 12 demands not measured yet)
+[13:02] r9476: 3 of 372 items have an outcome; 3 jobs running, 9 queued, 40 provisional item reports in running jobs; about 6 min more (measured, and configured for 1 of 12 demands not measured yet)
+[14:00] r9476: 4 of 372 items have an outcome; 3 jobs running, 8 queued, 72 provisional item reports in running jobs; about 5 min more (measured, and configured for 1 of 11 demands not measured yet)
+[15:03] r9476: 20 of 372 items have an outcome; 4 jobs running, 6 queued, 114 provisional item reports in running jobs; about 4 min more (measured, and configured for 1 of 10 demands not measured yet)
+[16:00] r9476: 198 of 372 items have an outcome; 3 jobs running, 0 queued, 53 provisional item reports in running jobs; about 3 min more (measured times; some of its jobs have run past their estimates)
+[17:01] r9476: 199 of 372 items have an outcome; 2 jobs running, 0 queued, 68 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[18:03] r9476: 199 of 372 items have an outcome; 2 jobs running, 0 queued, 100 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[19:03] r9476: 371 of 372 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[20:02] r9476: 371 of 372 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  checkpoint ctk-cl/021-diagnostics (r9476) on tree 373ddf0034220a0a after 20:10: 372 items, 372 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config c261cafe7e9b; this checkout is tree 3ff58adb82d6b75e)
+pass  test/apps/common-lisp @x64           uu        checks-off 802, checks-on 802
+pass  test/apps/common-lisp @arm64         bling     checks-on 802, checks-off 802
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  cl/diagnostic-focused @x64           uu        ok 1
+pass  cl/diagnostic-focused @arm64         bling     ok 1
+pass  cl/diagnostic-observe @x64           uu        ok 1
+pass  cl/diagnostic-observe @arm64         bling     ok 1
+pass  cl/diagnostic-observe-sbcl @x64      uu        ok 1
+pass  cl/diagnostic-schema-vm @x64         uu        ok 1
+pass  cl/diagnostic-schema-vm @arm64       bling     ok 1
+pass  cl/diagnostic-schema-native @x64     uu        ok 1
+pass  cl/diagnostic-schema-native @arm64   bling     ok 1
+pass  cl/diagnostic-schema-sbcl @x64       uu        ok 1

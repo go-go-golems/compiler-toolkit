@@ -1,7 +1,7 @@
 import type { Word } from './heap.ts';
 import type { HostCode } from './machine.ts';
 import type { World } from './world.ts';
-import { index, vector, type Read, type Ref } from './wire.ts';
+import { index, octets, vector, type Read, type Ref } from './wire.ts';
 
 // The entries here are not traced. A fresh kernel supplies these bindings.
 // An image contains their names, never their numeric indices in Machine.host.
@@ -34,6 +34,7 @@ export function encoder(w: World, bindings: Bindings, live = (_: Word) => true) 
       case 'fixnum': return [kind, String(x)];
       case 'character': return [kind, h.characterValue(x)];
       case 'string': return [kind, h.text(x)];
+      case 'octet-vector': return [kind, h.octets(x)];
       case 'bit-vector': return [kind, Array.from({length: h.length(x)}, (_, i) => h.get(x, i) ? '1' : '0').join('')];
       case 'float': {
         const bits = new BigInt64Array(new Float64Array([h.floatValue(x)]).buffer)[0];
@@ -109,6 +110,7 @@ export function decodeArena<T>(w: World, bindings: Bindings, data: unknown,
       }
       case 'character': return h.character(str(payload));
       case 'string': return h.string(str(payload));
+      case 'octet-vector': return h.fromOctets(octets(payload));
       case 'bit-vector': return h.bits(str(payload));
       case 'integer': return h.fromLimbs(vector(payload).map(signed));
       case 'fixnum': {

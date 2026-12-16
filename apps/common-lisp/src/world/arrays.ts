@@ -1,7 +1,7 @@
 import { NIL } from '../atoms.ts';
 import { index, indexFault, integer, integerValue } from './bounds.ts';
 import { fault, typeFault } from './faults.ts';
-import { storageLengthLimit, type Heap, type Word } from './heap.ts';
+import { isOctet, storageLengthLimit, type Heap, type Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import { list, unpack } from './list.ts';
 import type { Registration } from './primitives.ts';
@@ -11,8 +11,14 @@ import type { World } from './world.ts';
 // to the reader's nesting budget. All specializations share one size domain.
 export const arrayRankLimit = 256;
 export const arrayDimensionLimit = storageLengthLimit;
-const elements = ['T', 'CHARACTER', 'BIT', 'NIL'] as const;
+const elements = ['T', 'CHARACTER', 'BIT', 'NIL', 'OCTET'] as const;
 export type Element = typeof elements[number];
+/** OCTET is an internal storage name. The public type is a compound
+ * specifier and need not name a symbol in any user package. */
+export function elementSpecifier(w: World, element: Element): Word {
+  return element === 'OCTET' ? list(w.heap, [w.cl('UNSIGNED-BYTE'), w.heap.integer(8n)]) : w.cl(element);
+}
+
 // STRING includes every specialization below CHARACTER. Construction
 // chooses CHARACTER even though the empty element type also qualifies.
 export const stringElements: readonly Element[] = ['CHARACTER', 'NIL'];
@@ -129,6 +135,7 @@ export function verifyArrays(heap: Heap, arrays: Iterable<Word>) {
       case 'array': return { fields: Array.from({ length: heap.length(x) }, (_, i) => heap.get(x, i)) };
       case 'string': return { element: 'CHARACTER', totalSize: heap.length(x) };
       case 'bit-vector': return { element: 'BIT', totalSize: heap.length(x) };
+      case 'octet-vector': return { element: 'OCTET', totalSize: heap.length(x) };
       case 'vector': return { element: 'T', totalSize: heap.length(x) };
     }
   });
@@ -152,9 +159,10 @@ function descriptorSize(h: Heap, x: Word, dimensions?: number[]) {
 /** Detached shape, with an optional borrowed handle to the immediate target. */
 export function arrayInfo(h: Heap, x: Word): ArrayInfo | undefined {
   const kind = h.kind(x);
-  if (kind === 'vector' || kind === 'string' || kind === 'bit-vector') {
+  if (kind === 'vector' || kind === 'string' || kind === 'bit-vector' || kind === 'octet-vector') {
     const n = h.length(x);
-    const element = kind === 'vector' ? 'T' : kind === 'string' ? 'CHARACTER' : 'BIT';
+    const element = kind === 'vector' ? 'T' : kind === 'string' ? 'CHARACTER' :
+      kind === 'octet-vector' ? 'OCTET' : 'BIT';
     return { dimensions: [n], totalSize: n, element, simple: true, adjustable: false, offset: 0 };
   }
   if (kind !== 'array') return;
@@ -177,6 +185,10 @@ function requireArray(w: World, x: Word) {
 }
 
 export function checkElement(w: World, element: Element, value: Word): void {
+  if (element === 'OCTET') {
+    if (!isOctet(value)) typeFault(w, value, elementSpecifier(w, element), 'expected an octet');
+    return;
+  }
   if (element === 'T' || (element === 'BIT' && (value === 0n || value === 2n))
       || (element === 'CHARACTER' && w.heap.kind(value) === 'character')) return;
   typeFault(w, value, element, element === 'CHARACTER' ? 'expected a character'
@@ -289,8 +301,9 @@ function build(w: World, dimensions: readonly number[], element: Element, option
     if (initialElement !== undefined) check(initialElement);
     if (element === 'NIL') target = NIL;
     else {
-      const kind = element === 'BIT' ? 'bit-vector' : element === 'CHARACTER' ? 'string' : 'vector';
-      const blank = element === 'T' ? NIL : element === 'BIT' ? 0n : h.character('\0');
+      const kind = element === 'BIT' ? 'bit-vector' : element === 'CHARACTER' ? 'string' :
+        element === 'OCTET' ? 'octet-vector' : 'vector';
+      const blank = element === 'T' ? NIL : element === 'CHARACTER' ? h.character('\0') : 0n;
       target = h.filled(kind, size, initialElement ?? blank);
     }
     if (initialContents !== undefined) {
@@ -459,8 +472,8 @@ export function installArrays(w: World, r: Registration): void {
         && (element === 'CHARACTER' ? isStringElement(info.element) : element === undefined || info.element === element);
     });
   }
-  one('ARRAY-ELEMENT-TYPE', 1, ([x]) => w.cl(requireArray(w, x).element));
-  one('UPGRADED-ARRAY-ELEMENT-TYPE', [1, 2], ([spec, env]) => w.cl(w.types.arrayElement(spec, env)));
+  one('ARRAY-ELEMENT-TYPE', 1, ([x]) => elementSpecifier(w, requireArray(w, x).element));
+  one('UPGRADED-ARRAY-ELEMENT-TYPE', [1, 2], ([spec, env]) => elementSpecifier(w, w.types.arrayElement(spec, env)));
   one('ARRAY-RANK', 1, ([x]) => fixnum(requireArray(w, x).dimensions.length));
   one('ARRAY-DIMENSION', 2, ([x, axis]) => {
     const { dimensions } = requireArray(w, x);

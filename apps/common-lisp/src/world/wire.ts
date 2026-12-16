@@ -3,6 +3,15 @@
  * A Map here is host metadata. Lisp hash tables live in the arena. */
 import type { Word } from './heap.ts';
 
+// Each octet is a value in its own right. Never follow it as a reference
+// to another literal or arena object.
+export function octets(value: unknown) {
+  const items = vector(value);
+  if (!items.every((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 255))
+    throw Error('invalid octet');
+  return items;
+}
+
 export type Ref = (word: Word) => number;
 export type Read = (index: number, symbol: boolean) => Word;
 export type Move = (word: Word) => Word;

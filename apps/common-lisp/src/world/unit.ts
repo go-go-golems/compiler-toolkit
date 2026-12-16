@@ -1,15 +1,20 @@
 import { Documented, tk } from '@go-go-golems/compiler-toolkit';
 import { structureStart } from './structures.ts';
 import { equal } from './equality.ts';
-import { fromCore } from './bytecode.ts';
+import { fromCore, type Bytecode, type Instruction } from './bytecode.ts';
+import { mapCore } from './core-wire.ts';
+import type { CoreProgram } from './core.ts';
+import { decodeUnit, encodeUnit } from './unit-wire.ts';
+import type { ArtifactLimits } from './artifact.ts';
 import type { FormGraph, FormStages } from './backend.ts';
 import type { FloatFormat, Word } from './heap.ts';
 import { components, isPathname, pathname, type Path } from './pathnames.ts';
 import type { World } from './world.ts';
 
 type Slot = number;
-type Unit = { program: FormStages; destination?: Slot };
-type Literal =
+type Template = { core: CoreProgram; bytecode?: Bytecode };
+export type Unit = { program: Template; destination?: Slot };
+export type Literal =
   | { kind: 'load-time-value'; readOnly: boolean }
   | { kind: 'pathname'; value: Path }
   | { kind: 'structure'; name: Slot; lineage: Slot[]; fields: Slot[];
@@ -24,32 +29,44 @@ type Literal =
   | { kind: 'setter'; accessor: Slot }
   | { kind: 'pair' | 'vector' | 'array'; fields: Slot[] };
 
-// Core and bytecode are trees of plain data. Every bigint leaf is a Lisp Word, including
-// global SET targets, names and lambda-list keywords. Binding IDs are numbers.
-// Inside a file, bigint leaves encode slot indices instead of live Words.
-function relocate(program: FormStages, word: (value: bigint) => bigint): FormStages {
-  function copy(x: unknown): unknown {
-    if (typeof x === 'bigint') return word(x);
-    if (Array.isArray(x)) return x.map(copy);
-    if (x && typeof x === 'object') {
-      const result: Record<string, unknown> = {};
-      for (const key of Object.keys(x)) result[key] = copy((x as Record<string, unknown>)[key]);
-      return result;
-    }
-    return x;
+// The in-process compiler also caches its own verified lowering. This cache
+// never crosses the artifact boundary. Copy its mutable lists and spans so
+// callers can freely edit a graph after capture or instantiation.
+function moveBytecode(code: Bytecode, move: (word: Word) => Word): Bytecode {
+  function instruction(op: Instruction): Instruction {
+    const out = { ...op, span: { ...op.span } };
+    if ('name' in out) out.name = move(out.name);
+    if (out.op === 'set' && typeof out.target === 'bigint') out.target = move(out.target);
+    if (out.op === 'call' && out.direct !== undefined) out.direct = move(out.direct);
+    if ('ids' in out) out.ids = out.ids.slice();
+    if ('targets' in out) out.targets = out.targets.slice();
+    return out;
   }
-  return copy(program) as FormStages;
+  return {
+    bindings: code.bindings.map(b => ({ ...b, name: move(b.name) })),
+    literals: code.literals.map(move),
+    functions: code.functions.map(f => ({
+      ...f, name: f.name === undefined ? undefined : move(f.name),
+      captures: f.captures.slice(), required: f.required.slice(), optional: f.optional.slice(),
+      keys: f.keys?.map(k => ({ ...k, keyword: move(k.keyword) })),
+      instructions: f.instructions.map(instruction),
+    })),
+  };
 }
 
-// Only these verified stages are portable. Resolving live words first
-// includes any literals introduced by lowering, such as implicit NIL.
+function relocate(program: FormStages, move: (word: Word) => Word): FormStages {
+  return { core: mapCore(program.core, move), bytecode: moveBytecode(program.bytecode, move) };
+}
+
+// Stages retained by an in-process compilation, including the implicit NIL
+// that lowering TAGBODY can introduce.
 export function snapshot<N extends FormStages>(graph: FormGraph<N>): FormStages {
   return { core: graph.get('core'), bytecode: graph.get('bytecode') };
 }
 
-export function link(program: FormStages, value: (slot: bigint) => Word): FormGraph {
-  const { core, bytecode } = relocate(program, value);
-  return fromCore(core).set('bytecode', bytecode);
+export function link(program: Template, value: (slot: bigint) => Word): FormGraph {
+  const graph = fromCore(mapCore(program.core, value));
+  return program.bytecode ? graph.set('bytecode', moveBytecode(program.bytecode, value)) : graph;
 }
 
 export type LoadForms = { create: FormStages; initialize?: FormStages; readOnly?: boolean };
@@ -206,7 +223,7 @@ export class UnitBuilder {
 
 type Summary = { file: string; units: number; literals: number; initializers: number };
 
-/** Verified Core and bytecode templates and a shared literal graph. No reader, heap or session is retained. */
+/** Verified Core templates and a shared literal graph. No reader, heap or session is retained. */
 export class CompiledFile extends Documented<Summary> {
   readonly file: string;
   private readonly units: Unit[];
@@ -218,6 +235,15 @@ export class CompiledFile extends Documented<Summary> {
     this.units = units;
     this.literals = literals;
     this.doc(({ params }) => ({ summary: params.file + ' has ' + params.units + ' units and ' + params.literals + ' literal slots.' }));
+  }
+
+  /** Transfer only Core and literal data. Code is lowered in the receiving world. */
+  encode(): Uint8Array { return encodeUnit(this.file, this.units, this.literals); }
+
+  /** Check every template and reference before allowing any instantiation. */
+  static decode(bytes: Uint8Array, limits?: ArtifactLimits): CompiledFile {
+    const { file, units, literals } = decodeUnit(bytes, limits);
+    return new CompiledFile(file, units, literals);
   }
 
   protected settings() { return this.describe(); }

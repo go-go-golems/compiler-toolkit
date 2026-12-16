@@ -92,3 +92,107 @@ Read the initial file example in the guide and compare `sources/10-probe-details
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/artifact-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/artifact-probe; npm run -s gate -- unlink 62-files.local.ts
 ```
+
+## Step 2 — Bound the envelope and expose the pathname operation
+
+**Commits** `183f811` added shared frame validation. `e0e5fd9` resolved file pathnames and declared the dynamic controls. The ASDF port can now ask for the output pathname before opening an input.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Added `artifact.ts` with a version-specific ASCII prefix, CRC-32/IEEE, explicit length and strict UTF-8. The parser checks input sizes before allocating a JSON tree.
+- Added `Paths.compilePath`, the `COMPILE-FILE-PATHNAME` binding and eight dynamically scoped control variables. Exercised partial output names, defaults and accepted keywords.
+
+### Why
+
+Both the runtime image and compiled units need framing. The existing CRC in `apps/gb/compiler/frontend/records.ts` is private to another app. This local implementation keeps the Common Lisp browser import independent of Game Boy tooling. [CLHS COMPILE-FILE-PATHNAME](https://www.lispworks.com/documentation/HyperSpec/Body/f_cmp__1.htm) requires pathname calculation without compiling.
+
+### What worked
+
+The focused Gate suite passed twice per mode on `99e56613649b7bfb` and four times per mode on `fbad621c860a285d`. Both requests passed the workspace type check. See `sources/11-framing.txt` and `sources/11-path.txt`.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+Temporary output paths supplied by ASDF can override the type. LOAD must recognize the file prefix even if its extension changed.
+
+### What was tricky to build
+
+Nested arrays, escaped delimiters and nonzero byte offsets matter for embedded artifacts. The preflight counts only delimiters outside quoted strings and respects the original byte window.
+
+### What warrants a second pair of eyes
+
+Check the byte allowance against `storageLengthLimit` and parser budgets with large dependency systems. The checksum detects corruption. Authenticity depends on the calling build system.
+
+### What should be done in the future
+
+Validate and relocate Core with explicit reference tables, including paired lexical and global assignments.
+
+### Code review instructions
+
+Read `src/world/artifact.ts` and the two test files `artifact.test.ts` and `compile-file.test.ts`. Reproduce on the relevant commit with the command below, run once at each revision.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
+```
+
+## Step 3 — Verify typed Core and array graph invariants
+
+**Commits** `c88370b` added the Core grammar. `db5d792` integrated the shared field extraction from `46f8e95`. `cd43144` checked array descriptors in decoded files and restored images. The host can reuse the same representation with its own identity table.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Assigned each binding, parameter, lambda and expression field a typed reader, writer and relocation operation. The expression union determines required fields at type check time.
+- Checked the entry signature, nested lexical scopes and closure capture facts. Checked captures before propagating each child to its parent.
+- Implemented `verifyArrayLayouts` for descriptor slots and `verifyArrays` for the live heap. The traversal checks specialization, displacement range and cycles.
+
+### Why
+
+A source span, local binding ID and global Lisp name have distinct semantics. Only names and literals pass through the slot table. An invalid descriptor can loop in array indexing even if every field refers to an existing slot.
+
+### What worked
+
+Local Gate trees `9c39b0d326695504` and `c8b03347661517a2` passed six checks per mode plus type checking. `e5b90e4385519e5b` added a seventh, covering descriptor integrity under edits.
+
+### What didn't work
+
+On tree `82ee83081717aada` the first descriptor test failed with `Error: unknown heap handle` from `Heap.entry`. See `sources/13-array-log.txt`. I allocated several test arrays without registering roots while the heap could move. Wrapping the test in `h.scope(keep => …)` fixed the lifetime. `rg -n 'verifyArray' apps/common-lisp/src` returned no matches before implementation. The first diary write hit `SyntaxError: Invalid or unexpected token` in the tool wrapper due to quote escaping before running a shell command.
+
+### What I learned
+
+A flat lambda list can encode an arbitrarily deep lexical call chain. The verifier needs a depth allowance across lambda entries in addition to the frame depth bound. The current decoder uses the reader nesting limit.
+
+### What was tricky to build
+
+Explicit SET target tags distinguish a lexical ID from a global symbol even when the encoded numbers agree. Arrays with a NIL element type have NIL backing storage.
+
+### What warrants a second pair of eyes
+
+Check the difference between the descriptor graph, which must be acyclic, and the element graph, which may be circular.
+
+### What should be done in the future
+
+Use the checked Core grammar in a file and reject invalid initializer dependencies before visiting the first unit.
+
+### Code review instructions
+
+Read `core-wire.ts`, `wire.ts`, `analyze.ts` and the traversal near `totalSize` in `arrays.ts`. Gate used the command below at each revision, with `62-files.ts` adjusted to require additional tests.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
+git cherry-pick 46f8e95
+```

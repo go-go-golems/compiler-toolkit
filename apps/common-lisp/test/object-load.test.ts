@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Heap, Session, World, printer, type Word } from '../src/index.ts';
+import { CompiledFile, Heap, Session, World, printer, type Word } from '../src/index.ts';
 
 function setup(t: test.TestContext, stress = false) {
   const world = new World(new Heap({ stress, verify: true }));
@@ -46,7 +46,8 @@ test('a file reconstructs aliases, cyclic receivers and classes once in each loa
   compiler.world.heap.collect();
   for (const stress of [false, true]) {
     const { session, world, values, run } = setup(t, stress);
-    const load = () => assert.deepEqual(values(session.load(file)),
+    const unit = stress ? CompiledFile.decode(file.encode()) : file;
+    const load = () => assert.deepEqual(values(session.load(unit)),
       ['T', 'T', 'T', 'T', 'T', 'T', '1', '2', 'NIL', '0']);
     load();
     session.evaluate('(defparameter *before* *root*) (setf (slot-value *before* \'id) 44)');

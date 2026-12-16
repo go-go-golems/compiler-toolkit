@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Heap, Session, World, printer, type Word } from '../src/index.ts';
+import { CompiledFile, Heap, Session, World, printer, type Word } from '../src/index.ts';
 
 function setup(t: test.TestContext) {
   const s = new Session(new World(new Heap({ stress: true, verify: true })));
@@ -25,12 +25,13 @@ test('file initializers are ordered before their consumers, once per site and pe
   assert.equal(file.describe().initializers, 3);
   compiler.close();
   compiler.world.heap.collect();
-  for (const { s, run, show } of [setup(t), setup(t)]) {
-    assert.deepEqual(show(s.load(file)), ['2', 'T', 'NIL', '((1))', '(NIL)']);
+  for (const [index, { s, run, show }] of [setup(t), setup(t)].entries()) {
+    const unit = index ? CompiledFile.decode(file.encode()) : file;
+    assert.deepEqual(show(s.load(unit)), ['2', 'T', 'NIL', '((1))', '(NIL)']);
     run('(defparameter *old* (cache)) (setf (car *old*) 17)');
     s.world.heap.collect();
     assert.deepEqual(run('(values (cache) (another))'), ['(17)', '(2)']);
-    assert.deepEqual(show(s.load(file)), ['4', 'T', 'NIL', '((3))', '(NIL)']);
+    assert.deepEqual(show(s.load(unit)), ['4', 'T', 'NIL', '((3))', '(NIL)']);
     assert.deepEqual(run('(values *old* (eq *old* (cache)))'), ['(17)', 'NIL']);
   }
 });

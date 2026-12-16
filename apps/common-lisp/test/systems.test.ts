@@ -76,3 +76,34 @@ test('system configuration and action inspection perform no bootstrap or file I/
     assert.equal(session.world.findPackage('ASDF'), undefined);
   } finally { session.close(); files.close(); }
 });
+
+test('a competing publisher cannot replace an accepted ASDF object between planning and LOAD', () => {
+  const { app, complete, fs, files } = setup();
+  const load = { ...action, operation: 'load-op', input: action.output, output: undefined, dependencies: [action.output] };
+  try {
+    complete();
+    assert.equal(app.check(action).current, true);
+    fs.write(action.output, 'other object');
+    assert.throws(() => app.begin(load), /planned system object changed/);
+    fs.write(action.output, 'object');
+    app.begin(load);
+    fs.write(action.output, 'other object');
+    assert.throws(() => bytes(app.files, action.output), /system input changed before use/);
+    app.end(false);
+  } finally { files.close(); }
+});
+
+test('publication refuses to attest a different compiler output or a changed input', () => {
+  const { app, fs, files } = setup();
+  try {
+    app.begin(action);
+    app.compiled(action.input, false);
+    fs.write(action.output, 'other object');
+    assert.throws(() => app.end(true), /system output changed during compilation/);
+    app.begin(action);
+    app.compiled(action.input, false);
+    fs.write(action.input, 'edited source');
+    assert.throws(() => app.end(true), /system input changed during compilation/);
+    assert.equal(fs.read(action.output + '.inputs'), null);
+  } finally { files.close(); }
+});

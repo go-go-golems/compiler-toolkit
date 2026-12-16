@@ -1,0 +1,53 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/017-asdf for ctk-cl-017-asdf on tree 783afd54417765d2 (HEAD bec2323 + changes): 16 demands, 16 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/asdf-interface                   x64
+  required    cl/asdf-interface                   arm64
+  required    cl/asdf-resume                      x64
+  required    cl/asdf-resume                      arm64
+  required    cl/asdf-edges                       x64
+  required    cl/asdf-edges                       arm64
+  required    cl/asdf-sample                      x64
+  required    cl/asdf-sample                      arm64
+  required    cl/asdf-alexandria                  x64
+  required    cl/asdf-alexandria                  arm64
+  required    cl/asdf-cl-ppcre                    x64
+  required    cl/asdf-cl-ppcre                    arm64
+  required    cl/asdf-reference                   x64
+  required    cl/asdf-boot                        x64
+  required    cl/asdf-boot                        arm64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 783afd54417765d2 in 1.7 s
+uu: copied tree 783afd54417765d2 in 7.4 s
+submitted r8261: test ctk-cl/017-asdf: 16 items, expected about 15 min (measured, and configured for 9 of 16 demands not measured yet)
+[1:03] r8261: 1 of 16 items have an outcome; 5 jobs running, 10 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 8 of 15 demands not measured yet; some of its jobs have run past their estimates)
+[2:00] r8261: 3 of 16 items have an outcome; 4 jobs running, 9 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 7 of 13 demands not measured yet; some of its jobs have run past their estimates)
+[3:06] r8261: 7 of 16 items have an outcome; 2 jobs running, 7 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 5 of 8 demands not measured yet; some of its jobs have run past their estimates)
+[4:04] r8261: 9 of 16 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 9 min more (measured, and configured for 5 of 7 demands not measured yet)
+[5:05] r8261: 9 of 16 items have an outcome; 2 jobs running, 5 queued, 0 provisional item reports in running jobs; about 8 min more (measured, and configured for 5 of 7 demands not measured yet)
+[6:05] r8261: 10 of 16 items have an outcome; 2 jobs running, 4 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 4 of 6 demands not measured yet)
+[7:07] r8261: 10 of 16 items have an outcome; 2 jobs running, 4 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 4 of 6 demands not measured yet; some of its jobs have run past their estimates)
+[8:01] r8261: 10 of 16 items have an outcome; 2 jobs running, 4 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 4 of 6 demands not measured yet; some of its jobs have run past their estimates)
+[9:00] r8261: 10 of 16 items have an outcome; 2 jobs running, 4 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 4 of 6 demands not measured yet; some of its jobs have run past their estimates)
+[10:01] r8261: 12 of 16 items have an outcome; 2 jobs running, 2 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 2 of 4 demands not measured yet)
+PASS  test ctk-cl/017-asdf (r8261) on tree 783afd54417765d2 after 10:41: 16 items, 16 run, 0 shared, 0 already proven
+  narrowed to --suites cl/asdf-interface,cl/asdf-boot,cl/asdf-sample,cl/asdf-edges,cl/asdf-resume,cl/asdf-alexandria,cl/asdf-cl-ppcre,cl/asdf-reference,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 33dd28ccc256; this checkout is tree d1e4d8b2e052452e)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/asdf-interface @x64               uu        ok 1
+pass  cl/asdf-interface @arm64             bling     ok 1
+pass  cl/asdf-resume @x64                  uu        ok 1
+pass  cl/asdf-resume @arm64                bling     ok 1
+pass  cl/asdf-edges @x64                   uu        ok 1
+pass  cl/asdf-edges @arm64                 bling     ok 1
+pass  cl/asdf-sample @x64                  uu        ok 1
+pass  cl/asdf-sample @arm64                bling     ok 1
+pass  cl/asdf-alexandria @x64              uu        ok 1
+pass  cl/asdf-alexandria @arm64            bling     ok 1
+pass  cl/asdf-cl-ppcre @x64                uu        ok 1
+pass  cl/asdf-cl-ppcre @arm64              bling     ok 1
+pass  cl/asdf-reference @x64               uu        ok 1
+pass  cl/asdf-boot @x64                    uu        ok 1
+pass  cl/asdf-boot @arm64                  bling     ok 1

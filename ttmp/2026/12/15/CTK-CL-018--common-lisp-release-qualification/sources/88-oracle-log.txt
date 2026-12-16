@@ -1,0 +1,142 @@
+#gate node_modules ready
+#gate cl/print-oracle: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/88-oracle.mjs /home/manuel/code/wesen/go-go-golems/_third_party
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/6fc456-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T06:33:48.378Z
+#gate enforced: 536 of the tree's 9273 files (its declared inputs), traced
+ARCHIVE 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9
+IMPLEMENTATION SBCL 2.2.9.debian
+;
+; compilation unit aborted
+;   caught 1 fatal ERROR condition
+WARNING: slot name of NIL indicates probable syntax error in DEFSTRUCT
+WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
+REFERENCE-START FORMAT.F.5
+Test FORMAT.F.5 failed
+Form: (LET ((FN (FORMATTER "~2f")))
+        (LOOP FOR X IN (REMOVE-DUPLICATES '(1 1.0 1.0 1.0d0 1.0d0))
+              FOR S = (FORMAT NIL "~2f" X)
+              FOR S2 = (FORMATTER-CALL-TO-STRING FN
+                         X)
+              UNLESS (AND (STRING= S "1.0") (STRING= S S2))
+              COLLECT (LIST X S S2)))
+Expected value:
+          NIL
+Actual value:
+          ((1 "1." "1.") (1.0 "1." "1.") (1.0d0 "1." "1."))
+REFERENCE FORMAT.F.5 fail
+REFERENCE-START FORMAT.F.8
+Test FORMAT.F.8 failed
+Form: (LET ((FN (FORMATTER "~3@F")))
+        (LOOP FOR X IN (REMOVE-DUPLICATES '(1 1.0 1.0 1.0d0 1.0d0))
+              FOR S = (FORMAT NIL "~3@F" X)
+              FOR S2 = (FORMATTER-CALL-TO-STRING FN
+                         X)
+              UNLESS (AND (STRING= S "+1.0") (STRING= S S2))
+              COLLECT (LIST X S S2)))
+Expected value:
+          NIL
+Actual value:
+          ((1 "+1." "+1.") (1.0 "+1." "+1.") (1.0d0 "+1." "+1."))
+REFERENCE FORMAT.F.8 fail
+REFERENCE-START FORMAT.F.45
+Test FORMAT.F.45 failed
+Form: (WITH-STANDARD-IO-SYNTAX
+       (LET ((*PRINT-READABLY* NIL) (*PACKAGE* (SYMBOL-PACKAGE 'ABC)))
+         (FORMAT NIL "~2f" 1.1)))
+Expected value:
+          "1.0"
+Actual value:
+          "1."
+REFERENCE FORMAT.F.45 fail
+REFERENCE-START FORMATTER.F.45
+Test FORMATTER.F.45 failed
+Form: (LET ((FN (FORMATTER "~2f")) (ARGS (LIST 1.1)))
+        (WITH-STANDARD-IO-SYNTAX
+         (LET ((*PRINT-READABLY* NIL) (*PACKAGE* (SYMBOL-PACKAGE 'ABC)))
+           (WITH-OUTPUT-TO-STRING (STREAM)
+             (LET ((TAIL (APPLY FN STREAM ARGS)))
+               (ASSERT (= (LENGTH TAIL) 0) (TAIL)
+                       "Tail is ~A, length should be ~A" TAIL 0))))))
+Expected value:
+          "1.0"
+Actual value:
+          "1."
+REFERENCE FORMATTER.F.45 fail
+REFERENCE-START FORMAT.F.45B
+REFERENCE FORMAT.F.45B pass
+REFERENCE-START FORMATTER.F.45B
+REFERENCE FORMATTER.F.45B pass
+REFERENCE-START FORMAT.F.46
+Test FORMAT.F.46 failed
+Form: (WITH-STANDARD-IO-SYNTAX
+       (LET ((*PRINT-READABLY* NIL) (*PACKAGE* (SYMBOL-PACKAGE 'ABC)))
+         (FORMAT NIL "~0f" 0.01)))
+Expected value:
+          ".0"
+Actual value:
+          ".01"
+REFERENCE FORMAT.F.46 fail
+REFERENCE-START FORMATTER.F.46
+Test FORMATTER.F.46 failed
+Form: (LET ((FN (FORMATTER "~0f")) (ARGS (LIST 0.01)))
+        (WITH-STANDARD-IO-SYNTAX
+         (LET ((*PRINT-READABLY* NIL) (*PACKAGE* (SYMBOL-PACKAGE 'ABC)))
+           (WITH-OUTPUT-TO-STRING (STREAM)
+             (LET ((TAIL (APPLY FN STREAM ARGS)))
+               (ASSERT (= (LENGTH TAIL) 0) (TAIL)
+                       "Tail is ~A, length should be ~A" TAIL 0))))))
+Expected value:
+          ".0"
+Actual value:
+          ".01"
+REFERENCE FORMATTER.F.46 fail
+REFERENCE-START FORMAT.F.46B
+Test FORMAT.F.46B failed
+Form: (WITH-STANDARD-IO-SYNTAX
+       (LET ((*PRINT-READABLY* NIL) (*PACKAGE* (SYMBOL-PACKAGE 'ABC)))
+         (FORMAT NIL "~0,0f" 0.01)))
+Expected value:
+          "0."
+Actual value:
+          "."
+REFERENCE FORMAT.F.46B fail
+REFERENCE-START FORMATTER.F.46B
+Test FORMATTER.F.46B failed
+Form: (LET ((FN (FORMATTER "~0,0f")) (ARGS (LIST 0.01)))
+        (WITH-STANDARD-IO-SYNTAX
+         (LET ((*PRINT-READABLY* NIL) (*PACKAGE* (SYMBOL-PACKAGE 'ABC)))
+           (WITH-OUTPUT-TO-STRING (STREAM)
+             (LET ((TAIL (APPLY FN STREAM ARGS)))
+               (ASSERT (= (LENGTH TAIL) 0) (TAIL)
+                       "Tail is ~A, length should be ~A" TAIL 0))))))
+Expected value:
+          "0."
+Actual value:
+          "."
+REFERENCE FORMATTER.F.46B fail
+REFERENCE-START FORMAT.F.47
+REFERENCE FORMAT.F.47 pass
+REFERENCE-START FORMATTER.F.47
+REFERENCE FORMATTER.F.47 pass
+REFERENCE-START FORMAT.E.5
+REFERENCE FORMAT.E.5 pass
+REFERENCE-START FORMAT.E.6
+Test FORMAT.E.6 failed
+Form: (LET ((FN (FORMATTER "~6e")))
+        (LOOP FOR X IN '(1 1.0 1.0 1.0d0 1.0d0)
+              FOR TYPE IN '(SINGLE-FLOAT SHORT-FLOAT SINGLE-FLOAT DOUBLE-FLOAT
+                            LONG-FLOAT)
+              FOR S = (LET ((*READ-DEFAULT-FLOAT-FORMAT* TYPE))
+                        (FORMAT NIL "~6e" X))
+              FOR S2 = (LET ((*READ-DEFAULT-FLOAT-FORMAT* TYPE))
+                         (FORMATTER-CALL-TO-STRING FN
+                           X))
+              UNLESS (AND (STRING= S " 1.e+0") (STRING= S S2))
+              COLLECT (LIST X S S2)))
+Expected value:
+          NIL
+Actual value:
+          ((1 "1.0e+0" "1.0e+0") (1.0 "1.0e+0" "1.0e+0")
+           (1.0 "1.0e+0" "1.0e+0") (1.0d0 "1.0e+0" "1.0e+0")
+           (1.0d0 "1.0e+0" "1.0e+0"))
+REFERENCE FORMAT.E.6 fail
+REFERENCE-END 5 14

@@ -148,15 +148,11 @@ export class Formatter {
     });
   }
 
-  private run(stream: Word, body: FormatOp[], args: Args, outer?: Args, fill = false): Exit {
+  private run(stream: Word, body: FormatOp[], args: Args, outer?: Args): Exit {
     const { io } = this;
     for (const op of body) {
       if (op.kind === 'literal') {
-        if (!fill) io.write(stream, op.text);
-        else for (const s of op.text.split(/( +)/)) {
-          if (s) io.write(stream, s);
-          if (s.startsWith(' ')) this.pretty.line(stream, 'FILL');
-        }
+        io.write(stream, op.text);
         continue;
       }
       const d = op.kind === 'directive' ? op : op.open;
@@ -240,7 +236,7 @@ export class Formatter {
     const object = open.at ? list(this.world.heap, args.values.slice(args.index)) : args.next(op.start);
     if (open.at) args.move(args.values.length);
     this.pretty.logical(stream, object, prefix, suffix, !!op.separators[0]?.at, ({ items, before, tail }) =>
-      this.run(stream, clauses[index], new Args(items, before, tail !== this.world.nil), undefined, op.close.at));
+      this.run(stream, clauses[index], new Args(items, before, tail !== this.world.nil)));
   }
 
   private justify(stream: Word, op: Block, p: Parameters, args: Args) {
@@ -260,13 +256,15 @@ export class Formatter {
       } else parts.push(s);
     }
     if (!parts.length) return;
-    const left = op.open.colon || (parts.length === 1 && !op.open.at);
-    const gaps = parts.length - 1 + Number(left) + Number(op.open.at);
-    const pad = character(p[3]), extra = gaps * count(p[2]), min = count(p[0]), inc = count(p[1], 1);
+    const gaps = parts.length - 1 + Number(op.open.colon) + Number(op.open.at);
+    // One plain segment uses any available space on the left, but has
+    // no inter-segment gap requiring a minimum number of pad characters.
+    const left = op.open.colon || gaps === 0;
+    const pad = character(p[3]), extra = gaps * minimum(p[2]), min = count(p[0]), inc = count(p[1], 1);
     const need = parts.reduce((n, part) => n + width(part), extra);
     if (!inc) fault('zero justification increment');
     const total = min + Math.max(0, Math.ceil((need - min) / inc)) * inc;
-    let spaces = total - need + extra, remaining = gaps;
+    let spaces = total - need + extra, remaining = gaps || 1;
     const gap = () => {
       const n = Math.floor(spaces / remaining--);
       spaces -= n;

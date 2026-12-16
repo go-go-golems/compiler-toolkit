@@ -151,14 +151,9 @@ Test all four readtable case settings and the three print case choices. Include 
 
 ## Replay and review
 
-Use a ticket-local Gate declaration that imports `registryInputs` and `registryArgs` from [50-bootstrap.ts](../gate/50-bootstrap.ts). Use the original [03-run.mjs](../scripts/03-run.mjs) invocation with selection `streams,printer`. It installs all 906 inputs, runs both registry drivers in order, checks registration against the historical inventory and executes the selected tests through the original RT code. Using a smaller hand-written driver for the measurement would discard generated cases. Run unit regressions in both `TK_CHECKS` modes. Exercise the VM and native profiles separately. The runner switches the evaluator after registry construction. Native invocation counts measure actual calls into generated code during a test. A nonzero count does not establish that all helper code ran natively.
+Use a ticket-local Gate declaration that imports `registryInputs` and `registryArgs` from [50-bootstrap.ts](../gate/50-bootstrap.ts). Use the original [03-run.mjs](../scripts/03-run.mjs) invocation with selection `files,streams,printer` for a complete qualification run. The [ticket definition](../gate/85-streams.ts) also registers `files,streams` as a control. The earlier definition in commit `26117b1` ran the diagnostic selection `streams,printer`, which omits a directory created by the file chapter. It installs all 906 inputs, runs both registry drivers in order, checks registration against the historical inventory and executes the selected tests through the original RT code. Using a smaller hand-written driver for the measurement would discard generated cases. Run unit regressions in both `TK_CHECKS` modes. Exercise the VM and native profiles separately. The runner switches the evaluator after registry construction. Native invocation counts measure actual calls into generated code during a test. A nonzero count does not establish that all helper code ran natively.
 
-For each replay, run [03-ledger.py](../scripts/03-ledger.py) against the Gate job log. Require 3,201 original identities in the same order, check the group counts and row digest, and inspect each failure packet. The Gate exit status of a collection job shows only that it collected the results. Retain all additional printer and `FORMAT` failures and extend this design before each additional change. Local regression examples belong in application tests and must never inflate the archived count.
-
-## Later
-
-- The combined release run must check the effect of upstream chapters preceding these two. An isolated chapter replay cannot reproduce prior mutations.
-- The release matrix must distinguish an observed result from complete review of a language requirement. A chapter count alone cannot establish conformance.
+For each replay, run [03-ledger.py](../scripts/03-ledger.py) against the Gate job log. Require 3,288 original identities in the same order, check the group counts and row digest, and inspect each failure packet. For comparison, expect 890 identities from the control and 3,201 from the diagnostic run. The Gate exit status of a collection job shows only that it collected the results. Retain all additional printer and `FORMAT` failures and extend this design before each additional change. Local regression examples belong in application tests and must never inflate the archived count.
 
 ## Follow the effects of an earlier printer test
 
@@ -231,3 +226,166 @@ For `~F` and `~E`, the treatment of a missing digit count is separate from an ex
 ### Inspecting the suffix after an interrupted execution
 
 Use the same registered symbols in a fresh registry to diagnose the remaining forms after `FORMAT.A.58` while the full replay runs. The order experiment in [86-print-effects.mjs](../scripts/86-print-effects.mjs) deliberately repeats one name, which makes it a suitable place for an optional diagnostic suffix. Use the independent chapter metadata from `withRegistry`. Start with the interrupted symbol, stop at the end of the printer chapter and emit an observation before advancing. Check that the anchor is found so an empty suffix cannot look useful. This avoids another handwritten loader. The suffix has no standing as release evidence because it excludes earlier program effects. A full `03-run.mjs` and `03-ledger.py` run is still required.
+
+## Compile implicit fill opportunities into the existing layout operation
+
+The [diagnostic suffix](../sources/86-suffix-sample.txt) reached its final entry. Of 1,164 observations, five lost an opportunity for a newline, one passed a missing tab size, and one inserted unexpected padding. The first group has a common syntactic cause.
+
+```lisp
+(let ((*print-pretty* t) (*print-right-margin* 2))
+  (format nil "~:@<~@{~A~^ ~}~:@>" 1 2 3))
+```
+
+The [logical-block terminator `~:@>`](https://www.lispworks.com/documentation/HyperSpec/Body/22_ceb.htm) requests fill breaks following groups of blanks in the body. The nested iteration in this example consumes the arguments of the same logical block. `~^` leaves the iteration when no arguments remain. For the first two elements, the blank belongs to the body. After the third element, `~^` suppresses that blank as well as its implicit break. The expected string is `"(1\n 2\n 3)"` with actual line breaks at those positions.
+
+The current implementation splits literal strings during execution of each logical block. Its boolean `fill` argument is reset when execution enters `Formatter.iterate`. Passing the flag manually through more methods would preserve the same split on every iteration and risk forwarding it to a separate indirect format control. Instead, use a local transformation of the already matched block in [format-plan.ts](../../../../../../apps/common-lisp/src/world/format-plan.ts). At this point the compiler knows where the body ends and which literal regions supply the prefix and suffix.
+
+```text
+formatCompiler(control)                         execution in a Session
+  control text
+      | scan
+      v
+  tokens with UTF-16 source positions
+      | match delimiters
+      | lower implicit fill to the existing ~:_ directive
+      v
+  plan --------------------------------------> Formatter.run
+                                                 |
+                                      implicit or explicit ~:_
+                                                 |
+                                                 v
+                                      Pretty.line(stream, FILL)
+                                                 |
+                                                 v
+                                      LayoutTape.measure and render
+```
+
+Traverse the new clause arrays with an explicit work list. Visit an iteration body and alternatives that write to the current block. Respect independent logical blocks and separately formatted fields. Do not modify the original source tokens. For each run of spaces emit its literal text followed by a `~:_` operation with a zero-width source span at the end of the run. This preserves positions around a non-BMP character. Blank indentation following an [ignored newline](https://www.lispworks.com/documentation/HyperSpec/Body/22_cic.htm) has its own syntax and is excluded. The existing [layout algorithm](../../../../../../apps/common-lisp/src/world/pretty-layout.ts) will decide whether the following section fits, using the dynamic margin at the time of printing.
+
+```ts
+const g = formatCompiler('~:@<~@{~A~^ ~}~:@>')
+const plan = g.get('plan')
+const controls = g.node('explicit', ['tokens'],
+  tokens => tokens.filter(t => t.kind === 'directive'))
+const stages = controls.stages().describe()
+```
+
+The minimal caller needs only `get('plan')`. An extension can count explicitly authored controls from `tokens` while the renderer executes the expanded plan. Inspection is passive. Source strings survive across `FORMATTER` calls and image restoration, and the existing `Formatter.restore` recompiles the plan from the stored string. There is no new durable representation.
+
+### Preserve the callback interface and field geometry
+
+- [`~/name/`](https://www.lispworks.com/documentation/HyperSpec/Body/22_ced.htm) passes optional parameter positions to a user function. A `NIL` argument to `~v:/pprint-tabular/` therefore reaches the standard function as `NIL`. The [`PPRINT-TABULAR` example](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_fi.htm) resolves the missing tab size to the standard default of 16. Apply this default in the function that owns it. Removing null parameters globally would shift the positions observed by other callbacks.
+- In [justification](https://www.lispworks.com/documentation/HyperSpec/Body/22_cfb.htm) the only text segment of a plain field is right aligned. The implicit left padding occupies spare space. It does not create an additional gap between text segments for the minimum padding calculation. Preserve the separate explicit modifiers and the stepped width rule. Test an object wider than the requested minimum, a smaller object that needs alignment and two segments with one intervening gap.
+- Numeric output must contain a digit. A narrow fixed-point field can round a small argument to zero. For omitted precision the zero fraction may supply the single digit after the point. For explicitly zero precision the whole part must supply the digit. Avoid reducing either representation to a bare decimal point. The existing overflow marker, sign, rounding and width calculations still control the outer field.
+
+The [first SBCL comparison](../sources/87-before-log.txt) shows that both implementations print `1.` for `~2f` on `1` and `1.0e+0` for `~6e` on `1.0`. Those differ from individual expectations in the archive. The [fixed-point rule](https://www.lispworks.com/documentation/HyperSpec/Body/22_cca.htm) permits one zero fractional digit when it fits the stated width. The [exponential rule](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) calls for a zero digit when the fraction is zero. Retain these distinct choices, test them explicitly, and report the exact upstream mismatches without changing the registry.
+
+## Preserve the original filesystem prerequisite
+
+The first two `streams,printer` runs after merging the arithmetic work exposed a concrete order dependency. `INPUT-STREAM-P.4`, `OUTPUT-STREAM-P.4`, `OPEN-STREAM-P.3` and `OPEN-STREAM-P.5` each open `scratch/foo.txt` for output. In a newly loaded registry that directory does not yet exist. They signal `FILE-ERROR` before reaching the predicates. The predecessor `ENSURE-DIRECTORIES-EXIST.8` in `files/ensure-directories-exist.lsp` intentionally starts without the scratch subdirectory and creates it. The subsequent tests depend on that effect.
+
+The simplest alternative of creating the missing directory in the driver would make `ENSURE-DIRECTORIES-EXIST.8` see a different precondition. Use `files,streams` to confirm the dependency, then preserve the file chapter at the start of `files,streams,printer` in combined replays. Preserve the first runs with their actual selections, outcomes and hashes. Replacing four rows within a prior export would invalidate the digest and misrepresent which tests ran in one session. The supported set remains 803 stream identities and 2,398 printer identities. The file prerequisite has its own 87 rows which are counted separately.
+
+A second comparison concerns the narrow field cases. Direct formatting calls showed a difference from the registry expectation in both SBCL and CTK. To verify this observation with original inputs, load the same two pinned drivers into SBCL in a private directory, select the reviewed small numeric entries including the generated `FORMATTER` forms, and call the original `RT:DO-TEST` once per selected name. Reuse the archive checksum, extraction and cleanup policy of [01-archive.mjs](../scripts/01-archive.mjs). The older literal-expression driver rejects some generated registrations by design, so it is insufficient for this comparison. Check each returned symbol, preserve RT's reported packet and label this as x64 reference evidence. A reference disagreement remains visible in the CTK ledger.
+
+## What the controlled runs establish
+
+The early disagreement about dispatch had a direct observable cause. [Before validating priorities](../sources/86-before-log.txt), `PPRINT-DISPATCH` first reported no selected method. After the non-real priority case it returned the symbol `IDENTITY` as the selected function. `PPRINT-FILL.4` changed from a pass to a failure. [After validation](../sources/86-effects-log.txt), both selector calls reported no selected method and all three calls returned their test symbols. These results explain why isolated reruns of only the failing print call could miss the defect.
+
+For the seven disputed suffix cases, compare [the initial observations](../sources/86-suffix-sample.txt) and [the subsequent ones](../sources/86-suffix-fixed-sample.txt). The input is the same sequence beginning at `FORMAT.A.58`, compiled from the same reviewed registry in a fresh process. Both jobs reached the end of 1,164 entries. The discrepancy count for that diagnostic fell from seven to zero. The direct compiler test in [format-plan.test.ts](../../../../../../apps/common-lisp/test/format-plan.test.ts) checks that automatic breaks inside an iteration and a conditional share the ordinary directive shape, retain zero-width source positions and do not appear in `tokens`.
+
+The [paired context run](../sources/88-context.txt) ran the 87 original file cases, then all 803 stream cases. Both [VM](../sources/88-context-vm.tsv) and [native](../sources/88-context-native.tsv) returned 890 matching results. In the native [chapter record](../sources/88-context-native.txt) all 890 test executions entered generated code. The file and stream chapters account for 7,311 and 273,203 invocations respectively. These counts describe generated calls, not a fraction of the runtime compiled ahead of time. The RT library was installed before the backend switch.
+
+### How to interpret a disagreement with the numeric archive
+
+The [SBCL log](../sources/88-oracle-log.txt) reports 5 successes and 9 discrepancies among 14 deliberately selected examples. They are a diagnostic selection, so the percentage would be uninformative. The wider field and exponential controls passed. The archive includes generated `FORMATTER` tests. Their function and argument checks are separate entries even if an underlying operation is identical. The [real-value comparison on uu](../sources/87-uu-fields.txt) also checks the two exponent-input offsets. All eight CTK evaluations finished and the sampled rational reconstructions compared equal at the original precision. The two printed strings need not use identical counts of significant digits to do so.
+
+| Literal control and input | Upstream expectation | SBCL observation | CTK policy |
+|---|---|---|---|
+| `~2f` on 1 | `1.0` | `1.` | Retain width two when the fractional zero cannot fit. |
+| `~3@f` on 1 | `+1.0` | `+1.` | The sign takes one of the three positions. |
+| `~2f` on 1.1 | `1.0` | `1.` | With no fractional positions, round the number to units. |
+| `~0f` on 0.01 | `.0` | `.01` | Preserve a fractional zero after rounding and omitting the leading zero. |
+| `~0,0f` on 0.01 | `0.` | `.` | Preserve a digit in the whole part when precision is explicitly zero. |
+| `~6e` on 1.0 | `" 1.e+0"` | `1.0e+0` | Six positions permit the zero digit in a zero fraction. |
+
+A successful local test for a documented choice does not turn a failed archive identity into a pass. A useful release table retains both records. The [focused Gate verdict](../sources/87-hosts.txt) also distinguishes the x64 and AArch64 unit checks, each with the toolkit checks enabled and disabled, from the x64-only SBCL probe.
+
+### Audit the grouped records
+
+Use [03-ledger.py](../scripts/03-ledger.py) independently on each finished job. For a pair of runs, require identical ordered reference names and dispositions in both outputs. A separate join should compare each identifier in the complete group with the same identifier in the contextual control. Use the paired `files,streams` run to check stream outcomes, and the `streams,printer` run to check the effect of the missing file prerequisite. Preserve each archive failure packet. Join the 14 selected SBCL outcomes by their exact names and show which implementation disagrees with the archive. Do not substitute one implementation's answer for another's.
+
+```text
+for each completed Gate log:
+    derive the name order from the historical inventory
+    verify START, RESULT, chapter totals and final digest
+    save the compact observations and failed RT packets
+for each execution mode:
+    compare the same 803 streams before and after loading files
+    compare the same 2398 printer cases in the two selections
+    compare the 890 file and stream controls to the longer run
+compare VM and native status by exact identifier
+report each selected SBCL outcome next to the same CTK identifier
+```
+
+## Verify the boundary between a saved plan and live Lisp state
+
+The existing [image test](../../../../../../apps/common-lisp/test/image.test.ts) saves a flat `FORMATTER`, the default dispatch table and a custom method. The case added here asks a distinct question. Can one saved formatter that contains an implicit break inside an iteration observe two different margins and use a separately saved dispatch table after the original session has closed?
+
+Construct a custom table with a Lisp function for a single symbol. Each call increments a special variable and outputs one character. Save a formatter containing `~W` in a loop inside `~:@<...~:@>`. Save an image with both objects reachable, close the original world, restore and collect. A wide margin permits a single line. A margin of two positions requires a break between the two printed objects, since the block has an opening parenthesis and each printed character consumes one column. The same two values must produce the same total of two user-printer calls on each formatting pass. Check the table's nominal membership in a type reported after restoration and verify ordinary output without the custom binding.
+
+This check uses the current image machinery. Persisting a separate layout tree would couple the wire format to the local optimizer and could preserve a stale choice of margin or callback. Storing source and reconstructing the inspectable plan while resolving dynamic settings at execution already supplies the required behavior.
+
+The [restoration test](../../../../../../apps/common-lisp/test/format.test.ts) produced `(x x)`, two calls, `(x\n x)` and four calls in that order. The calls are cumulative. [Both local checking modes](../sources/87-restored-log.txt) passed all 62 tests. The second execution of the saved formatter uses the same compiled control and the new right margin. The default binding still renders `:TICK` after the dynamic extent ends.
+
+## Probe carries at a width boundary
+
+The explicit precision test in [format-numbers.test.ts](../../../../../../apps/common-lisp/test/format-numbers.test.ts) already exercises `~,2E` on `99999/10000`. A field with an omitted precision follows a different path through `realField`. When `~6E` leaves room for the decimal point and one fractional digit, rounding `9.9999` can increase the integral digit count. [Section 22.3.3.2](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) constrains the number of digits before the decimal point through `k` and requires the exponent to describe the rounded fraction. A candidate like `10.e+0` has the correct magnitude but two digits before the point at the default `k = 1`.
+
+Use the existing [Lisp diagnostic](../scripts/87-fields.lisp) with its [paired driver](../scripts/87-fields.mjs) to examine values below a carry, above it, and at a boundary where the exponent changes length. Include negative input, scaled output and explicit precision. Values near `9.9999` are intentionally away from the midpoint at one decimal place so the implementation's rounding-tie choice cannot explain the observation. Test the width just sufficient for one fractional digit and the adjacent narrower and wider widths. An isolated free-width sample cannot exercise the path that derives the precision from a width.
+
+### Normalize the rounded coefficient before deciding field overflow
+
+The [first run](../sources/87-carry-log.txt) and [scale extension](../sources/87-scale-log.txt) confirm the discrepancy. Both the SBCL reference and CTK render `~6E` on `9.9999` as `10.e+0`. The same two implementations differ on `~6,1E`. CTK already normalizes the explicit precision and returns `1.0e+1`. SBCL returns `10.0e+0`. For `~6,,1,1,'*E` on `9.9999e9` the omitted-precision path of each implementation misses the two-digit exponent required by the carry. The pre-change CTK result `10.e+9` conceals the supplied overflow rule.
+
+The supported inputs for this correction are the existing finite real arguments of `~E`, or `~G` when it selects exponential output, with an explicit or inferred decimal precision. The [exponential-format rule](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) fixes the location of the significant digits relative to the point through `k`, the fourth parameter. Positive `k` specifies that many significant digits in the whole part. When `k = 0` they begin directly after the point. Negative `k` requires `-k` zeros between the point and the first significant digit. The exponent must describe the rounded result. The format may use more than the requested width if the required representation does not fit and the caller omitted the overflow character. Preserve the existing choice of ties to even.
+
+Let `p` be the number of places after the point. For a nonzero argument the scaled magnitude before rounding lies below `10^k`. Multiplying it by `10^p` before the integer rounding step yields a coefficient at most `10^(p+k)`. The required condition `p+k >= 1` leaves at least one significant position even at zero and negative scales. If the rounded coefficient has one more digit than the allowed `p+k`, it must equal the power of ten at the bound. Removing one trailing zero divides it by ten exactly. Increment the exponent by one to compensate. This preserves the real value of the rounded result, including a possible change in the number of exponent digits.
+
+```text
+p = explicit fractional places, or places permitted by width
+if precision was inferred for an exponential field:
+    p = max(p, 1 - k)
+digits = decimal digits of round-even(abs(x) × 10^(p - exponent))
+if exponential and x is nonzero and length(digits) > p + k:
+    remove one trailing zero from digits
+    exponent = exponent + 1
+place the point p positions from the right
+apply the omitted-precision rules for trailing zeros
+check exponent width, overflow, optional leading zero and padding
+```
+
+The simplest literal fix would copy the carry branch from the explicit-precision path. It would duplicate the exact division to detect the carry and perform another division after increasing the exponent. Reuse the string of decimal digits that [`realField`](../../../../../../apps/common-lisp/src/world/format-numbers.ts) needs in either case. Its length detects overflow at the scale boundary, so one exact rounding serves both uses. This decision also prevents the fixed-point path from interpreting `~3F` on `9.9999` as an exponential field. Its expected output remains `10.`.
+
+Add tests at the initial `9.91` control, at the carry, at the transitions `9 → 10` and `−10 → −9` in the exponent, and at scales `−1, 0, 1, 2`. Those four scales test a fractional prefix, the first fractional position, the default integral position and an additional integral position. Include an explicit precision and an omitted one for each. Check both the compact overflow marker and a narrow field where no overflow marker was supplied.
+
+### Check the affected registry without changing the archive
+
+The existing [inventory](../../../13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv) contains 56 fixed-point names and 26 exponential names in the printer chapter, including generated `FORMATTER` names. It has no corresponding `FORMAT.G.` group. Exercise `~G`'s exponential branch in the application unit tests. For the two archived groups, reuse the registered symbols from [02-registry.mjs](../scripts/02-registry.mjs), select the names by directive and use the same `DO-TEST` calls as the earlier controlled experiment. Run once on the VM and once after `s.use(native(nativeWindow))`. Count the invocations of generated code separately from RT successes. Include both sides of a failure in the captured Lisp text.
+
+The complete chapter runs preceding this correction still describe the tree on which they were started. A focused post-change exercise avoids repeating the unrelated randomized printer tests and establishes the effect on all 82 historical `~F` and `~E` cases before the integrated release run. Its rows must never be spliced into a pre-change ordered run.
+
+### Measured effects of normalization
+
+Compare the paired runs [before](../sources/87-scale-log.txt) and [after](../sources/87-rounded-log.txt). Both sampled 32 control and argument pairs and eight subnormal or near-normal argument calculations per implementation. All 32 SBCL field observations were identical across the two runs. CTK changed 13 field observations. Each change involved an omitted precision and a carry. The other 19, which include explicit precision and fixed-point controls, stayed the same. These counts measure the selected examples only.
+
+| Control | Argument | SBCL | CTK before | CTK after |
+|---|---|---|---|---|
+| `~6e` | `9.9999` | `10.e+0` | `10.e+0` | `1.0e+1` |
+| `~6,1e` | `9.9999` | `10.0e+0` | `1.0e+1` | `1.0e+1` |
+| `~6,,1,1,'*e` | `9.9999e9` | `10.e+9` | `10.e+9` | `******` |
+| `~6,,,0e` | `9.9999` | `1.0e+1` | `1.0e+1` | `0.1e+2` |
+| `~6,,,-1e` | `9.9999` | `0.1e+2` | `0.1e+2` | `.01e+3` |
+| `~7,,,2e` | `9.9999` | `100.e-1` | `100.e-1` | `10.0e+0` |
+
+For the overflow row the final exponent needs two digits, but the call specifies one. Using the earlier exponent would also evade the requested scale. For the negative-scale row the first nonzero digit is now at the second fractional position. An additional whole-part zero cannot fit in this field. The [unit tests](../../../../../../apps/common-lisp/test/format-numbers.test.ts) cover both this narrow field and the adjacent width with room for a leading zero.

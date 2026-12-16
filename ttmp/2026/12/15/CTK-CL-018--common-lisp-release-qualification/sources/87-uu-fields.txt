@@ -1,0 +1,53 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+r8775 cl/print-fields @x64 (job j8779 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8779/log, its last 50 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/print-fields: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8779/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T06:35:34.882Z
+    | #gate enforced: 535 of the tree's 9270 files (its declared inputs), traced
+    | SBCL
+    | FIELD "~2f" 1 "1."
+    | FIELD "~3@f" 1 "+1."
+    | FIELD "~2f" 1.1 "1."
+    | FIELD "~0f" 0.01 ".01"
+    | FIELD "~0,0f" 0.01 "."
+    | FIELD "~3f" 9.9999 "10."
+    | FIELD "~5e" 1.0 "1.e+0"
+    | FIELD "~6e" 1.0 "1.0e+0"
+    | FIELD "~7e" 1.0 " 1.0e+0"
+    | FIELD "~e" 1.0 "1.0e+0"
+    | FIELD "~1f" 1 "1."
+    | FIELD "~0f" 1 "1."
+    | FIELD "~2,0f" 1 "1."
+    | SMALL SINGLE-FLOAT 1 0 "1.4012985e-45" T
+    | SMALL SINGLE-FLOAT 1 1/4 "1.4012985e-45" T
+    | SMALL SINGLE-FLOAT 24 0 "1.1754907e-38" T
+    | SMALL SINGLE-FLOAT 24 1/4 "1.50936e-38" T
+    | SMALL DOUBLE-FLOAT 1 0 "4.940656458412465d-324" T
+    | SMALL DOUBLE-FLOAT 1 1/4 "4.940656458412465d-324" T
+    | SMALL DOUBLE-FLOAT 53 0 "2.2250738585072627d-308" T
+    | SMALL DOUBLE-FLOAT 53 1/4 "2.8570513883307885d-308" T
+    |
+    | CTK
+    | FIELD "~2f" 1 "1."
+    | FIELD "~3@f" 1 "+1."
+    | FIELD "~2f" 1.1 "1."
+    | FIELD "~0f" 0.01 ".0"
+    | FIELD "~0,0f" 0.01 "0."
+    | FIELD "~3f" 9.9999 "10."
+    | FIELD "~5e" 1.0 "1.e+0"
+    | FIELD "~6e" 1.0 "1.0e+0"
+    | FIELD "~7e" 1.0 " 1.0e+0"
+    | FIELD "~e" 1.0 "1.0e+0"
+    | FIELD "~1f" 1 "1."
+    | FIELD "~0f" 1 "1."
+    | FIELD "~2,0f" 1 "1."
+    | SMALL SINGLE-FLOAT 1 0 "1.0e-45" T
+    | SMALL SINGLE-FLOAT 1 1/4 "1.0e-45" T
+    | SMALL SINGLE-FLOAT 24 0 "1.1754907e-38" T
+    | SMALL SINGLE-FLOAT 24 1/4 "1.5093599e-38" T
+    | SMALL DOUBLE-FLOAT 1 0 "5.0d-324" T
+    | SMALL DOUBLE-FLOAT 1 1/4 "5.0d-324" T
+    | SMALL DOUBLE-FLOAT 53 0 "2.2250738585072626d-308" T
+    | SMALL DOUBLE-FLOAT 53 1/4 "2.8570513883307883d-308" T
+    |

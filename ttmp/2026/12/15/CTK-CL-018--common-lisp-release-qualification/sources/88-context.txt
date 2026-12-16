@@ -1,0 +1,30 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 87-fields.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts, 90-events.ts (2 .local: this worktree's own)
+plan test on tree d8cb415029f2 against 1821c24: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 4 demands, 4 items, about 536 core-minutes; expected about 2 h 15 min on idle hosts (configured times)
+    why: Collect files,streams in vm (g.join in 85-streams.local.ts)
+    required    cl/rt-vm-streams                        x64        1 item   134.0 min on 1  f2b4f0441e464ba3?
+    required    cl/rt-vm-streams                        arm64      1 item   134.0 min on 1  ab30a076d7342700?
+    why: Collect files,streams in native (g.join in 85-streams.local.ts)
+    required    cl/rt-native-streams                    x64        1 item   134.0 min on 1  31b5cc22207e7f0e?
+    required    cl/rt-native-streams                    arm64      1 item   134.0 min on 1  dec2516761c4e08e?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 87-fields.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-streams for ctk-cl-018-streams on tree a6ac26ccfac300d9 (HEAD 26117b1 + changes): 2 demands, 2 items before listing
+  required    cl/rt-vm-streams                    x64
+  required    cl/rt-native-streams                x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/rt-vm-streams, cl/rt-native-streams)
+submitted r1: test ctk-cl/018-streams: 2 items, expected about 2 h 15 min (configured times: no run of these suites measured yet)
+  cl/rt-vm-streams, cl/rt-native-streams: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[2:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[3:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[4:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-streams (r1) on tree a6ac26ccfac300d9 after 4:55: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/rt-vm-streams,cl/rt-native-streams: part of test's plan
+  (judged by the expectations it was submitted with, config bae743660ba7; this checkout is tree 3658ad358d56d6da)
+pass  cl/rt-vm-streams @x64                laptop    ok 1
+pass  cl/rt-native-streams @x64            laptop    ok 1

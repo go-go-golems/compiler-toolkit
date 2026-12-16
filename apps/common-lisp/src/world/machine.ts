@@ -1,4 +1,4 @@
-import { EntryPlan, type Backend, type Deployment, type Executable, type FormGraph, type FormStages, type Linkage } from './backend.ts';
+import { EntryPlan, InstallPlan, type Backend, type Deployment, type Executable, type FormGraph, type FormStages, type Linkage } from './backend.ts';
 import { fromCore, type Bytecode, type Code, type Instruction } from './bytecode.ts';
 import { effect } from './native-abi.ts';
 import type { Context, CoreProgram } from './core.ts';
@@ -103,6 +103,7 @@ type Unit = {
   core: CoreProgram;
   program: Bytecode;
   pending?: ReturnType<EntryPlan['pending']>;
+  image?: { owners: number };
   executable?: Executable;
 };
 
@@ -233,12 +234,14 @@ export class Machine {
     if (this.world.heap.kind(fn) === 'closure') return this.functionCode(fn)?.code.doc;
   }
 
-  private release(key: Word, { executable }: Unit) {
+  private release(key: Word, { executable, image }: Unit) {
     this.programs.delete(key);
     if (!executable) return;
-    this.native.released++;
-    this.native.liveBytes -= executable.bytes;
     executable.close();
+    if (!image || --image.owners === 0) {
+      this.native.released++;
+      this.native.liveBytes -= executable.bytes;
+    }
   }
   private prune() {
     const { heap } = this.world;
@@ -700,9 +703,13 @@ export class Machine {
     const executable = backend.compile(graph, this.world, this.linkage);
     if (!executable) return;
     unit.executable = executable;
+    this.account(executable.bytes);
+  }
+
+  private account(bytes: number) {
     this.native.linked++;
-    this.native.bytes += executable.bytes;
-    this.native.liveBytes += executable.bytes;
+    this.native.bytes += bytes;
+    this.native.liveBytes += bytes;
   }
 
   private register<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Deployment) {
@@ -720,8 +727,19 @@ export class Machine {
    * forward references visible before linking, without running initializers. */
   installPools<N extends FormStages>(pools: ReadonlyMap<Word, FormGraph<N>>, backend?: Deployment) {
     for (const [pool, graph] of pools) this.register(pool, graph, backend);
-    if (backend && !(backend instanceof EntryPlan))
+    if (backend instanceof InstallPlan) {
+      backend.install(pools, this.world, this.linkage, (owners, targets) => {
+        const image = { owners: owners.length };
+        owners.forEach((pool, i) => {
+          const unit = this.programs.get(pool)!;
+          unit.executable = targets[i];
+          unit.image = image;
+        });
+        this.account(targets[0].bytes);
+      });
+    } else if (backend && !(backend instanceof EntryPlan)) {
       for (const [pool, graph] of pools) this.link(this.programs.get(pool)!, graph, backend);
+    }
   }
 
   run<N extends FormStages>(graph: FormGraph<N>, backend?: Deployment): Word[] {

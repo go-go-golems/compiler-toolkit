@@ -1094,6 +1094,49 @@ original reader or expansion state. Saving an image stores neither compiled
 targets nor callbacks. Restore always validates the saved state and applies
 the receiving session's deployment.
 
+### Selecting and grouping at installation
+
+A saved application already owns all its checked program pools before linking.
+Select which pools receive native code with `onInstall`. Grouping uses one
+library for each key, while a pool can keep its own frame layout and observer.
+
+```ts
+import { native, onInstall, restore } from '@go-go-golems/ctk-common-lisp';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+const plan = onInstall(native(nativeWindow))
+  .when(unit => unit.file.startsWith('/application/'))
+  .groupBy(unit => unit.file);
+const options = plan.describe();
+const help = plan.help();
+const app = restore(bytes, s => s.use(plan));
+try {
+  app.start();
+} finally {
+  app.close();
+}
+```
+
+Both callbacks receive a copy of the top-level source span with `file`,
+`start` and `end`. An unfiltered plan accepts every program. A declined
+program stays on bytecode. Without `groupBy`, each selected program is a
+separate preparation. Inspection runs neither callback. Restore captures
+the selectors once, visits programs in saved order and prepares groups in
+order of first accepted member. Keys can be strings or numbers. Source
+compilation and compiled-file loading still install one program at a time,
+checking `when` before compilation and never grouping across initializers.
+
+A `GroupBackend` implements `compileGroup(graphs, world, linkage)` for an
+ordered, nonempty set of checked programs. It returns one independently
+closable executable per graph, each describing the full image's byte size.
+The native implementation checks each program's sites, lowers all selected
+functions together and runs one Mid plan on the resulting module. It
+translates each pool's local entry index into its range of exports. New
+definitions can supersede individual members while saved closures still
+use their original code. `describe().native` counts each linked image and
+its bytes once. Any surviving member keeps the entire library resident.
+Use separate compilation for programs with independent edit lifetimes.
+
 ### Inspecting a backend
 
 To inspect a compilation without installing a definition, extend the form's graph.

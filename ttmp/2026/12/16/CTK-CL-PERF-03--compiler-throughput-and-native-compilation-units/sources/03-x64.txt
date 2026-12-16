@@ -1,0 +1,52 @@
+r10613 cl/install-policies @x64 (job j10604 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10604/log, its last 50 lines:
+    | #gate node_modules ready
+    | #gate cl/install-policies: bash -ec "$@" && TK_CHECKS=1 "$@" modes node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/install.test.ts packages/run/test/window.test.ts
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10604/enforce on CPUs 0,16,1,17,2,18,3,19,8,24,9,25,10,26,11,27; whole; 2026-12-16T16:11:45.350Z
+    | #gate enforced: 544 of the tree's 10426 files (its declared inputs), traced
+    | ✔ source installation is sequential and grouping is limited to restored pools (259.993096ms)
+    | ✔ native groups nonadjacent pools, observes local ids and holds shared code until the last release (571.123542ms)
+    | ✔ web groups nonadjacent pools, observes local ids and holds shared code until the last release (218.801566ms)
+    | ✔ a later group failure releases every completed library exactly once (167.055869ms)
+    | ✔ native windows use defined indices, offset views and dense guarded dispatch (259.454089ms)
+    | ✔ the same image can be opened, called and released beyond the spec host slot limit (899.342541ms)
+    | ✔ published methods retain their own receiver after the opener and file are gone (51.833705ms)
+    | ✔ independently compiled modules own separate mappings and release them immediately (153.507958ms)
+    | ✔ the addon validates indices and actual backing storage at every call (87.433365ms)
+    | ✔ a window requires complete function metadata, no guest state and a representable word count (4.238658ms)
+    | ✔ unsupported effects, traps, sparse switches and dynamic or out-of-range addresses fail before loading (8.920405ms)
+    | ✔ a custom Mid plan cannot widen a previously valid store past its declared prefix (4.641746ms)
+    | ✔ window stages expose target and link work and release a new image on observer failure (66.875079ms)
+    | ✔ disjoint windows own one checked native image through the last close (139.947448ms)
+    | ✔ window groups cover every function before invoking the linker (1.176455ms)
+    | ℹ tests 15
+    | ℹ suites 0
+    | ℹ pass 15
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 2202.755874
+    | ✔ source installation is sequential and grouping is limited to restored pools (277.07505ms)
+    | ✔ native groups nonadjacent pools, observes local ids and holds shared code until the last release (567.829879ms)
+    | ✔ web groups nonadjacent pools, observes local ids and holds shared code until the last release (242.006818ms)
+    | ✔ a later group failure releases every completed library exactly once (184.100232ms)
+    | ✔ native windows use defined indices, offset views and dense guarded dispatch (308.30801ms)
+    | ✔ the same image can be opened, called and released beyond the spec host slot limit (805.427059ms)
+    | ✔ published methods retain their own receiver after the opener and file are gone (51.397949ms)
+    | ✔ independently compiled modules own separate mappings and release them immediately (133.712159ms)
+    | ✔ the addon validates indices and actual backing storage at every call (69.172088ms)
+    | ✔ a window requires complete function metadata, no guest state and a representable word count (3.678671ms)
+    | ✔ unsupported effects, traps, sparse switches and dynamic or out-of-range addresses fail before loading (4.903285ms)
+    | ✔ a custom Mid plan cannot widen a previously valid store past its declared prefix (2.942626ms)
+    | ✔ window stages expose target and link work and release a new image on observer failure (38.818891ms)
+    | ✔ disjoint windows own one checked native image through the last close (92.50051ms)
+    | ✔ window groups cover every function before invoking the linker (1.152834ms)
+    | ℹ tests 15
+    | ℹ suites 0
+    | ℹ pass 15
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 2344.822073

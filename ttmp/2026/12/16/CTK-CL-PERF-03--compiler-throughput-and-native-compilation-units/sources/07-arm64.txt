@@ -1,0 +1,8 @@
+r10674 cl/last-owner @arm64 (job j10676 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j10676/log, its last 6 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/last-owner: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/scripts/06-last.mjs ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-workload.lisp
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10676/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T16:25:08.885Z
+    | #gate enforced: 546 of the tree's 10449 files (its declared inputs), traced
+    | group bytes with all / one / no closures 69616 69616 0
+    | separate bytes with all / one / no closures 540608 67576 0

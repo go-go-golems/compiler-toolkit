@@ -802,3 +802,60 @@ p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integratio
 bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/28-ppcre-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-counts.txt
 docmgr doctor --ticket CTK-CL-017
 ```
+
+## Step 14 — Trace completion of both integrated AArch64 paths and the local eager VM
+
+Commit `f2ed0a1` preserved the independent file checks. The full ASDF test also has a character sweep, a success summary from the library and completed actions for both the test and primary systems. This step records those observables for each settled execution, including the two early native failures.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I extracted the AArch64 direct VM and native logs and both earlier x86-64 logs that had settled. I retained the local VM Gate verdict and added an action counter with separate fields for starts, summaries and ASDF completions. The reference chapter now shows where to read those fields and where the native counter starts.
+
+### Why
+
+A progress dot in the Perl tests or one completed load operation cannot demonstrate a successful upstream test operation. The historical failures also need precise placement in the ASDF event stream.
+
+### What worked
+
+AArch64 VM j8592 on `9d95395d1137c6a6` and native j8361 on `bf100d2f7593166b` each completed both modes. Every pass had 43 completed compilations, 43 completed loads, all three upstream groups, the success summary and both completed test actions. The native invocation differences were 1,128,187,339 and 1,131,792,505. The local VM on `3d15c59d90bd41e5` passed both modes with 86 compilations and 86 loads in each. The ticket doctor passed.
+
+### What didn't work
+
+The earlier x86-64 native job j8290 from r8285 reached 86 compilations, 86 loads and two Perl progress marks before `FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory`. The arm64 native failure j8291 reached 86 compilations and 85 loads. The x86-64 result corrects my earlier assumption that both had failed inside loading. During a preview of compressed traces the pipeline below produced `grep: write error: Broken pipe` and `gzip: stdout: Broken pipe` when `head` exited early. The counter consumes each full stream.
+
+### What I learned
+
+The direct test on the corrected tree starts after ASDF boot and includes native library compilation, upstream testing and the final scanner and stream probes. The invocation counter cannot assign a cost to a particular phase.
+
+### What was tricky to build
+
+The double load in the earlier trial had a different reader configuration during its second operation. The event counter also needs to report an unfinished attempt when a fatal error arrives before the parent completion.
+
+### What warrants a second pair of eyes
+
+Review the differences between the pre-fix eager test, the post-fix direct test and the separate three-load scanner experiment r8365. Neither of the last two is a post-fix repetition of the combined native eager sequence.
+
+### What should be done in the future
+
+Keep waiting for the three remote x86-64 demands and preserve their exact Gate verdicts. The coordinator requested that we avoid an additional combined full sweep.
+
+### Code review instructions
+
+Compare `scripts/25-test-op-evidence.sh` with the two `28-direct-*-arm64.txt.gz` logs. Check the Gate launcher for check-mode order and `23-libraries.mjs` for the interval bracketed by reads of the native invocation counter.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-ppcre-upstream@x64 --tail 1400
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8590 cl/asdf-ppcre-upstream --tail 1400
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8359 cl/asdf-native-ppcre-upstream --tail 1400
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/2ccbcc-j3/log; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-vm-local.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+for f in ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/{25-eager-vm-arm64,28-direct-vm-arm64}.txt.gz; do gzip -dc "$f" | grep 'ASDF compile-op' | awk '{if ($9=="inputs") print $5,$9,$10}' | head -n3; gzip -dc "$f" | grep 'ASDF compile-op' |head -n3; done
+bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/25-test-op-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test-op-counts.txt
+docmgr doctor --ticket CTK-CL-017
+git diff --check
+```

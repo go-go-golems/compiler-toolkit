@@ -316,3 +316,7 @@ The user approved trusting the same verified host public key under uu. After tha
 ### Shared validation and input repair
 
 npm run -s gate -- checkpoint --base ab414dc --suites test/os/textbook,test/os/pulse,test/tools/gate --detach submitted r10531. npm run -s gate -- wait r10531 reported all four OS jobs passed on uu and bling. The gate's own suite failed with "test/tools/gate on uu: read outside its inputs: os". The workspace scanner now enumerates os/* but WORKSPACE_PACKAGES omitted its manifests. Commit 7f5c24b adds os/*/package.json to the existing declaration. Reuse the two clones with an incremental bundle from dbffe94.
+
+### Gate suite conventions
+
+The same narrowed checkpoint on 20634f1 (r10537) reused all four OS passes. The gate checks reported 285 passed, 2 failed, 5 skipped. node-tests.test.ts reported "this repository: every workspace's test suite is the runner over its test script, whose modes are the suite's expect keys: test/os/textbook". plans.test.ts reported "the plans differ from fixtures/plans.json in 57 places". The test/ prefix is reserved for node-tests.ts record suites. Registered these existing exit-based builds as os/textbook and os/pulse, included os/* alongside test/* in the same event rows and ran npm run -w tools/gate plans:update. The final command is npm run -s gate -- checkpoint --base ab414dc --suites os/textbook,os/pulse,test/tools/gate,typecheck/tools/gate.

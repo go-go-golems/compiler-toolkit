@@ -5,7 +5,7 @@ import { ALL, at } from '#gate/lib.ts';
 export default (g: GateConfig) => {
   for (const ws of ['os/textbook', 'os/pulse']) {
     g.suite({
-      name: 'test/' + ws,
+      name: ws,
       what: ws === 'os/textbook' ? 'Build the reader and check chapter claims' : 'Build and check Pulse, PatchOS and the workstation',
       cwd: ws,
       argv: ['npm', 'test'],

@@ -22,7 +22,7 @@ test('direct storage checks the heap budget before filling and protects its pend
 test('simple vector storage stays direct while other shapes use traced descriptors', () => {
   const h = stress(), w = new World(h);
   for (const [element, kind, value] of [
-    ['T', 'vector', w.t], ['BIT', 'bit-vector', 2n], ['CHARACTER', 'string', h.character('🎵')],
+    ['T', 'vector', w.t], ['BIT', 'bit-vector', 2n], ['OCTET', 'octet-vector', h.integer(255n)], ['CHARACTER', 'string', h.character('🎵')],
   ] as const) {
     const x = makeArray(w, [3], element, { initialElement: value });
     assert.equal(h.kind(x), kind);

@@ -196,3 +196,56 @@ Read `core-wire.ts`, `wire.ts`, `analyze.ts` and the traversal near `totalSize` 
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
 git cherry-pick 46f8e95
 ```
+
+## Step 4 — Serialize Core, literal identities and ordered load slots
+
+**Commit** `3efc474` exports `CompiledFile.decode` and `file.encode()` from the Common Lisp workspace. A detached unit can be loaded after the compiler and all its roots have been released.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Stored runtime revision, required features, source name, section lengths, typed literals and Core bodies in the checked frame.
+- Added strict decoding for finite float formats and exact signed hexadecimal integers, ratio component identity, displacements and structures. Bounded total integer work by the sum of squared limb counts.
+- Checked each load-time destination after all references in its own body. Iterative graph traversal handles cycles and aliases once per slot.
+- Kept trusted bytecode in memory and moved its known Word fields explicitly. Disk units link their Core into the receiving world before bytecode generation.
+
+### Why
+
+Lowering a slot-numbered program could turn an implicit NIL word into literal slot 1. Lowering after relocation avoids this ambiguity. There is one instantiation algorithm, and only the compiler can supply its own cached lowering.
+
+### What worked
+
+Tree `67443f66e4f00cac` passed 31 tests per mode. Tree `631b0e03839e232e` passed 33 plus the workspace type check, including a 65,536-cons spine, cyclic MAKE-LOAD-FORM, explicit corruptions with valid checksums and late package creation.
+
+### What didn't work
+
+Tree `08bbc5158f6300ae` failed the fresh-resolution comparison with `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal`. Mapping had inserted `doc: undefined`, `name: undefined` and absent lambda-list fields. The fix preserves absent optional fields using `Object.hasOwn`, already used by the Mid pipeline. See `sources/14-unit-log.txt`.
+
+### What I learned
+
+A memory template can have fields absent or explicitly undefined. Wire encoding maps both to null. Both forms must mean the same thing to the executable, while an in-memory copy must retain its own keys.
+
+### What was tricky to build
+
+The complex number test observes an aliased bignum projected from a ratio after a previous unit already referenced the component integer. Reconstructing the projection through its owner preserves identity.
+
+### What warrants a second pair of eyes
+
+Review `unit-wire.ts` alongside `unit.ts` and inspect the corrupt artifact cases that include an earlier initializer which would raise a different error if allowed to execute.
+
+### What should be done in the future
+
+Bind the file operations to the current evaluator and exercise caller-owned streams and nonlocal control.
+
+### Code review instructions
+
+Inspect `test/portable.test.ts` and the extensions to `unit.test.ts`, `load-time.test.ts` and `object-load.test.ts`. The README shows passive inspection and the decode call. The focused command below was repeated for all three local verdicts.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
+```

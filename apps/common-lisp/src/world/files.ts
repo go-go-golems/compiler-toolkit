@@ -1,4 +1,5 @@
 import { fault } from './faults.ts';
+import { installFileLoader, type FileRuntime } from './file-loader.ts';
 import { segment, type FileRequest, type FileSystem } from './file-system.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
@@ -73,6 +74,7 @@ function listing(fs: FileSystem, p: Path): Path[] {
 
 export class Paths {
   private provider?: FileSystem;
+  readonly installCompiler: (runtime: FileRuntime) => void;
   readonly compilePath: (input: Word, output?: Word) => Path;
   files(provider?: FileSystem) { this.provider = provider; }
 
@@ -107,6 +109,15 @@ export class Paths {
       try { return body(this.provider); }
       catch (e) { error(p, e instanceof Error ? e.message : String(e)); }
     };
+    this.installCompiler = runtime => installFileLoader(io, runtime, {
+      merged: x => merge(of(x), defaults()), physical, compilePath: this.compilePath,
+      access: (p, body) => access(p, fs => {
+        if (!filename(p)) throw Error('expected a file name');
+        const path = coordinates(p);
+        return body(fs, path, real(path, false));
+      }),
+      error,
+    });
     function choice<T extends string>(x: Word | undefined, keys: readonly T[], fallback: T | null): T | null {
       if (x === undefined) return fallback;
       if (x === nil) return null;

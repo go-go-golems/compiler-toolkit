@@ -13,12 +13,14 @@ const [, , source, artifact, engine, mode] = process.argv;
 const timed = mode !== 'check', profile = mode === 'profile';
 const s = new Session(), h = s.world.heap;
 if (engine !== 'vm') {
-  const plan = engine === 'baseline' ? mid.baseline : mid.standard;
+  const plan = engine === 'baseline' || engine === 'helper-baseline' ? mid.baseline : mid.standard;
   const target = native(nativeWindow).plan(plan);
   if (engine === 'general') target.specialize(() => false);
   if (engine === 'calls') target.specialize(c => c.kind === 'call');
   if (engine === 'ordinary') target.specialize(c => c.kind !== 'loop');
-  s.use(engine === 'entry' ? onEntry(target).when(e => e.id !== 0) : target);
+  // Keep the published CL-016/022 controls explicit as the default plan evolves.
+  if (['combined', 'entry', 'baseline'].includes(engine)) target.specialize(c => c.kind !== 'loop' || !c.helpers);
+  s.use(engine === 'entry' || engine === 'helper-entry' ? onEntry(target).when(e => e.id !== 0) : target);
 }
 const cpu = !timed ? () => 0 : () => {
   const { user, system } = process.cpuUsage();

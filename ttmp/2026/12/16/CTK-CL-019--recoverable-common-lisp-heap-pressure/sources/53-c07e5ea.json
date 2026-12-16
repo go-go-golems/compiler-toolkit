@@ -1,0 +1,12 @@
+{
+  "before": {
+    "revision": "8df03f66d4d36ea97b7f9d08d462e579b155c647",
+    "files": 148,
+    "sha256": "dab64b6d53773b5375205f89e4cf1b002aac1c8a6c89bb0ff902a298a1c07ffa"
+  },
+  "candidate": {
+    "revision": "c07e5eaf73ecce197336d496fb71d465e4243ff8",
+    "files": 148,
+    "sha256": "e18746995d62d21571735234861e3d51bce3e83b8ee6db43422d70e6bb3ca90b"
+  }
+}

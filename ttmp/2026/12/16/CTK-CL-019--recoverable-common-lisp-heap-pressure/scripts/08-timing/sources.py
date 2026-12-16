@@ -12,7 +12,7 @@ import tarfile
 here = Path(__file__).resolve().parent
 root = here.parents[6]
 paths = ['apps/common-lisp/package.json', 'apps/common-lisp/src']
-versions = {'before': '8df03f6', 'candidate': 'c07e5ea'}
+versions = {'before': '8df03f6', 'candidate': '01ccbcf'}
 
 
 def git(*args):

@@ -1,5 +1,5 @@
 diff --git a/apps/common-lisp/src/world/conditions.ts b/apps/common-lisp/src/world/conditions.ts
-index a0200d30519dccb5d47a15776c621a280a571ec1..b7c7bf31c813d023e828f1a90203fd32cd38584b 100644
+index f7763c09400f1e11524aa02248f708fa3d250d54..b7c7bf31c813d023e828f1a90203fd32cd38584b 100644
 --- a/apps/common-lisp/src/world/conditions.ts
 +++ b/apps/common-lisp/src/world/conditions.ts
 @@ -3,7 +3,7 @@ import type { MethodTable } from './generics.ts';
@@ -19,7 +19,7 @@ index a0200d30519dccb5d47a15776c621a280a571ec1..b7c7bf31c813d023e828f1a90203fd32
    readonly classes: ConditionClasses;
    private readonly restarts: Restarts;
    private readonly handlers: Word;
-@@ -95,20 +94,7 @@ export class Conditions {
+@@ -95,21 +94,7 @@ export class Conditions {
      machine.onFault = problem => this.problem(problem);
    }
 
@@ -30,7 +30,8 @@ index a0200d30519dccb5d47a15776c621a280a571ec1..b7c7bf31c813d023e828f1a90203fd32
 -    const { world, machine } = this;
 -    if (world.heap.describe().maxWords === Number.MAX_SAFE_INTEGER) return;
 -    this.prepared = world.retain(this.classes.allocate(world.cl('STORAGE-CONDITION')));
--    machine.storage = { words: 44, refusal: new LispFault('heap word limit exceeded', 'STORAGE-CONDITION', {}) };
+-    const refusal = new LispFault('heap word limit exceeded', 'STORAGE-CONDITION', {});
+-    machine.storage = { refusal, reservation: world.heap.reservation(44, refusal) };
 -  }
 -
    close() {
@@ -40,7 +41,7 @@ index a0200d30519dccb5d47a15776c621a280a571ec1..b7c7bf31c813d023e828f1a90203fd32
      this.machine.onFault = undefined;
      this.classes.close();
    }
-@@ -215,8 +201,7 @@ export class Conditions {
+@@ -216,8 +201,7 @@ export class Conditions {
      const { world: w } = this;
      return w.heap.scope(keep => {
        const pairs = Object.entries(problem.fields).flatMap(([k, v]) => [w.keyword(k), keep(v)]);
@@ -51,7 +52,7 @@ index a0200d30519dccb5d47a15776c621a280a571ec1..b7c7bf31c813d023e828f1a90203fd32
        return this.enter(condition, problem.message);
      });
 diff --git a/apps/common-lisp/src/world/heap.ts b/apps/common-lisp/src/world/heap.ts
-index a76e9f196a0f1b1cdc080b849ec8cdc517f674c9..9ecadcb3d3555c95980a8a09f9530101e9b9a278 100644
+index 1c379ce0914021ea706676976162c837e7f52396..9ecadcb3d3555c95980a8a09f9530101e9b9a278 100644
 --- a/apps/common-lisp/src/world/heap.ts
 +++ b/apps/common-lisp/src/world/heap.ts
 @@ -17,10 +17,6 @@ type Kind = Mutable | 'string' | 'bit-vector' | 'octet-vector' | 'integer' | 'ra
@@ -69,36 +70,40 @@ index a76e9f196a0f1b1cdc080b849ec8cdc517f674c9..9ecadcb3d3555c95980a8a09f9530101
    private readonly persistent = new Set<() => Iterable<Word>>();
    private readonly sources = new Set<() => Iterable<Word>>();
    private readonly maxWords: number;
--  private reservation?: Reservation;
+-  private activeReservation?: Reservation;
    private readonly stress: boolean;
    private readonly checking: boolean;
    private used = 0;
-@@ -73,20 +68,6 @@ export class Heap extends Documented<HeapStats> {
+@@ -73,24 +68,6 @@ export class Heap extends Documented<HeapStats> {
      };
    }
 
--  /** @internal Protect words during one outer drive. Nested calls share its
--   * allowance. Only the selected transfer reaching its destination permits
--   * rearming, and its continuation may itself need the same amount of space. */
--  reserve(words: number, refusal: Error) {
--    if (this.reservation) throw Error('heap reservation already active');
+-  /** @internal Prepare once per session. The heap holds this owner only
+-   * during an outer drive. Its nested calls share the same allowance. */
+-  reservation(words: number, refusal: Error) {
 -    const limit = this.maxWords - words;
 -    const r: Reservation = { limit, rearmAt: limit - words, refusal, phase: 'armed' };
--    this.reservation = r;
 -    return {
+-      words,
+-      enter: () => {
+-        if (this.activeReservation) throw Error('heap reservation already active');
+-        r.phase = 'armed';
+-        this.activeReservation = r;
+-      },
+-      // Wait until both this continuation and the next delivery fit.
 -      delivered() { r.phase = 'eligible'; },
--      release: () => { if (this.reservation === r) this.reservation = undefined; },
+-      leave: () => { if (this.activeReservation === r) this.activeReservation = undefined; },
 -    };
 -  }
 -
    /** Host fields with the lifetime of their owning symbol or arena object.
     * Both callbacks run inside collection and must not allocate Lisp objects. */
    attach(owner: Word, edges: () => Iterable<Word>, retire?: () => void) {
-@@ -350,22 +331,12 @@ export class Heap extends Documented<HeapStats> {
+@@ -354,22 +331,12 @@ export class Heap extends Documented<HeapStats> {
    private make(kind: Kind, fields: readonly Word[] | { length: number; initial: Word }): Word {
      const size = fields.length + 1;
      const full = this.used + size > this.arena.length;
--    const r = this.reservation;
+-    const r = this.activeReservation;
 -    if (this.stress || full || (r && r.phase !== 'delivering' && this.used + size > r.limit)) {
 +    if (this.stress || full) {
        // The weak referent must survive construction, even though the resulting field won't mark it.
@@ -119,7 +124,7 @@ index a76e9f196a0f1b1cdc080b849ec8cdc517f674c9..9ecadcb3d3555c95980a8a09f9530101
      // If less than a live set is free after an allocation-triggered
      // collection, reserve another arena doubling. This amortizes tracing
 diff --git a/apps/common-lisp/src/world/machine.ts b/apps/common-lisp/src/world/machine.ts
-index b67b31436c31eacaeb68e159b916465ff1172258..a3db1af7895316cf8bed3e978fed774a97862c2d 100644
+index c7cecfda20b7305091a04946235d8c4ed951c812..a3db1af7895316cf8bed3e978fed774a97862c2d 100644
 --- a/apps/common-lisp/src/world/machine.ts
 +++ b/apps/common-lisp/src/world/machine.ts
 @@ -2,7 +2,7 @@ import type { Backend, Executable, FormGraph, FormStages } from './backend.ts';
@@ -131,17 +136,16 @@ index b67b31436c31eacaeb68e159b916465ff1172258..a3db1af7895316cf8bed3e978fed774a
  import type { Arity } from './primitives.ts';
  import { eql } from './equality.ts';
  import { checked, primitives } from './primitives.ts';
-@@ -125,9 +125,6 @@ export class Machine {
+@@ -125,8 +125,6 @@ export class Machine {
    private floor = 0;
    private running = false;
    onFault?: (problem: LispFault) => never;
--  storage?: { words: number; refusal: LispFault };
--  private reservation?: ReturnType<Heap['reserve']>;
+-  storage?: { refusal: LispFault; reservation: ReturnType<Heap['reservation']> };
 -  private recoveryExit?: Transfer;
    /** Selection is passive. The native identity check can ask whether a
     * function requires observation without reporting a call to that function. */
    observeCall?: (fn: Word) => ((args: Word[]) => OnReturn | undefined) | undefined;
-@@ -455,12 +452,6 @@ export class Machine {
+@@ -454,12 +452,6 @@ export class Machine {
          const record = f.controls.pop()!;
          f.stack.length = record.depth;
          if ('destination' in transfer && record === transfer.destination) {
@@ -149,12 +153,12 @@ index b67b31436c31eacaeb68e159b916465ff1172258..a3db1af7895316cf8bed3e978fed774a
 -          // close the allowance while the selected packet is still pending.
 -          if (transfer === this.recoveryExit) {
 -            this.recoveryExit = undefined;
--            this.reservation!.delivered();
+-            this.storage!.reservation.delivered();
 -          }
            if (record.kind === 'tagbody') {
              f.controls.push(record);
              f.pc = record.targets[transfer.index!];
-@@ -682,30 +673,9 @@ export class Machine {
+@@ -681,29 +673,9 @@ export class Machine {
      }
    }
 
@@ -180,12 +184,11 @@ index b67b31436c31eacaeb68e159b916465ff1172258..a3db1af7895316cf8bed3e978fed774a
    private drive(start: () => Packet | undefined): Packet {
      const floor = this.frames.length, dynamic = this.dynamic.length;
      const previous = this.floor, outer = this.running;
--    if (!outer && this.storage)
--      this.reservation = this.world.heap.reserve(this.storage.words, this.storage.refusal);
+-    if (!outer) this.storage?.reservation.enter();
      const restoreTypes = this.world.types.enter(this);
      const release = outer ? undefined : this.world.heap.roots(() => this.roots());
      this.floor = floor;
-@@ -713,7 +683,10 @@ export class Machine {
+@@ -711,7 +683,10 @@ export class Machine {
      try {
        let direct: Packet | undefined;
        try { direct = start(); }
@@ -197,7 +200,7 @@ index b67b31436c31eacaeb68e159b916465ff1172258..a3db1af7895316cf8bed3e978fed774a
        if (direct !== undefined) return direct;
        for (;;) {
          const frame = this.frames[this.frames.length - 1];
-@@ -750,7 +723,10 @@ export class Machine {
+@@ -748,7 +723,10 @@ export class Machine {
            if (result) return result;
          } catch (cause) {
            if (this.frames.length === floor) throw cause;
@@ -209,13 +212,12 @@ index b67b31436c31eacaeb68e159b916465ff1172258..a3db1af7895316cf8bed3e978fed774a
            if (cause instanceof Crossing) {
              this.unwind(cause.transfer);
              continue;
-@@ -766,12 +742,7 @@ export class Machine {
+@@ -764,11 +742,7 @@ export class Machine {
        this.dynamic.length = dynamic;
        this.floor = previous;
        this.running = outer;
 -      if (!outer) {
--        this.reservation?.release();
--        this.reservation = undefined;
+-        this.storage?.reservation.leave();
 -        this.recoveryExit = undefined;
 -        this.prune();
 -      }
@@ -248,14 +250,14 @@ index 0eadf76e40059573bd803b63c966b1599b2e6491..d323929a958d37beb8ff16be15b3ec16
      }
    }
 diff --git a/apps/common-lisp/src/world/session.ts b/apps/common-lisp/src/world/session.ts
-index bce63a54764074fecd322fd4085818d764728ec3..7a0fef8a9561dd7f081ad77688046bc8fbe1137d 100644
+index 40e16c8d1b4a50ea895c21398901c24d1b0172d1..7a0fef8a9561dd7f081ad77688046bc8fbe1137d 100644
 --- a/apps/common-lisp/src/world/session.ts
 +++ b/apps/common-lisp/src/world/session.ts
 @@ -159,7 +159,7 @@ export class KernelSession extends Documented {
      }
    }
    describe() {
--    return { ...this.machine.describe(), heap: this.world.heap.describe(), recoveryWords: this.machine.storage?.words ?? 0,
+-    return { ...this.machine.describe(), heap: this.world.heap.describe(), recoveryWords: this.machine.storage?.reservation.words ?? 0,
 +    return { ...this.machine.describe(), heap: this.world.heap.describe(),
        streams: this.streams.describe(), dispatch: this.generics.lookup.describe() };
    }

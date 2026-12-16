@@ -79,3 +79,22 @@ The [driver](../scripts/21-results.mjs) compiles `(list (/ 2 6) (expt 2 -70) (+ 
 The wire counts use the actual decimal request fields, command names, spaces, newlines and two hexadecimal characters per reply byte. They exclude the preceding scalar `invoke`. These values are observations for the exact expression and source revision. The observed span and prefix are diagnostic controls. Changing an input, a pass or the heap layout can move references. The UTF-8 version reads the returned vector's length and then the payload. It handles this particular output format and loses object sharing. Do not substitute it for a graph-valued API.
 
 The tests in `packages/run/test/instance.test.ts` exercise positive and negative ranges, checks after growth and close, private memory and uninstantiated IDs, a nonzero starting offset, malformed replies and an unaligned word spanning two transport requests. In the [negative experiment](21-fault-diagnostics.txt), sending the original offset again on the second page changed the printed list to `(0 . 0)`. Both Run modes failed their boundary assertion. This demonstrates why checking only the returned scalar would miss the error.
+
+## Qualification and timing
+
+The [focused Gate verdict](23-remote.txt) for `r7965` passed all 19 items. Each Run checks mode passed 23 tests on each native architecture. Scheme produced the same exact text through both routes on Node 24.18.0 on uu and Node 26.8.1 on bling. See the [comparison output](23-representation.txt).
+
+The [timing run](23-timing.txt) for `r7988` used tree `1498db6ed0c7249c`, revision `5955998+`, on uu. CPU 11 read 3,794 MHz at the start and end. The [machine record](23-ret5-snapshot.state.txt) shows other CPUs of that group between 0.1% and 1.9% busy. Each variant had one warm batch and four measured batches of 608 calls. For each route and phase, each variant occupied each position once and each ordered pair was adjacent once. Every decoded answer was checked. The [raw rows](23-ret5-snapshot.jsonl) and [summary](23-summary.txt) separate transfer and decoding of an existing result from a new invocation followed by transfer and decoding. Numbers are median microseconds per operation.
+
+| Representation | Read direct | Read checked | Invoke and read direct | Invoke and read checked |
+|---|---:|---:|---:|---:|
+| Full | 1,295.2 | 1,280.4 | 1,319.8 | 1,303.3 |
+| Prefix | 674.1 | 684.0 | 702.8 | 665.3 |
+| Observed span | 40.6 | 54.1 | 68.2 | 63.3 |
+| Generated UTF-8 | 29.2 | 27.2 | 64.1 | 65.1 |
+
+One result is clear on this fixture. Reading the entire allocation dominates the small arithmetic computation. Both compact choices take about one twentieth of the full end-to-end time. The UTF-8 form reads faster in both routes even though it issues two requests. Its guest formatting takes work as well. On the checked route the span completes slightly sooner when the invocation is included. On the direct route the UTF-8 form finishes first. The spread and reversed order make the relative end-to-end advantage inconclusive. Timings for lowering and opening are single observations and depend on the order that first built the host and initialized the compiler. These samples cannot establish a cold-start ranking.
+
+The common operation to keep is the checked range copy. Choose a guest-defined length and payload for a known textual ABI when practical. A generic Scheme consumer still needs the graph representation and valid bounds. Inferring a reusable graph extent from one trace would be unsound. This experiment supplied no evidence for a new generic serializer or a combined loader.
+
+To regenerate the summary after obtaining the raw rows, run `python3 scripts/23-summary.py` from the ticket directory. See [the diary](../log/03-native-memory-snapshot-diary.md) for the original Gate and timing commands.

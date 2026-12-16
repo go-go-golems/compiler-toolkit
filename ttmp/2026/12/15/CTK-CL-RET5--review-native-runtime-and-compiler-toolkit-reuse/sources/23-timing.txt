@@ -1,0 +1,23 @@
+removed .gate.d/68-snapshot.local.ts
+.gate.d/69-snapshot-timing.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/69-snapshot-timing.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 69-snapshot-timing.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/69-snapshot-timing.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/23-ret5-snapshot for ctk-cl-ret5-transport on tree 1498db6ed0c7249c (HEAD 5955998 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 1498db6ed0c7249c in 9.0 s
+submitted r7988: timing timing/23-ret5-snapshot: 1 items, expected about 7 min (measured times)
+[1:02] r7988: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[2:05] r7988: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[3:04] r7988: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[4:02] r7988: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[5:03] r7988: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[6:01] r7988: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[7:03] r7988: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+PASS  timing timing/23-ret5-snapshot (r7988) on tree 1498db6ed0c7249c after 7:14: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 132db2eed1e8; this checkout is tree d7d606a611d77b9a)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j7989: at its start 8 cores of other work (j7951 test/apps/scheme; j7964 stress/js-gc; j7961 bench/timed; j8111 cl/ansi-standard; j8113 cl/ansi-cons; j8076 cl/ansi-identity; j8128 cl/object-cache), load 12.73 16.10 17.16
+timed job j7989: at its end 8 cores of other work (j7951 test/apps/scheme; j7964 stress/js-gc; j7961 bench/timed; j8111 cl/ansi-standard; j8109 cl/list-library; j8062 cl/owners; j8084 cl/ansi-io), load 13.74 15.96 17.06
+results: /tmp/ctk-cl-ret5-transport/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/23-ret5-snapshot.jsonl, 23-ret5-snapshot.state.txt
+removed .gate.d/69-snapshot-timing.local.ts

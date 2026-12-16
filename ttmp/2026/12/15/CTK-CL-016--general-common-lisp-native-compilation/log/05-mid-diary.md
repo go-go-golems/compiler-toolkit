@@ -13,8 +13,14 @@ RelatedFiles:
       Note: Reusing the interval proof and arithmetic emitter
     - Path: repo://apps/common-lisp/src/world/native-abi.ts
       Note: Operation ownership and activation word offsets
+    - Path: repo://apps/common-lisp/src/world/native-mid.ts
+      Note: Resumable function, lookup and call lowering
+    - Path: repo://apps/common-lisp/test/native-mid.test.ts
+      Note: WebAssembly and native frame differential tests
     - Path: repo://packages/mid/src/control.ts
       Note: Branches and block construction
+    - Path: repo://ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/31-mid-packets.mjs
+      Note: Static memory operation and target code comparison
 ExternalSources: []
 Summary: Native control, packet, arithmetic and kernel emission for verified Common Lisp functions.
 LastUpdated: 2026-12-15T21:10:13.604427696-05:00
@@ -206,3 +212,62 @@ Start at `lowerNative`, follow `emitFunction` from the entry PC through its resu
 ### Technical details
 
 One Wasm page is 65,536 bytes and each signed lane is eight bytes. The program allocates exactly the ceiling of total bytes in the widest frame divided by that page size. The Mid verifier and the toolkit's SSA verifier run on both sides of the selected optimization plan.
+
+## Step 4: Exercise source-level frames and establish the store baseline
+
+I replaced the synthetic operator schedules with a source module containing a lambda per operation. The test still controls individual entry words, including the independently evaluated function. The compiler now derives every binding, service point and layout through the same graph that sessions use.
+
+I also measured static memory operations on six Lisp examples before changing packet emission. The standard plan forwarded several loads on each example but removed none of the stores. A five-value constructor still emitted 35 stores across its module.
+
+### Prompt Context
+
+**User prompt.** See Step 1.
+
+**Assistant interpretation.** Exercise the actual compiler and use a reproducible experiment to decide whether packet writes should be delayed.
+
+**Inferred user intent.** Keep the native code small enough for frequent interactive compilation and let shared Mid optimizations do the transformations they already support.
+
+**Commit (code).** `ad8e72e` — Lower resumable Common Lisp functions and guarded arithmetic into verified Mid.
+
+### What I did
+
+- Fast-forwarded to the coordinator's native window integration with `git merge --ff-only 5929e35` and then its compiler graph with `git merge --ff-only 9cf039d`.
+- Switched the guard test to `native(link).plan(plan).extend(bytecodeCompiler(...), world)` and the common `native-web.ts` adapter. Ran the arithmetic cases on both WebAssembly plans and the standard plan linked into the real native loader.
+- Added frame-level checks for explicit NIL, absent optionals, non-NIL integer zero, grouped binding order, nested projections, discarded packets, untouched results longer than the receiving constructor, required kernel parameters and rejected entry proofs.
+- Added `scripts/31-mid-packets.mjs` to the ticket's 62 gate script. Used `npm run -s gate -- test --here --base a267fee --no-supersede --suites cl/mid-packets` for code measurements. Repeated the Step 3 application request for the new tests.
+
+### Why
+
+Session observations alone cannot distinguish an untouched long packet from a freshly copied packet with the same contents. A native activation can test reference identity and the exact number of returned words. Likewise, the host can deliberately change only the evaluated function, which controls the otherwise hard-to-reach guard.
+
+### What worked
+
+Both local Gate runs passed. The measurement was tree `21f117be3daccd96`, the source tests and app type check were `c5fb98595ba68aa7` with 20 tests per mode. Each independent local request has ID `r1`. The six new native Mid cases consumed about 1.59 and 1.43 seconds of individual test durations in the two Gate modes, as recorded by the suite runner. See `sources/32-materialized.txt` and `sources/33-source.txt`.
+
+### What didn't work
+
+No error occurred. The store count did not improve under the standard Mid plan on any of the six samples.
+
+### What I learned
+
+Direct stores are observable effects on linear memory. Only the Lisp compiler knows that the caller inspects a prefix of the packet stack at a service. This is a concrete reason to avoid producing dead packet stores in the frontend.
+
+### What was tricky to build
+
+An entry after function evaluation already owns its parameter bindings. The raw guard test must fill those active lexical words, supply the old callable as a packet with count −1 and place the current callable in a separate projection. Fresh entries start from the argument lanes instead.
+
+### What warrants a second pair of eyes
+
+The two native counts in the size probe count source-attributed target instructions through `compileMid.onInstruction`. Both are generated on x64. They establish static code size trends only. They do not measure the execution of AArch64 code or dynamic memory traffic.
+
+### What should be done in the future
+
+Test deferred packet publication, measure it on the same programs and retain it only if the benefits justify the extra state. Deliberately omit one publication in a temporary test run to confirm the suite observes that risk.
+
+### Code review instructions
+
+Read the source fixtures in `native-mid.test.ts` and reproduce the two runs using links to `58-native.ts` and `62-mid-dispatch.ts`. The first probe uses the same file name as before.
+
+### Technical details
+
+The six samples isolate packet construction, optionals, guarded arithmetic, a specialized definition, a callback inside cleanup and nested ordinary calls. Each module is freshly constructed per plan. The probe clones its Mid before target-specific transformations and emits WebAssembly through the independent backend.

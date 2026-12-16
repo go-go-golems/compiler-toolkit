@@ -1,0 +1,26 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 58-native.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts, 60-inputs.ts, 62-mid-dispatch.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/62-mid-dispatch.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/016-mid for ctk-cl-016-mid on tree c5fb98595ba68aa7 (HEAD 9cf039d + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/native-application               x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/native-application)
+submitted r1: test ctk-cl/016-mid: 2 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/016-mid (r1) on tree c5fb98595ba68aa7 after 0:20: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/native-application,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config a410f35829f2; this checkout is tree b250ce85a607bcdb)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/native-application @x64           laptop    checks-off 20, checks-on 20
+✔ inline selection requires the standard symbol and a supported primitive arity (12.87123ms)
+✔ guarded calls and exact overflow in baseline web (232.790812ms)
+✔ guarded calls and exact overflow in standard web (258.899849ms)
+✔ guarded calls and exact overflow in standard nativeWindow (704.127255ms)
+✔ ordinary branches publish only the chosen packets and lexical bindings (53.038277ms)
+✔ kernel entry initializes arguments at done and falls through to the ordinary block when rejected (326.949272ms)
+✔ inline selection requires the standard symbol and a supported primitive arity (12.873824ms)
+✔ guarded calls and exact overflow in baseline web (283.525456ms)
+✔ guarded calls and exact overflow in standard web (288.616918ms)
+✔ guarded calls and exact overflow in standard nativeWindow (612.547971ms)
+✔ ordinary branches publish only the chosen packets and lexical bindings (47.99246ms)
+✔ kernel entry initializes arguments at done and falls through to the ordinary block when rejected (186.144466ms)

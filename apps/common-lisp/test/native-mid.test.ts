@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mid, type MidPlan } from '@go-go-golems/ctk-mid';
-import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
-import { instantiateWeb } from '@go-go-golems/ctk-run/web';
-import { World } from '../src/world/world.ts';
-import type { Bytecode, Code } from '../src/world/bytecode.ts';
-import { header, type NativeSites } from '../src/world/native-abi.ts';
-import { nativeFlow } from '../src/world/native-flow.ts';
-import { frameLayout } from '../src/world/native-frame.ts';
-import { inlineOperator, lowerNative } from '../src/world/native-mid.ts';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+import { bytecodeCompiler, native, reader, Session, World, type Activation, type NativeLink } from '../src/index.ts';
+import { header } from '../src/world/native-abi.ts';
+import { inlineOperator } from '../src/world/native-mid.ts';
+import { web } from './native-web.ts';
 
 const min = -(1n << 62n), max = -min - 1n;
 const operators: [string, number][] = [
@@ -17,34 +14,15 @@ const operators: [string, number][] = [
   ['EQ', 2], ['NOT', 1], ['NULL', 1], ['+', 0], ['*', 0], ['+', 3], ['*', 3], ['<', 3],
 ];
 
-// Synthetic, verified schedules put a resume point immediately after callee
-// evaluation. The caller controls each operand and each projection separately.
-function calls(w: World): NativeSites {
-  const program: Bytecode = { bindings: [], functions: [], literals: [] };
-  const span = { file: 'operators', start: 0, end: 1 };
-  for (const [owner, [operator, count]] of operators.entries()) {
-    const name = w.cl(operator);
-    assert.equal(inlineOperator(w, name, count), operator);
-    const required = Array.from({ length: count }, () => program.bindings.push({
-      owner, name, kind: 'lexical', indirect: false, assigned: false, captured: false,
-    }) - 1);
-    const instructions: Code['instructions'] = [{ op: 'function', name, span }];
-    for (const id of required) instructions.push({ op: 'argument', id, span });
-    instructions.push({ op: 'call', direct: name, count, span }, { op: 'done', span });
-    program.functions.push({ required, instructions, captures: [], optional: [], allowOtherKeys: false });
-  }
-  const functions = nativeFlow(program).functions.map(fn => {
-    const code = program.functions[fn.id], [operator, arity] = operators[fn.id];
-    return { ...fn, layout: frameLayout(code, fn), calls: new Map([[arity + 1, operator]]) };
-  });
-  return { program, functions };
-}
-
-function web(w: World, sites: NativeSites, plan: MidPlan) {
-  const unit = lowerNative(sites, w, plan);
-  const { exports } = instantiateWeb(wasmBinary(unit));
-  const words = new BigInt64Array((exports.memory as { buffer: ArrayBuffer }).buffer);
-  return { words, enter(id: number) { (exports['fn' + id] as () => void)(); } };
+function compile(w: World, source: string, plan: MidPlan, link: NativeLink) {
+  const input = reader(w, source);
+  try {
+    const g = native(link).plan(plan).extend(bytecodeCompiler(w, input.read()!), w);
+    const sites = g.get('sites');
+    const widths = sites.functions.map(fn => fn.layout.words);
+    const target = link(g.get('mid'), widths);
+    return { sites, target, words: new BigInt64Array(Math.max(...widths)) };
+  } finally { input.close(); }
 }
 
 test('inline selection requires the standard symbol and a supported primitive arity', () => {
@@ -54,35 +32,50 @@ test('inline selection requires the standard symbol and a supported primitive ar
     assert.equal(inlineOperator(w, w.cl(name), n), undefined);
 });
 
-for (const plan of [mid.baseline, mid.standard]) test('guarded calls and exact overflow in ' + plan.name, () => {
-  const w = new World(), sites = calls(w);
-  const { words, enter } = web(w, sites, plan);
+const engines = [[mid.baseline, web], [mid.standard, web], [mid.standard, nativeWindow]] as const;
+for (const [plan, link] of engines) test('guarded calls and exact overflow in ' + plan.name + ' ' + link.name, t => {
+  const w = new World();
+  const lambdas = operators.map(([op, count]) => {
+    const args = Array.from({ length: count }, (_, i) => 'x' + i).join(' ');
+    return '(lambda (' + args + ') (' + op + ' ' + args + '))';
+  });
+  const { sites, target, words } = compile(w, '(values ' + lambdas.join(' ') + ')', plan, link);
+  t.after(() => target.close());
+  // A raw frame lets the test vary the callable obtained before argument
+  // evaluation independently of both the current binding and its projection.
   function run(operator: string, args: bigint[], expected: bigint | undefined,
       guard: { evaluated?: bigint; current?: bigint; original?: boolean } = {}) {
-    const id = operators.findIndex(([op, n]) => op === operator && n === args.length);
+    const id = 1 + operators.findIndex(([op, n]) => op === operator && n === args.length);
     const { layout } = sites.functions[id];
+    const code = sites.program.functions[id];
+    const lookup = code.instructions.findIndex(op => op.op === 'function');
+    const call = code.instructions.findIndex(op => op.op === 'call');
     const name = w.cl(operator);
     const current = guard.current ?? name;
     words.fill(0n, 0, layout.words);
     const previous = guard.evaluated;
     if (previous !== undefined) {
-      words[header.pc] = 1n;
+      words[header.pc] = BigInt(lookup + 1);
       words.set([-1n, previous], layout.packets[0].offset);
     }
     words.set([current, guard.original === false ? 0n : 1n], layout.functions.get(name)!);
-    sites.program.functions[id].required.forEach((key, i) => words.set([args[i], 1n], layout.args.get(key)!));
-    enter(id);
+    code.required.forEach((key, i) => {
+      words.set([args[i], 1n], layout.args.get(key)!);
+      if (previous !== undefined) words[layout.locals.get(key)!] = args[i];
+    });
+    target.invoke(id, words);
     const message = operator + '(' + args + ')';
     const called = expected !== undefined;
-    const stopped = current === 0n && previous === undefined ? 0 : 1 + args.length + Number(called);
+    const unbound = current === 0n && previous === undefined;
+    const stopped = unbound ? lookup : call + Number(called);
     assert.equal(words[header.exit], BigInt(stopped), message);
     assert.equal(words[header.steps], BigInt(stopped) - words[header.pc], message);
     assert.equal(words[header.fast], BigInt(called), message);
-    assert.equal(words[header.misses], BigInt(!called && stopped > 0), message);
+    assert.equal(words[header.misses], BigInt(!called && !unbound), message);
     if (called) {
       assert.equal(words[layout.packets[0].offset], 1n);
       assert.equal(words[layout.packets[0].offset + 1], expected, message);
-    } else if (stopped > 0) {
+    } else if (!unbound) {
       [previous ?? current, ...args].forEach((x, i) => assert.equal(words[layout.packets[i].offset + 1], x, message));
       if (previous !== undefined) assert.equal(words[layout.packets[0].offset], -1n);
     }
@@ -134,7 +127,95 @@ for (const plan of [mid.baseline, mid.standard]) test('guarded calls and exact o
   for (const invalid of [2n, -1n, 1n << 32n, (1n << 32n) + 1n]) {
     words[header.pc] = invalid;
     words[header.exit] = 0n;
-    enter(0);
+    target.invoke(1, words);
     assert.equal(words[header.exit], -1n);
+  }
+});
+
+function activation(args: Map<number, bigint>, pc = 0, stack: bigint[][] = []): Activation {
+  return { pc, stack, args, locals: [], slots: new Map() };
+}
+
+test('ordinary branches publish only the chosen packets and lexical bindings', t => {
+  const w = new World();
+  const input = reader(w, `(values
+    (lambda (x &optional (y (if x 3 7) p))
+      (setq x (if p y x))
+      (values x y p (if x (values) (values 9 4))))
+    (lambda () (values))
+    (lambda () (multiple-value-prog1 (service) (values 8 2)))
+    (lambda () (values (service) (values 3 5) (values)))
+    (lambda (x) (let ((a x) (b 7)) (setq a b) (values a x b))))`);
+  t.after(() => input.close());
+  const graph = bytecodeCompiler(w, input.read()!);
+  const { functions } = graph.get('bytecode');
+  const target = native(web).compile(graph, w, () => false);
+  t.after(() => target.close());
+  const { required: [x], optional: [y] } = functions[1];
+  const cases: [bigint, bigint | undefined, bigint[]][] = [
+    [0n, undefined, [0n, 6n, w.nil, w.nil]], // integer zero is true
+    [w.nil, undefined, [w.nil, 14n, w.nil, 18n]],
+    [0n, w.nil, [w.nil, w.nil, w.t, 18n]], // explicit NIL skips the default
+    [w.nil, 0n, [0n, 0n, w.t, w.nil]],
+  ];
+  for (const [a, b, expected] of cases) {
+    const args = new Map([[x, a]]);
+    if (b !== undefined) args.set(y, b);
+    const frame = activation(args);
+    const req = target.resume(1, frame);
+    assert.equal(functions[1].instructions[req.pc].op, 'done');
+    assert.deepEqual(frame.stack, [expected]);
+    assert.deepEqual(frame.locals.map(id => frame.slots.get(id)), expected.slice(0, 3));
+  }
+  const empty = activation(new Map());
+  target.resume(2, empty);
+  assert.deepEqual(empty.stack, [[]]);
+
+  // The incoming result is longer than the static constructors of either
+  // receiving lambda. Preserve it by identity unless the source requests one.
+  for (const result of [[], [2n, 4n, 6n, w.t, w.nil]]) {
+    for (const id of [3, 4]) {
+      const code = functions[id].instructions;
+      const frame = activation(new Map(), code.findIndex(op => op.op === 'call') + 1, [result]);
+      const req = target.resume(id, frame);
+      assert.equal(code[req.pc].op, 'done');
+      if (id === 3) {
+        assert.equal(frame.stack[0], result);
+        assert.equal(req.wordsOut, 0);
+      } else assert.deepEqual(frame.stack, [[result[0] ?? w.nil, 6n, w.nil]]);
+    }
+  }
+  const grouped = functions[5];
+  const saved = activation(new Map([[grouped.required[0], 16n]]));
+  const scope = target.resume(5, saved);
+  assert.equal(grouped.instructions[scope.pc].op, 'scope');
+  const leave = target.resume(5, { ...saved, pc: scope.pc + 1 });
+  assert.equal(grouped.instructions[leave.pc].op, 'leave');
+  assert.deepEqual(saved.locals.map(id => saved.slots.get(id)), [16n, 14n, 14n]);
+  assert.deepEqual(saved.stack, [[14n, 16n, 14n]]);
+});
+
+test('kernel entry initializes arguments at done and falls through to the ordinary block when rejected', t => {
+  const s = new Session(), w = s.world;
+  t.after(() => s.close());
+  const input = reader(w, '(defun bounded (x y) (+ (* x x) y))');
+  t.after(() => input.close());
+  const graph = bytecodeCompiler(w, input.read()!);
+  const code = graph.get('bytecode').functions[1];
+  const [x, y] = code.required;
+  let replaced = false;
+  const target = native(nativeWindow).compile(graph, w, name => !replaced || name !== w.cl('*'));
+  t.after(() => target.close());
+  for (const [value, success] of [[-6n, true], [max * 2n, false], [w.nil, false], [8n, true], [8n, false]] as const) {
+    const frame = activation(new Map([[x, value], [y, 2n]]));
+    const req = target.resume(1, frame);
+    assert.equal(req.kernel, success ? 1 : -1);
+    assert.equal(req.fast, 0);
+    assert.equal(req.misses, 0);
+    assert.deepEqual(frame.locals, code.required);
+    assert.deepEqual([...frame.slots], [[x, value], [y, 2n]]);
+    assert.equal(code.instructions[req.pc].op, success ? 'done' : 'block');
+    assert.deepEqual(frame.stack, success ? [[value * value / 2n + 2n]] : []);
+    if (value === 8n) replaced = true;
   }
 });

@@ -13,14 +13,14 @@ export default (g: GateConfig) => {
   });
   g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
   const focus = 'cl/portable-files';
-  const run = NODE.join(' ') + ' --test test/artifact.test.ts test/compile-file.test.ts test/array-layout.test.ts';
+  const run = NODE.join(' ') + ' --test test/portable.test.ts test/artifact.test.ts test/compile-file.test.ts test/array-layout.test.ts test/unit.test.ts test/load-time.test.ts test/object-load.test.ts test/phases.test.ts';
   g.suite({
     name: focus, what: 'Portable units and nested file operations in both checks modes',
     cwd: 'apps/common-lisp', argv: ['bash', '-ec', run + '\nTK_CHECKS=1 ' + run], report: 'node-test',
-    arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 20,
+    arch: ['x64', 'arm64'], jobs: 1, minutes: 2, timeout: 120,
     workspaces: ['apps/common-lisp', 'packages/mid', 'packages/toolkit'],
     inputs: { tools: ['node'], npm: true },
-    expect: { 'checks-off': at(7), 'checks-on': at(7) }, tiers: ALL,
+    expect: { 'checks-off': at(33), 'checks-on': at(33) }, tiers: ALL,
   });
   g.join('test', { suites: [focus], when: 'reached', strength: 'required', why: 'File phase and artifact regression checks' });
 };

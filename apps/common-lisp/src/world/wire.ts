@@ -27,7 +27,7 @@ export function row<T>(fields: Fields<T>): Field<T> {
     },
     map(v, move) {
       const result = {} as T;
-      for (const k of keys) result[k] = fields[k].map(v[k], move);
+      for (const k of keys) if (Object.hasOwn(v as object, k)) result[k] = fields[k].map(v[k], move);
       return result;
     },
   };
@@ -84,7 +84,7 @@ export const integer = scalar(v => {
 
 export function vector(value: unknown, size?: number): unknown[] {
   if (!Array.isArray(value) || (size !== undefined && value.length !== size))
-    throw Error('invalid image record');
+    throw Error('invalid wire record');
   return value;
 }
 

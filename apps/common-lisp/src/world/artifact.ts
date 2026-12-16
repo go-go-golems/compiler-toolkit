@@ -9,7 +9,7 @@ export type ArtifactLimits = { maxBytes?: number; maxDepth?: number; maxItems?: 
 // character expanded to an eight-byte Lisp word. Charge a word for each
 // additional container or separated item before constructing a JSON tree.
 export const artifactBytes = Math.floor(storageLengthLimit / BigInt64Array.BYTES_PER_ELEMENT);
-const maxItems = Math.floor(artifactBytes / BigInt64Array.BYTES_PER_ELEMENT);
+export const artifactItems = Math.floor(artifactBytes / BigInt64Array.BYTES_PER_ELEMENT);
 // One reader level can expand to a LET record, a bindings list, and an
 // initializer record. Leave room for the surrounding file and lambda vectors.
 const maxDepth = arrayRankLimit * 4;
@@ -58,7 +58,7 @@ function limit(value: number) {
 // are already bounded by the byte count. JSON.parse owns syntax validation.
 function checkSize(payload: Uint8Array, limits: ArtifactLimits) {
   const depthLimit = limit(limits.maxDepth ?? maxDepth);
-  let remaining = limit(limits.maxItems ?? maxItems);
+  let remaining = limit(limits.maxItems ?? artifactItems);
   let depth = 0, quoted = false;
   for (let i = 0; i < payload.length; i++) {
     const b = payload[i];

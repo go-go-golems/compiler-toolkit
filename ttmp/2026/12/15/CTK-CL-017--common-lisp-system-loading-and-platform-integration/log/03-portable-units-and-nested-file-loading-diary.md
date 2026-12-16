@@ -143,3 +143,56 @@ Read `src/world/artifact.ts` and the two test files `artifact.test.ts` and `comp
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
 ```
+
+## Step 3 — Verify typed Core and array graph invariants
+
+**Commits** `c88370b` added the Core grammar. `db5d792` integrated the shared field extraction from `46f8e95`. `cd43144` checked array descriptors in decoded files and restored images. The host can reuse the same representation with its own identity table.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Assigned each binding, parameter, lambda and expression field a typed reader, writer and relocation operation. The expression union determines required fields at type check time.
+- Checked the entry signature, nested lexical scopes and closure capture facts. Checked captures before propagating each child to its parent.
+- Implemented `verifyArrayLayouts` for descriptor slots and `verifyArrays` for the live heap. The traversal checks specialization, displacement range and cycles.
+
+### Why
+
+A source span, local binding ID and global Lisp name have distinct semantics. Only names and literals pass through the slot table. An invalid descriptor can loop in array indexing even if every field refers to an existing slot.
+
+### What worked
+
+Local Gate trees `9c39b0d326695504` and `c8b03347661517a2` passed six checks per mode plus type checking. `e5b90e4385519e5b` added a seventh, covering descriptor integrity under edits.
+
+### What didn't work
+
+On tree `82ee83081717aada` the first descriptor test failed with `Error: unknown heap handle` from `Heap.entry`. See `sources/13-array-log.txt`. I allocated several test arrays without registering roots while the heap could move. Wrapping the test in `h.scope(keep => …)` fixed the lifetime. `rg -n 'verifyArray' apps/common-lisp/src` returned no matches before implementation. The first diary write hit `SyntaxError: Invalid or unexpected token` in the tool wrapper due to quote escaping before running a shell command.
+
+### What I learned
+
+A flat lambda list can encode an arbitrarily deep lexical call chain. The verifier needs a depth allowance across lambda entries in addition to the frame depth bound. The current decoder uses the reader nesting limit.
+
+### What was tricky to build
+
+Explicit SET target tags distinguish a lexical ID from a global symbol even when the encoded numbers agree. Arrays with a NIL element type have NIL backing storage.
+
+### What warrants a second pair of eyes
+
+Check the difference between the descriptor graph, which must be acyclic, and the element graph, which may be circular.
+
+### What should be done in the future
+
+Use the checked Core grammar in a file and reject invalid initializer dependencies before visiting the first unit.
+
+### Code review instructions
+
+Read `core-wire.ts`, `wire.ts`, `analyze.ts` and the traversal near `totalSize` in `arrays.ts`. Gate used the command below at each revision, with `62-files.ts` adjusted to require additional tests.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
+git cherry-pick 46f8e95
+```

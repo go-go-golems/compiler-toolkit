@@ -81,3 +81,59 @@ Read the [service design](../reference/50-measuring-sustained-event-report-servi
 ### Technical details
 
 A four-way balanced crossover gives 16 independent workers. Each worker supplies 1,000 report observations and 1,000 cached controls, with two of each in correctness mode.
+
+## Step 2: Connect the image producer and reference application
+
+**Commit (design)** — `beb57f1`. I added a ticket-local Gate configuration, counter probe, worker processes, protocol driver and timing launcher. All worker calls are under Gate. The design stays independent of startup policy and avoids changing any application or toolkit source.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 1.
+
+**Assistant interpretation** — Use the real pinned application on both sides and keep evidence of exactly which path ran.
+
+**Inferred user intent** — Make the comparison repeatable and quantify recurring allocation and collection.
+
+### What I did
+
+- Ran `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/82-service.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --suites cl/service-probe` in tmux, then `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11045 cl/service-probe@x64 --tail 10`.
+- Added `50-drive.py`. The existing producer runs in `check` mode even in a timing campaign. The workers receive their own verified copies and an identical response contract.
+- Used `50-ctk.mjs` for VM, on-entry and grouped on-install policies. Recorded selected files at grouping time, installed and final native link counts, heap counters and zero-based collection indices.
+- Loaded the installed CL-017 `check.lisp` inside `50-sbcl.lisp`. Required SBCL 2.1.11.debian and ASDF 3.3.7.3. Used the existing CL-015 after-GC hook approach and a point stack reading.
+- Submitted `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --suites cl/service,cl/service-sbcl` in tmux. This is an isolated ticket probe, with `TK_CHECKS=1` on CTK.
+
+### Why
+
+The SBCL control-stack reader is implementation-specific. The probe established its availability before the driver used it. A digest validates the full sequence on offline replay. Each individual reply must first pass an exact byte comparison online.
+
+### What worked
+
+Gate r11045 passed. On uu it reported `SBCL 2.1.11.debian stack SB-KERNEL::CONTROL-STACK-USAGE usage 4288 dynamic 25682208 bytes 25682208 hooks 0`. The SBCL arm of r11049 passed, including both commands, version pinning and two responses per block.
+
+### What didn't work
+
+No protocol failure on the reference arm. CTK checks were still running as I recorded the probe.
+
+### What I learned
+
+The installed implementation exposes current stack bytes in a private SB-KERNEL symbol. This point sample cannot establish the high water mark during an inner scan. The CTK maximum activation depth uses a different unit.
+
+### What was tricky to build
+
+A snapshot command itself can allocate. A mark belongs to the next observed counter change, which can include a command boundary. The audit requires at least as many observed collections as marked indices and allows multiple collections in one interval.
+
+### What warrants a second pair of eyes
+
+Check that the total block clock includes digest updates while the per-request clock excludes them, and that all REPORT commands reach the image entry.
+
+### What should be done in the future
+
+Complete CTK checks, run the timing request on uu and audit worker distributions.
+
+### Code review instructions
+
+Start with `schedule`, `command_lines` and `verify` in `scripts/50-drive.py`. Inspect `50-ctk.mjs` and `50-sbcl.lisp` side by side. The [probe output](../sources/50-probe-uu.txt) identifies the installed counter API.
+
+### Technical details
+
+The scheduling estimate uses the prior [repeat measurements](../sources/clperf07-events.tsv). At 72.18 ms per call, 12,000 CTK calls would take 866 seconds. The configured 17 minutes adds time for the producer, restores, reference service and control blocks. This estimate does not set a latency acceptance criterion.

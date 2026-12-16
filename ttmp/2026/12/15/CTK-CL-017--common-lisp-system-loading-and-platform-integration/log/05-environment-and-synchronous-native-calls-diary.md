@@ -796,3 +796,56 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/environment-probe; npm run -s gate -- unlink 66-environment.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/03-complete-the-environment-chapter-with-runtime-tracing-time-editor-and-directory-grants.md --file-note 'apps/common-lisp/src/world/machine.ts:Call redirection, native guard and ordinary packet delivery' --file-note 'apps/common-lisp/src/world/platform.ts:Per-session host grants' --file-note 'apps/common-lisp/src/world/inspection.ts:Dynamic output and selected function names' --file-note 'apps/common-lisp/src/world/syntax.ts:Fresh symbols and function-name normalization' --file-note 'apps/common-lisp/src/world/expand.ts:Kernel macro registration' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39a-services.mjs:Pre-implementation comparison and explicit SBCL editor hook' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39-environment.mjs:Original RT registrations and packet comparison'
 ```
+
+## Step 15 — Grant the guest an editor and a local virtual home
+
+The pre-implementation design in `77899ee` now has an executable grant path. The default local home is the guest root. Hosts can select another virtual directory and supply one synchronous editor per session.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+- Removed the unconditional NIL home-directory operation from path-operations.ts. Registered it with the other session capabilities in Platform.
+- Used existing pathnames and `coordinates` to normalize a physical virtual directory. The test covers a relative path, a root escape, a wildcard and a normalizable directory.
+- Added editor selection through `Platform.editor` and ED delegation using HostCalls. A granted in-memory editor records changes to separate buffers, resumes the previous buffer for NIL, and handles file and function designators.
+- Tested grant revocation, active-call accounting, fresh defaults on image restore and explicit re-grant through setup. Updated the application README.
+
+### Why
+
+The existing file service is the authority to read and write. A home directory supplies only a name. Similarly, only the host can select an editor. This keeps both capabilities useful for embedded Lisp sessions with no process environment access.
+
+### What worked
+
+The focused Gate run type-checked the application and passed 11 platform tests under each checks setting. ED survived a forced collection, suppressed invocation on invalid input, and returned control to an idle host. OPEN still reported FILE-ERROR without a file service despite having a home directory.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+The existing file-coordinate converter also performs wildcard checks and canonicalizes parent segments. Reusing it avoided a second implementation of virtual path processing.
+
+### What was tricky to build
+
+A pathname can be stored as ordinary Lisp data in an image, but platform policy is a property of the new host. The active-session test changes both grants only in the new process setup and checks default behavior separately.
+
+### What warrants a second pair of eyes
+
+The designator passed to an editor is borrowed during the call. The test deliberately keeps detached strings in its buffer map and asserts that the callback is included in activeCalls.
+
+### What should be done in the future
+
+Complete the tracing macros at the shared machine call boundary and evaluate the full set of paired cases.
+
+### Code review instructions
+
+Read Platform.home and Platform.editor alongside the final test in platform.test.ts. Check the membership of ED in the normal function cell, and compare how Session.restore configures its host.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
+```

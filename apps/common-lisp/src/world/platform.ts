@@ -1,14 +1,18 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
 import { clocks, delay, machineType, softwareType } from '../host.ts';
+import { isString } from './array-text.ts';
 import { type Clock, installCalendar } from './calendar.ts';
 import { fault } from './faults.ts';
+import { coordinates } from './files.ts';
 import { HostCalls, type HostFunction } from './host-call.ts';
 import type { Word } from './heap.ts';
 import { checked, type Arity } from './primitives.ts';
 import { unpack } from './list.ts';
 import type { Machine } from './machine.ts';
 import { spelling } from './package-macros.ts';
+import { isPathname, namestring, parse, pathname } from './pathnames.ts';
 import type { Streams } from './streams.ts';
+import { functionName } from './syntax.ts';
 import type { World } from './world.ts';
 
 const defaults = {
@@ -19,7 +23,9 @@ const defaults = {
 export type HostField = keyof typeof defaults;
 export type ModulePaths = (name: string) => string | readonly string[] | undefined;
 type Identity = Record<HostField, string | undefined>;
-type Settings = { identity: Identity; moduleLookup: boolean; dribble: boolean } & ReturnType<HostCalls['describe']>;
+type Settings = {
+  identity: Identity; moduleLookup: boolean; dribble: boolean; home: string; editor: boolean;
+} & ReturnType<HostCalls['describe']>;
 
 /** Per-session capabilities. Only execution reads provider callbacks. */
 export class Platform extends Documented<Settings> {
@@ -30,6 +36,8 @@ export class Platform extends Documented<Settings> {
   declare private readonly machine: Machine;
   private readonly identity: Identity = { ...defaults };
   private locate?: ModulePaths;
+  private directory = parse('/');
+  private edit?: (target: Word) => void;
   private readonly times = { ...clocks };
   private sleep = delay;
 
@@ -52,6 +60,17 @@ export class Platform extends Documented<Settings> {
     }
 
     installCalendar(w, m, kind => this.times[kind](), us => this.sleep(us));
+    m.define('USER-HOMEDIR-PATHNAME', [0, 1], ([host]) =>
+      [host === undefined || host === w.keyword('UNSPECIFIC') ? pathname(w, this.directory) : nil]);
+    m.define('ED', [0, 1], ([target = nil]) => {
+      const editor = this.edit;
+      if (!editor) fault('no editor installed in this session', 'ERROR');
+      if (!isString(h, target) && !isPathname(w, target)) functionName(w, target);
+      return this.calls.invoke([target], () => {
+        editor(target);
+        return [nil];
+      });
+    });
     m.define('DRIBBLE', [0, 1], ([path]) => {
       this.stopTranscript();
       if (path !== undefined) {
@@ -128,8 +147,19 @@ export class Platform extends Documented<Settings> {
   delay(wait: (microseconds: bigint) => void): this { this.sleep = wait; return this; }
   identify(field: HostField, value?: string): this { this.identity[field] = value; return this; }
   modules(locate?: ModulePaths): this { this.locate = locate; return this; }
+  /** Set the guest directory. File access still requires a session file provider. */
+  home(directory = '/'): this {
+    if (!directory.startsWith('/')) throw Error('expected an absolute home directory');
+    const path = parse(directory + '/');
+    path.directory = { absolute: true, parts: coordinates(path, true) };
+    this.directory = path;
+    return this;
+  }
+  /** ED passes a borrowed Lisp designator to the resident editor. */
+  editor(open?: (target: Word) => void): this { this.edit = open; return this; }
   protected settings() { return this.describe(); }
   describe(): Settings {
-    return { identity: { ...this.identity }, moduleLookup: !!this.locate, dribble: !!this.transcript, ...this.calls.describe() };
+    return { identity: { ...this.identity }, moduleLookup: !!this.locate, dribble: !!this.transcript,
+      home: namestring(this.directory), editor: !!this.edit, ...this.calls.describe() };
   }
 }

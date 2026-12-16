@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 81-boundary.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/81-boundary.ts, 90-events.ts (4 .local: this worktree's own)
+test ctk/common-lisp-performance-roadmap for compiler-toolkit on tree 4b1ba805a6e3b93c (HEAD 2bae4e0 + changes): 3 demands, 3 items before listing
+  required    cl/boundary-check                   x64
+  required    cl/boundary-check                   arm64
+  required    cl/boundary-reference               x64
+  --also cl/boundary-check: test takes it already
+  --also cl/boundary-reference: test takes it already
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 4b1ba805a6e3b93c in 4.4 s
+uu: copied tree 4b1ba805a6e3b93c in 11.3 s
+submitted r11040: test ctk/common-lisp-performance-roadmap: 3 items, expected about 2 min (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-performance-roadmap (r11040) on tree 4b1ba805a6e3b93c after 0:11: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/boundary-check,cl/boundary-reference: part of test's plan
+  (judged by the expectations it was submitted with, config ca22818e2d55; this checkout is tree 00b8c66202aae017)
+pass  cl/boundary-check @x64               uu        ok 1
+pass  cl/boundary-check @arm64             bling     ok 1
+pass  cl/boundary-reference @x64           uu        ok 1

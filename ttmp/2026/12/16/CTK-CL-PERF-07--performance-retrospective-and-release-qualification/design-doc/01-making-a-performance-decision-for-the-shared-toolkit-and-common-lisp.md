@@ -281,3 +281,35 @@ pair baseline and candidate within each order before taking medians
 ```
 
 There are six permutations. Each release occupies each position twice and supplies the common image twice. Each pair occurs in both relative orders equally often. This supplies eighteen cold builds and thirty-six fresh consumers. Alternating which deployment runs first avoids tying the later program measurements to a single policy. In the untimed Gate check use one permutation to prove staging and the actual source and receiving paths. The timed reader rejects missing positions, differing source inputs, unanswered calls and a consumer whose image differs from that order's producer. Verify the same token capture offsets, changed component names, output values and final release counts as PERF-01. Report first response, cold build, post-edit response, full process and peak RSS. A width of one program family cannot support a universal claim about all Lisp programs.
+
+## Distinguishing allocation, tracing and the cost of a suspended call
+
+The earlier stack run measured a sum with a pair operation at its leaf. A single result cannot say how much time the collector took. The raw `r10991` records include `gc_cpu_us` from the CL-016 worker, which times `Heap.compact` in the generated workload. Across four calibrated stack batches with `allocate-batch(16)`, 14,336 calls allocated 344,064 bytes of Lisp arena data and triggered seven collections. The collector used 44,160 of 1,655,737 CPU microseconds. Two batches recorded no Lisp collections at all. These counters exclude V8's collector and do not measure the cost of crossing into JavaScript separately.
+
+### A matched leaf experiment
+
+Use a family of recursive sums with the same outer computation. Each bottom expression evaluates to zero. At depth `n` all variants must return `n × (n + 1) / 2`. The supported inputs are exactly the four source functions in `scripts/24-boundary.lisp` at nonnegative depths 0, 1, 16 and 64. The first two expose a single frame and one waiting caller. Depth 16 is the earlier application of interest. The fourfold increase to 64 checks whether a conclusion depends on that particular depth, with sufficient capacity for the whole call chain in the existing PERF-04 segment.
+
+| Bottom expression | Services expected with native stack | Lisp pair allocations per result |
+|---|---:|---:|
+| `0` | 0 | 0 |
+| `(car '(0))` | 1 | 0 |
+| `(car (nth 0 '((0))))` | 2 | 0 |
+| `(car (cons 0 nil))` | 2 | 1 |
+
+The literal list is built at load time. The second two-service expression reads the first item of that list. Both two-service cases call a two-argument primitive, then a one-argument primitive on the resulting pair. `NTH` and `CONS` have different local implementations. Their difference estimates the end-to-end change for this replacement, which includes the cost of checking the list. It cannot identify an exact allocator instruction cost. The simpler comparison between returning zero and allocating a pair would change both the runtime transitions and the allocation.
+
+```text
+evaluate f(n)
+    generated code records every caller waiting to add its n
+    at the leaf
+        return zero directly or request a service
+        if a service is needed
+            publish all live frames and continuation positions
+            run the service in the existing language machine
+    add the waiting integers, check the sum and count transfers
+```
+
+Read [the packed stack decoder](../../../../../../apps/common-lisp/src/world/native-stack.ts), [the machine's adopt method](../../../../../../apps/common-lisp/src/world/machine.ts), [pair and list primitives](../../../../../../apps/common-lisp/src/world/primitives.ts) and [the heap](../../../../../../apps/common-lisp/src/world/heap.ts) in that order. Each suspended caller will resume after its call. The innermost function still has the primitive operands. Tracing must be able to reach every live word before allocating a new object. Publishing frames preserves pending work without repeating earlier side effects.
+
+Reuse the CL-022 protocol for all four PERF-04 engine rotations. Its paired process driver checks results, chooses a batch to control timer error, and issues a collection before the measured batch. Record both fresh and steady observations. Check allocation, publication, runtime requests, invocation counts and exhaustion for each CTK sample. SBCL may eliminate the pair entirely. It is an independent answer and performance reference. The collector estimate is limited to this measured program and excludes JavaScript memory management. Keep this experiment in the ticket until there is independent semantic evidence for a change to generated code.

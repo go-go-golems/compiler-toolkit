@@ -1,0 +1,45 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts, 76-registry.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/76-registry.ts, 90-events.ts (2 .local: this worktree's own)
+checkpoint ctk-cl/020-readability for ctk-cl-020-readability on tree 865aa659ac60d654 (HEAD 5a1aa5f + changes): 8 demands, 8 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  required    cl/readability-probe                x64
+  required    cl/readability-floats               x64
+  required    cl/readability-floats               arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 865aa659ac60d654 in 2.5 s
+uu: copied tree 865aa659ac60d654 in 9.3 s
+submitted r9492: checkpoint ctk-cl/020-readability: 369 items, expected about 15 min (measured, and configured for 3 of 8 demands not measured yet)
+  listed 2 of 2 suites' items on uu in 0.5 s
+[1:00] r9492: 1 of 369 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 7 demands not measured yet)
+[2:00] r9492: 1 of 369 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 7 demands not measured yet)
+[3:00] r9492: 1 of 369 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 7 demands not measured yet)
+[4:00] r9492: 1 of 369 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 7 demands not measured yet)
+[5:02] r9492: 1 of 369 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 7 demands not measured yet)
+[6:01] r9492: 1 of 369 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 7 demands not measured yet)
+[7:03] r9492: 1 of 369 items have an outcome; 1 job running, 6 queued, 4 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 7 demands not measured yet)
+[8:00] r9492: 5 of 369 items have an outcome; 1 job running, 2 queued, 14 provisional item reports in running jobs; about 10 min more (measured times)
+[9:00] r9492: 5 of 369 items have an outcome; 2 jobs running, 1 queued, 28 provisional item reports in running jobs; about 8 min more (measured times)
+[10:01] r9492: 5 of 369 items have an outcome; 2 jobs running, 1 queued, 50 provisional item reports in running jobs; about 7 min more (measured times)
+[11:00] r9492: 5 of 369 items have an outcome; 2 jobs running, 1 queued, 82 provisional item reports in running jobs; about 6 min more (measured times)
+[12:04] r9492: 5 of 369 items have an outcome; 2 jobs running, 1 queued, 140 provisional item reports in running jobs; about 6 min more (measured times)
+[13:03] r9492: 179 of 369 items have an outcome; 1 job running, 1 queued, 37 provisional item reports in running jobs; about 6 min more (measured times)
+[14:04] r9492: 179 of 369 items have an outcome; 1 job running, 1 queued, 50 provisional item reports in running jobs; about 6 min more (measured times)
+[15:02] r9492: 179 of 369 items have an outcome; 1 job running, 1 queued, 62 provisional item reports in running jobs; about 5 min more (measured times)
+[16:04] r9492: 179 of 369 items have an outcome; 2 jobs running, 0 queued, 85 provisional item reports in running jobs; about 4 min more (measured times)
+[17:03] r9492: 179 of 369 items have an outcome; 2 jobs running, 0 queued, 147 provisional item reports in running jobs; about 3 min more (measured times)
+[18:01] r9492: 353 of 369 items have an outcome; 1 job running, 0 queued, 9 provisional item reports in running jobs; about 2 min more (measured times)
+PASS  checkpoint ctk-cl/020-readability (r9492) on tree 865aa659ac60d654 after 18:29: 369 items, 369 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 5db42bc5184f; this checkout is tree d68475d4b4c711f8)
+pass  test/apps/common-lisp @x64           uu        checks-off 818, checks-on 818
+pass  test/apps/common-lisp @arm64         bling     checks-off 818, checks-on 818
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  cl/readability-probe @x64            uu        ok 1
+pass  cl/readability-floats @x64           uu        ok 1
+pass  cl/readability-floats @arm64         bling     ok 1
+removed .gate.d/75-readability.local.ts

@@ -470,3 +470,94 @@ for document in [Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external
 PY
 git diff --check; git diff --stat; date -u
 ```
+
+## Step 8 — Separate the remote checkpoint from the historical regression observations
+
+The remote probes committed in `a6ac0b3` were part of the [completed checkpoint](../sources/14-checkpoint.txt). The separate VM run reached the original end marker. Its six historical disagreements require inspection even when Gate returns a successful observational verdict.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Collected the complete `r9492` summary and the compressed [VM receipt](../sources/13-vm.gate.txt). Rechecked the historical ledger from both the streamed log and its packed transcript. Extracted the two new decimal samples. Wrote a scoped [Lisp study](../scripts/04-coefficients.lisp) and [host driver](../scripts/04-coefficients.mjs) using the proof from CL-018 with the current observations. The earlier fixed-data driver asserted its original sample count. This independent calculation retains that evidence and examines these two inputs explicitly.
+
+### Why
+
+The full 21,828-case release and a ten-chapter selection consume different numbers of random values before `FORMAT.E.26`. Some failure names may agree without sharing a diagnostic. Comparing the actual fraction with the archive's fraction tests the hypothesis directly.
+
+### What worked
+
+All 369 scheduled checkpoint items ran and passed, including 818 Common Lisp tests per checking mode per architecture, 56 workbench tests per mode on x86-64 and both type checks. The VM matched 6,741 of 6,747 archive results. Both the plain and packed ledger checks reported the same totals. The [independent Gate run](../sources/15-coefficients.txt) passed for the VM, native path and SBCL. Read the fractions and midpoint distances in [the log](../sources/15-coefficients-log.txt). The native sample run entered machine code 111 times.
+
+### What didn't work
+
+The exploratory `git show` below returned `fatal: path 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/15-verify.py' does not exist in '0db6352'`. The tree lists `15-receipt.py` and `15-matrix.py`. The appropriate single-transcript checker is `03-ledger.py`. The first local link check on the extended design found a guessed filename ending `85-printing-and-stream-protocols.md`. I replaced it with the actual earlier review and checked all links again.
+
+### What I learned
+
+The `--partial` probe reported 2,424 VM and 1,619 native results in progress, with no claim of completion. The absolute `--save` destination probe placed the evidence in a temporary directory and verified the full reference's 21,828 observations and 21,818 matches. Both the parent receipt and the SBCL table had the same digests as their copies in `0db6352`. There are four disabled SBCL rows in this group.
+
+### What was tricky to build
+
+Both exact fractions fall below the respective seven-digit midpoints. Both simpler fractions fall above. On `7.3393574e-31` SBCL printed 7339358, where CTK printed the exact nearest coefficient 7339357. The diagnostic is retained even though all three implementations agree on the input fractions.
+
+### What warrants a second pair of eyes
+
+The original archive is still the source of its own assertions. A difference remains counted even if another implementation makes the same choice. The packed log contains the SHA-256 of the original row stream and its field-level diagnostics.
+
+### What should be done in the future
+
+Wait for the native chapter run, compare statuses and exact failure reports with the VM and release evidence, and hand off the article separately from the compiler commits.
+
+### Code review instructions
+
+Read the coefficient table in the guide and reproduce the [scoped check](../gate/77-coefficients.ts). Look for the sign of each midpoint distance before comparing strings.
+
+### Technical details
+
+```sh
+git show 0db6352:ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/15-verify.py | head -n 120
+git ls-tree -r --name-only 0db6352 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/ | cut -d/ -f7- | grep '^15-'
+python3 -c "from pathlib import Path; print(Path('source-ticket')/'sources'/Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/13-vm').resolve())"
+for index in 2 3; do python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/685111-j$index/log --partial; done
+python3 - <<'PY'
+from pathlib import Path
+import csv, subprocess, sys, tempfile
+with tempfile.TemporaryDirectory(prefix='cl-reference-') as folder:
+    path=Path(folder)/'profile'
+    with path.open('wb') as f:
+        subprocess.run(['git','show','0db6352:ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-arm64.gate.txt'],check=True,stdout=f)
+    subprocess.run([sys.executable,'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py','--packed','--save',str(path),str(path)],check=True)
+    with path.with_suffix('.tsv').open() as f:
+        r=csv.DictReader(f,delimiter='\t')
+        print(next(r))
+PY
+for name in 15-vm-arm64.gate.txt 71-reference.tsv; do git show "0db6352:ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/$name" | sha256sum; sha256sum "/tmp/ctk-cl-018-qualify/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/$name"; done
+awk -F'\t' '$2~/^(symbols|hash-tables|packages|strings|characters|pathnames|files|streams|printer|reader)$/ && $6=="unrun" {print}' /tmp/ctk-cl-018-qualify/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/71-reference.tsv
+python3 - <<'PY'
+from pathlib import Path
+import json
+f = Path('/home/manuel/.cache/ctk-gate/gated/local-jobs/685111-j2/log')
+for line in f.open():
+    if line.startswith('RESULT ') and '","fail",' in line:
+        row = json.loads(line.split(' ',1)[1])
+        print(row[0],row[4].split('Expected value:')[-1].strip().replace('\n',' '))
+PY
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/77-coefficients.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability-coefficients && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability-coefficients; npm run -s gate -- unlink 77-coefficients.local.ts
+find /home/manuel/.cache/ctk-gate/gated/local-jobs -maxdepth 2 -name log -newer ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/scripts/04-coefficients.mjs -print | xargs -r grep -l '^#gate cl/readability-coefficients:' | tail -n 2
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/1e682f-j2/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/15-coefficients-log.txt
+grep -E '^#gate |^LEDGER-GZIP ' /home/manuel/.cache/ctk-gate/gated/local-jobs/685111-j2/log > ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/13-vm.gate.txt
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/685111-j2/log
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --packed ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/13-vm.gate.txt
+python3 - <<'PY'
+from pathlib import Path
+import re
+for document in [Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/index.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/log/01-implementation-diary.md')]:
+    links = [link for link in re.findall(r'\]\(([^)]+)\)',document.read_text()) if not link.startswith(('https://','http://','#'))]
+    pending = [link for link in links if not (document.parent / link.split('#')[0]).exists()]
+    print(document.name, len(links), pending)
+PY
+git diff --check; git diff --stat; date -u
+```

@@ -352,6 +352,21 @@ Checkpoint `r9492` repeated the experiment on [x86-64](../sources/14-floats-x64.
 
 [The final disk probe on uu](../sources/14-probe.txt) reported character codes 32 and 32 across the break, distinct names for `ß` and `SS`, and identical recovered symbols on both ordinary and readable paths. It exercised both execution engines and the SBCL control. The CTK native execution reported 4,709 invocations with the added pathname cases. Both CTK graph examples now preserve value and sharing. SBCL preserved the value and did not preserve sharing with its own default settings. SBCL also displayed different case mappings for some letters, as expected from its character repertoire. See its `TOKEN` rows for nonstandard readtable cases and its `RADIX` rows for the name `1E2` in base two. These are independent observations. The correctness checks compare each CTK result with the original object.
 
+### Which checks ran and which discrepancies remain
+
+[The complete remote checkpoint](../sources/14-checkpoint.txt) passed all 369 scheduled items on tree `865aa659ac60d654`. The application ran 818 tests with runtime toolkit checks off and 818 with them on, on each architecture. The dependent workbench ran 56 in each mode on x86-64. Both workspace type checks ran there. The remaining three demands are the file experiment and the two numerical profiles above. The scheduler reports Gate revision `b24aba9e4bbc` and the checkout contains `f00d4eacdefd`. The reported verdict applies to the submitted application tree and server executors.
+
+The [VM chapter receipt](../sources/13-vm.gate.txt) compares 6,747 registered Common Lisp cases with the archive's original expectations. Six differ. The five fixed-width cases retain the outcomes documented in the [earlier qualification](../../../15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md). `FORMAT.E.26` uses random finite floats. The ten-chapter run selected two new examples. Reusing a seed without executing every earlier random operation cannot reproduce the entire release's sequence.
+
+For [`~,7,,0E`](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) the requested field contains seven fractional decimal digits with scale zero. If the decimal exponent is `e`, an integer coefficient `c` denotes `c × 10^(e−7)`. The [independent Lisp calculation](../scripts/04-coefficients.lisp) multiplies each fraction by `10^(7−e)` and subtracts the midpoint between the two candidate coefficients. It compares the stored fraction from [`RATIONAL` with the simpler one from `RATIONALIZE`](https://www.lispworks.com/documentation/HyperSpec/Body/f_ration.htm). The simpler fraction converts to the same input at single precision, yet the two scaled values fall on opposite sides of the midpoint.
+
+| Single input | Exponent | Rounded stored value | Rounded simpler fraction | CTK VM and native | SBCL |
+|---|---:|---:|---:|---:|---:|
+| `2.1405364e-12` | −11 | 2140536 | 2140537 | 2140536 | 2140536 |
+| `7.3393574e-31` | −30 | 7339357 | 7339358 | 7339357 | 7339358 |
+
+[The primary observations](../sources/15-coefficients-log.txt) preserve the exact fractions, signed distances from the midpoint and printed digits. The [scoped Gate request](../sources/15-coefficients.txt) completed successfully. In each case CTK rounds the binary number that Lisp supplied. The original regression case compares with the rounded simpler fraction. Both outcomes remain in the evidence. No printer arithmetic or archived expectations changed for this observation.
+
 ## Implementation and qualification sequence
 
 1. Start with the existing ticket probe on the named base. Inspect the raw file spelling, first character code, symbol identity, shared cell identities and float format. Record the commands and the job transcript together.

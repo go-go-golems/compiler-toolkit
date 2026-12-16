@@ -66,15 +66,14 @@ export function materialize(repo: string, hash: string, parent: string): string 
   return dir;
 }
 
-/** the files of a git tree (`treeInfo().hash`, or a commit's tree) and their object ids, the configuration's inert
- * directories left out (no suite reads them, refs.ts): what a fingerprint hashes (inputs.ts) */
-export function treeIndex(repo: string, tree: string, inert: string[] = []): Map<string, string> {
+/** Retain every Git path and mode. Each family selects its own inputs, including explicitly declared ticket files. */
+export function treeIndex(repo: string, tree: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const e of git(repo, ['ls-tree', '-r', '-z', '--full-tree', tree]).split('\0')) {
     if (!e) continue;
     const tab = e.indexOf('\t');
     const path = e.slice(tab + 1);
-    if (!inert.some(d => path.startsWith(d))) out.set(path, e.slice(0, tab));
+    out.set(path, e.slice(0, tab));
   }
   return out;
 }

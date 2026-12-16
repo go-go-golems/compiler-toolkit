@@ -652,7 +652,9 @@ test("toy: status --head counts a request only under this checkout's configurati
   writeFileSync(join(repo, '.gate.d/02-server.mjs'), "export default g => { g.host.replace('here', h => ({ ...h, ssh: 'nobody@nowhere.invalid' })); g.server({ host: 'here', hosts: ['here'], sshHosts: [], dir: '/tmp/none', socket: '/tmp/none.sock' }); g.inert(['ttmp/']); };\n");
   // a ticket's own script, linked into .gate.d/ as a .local file: part of the configuration, under the inert ttmp/
   mkdirSync(join(repo, 'ttmp/T-1/gate'), { recursive: true });
-  const script = (timeout: number) => `export default g => { g.suite.replace('test/b', s => ({ ...s, timeout: ${timeout} })); };\n`;
+  const data = 'ttmp/T-1/check.txt';
+  writeFileSync(join(repo, data), 'before');
+  const script = (timeout: number) => `export default g => { g.suite.replace('test/b', s => ({ ...s, inputs: { ...s.inputs, paths: ['${data}'] }, timeout: ${timeout} })); };\n`;
   writeFileSync(join(repo, 'ttmp/T-1/gate/50-slow-b.mjs'), script(10));
   assert.equal(gate(repo, ['link', 'ttmp/T-1']).status, 0);
   const { treeInfo } = await import('../cache.ts');
@@ -682,7 +684,14 @@ test("toy: status --head counts a request only under this checkout's configurati
     const counted = await head();
     assert.equal(counted.code, 0, `${counted.out}\n${counted.err}`);
     assert.match(counted.out, /^proven on this tree: test \(r\d+\)$/m, counted.out);
-    // the script is edited: the tree differs only in ttmp/, the configuration does not
+    // Changing the test data, with identical linked configuration, invalidates this nearby pass.
+    writeFileSync(join(repo, data), 'after');
+    assert.equal((await loadConfig(repo)).hash, before);
+    const changed = await head();
+    assert.equal(changed.code, 0, changed.err);
+    assert.doesNotMatch(changed.out, /^proven on this tree: test \(/m, changed.out);
+    writeFileSync(join(repo, data), 'before');
+    // With the data restored, only the linked configuration text changes.
     writeFileSync(join(repo, 'ttmp/T-1/gate/50-slow-b.mjs'), script(20));
     const after = (await loadConfig(repo)).hash;
     assert.notEqual(after, before);

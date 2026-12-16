@@ -86,7 +86,7 @@ below `pr` selects every suite; the planner refuses a plan that would.
 | file | declares |
 |---|---|
 | `01-hosts.ts` | the hosts (laptop, uu, bling) and the server (on uu, starting bling's executor over ssh) |
-| `02-data.ts` | the third-party data pins, the spec suite's data fetch, `ttmp/` as inert |
+| `02-data.ts` | the third-party data pins, the spec suite's data fetch, `ttmp/` excluded unless a family declares a matching input |
 | `10-suites-packages.ts` | the type-checks and package tests (31 suites) |
 | `20-suites-wasm.ts` | the WebAssembly spec suites |
 | `30-suites-c.ts` | the C corpora and wasi-libc's tests |

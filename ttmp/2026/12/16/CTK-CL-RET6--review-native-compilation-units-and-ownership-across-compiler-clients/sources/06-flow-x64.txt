@@ -1,0 +1,31 @@
+r9129 cl/flow-observe @x64 (job j9244 on uu): 1 item did not pass
+  cl/flow-observe: fail: cl/flow-observe on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/log / cl/flow-observe/ok on uu: 0 passed, expected at least 1; 1 failed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j9244/log, its last 28 lines:
+    | #gate node_modules ready
+    | #gate cl/flow-observe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/21-activation-observer.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T08:38:47.302Z
+    | #gate enforced: 537 of the tree's 9677 files (its declared inputs), traced
+    | file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/machine.ts:777
+    |           this.unwind({ error: Error(op.span.file + ':' + op.span.start + ': ' + message, { cause }) });
+    |                                ^
+    |
+    | Error: lib/package.lisp:145: Cannot read properties of undefined (reading 'executable')
+    |     at Machine.drive (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/machine.ts:777:32)
+    |     at Machine.run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/machine.ts:700:17)
+    |     ... 6 lines matching cause stack trace ...
+    |     at Machine.withBinding (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/machine.ts:307:18)
+    |     at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/session.ts:319:11 {
+    |   [cause]: TypeError: Cannot read properties of undefined (reading 'executable')
+    |       at machine.step (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/21-activation-observer.mjs:136:20)
+    |       at Machine.drive (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/machine.ts:764:31)
+    |       at Machine.run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/machine.ts:700:17)
+    |       at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/session.ts:329:33
+    |       at CompiledFile.instantiate (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/unit.ts:351:24)
+    |       at KernelSession.install (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/session.ts:328:10)
+    |       at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/session.ts:339:12
+    |       at Machine.withBinding (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/machine.ts:307:18)
+    |       at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/session.ts:320:13
+    |       at Machine.withBinding (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j9244/enforce/apps/common-lisp/src/world/machine.ts:307:18)
+    | }
+    |
+    | Node.js v24.18.0

@@ -1,3 +1,4 @@
+import { universal } from './calendar.ts';
 import { fault } from './faults.ts';
 import { installFileLoader, type FileRuntime } from './file-loader.ts';
 import { segment, type FileRequest, type FileSystem } from './file-system.ts';
@@ -74,12 +75,14 @@ function listing(fs: FileSystem, p: Path): Path[] {
 
 export class Paths {
   private provider?: FileSystem;
+  readonly translations: Map<string, [Path, Path][]>;
   readonly installCompiler: (runtime: FileRuntime) => void;
   readonly compilePath: (input: Word, output?: Word) => Path;
   files(provider?: FileSystem) { this.provider = provider; }
 
   constructor(w: World, machine: Machine, io: Streams) {
-    const { of, defaults, physical } = installPathnames(w, machine, io);
+    const { of, defaults, physical, hosts } = installPathnames(w, machine, io);
+    this.translations = hosts;
     const h = w.heap, nil = w.nil;
     for (const name of ['*LOAD-PATHNAME*','*LOAD-TRUENAME*','*LOAD-VERBOSE*','*LOAD-PRINT*',
       '*COMPILE-FILE-PATHNAME*','*COMPILE-FILE-TRUENAME*','*COMPILE-VERBOSE*','*COMPILE-PRINT*']) {
@@ -150,9 +153,6 @@ export class Paths {
       if (dir === 'PROBE') io.close(stream);
       return [stream];
     }));
-    // Unix time starts 70 years and 17 leap days after Universal Time.
-    const universal = (ms: number) => h.integer(BigInt(Math.floor(ms / 1000)) + 2208988800n);
-    machine.define('GET-UNIVERSAL-TIME', 0, () => [universal(Date.now())]);
     for (const name of ['TRUENAME', 'PROBE-FILE', 'FILE-WRITE-DATE', 'FILE-AUTHOR']) {
       machine.define(name, 1, ([x]) => {
         if (name === 'TRUENAME') {
@@ -165,7 +165,7 @@ export class Paths {
           error(p, 'file does not exist');
         }
         if (name === 'FILE-AUTHOR') return [info.author === undefined ? nil : h.string(info.author)];
-        if (name === 'FILE-WRITE-DATE') return [info.modified === undefined ? nil : universal(info.modified)];
+        if (name === 'FILE-WRITE-DATE') return [info.modified === undefined ? nil : h.integer(universal(BigInt(Math.floor(info.modified)) * 1000n))];
         return [pathname(w, real(path, info.directory))];
       });
     }

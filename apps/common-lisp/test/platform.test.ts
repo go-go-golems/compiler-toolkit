@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Heap, printer, Session, World } from '../src/index.ts';
+import { memFS } from '@go-go-golems/ctk-run/wasi';
+import { Heap, memoryFiles, printer, Repl, Session, World } from '../src/index.ts';
 import { Machine } from '../src/world/machine.ts';
+import { Streams } from '../src/world/streams.ts';
 import { Platform } from '../src/world/platform.ts';
 
 const stress = () => new World(new Heap({ verify: true, stress: true }));
@@ -61,7 +63,7 @@ test('module names are case sensitive, dynamically bound, and checked before sel
 
 test('REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection', () => {
   const w = stress(), m = new Machine(w), h = w.heap;
-  const platform = new Platform(w, m);
+  const platform = new Platform(new Streams(w, m));
   const seen: string[] = [];
   h.scope(keep => {
     const paths = keep(h.scope(tmp =>
@@ -81,4 +83,147 @@ test('REQUIRE calls the same machine LOAD in path order, retaining pending paths
   });
   h.verify();
   m.close();
+});
+
+test('the clock and scheduler share exact microsecond units without sampling on inspection', () => {
+  const s = new Session(stress());
+  try {
+    const show = printer(s.world);
+    const run = (text: string) => s.evaluate(text).map(x => show.print(x));
+    assert.deepEqual(run('(values (integerp (get-universal-time)) (integerp (get-internal-real-time)) ' +
+      '(integerp (get-internal-run-time)) (sleep 0))'), ['T','T','T','NIL']);
+    const reads: string[] = [], delays: bigint[] = [];
+    let unix = 0n;
+    const platform = s.platform().clock('unix', () => { reads.push('unix'); return unix; })
+      .clock('elapsed', () => { reads.push('elapsed'); return 9n; })
+      .clock('cpu', () => { reads.push('cpu'); return 3n; }).delay(us => { delays.push(us); });
+    platform.describe();
+    platform.help();
+    assert.deepEqual(reads, []);
+    assert.deepEqual(run('(values internal-time-units-per-second (get-universal-time) ' +
+      '(get-internal-real-time) (get-internal-run-time))'), ['1000000', '2208988800', '9', '3']);
+    assert.deepEqual(reads, ['unix', 'elapsed', 'cpu']);
+    assert.deepEqual(run('(get-decoded-time)'), ['0','0','0','1','1','1970','3','NIL','0']);
+    assert.deepEqual(run('(values (encode-universal-time 0 0 0 1 1 20) (encode-universal-time 0 0 0 1 1 19))'),
+      run('(values (encode-universal-time 0 0 0 1 1 1920) (encode-universal-time 0 0 0 1 1 2019))'));
+    unix = -1n;
+    assert.deepEqual(run('(get-universal-time)'), ['2208988799']);
+    assert.deepEqual(run('(values (sleep 1/3) (sleep 0.125d0) (sleep 0) (sleep 1/1000000000))'),
+      ['NIL','NIL','NIL','NIL']);
+    assert.deepEqual(run('(handler-case (sleep -1) (type-error () :negative))'), [':NEGATIVE']);
+    assert.deepEqual(delays, [333334n,125000n,0n,1n]);
+    assert.deepEqual(run('(decode-universal-time 0 1/3600)'), ['59','59','23','31','12','1899','6','NIL','1/3600']);
+    assert.deepEqual(run('(decode-universal-time 0 -11/2)'), ['0','30','5','1','1','1900','0','NIL','-11/2']);
+    assert.deepEqual(run('(decode-universal-time (encode-universal-time 59 59 23 29 2 2000 -11/2) -11/2)'),
+      ['59','59','23','29','2','2000','1','NIL','-11/2']);
+    assert.deepEqual(run('(handler-case (encode-universal-time 0 0 0 29 2 2100) (type-error () :invalid))'), [':INVALID']);
+    const year = '12000000000000000000000'; // exact multiple of the Gregorian cycle
+    assert.deepEqual(run('(decode-universal-time (encode-universal-time 59 59 23 29 2 ' + year + ' 24) 24)'),
+      ['59','59','23','29','2',year,'1','NIL','24']);
+    s.world.heap.verify();
+  } finally { s.close(); }
+});
+
+test('DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close', () => {
+  const s = new Session(stress());
+  const storage = memFS();
+  const text = (file: string) => new TextDecoder().decode(storage.read(file)!);
+  try {
+    const show = printer(s.world);
+    const run = (source: string) => s.evaluate(source).map(x => show.print(x));
+    assert.deepEqual(run('(handler-case (dribble "none") (file-error () :denied))'), [':DENIED']);
+    let input: string | undefined = '水z', output = '';
+    s.files(memoryFiles(storage)).output(value => { output += value; })
+      .input(() => { const chunk = input; input = undefined; return chunk; });
+    run('(dribble "one.log")');
+    assert.equal(s.platform().describe().dribble, true);
+    assert.throws(() => s.platform().assertIdle(), /DRIBBLE/);
+    run('(peek-char) (let ((x (read-char))) (unread-char x) (read-char))');
+    s.world.heap.collect();
+    run('(write-string "A" *terminal-io*) (write-string "B" *error-output*)');
+    run('(with-output-to-string (*standard-output*) (write-string "private"))');
+    run('(dribble "two.log")');
+    assert.equal(text('one.log'), '水AB');
+    assert.equal(output, 'AB');
+    run('(read-char) (dribble)');
+    assert.equal(text('two.log'), 'z');
+    s.platform().assertIdle();
+    assert.equal(s.describe().streams.openFiles, 0);
+    const repl = new Repl(s);
+    const lines: string[] = [];
+    run('(dribble "one.log")');
+    repl.submit('(+ 2', line => lines.push(line));
+    repl.submit(' 3)', line => lines.push(line));
+    assert.deepEqual(lines, ['5']);
+    s.world.heap.verify();
+  } finally { s.close(); }
+  assert.equal(text('one.log'), '水AB(+ 2\n 3)\n5\n');
+  assert.equal(s.platform().describe().dribble, false);
+});
+
+test('APROPOS searches accessible identities and writes binding information to dynamic standard output', () => {
+  const s = new Session(stress());
+  try {
+    const show = printer(s.world);
+    const run = (source: string) => s.evaluate(source).map(x => show.print(x));
+    run('(defun probe-target () 42) (defvar probe-target :value)');
+    const result = run(`(let* ((src (make-package "SEARCH-SRC" :use nil))
+                              (alt (make-package "SEARCH-ALT" :use nil))
+                              (x (intern "Probe-Target" src)))
+                         (export x src) (use-package src alt)
+                         (values (length (apropos-list "prObE-tArGet"))
+                                 (count x (apropos-list "probe-target"))
+                                 (eq x (car (apropos-list :probe-target alt)))
+                                 (equal (apropos-list "probe-target" :cl-user) '(probe-target))))`);
+    // CL-USER, SEARCH-SRC and the keyword that the reader interned above.
+    assert.deepEqual(result, ['3', '1', 'T', 'T']);
+    assert.deepEqual(run('(with-output-to-string (*standard-output*) (apropos "target" :cl-user))')
+      .map(x => x.includes('PROBE-TARGET [function] [variable]')), [true]);
+    assert.deepEqual(run('(apropos "probe-target" :cl-user)'), []);
+    assert.deepEqual(run('(handler-case (apropos-list "abc" :unknown-package) (package-error () :missing))'), [':MISSING']);
+    s.world.heap.verify();
+  } finally { s.close(); }
+});
+
+test('ROOM and DISASSEMBLE read actual runtime counts and verified code with source locations', () => {
+  const s = new Session(stress());
+  try {
+    const text = (source: string) => s.world.heap.text(s.evaluate('(with-output-to-string (*standard-output*) ' + source + ')')[0]);
+    const minimal = text('(room nil)'), normal = text('(room)'), verbose = text('(room t)');
+    assert.match(minimal, /Heap: \d+ \/ \d+ words/);
+    assert.doesNotMatch(minimal, /GC:/);
+    assert.match(normal, /GC: \d+ collections/);
+    assert.doesNotMatch(normal, /Code:/);
+    assert.match(verbose, /Code: \d+ programs/);
+    s.evaluate('(defun show-code (x) (+ 7 x))', 'origin.lisp');
+    const code = text("(disassemble 'show-code)");
+    assert.match(code, /Verified bytecode SHOW-CODE/);
+    assert.match(code, /literal index=\d+ 7/);
+    assert.match(code, /origin.lisp:\d+-\d+/);
+    assert.match(code, /call count=2/);
+    assert.match(text("(disassemble '(lambda (y) (if y 1 2)))"), /branch pc=\d+/);
+    assert.match(text("(disassemble (let ((x 8)) (lambda () x)))"), /captures \[\d+=X\]/);
+    assert.match(text("(disassemble '(setf car))"), /Host function .*CAR/);
+    assert.match(text("(disassemble #'list)"), /Host function LIST/);
+    s.world.heap.verify();
+  } finally { s.close(); }
+});
+
+test('INSPECT navigates and updates a live object through the query stream and regular SETF functions', () => {
+  const s = new Session(stress());
+  try {
+    const [result, screen] = s.evaluate(`
+      (defclass inspect-item () ((data :initform (vector (list 8 9)))))
+      (let ((obj (make-instance 'inspect-item)) (out (make-string-output-stream)))
+        (with-input-from-string (in "? (:slot data) 0 :cdr (:set :car 42) :car :up :up :up (:set 0 (:ok)) :quit")
+          (let ((*query-io* (make-two-way-stream in out))) (inspect obj)))
+        (values (slot-value obj 'data) (get-output-stream-string out)))`);
+    assert.equal(printer(s.world).print(result), '#((:OK))');
+    const log = s.world.heap.text(screen);
+    assert.match(log, /Inspect fields with/);
+    assert.match(log, /inspect> /);
+    assert.match(log, /42  \[/);
+    s.evaluate('(let ((x (list 1))) (setf (cdr x) x) (inspect x))'); // EOF, cyclic object
+    s.world.heap.verify();
+  } finally { s.close(); }
 });

@@ -1,3 +1,5 @@
+import { loadStream, saveStream } from './stream-wire.ts';
+import { vector, type Ref, type Read } from './wire.ts';
 import { textCursor, type TextCursor } from './text-cursor.ts';
 import { stringLength, text } from './array-text.ts';
 import { arrayInfo, makeArray, rowMajorRef, vectorPush } from './arrays.ts';
@@ -12,7 +14,7 @@ export type Sink = (text: string, channel: 'output' | 'error') => void;
 /** Return a nonempty chunk, undefined for EOF or null if a poll would block. */
 export type Source = (wait: boolean) => string | null | undefined;
 
-type Port =
+export type Port =
   | { kind: 'source'; cursor: TextCursor }
   | { kind: 'input'; string: Word; start: number; end: number; at: number }
   | { kind: 'output'; chars: string[]; at: number; element: 'NIL' | 'CHARACTER' }
@@ -24,7 +26,7 @@ type Port =
   | { kind: 'broadcast'; streams: Word[] }
   | { kind: 'concatenated'; streams: Word[]; index: number }
   | { kind: 'two-way' | 'echo'; input: Word; output: Word; replay: boolean };
-type State = {
+export type State = {
   port: Port; open: boolean; column: number; last?: string;
   intercept?: { write: (text: string) => void; column: number };
 };
@@ -64,6 +66,8 @@ export class Streams {
   private pending: FileCursor[] = [];
   sink?: Sink;
   readInput?: Source;
+  /** Observe the terminal leaves only. Unread replay and lookahead are silent. */
+  record?: (text: string) => void;
 
   constructor(w: World, machine: Machine) {
     this.world = w;
@@ -82,8 +86,24 @@ export class Streams {
     for (const name of ['*DEBUG-IO*', '*QUERY-IO*']) bind(name, this.synonym(w.cl('*TERMINAL-IO*')));
   }
 
-  private register(word: Word, port: Port) {
-    const state: State = { port, open: true, column: 0 };
+  save(ref: Ref, include = (_: Word) => true) {
+    this.reap();
+    for (const state of this.states.values()) {
+      if (state.open && state.port.kind === 'source') throw Error('cannot save an active source reader');
+      if (state.open && state.port.kind === 'file') throw Error('cannot save an open file stream');
+    }
+    return [...this.states].filter(([key]) => include(key)).map(([key, state]) => saveStream(key, state, ref));
+  }
+
+  restore(data: unknown, read: Read) {
+    this.states.clear();
+    for (const item of vector(data)) {
+      const { key, state } = loadStream(item, read);
+      this.register(key, state.port, state);
+    }
+  }
+
+  private register(word: Word, port: Port, state: State = { port, open: true, column: 0 }) {
     this.states.set(word, state);
     this.world.heap.attach(word, () => edges(port), () => {
       this.states.delete(word);
@@ -285,7 +305,10 @@ export class Streams {
       if (!chunk) streamError(word, 'expected a nonempty input chunk or end of input');
       p.chunk = textCursor(chunk);
     }
-    return consume ? p.chunk.take() : p.chunk.peek();
+    if (!consume) return p.chunk.peek();
+    const c = p.chunk.take();
+    if (c !== undefined) this.record?.(c);
+    return c;
   }
 
   private receive(word: Word, consume: boolean, wait: boolean, binary?: boolean) {
@@ -414,7 +437,12 @@ export class Streams {
           case 'append':
             for (const c of value) vectorPush(this.world, this.world.heap.character(c), p.string, true);
             break;
-          case 'sink': if (value.length) this.sink?.(value, p.channel); break;
+          case 'sink':
+            if (value.length) {
+              this.sink?.(value, p.channel);
+              this.record?.(value);
+            }
+            break;
           default: streamError(x, 'expected an output stream');
         }
       }

@@ -8,7 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-export { NATIVE_SRC, buildHost, buildRuntime, compileToSo, hostTarget, linkAll, linkArgs } from '../native/build.ts';
+export { NATIVE_SRC, buildHost, buildNodeAddon, buildRuntime, compileToSo, hostTarget, linkAll, linkArgs } from '../native/build.ts';
 import { NATIVE_SRC, buildRuntime, compileToSo } from '../native/build.ts';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
 import type { Compiled } from '@go-go-golems/ctk-backend';

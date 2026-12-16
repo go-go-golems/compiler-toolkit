@@ -1,3 +1,4 @@
+import { entries, text, value, vector, type Read, type Ref } from './wire.ts';
 import { stringLength } from './array-text.ts';
 import { index, integerValue } from './bounds.ts';
 import { fault, typeFault } from './faults.ts';
@@ -18,6 +19,15 @@ export class Reading {
   private readonly io: Streams;
   private readonly active = new Map<Word, Reader>();
   private authority = false;
+  private readonly wrappers: { save(ref: Ref, include: (word: Word) => boolean): unknown; restore(data: unknown, read: Read): void }[] = [];
+
+  save(ref: Ref, include: (word: Word) => boolean) {
+    return this.wrappers.map(table => table.save(ref, include));
+  }
+  restore(data: unknown, read: Read) {
+    const wrappers = vector(data, this.wrappers.length);
+    this.wrappers.forEach((table, i) => table.restore(wrappers[i], read));
+  }
 
   constructor(w: World, machine: Machine, io: Streams) {
     this.world = w;
@@ -161,6 +171,33 @@ export class Reading {
     const wrappers = (dispatch: boolean) => {
       const cache = new Map<Handler, Word>(), operations = new Map<Word, Handler>();
       let serial = 0n;
+      const codec = entries(text, value);
+      const register = (closure: Word, handler: Handler) => {
+        const key = h.get(closure, 1), n = h.integerValue(key);
+        if (operations.has(key)) throw Error('duplicate reader operation in image');
+        if (n > serial) serial = n;
+        operations.set(key, handler);
+        cache.set(handler, closure);
+        h.attach(closure, () => [], () => {
+          operations.delete(key);
+          cache.delete(handler);
+        });
+        return closure;
+      };
+      this.wrappers.push({
+        save(ref, include) {
+          const saved = new Map<string, Word>();
+          for (const [handler, closure] of cache) {
+            if (!include(closure)) continue;
+            if (typeof handler !== 'string') throw Error('cannot save an unregistered reader callback');
+            saved.set(handler, closure);
+          }
+          return codec.write(saved, ref);
+        },
+        restore(data, read) {
+          for (const [handler, closure] of codec.read(data, read)) register(closure, handler);
+        },
+      });
       const wrap = m.binder((key, args) => {
         if (args.length !== (dispatch ? 3 : 2)) fault('wrong reader function argument count');
         const stream = io.input(args[0]), c = this.character(args[1]);
@@ -170,20 +207,13 @@ export class Reading {
           const form = frame.macro(operations.get(key)!, c, dispatch, n);
           return form ? [form.value] : [];
         } finally { if (!parent) frame.close(); }
-      });
+      }, dispatch ? 'READ-DISPATCH' : 'READ-MACRO');
       return (handler?: Handler) => {
         if (handler === undefined) return nil;
         if (typeof handler === 'bigint') return handler;
         const old = cache.get(handler);
         if (old !== undefined) return old;
-        const key = h.integer(++serial), closure = wrap(key);
-        operations.set(key, handler);
-        cache.set(handler, closure);
-        h.attach(closure, () => [], () => {
-          operations.delete(key);
-          cache.delete(handler);
-        });
-        return closure;
+        return register(wrap(h.integer(++serial)), handler);
       };
     };
     const ordinary = wrappers(false), dispatch = wrappers(true);

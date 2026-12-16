@@ -1,3 +1,4 @@
+import { entries, flag, oneOf, optional, replace, row, text, value, type Field, type Read, type Ref } from './wire.ts'
 import { Documented } from '@go-go-golems/compiler-toolkit'
 import type { Word } from './heap.ts'
 import type { Occurrence, Reader } from './reader.ts'
@@ -8,6 +9,20 @@ export type ReadMacro = (input: Reader, character: string, prefix?: number) => W
 export type Handler = string | ReadMacro | Word
 type Entry = { readonly terminating: boolean; readonly read: Handler; readonly sub?: Map<string, Handler> }
 type Syntax = 'space' | 'single' | 'multiple' | 'constituent'
+
+const handler: Field<Handler> = {
+  write(x, ref) {
+    if (typeof x === 'function') throw Error('cannot save an unregistered reader callback')
+    return typeof x === 'string' ? x : ref(x)
+  },
+  read: (x, read) => typeof x === 'string' ? x : value.read(x, read),
+  map: (x, move) => typeof x === 'bigint' ? move(x) : x,
+}
+const state = row({
+  mode: oneOf('upcase', 'downcase', 'preserve', 'invert'),
+  syntax: entries(text, oneOf('space', 'single', 'multiple', 'constituent')),
+  macros: entries(text, row<Entry>({ terminating: flag, read: handler, sub: optional(entries(text, handler)) })),
+})
 
 function character(c: string) {
   if ([...c].length !== 1) throw Error('expected one macro character')
@@ -29,6 +44,17 @@ export class Readtable extends Documented<{ caseMode: CaseMode }> {
   }
 
   protected settings() { return { caseMode: this.mode } }
+
+  /** @internal */
+  save(ref: Ref) { return state.write({ mode: this.mode, syntax: this.syntax, macros: this.entries }, ref) }
+
+  /** @internal */
+  restore(data: unknown, read: Read) {
+    const saved = state.read(data, read)
+    this.mode = saved.mode
+    replace(this.syntax, saved.syntax)
+    replace(this.entries, saved.macros)
+  }
 
   get caseMode() { return this.mode }
 

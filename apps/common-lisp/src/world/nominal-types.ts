@@ -1,6 +1,12 @@
+import { entries, list, optional, replace, row, value, type Read, type Ref } from './wire.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { World } from './world.ts';
+
+const nominalState = row({
+  marker: optional(value), tag: optional(value), parents: entries(value, list(value)),
+  classes: entries(value, value), pending: entries(value, value),
+});
 
 /** An ordered direct-superclass relation supplies all constraints. Both
  * nominal types and detachable classes use CLHS 4.3.5.1 for a total order. */
@@ -57,6 +63,26 @@ export abstract class NominalTypes {
   private readonly pending = new Map<Word, Word>();
   private readonly generics = new Set<Word>();
 
+  saveTypes(ref: Ref, live: (word: Word) => boolean) {
+    return nominalState.write({
+      marker: this.marker, tag: this.tag, parents: this.parents, classes: this.classes, pending: new Map([...this.pending].filter(([, cls]) => live(cls))),
+    }, ref);
+  }
+
+  restoreTypes(data: unknown, read: Read) {
+    const state = nominalState.read(data, read);
+    this.marker = state.marker;
+    this.tag = state.tag;
+    replace(this.parents, state.parents);
+    replace(this.classes, state.classes);
+    replace(this.pending, state.pending);
+    this.orders.clear();
+    // Generic function membership is re-established by the function owner.
+    this.generics.clear();
+    for (const cls of [...this.classes.values(), ...this.pending.values()])
+      if (!this.isClass(cls)) throw Error('invalid class identity in image');
+  }
+
   abstract of(value: Word): Word;
 
   protected generic(fn: Word) { return this.generics.has(fn); }
@@ -82,7 +108,7 @@ export abstract class NominalTypes {
 
   constructor(world: World) {
     this.world = world;
-    world.heap.roots(() => this.names());
+    world.heap.worldRoots(() => this.names());
     const group = (parent: string, ...children: string[]) => {
       const base = world.cl(parent);
       if (!this.parents.has(base)) this.parents.set(base, []);

@@ -1,3 +1,4 @@
+import { installInspection } from './inspection.ts';
 import { integerValue } from './bounds.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault } from './faults.ts';
@@ -22,8 +23,8 @@ export class Output {
   private readonly machine: Machine;
   private readonly printer: Printer;
   private readonly streams: Streams;
-  private readonly pretty: Pretty;
-  private readonly formatter: Formatter;
+  readonly pretty: Pretty;
+  readonly formatter: Formatter;
   private readonly report: (value: Word, stream: Word) => boolean;
   private readonly methods: MethodTable;
   private readonly defaults: Word[];
@@ -56,6 +57,7 @@ export class Output {
     const streamKey = world.keyword('STREAM');
     const escape = world.cl('*PRINT-ESCAPE*'), readable = world.cl('*PRINT-READABLY*');
     this.installDescription(methods, slotNames);
+    installInspection(streams, word => this.show(word));
     this.methods = methods;
     const generic = world.cl('PRINT-OBJECT'), any = world.types.requireClass(t);
     this.defaults = [any, world.types.requireClass(world.cl('STANDARD-OBJECT')),

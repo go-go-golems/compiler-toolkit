@@ -1,0 +1,20 @@
+.gate.d/62-files.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts
+.gate.d/69-image.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-files.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts, 69-image.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-system for ctk-cl-017-system on tree 6c26cfe2e4f084a6 (HEAD f836d75 + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/portable-files                   x64
+  required    cl/image                            x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/portable-files, cl/image)
+submitted r1: test ctk-cl/017-system: 3 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/017-system (r1) on tree 6c26cfe2e4f084a6 after 0:07: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/image,cl/portable-files,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 4144b7d98f2e; this checkout is tree 2432fd9acc6761d7)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/portable-files @x64               laptop    checks-off 6, checks-on 6
+pass  cl/image @x64                        laptop    checks-off 3, checks-on 3
+removed .gate.d/69-image.local.ts
+removed .gate.d/62-files.local.ts

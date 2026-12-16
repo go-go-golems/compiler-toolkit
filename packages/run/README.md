@@ -103,6 +103,25 @@ Use `tk.instrument` to observe `window.target`, `window.assemble`, the first `wi
 
 The [loader](src/native/window.c) calls the generated ABI array entry without installing guest signal handlers. It clears the borrowed address before returning to JavaScript. Native code runs with the privileges and stack of the Node process. The frontend is responsible for termination and practical stack usage. Use the separate host for programs requiring guest traps or persistent state.
 
+## Building a reviewed Node-API module
+
+Use `buildNodeAddon(output, args)` from `@go-go-golems/ctk-run/native` to
+compile C sources into a host addon on Linux x86-64 or AArch64. It finds the
+same Node headers as the native window, passes each argument directly to the
+C compiler and atomically publishes the result. Inputs are trusted host code
+and compiler arguments. Keep them outside guest control.
+
+```ts
+const file = buildNodeAddon(join(privateDirectory, 'bridge.node'), [
+  join(sources, 'bridge.c'), '-I', includeDirectory, '-lm',
+])
+const bridge = createRequire(import.meta.url)(file)
+```
+
+The caller owns the private directory, chooses a unique module path, and loads
+and cleans up the module. The fixed-memory window and Common Lisp bindings
+share this build step and each defines its own calling convention.
+
 ## Commands
 
 Programs with a WASI preview 1 entry point export `_start` and memory. Each command invocation creates a new instance or process. The host supports byte input, arguments, environment entries, and the file system specified by the caller.

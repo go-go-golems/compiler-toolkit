@@ -208,5 +208,5 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
     return [nil];
   });
   machine.define('USER-HOMEDIR-PATHNAME', [0, 1], () => [nil]);
-  return { of, defaults, physical };
+  return { of, defaults, physical, hosts };
 }

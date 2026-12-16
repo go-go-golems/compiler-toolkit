@@ -1,4 +1,6 @@
 import { Documented, tk } from '@go-go-golems/compiler-toolkit';
+import { entryPoint, Image, readImage, restoreImage, saveImage } from './image.ts';
+import type { ArtifactLimits } from './artifact.ts';
 import { installCompilation } from './compiler-symbols.ts';
 import { Conditions, type Prompt } from './conditions.ts';
 import type { Debugger } from './debugger.ts';
@@ -82,7 +84,7 @@ export class KernelSession extends Documented {
     this.classes = new Classes(world, this.machine, this.macros, this.generics, this.conditions.classes);
     this.customLiteral = installLoadForms(world, this.machine, this.generics, this.classes);
     installCompilation(this.macros, this.conditions);
-    this.platformServices = new Platform(world, this.machine);
+    this.platformServices = new Platform(this.streams);
     this.release = world.heap.roots(() => this.result);
     this.paths.installCompiler({
       compile: (info, source, save) => this.nested(() => this.conditions.compiling(() =>
@@ -141,8 +143,10 @@ export class KernelSession extends Documented {
     this.release = undefined;
     this.listeners.clear();
     this.result = [];
-    try { this.streams.dispose(); }
-    finally {
+    try {
+      try { this.platformServices.close(); }
+      finally { this.streams.dispose(); }
+    } finally {
       this.conditions.close();
       this.classes.close();
       this.generics.close();
@@ -154,7 +158,21 @@ export class KernelSession extends Documented {
       streams: this.streams.describe(), dispatch: this.generics.lookup.describe() };
   }
 
-  private submit<T>(perform: () => T) {
+  protected runtime() {
+    return {
+      machine: this.machine, generics: this.generics, classes: this.classes, conditions: this.conditions,
+      streams: this.streams, reading: this.reading, paths: this.paths, platform: this.platformServices, backend: this.backend,
+    };
+  }
+
+  protected invokeEntry(entry: { package: string; name: string } | undefined, args: Word[]) {
+    return this.submit(() => {
+      this.result = this.machine.call(entryPoint(this.machine, entry), args);
+      return this.result.slice();
+    });
+  }
+
+  protected submit<T>(perform: () => T) {
     if (!this.release) throw Error('session is closed');
     if (this.running) throw Error('session is already evaluating');
     this.running = true;
@@ -327,19 +345,63 @@ function standardLibrary() {
   return prepared;
 }
 
+// Only restore() constructs this startup request. Decode the byte envelope
+// before preparing any host services. Never prepare the source library on
+// the image path, even for passive describe() in a fresh process.
+class Resume {
+  readonly world: World;
+  readonly data: unknown[];
+  readonly configure?: (session: Session) => void;
+  constructor(world: World, data: unknown[], configure?: (session: Session) => void) {
+    this.world = world;
+    this.data = data;
+    this.configure = configure;
+  }
+}
+
+export function restore(bytes: Uint8Array, configure?: (session: Session) => void,
+    limits?: ArtifactLimits, world = new World()) {
+  return new Session(new Resume(world, readImage(bytes, limits), configure));
+}
+
 /** Prepare source once. Every target owns its functions, cells and literals. */
 export class Session extends KernelSession {
-  constructor(world = new World()) {
-    super(world);
+  private readonly initialized: ReturnType<typeof restoreImage> = { entry: undefined, library: [] };
+
+  constructor(input: World | Resume = new World()) {
+    super(input instanceof Resume ? input.world : input);
     try {
-      for (const { unit } of standardLibrary()) this.load(unit);
+      if (input instanceof Resume) {
+        this.initialized = this.submit(() => {
+          input.configure?.(this);
+          return restoreImage(this.runtime(), input.data);
+        });
+      } else {
+        const files = standardLibrary();
+        for (const { unit } of files) this.load(unit);
+        this.initialized = { entry: undefined, library: describeLibrary(files) };
+      }
     } catch (error) {
       this.close();
       throw error;
     }
   }
 
+  /** Configure a reusable export. Only save() visits the current world. */
+  image() {
+    return new Image(entry => this.submit(() => saveImage(this.runtime(), this.initialized.library, entry)),
+      this.initialized.entry);
+  }
+
+  /** Invoke the stored name in the current world, observing any redefinition. */
+  start(...args: Word[]): readonly Word[] { return this.invokeEntry(this.initialized.entry, args); }
+
   override describe() {
-    return { ...super.describe(), library: describeLibrary(standardLibrary()) };
+    const library = this.initialized.library.map(({ units, literals, initializers }, i) => {
+      const { name, file, sha256, requires, functions, macros } = sources[i];
+      return { name, file, sha256, units, literals, initializers,
+        requires: [...requires], functions: [...functions], macros: [...macros] };
+    });
+    return { ...super.describe(), library };
   }
 }

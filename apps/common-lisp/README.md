@@ -247,8 +247,7 @@ session.close()
 
 Inspection returns detached facts and leaves the resolver untouched. Trusted
 hosts can install a synchronous function on an interned symbol or its SETF name
-in the same World. Its arity
-is a count or `[minimum, maximum?]`. The machine checks argument count and
+in the same World. Its arity is a count or `[minimum, maximum?]`. The machine checks argument count and
 retains the argument words during the call. Use `heap.scope` to retain new words
 across further allocations. Return one packet of zero or more words.
 `(provide :demo)` adds `"DEMO"` to the dynamic `*modules*` list once. `(require :demo)`
@@ -256,6 +255,63 @@ consults the list with case-sensitive string equality. For an absent name it
 resolves paths once and calls LOAD on each in order using the current session.
 Passing paths directly to REQUIRE replaces the lookup. The loaded module calls
 PROVIDE when ready. Install a filesystem provider for actual loads.
+
+### Time
+
+The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns
+all nine components. A supplied zone counts rational hours west of Greenwich
+in whole seconds. The calendar uses integer arithmetic across Gregorian cycles,
+including years beyond the host date range. Two-digit years occupy the century
+starting 50 years before the session's current year. FILE-WRITE-DATE uses the
+same epoch, January 1, 1900.
+
+The three clock callbacks and delay use integer microseconds. The Unix clock
+drives civil time. The elapsed and process CPU clocks drive the corresponding
+internal time functions, with `INTERNAL-TIME-UNITS-PER-SECOND` set to 1,000,000.
+The Node defaults use Date.now(), process.hrtime.bigint(), process.cpuUsage()
+and a synchronous Atomics.wait(). Hosts without a CPU clock or a blocking
+wait primitive must supply the corresponding callback before use.
+
+```ts
+let micros = 0n
+session.platform()
+  .clock('unix', () => micros)
+  .clock('elapsed', () => micros)
+  .clock('cpu', () => 0n)
+  .delay(us => { micros += us })
+session.evaluate('(sleep 1/3) (get-internal-real-time)') // 333334
+```
+
+### Interactive inspection
+
+- `(apropos-list "read" :cl-user)` searches accessible symbols by the same
+  case rules as CTK strings. Omitting the package or passing NIL searches all
+  packages, preserving distinct namesakes and deduplicating inherited identities.
+  APROPOS writes matches and binding kinds to dynamic standard output.
+- `(room nil)` displays occupied and available heap capacity. ROOM adds
+  collection statistics. `(room t)` includes package and code counts.
+- `(disassemble 'f)` prints verified instruction offsets, operands, literals
+  and source spans. It accepts a function, symbol, SETF name or lambda expression.
+  A lambda expression is compiled anonymously. A host function is identified
+  by its registered name when available. The listing shows the common bytecode
+  representation, including for code that has a native executable.
+- `(inspect object)` runs a command loop on `*query-io*`. Enter `:car`,
+  `:cdr`, `:value`, `:function`, a row-major array index or `(:slot name)` to
+  descend. Enter `:up` to return to the parent. `(:set field datum)` uses
+  the ordinary SETF function. Enter `?` for help or `:quit` to leave. The
+  command reader disables `*read-eval*` and values are literal data.
+
+### Terminal recording
+
+`(dribble "session.log")` opens a transcript through the session's filesystem
+provider, appending to an existing file. A second path closes the previous file
+first. `(dribble)` and session close finish recording. The file receives consumed
+terminal input and writes to terminal output and error channels, including
+through aliases. Peeks, UNREAD-CHAR replay and private string streams do not
+duplicate characters. The bundled Repl adds input lines and printed results
+through `session.platform().record(text)`. Other interactive hosts can record
+their own out-of-band text the same way. `platform.describe().dribble` reports
+whether a transcript is open. `platform.assertIdle()` rejects an active transcript.
 
 ## Recovering before unwind
 
@@ -360,6 +416,55 @@ try {
 - `file.instantiate(world, graph => …)` visits a fresh [stage graph](src/world/backend.ts) for each linked unit. Read `graph.get('core')` for the resolved program and `graph.get('bytecode')` for its relocated instructions. The visitor must return the actual result packet for an initializer. `Session.load` supplies that visitor and the appropriate dynamic bindings for ordinary use. Code that previously received a Core object directly must use the graph. If a tool changes Core, invalidate the supplied bytecode stage before reading it again.
 - `LOAD-TIME-VALUE` compiles its expression in an empty lexical environment. A compiled file computes the primary result once per site per load. A closure can reuse the resulting object across calls. A second load evaluates the site again.
 - `file.encode()` produces a versioned `Uint8Array` containing Core, literal slots and ordered initializer actions. `CompiledFile.decode(bytes, { maxBytes, maxDepth, maxItems })` checks framing, schema, graph references, action dependencies and Core before any initializer runs. All three limits are optional. The receiving world resolves packages as needed and lowers Core after relocation. In-process files retain their verified bytecode. The checksum detects corruption. Only load artifacts from trusted sources with a matching runtime revision. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/design-doc/01-compiling-common-lisp-macros-and-top-level-forms-in-a-live-environment.md) for phase rules and lifetimes.
+
+## Saving a running Lisp session
+
+Use a compiled file when loading definitions should execute their top-level
+forms. A session image instead preserves their current values, including
+mutable closure cells, old functions, package identities and class revisions.
+
+```ts
+import { Session, restore } from '@go-go-golems/ctk-common-lisp';
+
+const session = new Session();
+session.evaluate('(defvar *n* 40) (defun next () (incf *n*)) (next) (next)');
+const exportPlan = session.image().entry('COMMON-LISP-USER', 'NEXT')
+  .doc(({ params }) => ({ summary: 'Save the counter for ' + params.entry?.name }));
+const plan = exportPlan.describe();  // configuration only, no heap traversal
+const bytes = exportPlan.save();
+session.close();
+
+const fresh = restore(bytes);
+try {
+  const [x] = fresh.start();   // explicit call of NEXT in the restored world
+  console.log(fresh.world.heap.integerValue(x));  // 43n
+} finally {
+  fresh.close();
+}
+```
+
+The entry is optional. Each save visits the world at the time of that
+call. A restored session supports `evaluate`, `compile`, `load` and further
+images. The entry is a package and function name, so later rebinding applies.
+Use exact package and symbol spellings. Each session has independent storage.
+
+The host chooses IO, registered functions and an execution backend for the
+new session. For example, `restore(bytes, s => s.files(files).use(native(nativeWindow)))`
+rebuilds the saved Core programs as native regions. Omit `use` for the VM.
+The callback runs once while the fresh kernel is idle, before reconnecting
+saved names. Install the same named platform operations there. Evaluation
+and nested saves during setup are unavailable. The optional third argument
+sets the same `ArtifactLimits` as a compiled file.
+
+Only accept images from a trusted producer using the matching runtime and
+library. Images contain executable programs. The version and checksum catch
+format changes and accidental damage. Authenticate the bytes separately.
+Close file streams, readers, foreign resources and DRIBBLE first. An opaque
+reader callback or retained host continuation with no image representation
+prevents a save. Temporary host roots, dispatch caches, descriptors for
+native code, host pointers and host callbacks never become saved capabilities.
+String and composed streams retain their logical positions. Standard IO
+attaches to the new host.
 
 ## Selecting a second backend
 

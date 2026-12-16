@@ -260,6 +260,7 @@ export class CompiledFile extends Documented<Summary> {
     const loaded = new Map<Slot, Word>();
     const pending: { shell: Word; fields: Slot[]; offset: number }[] = [];
     const specs: { expected: Word; actual: Word }[] = [];
+    const types: { slot: Slot; actual: Word }[] = [];
     const load = (slot: Slot): Word => {
       const known = loaded.get(slot);
       if (known !== undefined) return known;
@@ -306,7 +307,7 @@ export class CompiledFile extends Documented<Summary> {
           pending.push({ shell: word, offset: structureStart, fields: literal.fields });
           // Type syntax can itself be a list. Compare only after the pending
           // shells of this unit have been populated.
-          literal.layout.forEach(({ type }, i) => specs.push({ expected: load(type), actual: d.fields[i].type }));
+          literal.layout.forEach(({ type }, i) => types.push({ slot: type, actual: d.fields[i].type }));
           return word;
         }
         case 'pair': case 'vector': case 'array':
@@ -325,9 +326,17 @@ export class CompiledFile extends Documented<Summary> {
             (this.literals[destination]?.kind !== 'load-time-value' || loaded.has(destination)))
           throw Error('invalid load-time result slot');
         const graph = link(program, slot => load(Number(slot)));
-        while (pending.length) {
-          const { shell, fields, offset } = pending.pop()!;
-          for (let i = 0; i < fields.length; i++) h.set(shell, i + offset, load(fields[i]));
+        while (pending.length || types.length) {
+          while (pending.length) {
+            const { shell, fields, offset } = pending.pop()!;
+            for (let i = 0; i < fields.length; i++) h.set(shell, i + offset, load(fields[i]));
+          }
+          // Type syntax can itself refer to a structure. Defer even this
+          // edge to avoid recursion through a long descriptor chain.
+          while (types.length) {
+            const { slot, actual } = types.pop()!;
+            specs.push({ expected: load(slot), actual });
+          }
         }
         for (const { expected, actual } of specs)
           if (!equal(world, 'EQUAL', expected, actual)) throw Error('incompatible structure slot type');

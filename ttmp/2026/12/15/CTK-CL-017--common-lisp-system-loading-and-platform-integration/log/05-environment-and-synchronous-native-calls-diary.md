@@ -188,3 +188,208 @@ Read the host example in apps/common-lisp/README.md, world/platform.ts and the E
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
 ```
+
+## Step 4 — Exercise exact calendar arithmetic against SBCL
+
+Commit `992fbb06a1cd3049145c7895dd584454bbcfb304` installed named host functions. The next group consists of six missing standard functions, the internal time constant and a shared conversion for FILE-WRITE-DATE.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Moved GET-UNIVERSAL-TIME into world/calendar.ts. Added both internal clocks, GET-DECODED-TIME, ENCODE-UNIVERSAL-TIME, DECODE-UNIVERSAL-TIME and SLEEP. The platform owns clock and delay callbacks. Added an SBCL comparison at every UTC month end from 1900 through 2299 in four zones, plus stress tests of two-digit years, leap centuries, a bignum year, subsecond times and clock independence.
+
+### Why
+
+The Gregorian calendar repeats every 400 years. The year estimate counts 365 days per year inside one cycle. At most 97 leap days remain in that cycle, so the estimate can be high by at most one year. One correction followed by a month scan works even for arbitrarily large years. A host Date conversion would limit the year range.
+
+### What worked
+
+The [oracle](../sources/32-reference-results.txt) checked all nine decoded values and exact encode round trips in 19,200 cases. Four focused tests passed in each mode, [3.14 s and 2.95 s](../sources/32-calendar-results.txt). [Gate fa76cff200bbbbff](../sources/32-calendar-verified.txt) rechecked types, both modes and the comparison after restoring the planted fault.
+
+### What didn't work
+
+I temporarily omitted the 400-year exception from daysInMonth. The second command below failed as intended with `AssertionError [ERR_ASSERTION]: 3160857599 59 59 23 29 2 2000 1 NIL 0`. The [diff](../sources/32-century-fault-results.txt) shows March 1 in place of February 29. I restored the exception and repeated the first command.
+
+### What I learned
+
+[Decoded time](https://www.lispworks.com/documentation/HyperSpec/Body/25_ada.htm) allows two-digit years in a sliding century. Explicit zones count rational hours west in whole seconds. CTK chooses a fixed UTC session, which also avoids reading local clock configuration.
+
+### What was tricky to build
+
+Rounding after adding the epoch delta avoids truncating a negative Unix timestamp toward zero. Convert a requested SLEEP duration to the ceiling of its exact rational value in microseconds. The delay is injectable, so the tests never require a wall-clock threshold.
+
+### What warrants a second pair of eyes
+
+Node supplies all three clocks and synchronous Atomics.wait. Embeddings without a CPU clock or a blocking primitive must supply their own callbacks. Documented this bound in the app README.
+
+### What should be done in the future
+
+Use the existing stream and machine context for dynamic APROPOS, INSPECT, DISASSEMBLE, ROOM and DRIBBLE.
+
+### Code review instructions
+
+Read world/calendar.ts, src/host.ts and the cross-check in scripts/32-calendar.mjs. The comparison script runs only on x64 with SBCL. The deterministic platform tests run in both checks modes.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+```
+
+## Step 5 — Record terminal interaction and guard image creation
+
+After `985e0d29099fde284760b6365d72861b2224ff90`, the remaining standard platform names include DRIBBLE. A public transcript must remain live across calls and be closed when its session ends.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added a terminal observer at the two physical endpoints in world/streams.ts. Platform opens its transcript through the actual Lisp OPEN, holds the stream in a heap root, and closes it using the file cursor. Added platform.assertIdle(), a detached dribble flag, and platform.record(text) for REPL input lines and printed results. An ordinary Session.close commits an open transcript before the stream system aborts other outstanding files.
+
+### Why
+
+Wrapping the dynamic standard streams would interfere with user bindings and miss writes through older aliases. At the terminal leaves, a replayed character and a peek have separate code paths from a new consumed character. The interactive client processes its own lines and result strings outside these streams.
+
+### What worked
+
+[Local Gate 58e0bfd6577ad8c0](../sources/33-dribble.txt) passed type checking, the SBCL calendar check and [five tests per mode](../sources/33-dribble-results.txt). The transcript retained Unicode, appended to its original file, switched files, survived collection and recorded a two-line REPL form just once. Opening without a provider signaled a Lisp FILE-ERROR as expected.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+An existing recording is closed when another starts. This is an implementation choice allowed by [DRIBBLE](https://www.lispworks.com/documentation/HyperSpec/Body/f_dribbl.htm). The OPEN path uses explicit APPEND and CREATE options, as the existing APPEND default rejects a missing file.
+
+### What was tricky to build
+
+A read request can pull a whole chunk, including characters the caller never consumes. The transcript writes just the characters returned by the terminal cursor, so later characters can appear in a different transcript.
+
+### What warrants a second pair of eyes
+
+Check that Session.close still runs Streams.dispose if finishing a transcript raises a file error. Interactive hosts with their own input loops should record their UI through platform.record().
+
+### What should be done in the future
+
+Extend the same idle check to synchronous foreign calls and open handles.
+
+### Code review instructions
+
+Read the DRIBBLE test with world/streams.ts, world/repl.ts and world/platform.ts. Verify the open file count falls to zero on an explicit stop.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+```
+
+## Step 6 — Complete inspection and package search through live object protocols
+
+Commit `cb79800a551f13bb3e84cb67105446151c9469dd` handled DRIBBLE. This step completes the remaining five environment operations, making 23 substantive bindings in the platform branch. File loading and compilation have their own owner.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added APROPOS-LIST and APROPOS to package operations using the existing spelling, package resolution, inherited symbols, case rules and binding cells. Added ROOM, DISASSEMBLE and INSPECT beside DESCRIBE. The command loop navigates and edits CLOS slots, conses, arrays and symbol bindings through established Lisp functions. Machine.functionCode borrows the verified program and function while the closure is live.
+
+### Why
+
+The existing Lisp object system already owns slot access, SETF and acceptable value types. A private editor would diverge from those rules. Sharing the bytecode pool gives disassembly literal values and instruction spans from the actual loaded code.
+
+### What worked
+
+[Gate 242b75cbe28a466b](../sources/34-verified.txt) passed type checking and [eight tests in both checks modes](../sources/34-verified-results.txt), including a CLOS instance containing a vector of lists. The query stream navigated to the second cons, changed its car to 42, read it back, navigated up the path and replaced the vector element. Durations were 7.13 s and 7.23 s. Submitted remote r8215 for both CPU architectures and the SBCL comparison.
+
+### What didn't work
+
+The first focused Gate command failed in the APROPOS fixture. [The assertion](../sources/34-inspection-results.txt) reported `actual: [ '3', 'T', 'T' ], expected: [ '2', 'T', 'T' ]`. The reader had already interned :PROBE-TARGET in KEYWORD. I counted all three matching identities and explicitly checked that the inherited identity occurs once. Normalized trailing spaces in the saved assertion. `rg -n 'define\(.READ.|READ-EVAL|function read' apps/common-lisp/src/world/reading.ts |head -18` reported `rg: apps/common-lisp/src/world/reading.ts: IO error for operation on apps/common-lisp/src/world/reading.ts: No such file or directory (os error 2)`. The file is read.ts.
+
+### What I learned
+
+[APROPOS](https://www.lispworks.com/documentation/HyperSpec/Body/f_apropo.htm) returns zero values. [DISASSEMBLE](https://www.lispworks.com/documentation/HyperSpec/Body/f_disass.htm) compiles a lambda expression without installing a definition. [ROOM](https://www.lispworks.com/documentation/HyperSpec/Body/f_room.htm) has three detail levels. [INSPECT](https://www.lispworks.com/documentation/HyperSpec/Body/f_inspec.htm) permits an implementation-specific interactive protocol.
+
+### What was tricky to build
+
+A command can allocate, transfer control, mutate the object under inspection or reach an earlier object via a cycle. A traced path keeps ancestors live. Each command is rooted only while processed and the path is released on every exit.
+
+### What warrants a second pair of eyes
+
+DISASSEMBLE reports the common verified code even when an executable is attached to it. Host functions display their identity. The query reader binds *READ-EVAL* to NIL and reads replacement data literally.
+
+### What should be done in the future
+
+Probe the Node-API and SQLite behavior before relying on those features for foreign calls.
+
+### Code review instructions
+
+Read world/inspection.ts together with world/output.ts and the three focused tests. Compare scope handling in world/packages.ts with the adjacent package iterators.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/platform,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+```
+
+## Step 7 — Build the second Node addon and probe SQLite before generating bindings
+
+Commit `c9d95e36c6894cc2b423575cbed0bc6d60c06c85` completed the environment behavior. The next step needed a shared compile operation for two in-process C clients that use different calling conventions.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Searched for Node-API builders. The native window in packages/run used the only one. Extracted buildNodeAddon(output, args) there, retained the compiler, header lookup and atomic rename, and gave the window the same explicit source and linker inputs it used before. Added a two-source package test, an argument-type check and a ticket probe using SQLite 3.54.1.
+
+### Why
+
+Both clients load a .node file from a private directory. Both need the installed Node headers and atomic publication. The window consumes a fixed scratch array and cannot offer callbacks or own resources. The probe uses only the shared build step.
+
+### What worked
+
+[Gate 9790a73eb827cb6e](../sources/35-ffi-probe.txt) built a temporary addon and SQLite. The [probe](../sources/35-probe-results.txt) round-tripped INT64_MIN, a Uint8Array and a tagged external. SQLite supplied Unicode, empty text and NULL to a scoped callback. Returning one stopped after that row. A second query and close succeeded. [Gate 9cbdccfd89b82e5f](../sources/35-native-build.txt) type-checked packages/run and passed 24 tests in each mode. Remote r8231 was submitted for both hosts.
+
+### What didn't work
+
+An initial filename guess `cat packages/run/src/native/index.ts |head -42` reported `cat: packages/run/src/native/index.ts: No such file or directory`. `rg -n 'buildWindowLoader|nativeWindow' packages/run/src/{index.ts,native/window*}` reported `rg: packages/run/src/index.ts: No such file or directory (os error 2)`. Package exports point to src/run/native.ts. After the probe completed, `ls -ld /tmp/ctk-ffi-probe-* 2>/dev/null |head -2` returned `zsh:1: no matches found: /tmp/ctk-ffi-probe-*`. Its temporary directory had already been cleaned up.
+
+### What I learned
+
+[Node-API type tags](https://nodejs.org/api/n-api.html#napi_type_tag_object) work on externals. [sqlite3_exec](https://www.sqlite.org/c3ref/exec.html) returns SQLITE_ABORT after a nonzero callback result. The first probe confirmed both contracts in this environment before adopting them in generated code.
+
+### What was tricky to build
+
+The native test includes an external with a lifetime limited to one invocation. A general binding needs retirement, checks against the registering declaration, and an independent callback record for every active invocation.
+
+### What warrants a second pair of eyes
+
+The helper accepts trusted compiler arguments and provides no sandbox. A guest must never receive this entry point. The C probe uses a fixed reviewed callback only. Generated wrappers will catch and defer errors before returning through SQLite.
+
+### What should be done in the future
+
+Compile reviewed typed operations over borrowed buffers, owned handles and synchronous callbacks. Connect each to the platform registration path and test resource lifetime through nonlocal exits.
+
+### Code review instructions
+
+Review packages/run/src/native/build.ts and window-image.ts, then scripts/35-node.c and 35-node.mjs. SQLite is the existing pinned data dependency from the C and workbench suites.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-probe,typecheck/packages/run; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites test/packages/run,typecheck/packages/run; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/ffi-probe,test/packages/run,typecheck/packages/run; npm run -s gate -- unlink 67-foreign.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8231
+```

@@ -249,3 +249,55 @@ Inspect `test/portable.test.ts` and the extensions to `unit.test.ts`, `load-time
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
 ```
+
+## Step 5 — Use the same evaluator for nested file operations
+
+**Commit** `4bf6ae8` installed Lisp COMPILE-FILE and LOAD. The ASDF port confirmed that its SAMPLE system returned 41 and 42 on this revision.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Connected Paths to the existing reader, phase processor and machine. The debugger and nested file calls now share the saved packet scope.
+- Compiled from a merged pathname, published through an exclusive sibling temporary, and emitted detached events recording compile-only decisions.
+- Loaded trusted compiled files by extension or magic. Read character streams incrementally and borrowed positioned binary file streams. Kept file, package and readtable bindings scoped to the appropriate operation.
+
+### Why
+
+The host submission guard rejects concurrent entry. A Lisp form already owns the active machine and can call another file while a dynamic handler or catch is installed. [LOAD](https://www.lispworks.com/documentation/HyperSpec/Body/f_load.htm) and [COMPILE-FILE](https://www.lispworks.com/documentation/HyperSpec/Body/f_cmp_fi.htm) bind different pairs of pathnames.
+
+### What worked
+
+Tree `7682b141281e1d2b` passed five checks per mode plus type checking. Tree `e2fdb849dadb79df` passed nine per mode after adding warning flags, output control, reader mutation, partial reads and write failures.
+
+### What didn't work
+
+`rg -n 'Buffer.from\(.+base64|process.arch' ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts *.mjs apps/common-lisp -g '*.mjs' 2>/dev/null |head -8` initially gave `zsh:1: no matches found: *.mjs`. I searched existing project code without an unquoted glob.
+
+### What I learned
+
+A file compiled to a temporary extension may later be renamed. The load operation recognizes the header independently, and ignores a source external format when it has a compiled unit.
+
+### What was tricky to build
+
+A thrown Lisp packet must pass across nested file calls without translation into FILE-ERROR. The only catch sites converting errors are synchronous host operations and byte decoding. A caller-supplied stream remains open and retains its exact read position.
+
+### What warrants a second pair of eyes
+
+Check the nested transfer test in `compile-file.test.ts`. A readtable macro installed by one form changes how a later form reads. A throw runs cleanup in both frames, then the caller reads 173 from its original stream.
+
+### What should be done in the future
+
+Exercise actual file bytes between uu and bling, execute both backends and compare SAMPLE edit results to SBCL. Inspect failure injection at close and at rename.
+
+### Code review instructions
+
+Read `file-loader.ts`, `session.ts`, `read.ts` and `files.ts` in order. The narrower command below covers only the file operations and workspace type checks.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-calls,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/file-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
+```

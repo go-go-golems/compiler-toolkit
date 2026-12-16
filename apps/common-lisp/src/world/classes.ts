@@ -22,7 +22,9 @@ export class Classes {
   private readonly w: World;
   private readonly machine: Machine;
   private readonly methods: MethodTable;
-  private readonly layouts: Layouts;
+  readonly layouts: Layouts;
+  private readonly reader: (slot: Word) => Word;
+  private readonly writer: (slot: Word) => Word;
   private readonly updating = new Set<Word>();
   private readonly conditions: ConditionClasses;
 
@@ -32,6 +34,8 @@ export class Classes {
     this.machine = machine;
     this.methods = methods;
     this.layouts = new Layouts(w);
+    this.reader = machine.binder((slot, [obj]) => [this.access('SLOT-VALUE', obj, slot)], 'CLASS-READER');
+    this.writer = machine.binder((slot, [v, obj]) => [this.access('SETF', obj, slot, v)], 'CLASS-WRITER');
     macros.macro('DEFCLASS', (s, args) => classForm(s, args, false));
     machine.define('CTK:DECLARE-CLASS', 2, ([name, supers]) =>
       [w.types.findClass(name) ?? w.types.defineStandard(name, unpack(w, supers))]);
@@ -70,9 +74,7 @@ export class Classes {
     descriptor.methods = [];
     for (const [fn, { slot, write }] of d.access) {
       const specializers = write ? [w.types.requireClass(w.t), cls] : [cls];
-      const method = methods.builtin(fn, specializers,
-        ([a, b]) => [write ? this.access('SETF', b, slot, a) : this.access('SLOT-VALUE', a, slot)],
-        { captures: [slot] });
+      const method = methods.builtin(fn, specializers, (write ? this.writer : this.reader)(slot));
       descriptor.methods.push(method);
     }
     return cls;

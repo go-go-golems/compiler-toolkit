@@ -1,0 +1,15 @@
+.gate.d/83-service-heap.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/83-service-heap.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 83-service-heap.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/83-service-heap.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-07-service for ctk-perf07-closures on tree b6ae4f5370fe4002 (HEAD 08d70cf + changes): 2 demands, 2 items before listing
+  required    cl/service-scan-probe               x64
+  required    cl/service-scan-probe               arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree b6ae4f5370fe4002 in 4.4 s
+uu: copied tree b6ae4f5370fe4002 in 10.7 s
+submitted r11058: test ctk/cl-perf-07-service: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-07-service (r11058) on tree b6ae4f5370fe4002 after 0:04: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/service-scan-probe: part of test's plan
+  (judged by the expectations it was submitted with, config dc7f923bd0b4; this checkout is tree b72735d0a806c338)
+pass  cl/service-scan-probe @x64           uu        ok 1
+pass  cl/service-scan-probe @arm64         bling     ok 1

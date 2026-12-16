@@ -245,3 +245,168 @@ Use the [raw observations](../sources/clperf07-service.jsonl), [timing receipt](
 ### Technical details
 
 There are no clock fields in check blocks. The source producer uses `trial=check` in the measured file too. For each measured worker the controller has a `latency_ns` array of 1,000 values per command. The p99 is the 990th smallest and the maximum is the 1,000th.
+
+## Step 5: Design a scanner and capacity comparison
+
+**Commit (sustained baseline)** — `2bc74b2`. The application data justified a direct test of collector duration, entry frequency and memory. The coordinator requested an isolated follow-up on the same branch.
+
+### Prompt Context
+
+**User prompts (verbatim)**
+
+> what does "reconstructing the suspended lisp calls" mean?
+
+> should we try different garbage collection architectures? the GC Handbook got a new release recently in 2025 I think, I think a lot of progress has been made. What kind of GC do we use?
+
+**Assistant interpretation** — The coordinator handles the conceptual answer. Test two existing scanner choices and two capacities on the warm application, keeping the execution engine fixed.
+
+**Inferred user intent** — Determine whether measured collector behavior warrants a new architecture.
+
+### What I did
+
+- Read `heap.ts`, `node-heap.ts`, PERF-05's scanner setup, CL-016's compaction wrapper and the existing `restore` world injection example.
+- Created a [second design](../reference/52-scanner-and-capacity.md) with `docmgr doc add` before implementing the new experiment. Defined the timer boundary, liveness controls, comparison units and limits.
+
+### Why
+
+At eleven collections per 1,000 reports the baseline p99 is precisely on a collection. Changing frequency independently of scanner cost should distinguish rank effects from shorter pauses.
+
+### What worked
+
+The VM can restore into an explicit World with either heap. The existing service controller already handles both command orders and exact replies.
+
+### What didn't work
+
+`rg -n 'compact|collect|constructor|initialWords|maxWords|arena|capacity' apps/common-lisp/src/world/{heap,node-heap}.ts` reported `rg: apps/common-lisp/src/world/node-heap.ts: No such file or directory (os error 2)`. `cat apps/common-lisp/src/world/node-heap.ts` likewise reported `cat: apps/common-lisp/src/world/node-heap.ts: No such file or directory`. Searching `rg -n 'class NativeHeap|interface NativeHeap' apps/common-lisp` located the Node adapter at `apps/common-lisp/src/node-heap.ts`.
+
+### What I learned
+
+NativeHeap replaces only the scan implementation. The allocator's growth copy is separate from compaction, so its time is outside the wrapper.
+
+### What was tricky to build
+
+The native scanner builds its addon lazily. The larger heap might defer this into measured work. Calling `scanner()` before restore measures setup separately for both native arms.
+
+### What warrants a second pair of eyes
+
+Review timing boundaries, the independent state check after forced collection and selection of 524,288 words.
+
+### What should be done in the future
+
+Probe interception, run checked requests on both hosts and submit a separate timing campaign.
+
+### Code review instructions
+
+Follow `Heap.make` into `compact` and `mark`, then inspect the overridable `scan` implementation in `NativeHeap`.
+
+### Technical details
+
+One extra doubling beyond the 262,144-word finale gives 524,288 eight-byte words. This changes starting capacity and leaves policy defaults untouched.
+
+## Step 6: Instrument the two scanners and the actual application
+
+**Commit (controlled design)** — `08d70cf`. Instrumentation lives in a separate VM worker. The baseline controller, ordering, response protocol and earlier raw archive remain unchanged.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 5.
+
+**Assistant interpretation** — Measure time inside compaction while holding application work constant.
+
+**Inferred user intent** — Compare existing, deployable interventions before considering larger changes.
+
+### What I did
+
+- Submitted `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/83-service-heap.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --suites cl/service-scan-probe`. Gate r11058 passed both hosts. On uu one forced collection entered the compaction wrapper once in each heap and the native scan wrapper only for NativeHeap.
+- Added `52-ctk.mjs`, `52-drive.py` and `52-time.sh`. Reused `schedule`, `command_lines`, `verify` and `emit` from the baseline via `runpy`. Because the baseline's executable path is fixed, this worker has a short separate process launcher with the same `wait4` accounting. I left the measured baseline unmodified.
+- Added clock-free accounting for correctness mode and submitted `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --suites cl/service-heap`. Each variant checks the forced collection, exact post-collection report, independent offsets oracle, package, random state and live counts.
+
+### Why
+
+The scanner addon can compile lazily. Its separate preparation phase keeps compilation outside the per-collection timer. A second mark stream from the independent collection counter catches missing wrapper calls.
+
+### What worked
+
+The [probe verdict](../sources/52-probe.txt) covers x86-64 and AArch64. The [uu log](../sources/52-probe-uu.txt) records the intercepted counts and capacity.
+
+### What didn't work
+
+A premature `tail -5 ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-probe-uu.txt` reported `tail: cannot open 'ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-probe-uu.txt' for reading: No such file or directory` while the asynchronous Gate log request was still starting. Waiting for `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11058 cl/service-scan-probe@x64 --tail 60` produced the file.
+
+### What I learned
+
+The initial World alone had zero payload words in the probe. The full scanner proof must come from restored application graphs and nonempty forced collections.
+
+### What was tricky to build
+
+The baseline protocol has two STATS commands between blocks. The first returns the previous block's intervals and the second establishes the next block's zero index. A final forced collection belongs exclusively to validation.
+
+### What warrants a second pair of eyes
+
+Check that the timer surrounds only the original `compact` call and that both variants retain equal post-collection state. Check timestamps are absent when `trial=check`.
+
+### What should be done in the future
+
+Inspect the application checks, then run the full crossover on uu.
+
+### Code review instructions
+
+Review `52-ctk.mjs` from `setup` to `boundary`. In `52-drive.py` follow `verify` into the baseline's worker checks and back to the state and work invariants.
+
+### Technical details
+
+The direct timer is a worker wall interval. Parent request latency is a separate clock difference. The two durations can be compared because they refer to the same request and are measured on the same host. No cross-process subtraction of timestamps is used.
+
+## Step 7: Compare the four heap policies at fixed application work
+
+**Commit (instrumented comparison)** — `de9cb0b`. All application checks passed and the controlled run produced 112 measured compactions. Presizing made collections less frequent, but the median, throughput and median worker maximum all worsened.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 5.
+
+**Assistant interpretation** — Separate the impact on empirical tail ranks from individual pause duration and overall throughput.
+
+**Inferred user intent** — Establish what the current collector costs before replacing it.
+
+### What I did
+
+- Collected the r11061 checks and submitted `PATH="/tmp/ctk-perf07-closures/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf07-closures/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources tools/bench/uu.sh clperf07-service-heap`. Gate r11064 used CPU 11 on uu for 260 seconds.
+- Ran `python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-heap.jsonl` with no flag, `--events` and `--ranges`. Added first and worst compaction indices and worst response index to the worker view. Regenerated all three views.
+- Removed the local link using `npm run -s gate -- unlink 83-service-heap.local.ts`. Kept raw observations, host state, check logs and the report in the ticket.
+
+### Why
+
+A low p99 can reflect fewer pauses rather than shorter ones. The direct intervals pair each pause with its caller response and observed heap state.
+
+### What worked
+
+Both hosts agreed across heap choices within their own images. Every measured block had identical tagged allocation count, allocated words, VM steps and calls. The final forced collection yielded 14,353 objects and 123,350 words in each measured worker. Scan entry counts matched selected implementations and all state oracles passed.
+
+### What didn't work
+
+No measurement failure. The hoped-for overall benefit from a larger starting arena did not materialize. The C scanner did not yield a clear compaction duration advantage. Review of `image.ts:181` corrected the initial concern that lazy addon preparation might enter the first REPORT. Image restoration itself always collects. The independent setup phase remains necessary to separate addon cost from restore.
+
+### What I learned
+
+Compaction accounted for approximately 3.82–3.98% of summed caller response times at default capacity and 1.25–1.46% at the larger capacity, comparing medians across workers. All 16 workers' first REPORT-block collection was their longest and coincided with their slowest response. The shared input and image limit the independence of those observations.
+
+### What was tricky to build
+
+The timing slot and image differ from r11054. Conclusions compare the four arms within r11064. Peak RSS includes post-block verification. Point readings and actual arena capacities remain separate.
+
+### What warrants a second pair of eyes
+
+Review the 112 intervals against the counter marks and absolute rank positions. Inspect the first slide and later moved-word counts before recommending changes.
+
+### What should be done in the future
+
+Measure whether explicitly collecting after the primer can move the large relocation into preparation while reducing maximum response time at acceptable charged cost.
+
+### Code review instructions
+
+Read the [comparison](../reference/52-scanner-and-capacity.md), [intervals](../sources/52-events.tsv), [worker summaries](../sources/52-workers.tsv) and [ranges](../sources/52-ranges.tsv). Recompute all tables with [52-summary.py](../scripts/52-summary.py).
+
+### Technical details
+
+The first marked index was 3 at default capacity and 262 at 524,288 words. The first collection moved 39,245 or 39,272 words respectively, with many fewer moved on subsequent collections. The aggregate compaction timer cannot assign a duration exclusively to relocation.

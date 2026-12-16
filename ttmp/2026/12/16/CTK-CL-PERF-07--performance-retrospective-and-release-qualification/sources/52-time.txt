@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 83-service-heap.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/83-service-heap.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/clperf07-service-heap for ctk-perf07-closures on tree ca616400dde18175 (HEAD de9cb0b + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree ca616400dde18175 in 11.3 s
+submitted r11064: timing timing/clperf07-service-heap: 1 items, expected about 9 min (measured times)
+[1:00] r11064: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[2:00] r11064: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[3:00] r11064: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[4:00] r11064: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+PASS  timing timing/clperf07-service-heap (r11064) on tree ca616400dde18175 after 4:23: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config fc11f5b2e400; this checkout is tree 84720f38727469ad)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11065: at its start 5 cores of other work (j10821 cl/rt-native; j10824 cl/rt-native; j10899 cl/asdf-native-ppcre-preload; j10895 cl/asdf-ppcre-upstream; j10897 cl/asdf-native-ppcre-upstream; j11057 bench/timed), load 7.73 8.38 11.13
+timed job j11065: at its end 5 cores of other work (j10821 cl/rt-native; j10824 cl/rt-native; j10899 cl/asdf-native-ppcre-preload; j10895 cl/asdf-ppcre-upstream; j10897 cl/asdf-native-ppcre-upstream), load 7.32 7.98 10.28
+results: /tmp/ctk-perf07-closures/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-heap.jsonl, clperf07-service-heap.state.txt

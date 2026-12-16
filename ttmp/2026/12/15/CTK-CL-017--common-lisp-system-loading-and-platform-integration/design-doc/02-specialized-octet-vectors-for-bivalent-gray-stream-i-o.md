@@ -250,6 +250,10 @@ Only the Unicode jobs install a temporary source-row filter around the original 
 
 The jobs are defined in [62-gray.ts](../gate/62-gray.ts). The local input for `cl/flexi-coverage` is the set of `sources/13-files-*.txt` logs. A new run needs fresh complete logs for every group. The [coverage checker](../scripts/13-coverage.mjs) recomputes the source inventory from the pinned directory, rejects overlapping selections and checks the observed answer counts for each group. [The intentional incomplete run](../sources/13-coverage-before-log.txt) shows the missing filenames when only three groups are available. The [diary](../log/03-portable-units-and-nested-file-loading-diary.md) records the Gate commands and host requests.
 
+### Recorded coverage and its scope
+
+The [complete audit](../sources/13-coverage-log.txt) matched **11 production jobs, 51 distinct inputs, 459 ordered pairs and 3,672 successful byte comparisons**. It ran separately after the underlying jobs. The [GBK](../sources/13-xjt.txt) and [Mac and Russian](../sources/13-small.txt) jobs ran on the local Gate executor. The [Kafka, Tilton and Hebrew](../sources/13-medium.txt) and [five Unicode](../sources/13-unicode.txt) groups ran on uu through the normal correctness queue. Each per-job log contains the actual upstream progress report. The logs in this directory include different development commits, whose Gate tree identifiers are recorded in each verdict. The nine upstream groups were run separately. The eight non-comparison groups and the full comparison matrix ran in ordinary checks-off mode. The shorter [Flexi smoke suite](../sources/14-extended-flexi.txt) also ran in checks-on mode and exercises the subsequent generic LOAD extension.
+
 ## Later
 
 - Investigate packed byte storage only after measuring actual allocation or cache costs.

@@ -17,7 +17,7 @@ export default (g: GateConfig) => {
         ...database ? ['{thirdParty}/'+source] : []],
       arch:['x64','arm64'], jobs:1, minutes:database ? 4 : 2, timeout:10, workspaces, fetch:database ? [sqlite] : [],
       inputs:{paths:[...history,scripts+'90-observe.mjs',scripts+'92-session.mjs',scripts+file+'*',
-        ...id==='recovery' ? [scripts+'92-debug.lisp',scripts+'92-budget.lisp'] : [],
+        ...id==='recovery' ? [scripts+'92-debug.lisp',scripts+'92-budget.lisp',scripts+'92-limit.lisp'] : [],
         ...database ? [scripts+'81-present.mjs'] : []],tools:NATIVE_TOOLS,npm:true},
       tiers:ALL,expect:{ok:at(1)},
     });

@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts (1 .local: this worktree's own)
+r9064 cl/residency-probe @x64 (job j9065 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j9065/log, its last 5 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/residency-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-probe.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j9065/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T07:35:56.547Z
+    | #gate enforced: 573 of the tree's 9444 files (its declared inputs), traced
+    | ALLOCATOR {"arch":"x64","node":"v24.18.0","initial":{"rss":138285056,"anonymous":82206720,"v8Total":58753024,"v8Physical":53620736,"v8Used":34908104,"arenaUsed":8417840,"arenaFree":16952784},"control":{"rss":138301440,"anonymous":82223104,"v8Total":58753024,"v8Physical":53620736,"v8Used":34925056,"arenaUsed":8417840,"arenaFree":16952784},"treated":{"rss":130707456,"anonymous":74629120,"v8Total":58753024,"v8Physical":53620736,"v8Used":34947760,"arenaUsed":8418448,"arenaFree":16477040},"released":1}
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts (1 .local: this worktree's own)
+r9064 cl/residency-probe @arm64 (job j9066 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j9066/log, its last 5 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/residency-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-probe.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j9066/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T07:32:55.516Z
+    | #gate enforced: 573 of the tree's 9444 files (its declared inputs), traced
+    | ALLOCATOR {"arch":"arm64","node":"v26.8.1","initial":{"rss":140632064,"anonymous":86056960,"v8Total":51888128,"v8Physical":51888128,"v8Used":33541752,"arenaUsed":8223440,"arenaFree":22066480},"control":{"rss":140648448,"anonymous":86073344,"v8Total":51888128,"v8Physical":51888128,"v8Used":33559320,"arenaUsed":8223440,"arenaFree":22066480},"treated":{"rss":131592192,"anonymous":77017088,"v8Total":51888128,"v8Physical":51888128,"v8Used":33582976,"arenaUsed":8224208,"arenaFree":21930544},"released":1}

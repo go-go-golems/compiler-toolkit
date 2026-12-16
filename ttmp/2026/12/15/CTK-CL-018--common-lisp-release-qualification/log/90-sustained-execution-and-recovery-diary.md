@@ -11,6 +11,8 @@ Owners: []
 RelatedFiles:
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts
       Note: Both toolkit modes on both hosts
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts
+      Note: Paired release and retention requests
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-observe.mjs
       Note: History-derived exposure and independent process counters
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/90-probe.mjs
@@ -25,10 +27,18 @@ RelatedFiles:
       Note: All suspendable kinds, guard invalidation and pending cleanup
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/95-sqlite.mjs
       Note: Nested C row ownership and transfer packets
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-memory.mjs
+      Note: One private C declaration set for allocator counters
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-probe.mjs
+      Note: Minimal private allocation probe
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-pilot-raw.txt
       Note: Initial dual-architecture observations
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/94-first-local.txt
       Note: Preserved first missing service observation
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-memory-local.txt.gz
+      Note: x64 local VM matched replacements
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-probe-raw.txt
+      Note: Both Linux workers accept the glibc declarations
 ExternalSources: []
 Summary: Reproducible observations of ownership turnover, resource pressure and recovery in live sessions.
 LastUpdated: 2026-12-16T01:52:48.092081347-05:00
@@ -332,5 +342,116 @@ sha256sum ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/
 gzip -n ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-raw.txt
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-assess.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/churn-records; npm run -s gate -- unlink 96-assess.local.ts
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/91-churn.mjs:Single-name and file histories' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-assess.mjs:Independent packet and owner reconciliation' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-verdict.txt:r8828 completed matrix' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-raw.txt.gz:Raw observations from uu and bling' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-first-local.txt:Per-profile measured endpoints'
+docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
+```
+
+## Step 6 — Confirm the cross-host fault matrix and test a positive storage signal
+
+Commit `39a6be6` contains the sustained history and reconciliation. Gate r9050 passed the separate fault matrix. I checked every emitted observation and added the exact packets and operation counts to the reference guide. A follow-up positive control distinguishes a correctly silent handler from one that never worked.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--ground-the-exposure-and-fault-matrix-in-real-owners).
+
+### What I did
+
+Fetched all eight job logs. Compared the debugger packets, storage diagnostics, file and callback counts, observed native histograms and guard histories across hosts and checks modes. Added `92-limit.lisp` to the recovery suite after the earlier final snapshot. It asks the implementation for a hash bucket vector at the shared excluded size. The preflight in `hash-tables.ts` rejects that request before bucket allocation. The Lisp handler increments its marker and an outer recovery clause returns the condition type.
+
+### Why
+
+The original marker stayed at zero during arena refusal. That alone could also happen with a broken handler. The control runs in the same previously exhausted world and leaves the existing mutation and cleanup observations intact. The distinction matters to applications deciding whether to write a Lisp handler or provide a host recovery boundary.
+
+### What worked
+
+Gate r9050 passed all eight jobs on tree `8e7714280d72b513` without shared or previously proven items. The raw output contains eight DEBUG, eight PRESSURE, eight LOAD, sixteen SERVICES and eight SQLITE records. Encouragingly the specialization variants reported exactly the same observable histories even though disabling specialization increased native CALL requests from 328 to 564. Local x64 Gate then passed the positive storage control. Its results are `STORAGE-CONDITION` and 1, followed by `:TOP`, 87, 1 and `(:INSIDE 87)`.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+Both mechanisms have observable evidence. A hash bucket preflight can signal Lisp STORAGE-CONDITION. A finite Heap.make refusal instead reports the host diagnostic in this fixture. The positive test never allocates an array at the large implementation limit.
+
+### What was tricky to build
+
+The hash-table fixture uses the inspected common storage constant. I appended it only after recording the original arena observations, so it cannot change their measured live size or signal counts. The original operator's persistent root also remains unique on every guard mutation.
+
+### What warrants a second pair of eyes
+
+A healthy recovery path does not imply a blanket promise to recover from operating system resource exhaustion. Preserve that limit when writing release notes. The precise frame offsets refer to the checked fixture source.
+
+### What should be done in the future
+
+The two-host positive control is part of r9071, along with a pilot rerun and a separate allocation probe after a matched redefinition experiment.
+
+### Code review instructions
+
+Follow [the observed fault packets](../sources/95-raw.txt) and [the local control](../sources/92-signal-local.txt). Compare [the low-level capacity check](../../../../../../apps/common-lisp/src/world/hash-tables.ts) to [the Lisp fixture](../scripts/92-limit.lisp).
+
+### Technical details
+
+```sh
+for arch in x64 arm64; do for suite in fault-recovery fault-load fault-native fault-sqlite; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9050 cl/$suite@$arch --tail 32; done; done
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/fault-recovery; npm run -s gate -- unlink 92-faults.local.ts
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs:Debugger and finite arena controls' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-limit.lisp:Positive storage condition fixture' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/93-load.mjs:Interrupted real Linux handle and retry' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/94-native.mjs:Full native service coverage' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/95-sqlite.mjs:Synchronous C callback transfers' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/95-raw.txt:All two-host fault observations' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/95-verdict.txt:r9050 two-host verdict'
+docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
+```
+
+## Step 7 — Probe process allocation and start the matched peak experiment
+
+The full histories show stable fixed program and word counts alongside residual resident growth. I added a separate, disposable measurement to the existing driver. It preserves the original uninstrumented and pilot schedules and reuses the same mutable-cell functions, packets, retention policy and cleanup verification.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--ground-the-exposure-and-fault-matrix-in-real-owners).
+
+### What I did
+
+Probed `/proc/self/smaps_rollup`, `node:v8` physical heap statistics and glibc's `mallinfo2` and `malloc_trim` through the existing Common Lisp C generator. The probe makes a no-op call through the same ABI before the actual release request, records the counters after each and invokes Lisp again. Broadened the design with a matched compiler control after observing that a new session already had host pages available to return.
+
+### Why
+
+Live heap occupancy cannot determine whether the process allocator still holds unused resident pages. One cold release alone cannot attribute the change to compiler churn. The matched controls install precisely 797 definitions each. One releases after each replacement group while the other holds 668 distinct predecessors before draining. In both, the release request runs at the final fixed observation, only once per process. This observes possible host reclamation without changing any normal session code or making throughput claims.
+
+### What worked
+
+The minimal local x64 test passed. Gate r9064 then passed both production-worker probes. After the no-op the two workers each gained 16,384 observed bytes. After the release, x64 returned 7,593,984 bytes and arm64 returned 9,056,256 bytes. These changes precisely matched the anonymous page counter while the V8 physical heap counter did not change. Both workers then produced 42 from an ordinary Lisp expression. The local VM matched trial and original four-profile pilot both passed. The two-host combined r9071 request is active.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+The probe itself is observable. The no-op branch bounds one immediate measurement effect in that trial, without guaranteeing any global noise tolerance. A controller should avoid interpreting every RSS decrease after a release request as memory generated by the compiler.
+
+### What was tricky to build
+
+I used a conditional ticket-only import so the original pilot and full run need no extra C module. The two diagnostic variants share `phase` with the original driver. Every controlled rotation still checks all surviving closures, so each retained variant has more calls than the equal-installation immediate-release control. The initial pilot showed 43 generated definitions can be checked per observation. The 797-edit native projection from the full record's largest seconds per definition gives a budget under seven minutes for the four diagnostic processes. A 20-minute timeout spans the 10-minute existing allowance for each of the two schedules.
+
+### What warrants a second pair of eyes
+
+The glibc counters and kernel RSS are distinct accounting systems. Keep the records separated by process and do not add either category to the V8 heap fields. The precondition is Linux with glibc and the reviewed Node-API compiler toolchain.
+
+### What should be done in the future
+
+Retrieve r9071, reconcile the controlled series, publish signed endpoint changes and report what those changes cannot resolve.
+
+### Code review instructions
+
+Read [the allocator module](../scripts/96-memory.mjs), [the cold probe](../scripts/96-probe.mjs), [its raw worker records](../sources/96-probe-raw.txt) and [the phase selection in the driver](../scripts/91-churn.mjs).
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/residency-probe; npm run -s gate -- unlink 96-memory.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/residency-probe; npm run -s gate -- unlink 96-memory.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9064
+for arch in x64 arm64; do for suite in residency-probe; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9064 cl/$suite@$arch --tail 12; done; done
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/churn-pilot,cl/residency-vm; npm run -s gate -- unlink 91-churn.local.ts 96-memory.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/churn-pilot,cl/fault-recovery,cl/residency-vm,cl/residency-native; npm run -s gate -- unlink 91-churn.local.ts 92-faults.local.ts 96-memory.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9071
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts:Paired release and retention requests' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-memory.mjs:One private C declaration set for allocator counters' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-probe.mjs:Minimal private allocation probe' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-probe-raw.txt:Both Linux workers accept the glibc declarations' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-memory-local.txt.gz:x64 local VM matched replacements'
 docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
 ```

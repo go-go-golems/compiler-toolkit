@@ -92,7 +92,13 @@ for (const backend of backends) {
     assert.deepEqual(signals,[]);
     assert.equal(after.programs,before.programs);
     assert.equal(h.describe().maxWords,maxWords);
-    return {signals,snapshot:initial.snapshot,final};
+    const positive = ctx.display(ctx.load('92-limit.lisp'));
+    const following = call('SNAPSHOT');
+    emit('STORAGE',backend,{positive,following});
+    assert.deepEqual(positive,['STORAGE-CONDITION','1']);
+    assert.deepEqual(following,[final[0],final[1],'1',final[3]]);
+    assert.deepEqual(signals,[]);
+    return {signals,snapshot:initial.snapshot,final,positive,following};
   },{heap:{maxWords}});
   reference ??= {debug,pressure};
   assert.deepEqual({debug,pressure},reference);

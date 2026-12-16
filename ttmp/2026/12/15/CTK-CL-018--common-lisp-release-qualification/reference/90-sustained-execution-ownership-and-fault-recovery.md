@@ -29,12 +29,26 @@ RelatedFiles:
       Note: Observation controls for retained native code
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/91-churn.mjs
       Note: Single-name and file histories
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-limit.lisp
+      Note: Positive storage condition fixture
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs
+      Note: Debugger and finite arena controls
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/93-load.mjs
+      Note: Interrupted real Linux handle and retry
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/94-native.mjs
+      Note: Full native service coverage
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/95-sqlite.mjs
+      Note: Synchronous C callback transfers
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-assess.mjs
       Note: Independent packet and owner reconciliation
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-raw.txt.gz
       Note: Raw observations from uu and bling
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-verdict.txt
       Note: r8828 completed matrix
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/95-raw.txt
+      Note: All two-host fault observations
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/95-verdict.txt
+      Note: r9050 two-host verdict
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-first-local.txt
       Note: Per-profile measured endpoints
 ExternalSources: []
@@ -322,3 +336,77 @@ close and check resources as in the complete series
 ```
 
 One rotation before and after growth touches each current name exactly once. It is enough to reproduce the same peak retained population with a smaller number of fresh compilations. This deliberately changes the number of fixed edits, so the diagnostic can establish a mechanism but cannot apportion every byte in r8828. Include Linux `Rss` and anonymous resident pages, V8 used, reserved and physical heap bytes, plus the private allocator's free and used byte counters where available. Report the signed changes separately, without asserting a minimum reduction. A negative or unchanged result is informative. Unreturned memory could still be in live native structures, partially occupied allocator pages, V8 mappings, the active loader or another process-owned region. A trim response does not justify making the intervention a regular session policy.
+
+The first private x64 probe exercised `mallinfo2`, `malloc_trim`, `/proc/self/smaps_rollup`, `getHeapStatistics` and a subsequent Lisp call in one Node process. The [probe log](../sources/96-probe-local.txt) shows 143,278,080 resident bytes before the no-op and 143,298,560 afterward. The trim reduced the reading to 132,091,904 bytes. This process had not yet redefined any functions. Startup alone can therefore leave memory that the allocator can return.
+
+That observation calls for a matched compiler control. Reuse [the existing churn driver](../scripts/91-churn.mjs) and hold constant the initial 43 definitions, 43 edits in the first rotation, 668 middle edits and 43 final edits, for 797 installs per process. In the immediate-release variant release old definitions after each group of at most 43 replacements. In the retained variant accumulate all 668 before draining. Each run takes the same number of checkpoint samples. Each must repeat the active and held calls, so the retained variant intentionally invokes more functions. Report that difference and avoid interpreting the contrast as a pure allocation-rate estimate. Apply the identical no-op and trim intervention to both groups at the final released observation. This control is more informative than using a just-started process as the sole comparison.
+
+## Recovery results by fault
+
+[Gate r9050](../sources/95-verdict.txt) ran each of the four suites on both hosts. Every job started separate checks-off and checks-on processes. Each process ran its VM and native cases independently. The [raw rows](../sources/95-raw.txt) include the condition, stack frame, binding values, operation counts, return packets and resource counts. The counts below are per engine and per checks mode on a single host unless noted. VM code recorded zero physical native entries.
+
+| Exercise | Observed behavior in every profile | Native entries |
+|---|---|---:|
+| [Debugger](../scripts/92-debug.lisp) | 129 stops and 129 cleanups across 43 restart, ABORT and unhandled-error triples | 6,665 |
+| [Arena](../scripts/92-budget.lisp) | 43 refused requests, 43 successful retries, 87 visible mutations including the warm-up | 1,419 |
+| [Nested load](../scripts/93-load.mjs) | 43 interruptions and 43 complete retries, 215 reads, 172 opens and 172 closes | 3,139 |
+| [SQLite](../scripts/95-sqlite.mjs) | 172 protected queries, 688 observed callback or cleanup boundaries, 172 fresh connection checks | 11,137 |
+
+### How to read the first debugger packet
+
+The initial call enters RISKY with X equal to 0. Its local Y is 1. [The controller](../scripts/92-recovery.mjs) inspects those values through the frame at source offsets 260 through 280 of `92-debug.lisp`. Both dynamically active handlers decline the condition. The callback evaluates a nested form while the inner scope is still live, forces collection, then passes the resulting list to the second SUPPLY action. The four values in the first packet are
+
+```lisp
+(:INNER 0 (:NOTICED :OUTER-HANDLER))
+:OUTER
+(:NOTICED :OUTER-HANDLER (:CLEANUP :INNER))
+1
+```
+
+The first value observes the frame before cleanup. The next two values observe the resumed outer scope and the cleanup executed while the inner scope was live. The last value proves that this request ran one cleanup. An invocation through the saved restart reports expiration after return. The controller repeats the case through ABORT, then lets a third error cross the host boundary. Each following ordinary request sees `:TOP`. The program count is 36 before and after this sequence, including the debugger's nested evaluations.
+
+### What the heap refusal means
+
+Each warmed world demonstrated 4,096 words of capacity. At the first attempted oversize allocation, the request was for 828, 829 or 831 array elements according to the exact collected world. The host reported `92-budget.lisp:339: heap word limit exceeded`. The Lisp storage handler recorded zero calls and the debugger received no stop. A program requiring delivery as a recoverable Lisp `STORAGE-CONDITION` cannot rely on this particular boundary.
+
+The protected body incremented its counter before allocating. At the first refusal the immediate snapshot was `:TOP`, `2`, `0` and `(:INSIDE 2)`. After the final successful retry it was `:TOP`, `87`, `0` and `(:INSIDE 87)`. The used-word totals in each session returned to their measured pretrial level. The experiment proves that the attempted large reservation leaves adequate space for this small cleanup in this fixture. It makes no claim about the ability to allocate after every possible form of resource exhaustion.
+
+### What the interrupted file contains
+
+[The inner source](../scripts/93-load-inner.lisp) starts with `(incf *prefix*)` and a newline, exactly 16 bytes. The wrapped ByteFile returns those bytes on its first read. On the second positioned read it forces collection and throws the named failure. Lisp observes `(:INTERRUPTED "/inner.lisp")`. The outer cleanup runs and records its own pathname and private readtable. No prefix effect occurs on the interrupted request. The successful retry runs both prefix and body. After 86 total attempts both counters equal 43 while the cleanup count equals 86. The package, readtable, load path and truename all return to their previous values. The count of open descriptors starts and ends at 21.
+
+### Native requests, resumed code and the missing guard case
+
+The first corpus missed one operation. [The failing log](../sources/94-first-local.txt) records `"missing":["function"]`. A valid function cell normally lets generated code continue without a service request at the function lookup. The [corrected corpus](../scripts/94-native.lisp) requests a deliberately absent function and handles `UNDEFINED-FUNCTION`. This single case forces transfer at the original lookup. Both observed variants subsequently collected at all 26 operation kinds that can request service under the current ABI.
+
+`bind`, `block`, `call`, `catch`, `cleanup`, `closure`, `defun`, `done`, `function`, `global`, `go`, `ifBound`, `leave`, `mvBind`, `mvCall`, `progv`, `protect`, `read`, `reserve`, `resume`, `return`, `scope`, `set`, `specialDef`, `tagbody`, `throw`.
+
+The [native driver](../scripts/94-native.mjs) compares ordinary values and mutation histories against an independent VM session. It changes the multiplication operator after recording a visible write. One request returns 6, the following ordinary call returns 9, and the mutation serial advances once per call. A separate observer interrupts the first SCOPE after PROTECT. It collects before throwing. The cleanup copies the previous cons onto a fresh witness list and updates its counter. The saved value is `(4 . 7)` on the interrupted path and NIL on the next normally completed path. The VM and unobserved native cases supply a corresponding intentional Lisp exit.
+
+| Variant | Reported service regions | Physical invocations | Invocations with nonzero entry PC | Guard misses during 86 writes |
+|---|---:|---:|---:|---:|
+| Native, observed | 2,868 | 1,622 | 1,434 | 43 |
+| Native, observed, specialization disabled | 3,104 | 1,856 | 1,668 | 0 |
+
+Both observed runs recorded 43 forced interruptions and 43 matching resumes. The two event histograms differ only in `call`, which rose from 328 to 564. This is evidence that policy selection changed the generated execution path while preserving the tested values. It supplies no speed comparison. The request count and the physical invocation count differ because some resumed positions immediately request a machine operation.
+
+### Foreign callback lifetime
+
+[The SQLite program](../scripts/95-sqlite.lisp) has a three-row table. It uses the aggregate query inside each outer row. The complete variant visits all three rows. The stop, signaled error and thrown packet variants terminate after the first row. Each cleanup reads the ownership triple before closing the database.
+
+| Site | Open handles | Active calls | Retained callbacks |
+|---|---:|---:|---:|
+| Outer row, including the observing operation | 1 | 2 | 1 |
+| Inner row, including the observing operation | 1 | 3 | 2 |
+| Pending cleanup, including the observing operation | 1 | 1 | 0 |
+| After explicit close | 0 | 0 | 0 |
+
+The THROW path returns both `(#("1" "水🙂") #("id" "label"))` and `(#("3") #("n"))` after those collections. The error path returns `:ROW-ERROR` and the original string `"row failure 1"`. The following database opens a different in-memory connection and asks SQLite for its version. The exact result is `"3.54.1"`. Both the 35 live programs and the 21 process descriptors return to the pretrial count.
+
+### Separate the missing signal from a missing handler
+
+The arena test observes no Lisp signal. The simplest interpretation is that the host limit bypassed the condition mechanism. An alternative would be a broken handler or a marker that never changes. To distinguish these, run a positive control in the same bounded world after the final successful call, leaving the earlier measurements intact.
+
+[The hash-table preflight](../../../../../../apps/common-lisp/src/world/hash-tables.ts) checks `capacity(n)` before allocating any buckets. The first excluded size is `storageLengthLimit`, exposed in this implementation as [ARRAY-DIMENSION-LIMIT](../../../../../../apps/common-lisp/src/world/arrays.ts). Ask for that exact size. The preflight signals `STORAGE-CONDITION`. The same kind of declining handler should increment `*signals*` exactly once, an outer clause should observe the condition, and an ordinary follow-up request should still see the preceding cleanup witness. This is a CTK-specific boundary observation, not a portable requirement that all Common Lisp hash tables use the array limit.
+
+The [first local control run](../sources/92-signal-local.txt) confirms [the preflight fixture](../scripts/92-limit.lisp) returns `STORAGE-CONDITION` and 1 in both backends and both checks modes. The following call sees `:TOP`, 87 writes, one observed storage signal and the existing cleanup witness `(:INSIDE 87)`. The preflight and the allocator refusal therefore have distinct visible behavior in the same bounded Lisp world.

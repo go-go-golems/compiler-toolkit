@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:04] r9050: 0 of 8 items have an outcome; 0 jobs running, 8 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[2:01] r9050: 0 of 8 items have an outcome; 0 jobs running, 8 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[3:01] r9050: 0 of 8 items have an outcome; 0 jobs running, 8 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[4:03] r9050: 0 of 8 items have an outcome; 4 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[5:03] r9050: 3 of 8 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[6:00] r9050: 5 of 8 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-install (r9050) on tree 8e7714280d72b513 after 7:07: 8 items, 8 run, 0 shared, 0 already proven
+  narrowed to --suites cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite: part of test's plan
+  (judged by the expectations it was submitted with, config 74e8d2d0bd47; this checkout is tree bff81c79be113c32)
+pass  cl/fault-recovery @x64               uu        ok 1
+pass  cl/fault-recovery @arm64             bling     ok 1
+pass  cl/fault-load @x64                   uu        ok 1
+pass  cl/fault-load @arm64                 bling     ok 1
+pass  cl/fault-native @x64                 uu        ok 1
+pass  cl/fault-native @arm64               bling     ok 1
+pass  cl/fault-sqlite @x64                 uu        ok 1
+pass  cl/fault-sqlite @arm64               bling     ok 1

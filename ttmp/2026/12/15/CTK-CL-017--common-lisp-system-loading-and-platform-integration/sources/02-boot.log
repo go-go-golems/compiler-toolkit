@@ -1,0 +1,14 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/asdf-before: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/02-boot.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/88838a-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:29:42.110Z
+#gate enforced: 472 of the tree's 8767 files (its declared inputs), traced
+Sources 40 code units 717306 first header.lisp last footer.lisp
+features (:COMMON-LISP :CTK)
+before boot Error: asdf.lisp:49448: ASDF is not supported on your implementation. Please help us port it. last expansion IN-PACKAGE
+Error: asdf.lisp:49448: ASDF is not supported on your implementation. Please help us port it.
+    at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/88838a-j2/enforce/apps/common-lisp/src/world/machine.ts:657:32)
+    at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/88838a-j2/enforce/apps/common-lisp/src/world/machine.ts:569:17)
+    at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/88838a-j2/enforce/apps/common-lisp/src/world/session.ts:218:35)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/88838a-j2/enforce/apps/common-lisp/src/world/session.ts:235:24
+    at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/88838a-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)

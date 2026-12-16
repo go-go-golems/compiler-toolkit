@@ -1,0 +1,13 @@
+.gate.d/61-pinned.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/61-pinned.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 61-pinned.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/61-pinned.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-system for ctk-cl-017-system on tree 5cadcbf23e7bb06a (HEAD 7a2a98a + changes): 1 demands, 1 items before listing
+  required    cl/system-pins                      x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/017-system: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+  cl/system-pins: fetch ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc (Upstream Lisp system sources from pinned release archives) runs before its jobs, on each host that runs one: no host has its data yet
+PASS  test ctk-cl/017-system (r1) on tree 5cadcbf23e7bb06a after 0:02: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/system-pins: part of test's plan
+  (judged by the expectations it was submitted with, config e0e71b3d562f; this checkout is tree 8cad7d7418489f10)
+pass  cl/system-pins @x64                  laptop    ok 1
+removed .gate.d/61-pinned.local.ts

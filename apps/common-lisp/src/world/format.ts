@@ -70,9 +70,9 @@ export class Formatter {
     this.world.heap.attach(key, () => [], () => this.plans.delete(key));
   }
 
-  save(ref: Ref) {
+  save(ref: Ref, include: (word: Word) => boolean) {
     const controls = new Map<Word, string>();
-    for (const [key, plan] of this.plans) controls.set(key, plan.control);
+    for (const [key, plan] of this.plans) if (include(key)) controls.set(key, plan.control);
     return entries(value, source).write(controls, ref);
   }
 

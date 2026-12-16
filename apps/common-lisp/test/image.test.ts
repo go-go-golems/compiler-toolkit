@@ -4,7 +4,7 @@ import { Streams } from '../src/world/streams.ts';
 import { Readtable } from '../src/world/readtable.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Heap, Session, World } from '../src/index.ts';
+import { Heap, Session, World, restore, printer } from '../src/index.ts';
 import { fromCore } from '../src/world/bytecode.ts';
 import { reindexTable } from '../src/world/hash-tables.ts';
 import { decodeArena, encoder } from '../src/world/image-arena.ts';
@@ -207,4 +207,190 @@ test('readtable entries relocate syntax and Lisp handlers, opaque reader callbac
   assert.equal(table.submacro('q'), 14n);
   assert.equal(table.entry('!')?.terminating, false);
   assert.throws(() => old.dispatch('y', () => undefined).save(Number), /unregistered reader callback/);
+});
+
+test('session image resumes the next call, never replays initialization, retains old bindings and macros', () => {
+  let count = 0;
+  const attach = (s: Session) => {
+    const { world: w } = s;
+    s.platform().install(w.intern('OBSERVE-INIT'), 0, () => {
+      count++;
+      return [w.heap.integer(40n)];
+    });
+  };
+  const old = new Session();
+  attach(old);
+  let bytes: Uint8Array;
+  try {
+    old.evaluate(`(defvar *n* (observe-init))
+      (defmacro step-by (k) (list 'incf '*n* k))
+      (defun next () "current" (step-by 1))
+      (defparameter *old* #'next)
+      (next)`);
+    assert.deepEqual(old.evaluate('(next)'),[old.world.heap.integer(42n)]);
+    const image = old.image().entry('COMMON-LISP-USER','NEXT').doc({ summary: 'Test counter' });
+    assert.equal(image.describe().entry?.name, 'NEXT');
+    bytes = image.save();
+    assert.equal(count, 1);
+  } finally { old.close(); }
+  assert.throws(() => restore(bytes), /missing or incompatible image binding/);
+  const fresh = restore(bytes, attach);
+  try {
+    assert.equal(count, 1);
+    assert.deepEqual(fresh.start(),[fresh.world.heap.integer(43n)]);
+    const p = printer(fresh.world);
+    const result = fresh.evaluate(`(defun next () (step-by 10))
+        (values (funcall *old*) (next) (documentation *old* 'function))`);
+    assert.deepEqual(result.map(x => p.print(x)),['44','54','"current"']);
+    assert.deepEqual(fresh.start(),[fresh.world.heap.integer(64n)]);
+    fresh.world.heap.collect();
+    fresh.world.heap.verify();
+    assert.equal(count, 1);
+  } finally { fresh.close(); }
+});
+
+function savedSession(source: string, configure?: (s: Session) => void) {
+  const s = new Session();
+  try {
+    configure?.(s);
+    s.evaluate(source);
+    return s.image().save();
+  } finally { s.close(); }
+}
+
+function printed(s: Session, src: string) {
+  const p = printer(s.world);
+  return s.evaluate(src).map(x => p.print(x));
+}
+
+test('obsolete layouts migrate lazily and preserve shared cells, future classes and condition readers', () => {
+  const bytes = savedSession(`
+    (defvar *updates* 0)
+    (defclass base () ((x :allocation :class :initform 7 :accessor x)
+                       (y :initform 8 :accessor y)))
+    (defclass child (base) ((z :initform 9 :accessor z)))
+    (defvar *item* (make-instance 'child))
+    (defvar *base* (make-instance 'base))
+    (defmethod update-instance-for-redefined-class :after
+      ((inst child) added discarded plist &rest args) (incf *updates*))
+    (defclass base () ((x :allocation :class :initform 27 :accessor x)
+                       (y :initform 28 :accessor y) (p :initform 10 :accessor p)))
+    (defclass earlier (later) ((u :allocation :class :accessor u)))
+    (define-condition mine (error) ((reason :initarg :reason :reader reason)))
+    (defvar *problem* (make-condition 'mine :reason :busy))
+    (defstruct point (a 2) (b 3))
+    (defvar *point* (make-point :a 4))`);
+  const s = restore(bytes);
+  try {
+    s.world.heap.collect();
+    assert.deepEqual(printed(s,`(values *updates* (x *item*) (y *item*) (z *item*) (p *item*) *updates*)`),
+      ['0','7','8','9','10','1']);
+    assert.deepEqual(printed(s,`(setf (x *base*) 45)
+      (defclass later () ((u :allocation :class :initform 21)))
+      (values (x *item*) (u (make-instance 'earlier)) (reason *problem*)
+              (point-a *point*) (point-b (make-point)))`), ['45','21',':BUSY','4','3']);
+    const again = restore(s.image().save());
+    try {
+      assert.deepEqual(printed(again, '(values (x *item*) *updates* (p *item*))'), ['45','1','10']);
+    } finally { again.close(); }
+  } finally { s.close(); }
+});
+
+test('method identities survive removal, ordered reattachment, dispatch and redefinition', () => {
+  const bytes = savedSession(`
+    (defgeneric cost (item))
+    (defmethod cost ((item t)) 0)
+    (defmethod cost ((item integer)) (+ 2 (call-next-method)))
+    (defmethod cost :around ((item integer)) (* 3 (call-next-method)))
+    (defmethod cost ((item (eql :fixed))) 31)
+    (defvar *m* (find-method #'cost nil (list (find-class 'integer))))
+    (remove-method #'cost *m*)`);
+  const s = restore(bytes);
+  try {
+    assert.deepEqual(printed(s, '(values (cost 1) (cost :fixed))'), ['0','31']);
+    assert.deepEqual(printed(s, `(add-method #'cost *m*)
+       (values (cost 1) (eq *m* (find-method #'cost nil (list (find-class 'integer)))))`), ['6','T']);
+    assert.deepEqual(printed(s, `(defmethod cost ((i integer)) 9) (cost 1)`), ['27']);
+  } finally { s.close(); }
+});
+
+test('world liveness excludes externally retained weak targets while preserving strong aliases', () => {
+  const s = new Session(), w = s.world, h = w.heap;
+  const held = w.retain(h.cons(w.t,w.nil));
+  const strong = w.intern('STRONG'), weak = w.intern('WEAK'), other = w.intern('OTHER');
+  w.symbol(strong).value.set(h.cons(w.nil,w.t));
+  w.symbol(weak).value.set(h.allocate('weak',[held.get()]));
+  w.symbol(other).value.set(h.allocate('weak',[w.symbol(strong).value.get()]));
+  try {
+    const fresh = restore(s.image().save());
+    try {
+      assert.equal(h.get(w.symbol(weak).value.get(),0),held.get());
+      const f = fresh.world, get = (name: string) => f.symbol(f.intern(name)).value.get();
+      assert.equal(f.heap.get(get('WEAK'),0), f.nil);
+      assert.equal(f.heap.get(get('OTHER'),0), get('STRONG'));
+    } finally { fresh.close(); }
+  } finally { held.release(); s.close(); }
+});
+
+test('restored hash keys, cycles, displaced arrays and captured variables preserve shared storage', () => {
+  const bytes = savedSession(`
+    (defvar *key* (list :key))
+    (setf (cdr *key*) *key*)
+    (defvar *table* (make-hash-table :test 'eq))
+    (setf (gethash *key* *table*) 17)
+    (defvar *base* (vector 1 2 3))
+    (defvar *view* (make-array 2 :displaced-to *base* :displaced-index-offset 1))
+    (defvar *pair* (let ((i 9)) (cons (lambda () (incf i)) (lambda () i))))`);
+  const s = restore(bytes);
+  try {
+    assert.deepEqual(printed(s,`(setf (aref *view* 0) 73)
+      (values (eq (cdr *key*) *key*) (gethash *key* *table*) (aref *base* 1)
+              (funcall (car *pair*)) (funcall (cdr *pair*)))`),['T','17','73','10','10']);
+  } finally { s.close(); }
+});
+
+test('reader functions, formatters, printers and logical translations are reattached', () => {
+  const bytes = savedSession(String.raw`
+    (defvar *quoted* (get-macro-character #\'))
+    (defvar *radix* (get-dispatch-macro-character #\# #\x))
+    (set-macro-character #\! (lambda (s c) (declare (ignore s c)) 67))
+    (defparameter *write* (formatter "~A + ~A"))
+    (set-pprint-dispatch '(eql :special) (lambda (s x) (declare (ignore x)) (write-string "custom" s)) 10)
+    (setf (logical-pathname-translations "LIB") '(("**;*.*.*" "/lib/**/*.*")))
+    (defvar *out* (make-string-output-stream))
+    (write-string "saved" *out*)`);
+  const s = restore(bytes);
+  try {
+    assert.deepEqual(printed(s,String.raw`
+      (write-string " text" *out*)
+      (values ! (eq *quoted* (get-macro-character #\'))
+                (eq *radix* (get-dispatch-macro-character #\# #\x))
+                (format nil *write* 20 22) (write-to-string :special :pretty t)
+                (namestring (translate-logical-pathname "LIB:FOO.LISP"))
+                (get-output-stream-string *out*))`),
+      ['67','T','T','"20 + 22"','"custom"','"/lib/foo.lisp"','"saved text"']);
+  } finally { s.close(); }
+});
+
+test('saving enforces an idle session, reader, file and metadata boundary', () => {
+  const s = new Session(), w = s.world;
+  try {
+    const image = s.image();
+    const reader = s.source('123');
+    try { assert.throws(() => image.save(), /active source reader/); }
+    finally { reader.close(); }
+    s.platform().install(w.intern('REENTER'), 0, () => {
+      assert.throws(() => image.save(), /already evaluating/);
+      return [w.t];
+    });
+    assert.deepEqual(s.evaluate('(reenter)'), [w.t]);
+    const key = w.intern('OPAQUE'), data = w.heap.allocate('record', []);
+    w.symbol(key).value.set(data);
+    const detach = w.heap.attach(data, () => []);
+    assert.throws(() => image.save(), /without an image owner/);
+    detach();
+    assert.throws(() => image.entry('COMMON-LISP-USER','NO-SUCH-FUNCTION').save(), /missing image entry/);
+    s.close();
+    assert.throws(() => image.save(), /session is closed/);
+  } finally { s.close(); }
 });

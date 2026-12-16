@@ -26,8 +26,8 @@ export class Readtables {
     return this.register(word, table);
   }
 
-  save(ref: Ref) {
-    return Array.from(this.tables, ([word, table]) => [ref(word), table.save(ref)]);
+  save(ref: Ref, include: (word: Word) => boolean) {
+    return [...this.tables].filter(([word]) => include(word)).map(([word, table]) => [ref(word), table.save(ref)]);
   }
 
   restore(data: unknown, read: Read) {

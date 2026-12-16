@@ -41,7 +41,7 @@ export class Structures {
 
   constructor(world: World) {
     this.world = world;
-    world.heap.roots(() => this.roots());
+    world.heap.worldRoots(() => this.roots());
   }
 
   save(ref: wire.Ref) { return layouts.write(this.definitions, ref); }

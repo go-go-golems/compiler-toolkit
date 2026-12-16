@@ -10,7 +10,7 @@ export interface Bindings {
   methods: ReadonlyMap<string, Word>;
 }
 
-export function encoder(w: World, bindings: Bindings) {
+export function encoder(w: World, bindings: Bindings, live = (_: Word) => true) {
   const h = w.heap, ids = new Map<Word, number>();
   const names = new Map(Array.from(bindings.code, ([key, { code }]) => [code, key]));
   const methods = new Map(Array.from(bindings.methods, ([key, method]) => [method, key]));
@@ -45,6 +45,10 @@ export function encoder(w: World, bindings: Bindings) {
         const name = names.get(code);
         if (!name) throw Error('cannot save an unregistered host procedure');
         return ['host', name, fields(1)];
+      }
+      case 'weak': {
+        const target = h.get(x, 0);
+        return [kind, [ref(live(target) ? target : w.nil)]];
       }
       case 'record': if (methods.has(x)) return ['method', methods.get(x)];
     }

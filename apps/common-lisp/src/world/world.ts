@@ -481,7 +481,7 @@ export class World extends Documented {
     this.structures = new Structures(this);
     const { live } = this.symbols;
     const { handles, canonical } = this;
-    heap.roots(function* () {
+    heap.worldRoots(function* () {
       for (const cell of live) yield cell.get();
       for (const [pkg, word] of handles) if (canonical.get(pkg.name) === pkg) yield word;
     });
@@ -610,13 +610,14 @@ export class World extends Documented {
     });
   }
   /** @internal Save an identity graph, including detached packages with live handles. */
-  saveNames(ref: Ref) {
-    const all = [...new Set([...this.canonical.values(), ...this.handles.keys()])];
+  saveNames(ref: Ref, include = (_: Word) => true) {
+    const handles = new Map([...this.handles].filter(([, word]) => include(word)));
+    const all = [...new Set([...this.canonical.values(), ...handles.keys()])];
     const ids = new Map(all.map((p, i) => [p, i]));
-    const packages = all.map(p => p.save(ids, this.handles.get(p)));
+    const packages = all.map(p => p.save(ids, handles.get(p)));
     const symbols = new Map<Word, SymbolState>();
     for (const [word, symbol] of this.symbols.records)
-      symbols.set(word, symbol.save(symbol.home && ids.get(symbol.home)));
+      if (include(word)) symbols.set(word, symbol.save(symbol.home && ids.get(symbol.home)));
     return namespace.write({ packages, symbols }, ref);
   }
 

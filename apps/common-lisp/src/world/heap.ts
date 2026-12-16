@@ -36,6 +36,7 @@ export class Heap extends Documented<HeapStats> {
   private arena: BigInt64Array;
   private readonly table = new Map<Word, Entry>();
   private readonly metadata = new Map<Word, Metadata>();
+  private readonly persistent = new Set<() => Iterable<Word>>();
   private readonly sources = new Set<() => Iterable<Word>>();
   private readonly maxWords: number;
   private readonly stress: boolean;
@@ -79,6 +80,22 @@ export class Heap extends Documented<HeapStats> {
     const read = () => source();
     this.sources.add(read);
     return () => { this.sources.delete(read); };
+  }
+
+  /** @internal Persistent owners contribute roots to a saved Lisp world.
+   * Temporary readers, embedding references and suspended frames do not. */
+  worldRoots(source: () => Iterable<Word>): () => void {
+    const read = () => source();
+    this.persistent.add(read);
+    const release = this.roots(read);
+    return () => { release(); this.persistent.delete(read); };
+  }
+
+  /** @internal Use the collector's strong edge traversal without moving or
+   * freeing any object a caller still retains in the source heap. */
+  imageLiveness() {
+    const live = this.mark(this.persistent, []);
+    return (w: Word) => live.has(w) || (!isHandle(w) && !this.metadata.has(w));
   }
 
   /** The result must be published before the next allocation. The callback is synchronous. */
@@ -334,13 +351,12 @@ export class Heap extends Documented<HeapStats> {
     return this.describe();
   }
 
-  private compact(argumentsInFlight: readonly Word[]) {
-    if (this.checking) this.verifyArena();
+  private mark(sources: Iterable<() => Iterable<Word>>, argumentsInFlight: readonly Word[]) {
     const live = new Set<Word>();
     const mark = (w: Word) => {
       if (isHandle(w) || this.metadata.has(w)) live.add(w);
     };
-    for (const source of this.sources) for (const w of source()) {
+    for (const source of sources) for (const w of source()) {
       if (this.checking) this.kind(w);
       mark(w);
     }
@@ -359,6 +375,12 @@ export class Heap extends Documented<HeapStats> {
       }
     }
 
+    return live;
+  }
+
+  private compact(argumentsInFlight: readonly Word[]) {
+    if (this.checking) this.verifyArena();
+    const live = this.mark(this.sources, argumentsInFlight);
     // Insertion order is allocation order. Sliding to a lower offset can't
     // overwrite any later object. Membership in live is now final.
     let write = 0;

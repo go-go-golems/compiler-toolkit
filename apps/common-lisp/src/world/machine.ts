@@ -94,7 +94,7 @@ export type HostCode = { code: Word; procedure?: Word };
 
 /** A code pool is a traced vector. Its handle identifies non-traced host metadata. */
 export class Machine {
-  private readonly world: World;
+  readonly world: World;
   private readonly programs = new Map<Word, Unit>();
   private readonly installed = new Map<Word, Word>();
   private readonly native = {

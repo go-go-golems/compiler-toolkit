@@ -63,9 +63,9 @@ export abstract class NominalTypes {
   private readonly pending = new Map<Word, Word>();
   private readonly generics = new Set<Word>();
 
-  saveTypes(ref: Ref) {
+  saveTypes(ref: Ref, live: (word: Word) => boolean) {
     return nominalState.write({
-      marker: this.marker, tag: this.tag, parents: this.parents, classes: this.classes, pending: this.pending,
+      marker: this.marker, tag: this.tag, parents: this.parents, classes: this.classes, pending: new Map([...this.pending].filter(([, cls]) => live(cls))),
     }, ref);
   }
 
@@ -108,7 +108,7 @@ export abstract class NominalTypes {
 
   constructor(world: World) {
     this.world = world;
-    world.heap.roots(() => this.names());
+    world.heap.worldRoots(() => this.names());
     const group = (parent: string, ...children: string[]) => {
       const base = world.cl(parent);
       if (!this.parents.has(base)) this.parents.set(base, []);

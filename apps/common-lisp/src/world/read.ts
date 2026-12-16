@@ -19,9 +19,11 @@ export class Reading {
   private readonly io: Streams;
   private readonly active = new Map<Word, Reader>();
   private authority = false;
-  private readonly wrappers: { save(ref: Ref): unknown; restore(data: unknown, read: Read): void }[] = [];
+  private readonly wrappers: { save(ref: Ref, include: (word: Word) => boolean): unknown; restore(data: unknown, read: Read): void }[] = [];
 
-  save(ref: Ref) { return this.wrappers.map(table => table.save(ref)); }
+  save(ref: Ref, include: (word: Word) => boolean) {
+    return this.wrappers.map(table => table.save(ref, include));
+  }
   restore(data: unknown, read: Read) {
     const wrappers = vector(data, this.wrappers.length);
     this.wrappers.forEach((table, i) => table.restore(wrappers[i], read));
@@ -183,9 +185,10 @@ export class Reading {
         return closure;
       };
       this.wrappers.push({
-        save(ref) {
+        save(ref, include) {
           const saved = new Map<string, Word>();
           for (const [handler, closure] of cache) {
+            if (!include(closure)) continue;
             if (typeof handler !== 'string') throw Error('cannot save an unregistered reader callback');
             saved.set(handler, closure);
           }

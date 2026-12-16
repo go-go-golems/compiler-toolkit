@@ -151,7 +151,9 @@ export class Pretty {
     this.world.heap.attach(key, () => entries.flatMap(e => [e.type, e.fn, e.priority]), () => this.tables.delete(key));
   }
 
-  save(ref: Ref) { return tableState.write(this.tables, ref); }
+  save(ref: Ref, include: (word: Word) => boolean) {
+    return tableState.write(new Map([...this.tables].filter(([key]) => include(key))), ref);
+  }
   restore(data: unknown, read: Read) {
     this.tables.clear();
     for (const [key, entries] of tableState.read(data, read)) this.track(key, entries);

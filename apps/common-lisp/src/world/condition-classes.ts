@@ -53,7 +53,7 @@ export class ConditionClasses {
     this.reader = machine.binder((slot, [obj]) => [this.bound(obj, slot)], 'CONDITION-READER');
     this.writer = machine.binder((slot, [v, obj]) => [this.write(obj, slot, v)], 'CONDITION-WRITER');
     this.unbound = world.uninterned('UNBOUND-SLOT');
-    this.release = world.heap.roots(() => this.roots());
+    this.release = world.heap.worldRoots(() => this.roots());
     const { nil } = world;
     for (const [name, fields] of standardSlots) {
       const d = definition();
@@ -71,10 +71,10 @@ export class ConditionClasses {
     macros.macro('DEFINE-CONDITION', (s, args) => classForm(s, args, true));
   }
 
-  save(ref: Ref) {
+  save(ref: Ref, live: (word: Word) => boolean) {
     const installed = new Map<Word, Word[]>();
     for (const [name, handles] of this.installed)
-      installed.set(name, handles.filter(obj => this.world.heap.alive(obj)));
+      installed.set(name, handles.filter(live));
     return state().write({ unbound: this.unbound, definitions: this.definitions, installed }, ref);
   }
 

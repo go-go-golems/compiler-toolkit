@@ -47,21 +47,22 @@ export class Layouts {
   constructor(w: World) {
     this.world = w;
     this.unbound = w.uninterned('UNBOUND-SLOT');
-    this.release = w.heap.roots(() => [this.unbound]);
+    this.release = w.heap.worldRoots(() => [this.unbound]);
     this.register(w.types.requireClass(w.cl('STANDARD-OBJECT')));
   }
 
   close() { this.release(); }
 
-  save(ref: Ref) {
+  save(ref: Ref, include: (word: Word) => boolean, live: (word: Word) => boolean) {
     const classes = new Map<Word, SavedDescriptor>();
     for (const [cls, d] of this.classes) {
+      if (!include(cls)) continue;
       classes.set(cls, {
-        direct: d.direct, owner: d.layout?.owner, methods: d.methods.filter(m => this.world.heap.alive(m)),
+        direct: d.direct, owner: d.layout?.owner, methods: d.methods.filter(live),
         pending: d.pending?.map(slot => slot.name),
       });
     }
-    return state().write({ unbound: this.unbound, versions: [...this.versions.values()], classes }, ref);
+    return state().write({ unbound: this.unbound, versions: [...this.versions.values()].filter(l => include(l.owner)), classes }, ref);
   }
 
   restore(data: unknown, read: Read) {

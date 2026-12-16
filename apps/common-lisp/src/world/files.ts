@@ -75,12 +75,14 @@ function listing(fs: FileSystem, p: Path): Path[] {
 
 export class Paths {
   private provider?: FileSystem;
+  readonly translations: Map<string, [Path, Path][]>;
   readonly installCompiler: (runtime: FileRuntime) => void;
   readonly compilePath: (input: Word, output?: Word) => Path;
   files(provider?: FileSystem) { this.provider = provider; }
 
   constructor(w: World, machine: Machine, io: Streams) {
-    const { of, defaults, physical } = installPathnames(w, machine, io);
+    const { of, defaults, physical, hosts } = installPathnames(w, machine, io);
+    this.translations = hosts;
     const h = w.heap, nil = w.nil;
     for (const name of ['*LOAD-PATHNAME*','*LOAD-TRUENAME*','*LOAD-VERBOSE*','*LOAD-PRINT*',
       '*COMPILE-FILE-PATHNAME*','*COMPILE-FILE-TRUENAME*','*COMPILE-VERBOSE*','*COMPILE-PRINT*']) {

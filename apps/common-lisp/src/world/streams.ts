@@ -86,9 +86,13 @@ export class Streams {
     for (const name of ['*DEBUG-IO*', '*QUERY-IO*']) bind(name, this.synonym(w.cl('*TERMINAL-IO*')));
   }
 
-  save(ref: Ref) {
+  save(ref: Ref, include = (_: Word) => true) {
     this.reap();
-    return Array.from(this.states, ([key, state]) => saveStream(key, state, ref));
+    for (const state of this.states.values()) {
+      if (state.open && state.port.kind === 'source') throw Error('cannot save an active source reader');
+      if (state.open && state.port.kind === 'file') throw Error('cannot save an open file stream');
+    }
+    return [...this.states].filter(([key]) => include(key)).map(([key, state]) => saveStream(key, state, ref));
   }
 
   restore(data: unknown, read: Read) {

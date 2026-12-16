@@ -121,7 +121,11 @@ export class Generics implements MethodTable {
     this.world.heap.attach(object, () => methodEdges(m), () => { this.methods.delete(object); });
   }
 
-  save(ref: Ref) { return writeGenerics(this.functions.values(), this.methods.values(), ref); }
+  save(ref: Ref, include: (word: Word) => boolean) {
+    const functions = [...this.functions.values()].filter(g => include(g.fn));
+    const methods = [...this.methods.values()].filter(m => include(m.object));
+    return writeGenerics(functions, methods, ref);
+  }
 
   restore(data: unknown, read: Read) {
     this.lookup.clear();

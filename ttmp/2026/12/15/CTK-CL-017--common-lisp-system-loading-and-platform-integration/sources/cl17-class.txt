@@ -1,0 +1,38 @@
+.gate.d/69-image.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 69-image.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-system for ctk-cl-017-system on tree 8d11dc54f22b77ba (HEAD 113e924 + changes): 3 demands, 3 items before listing
+  required    test/apps/common-lisp               x64
+  required    typecheck/apps/common-lisp          x64
+  required    cl/image                            x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (test/apps/common-lisp, cl/image)
+submitted r1: test ctk-cl/017-system: 164 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+  r1 still active. typecheck/apps/common-lisp@x64 failed by submitted rules. typecheck/apps/common-lisp on laptop: exited 1; log laptop:gated/local-jobs/084720-j3/log
+  npm run gate -- log r1 typecheck/apps/common-lisp@x64
+[1:00] r1: 2 of 164 items have an outcome; 1 job running, 0 queued, 22 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 2 of 164 items have an outcome; 1 job running, 0 queued, 46 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 2 of 164 items have an outcome; 1 job running, 0 queued, 67 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 2 of 164 items have an outcome; 1 job running, 0 queued, 80 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[5:00] r1: 2 of 164 items have an outcome; 1 job running, 0 queued, 96 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[6:00] r1: 2 of 164 items have an outcome; 1 job running, 0 queued, 114 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[7:00] r1: 2 of 164 items have an outcome; 1 job running, 0 queued, 140 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test ctk-cl/017-system (r1) on tree 8d11dc54f22b77ba after 7:54: 164 items, 164 run, 0 shared, 0 already proven
+  narrowed to --suites cl/image,typecheck/apps/common-lisp,test/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config eeee3481d432; this checkout is tree c0dae694ec7ae088)
+FAIL  test/apps/common-lisp @x64           laptop    checks-off 704 (1 failed), checks-on 704 (1 failed)
+      test/apps/common-lisp/checks-off on laptop: 1 failed (704 passed): checks-off/test/generics.test.ts: fail: system methods are ordinary callable generic objects with traced captures and replaceable ownership: unknown heap handle
+      test/apps/common-lisp/checks-on on laptop: 1 failed (704 passed): checks-on/test/generics.test.ts: fail: system methods are ordinary callable generic objects with traced captures and replaceable ownership: unknown heap handle
+FAIL  typecheck/apps/common-lisp @x64      laptop    ok 0 (1 failed)
+      typecheck/apps/common-lisp on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/084720-j3/log
+      typecheck/apps/common-lisp/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  cl/image @x64                        laptop    checks-off 6, checks-on 6
+ledger: 164 required items: 161 passed, 0 known failures (suites that allow them), 3 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-off/test/generics.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/generics.test.ts  [j2]
+  fail     typecheck/apps/common-lisp @x64  typecheck/apps/common-lisp  [j3]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/common-lisp@x64
+  log: npm run gate -- log r1 typecheck/apps/common-lisp@x64
+gate: no .local link 69-image.local.ts in .gate.d/ (none)

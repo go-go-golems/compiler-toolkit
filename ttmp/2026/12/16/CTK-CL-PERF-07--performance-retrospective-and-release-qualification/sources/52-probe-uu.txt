@@ -1,0 +1,34 @@
+r11058 cl/service-scan-probe @x64 (job j11059 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11059/log, its last 32 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/service-scan-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-probe.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11059/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T18:50:28.385Z
+    | #gate enforced: 553 of the tree's 10800 files (its declared inputs), traced
+    | Heap {
+    |   scans: 0,
+    |   compacts: 1,
+    |   heap: {
+    |     objects: 0,
+    |     usedWords: 0,
+    |     capacityWords: 524288,
+    |     maxWords: 9007199254740991,
+    |     allocations: 0,
+    |     collections: 1,
+    |     reclaimedWords: 0,
+    |     movedWords: 0
+    |   }
+    | }
+    | NativeHeap {
+    |   scans: 1,
+    |   compacts: 1,
+    |   heap: {
+    |     objects: 0,
+    |     usedWords: 0,
+    |     capacityWords: 524288,
+    |     maxWords: 9007199254740991,
+    |     allocations: 0,
+    |     collections: 1,
+    |     reclaimedWords: 0,
+    |     movedWords: 0
+    |   }
+    | }

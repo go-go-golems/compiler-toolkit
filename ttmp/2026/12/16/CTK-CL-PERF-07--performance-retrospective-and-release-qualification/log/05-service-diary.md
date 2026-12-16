@@ -302,3 +302,57 @@ Follow `Heap.make` into `compact` and `mark`, then inspect the overridable `scan
 ### Technical details
 
 One extra doubling beyond the 262,144-word finale gives 524,288 eight-byte words. This changes starting capacity and leaves policy defaults untouched.
+
+## Step 6: Instrument the two scanners and the actual application
+
+**Commit (controlled design)** — `08d70cf`. Instrumentation lives in a separate VM worker. The baseline controller, ordering, response protocol and earlier raw archive remain unchanged.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 5.
+
+**Assistant interpretation** — Measure time inside compaction while holding application work constant.
+
+**Inferred user intent** — Compare existing, deployable interventions before considering larger changes.
+
+### What I did
+
+- Submitted `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/83-service-heap.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --suites cl/service-scan-probe`. Gate r11058 passed both hosts. On uu one forced collection entered the compaction wrapper once in each heap and the native scan wrapper only for NativeHeap.
+- Added `52-ctk.mjs`, `52-drive.py` and `52-time.sh`. Reused `schedule`, `command_lines`, `verify` and `emit` from the baseline via `runpy`. Because the baseline's executable path is fixed, this worker has a short separate process launcher with the same `wait4` accounting. I left the measured baseline unmodified.
+- Added clock-free accounting for correctness mode and submitted `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --suites cl/service-heap`. Each variant checks the forced collection, exact post-collection report, independent offsets oracle, package, random state and live counts.
+
+### Why
+
+The scanner addon can compile lazily. Its separate preparation phase keeps compilation outside the per-collection timer. A second mark stream from the independent collection counter catches missing wrapper calls.
+
+### What worked
+
+The [probe verdict](../sources/52-probe.txt) covers x86-64 and AArch64. The [uu log](../sources/52-probe-uu.txt) records the intercepted counts and capacity.
+
+### What didn't work
+
+A premature `tail -5 ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-probe-uu.txt` reported `tail: cannot open 'ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-probe-uu.txt' for reading: No such file or directory` while the asynchronous Gate log request was still starting. Waiting for `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11058 cl/service-scan-probe@x64 --tail 60` produced the file.
+
+### What I learned
+
+The initial World alone had zero payload words in the probe. The full scanner proof must come from restored application graphs and nonempty forced collections.
+
+### What was tricky to build
+
+The baseline protocol has two STATS commands between blocks. The first returns the previous block's intervals and the second establishes the next block's zero index. A final forced collection belongs exclusively to validation.
+
+### What warrants a second pair of eyes
+
+Check that the timer surrounds only the original `compact` call and that both variants retain equal post-collection state. Check timestamps are absent when `trial=check`.
+
+### What should be done in the future
+
+Inspect the application checks, then run the full crossover on uu.
+
+### Code review instructions
+
+Review `52-ctk.mjs` from `setup` to `boundary`. In `52-drive.py` follow `verify` into the baseline's worker checks and back to the state and work invariants.
+
+### Technical details
+
+The direct timer is a worker wall interval. Parent request latency is a separate clock difference. The two durations can be compared because they refer to the same request and are measured on the same host. No cross-process subtraction of timestamps is used.

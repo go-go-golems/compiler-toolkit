@@ -287,3 +287,63 @@ test('redeclaring shared allocation inherits an initializer without sharing the 
       (values (tick (make-condition 'counted)) (tick (make-condition 'subclass)))`), ['1', '99']);
   } finally { s.close(); }
 });
+
+test('old condition locals keep their original offsets across inherited changes and current shared cells', () => {
+  const s = new Session(stress()), h = s.world.heap;
+  try {
+    s.evaluate(`
+      (define-condition history ()
+        ((a :accessor first-value :initform (list :a))
+         (b :accessor second-value :initform nil)
+         (cell :allocation :class :reader common :initform (list :old))))
+      (define-condition detail (history) ((own :initform :mine)))
+      (defparameter *older* (make-condition 'detail))`);
+    const [previous] = s.evaluate('(common *older*)');
+    s.evaluate(`
+      (define-condition history ()
+        ((cell :allocation :class :reader common :initform (list :new))
+         (b :accessor second-value :initform :b)
+         (c :initform :c)
+         (a :accessor first-value :initform :a)))
+      (defparameter *newer* (make-instance (find-class 'detail)))`);
+    h.collect();
+    assert(!h.alive(previous), 'retaining offsets must not pin old shared values');
+    assert.deepEqual(show(s, `
+      (values (first-value *older*) (second-value *older*) (slot-boundp *older* 'b)
+              (slot-value *older* 'own) (common *older*) (eq (common *older*) (common *newer*))
+              (slot-exists-p *older* 'c) (slot-boundp *older* 'c)
+              (slot-value *newer* 'c) (first-value *newer*) (second-value *newer*))`),
+      ['(:A)', 'NIL', 'T', ':MINE', '(:NEW)', 'T', 'T', 'NIL', ':C', ':A', ':B']);
+    assert.deepEqual(show(s, `
+      (setf (second-value *older*) (list :changed))
+      (slot-makunbound *older* 'a)
+      (values (handler-case (setf (slot-value *older* 'c) :bad) (program-error () :missing))
+              (second-value *older*) (slot-boundp *older* 'a) (first-value *newer*))`),
+      [':MISSING', '(:CHANGED)', 'NIL', ':A']);
+    s.evaluate("(define-condition history () ((b :reader second-value)))");
+    h.collect();
+    assert.deepEqual(show(s, `
+      (values (second-value *older*) (second-value *newer*) (slot-exists-p *newer* 'c))`),
+      ['(:CHANGED)', ':B', 'NIL']);
+  } finally { s.close(); }
+});
+
+test('condition readers, writers and handlers share ordered inherited keys and all slot type checks', () => {
+  const s = new Session(stress());
+  try {
+    s.evaluate(`
+      (define-condition problem (error)
+        ((n :initarg :n :type (integer 1 10) :initform 3 :accessor read-n))
+        (:report (lambda (c out) (format out "n=~A" (read-n c)))))
+      (define-condition specific (problem)
+        ((n :type (integer 2 20) :initarg :alias :writer set-n)))
+      (defparameter *problem* (make-instance 'specific :alias 7 :n 6 :alias 5))`);
+    assert.deepEqual(show(s, `
+      (values (handler-case (error *problem*) (specific (c) (list (read-n c) (princ-to-string c))))
+              (handler-case (set-n 15 *problem*) (type-error (c) (type-error-expected-type c)))
+              (handler-case (setf (read-n *problem*) 1) (type-error (c) (type-error-expected-type c)))
+              (read-n *problem*) (read-n (make-condition 'specific))
+              (slot-boundp (allocate-instance (find-class 'specific)) 'n))`),
+      ['(7 "n=7")', '(INTEGER 1 10)', '(INTEGER 2 20)', '7', '3', 'NIL']);
+  } finally { s.close(); }
+});

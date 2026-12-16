@@ -48,3 +48,29 @@ assert.equal(evaluated,2);
 console.log('Verified build snapshot, shared DAG node, contextual docs, cycle, invalidation');
 
 import './02-controls.mjs';
+
+import { Session, World } from '@go-go-golems/ctk-common-lisp';
+const session = new Session(new World());
+try {
+  const host = session.world.heap;
+  session.evaluate('(defun twice (a) (+ a a))');
+  const code = session.machine.programs;
+  assert(code instanceof Map && code.size > 0);
+  assert(host.metadata instanceof Map);
+  const pools = [...code.keys()].filter(w => host.metadata.has(w));
+  assert(pools.length > 0);
+  let fields = 0;
+  for (const w of pools) {
+    const entry = host.metadata.get(w);
+    assert.equal(entry.retire,undefined);
+    const original = entry.edges;
+    const distinct = [...new Set(original())];
+    entry.edges = () => distinct;
+    fields += distinct.length;
+    assert.deepEqual([...new Set(original())],entry.edges());
+  }
+  host.collect();
+  assert.equal(session.evaluate('(twice 21)')[0],84n);
+  assert(fields > 0);
+  console.log('Verified explicit program ownership and names after projection and collection');
+} finally { session.close(); }

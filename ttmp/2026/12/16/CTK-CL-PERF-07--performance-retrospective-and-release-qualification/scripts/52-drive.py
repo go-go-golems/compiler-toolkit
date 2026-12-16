@@ -68,10 +68,10 @@ def verify(rows, arms=variants):
     assert len(state) == 1, state
 
 
-def consumer(root, variant, trial, position):
+def consumer(root, variant, trial, position, worker):
     # The baseline consumer fixes the executable name, so select the
     # instrumented VM here and retain its command loop and wait4 accounting.
-    cmd = ['node','--conditions=ctk-source','--stack-size=4000',str(here/'52-ctk.mjs'),variant,trial]
+    cmd = ['node','--conditions=ctk-source','--stack-size=4000',str(worker),variant,trial]
     with subprocess.Popen(cmd, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
         packet = baseline['command_lines'](p, 'vm', trial, position)
         p.stdin.close()
@@ -85,7 +85,7 @@ def consumer(root, variant, trial, position):
         return dict(lifetime=lifetime, **packet)
 
 
-def run(pinned, trial, label='check', commit='working-tree', *, arms=variants):
+def run(pinned, trial, label='check', commit='working-tree', *, arms=variants, worker=here/'52-ctk.mjs'):
     assert trial in ('check', 'measure')
     with TemporaryDirectory(prefix='ctk-heap-service-') as tmp:
         image = Path(tmp)/'ctk'
@@ -106,7 +106,7 @@ def run(pinned, trial, label='check', commit='working-tree', *, arms=variants):
                             assert sha256((root/'event-report'/name).read_bytes()).hexdigest() == digest
 
                 check_copy()
-                packet = consumer(root, variant, trial, pos)
+                packet = consumer(root, variant, trial, pos, worker)
                 check_copy()
                 row = dict(label=label, commit=commit, trial=trial, rotation=i, position=pos, engine='vm',
                            variant=variant, source=events['sample'], inputs=events['inputs'], image=build['image'], **packet)

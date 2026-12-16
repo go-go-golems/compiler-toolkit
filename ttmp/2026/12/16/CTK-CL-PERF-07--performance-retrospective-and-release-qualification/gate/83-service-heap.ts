@@ -23,7 +23,7 @@ export function study(g: GateConfig, id: '52' | '53') {
   const source = '{thirdParty}/' + data;
   const driver = scripts+id+'-drive.py';
   const inputs = {
-    paths: [scripts+'50-drive.py', scripts+'52-ctk.mjs', scripts+'52-drive.py', scripts+'52-time.sh',
+    paths: [scripts+'50-drive.py', scripts+'52-ctk.mjs', scripts+'52-worker.mjs', scripts+'52-drive.py', scripts+'52-time.sh',
       ...(id === '53' ? [driver] : []), events+'03-*', system+'01-systems.json',
       'apps/common-lisp/examples/event-report/*', 'tools/uu/timed.sh', 'tools/uu/calib.c'],
     tools:NATIVE_TOOLS, npm:true,

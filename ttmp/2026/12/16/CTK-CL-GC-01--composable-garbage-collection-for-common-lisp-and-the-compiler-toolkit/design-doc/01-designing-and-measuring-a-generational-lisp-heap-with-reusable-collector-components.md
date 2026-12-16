@@ -33,3 +33,258 @@ The first experiment observes **completed full traces** in the Node host on grap
 3. Reproduce the observation experiment. Read a missed object as a correctness defect in the proposed discovery rule.
 4. Implement a legal young cycle in stages, with full collection available at every unsupported boundary.
 5. Compare against the simplest intervention, a larger initial arena, using the same program and the same memory budget.
+
+## 2. What owns memory today
+
+### 2.1 Four resources with different lifetimes
+
+The Lisp heap is a `BigInt64Array` owned by `Heap`. The arena stores Lisp objects. Auxiliary typed arrays map object identities to storage. A JavaScript runtime such as V8 owns the JavaScript objects, arrays, closures and the backing storage of those views. A generated native executable owns code mappings and exchange buffers until its owner releases them. A saved core is a serialized representation of a reachable Lisp world. Each of these resources has its own lifetime.
+
+| Resource | Allocation and release | Useful measurement |
+|---|---|---|
+| Lisp words | `Heap.make` or `construct` publishes an object. A collection removes dead words. | `describe().usedWords`, `capacityWords`, `reclaimedWords` and `movedWords` |
+| Host data | The host retains typed arrays, maps, iterators and application records. | Host heap, buffer and external accounting together with process RSS |
+| Executable code | The machine installs compiled units, releases dead units and closes the session. | `Session.describe().native` counts linked and released images and live code bytes |
+| Saved image | The image writer traverses persistent state. Restore allocates a fresh world. | Image byte length, restoration time, restored reachability and the first verified result |
+
+A difference of 100,000 used Lisp words means 800,000 bytes of occupied arena space. It says nothing by itself about the number of pages the process returned to the operating system. In particular, the current slide reduces the used length and may shrink indexing arrays while retaining the arena's capacity. A collector can reclaim almost everything allocated since the last cycle and leave resident memory nearly unchanged.
+
+### 2.2 Words, slots and addresses
+
+Start in [world/heap.ts](../../../../../../apps/common-lisp/src/world/heap.ts). A `Word` is a signed 64-bit quantity represented as a JavaScript `bigint`. The low bits distinguish values. Even words represent fixnums. A symbol has the low two bits `01`. The low nibble `1011` identifies a character. The remaining words with low bits `11` are heap handles. Always use the runtime's classifier because several numeric layouts contain untagged data.
+
+A handle names an object for its lifetime. A slot is a dense ordinal in one heap. An offset is the starting word of a record in the arena. A hash bucket stores the slot plus one, with zero as the empty value. A bucket match requires the complete handle at the referenced header. The `starts` table includes a final sentinel, so the object at `i` occupies exactly `starts[i+1] - starts[i]` words. These measurements include the header.
+
+```text
+Word h ----> bucket[h] ----> slot i ----> starts[i]
+                                |              |
+                                v              v
+                             types[i]       [h | field 0 | field 1]
+                                |              ^                 ^
+                                v              |                 |
+                           strong[kind]   header word      last payload word
+```
+
+For example, consider two pairs, each occupying three words. Only the second pair B remains rooted. After a compacting collection, B occupies the first three words. Its handle is unchanged. Its slot changes from 1 to 0, and its offset changes from 3 to 0. A cache keyed by the old slot now refers to the wrong location. A handle stored by a caller still names B, provided that caller registered an appropriate root.
+
+The object layout determines the set of outgoing strong edges. The `strong` array records the displacement from the header to the first strong field. Zero means no strong fields.
+
+| Kind | Fields the scanner follows | Consequence |
+|---|---|---|
+| Pair, cell, general vector, array, record | The entire payload | A store of a young handle into an old object can create an incoming edge. |
+| Closure | Everything after the code identifier | The first payload word is a fixnum. |
+| Ratio, complex | Both constituents | Immutable after publication. Construction still needs live inputs. |
+| Integer, float | None | Limb and floating-point bits can resemble handles. |
+| String, bit vector, octet vector | None | Their typed elements contain no heap edges. |
+| Weak | None during strong tracing | Resolve its referent after strong reachability is complete. |
+
+### 2.3 One allocation from call to publication
+
+`Heap.cons(a, b)` uses `allocate('pair', [a, b])`, checks the kind and fields, then calls `make`. There is a time interval when a and b exist but the new pair does not. If the allocation triggers collection in that interval, the arguments are roots. This also applies to a weak referent while constructing its container and to a repeated initial value when filling a vector.
+
+```text
+mutator                       heap                         scanner
+   | cons(a,b)                  |                              |
+   |--------------------------->| validate fields              |
+   |                            | test stress, space, reserve  |
+   |                            |--- if needed, protect a,b -->|
+   |                            |<----- marks and owners ------|
+   |                            | resolve weak, slide, retire  |
+   |                            | recheck budget and capacity  |
+   |                            | write header and payload     |
+   |<-------- handle -----------| publish slot, end and bucket |
+```
+
+The production allocator checks its word budget and, during an outer session drive, the reservation for condition delivery. When a full arena has less free space than occupied space after a collection, its growth rule can double the capacity within the allowed limit. The rule is motivated by amortization. It leaves room for at least one live set of allocations between expensive full scans when the budget permits. Keep that decision in the allocator. A policy that collects a small suffix may leave substantial dead space in the old prefix. It must obtain a full result before claiming the budget is exhausted or growing on that basis.
+
+`Heap.construct` gives a trusted, synchronous generated helper a private frame for consecutive pairs or cells. It declines if pressure requires the ordinary path. The heap assigns the handles, checks the returned headers and fields, and publishes the group only after validation. Initial fields of fresh records are young-source edges. Nothing in this protocol permits a generated helper to write directly to the payload of an existing mature object.
+
+### 2.4 What is a root?
+
+A root is a word the runtime must treat as directly live at a particular boundary. A host reference to a JavaScript bigint alone does not inform the Lisp collector. `heap.scope(keep => ...)` registers a temporary provider for the body of a synchronous operation. The result must reach its next owner before another Lisp allocation can collect it. `heap.roots(source)` registers a provider and returns the release function. `worldRoots` also participates in saving an image.
+
+```js
+const result = heap.scope(keep => {
+  const first = keep(heap.cons(2n, 1n))     // (1)
+  return heap.cons(4n, first)               // (2 1)
+})
+const release = heap.roots(() => [result])
+try {
+  heap.collect()
+  heap.verify()
+} finally {
+  release()
+}
+```
+
+The machine adds roots for active frames. Inspect `roots(f)` in [machine.ts](../../../../../../apps/common-lisp/src/world/machine.ts). It yields the pool, arguments, slots, value packets and saved control state. A nonlocal transfer may still need a pending packet. A call that leaves generated code must therefore publish more than the current function's arguments. The stack backend defines its saved layout in [native-stack.ts](../../../../../../apps/common-lisp/src/world/native-stack.ts). `publishStack` decodes pending calls. `Machine.adopt` makes the chain visible to the runtime before observation or allocation. A faster collector cannot remove the work of making these frames visible.
+
+```text
+                 persistent world  ----->  image mark
+                        |
+                        v
+temporary scopes --> ordinary roots <-- active and suspended frames
+                        ^                          |
+                        |                          |
+                 pending arguments            functions and pools
+                        |                          |
+                        +----> arena and attached host edges <---+
+                                      |                         |
+                                      +---- symbol metadata ----+
+```
+
+`Heap.attach(owner, edges, retire)` describes host state whose lifetime follows a Lisp owner. The full trace visits the provider only upon discovery of the owner. It may find an owner that is an immediate symbol, with no arena slot. `LispSymbol.acquire` and `release` in [world.ts](../../../../../../apps/common-lisp/src/world/world.ts) move symbol cell responsibility between the directly rooted world and a conditional provider. A newly uninterned name can remain reachable from running code. The provider registered for a program pool by `Machine.register` yields names embedded in verified bytecode.
+
+The callback that retires an unreachable owner can have effects. For example, [streams.ts](../../../../../../apps/common-lisp/src/world/streams.ts) can enqueue a file cursor for cleanup. Calling all providers unconditionally can retain garbage, change callback behavior and postpone retirement. This is a programming contract that a generational design must address explicitly.
+
+### 2.5 Marking, weak processing and sliding
+
+The portable implementation and [NativeHeap](../../../../../../apps/common-lisp/src/node-heap.ts) implement the same full tracing semantics. `NativeHeap` specializes the traversal. Its C loop in [heap-scan.c](../../../../../../apps/common-lisp/src/world/heap-scan.c) advances through a queue of typed indices until the frontier requires a host callback. JavaScript processes that owner and resumes the loop. No pointer into a borrowed native view spans a JavaScript callback. The native implementation checks array types, bounds, queue extents and identity lookups. The portable implementation handles graphs outside the native queue's index domain.
+
+```text
+mark(roots, pending)
+    create empty slot marks, owner set, queue and weak list
+    discover roots and pending arguments
+    for each item appended to the queue
+        enumerate its host edges once, if it has a provider
+        if it has a slot
+            record the weak payload location when applicable
+            discover the strong suffix using its actual layout
+    return the marks, reachable owners and weak locations
+
+compact(pending)
+    result = mark(all ordinary roots, pending)
+    resolve dead weak referents to the NIL word while old slots exist
+    invalidate the last lookup hint
+    slide marked records in allocation order
+    publish new starts, types, count and lookup table
+    retire unreachable metadata using the completed owner set
+    publish used length, reclaimed words and collection count
+```
+
+Keep this ordering in `Heap.compact` when extracting the shared work. A saved image instead calls `imageLiveness()` on persistent providers. Its predicate retains identities across later slides. No slide, weak mutation or retirement occurs during that query. A conservative young result cannot answer it.
+
+## 3. Which performance problem should collection solve?
+
+A performance investigation needs a denominator. The percentage of execution time in the collector, the probability a request encounters it, and the latency of the worst observed request answer different questions. The following numbers are from isolated Gate timing requests on uu. The workers check replies and final state. Each service worker handles one request at a time, so these results say nothing about concurrent queueing.
+
+### 3.1 The recurring call cost
+
+The [boundary comparison](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-boundary.tsv) in `r11047` keeps recursive depth fixed and changes the leaf. At depth 16 the native stack path returned a constant in 5.74 µs. Reading the car of a constant list took 84.86 µs. Neither case allocated Lisp words or triggered a Lisp collection. The second operation returned to the machine through 17 frames. The paired median increase was 79.17 µs.
+
+Reading through a second primitive took 86.76 µs. Allocating a pair and reading it took 93.03 µs. In those paired trials the second change had a median cost of 6.26 µs and one sign reversal. It changes the primitive and its validation as well as allocation. The result does not isolate the allocator. Even a collector with zero cost would leave the nonallocating transition. Continue investigating the native service boundary separately.
+
+### 3.2 Latency in a restored application
+
+PERF-07 used an image of a Common Lisp service assembled with Alexandria, CL-PPCRE and ASDF. It reads an event file, matches log records and returns a summary. A PING control returns a previously checked answer through the same line protocol. Every deployment runs in a new process. The harness records each response, the index of each collection, the interval around `compact`, and a final forced collection followed by semantic checks. Reported values below are medians of four worker statistics per setting. Timing request `r11064` rotated four settings so that each occupied each launch position.
+
+| Scanner and capacity | Cycles per 1,000 | Time in compact | Median pause, ms | p99, ms | Maximum, ms | Reports/s | Peak MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Portable, automatic growth | 11 | 3.82% | 36.63 | 43.26 | 75.14 | 91.23 | 393.09 |
+| Native, automatic growth | 11 | 3.98% | 37.17 | 43.60 | 74.09 | 91.66 | 395.51 |
+| Portable, 524,288 words | 3 | 1.25% | 40.50 | 23.30 | 82.28 | 84.56 | 413.97 |
+| Native, 524,288 words | 3 | 1.46% | 48.95 | 24.14 | 97.55 | 84.22 | 413.64 |
+
+The larger arena is one doubling of the observed 262,144-word steady capacity. This follows the existing growth rule and supplies a simple baseline for a new collector. The public initialization option is `new Heap({ initialWords: 524288 })`. It changes the initial reservation, not a hard limit. The [worker results](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-workers.tsv), [aggregates](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-ranges.tsv) and [individual pauses](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-events.tsv) are available for review.
+
+The nearest-rank p99 of 1,000 values is the 990th smallest. Only ten values can exceed it. With eleven collection-bearing responses, a collection frequently determines the percentile. With three, the statistic can omit every collection. It did so in all of the large-arena workers. The largest individual request still matters. Doubling capacity reduced frequency but increased each scanner's median maximum and storage cost in this comparison.
+
+A distinct intervention in `r11086` called `collect()` after the checked primer. The default-capacity portable heap moved 39,053 words in this preparation. Its first service compaction fell from 51.72 to 35.29 ms. The median worker maximum fell from 73.84 to 55.75 ms, while elapsed time through preparation and 1,000 report replies rose from 11.895 to 12.650 s. With the larger arena the median maximum instead rose from 72.33 to 94.87 ms. The [charged comparison](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/53-ranges.tsv) includes the worker's preparation and REPORT block, excluding process launch, imports, PING and validation after service. These studies used independent images. Compare policies within a study.
+
+**Decision.** Keep the existing default. A larger arena or an explicit early collection is the simplest alternative to changing the collector. Both can be useful when a deployment measures the desired tradeoff. Neither improved throughput, cost through service and worst observed latency consistently. The next experiment should reduce the work of an individual scan.
+
+## 4. An executable language for testing discovery rules
+
+### 4.1 Minimal caller
+
+The following code runs in [scripts/01-study.mjs](../scripts/01-study.mjs) and its [probe](../scripts/00-probe.mjs). It is an analysis of actual heap traces. It does not decide which records the running heap releases.
+
+```js
+import { study, roots } from './01-study.mjs'
+
+const baseline = study('young')
+  .variant('direct', v => v.use(roots))
+  .doc({ summary: 'Measure what direct roots can reach.' })
+
+const analyze = baseline.build()
+const result = analyze(trace)
+result.direct.missing
+```
+
+`trace` is the detached record described in section 4.3. The variant includes young-to-young arena edges automatically. `roots` contributes young identities directly reached from current root providers and pending arguments. The analysis counts a missing record if the full mark retained it and the variant failed to discover it.
+
+### 4.2 A fragment and passive inspection
+
+```js
+import { study, roots, stores, copies, side } from './01-study.mjs'
+
+const writes = v => v.use(roots, stores, copies)
+const p = study('coverage')
+  .variant('direct', v => v.use(roots))
+  .variant('scalar', v => v.use(roots, stores))
+  .variant('arena', writes)
+  .variant('observed', v => v.use(writes, side))
+
+p.variants().get('observed').doc(({ params }) => ({
+  summary: 'Use ' + params.sources.join(', '),
+  detail: 'Conditional on the owners reached by the full mark.'
+}))
+
+const descriptions = p.variants().describe()
+const help = p.variants().get('observed').help()
+const inputs = p.variants().get('arena').sources().map(s => s.name)
+const compare = p.build()
+```
+
+A fragment is an ordinary function over a variant. `use` composes sources by identity. The same named source can be shared by several variants. A second source with a conflicting definition cannot describe the same graph node. Registering a variant executes its declaration lambda once. `build()` snapshots the structure into one private `tk.graph`. Only `compare(trace)` supplies an input. A single input update invalidates the affected nodes. Adding another variant to the declaration does not mutate an earlier build.
+
+```text
+                     detached trace
+                /         |        |      \
+            roots      stores    copies   side
+              |           |        |       |
+direct   <----+           |        |       |
+scalar   <----+-----------+        |       |
+arena    <----+-----------+--------+       |
+observed <----+-----------+--------+-------+
+
+each variant also receives the young arena graph and the full live set
+```
+
+The second argument of `source(name, read)` runs when a new trace demands that source. The function returns a list of edge pairs. The shared node is computed once per trace, even when many variants demand it. The probe verifies this with a counter, a cycle and a second trace with its root removed. `describe` returns detached descriptions and does not run a source or evaluate contextual documentation. `help(selection)` alone resolves a contextual `doc` callback. The API reuses [Collection](../../../../../../packages/toolkit/src/collection.ts), [Documented](../../../../../../packages/toolkit/src/docs.ts) and [StageGraph](../../../../../../packages/toolkit/src/stages.ts). There is no new graph evaluator.
+
+An array of analysis functions would have worked for a single rule. The graph earns its use here because direct, scalar, bulk and host-aware rules share the exact same root computation. The heap's mutable state stays outside the graph. Counters, roots and allocation cannot be cached as pure stage outputs.
+
+### 4.3 Capture a trace without changing its meaning
+
+The test subclass in [02-observe.mjs](../scripts/02-observe.mjs) uses internal JavaScript access to `compact`, `slot` and the protected native `scan`. The probe first establishes that those entry points exist in this checkout. This ticket code is outside the public compiler API. An eventual runtime component should receive an explicit internal observation point. It should have no access to private fields by string lookup.
+
+A full slide keeps survivors in allocation order and appends new objects after them. Let `old` be the object count immediately after the previous full slide. Slots in `[0, old)` are old. Slots in `[old, count)` were allocated since then. Each successful `set` into the old prefix marks its destination holder in a set. A nonempty successful `copyStorage` into that prefix marks its destination in a second set. These are holder sets, so repeat writes require only one holder scan. They intentionally include writes that cannot introduce a pointer.
+
+The native trace supplies the graph, including the kind table and host providers. The observation wrapper forwards each root and every iterator value to the normal traversal exactly once. It records young targets along the way. The production scan supplies the live set. Before any slide, the observer enumerates the layouts of the marked objects and constructs one detached record.
+
+| Input | Contents | Why |
+|---|---|---|
+| `live` | Map from young slot to word length for each marked young record | Evaluate misses in both object and word units. |
+| `fields` | Pairs of young source and target slots from strong fields | Compute transitive closure, including cycles. |
+| `roots` | Pairs of null and young slot | Start discovery at a root. |
+| `stores` and `copies` | Pairs of null and young slot from a marked dirty old holder | Model rescanning an old holder that was written. |
+| `side` | A young parent or null, and a young target | Require the young parent to be discovered. Treat reached old or immediate providers as a source. |
+
+Each identity is meaningful only in the captured graph. The runtime never looks up one of those old ordinals after the slide. The observer compares the number of objects, occupied words and reclaimed words with the heap after publication. Image queries do not create a collection event.
+
+```text
+coverage(trace, selected sources)
+    edges = young strong edges plus the selected source arcs
+    pending = targets whose predecessor is null
+    reached = empty set
+    while pending has an item
+        remove a target
+        if already reached, continue
+        add target to reached
+        enqueue its children from edges
+    return the size and weight of live minus reached,
+           and the number of extra targets
+```
+
+The observer uses the completed full mark to restrict old sources and to identify exactly which host callbacks ran. This is an oracle for identifying omissions. An independent young collector cannot know the same old reachability without tracing the old graph. Nor does this result estimate how much garbage an unreachable old holder might keep alive. Section 7 addresses that distinction.

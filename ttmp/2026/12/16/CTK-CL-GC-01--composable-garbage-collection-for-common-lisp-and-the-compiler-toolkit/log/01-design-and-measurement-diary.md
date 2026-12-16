@@ -177,3 +177,72 @@ python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-commo
 ```
 
 No compiler sources were altered. All timing numbers are from separate timing requests.
+
+## Step 3: Prepare a matched intervention on installed code names
+
+The first experiment in `ffaaa0a` showed how often a full scan invokes host providers. I wanted to know whether the repeated walk of every installed program's bytecode was worth removing before building a nursery. I selected only machine-owned live code pools for an exact, ordered distinct list of their symbol identities.
+
+This experiment remains in the ticket scripts. No untrusted image supplies an executable collector callback. No program is edited during this comparison.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Design a small collector grammar and measure its assumptions against real Common Lisp heaps. Keep the experiment in the ticket and deliver a technical guide on reMarkable.
+
+**Inferred user intent**
+
+Determine how to compare and reuse sound collectors with explicit boundaries between plan construction, execution and inspection.
+
+### What I did
+
+- Probed the exact machine and metadata associations on a newly defined function. Replaced its names with the ordered projection, collected, and checked that `(twice 21)` returned 42. `r11091` passed on both architectures.
+- Extracted the existing PERF-07 VM service worker to `52-worker.mjs`. Its optional session callback runs after the checked primer and is charged to preparation. The Python driver accepts an explicit worker path.
+- Composed the two unchanged scanners with the original and projected providers. The projection iterates only installed programs. Every invocation during the unclocked check re-derives the original ordered set for comparison.
+
+### Why
+
+The simpler experiment changes the cost of enumerating the same edges. It keeps full reachability, weak handling, relocation and retirement fixed. A young design would change all four. The two earlier service experiments are independent users of the same worker. Reusing the scripts avoids a second clock and protocol.
+
+### What worked
+
+`r11094` passed all six checks on uu and bling. The original heap-size and priming workers passed with the extracted entry point. All six earlier worker, event and range tables were reproduced from the recorded timing runs. The smaller `r11091` probe also checked the explicit ownership lookup and the retained result.
+
+### What didn't work
+
+The first probe logged `gate: bling unreachable: ssh: connect to host 100.117.186.55 port 22: Connection timed out` before submission. The tmux retry returned “The automatic permission approval review did not finish before its deadline. Do not assume the action is unsafe based on the timeout alone. You may retry once, or ask the user for guidance or explicit approval.” A detached request was accepted and completed.
+
+`git show 4cd6823:ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/53-ctk.mjs` and `git show 4cd6823:ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/53-time.sh` reported that each path `does not exist in '4cd6823'`. The priming intervention reuses both 52 entry points.
+
+### What I learned
+
+A snapshot of names is different from a snapshot of owners. The former preserves identity. Each cycle must still resolve current membership in the metadata table. Even a symbol that is interned today may be conditional tomorrow.
+
+### What was tricky to build
+
+The worker must apply the intervention at one comparable point and account for the time and storage of that work. Only existing pools are projected. Membership in the installed-program map is the authority. Empty providers elsewhere have other lifetimes.
+
+### What warrants a second pair of eyes
+
+Review the private test seam and domain of stable installed programs. A production version would expose this choice where `Machine.register` registers a verified program. It must never memoize arbitrary providers.
+
+### What should be done in the future
+
+Submit the four-arm timing comparison, audit every reply and compare durations and process peaks within rotation.
+
+### Code review instructions
+
+Review `05-pools.mjs` before `05-drive.py` and its verification function. Then compare the earlier PERF-07 `52-ctk.mjs` with `52-worker.mjs`. The two earlier valid choices still use their original order and setup timing.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dbf24a3 --no-supersede --also cl/gc-probe --suites cl/gc-probe
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base ffaaa0a --suites cl/gc-probe --detach
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/86-pools.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dbf24a3 --no-supersede --also cl/service-heap,cl/service-prime,cl/gc-names --suites cl/service-heap,cl/service-prime,cl/gc-names
+```

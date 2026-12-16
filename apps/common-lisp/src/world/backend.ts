@@ -18,3 +18,24 @@ export interface Executable {
 export interface Backend {
   compile<N extends FormStages>(graph: FormGraph<N>, world: World, original: (name: Word) => boolean): Executable | undefined;
 }
+
+/** The machine owns this state even while a generated region runs. */
+export interface Activation {
+  readonly pc: number;
+  readonly args: ReadonlyMap<number, Word>;
+  readonly slots: Map<number, Word>;
+  readonly locals: number[];
+  readonly stack: Word[][];
+}
+
+/** One completed region, stopping immediately before the operation at pc.
+ * Word counts include Lisp values in both directions, not raw metadata. */
+export interface Request {
+  readonly pc: number;
+  readonly steps: number;
+  readonly fast: number;
+  readonly misses: number;
+  readonly kernel: -1 | 0 | 1;
+  readonly wordsIn: number;
+  readonly wordsOut: number;
+}

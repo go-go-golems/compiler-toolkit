@@ -144,3 +144,54 @@ docmgr doctor --ticket CTK-CL-016 --stale-after 30
 cd /home/manuel/code/wesen/go-go-golems/compiler-toolkit
 remarquee upload bundle /tmp/ctk-cl-016-preflight/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/design-doc/01-compiling-live-common-lisp-functions-through-mid-and-native-code.md --name "CTK-CL-016 General native compilation after the runtime review" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 ```
+
+## Step 3 — Define the application boundary and publish a complete packet
+
+I coordinated the flow analysis, Mid emitter and Run loader through a typed contract, then implemented the transient frame layout and the transfer of values at a machine request. Commit `a267fee` records the contract and first Gate fixture after merging preflight at `0c908f6`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I added a resolved global callee hint in `bytecode.ts`. The original callable stays on the packet stack. I classified instructions in `native-abi.ts`, defined the two directions of the call in `backend.ts` and built the projection in `native-frame.ts`. Each packet depth has its own width. Direct writes identify themselves with one bit. The activation owns all opaque packet tails.
+
+### Why
+
+A service can call back into the same linked unit and collect garbage. Reuse of a single temporary buffer is sound only once all the live words have a traced owner. Caller-provided multiple values have no static length bound.
+
+### What worked
+
+Local Gate `3b22f285052c392c` passed type checking and the resolved-operation fixture in both modes. Tree `7ace6882f3f07913` passed type checking and all three tests per mode. The example uses widths 1, 3, 1, 1 and preserves an existing five-word packet by identity. A seeded nonzero scratch buffer exposed stale flags in the test design. Negative tests reject direct exits, an uninitialized write, a nonexistent heap handle and an excessive count.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+The number of packet positions comes from reachable verifier depths. Static widths come from VALUES at its destination, even when that operation consumes other packets. A supplied NIL needs a separate flag.
+
+### What was tricky to build
+
+Debugger-visible active bindings must all be published. Their activation order determines the restoration order when leaving a scope. The statistics count actual supplied and transferred Lisp words and omit metadata.
+
+### What warrants a second pair of eyes
+
+A callee hint must only follow a resolved global function expression. The three collaborators own independent flow, Run and Mid files and diaries under this same ticket.
+
+### What should be done in the future
+
+Connect the unit owner and driver, then compare generated control with live bytecode execution and SBCL.
+
+### Code review instructions
+
+Read `native-abi.ts`, `native-frame.ts` and `test/native-frame.test.ts`. The synthetic fixture describes one interval and deliberately supplies its own control facts. The flow verifier is tested independently.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base e888dc4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp; npm run -s gate -- unlink 58-native.local.ts
+```

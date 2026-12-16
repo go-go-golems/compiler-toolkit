@@ -641,3 +641,63 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/60-condition-shapes.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-condition-shapes,typecheck/apps/common-lisp --suites cl/qual-condition-shapes,typecheck/apps/common-lisp; npm run -s gate -- unlink 60-condition-shapes.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/60-condition-shapes.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-native-lists,cl/qual-condition-shapes,typecheck/apps/common-lisp --suites cl/rt-native-lists,cl/qual-condition-shapes,typecheck/apps/common-lisp; npm run -s gate -- unlink 60-condition-shapes.local.ts; npm run -s gate -- unlink 54-chapters.local.ts
 ```
+
+## Step 11 — Freeze the production tree and distinguish a complete submission from a language verdict
+
+I committed condition support at `28928d9` and integrated the service-only control observations at `65ae713`. The repeated, nested-order test group passed 84/84 per mode. Candidate `d088918` changes the collector of observations, leaving those production files intact. Current requests use that application's code. They have distinct Gate tree identifiers because of ticket files and temporary config links.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Used the existing Node gzip and SHA-256 transport from the image transfer exercise. Verified the known-answer zero random counter from the Lisp library before loading the unmodified suite. Added separate entry and invocation observations and resource counts after each explicit collection. Set the scheduler estimates from the observed progress, never using the laptop to benchmark performance. Submitted r8844 for both full ordered engines and platforms, r8849 for the clean checkpoint, r8856 for the earlier 155 items, r8993 for unmodified CL-PPCRE TEST-OP and r8998 for the installation, library, file, image and foreign application checks.
+
+### Why
+
+Gate truncates a remote tail to 5,000 lines and one MiB. The raw interrupted VM log had 1,182,938 bytes already. Gzip plus base64 transported those same bytes in 140,880 bytes. A single packed final line lets the old independence check run against the full set of completed observations.
+
+### What worked
+
+The `-ef` probe confirmed that a Gate symlink and its ticket suite identify the same file. The candidate worktree's `npm ci --offline --ignore-scripts --no-audit --no-fund` restored 40 workspaces and dependencies. The first full transport exercise (local job 32fe91-j3) yielded 1,882/1,882 original cons tests through native selection. Both the ordinary log and the packed receipt agreed. It had 90,090 selected function entries, 252,095 generated calls, 2,686 linked and 2,686 released units at the chapter boundary. See `sources/11-cons.txt`. This is a separate cohort.
+
+### What didn't work
+
+The first `npm run -s gate -- plan checkpoint --base 1cc4a2c` in /tmp/ctk-cl-018-candidate failed during staging with `error: unable to create temporary file: Read-only file system` and `fatal: updating files failed`. Repeating with Git metadata access produced six demands. `gate log r8844 cl/rt-vm@x64 --tail 3` during execution printed `r8844: no item that has an outcome failed`. The log API only joins jobs with completed item outcomes. For a progress check I read the live logs for our own named jobs from the published directories on uu. Neither a queue estimate nor a live marker is a verdict.
+
+### What I learned
+
+The additional controlled probe by the stream investigation showed that a selected native function can perform its whole task via immediate requests. A nonzero selection count alone does not prove generated instructions executed. Distinguish both columns from the overall RT answer.
+
+### What was tricky to build
+
+A later test request on this branch must retain `--no-supersede`. Use the separate clean worktree for checkpoints. Keep the long upstream library tests independent so shorter failures can be examined as they complete.
+
+### What warrants a second pair of eyes
+
+Check the parser against a malformed or truncated receipt. A Gate exit status on an observation suite certifies completion only. Do not combine or average chapter runs to substitute for an ordered profile.
+
+### What should be done in the future
+
+Complete a clause and implementation-choice table, add independent cross-boundary programs and audit each completed profile with reference outcomes.
+
+### Code review instructions
+
+Inspect `scripts/03-run.mjs` and `scripts/03-ledger.py`, then `scripts/12-candidate.sh` and the exact sources selected by `gate/61-application.ts`.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --packed --save 11-cons /home/manuel/.cache/ctk-gate/gated/local-jobs/32fe91-j3/log && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/32fe91-j3/log
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --also cl/rt-vm,cl/rt-native --suites cl/rt-vm,cl/rt-native; npm run -s gate -- unlink 52-observe.local.ts
+git worktree add -b ctk-cl/018-candidate /tmp/ctk-cl-018-candidate d088918
+cd /tmp/ctk-cl-018-candidate
+npm ci --offline --ignore-scripts --no-audit --no-fund
+npm run -s gate -- plan checkpoint --base 1cc4a2c
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 1cc4a2c --no-supersede
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 1cc4a2c
+cd /tmp/ctk-cl-018-qualify
+bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh upstream
+bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh deploy
+```

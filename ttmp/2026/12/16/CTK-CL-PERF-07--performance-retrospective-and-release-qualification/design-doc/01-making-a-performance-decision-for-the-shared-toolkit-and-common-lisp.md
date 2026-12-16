@@ -197,3 +197,63 @@ Run the full four-profile comparison on the integrated candidate. Keep the optio
 The first integrated candidate is `e544e74`. It contains the helper, grouped installation, bounded stack, packed heap, optional scanner and private native store work. This revision is immutable. Take a detached worktree per deployment and record exact identities. Use the [qualification procedure](../reference/01-running-and-reconciling-the-common-lisp-qualification-registries.md) for both ordinary deployments and the separate one-page native stack. The compiler controls, evidence and source include the earlier PERF-01 controls. An incremental rerun of just the smoke chapter would be cheaper, but it exercised no stack pushes in the actual registry and cannot settle coverage. Six complete profiles are feasible within the current measurement window.
 
 Keep the shared toolkit review distinct from the language disposition join. Check the unchanged normal deployment, explicit opt-ins and combinations. A counter of zero for an optional path is evidence about this input only. Include deterministic programs with known nonzero path counts. Evaluate the earlier three workload protocols using the same file contents and paired alternatives. Validate actual published values, redefinition, cleanup, last-owner release and cold versus restored execution. The opt-in experiments require separate recommendations because one can trade preparation for runtime, while another trades retained memory for fewer openings. The final report must distinguish measured cases and limits from future work.
+
+## Composition checks after the individual measurements
+
+The individual controls do not establish that the optimizations remain compatible. In particular, published stack words must survive reuse of a mapped product, a collection by a different scanner, and a later suspension that enters the same function again. The integrated jobs use the production entry points without changing the frozen compiler. They record counts for an actual visit to each path. A process which silently uses the VM for every call cannot supply this evidence.
+
+### A second client for the Run changes
+
+Use the existing ordered pattern compiler in `apps/match`. Its two-Boolean classification example is exhaustive, with three actions and two decision strategies. This finite domain has four inputs. It can be enumerated completely. The experiment accepts unguarded Boolean decision graphs with constant integer actions. Projecting constructors or invoking action closures would need a separate layout and calling convention. Those belong to future pattern compiler work.
+
+```text
+match.cases → matrix → coverage
+                   └→ leftmost decision ───────┐
+                   └→ discriminating decision ─┼→ Mid module
+                                               └→ Run windows
+                                                     ├→ handle A, local 0
+                                                     └→ handle B, local 0
+```
+
+Use `match.compiler` and retain the normal host evaluation of each resulting `Program` as the oracle. Lower each graph once into one function using `mid.program`. At a switch, test the bit for the selected subject and branch to the existing successors. At an accepting node, store the designated constant. The optional specialization stays in a script. There is no case for teaching the production matcher an ABI limited to this fixture.
+
+A window contains a byte offset, the four input words and a result word. The four word offsets are 0, 8, 16 and 24. Masking the variable base with 24 bounds it to those choices. The input starts one word into the window. Use both strategies in one library and distinct action results per owner. Call every possible input, evict the persisted product while mappings remain open, release one handle and keep using the other. This independently exercises bounded addressing, owner-local indices and the separation of product and executable lifetime. A fixed-address arithmetic example would not exercise the changed verifier. Compiling an entire separate language would add unrelated work.
+
+### A restored Common Lisp application
+
+Use PERF-06's pinned ASDF fixture and application service registration. Add the helper loop from CL-022, the recursive multi-value calculation from PERF-04, and a debugger stop with a nonlocal restart. Source, saved image and native product are different inputs. The image producer uses the VM. The consumers start in independent processes and supply their own world through `restore(bytes, configure, undefined, world)`. This existing parameter accepts either `new World(new Heap())` or a world with the optional `NativeHeap`.
+
+```text
+produce one image with ASDF components and the call tests
+open it with grouped installation and a private word budget
+    record actual product publications or hits
+    check initializers, ordinary answers and generated pushes
+    enter the debugger, reenter compiled code, collect, restart
+    save one old callable and replace the live definition
+    collect, check both old and new calls, release the old callable
+    close the receiver, check every library was released
+repeat with the other scanner, then change the deployment build
+```
+
+Reuse the one-page PERF-04 budget to make any change in coverage visible. Test the same scanner in a later receiver and the other scanner against the same native product. Merely constructing `NativeHeap` would not establish a collection. Require a measured increase in collection count and verify the heap after the debugger has reentered the application. Reopening with a changed deployment identity must prepare a new product. The simpler single-session test would leave out image isolation and the executable lookup entirely. Conversely, a full repeated ANSI registry run for every cross product of optional policies would consume hours while offering very little control over whether the exact transitions occurred.
+
+The test programs use the platform's private temporary directories and an explicit build identity only for the duration of one Gate job. The deployment interface remains Linux-specific and requires a trusted owner-controlled directory. Existing product tests independently cover invalid and interrupted writes.
+
+## Later
+
+- A general match backend needs typed field representation and a calling convention for effects. The second-client study needs only its finite Boolean fragment.
+- A profile-guided default requires a representative frequency distribution of calls and edits. These controlled workloads can establish costs and behavior independently.
+
+### Results for the two clients
+
+[The match check](../sources/20-match.log) passed in `r10887` on both hosts, twice per host. The leftmost program used six nodes and the host oracle took eight Boolean tests over all four inputs. Discriminating choice used five nodes and six tests. The native outputs agreed in all positions and with distinct action values for the two owners. Eviction removed a 13,824-byte product on [x86-64](../sources/20-match-x64.txt) and a 67,528-byte product on [AArch64](../sources/20-match-arm64.txt), including the digest. The surviving partitions remained callable after eviction and the sibling close. These are structural counts and correctness results. The program does not record elapsed time.
+
+[The receiver check](../sources/21-combined.log) passed in `r10890`. Each checks setting on [uu](../sources/21-combined-x64.txt) and [bling](../sources/21-combined-arm64.txt) ran a fresh producer and four consumers. The nineteen selected units formed two groups. Both the ordinary warm world and a new world using the C scanner got two product hits. A changed build published two fresh entries. The consumers each reported 503 generated pushes and 27 published frames. The five-frame debugger check ran once, preserved the old argument list across a nested evaluation and collection, and ran the cleanup exactly once. The old helper returned five, while the edited loop returned 21 for three iterations. Closing each session brought live native bytes to zero.
+
+Reproduce with [the suite definitions](../gate/78-composition.ts), [the match lowering](../scripts/20-match.mjs), [the fresh-process driver](../scripts/21-combined.py) and [the combined application](../scripts/21-combined.mjs).
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts
+npm run -s gate -- test --base e544e74 --also run/match-windows,cl/combined-receivers --suites run/match-windows,cl/combined-receivers --no-supersede
+npm run -s gate -- unlink 78-composition.local.ts
+```

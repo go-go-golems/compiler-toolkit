@@ -239,7 +239,16 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
     const base = at(f, context);
     if (isSymbol(f)) {
       const cell = world.symbol(f.value).value;
-      return cell.constant ? literal(f, context, cell.get()) : read(f, s, context);
+      if (cell.constant) {
+        const value = cell.get();
+        // A named aggregate can own mutable storage and need an established
+        // identity in the loading world. Keep such references symbolic.
+        switch (heap.kind(value)) {
+          case 'fixnum': case 'integer': case 'float': case 'ratio': case 'complex':
+          case 'character': case 'symbol': return literal(f, context, value);
+        }
+      }
+      return read(f, s, context);
     }
     if (heap.kind(f.value) !== 'pair') return literal(f, context, f.value);
     const [head, ...args] = list(f);

@@ -70,3 +70,19 @@ test('resource limits include compact records whose decoded storage exceeds the 
     assert.throws(() => CompiledFile.decode(frame(fileFormat, header), { maxItems }), /work limit/);
   }
 });
+
+test('compiled named aggregates refer to the providing world instead of copying its object graph', t => {
+  const compiler = new Session(), target = new Session();
+  t.after(() => { compiler.close(); target.close(); });
+  const library = compiler.compile(`
+    (defconstant +index+ (make-hash-table))
+    (defconstant +rows+ (list +index+))
+    (defconstant +name+ "entry")`);
+  const client = compiler.compile(`(defun values-from-lib ()
+    (values +index+ +rows+ +name+))`);
+  target.load(CompiledFile.decode(library.encode()));
+  target.load(CompiledFile.decode(client.encode()));
+  assert.deepEqual(target.evaluate(`(multiple-value-bind (table rows name) (values-from-lib)
+    (values (eq table +index+) (eq rows +rows+) (eq (car rows) table) (eq name +name+)))`),
+  Array(4).fill(target.world.t));
+});

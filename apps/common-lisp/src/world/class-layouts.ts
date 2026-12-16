@@ -49,6 +49,9 @@ export class Layouts {
     this.unbound = w.uninterned('UNBOUND-SLOT');
     this.release = w.heap.roots(() => [this.unbound]);
     this.register(w.types.requireClass(w.cl('STANDARD-OBJECT')));
+    // The built-in STREAM parent contributes no slots. Its CLOS subclasses
+    // carry their own protocol state as standard instances.
+    this.register(w.types.requireClass(w.cl('STREAM')));
   }
 
   close() { this.release(); }

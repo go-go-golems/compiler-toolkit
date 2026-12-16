@@ -48,72 +48,87 @@ def verify(rows):
     # counters at its boundaries. Do not sum resident readings or high water.
     identity, = {(r['label'], r['commit'], r['version'], r['image'], r['trial']) for r in rows}
     timed = identity[-1] == 'measure'
-    assert all(r['source'] == sample and r['inputs'] == inputs for r in rows)
     assert len(identity[3]) == 64
     expected = [('build', -1, 0)]
     for i in range(len(policies) if timed else 1):
         expected.extend((mode, i, j) for j, mode in enumerate(policies[i:]+policies[:i]))
     assert [(r['engine'], r['rotation'], r['position']) for r in rows] == expected
     for row in rows:
-        policy = row['engine']
-        phases = row['phases']
-        want = ('bootstrap cold features warm save close' if policy == 'build' else
-                'restore first repeat scan edit edited warm again close').split()
-        assert [p['phase'] for p in phases] == want
-        by = {p['phase']:p for p in phases}
-        assert all((p['wall_us'] > 0) == timed and p['cpu_us'] >= 0 for p in phases)
-        assert (row['wall_us'] > 0) == timed
-        assert by['warm']['compiled'] == [], by['warm']['compiled']
-        final = by['close']['target']
-        assert final['liveBytes'] == 0 and final['released'] == final['linked']
-        if policy == 'build':
-            assert by['save']['result'] > 0 and by['cold']['compiled']
-            continue
-        assert (row['first_us'] > 0) == timed
-        assert row['first_us'] <= row['wall_us']
-        assert by['scan']['result'] == oracle(), by['scan']['result']
-        assert by['edit']['compiled'] == changes, by['edit']['compiled']
-        for phase in ['first', 'repeat', 'edited', 'again']:
-            p = by[phase]
-            assert p['result'] == report(1 if phase in ('first','repeat') else 2), p['result']
-            before = phases[want.index(phase)-1]['target']
-            assert (p['target']['invocations'] > before['invocations']) == (policy == 'application')
-        assert by['restore']['target']['linked'] == 0
-        assert (final['linked'] > 0) == (policy == 'application')
+        verify_row(row)
     return identity
+
+
+def verify_row(row):
+    """Check a single process independently of the surrounding trial design."""
+    assert row['source'] == sample and row['inputs'] == inputs
+    timed = row['trial'] == 'measure'
+    policy = row['engine']
+    phases = row['phases']
+    want = ('bootstrap cold features warm save close' if policy == 'build' else
+            'restore first repeat scan edit edited warm again close').split()
+    assert [p['phase'] for p in phases] == want
+    by = {p['phase']:p for p in phases}
+    assert all((p['wall_us'] > 0) == timed and p['cpu_us'] >= 0 for p in phases)
+    assert (row['wall_us'] > 0) == timed
+    assert by['warm']['compiled'] == [], by['warm']['compiled']
+    final = by['close']['target']
+    assert final['liveBytes'] == 0 and final['released'] == final['linked']
+    if policy == 'build':
+        assert by['save']['result'] > 0 and by['cold']['compiled']
+        return
+    assert (row['first_us'] > 0) == timed
+    assert row['first_us'] <= row['wall_us']
+    assert by['scan']['result'] == oracle(), by['scan']['result']
+    assert by['edit']['compiled'] == changes, by['edit']['compiled']
+    for phase in ['first', 'repeat', 'edited', 'again']:
+        p = by[phase]
+        assert p['result'] == report(1 if phase in ('first','repeat') else 2), p['result']
+        before = phases[want.index(phase)-1]['target']
+        assert (p['target']['invocations'] > before['invocations']) == (policy == 'application')
+    assert by['restore']['target']['linked'] == 0
+    assert (final['linked'] > 0) == (policy == 'application')
+
+
+def prepare(root, pinned):
+    for name in ('cl-asdf','cl-alexandria','cl-ppcre'):
+        shutil.copytree(pinned/name, root/name)
+    shutil.copytree(app,root/'event-report')
+
+
+def observe(root, engine, rotation, position, trial, label, revision, driver):
+    def clock():
+        return time.perf_counter_ns() if trial == 'measure' else 0
+    first = None
+    command = ['node','--conditions=ctk-source','--stack-size=4000',str(driver),engine,trial]
+    start = clock()
+    with subprocess.Popen(command, cwd=root, text=True, stdout=subprocess.PIPE) as p:
+        packets = []
+        for line in p.stdout:
+            if line.strip() == 'FIRST-REPORT':
+                first = (clock()-start)/1000
+            elif line.startswith('OBSERVATIONS '):
+                packets.append(json.loads(line.split(' ', 1)[1]))
+            else:
+                print(line.rstrip(), file=sys.stderr)
+        if p.wait():
+            raise subprocess.CalledProcessError(p.returncode, command)
+    elapsed = (clock()-start)/1000
+    packet, = packets
+    digest = hashlib.sha256((root/'app.core').read_bytes()).hexdigest()
+    row = dict(engine=engine, rotation=rotation, position=position, label=label, commit=revision,
+               source=sample, inputs=inputs, trial=trial, image=digest, first_us=first, wall_us=elapsed, **packet)
+    return row
 
 
 def execute(pinned, trial, label, revision):
     timed = trial == 'measure'
-    def clock():
-        return time.perf_counter_ns() if timed else 0
     def worker(root, engine, rotation, position):
-        first = None
-        command = ['node','--conditions=ctk-source','--stack-size=4000',str(here/'03-events.mjs'),engine,trial]
-        start = clock()
-        with subprocess.Popen(command, cwd=root, text=True, stdout=subprocess.PIPE) as p:
-            packets = []
-            for line in p.stdout:
-                if line.strip() == 'FIRST-REPORT':
-                    first = (clock()-start)/1000
-                elif line.startswith('OBSERVATIONS '):
-                    packets.append(json.loads(line.split(' ', 1)[1]))
-                else:
-                    print(line.rstrip(), file=sys.stderr)
-            if p.wait():
-                raise subprocess.CalledProcessError(p.returncode, command)
-        elapsed = (clock()-start)/1000
-        packet, = packets
-        digest = hashlib.sha256((root/'app.core').read_bytes()).hexdigest()
-        row = dict(engine=engine, rotation=rotation, position=position, label=label, commit=revision,
-                   source=sample, inputs=inputs, trial=trial, image=digest, first_us=first, wall_us=elapsed, **packet)
+        row = observe(root, engine, rotation, position, trial, label, revision, here/'03-events.mjs')
         print(json.dumps(row,separators=(',',':')), flush=True)
         return row
     with TemporaryDirectory(prefix='ctk-perf-events-') as tmp:
         root = Path(tmp)/'producer'
-        for name in ('cl-asdf','cl-alexandria','cl-ppcre'):
-            shutil.copytree(pinned/name, root/name)
-        shutil.copytree(app,root/'event-report')
+        prepare(root, pinned)
         rows = [worker(root, 'build', -1, 0)]
         for i in range(len(policies) if timed else 1):
             for j, mode in enumerate(policies[i:]+policies[:i]):

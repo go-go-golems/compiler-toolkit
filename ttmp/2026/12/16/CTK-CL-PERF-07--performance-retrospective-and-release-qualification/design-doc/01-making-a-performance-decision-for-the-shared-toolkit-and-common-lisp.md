@@ -257,3 +257,27 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospectiv
 npm run -s gate -- test --base e544e74 --also run/match-windows,cl/combined-receivers --suites run/match-windows,cl/combined-receivers --no-supersede
 npm run -s gate -- unlink 78-composition.local.ts
 ```
+
+## Comparing complete compiler revisions in a single request
+
+The first integrated application run (`r10885`) reconstructed the correct report but charged 2.72–2.82 seconds through the first answer on the VM and 3.60–3.68 with the selected application functions. The corresponding earlier run (`r10619`) used a different host interval. The strong improvement for a named helper and the compact heap measurements do not establish that a complete application became faster. A direct before-and-after subtraction would attribute scheduling, clock and cache effects to the code.
+
+Compare three installations of the production workspace closure. Use the previous merge `ab414dc`, the same code with only the compact `world/heap.ts` substituted, and the complete candidate `e544e74`. The middle case is an experimental ablation. It tests the effect of the storage replacement on the older execution path. It does not identify every interaction between storage and subsequent compiler changes. A full factorial with the original heap under the new scanner would require an invalid combination of internal interfaces. The scanner is an opt-in decision covered independently above.
+
+Use the same `apps/common-lisp/scripts/stage.ts` and offline install flow as CL-018. The producer of the Gate snapshot extracts the small set of changed source paths from Git and records the digests of both projected inputs. The server has no dependency on Git history. The local overlay is temporary and is only needed to stage the older source tree. An installed manifest digest identifies each consumer. Make the independent stage and installation checks before launching production workers. No shipping package gains a control implementation.
+
+```text
+for each permutation of the three releases:
+    for each release in order:
+        copy pinned ASDF, Alexandria, CL-PPCRE and event-report
+        bootstrap the system, measure cold and repeated builds, save
+    use the first producer's complete cache and image for this order
+    for each of VM and selected application on entry:
+        for each release in order:
+            make a private copy of the common system
+            restore the application in a fresh process
+            verify first, repeat, captures, same-date edit, re-entry and close
+pair baseline and candidate within each order before taking medians
+```
+
+There are six permutations. Each release occupies each position twice and supplies the common image twice. Each pair occurs in both relative orders equally often. This supplies eighteen cold builds and thirty-six fresh consumers. Alternating which deployment runs first avoids tying the later program measurements to a single policy. In the untimed Gate check use one permutation to prove staging and the actual source and receiving paths. The timed reader rejects missing positions, differing source inputs, unanswered calls and a consumer whose image differs from that order's producer. Verify the same token capture offsets, changed component names, output values and final release counts as PERF-01. Report first response, cold build, post-edit response, full process and peak RSS. A width of one program family cannot support a universal claim about all Lisp programs.

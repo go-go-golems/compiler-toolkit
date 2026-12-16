@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 80-revisions.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/80-revisions.ts, 90-events.ts (4 .local: this worktree's own)
+test ctk/common-lisp-performance-roadmap for compiler-toolkit on tree a5faf9f043140496 (HEAD b9f467f + changes): 2 demands, 2 items before listing
+  required    cl/event-revisions                  x64
+  required    cl/event-revisions                  arm64
+  --also cl/event-revisions: test takes it already
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree a5faf9f043140496 in 4.3 s
+uu: copied tree a5faf9f043140496 in 11.7 s
+submitted r10993: test ctk/common-lisp-performance-roadmap: 2 items, expected about 20 min (configured times: no run of these suites measured yet)
+[1:03] r10993: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[2:03] r10993: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[3:04] r10993: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[4:02] r10993: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[5:05] r10993: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[6:00] r10993: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-performance-roadmap (r10993) on tree a5faf9f043140496 after 6:58: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/event-revisions: part of test's plan
+  (judged by the expectations it was submitted with, config 39a76b39459f; this checkout is tree 9c7cbba3858323bf)
+pass  cl/event-revisions @x64              uu        ok 1
+pass  cl/event-revisions @arm64            bling     ok 1

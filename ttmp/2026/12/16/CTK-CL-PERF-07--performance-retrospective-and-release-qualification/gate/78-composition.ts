@@ -30,7 +30,7 @@ export default (g: GateConfig) => {
       'python3', '-B', scripts + '21-combined.py', '{thirdParty}/' + data],
     arch: ['x64','arm64'], jobs: 1, minutes: 2 * 3, timeout: 2 * 30, tiers: ALL,
     fetch: [data], workspaces: [...shared, 'apps/common-lisp'],
-    inputs: { paths, tools: [...NATIVE_TOOLS, 'python3'], npm: true }, expect: { ok: at(1) },
+    inputs: { paths, tools: NATIVE_TOOLS, npm: true }, expect: { ok: at(1) },
   });
   for (const event of ['test', 'checkpoint'])
     g.join(event, { suites: [combined], when: 'reached', strength: 'required', why: reason });

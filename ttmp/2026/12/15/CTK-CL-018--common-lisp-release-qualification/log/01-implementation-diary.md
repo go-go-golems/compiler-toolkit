@@ -419,3 +419,60 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 git diff --cached --check -- apps/common-lisp ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/01-implementation-diary.md ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/58-powers.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/{08-*,cl18-powers.txt}
 sed -i '${/^$/d;}' ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/08-exp.txt
 ```
+
+## Step 7 — Reject a saved world with an obsolete bootstrap and transfer current images between hosts
+
+Commit `4b810d8` increments the image format alone. The installation branch first demonstrated why a successful function call is an insufficient upgrade check. I added an assertion for the first boot of a restored world to the application suite and the cross-machine rehearsal.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Required `CTK-IMAGE/3` at the existing frame reader. Compared the ordered initial parent edges in `NominalTypes.restoreTypes` to relocated symbol identities before publishing the graph.
+- Added a current-frame corruption check, earlier revision check and a test that a user-defined warning retains its precedence.
+- Reused CTK-CL-017's process and verifier scripts with an explicit directory for the current receipts. I retained the previous revision's producer bytes. Captured the x64 and arm64 compressed images from r8780, recomputed both SHA256 digests, then restored each world on the other architecture.
+
+### Why
+
+Old images erased a new macro, history bindings and type edges. Old compiled Core can still initialize definitions into a correct fresh kernel. There is no compatibility decoder.
+
+### What worked
+
+Local typecheck, 22 cases per mode, process and live system passed. Gate r8780 passed 10/10 including stress on both machines. Both uncompressed images have 332,050 bytes. Gate r8809 passed 4/4. Every cross-host recipient observed four true kernel facts, first result 43 followed by 44 and the correct historic binding, alias and counter. `sources/43-restore.txt` includes invocation and collection counts.
+
+### What didn't work
+
+On `f6fc049` the installation experiment logged the old counter as 22, 23 yet the old state predicates as NIL. See the deployment diary for the exact Gate reproduction. My first fixture patch looked for `export default (g:GateConfig)=>{` and failed with `AssertionError` because this file spells it with spaces. The first verification below still read the older default and printed 331000 and 331003. I discarded that output. I added a required directory argument to the verifier and ran it again, obtaining the two digests in `43-verify.txt`.
+
+### What I learned
+
+A library source digest has no information about the host-defined initial world. State from an old image can be internally well formed and still be incompatible.
+
+### What was tricky to build
+
+The verifier originally selected a directory relative to its own script. The receiving session also needs the designated record from the opposite host. I made that input explicit at both call sites.
+
+### What warrants a second pair of eyes
+
+Check the negative fixture in `test/image.test.ts` and the class owner before examining the new typed predicate. An image checksum detects accidental damage. Loading code still requires a trusted producer.
+
+### What should be done in the future
+
+Check later changes for new world invariants before closing. Preserve this pair as a transfer test for the current format.
+
+### Code review instructions
+
+Compare the producer SHA with both consumer modes on the opposite host. Check `src/world/image.ts` and `src/world/nominal-types.ts`, then the installed package verification on the deployment branch.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/image,cl/image-process,cl/image-system,typecheck/apps/common-lisp --suites cl/image,cl/image-process,cl/image-system,typecheck/apps/common-lisp; npm run -s gate -- unlink 70-image-transfer.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --also cl/image-emit,cl/image-stress,cl/image-process,cl/image-system,cl/image --suites cl/image-emit,cl/image-stress,cl/image-process,cl/image-system,cl/image; npm run -s gate -- unlink 70-image-transfer.local.ts
+set -e; for arch in x64 arm64; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8780 cl/image-emit@$arch --tail 10 | sed -n "s/^.*| IMAGE /IMAGE /p" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-$arch.txt; done; python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/43-verify.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/
+python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/43-verify.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/ |tee ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-verify.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --also cl/image-receive,cl/image-process --suites cl/image-receive,cl/image-process; npm run -s gate -- unlink 70-image-transfer.local.ts
+set -e; for arch in x64 arm64; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8809 cl/image-receive@$arch --tail 10 | sed -n 's/^.*| consumer /consumer /p'; done > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-restore.txt; wc -l ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-restore.txt; cut -c1-191 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/43-restore.txt
+```

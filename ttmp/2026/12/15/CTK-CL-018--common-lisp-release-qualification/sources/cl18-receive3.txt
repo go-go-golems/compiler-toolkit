@@ -1,0 +1,23 @@
+.gate.d/70-image-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 54-chapters.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts, 56-reader.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/56-reader.ts, 60-inputs.ts, 70-image-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk-cl/018-qualify for ctk-cl-018-qualify on tree 84483e85c88a1767 (HEAD 4b810d8 + changes): 4 demands, 4 items before listing
+  required    cl/image-process                    x64
+  required    cl/image-process                    arm64
+  required    cl/image-receive                    x64
+  required    cl/image-receive                    arm64
+  --also cl/image-receive: test takes it already
+  --also cl/image-process: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 84483e85c88a1767 in 2.1 s
+uu: copied tree 84483e85c88a1767 in 10.4 s
+submitted r8809: test ctk-cl/018-qualify: 4 items, expected under a minute (measured times)
+PASS  test ctk-cl/018-qualify (r8809) on tree 84483e85c88a1767 after 0:20: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/image-receive,cl/image-process: part of test's plan
+  (judged by the expectations it was submitted with, config 6a04c720bfae; this checkout is tree 92eb15d925ef2a2e)
+pass  cl/image-process @x64                uu        ok 1
+pass  cl/image-process @arm64              bling     ok 1
+pass  cl/image-receive @x64                uu        ok 1
+pass  cl/image-receive @arm64              bling     ok 1
+removed .gate.d/70-image-transfer.local.ts

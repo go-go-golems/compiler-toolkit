@@ -1,0 +1,51 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-image-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts, 71-system-bench.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts, 72-retention.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/72-retention.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk-cl/017-system for ctk-cl-017-system on tree 4ab0d6eea91493ee (HEAD b00d505 + changes): 11 demands, 11 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/image                            x64
+  required    cl/image                            arm64
+  required    cl/image-objects                    x64
+  required    cl/image-objects                    arm64
+  required    cl/image-process                    x64
+  required    cl/image-process                    arm64
+  required    cl/image-stress                     x64
+  required    cl/image-stress                     arm64
+  required    cl/image-emit                       x64
+  required    cl/image-emit                       arm64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 4ab0d6eea91493ee in 2.7 s
+uu: copied tree 4ab0d6eea91493ee in 8.9 s
+submitted r8380: test ctk-cl/017-system: 11 items, expected about 10 min (measured times)
+  ctk-cl-017-system has 2 other active tests (r8327 ctk-cl/017-system, r8365 ctk-cl/017-system: 25 items to go): each runs to its own end
+[1:01] r8380: 0 of 11 items have an outcome; 0 jobs running, 11 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[2:00] r8380: 0 of 11 items have an outcome; 0 jobs running, 11 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[3:00] r8380: 0 of 11 items have an outcome; 0 jobs running, 11 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[4:03] r8380: 0 of 11 items have an outcome; 0 jobs running, 11 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[5:03] r8380: 0 of 11 items have an outcome; 0 jobs running, 11 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[6:04] r8380: 0 of 11 items have an outcome; 0 jobs running, 11 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[7:04] r8380: 4 of 11 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[8:00] r8380: 4 of 11 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[9:04] r8380: 4 of 11 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[10:01] r8380: 4 of 11 items have an outcome; 2 jobs running, 5 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[11:00] r8380: 10 of 11 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[12:01] r8380: 10 of 11 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[13:05] r8380: 10 of 11 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[14:03] r8380: 10 of 11 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[15:03] r8380: 10 of 11 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[16:00] r8380: 10 of 11 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[17:00] r8380: 10 of 11 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test ctk-cl/017-system (r8380) on tree 4ab0d6eea91493ee after 17:12: 11 items, 11 run, 0 shared, 0 already proven
+  narrowed to --suites cl/image-emit,cl/image-process,cl/image-stress,cl/image,cl/image-objects,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 7105fcd2a551; this checkout is tree 3ca93888e1114038)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/image @x64                        uu        checks-off 21, checks-on 21
+pass  cl/image @arm64                      bling     checks-off 21, checks-on 21
+pass  cl/image-objects @x64                uu        checks-off 54, checks-on 54
+pass  cl/image-objects @arm64              bling     checks-off 54, checks-on 54
+pass  cl/image-process @x64                uu        ok 1
+pass  cl/image-process @arm64              bling     ok 1
+pass  cl/image-stress @x64                 uu        ok 1
+pass  cl/image-stress @arm64               bling     ok 1
+pass  cl/image-emit @x64                   uu        ok 1
+pass  cl/image-emit @arm64                 bling     ok 1

@@ -1,0 +1,10 @@
+r8365 cl/gc-window @x64 (job j8370 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8370/log, its last 8 lines:
+    | #gate node_modules ready
+    | #gate cl/gc-window: node --conditions=ctk-source --stack-size=4000 --expose-gc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-window.mjs window
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8370/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T04:54:51.366Z
+    | #gate enforced: 277 of the tree's 9034 files (its declared inputs), traced
+    | WeakRef control after GC collected
+    | while executable live { privateIR: false, inputIR: false }
+    | compiled result 42
+    | closed handle still reachable { privateIR: false, inputIR: false } 13688

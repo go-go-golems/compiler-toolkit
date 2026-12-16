@@ -131,3 +131,17 @@ test('an observation describes the expanded occurrence without executing the rep
     { file: 'scope.lisp', start: 5, end: 14, kind: 'macro', operator: 'INNER', before: '(INNER 4)', after: '(1+ 4)' },
   ]);
 });
+
+test('observing a macro that quotes a live instance does not require readable output', () => {
+  const { session, run } = fixture();
+  try {
+    run(`(defclass observed () ())
+         (defvar *object* (make-instance 'observed))
+         (defmacro object () (list 'quote *object*))`);
+    const events: ExpansionEvent[] = [];
+    session.observe(event => events.push(event));
+    assert.deepEqual(run('(eq (object) *object*)'), ['T']);
+    assert.equal(events[0].operator, 'OBJECT');
+    assert.match(events[0].after, /#</);
+  } finally { session.close(); }
+});

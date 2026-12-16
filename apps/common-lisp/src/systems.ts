@@ -123,35 +123,60 @@ export class Systems extends Documented<Configuration> {
                           '(:source-registry ${registry} :ignore-inherited-configuration))
                         (asdf:initialize-output-translations
                           '(:output-translations (t ${cache}) :ignore-inherited-configuration))`);
-      const [id] = session.evaluate('(uiop:implementation-identifier)');
-      const policy = digest(JSON.stringify([config, world.heap.text(id), digest(source), digest(methods)]));
-      const facts = new SystemFacts(files, config.artifacts, policy, !!config.revision);
-      const names = world.package('CTK');
-      const text = (word: Word) => world.heap.text(word);
-      const optional = (word: Word) => word === world.nil ? undefined : text(word);
-      session.files(facts.files);
-      session.onCompile(e => facts.compiled(e.input, e.compileOnly, e.output));
-      session.platform().install(names.intern('%SYSTEM-ACTION'), 7, ([check, op, name, inFile, outFile, dependencies, features]) => {
-        const operation = text(op), component = text(name), input = optional(inFile), output = optional(outFile);
-        const action = { operation, component, input, output,
-          dependencies: unpack(world, dependencies).map(text), features: unpack(world, features).map(text) };
-        if (check === world.nil) {
-          facts.begin(action);
-          return [world.nil];
-        }
-        const { current, ...evidence } = facts.check(action);
-        if (operation === 'compile-op' || !current)
-          this.record({ operation, component, input, output, ...evidence, outcome: current ? 'current' : 'stale' });
-        return [current ? world.t : world.nil];
-      });
-      session.platform().install(names.intern('%SYSTEM-DONE'), 1, ([ok]) => {
-        this.record({ ...facts.end(ok !== world.nil), outcome: ok === world.nil ? 'failed' : 'done' });
-        return [world.nil];
-      });
+      const { signature, facts } = this.connect();
+      session.evaluate(`(defvar ctk::*system-context*
+                           '("${signature}" "${facts.origin}" "${digest(source)}"))
+                         (defvar ctk::*system-installed* (make-hash-table :test 'equal))`);
       session.evaluate(methods, 'ctk-asdf.lisp');
       this.active = true;
       return this;
     } finally { world.current = before; }
+  }
+
+  /** Reattach host functions during image restoration. The restored image
+   * owns ASDF's registry, methods and the identities of installed objects. */
+  resume(): this {
+    if (!this.active) {
+      this.connect();
+      this.active = true;
+    }
+    return this;
+  }
+
+  private connect() {
+    const { session, files, config } = this, { world } = session;
+    const signature = digest(JSON.stringify([bootstrapDigest, digest(methods), config.bootstrap, config.sources, config.artifacts]));
+    const policy = digest(JSON.stringify([signature, config.revision]));
+    const facts = new SystemFacts(files, config.artifacts, policy, !!config.revision);
+    const names = world.package('CTK');
+    const text = (word: Word) => world.heap.text(word);
+    const optional = (word: Word) => word === world.nil ? undefined : text(word);
+    session.files(facts.files);
+    session.onCompile(e => facts.compiled(e.input, e.compileOnly, e.output));
+    session.platform().install(names.intern('%SYSTEM-ACTION'), 9, args => {
+      const [check, op, name, inFile, outFile, dependencies, features, context, installed] = args;
+      const [registry, origin, port] = unpack(world, context).map(text);
+      if (registry !== signature) throw Error('ASDF registry or implementation differs from the saved image');
+      const operation = text(op), component = text(name), input = optional(inFile), output = optional(outFile);
+      const action = { operation, component, input, output, origin, previous: optional(installed),
+        dependencies: unpack(world, dependencies).map(text), features: [port, ...unpack(world, features).map(text)] };
+      if (check === world.nil) {
+        facts.begin(action);
+        return [world.nil];
+      }
+      const { current, ...evidence } = facts.check(action);
+      if (operation === 'compile-op' || !current)
+        this.record({ operation, component, input, output, ...evidence, outcome: current ? 'current' : 'stale' });
+      return [current ? world.t : world.nil];
+    });
+    session.platform().install(names.intern('%SYSTEM-DONE'), 1, ([ok]) => {
+      const event = facts.end(ok !== world.nil);
+      this.record({ ...event, outcome: ok === world.nil ? 'failed' : 'done' });
+      const { operation, input, key } = event;
+      if (ok === world.nil || !input || !key || operation === 'compile-op') return [world.nil];
+      return world.heap.scope(keep => [keep(world.heap.string(input)), world.heap.string(key)]);
+    });
+    return { signature, facts };
   }
 
   load(name: string): this { return this.perform('load-op', name); }
@@ -185,15 +210,21 @@ const methods = `
 (defun ctk::%system-visit (check kind op c)
   (let* ((compilep (equal kind "compile-op"))
          (input (unless (equal kind "test-op") (first (asdf:input-files op c))))
-         (output (when compilep (first (asdf:output-files op c)))))
+         (outputs (when compilep (asdf:output-files op c)))
+         (output (unless (rest outputs) (first outputs))))
     (ctk::%system-action check kind (asdf:component-name c)
                          (and input (namestring input)) (and output (namestring output))
                          (cond (compilep (ctk::%system-inputs op c))
                                (input (list (namestring input))))
-                         (list* (symbol-name (readtable-case *readtable*))
+                         (list* (uiop:implementation-identifier)
+                                (symbol-name (readtable-case *readtable*))
                                 (symbol-name *read-default-float-format*)
                                 (write-to-string *read-base* :base 10)
-                                (mapcar #'symbol-name *features*)))))
+                                (loop for f in *features*
+                                  collect (or (and (symbol-package f) (package-name (symbol-package f))) "")
+                                  collect (symbol-name f)))
+                         ctk::*system-context*
+                         (when input (gethash (namestring input) ctk::*system-installed*)))))
 
 ${[
   ['define-op', 'system'], ['compile-op', 'cl-source-file'],
@@ -205,7 +236,8 @@ ${[
   (ctk::%system-visit nil "${kind}" op c)
   (let ((ok nil))
     (unwind-protect (multiple-value-prog1 (call-next-method) (setf ok t))
-      (ctk::%system-done ok))))
+      (multiple-value-bind (input key) (ctk::%system-done ok)
+        (when input (setf (gethash input ctk::*system-installed*) key))))))
 ${kind === 'test-op' ? '' : `
 (defmethod asdf:operation-done-p :around ${params}
   (and (call-next-method) (ctk::%system-visit t "${kind}" op c)))`}`;

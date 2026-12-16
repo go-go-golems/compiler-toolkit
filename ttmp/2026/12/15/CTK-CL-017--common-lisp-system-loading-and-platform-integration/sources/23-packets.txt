@@ -1,0 +1,50 @@
+job-2 #gate cl/asdf-alexandria: bash -ec "$@" && TK_CHECKS=1 "$@" two-modes node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/23-libraries.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc alexandria
+job-2 ASDF define-op alexandria done /cl-alexandria/alexandria.asd undefined undefined
+job-2 alexandria (alexandria:iota 4 :start 3) ["(3 4 5 6)"]
+job-2 alexandria (alexandria:flatten '(a (b (c d) e))) ["(A B C D E)"]
+job-2 alexandria (alexandria:mean '(1 2 4)) ["7/3"]
+job-2 ASDF define-op rt done /cl-rt/rt.asd undefined undefined
+job-2 ASDF test-op alexandria/tests done undefined undefined undefined
+job-2 ASDF test-op alexandria done undefined undefined undefined
+job-2 RT [ [ '250', '250' ], [ '250', '250' ] ] 2 passes
+job-2 Output Doing 250 pending tests of 250 tests total.
+job-2 No tests failed.
+job-2 Doing 250 pending tests of 250 tests total.
+job-2 No tests failed.
+job-2 ASDF define-op alexandria done /cl-alexandria/alexandria.asd undefined undefined
+job-2 alexandria (alexandria:iota 4 :start 3) ["(3 4 5 6)"]
+job-2 alexandria (alexandria:flatten '(a (b (c d) e))) ["(A B C D E)"]
+job-2 alexandria (alexandria:mean '(1 2 4)) ["7/3"]
+job-2 ASDF define-op rt done /cl-rt/rt.asd undefined undefined
+job-2 ASDF test-op alexandria/tests done undefined undefined undefined
+job-2 ASDF test-op alexandria done undefined undefined undefined
+job-2 RT [ [ '250', '250' ], [ '250', '250' ] ] 2 passes
+job-2 Output Doing 250 pending tests of 250 tests total.
+job-2 No tests failed.
+job-2 Doing 250 pending tests of 250 tests total.
+job-2 No tests failed.
+job-3 #gate cl/asdf-cl-ppcre: bash -ec "$@" && TK_CHECKS=1 "$@" two-modes node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/23-libraries.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc cl-ppcre
+job-3 ASDF define-op cl-ppcre done /cl-ppcre/cl-ppcre.asd undefined undefined
+job-3 cl-ppcre (cl-ppcre:scan "(a+)(b)?" "xxaaab!") ["2","6","#(2 5)","#(5 6)"]
+job-3 cl-ppcre (cl-ppcre:scan-to-strings "(a+)(b)?" "xxaaa!") ["\"aaa\"","#(\"aaa\" NIL)"]
+job-3 cl-ppcre (let ((scan (cl-ppcre:create-scanner "(a+)(b)?")))
+job-3 ASDF define-op cl-ppcre done /cl-ppcre/cl-ppcre.asd undefined undefined
+job-3 cl-ppcre (cl-ppcre:scan "(a+)(b)?" "xxaaab!") ["2","6","#(2 5)","#(5 6)"]
+job-3 cl-ppcre (cl-ppcre:scan-to-strings "(a+)(b)?" "xxaaa!") ["\"aaa\"","#(\"aaa\" NIL)"]
+job-3 cl-ppcre (let ((scan (cl-ppcre:create-scanner "(a+)(b)?")))
+job-4 #gate cl/asdf-reference: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/23-reference.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+job-4 SBCL 2.2.9.debian
+job-4 DIRECTORY "more/file.txt" "inside/"
+job-4 ASDF 3.3.7.3
+job-4 ALEXANDRIA (3 4 5 6) (A B C D E) 7/3
+job-4 Doing 251 pending tests of 251 tests total.
+job-4 No tests failed.
+job-4 Doing 251 pending tests of 251 tests total.
+job-4 No tests failed.
+job-4 CL-PPCRE (2 6 #(2 5) #(5 6)) ("aaa" #("aaa" NIL)) (0 2 NIL)
+job-4 Test: Running tests in file "perltestdata"
+job-4 Test: Optimized test functions - this might take some time...
+job-4 Test: Simple tests from file "simple"
+job-4 All tests passed.
+job-4 INPUT perltestdata forms 1629 skipped (636 638 662 790 1439) remaining 1624
+job-4 INPUT simple forms 80 skipped NIL remaining 80

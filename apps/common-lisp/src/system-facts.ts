@@ -18,7 +18,7 @@ export function bytes(fs: FileSystem, path: string) {
 
 export type Action = {
   operation: string; component: string; input?: string; output?: string;
-  dependencies: string[]; features: string[];
+  dependencies: string[]; features: string[]; previous?: string; origin?: string;
 };
 export type Evidence = {
   key?: string; previous?: string; cause?: string;
@@ -45,14 +45,15 @@ export class SystemFacts {
   private readonly storage: FileSystem;
   private readonly directory: string;
   private readonly policy: string;
-  private readonly world = randomUUID();
+  readonly origin = randomUUID();
+  private readonly persistent: boolean;
   private readonly stack: Pending[] = [];
-  private readonly loaded = new Map<string, string>();
 
   constructor(storage: FileSystem, root: string, policy: string, persistent: boolean) {
     this.storage = storage;
     this.directory = root;
-    this.policy = persistent ? policy : digest(policy + this.world);
+    this.policy = policy;
+    this.persistent = persistent;
     // Capture reads through Lisp's provider. An undeclared dependency
     // cannot be recovered by trusting a pathname in an old manifest.
     const observe = (path: string[], query: 'read' | 'stat' | 'entries') => {
@@ -73,13 +74,16 @@ export class SystemFacts {
       close: () => storage.close(),
     };
   }
+  private managed(path: string) {
+    return ('/' + coordinates(parse(path)).join('/')).startsWith(this.directory);
+  }
   private hash(path: string) {
     const data = bytes(this.storage, path);
     return data ? digest(data) : null;
   }
-  private manifest(output: string, state: Evidence, local: boolean) {
+  private manifest(output: string, state: Evidence, world?: string) {
     return JSON.stringify({ key: state.key, policy: this.policy, inputs: state.inputs,
-      object: [output, this.hash(output)], world: local ? this.world : undefined });
+      object: [output, this.hash(output)], world });
   }
   check(action: Action): Status {
     const { operation, component, input, output, features, dependencies } = action;
@@ -87,19 +91,20 @@ export class SystemFacts {
     const inputs = dependencies.map(p => [p, this.hash(p)] as const);
     const key = digest(JSON.stringify([this.policy, operation, component, features, inputs, output]));
     if (operation !== 'compile-op') {
-      const previous = this.loaded.get(input);
+      const previous = action.previous;
       const current = !previous || previous === key;
       return { key, previous, inputs, current, cause: current ? undefined : 'installed input changed' };
     }
-    if (!output || !output.startsWith(this.directory)) return { key, inputs, current: false, cause: 'unmanaged output' };
+    if (!output || !this.managed(output)) return { key, inputs, current: false, cause: 'unmanaged output' };
     const record = bytes(this.storage, output + '.inputs');
     if (!record) return { key, inputs, current: false, cause: 'no record' };
     const text = new TextDecoder().decode(record), previous = field(text, 'key');
     const local = field(text, 'world');
     const cause = inputs.some(([, sha]) => !sha) ? 'missing input'
       : previous !== key ? 'inputs changed'
-      : local && local !== this.world ? 'compile-only effects'
-      : text !== this.manifest(output, { key, inputs }, !!local) ? 'object or record changed'
+      : local && local !== (action.origin ?? this.origin) ? 'compile-only effects'
+      : !local && !this.persistent ? 'world-local policy'
+      : text !== this.manifest(output, { key, inputs }, local) ? 'object or record changed'
       : undefined;
     return { key, inputs, previous, current: !cause, cause };
   }
@@ -124,17 +129,15 @@ export class SystemFacts {
     const { operation, input, output } = action;
     const { key, previous, inputs } = status;
     let cause = status.cause;
-    if (ok && key && input) {
-      if (operation !== 'compile-op') this.loaded.set(input, key);
-      else if (output?.startsWith(this.directory)) {
-        const path = output + '.inputs';
-        if (observed.size || !compiled) {
-          cause = observed.size ? 'undeclared reads ' + [...observed].join(', ') : 'unobserved compilation';
-          if (this.storage.stat(coordinates(parse(path)))) this.storage.remove(coordinates(parse(path)));
-        } else {
-          publish(this.storage, coordinates(parse(path)), new TextEncoder().encode(this.manifest(output, status, compileOnly)));
-          if (compileOnly) cause = 'compile-only effects';
-        }
+    if (ok && key && input && operation === 'compile-op' && output && this.managed(output)) {
+      const path = output + '.inputs';
+      if (observed.size || !compiled) {
+        cause = observed.size ? 'undeclared reads ' + [...observed].join(', ') : 'unobserved compilation';
+        if (this.storage.stat(coordinates(parse(path)))) this.storage.remove(coordinates(parse(path)));
+      } else {
+        const scope = compileOnly || !this.persistent ? action.origin ?? this.origin : undefined;
+        publish(this.storage, coordinates(parse(path)), new TextEncoder().encode(this.manifest(output, status, scope)));
+        if (compileOnly) cause = 'compile-only effects';
       }
     }
     return { operation, component: action.component, input, output, key, previous, inputs, cause };

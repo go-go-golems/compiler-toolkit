@@ -38,7 +38,6 @@ fixture(['sample'], (world, dir) => {
     assert.deepEqual(unchanged.compiled, []);
     assert.deepEqual(unchanged.loaded, []);
   });
-  if (process.argv.includes('--cold')) return;
   world(({ app, show }) => {
     const warm = measure(app, show, 'new-world', ['41','42']);
     assert.deepEqual(warm.compiled, []);

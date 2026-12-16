@@ -1,0 +1,29 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/017-asdf for ctk-cl-017-asdf on tree 7c07b96f6998b97f (HEAD 64fe4da + changes): 7 demands, 7 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/asdf-interface                   x64
+  required    cl/asdf-interface                   arm64
+  required    cl/asdf-sample                      x64
+  required    cl/asdf-sample                      arm64
+  required    cl/asdf-boot                        x64
+  required    cl/asdf-boot                        arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 7c07b96f6998b97f in 1.9 s
+uu: copied tree 7c07b96f6998b97f in 9.4 s
+submitted r8223: test ctk-cl/017-asdf: 7 items, expected about 5 min (measured, and configured for 6 of 7 demands not measured yet)
+  cl/asdf-sample, cl/asdf-boot: fetch ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc (Upstream Lisp system sources from pinned release archives) runs before its jobs, on each host that runs one: no host has its data yet
+[1:01] r8223: 3 of 7 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 3 of 4 demands not measured yet)
+[2:05] r8223: 4 of 7 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured, and configured for 2 of 3 demands not measured yet)
+[3:03] r8223: 6 of 7 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-cl/017-asdf (r8223) on tree 7c07b96f6998b97f after 3:11: 7 items, 7 run, 0 shared, 0 already proven
+  narrowed to --suites cl/asdf-interface,cl/asdf-boot,cl/asdf-sample,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 105e0e74e486; this checkout is tree 1c7e7c8d3b0988a5)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/asdf-interface @x64               uu        ok 1
+pass  cl/asdf-interface @arm64             bling     ok 1
+pass  cl/asdf-sample @x64                  uu        ok 1
+pass  cl/asdf-sample @arm64                bling     ok 1
+pass  cl/asdf-boot @x64                    uu        ok 1
+pass  cl/asdf-boot @arm64                  bling     ok 1

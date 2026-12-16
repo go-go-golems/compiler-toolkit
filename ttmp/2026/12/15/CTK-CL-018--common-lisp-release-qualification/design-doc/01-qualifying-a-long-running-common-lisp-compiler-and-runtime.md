@@ -40,7 +40,94 @@ The release procedure will preserve this distinction. A **candidate** is a fixed
 
 **Supported domain.** Qualify the trusted, synchronous Common Lisp implementation formed by the roadmap through CL-017. Cover the VM, native execution on Linux x86-64 and AArch64, compilation and loading in separate sessions, the declared application and library set, the image and foreign interfaces actually supported at entry, and debugger use in interactive and batch modes. Include the full standard in the requirements inventory even when evidence is missing. Name every restriction in the public support statement. An explicitly limited preview can be evaluated against a narrower product commitment. It cannot claim ANSI conformance by reducing the standard's scope.
 
-This initial design is based on `ca43b40`. Before implementation retrieve the latest completed ticket and retrospective reports, reproduce their evidence from the proposed release tree, and replace all historical counts below with an annotated comparison. Preserve both generations. Confirm supported host images, native dependencies, artifact revisions and application commitments before setting the release criteria.
+## Candidate review after the system loader
+
+The initial document used `ca43b40`. The revision used to refresh the design is `1cc4a2c`, on the integration branch for CL-017. Freeze the actual release candidate after the last application fix and repeat the qualification on that tree. Keep the preliminary results with their own tree identifiers. No package is published by this procedure.
+
+Here are the four different questions a maintainer will encounter. A feature may have a positive answer in one row and an unknown answer in the next.
+
+| Question | Unit of observation | Evidence available at entry |
+|---|---|---|
+| Does the language package expose the expected names? | symbol and kind of binding | The environment work checks the standard package and the original `DOCUMENTATION.FUNCTION.T.9` program. |
+| Has an archived test ever produced the expected result? | name at one fixed upstream revision | The [CL-017 ledger](../../CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/51-coverage.tsv) contains 15,270 names out of 21,829. |
+| Does this source revision produce the result on this host with this backend? | name, tree, platform, execution policy | The 87 construction and date programs have one x64 record for each of two backends under two checking modes. Those results describe their own tree. |
+| Is every required behavior specified, implemented, documented and tested? | normative requirement in a language or deployment profile | The archive has no mapping that can establish that claim on its own. Audit the relevant choices and report unresolved requirements. |
+
+### What changed the feasibility of this experiment
+
+CL-012 had to select expressions whose fixtures could run with a small helper set. CL-015 ran the original regression-test library, called RT, inside the live Session. CL-017 can now read source by pathname, compile a file, reload its top-level actions with a new set of heap handles and preserve loader bindings during nested calls. Those capabilities are needed by the test suite itself. For example, `gclload1.lsp` loads `compile-and-load.lsp`. Its `compile-and-load` function checks source and target timestamps, conditionally calls `COMPILE-FILE` and finally `LOAD`. It uses this protocol to install the definitions against which the chapter tests are read.
+
+The simple alternative is to add more file selections and line ranges to the CL-015 fixture. Keep that selection as a regression test. For coverage use the pinned chapter drivers as the source of order, generators and expected packets. Otherwise a missing helper can silently remove whole classes of tests. The CL-006 registry has only 17,015 literal expressions verified against their original source. Another 4,792 registrations are generated or lack a literal location and 22 literal candidates did not verify. A text search for `DEFTEST` cannot reconstruct that set.
+
+An independent count of the known locations gives 721 distinct paths. In the printer chapter alone 1,597 original registrations have no literal file in the old table. Track registrations at the point of execution. A source path and a generated identity are independent fields. If a chapter depends on definitions in a previous one, the prescribed order supplies them. A per-chapter worker can be used only after checking its registration and fixture assumptions against that reference.
+
+### Inputs and initial work order
+
+At entry there are 6,559 names outside the historical union. The following grouping is an allocation of investigation effort. It does not change membership.
+
+| Area | No previous observation | First diagnostic |
+|---|---:|---|
+| Printer, reader | 1,825 and 513 | Capture generator inputs, readtable bindings and the printer controls in the failed form. |
+| Numbers, miscellaneous | 780 and 738 | Distinguish a precision disagreement from a failure to read, expand or compile the source. Retain the exact expression. |
+| Sequences, arrays, strings | 639, 325 and 47 | Check specialized element type, displacement and fill pointer before looking at the loop algorithm. |
+| Conditions, conses, streams | 414, 297 and 291 | Check helper installation, condition class and stream ownership. |
+| Packages, characters, types and classes | 196, 160 and 141 | Confirm package access and symbol identity before interpreting the expected names. |
+| Flow, hash tables, symbols, evaluation, pathnames and iteration | 62, 41, 33, 26, 21 and 10 | Check dependencies first, then reduce a mismatch to the smallest failing source. |
+| Environment, files, objects, structures and system construction | 0 | Run again on the candidate. The zero is historical. |
+
+The first new experiment should answer whether the unmodified bootstrap and chapter loaders can replace hand-selected fixtures for discovery. Measure how far the first run gets, the registered identity sets per chapter and its first failing form, even if it never executes a test. Preserve each original failure, add a focused source test for each change in `apps/common-lisp/src` and run the original input again. A host substitution for a failing Lisp definition would obscure what the compiler can actually do.
+
+## Load the archived suite as a Lisp system
+
+The supported input to this runner is the reviewed archive at `b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b` and the corresponding historical inventory. I verified the archive SHA-256 as `751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9`. Obtain it with the existing `ctk-ansi-registry` fetch. Check the digest before use. The reviewed driver and application tests are trusted programs. A supplied archive, file or image from an arbitrary caller falls outside this domain. Keep the size and consistency checks in the product loaders.
+
+The input is a complete private filesystem per execution. A physical copy of the suite is simple for SBCL. For CTK, a memory filesystem supplied by `@go-go-golems/ctk-run/wasi` keeps writes, directory enumeration and deletion local. It also prevents the current directory of the Gate worker from supplying a missing input. Use the real runtime's `memoryFiles`, `Session.files` and `readEval`. The last operation grants read-time evaluation for this pinned fixture only. Do not install a resident editor, shell or arbitrary foreign provider. Prepare the logical host and sandbox the same way as the upstream driver for the file tests. Retain raw file bytes so a test of a binary stream does not pass through a text decoder.
+
+```text
+pinned source tree                     independent expected ledger
+        |                                         |
+        v                                         v
+session file provider                       (name, state, chapter)
+        |
+        +-- gclload1.lsp
+        |        +-- compile-and-load.lsp
+        |        +-- rt.lsp, CL-TEST, universe and auxiliary definitions
+        |
+        +-- gclload2.lsp in its specified order
+                 +-- chapter load forms --------> registration comparison
+                 +-- RT entry.form and .vals
+                         |
+                         +-- EVAL once
+                                  +-- ordered values and original RT predicate
+                                  +-- condition or unfinished execution
+                                  +-- native entries and resource counters
+```
+
+The two driver names matter. `doit.lsp` performs cleanup and invokes all tests. `gclload1.lsp` and `gclload2.lsp` separate loading from execution. The existing [registry driver](../../../13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/scripts/registry.lisp) under SBCL already uses this distinction. Observe the tail of `rt::*entries*` before and after each chapter. Retain the quoted name from each real entry. Treat symbol case, package and escape syntax as data. Use a reference to a registered entry or its name instead of reading an interpolated test name as Lisp source.
+
+```text
+expected = read the independent inventory indexed by name
+open a private world for the profile
+install the original RT and CL-TEST definitions
+for each load in the original chapter order:
+    save the current registry tail
+    load the source and record the first error with the active pathname
+    for entry in the new suffix:
+        record name, chapter and which rules enabled the entry
+compare the entire observed registry with expected
+for each approved entry in its driver order:
+    bind the test name and test context used by RT
+    evaluate the form once and keep all of its values live
+    compare the packet with the original expectation in this same world
+    export an independent observation and release the packet
+compare completed identities against the manifest outside the worker
+```
+
+The four disabled names are `OPEN.OUTPUT.21`, `OPEN.OUTPUT.30`, `OPEN.IO.21` and `OPEN.IO.30`. The two omissions are `LOAD-PATHNAME.1` and `LOAD-TRUENAME.1`. Keep them visible even if a separate idle-session probe succeeds, since the upstream driver changes the loader context. The reference disposition remains part of the record. Do not silently remove candidate-specific registrations that have no matching SBCL name.
+
+The simplest outcome check is the truth value returned by `RT:DO-TESTS`. That answer discards the identity of a test interrupted by a resource limit. Record progress before an expensive test, and commit the completed row only after gathering its actual packet. Preserve run identifiers so a retry can fill a gap without pretending that a single process ran uninterrupted. When comparing with SBCL use the existing safe registration and packet logic for reviewed inputs. For outcomes that depend on world identity, prefer a comparison in the producing world. When two implementations can legitimately differ, point to the documented choice and keep the observations separate.
+
+For an ordinary value the CL-011 `observe` function already distinguishes signs of floating zero and encodes exact integers, ratios, complex numbers, characters, strings, arrays and lists. Use it where representable. The CL-015 `compare` function deliberately expects a particular ordered set. Factor shared packet evaluation out if another caller needs it. Do not add a generic testing framework to the compiler toolkit. The workload-specific logic here is RT's test context and a relation over Lisp values.
 
 ## Read the current evidence correctly
 
@@ -185,6 +272,99 @@ Create two clean builds of the same candidate with pinned dependency archives, d
 Test an installed distribution outside the source checkout with its documented launcher and dependencies. Use the previous supported release and the candidate as producers and consumers. Run the matrix separately for portable compiled files, machine-specific caches and saved images. An intentionally incompatible schema should produce the documented incompatibility diagnostic, followed by a rebuild from trusted source when supported. If there is no prior release, generate a versioned fixture and describe it as a simulated migration. Document rollback using the previous application artifact and its own compatible state. Do not promise backwards compatibility that CL-017 never implemented.
 
 Require a reviewed trust model for every entry point. Load trusted system definitions only, identify allowed foreign libraries and separate executable code from externally supplied data. Use disposable execution environments with explicit resource and file access policies for reviewed tests that need destructive operations. Keep the registry and original dispositions visible for tests that cannot safely run under the available isolation. Do not turn unreviewed source into an automatically executed workload.
+
+## Candidate profiles and execution evidence
+
+Use a Linux process for each host and report its actual Node version. The application is `@go-go-golems/ctk-common-lisp`, a private workspace. The documented module condition is `ctk-source`. The default Session runs verified bytecode. In the native profile `native(nativeWindow)` lowers selected program bodies through Mid and machine code. A generated program can request a service from the host runtime. Native entry counts prove that a native call took place. They cannot prove that all instructions executed without a runtime call.
+
+The smaller alternative is to test only the default Session. That covers the shared reader and compiler but would miss the code retention bug diagnosed during CL-017. Exercise VM and native separately on uu (x64) and bling (arm64). Use the workspace checks-on and checks-off tests and the high-cost application and archive cohorts as separate observations. Count and name the actual profiles on which each cohort ran. A missing profile blocks a claim for it. SBCL is a separate reference program on uu. It does not validate a native backend by implication.
+
+```ts
+import { Session, native, printer, restore } from '@go-go-golems/ctk-common-lisp'
+import { nativeWindow } from '@go-go-golems/ctk-run/window'
+
+const active = new Session()
+try {
+  const show = printer(active.world)
+  const values = active.evaluate('(values 17 nil)')
+  console.log(values.map(word => show.print(word)))
+  active.use(native(nativeWindow))
+  active.evaluate('(defun next (n) (1+ n))')
+  const before = active.describe().native.invocations
+  const answer = active.evaluate('(next 41)')
+  console.log(show.print(answer[0]), active.describe().native.invocations - before)
+
+  const data = active.image().entry('COMMON-LISP-USER', 'NEXT').save()
+  const resumed = restore(data)
+  try {
+    const [word] = resumed.start(resumed.world.heap.integer(41n))
+    console.log(printer(resumed.world).print(word))
+  } finally {
+    resumed.close()
+  }
+} finally {
+  active.close()
+}
+```
+
+This is a minimal exercise of the public interfaces. Repeat it in a clean installation before using it as a documented example. `Session.describe()` is passive inspection. To extend the exercise install the real `systems(session.readEval(), files)` manager from `@go-go-golems/ctk-common-lisp/systems` with a local registry and output location. Set the same filesystem and configure the services inside the `restore` callback. Use `resume()` on that manager. Calling `boot()` instead can repeat initialization effects and defeat the point of the image test.
+
+### An authored requirement with observable evaluation order
+
+The first companion to `SETF-AREF.4` above uses one side effect, the increment of `n`. A repeated index computation would change both the array and the final value of `n`. Use this packet and one original name as separate records connected to [the generalized place rules](https://www.lispworks.com/documentation/HyperSpec/Body/05_aaa.htm). Add similarly specific probes for lexical captures, a released closure, multiple-value return during unwind, a class redefinition during an effective method and the readtable visible on returning from a load. A check that the last form returned 42 exercises none of these orderings on its own.
+
+The primary release table should relate the archived chapter to a normative topic, a code owner, the set of recorded identities, implementation-defined choices and an explicit coverage limitation. Include the requirements cross-cutting chapter boundaries, such as dynamic context, restart selection and load-time identity. A complete table of symbol names cannot establish these obligations. Link the [implementation documentation rule](https://www.lispworks.com/documentation/HyperSpec/Body/01_eab.htm) and [conformance requirements](https://www.lispworks.com/documentation/HyperSpec/Body/01_ea.htm) to the release decision. Keep unsupported or incompletely reviewed material visible, including historical tests that were not run again.
+
+## An endurance experiment with known owners
+
+The native loader bug illustrates why a pressure run needs several measurements. During the CL-017 rebuild a session compiled 43 Lisp sources, recompiled all 43 after a feature change, then loaded again without recompilation. After explicit collection both hosts still owned 1,709 programs, while the executable sizes differed. More memory could be retained by JavaScript objects than by the actual code mappings. A simple upper bound on RSS alone cannot diagnose which reference kept a previous compilation alive.
+
+Use the real 43-source change count as one edit workload. Use a prior long native redefinition run as a separate comparison. Alternate retained and released definitions. Compare the same point in each cycle after initialization and collection. Choose a sustained repetition count from the recorded deployment or test exposures and include it in the final report. Do not define a promised server uptime from a measurement on the build hosts.
+
+```text
+install program generation A and hold a closure on A
+replace the global binding with B
+force Lisp collection and check that both A and B still execute
+drop the last external owner of A
+collect and verify the Lisp heap
+measure live words, compiled programs, native resources and open streams
+repeat with a fixed number of retained definitions
+introduce and remove a deliberately growing set
+compare the final fixed set with the initial fixed set
+```
+
+`world/heap.ts` owns the moving arena. `Heap.roots` registers an explicit producer of live words. `Heap.scope` protects temporaries while another allocation may collect. `World.retain` keeps an individual result past the next submit. Use `Heap.collect` and `Heap.verify` at quiescent points. `world/machine.ts` attaches each executable pool to its Lisp owner. Read program, live executable and stream counts with `Session.describe`. Use the Node process measurements in a separate column. The test watcher must not keep program bodies, worlds or handles in its log. Store primitive counters and printed packets only.
+
+### Fault sites and their observations
+
+| Site and input | How to exercise it | What to inspect |
+|---|---|---|
+| Debugger before unwind | Adapt `test/recovery.test.ts`. Stop in an inner lexical scope, enumerate frames, evaluate the dynamic binding, collect, then invoke a selected restart. | Verify the inner binding before transfer, ordered result after transfer and the count of cleanup writes. Abort a separate request, then evaluate a new form. |
+| Heap word budget | Record the initialized live size and allocation demand of the fixture. Use `new World(new Heap({maxWords, verify: true}))` with a budget that fits the fixture and a deliberate request larger than the remaining capacity. | Record the refusal at reservation in `world/heap.ts` and what the harness observed on a subsequent ordinary request. Distinguish a host limit from a signaled Lisp storage condition. |
+| File operations | Use the existing `FileSystem` interface. Cause a read interruption in a nested load and track opens and closes. | Observe the Lisp condition, loader bindings and count of still-open handles after leaving the dynamic extent. |
+| Foreign and native control | Use the CL-017 scoped SQLite callback and the CL-016 observer interruption case, including collection with a pending cleanup. | Check program values, count the visible mutation, close handles and exercise the next request. |
+| Image and compiled-file input | Supply the previous discriminator and a truncated copy to the bounded existing decoder. Retain a good specimen and source. | Note which decoder detects the mismatch and its message. Reload the good input in a fresh world and rebuild from source. |
+
+A mock restart handler would test only the callback. Use `Session.debug`, `DebugStop.frames().describe()`, `stop.restarts().describe()`, `stop.evaluate(...)` and `stop.restarts().get(id).invoke(...)`. The debugger is synchronous. It observes a live dynamic context. A test that waits until after an exception reaches the JavaScript caller misses local state, the applicable restarts and the effect of [invoking an abort restart](https://www.lispworks.com/documentation/HyperSpec/Body/f_abortc.htm).
+
+## Install and reopen the exact artifact
+
+The release subject is a source workspace with the private Lisp package, its runtime dependencies, the native backend and supporting C sources. There is no previously published Lisp npm package. An npm registry smoke test would exercise a different distribution. Build two clean staging directories from the same declared inputs using the repository layout. Ensure the consumer runs from a separate directory and resolve its modules within each stage. Verify that the generated embedded library matches its Lisp sources. Record the input labels, platform, compiler toolchain, content digests and the answers across processes. Do not compare emitted assembly between targets.
+
+| Boundary | Current format and owner | Proof needed |
+|---|---|---|
+| Lisp compiled files | `CTK-FASL/1` framing plus `ctk-cl-core/2` in `world/unit-wire.ts` | Relocate Core and its indexed literals in another session. Test the octet specialization, array displacement, cyclic sharing and load-time actions. |
+| Session snapshots | `CTK-IMAGE/2` in `world/image.ts` | Save after the entry function has changed state. Restore with freshly installed runtime services and call the entry. Compare the next state and initialization count. |
+| ASDF products | System manager, `system-facts.ts` and its artifact location | Cold, warm, repeated and same-stamp provider edits must give the expected rebuild action sequence. Verify a missing or inconsistent artifact by rebuilding. |
+| Native mappings and FFI resources | `@go-go-golems/ctk-run/window` and the process-local foreign provider | Generate code for the current host and reattach explicit external services. Never transport a mapping address, descriptor or callback from the writer. |
+
+The simplest version policy is to build from trusted source after any incompatible change. Use that policy. The old octet-free image and wire sample can supply historical discriminators. If a real earlier specimen is unavailable, keep a deliberately modified specimen labelled as a simulation. The workflow has no compatibility adapter. Rollback requires the earlier application, its dependencies, and its matching source or saved state in a separate location. A successful import into the same process cannot prove portability, so test both directions between hosts using the CL-017 transport procedure.
+
+### Where the evidence belongs
+
+Use `scripts/` for the pinned runner, mode selection, summaries and any prototype. Use `gate/` for the numbered suites with declared source paths and fetch requirements. Keep `sources/` for machine-readable observations, host logs, original failed attempts, the candidate identity manifest and the decision inputs. Store the final conclusion under this ticket and link the product documentation. A stable small fixture belongs in the application tests, where a normal workspace change selects it. The external corpus belongs in an explicitly pinned workload. A test that needs an external source cannot silently depend on the developer's home directory or the machine that first ran it.
+
+A simple ledger union can answer which names have been seen. For qualification keep an additional table keyed by candidate, profile, cohort and name. Join it to the expected identities from outside the worker, detect gaps and duplicates, and keep the reference status adjacent to the CTK result. Require exact identity preservation for each successful regression set and a fresh Gate verdict for the proposed revision. Running speed is reported independently. If a design alternative cannot finish within the available test budget, publish the completed counts and the point of failure. A missing row cannot stand for successful evaluation.
 
 ## Gate procedure and release decision
 

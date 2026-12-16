@@ -328,3 +328,78 @@ docmgr changelog update --ticket CTK-CL-021 --entry "Signal resolver and declara
 docmgr doctor --ticket CTK-CL-021
 git diff --check
 ```
+
+## Step 5 — Validate strict ASDF edits, delivered files and restored macro compilation
+
+The direct recovery fix at `9838d8e` passed its isolated tests. I turned the ASDF observer into a checked build, ran it against the private source tree and followed the emitted artifacts into two fresh sessions. The test forces a Lisp compile failure policy of `:ERROR` throughout. A valid fallback must produce usable code.
+
+There are distinct checks for running a saved application and loading the artifacts the compiler actually published. A restored image can preserve working definitions even when a fresh loader would reject the files. Loading the files without ASDF also makes the difference between compile-time and load-time effects observable.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Asserted every compilation list, effect sequence and packet in the original five-step test. Added forced fresh SBCL builds covering the version 3 edit.
+- Retained the successful `COMPILE-OP` output paths, saved the original session and closed it. A second session loaded exactly those files. A third restored the image, performed an unchanged load, compiled the fallback through a restored macro and then rebuilt the producer and consumers with the same modification dates.
+- Added a separate invocation measurement around each generated encoder and decoder. Checked the largest representable payload and all three returned decoder values. Extended the guide with direct call and artifact examples.
+
+### Why
+
+A warning flag has a real consequence when ASDF evaluates the outcome of the compiler. The strongest practical check is to run strict ASDF with the original local recovery and show that the rebuilt codec executes, including after restoration.
+
+### What worked
+
+The [first local run](../sources/05-assert.txt) checked the VM and native systems in both modes, plus forced SBCL builds. [The VM](../sources/05-vm.txt.gz) and [native](../sources/05-native.txt.gz) paths each produced nine packets per mode, including separate file and image loads. [SBCL](../sources/05-sbcl.txt.gz) produced the full history and the expected packets on five successive builds. The stronger [generated-function check](../sources/05-vm-direct.txt.gz) also passed both VM modes. The two-host checkpoint will check it on both native targets.
+
+### What didn't work
+
+The first filtered checkpoint inspection produced no rows in the sandbox. I reran the same command with the worktree permissions used by Gate. It returned 15 required demands. The accepted checkpoint scheduled all 372 listed items. The [scheduler explanation](../sources/06-explain.txt) recorded a queue for available cores, with no job failure reported at that point.
+
+### What I learned
+
+The new image callback selects the native backend before reconnecting saved pools. The original `boot()` prepares ASDF on the VM before selecting the application backend. The direct invocation check keeps that distinction visible by isolating application calls from all initialization work.
+
+### What was tricky to build
+
+The first invocation measurement surrounded only `SUMMARY`. A call to the generated encoder or decoder could have used a different execution path. The final script also calls `PACKET` and `UNPACK` by symbol and reads their separate counter differences. All measurement commands inspect invocation counts and effects. They do not measure speed.
+
+### What warrants a second pair of eyes
+
+The archive named `05-assert` checks the original direct summary measurement. The `05-fields` run is the strengthened VM test. Review the three independent counter checks in the final script, then inspect the exact submitted fixture hash on each Gate job.
+
+### What should be done in the future
+
+Finish checkpoint `r9476`, inspect each required result and preserve the complete two-host records. The original 15 demands expanded to 372 separate items. I submitted the full event without narrowing it.
+
+### Code review instructions
+
+Begin at [the checked system driver](../scripts/02-schema.mjs) and [its forced reference](../scripts/02-reference.lisp). Compare the fresh-file history with the unchanged restored load and the two edited operations in the guide.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/diagnostic-schema-vm,cl/diagnostic-schema-sbcl,cl/diagnostic-schema-native
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/diagnostic-schema-vm
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/2691c4-j2/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/05-vm.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/2691c4-j3/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/05-native.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/2691c4-j4/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/05-sbcl.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/a0c86a-j2/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/05-vm-direct.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+npm run -s gate -- plan checkpoint --base 8df03f6 2>&1|grep 'required' |awk '{print $2,$3}'|sort
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8df03f6 --no-supersede
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9476
+python3 - <<'PY'
+from pathlib import Path
+import re
+chapter=Path('ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md')
+links=re.findall(r'\]\(([^ )#]+)',chapter.read_text())
+missing=[link for link in links if not link.startswith("https://") and not (chapter.parent / link).exists()]
+print(len(links), 'links', missing)
+assert not missing
+PY
+docmgr task check --ticket CTK-CL-021 --id vp8p
+docmgr changelog update --ticket CTK-CL-021 --entry "Run strict ASDF edits, fresh file loads and restored macro compiles on the VM and native backends in both local modes. Check the SBCL reference on five source steps."
+docmgr doctor --ticket CTK-CL-021
+git diff --check
+```

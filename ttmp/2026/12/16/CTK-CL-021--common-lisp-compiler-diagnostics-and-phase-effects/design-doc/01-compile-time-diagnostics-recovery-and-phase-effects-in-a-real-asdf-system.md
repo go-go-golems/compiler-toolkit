@@ -404,6 +404,58 @@ A result belongs to a particular experiment revision. `ttmp/` is an inert direct
 
 The original [default-policy experiment](../scripts/02-schema.mjs) is available at commit `2b3b50b`. The strict version follows it in this branch. Compare the actual rows in the retained logs, then inspect the implementation and focused tests. At the milestone, request the configured application checkpoint against the same base and keep separate the Gate verdict, the observed compiler results and the independent SBCL reference.
 
+## 11. Implementation and what the receipts prove
+
+Two separate implementation commits expose the effect of each change. `af9b9ce` moved diagnostic accounting into the existing handler traversal. `9838d8e` changed the resolver and declaration checks to deliver Lisp faults. No new condition stack or backend-specific rule is involved. The [pre-change two-host observers](../sources/02-isolated.txt.gz) measured the original strict failure independently on x86-64 and AArch64. At the first commit, the [observer](../sources/03-observe.txt.gz) already measured clear flags for the handled parser error, while the malformed expansion still escaped to JavaScript. At the second commit the [CTK driver](../sources/04-compare-ctk.txt.gz) and [SBCL driver](../sources/04-compare-sbcl.txt.gz) both completed every packet comparison according to their respective policies.
+
+The [diagnostic driver](../scripts/01-conditions.mjs) now checks each of its 32 ordered records per execution. That is the Cartesian product of two compiler entries and 16 inputs. A record contains the name of the entry and input, the product kind or condition, the returned flags if any and the handler events. The CTK driver no longer catches JavaScript exceptions for individual cases. Such an exception now fails the experiment.
+
+The [focused tests](../sources/04-focused.txt.gz) add three obligations that the packet table alone cannot establish.
+
+- A locally recovered error produces a callable function. A condition raised by an exterior handler after receiving an outward style warning cannot upgrade that compiler's result to a failure.
+- A nonlocal exit runs the protected cleanup before reaching the `PROGRAM-ERROR` clause. An enclosing compiler continues to classify its own diagnostics. Corrected files can be compiled and loaded without restarting the driver.
+- An exception from a JavaScript `onCompile` subscriber stays visible to the embedding application, even when Lisp places an `ERROR` handler around `COMPILE-FILE`.
+
+### From a successful action to an executable artifact
+
+The [system test](../scripts/02-schema.mjs) records the output pathname of each successful ASDF `COMPILE-OP`. Later compilations of the same component replace that component's output in the observation map. After the final explicit width has been restored, the test saves the session, closes it and opens a fresh session against the same private provider. It loads each recorded artifact in ASDF's observed component order. The following history contains load-time effects and the application call.
+
+```text
+(:SCHEMA-LOAD :CODEC :GENERATED-LOAD :REPORT-LOAD :RUN)
+```
+
+A second sequence starts by restoring the saved session. The restoration callback reconnects the original provider, registry, artifact revision and backend. The first unchanged operation executes the already installed report. The next edit uses the restored macro to compile the fallback declaration. The third operation changes the producer version to 3 while preserving the fallback. Each submission tests the exact output packet, the whole history and the completed compilation list.
+
+| Operation | Completed compilations | Phase result |
+|---|---|---|
+| Load emitted files in a fresh session | No compilation request | Only load and call effects |
+| Load the unchanged restored system | None | `(:RUN)` |
+| Compile `"default"` through the restored macro | CODEC, REPORT | From the first `:CODEC` through `:RUN` |
+| Change the producer version to 3 | SCHEMA, CODEC, REPORT | Full history, each encoded value one larger |
+
+The [SBCL driver](../scripts/02-reference.lisp) forces a fresh build at each listed source step. Comparing the resulting packets checks the arithmetic across implementations. The JavaScript test separately computes the expected words using unsigned field positions and `BigInt` shifts. It also enters the two generated functions directly at the largest legal field values. With all payload bits set, the encoded record must be
+
+```text
+(2^51 − 2^8) + version
+```
+
+Bits 8 through 50 are the sum of 16 invoice bits, 3 priority bits and 24 amount bits. A successful decoder returns three separate Lisp values, each identical to the corresponding input.
+
+### Establishing which backend ran
+
+A nonzero global invocation count is ambiguous if a test enters the application through another compiled Lisp expression. The counter could have increased while evaluating that expression or booting the library. The system test uses [`KernelSession.call`](../../../../../../apps/common-lisp/src/world/session.ts) to enter each named function directly. The session's package and symbol tables already contain the names from the installed files. Looking up a name and observing the counter require no compilation.
+
+```ts
+const pkg = session.world.package('RECEIPT-WIRE')
+const functionName = pkg.intern('PACKET')
+const fields = [65535n, 7n, 16777215n].map(n => session.world.heap.integer(n))
+const before = session.describe().native.invocations
+const encoded = session.call(functionName, ...fields)
+const calls = session.describe().native.invocations - before
+```
+
+The assertion is zero native invocations on the VM and a positive difference on the native backend, separately for `PACKET`, `UNPACK` and `SUMMARY`. A difference includes any callees reached during the direct call. The test does not freeze an invocation count, the generated assembly or the number of internal regions. ASDF boot uses the VM before the initial backend selection. During image restoration the host selects the requested backend before reconnecting saved programs.
+
 ### Later
 
 - Native disassembly and linking generated machine instructions to source spans belong to a tooling review. They do not affect the Lisp diagnostic flags.

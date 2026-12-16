@@ -19,3 +19,7 @@ Count diagnostics only at the active compiler boundary. Verified nested ownershi
 ## 2026-12-16
 
 Signal resolver and declaration errors to the live caller. Added same-session recovery, JavaScript observer separation and checked all 32 CTK and SBCL packets.
+
+## 2026-12-16
+
+Run strict ASDF edits, fresh file loads and restored macro compiles on the VM and native backends in both local modes. Check the SBCL reference on five source steps.

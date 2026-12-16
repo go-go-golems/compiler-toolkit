@@ -48,7 +48,7 @@ export default (g: GateConfig) => {
   }
   for (const engine of ['vm', 'native', 'sbcl']) {
     const name = 'cl/diagnostic-schema-' + engine;
-    const what = 'Observe generated receipt codecs and ASDF phase effects in ' + engine;
+    const what = 'Verify generated receipt codecs and ASDF phase effects in ' + engine;
     const directory = scripts + 'receipt-wire/';
     const paths = [scripts + '02-schema.mjs', scripts + '02-reference.lisp', systems + '20-fixture.mjs',
       systems + '20-reference.mjs', ...readdirSync(g.root + '/' + directory).sort().map(name => directory + name)];
@@ -57,7 +57,10 @@ export default (g: GateConfig) => {
     g.suite({
       name, what, cwd: '.', report: 'exit',
       argv: sbcl ? argv : ['bash', '-ec', '"$@" && TK_CHECKS=1 "$@"', 'both', ...argv],
-      arch: sbcl ? ['x64'] : ['x64','arm64'], jobs: 1, minutes: 2, timeout: 20, fetch: [data],
+      // The first local native restore passed Gate's third status update
+      // before the end of one mode. Allow for both in the estimate.
+      arch: sbcl ? ['x64'] : ['x64','arm64'], jobs: 1,
+      minutes: engine === 'native' ? 6 : 2, timeout: 20, fetch: [data],
       workspaces: ['apps/common-lisp','packages/toolkit','packages/mid','packages/run','packages/backend'],
       inputs: { paths, tools: NATIVE_TOOLS, npm: true },
       expect: { ok: at(1) }, tiers: ALL,

@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-diagnostics.local.ts -> ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/gate/62-diagnostics.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+r9476:
+  test/apps/common-lisp @x64, 172 items: queued 3.3 min, rank 2: waiting for 2 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  test/apps/common-lisp @arm64, 172 items: queued 3.3 min, rank 2: waiting for 3.14 cores on bling (charged 3.14, given 2, as measured) (and 1 kept for test work), free in about 3.4 min
+  test/apps/workbench @x64, 16 items: queued 3.3 min, rank 2: waiting for 2 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  typecheck/apps/common-lisp @x64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  typecheck/apps/workbench @x64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  cl/diagnostic-focused @x64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  cl/diagnostic-focused @arm64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on bling (and 1 kept for test work), free in about 3.4 min
+  cl/diagnostic-observe @x64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  cl/diagnostic-observe @arm64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on bling (and 1 kept for test work), free in about 3.4 min
+  cl/diagnostic-observe-sbcl @x64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  cl/diagnostic-schema-vm @x64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  cl/diagnostic-schema-vm @arm64, 1 items: queued 3.3 min, rank 2: waiting for 1.32 cores on bling (charged 1.32, given 1, as measured) (and 1 kept for test work), free in about 3.4 min
+  cl/diagnostic-schema-native @x64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  cl/diagnostic-schema-native @arm64, 1 items: queued 3.3 min, rank 2: waiting for 1.31 cores on bling (charged 1.31, given 1, as measured) (and 1 kept for test work), free in about 3.4 min
+  cl/diagnostic-schema-sbcl @x64, 1 items: queued 3.3 min, rank 2: waiting for 1 cores on uu (and 2 kept for test work); the jobs holding them have run past their estimates
+  expected to end in about 15 min (measured, and configured for 2 of 15 demands not measured yet), if nothing more urgent arrives

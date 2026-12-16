@@ -457,3 +457,19 @@ Run the ten bare variable accesses in `printer/print-lines.lsp` and `printer/pri
 | `(notnot *print-escape*)` or `(notnot *print-gensym*)` | 2 | 1 | `global`, `call`, `done` | 1 |
 
 A `global` event identifies the operation that needs the service. Its `invoked` flag says whether generated code ran on the way to that request. In both `NOTNOT` cases the flag is true for the first request. In the ten bare reads the two flags are both false. That distinction matters when reporting native coverage. These ten calls entered compiled functions, returned the expected values and required no execution of generated instructions. The VM still owns the dynamic lookup and publication of the returned value.
+
+### Extend the fixed input set from each ordered run
+
+The complete, unseeded [VM group](../sources/88-qualified-vm.txt) completed 3,288 tests with 3,282 matches. The [six packets](../sources/88-qualified-vm.json) include one more recorded `FORMAT.E.26` example, `3.6635884e-22` at seven fractional places and output exponent −21. Include this case in the same paired integer calculation. Preserve its source and precision as literals in the driver. The reported result remains part of the original printer chapter. The fixed-input experiment is a separate observation. These particular code paths take their random input from the initial runtime state of this run, which did not specify a deterministic counter.
+
+For the third sample [all three executions](../sources/88-coeff-vm-log.txt) printed `0.3663588e-21`. The decoded value is `14512969 × 2^-95`. This exact value rounds to coefficient `3663588`. The simpler fraction `1 / 2729564149992334015225` rounds to `3663589`. Both convert back to the identical single float.
+
+The native diagnostic [without the preceding file chapter](../sources/88-main-native.json) recorded three further inputs for the same original RT name. The [extended independent probe](../sources/88-coeff-native-log.txt) confirmed exact nearest digits on SBCL, CTK VM and CTK native. Its native session made 940 generated invocations across the full script, which also contains the ordinary field controls and small-argument probes.
+
+| Recorded float | Decoded significand × power | Exact coefficient | Coefficient from the simpler fraction |
+|---|---|---|---|
+| `5.547327490690205d-85` | `4853358429848351 × 2^-332` | `554732749069020` | `554732749069021` |
+| `1.528565e-27` | `15873526 × 2^-113` | `152856` | `152857` |
+| `1.0536985e-9` | `9490872 × 2^-53` | `1053698` | `1053699` |
+
+The two counts of 3,191 in [the native diagnostic ledger](../sources/88-main-native.txt) refer to different sets of cases. In the first, 3,191 of 3,201 matched the archive. In the second, 3,191 invoked generated code. Ten printer controls needed no generated invocation and all ten passed. The ten failures were four tests missing the directory created by the file chapter and six printer tests, all with generated invocations. The matching totals are therefore coincidental.

@@ -1,0 +1,81 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree fb07f294b84b against 1821c24: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 4 demands, 4 items, about 536 core-minutes; expected about 2 h 15 min on idle hosts (configured times)
+    why: Collect full stream and printer chapters in vm (g.join in 85-streams.local.ts)
+    required    cl/rt-vm-printing                       x64        1 item   134.0 min on 1  01e5a36ebbef99b8?
+    required    cl/rt-vm-printing                       arm64      1 item   134.0 min on 1  781102a4ec382160?
+    why: Collect full stream and printer chapters in native (g.join in 85-streams.local.ts)
+    required    cl/rt-native-printing                   x64        1 item   134.0 min on 1  cb9928dad1001609?
+    required    cl/rt-native-printing                   arm64      1 item   134.0 min on 1  c1a7cd3d006f12a9?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-streams for ctk-cl-018-streams on tree 6bc56f67576ea5d4 (HEAD 26117b1 + changes): 2 demands, 2 items before listing
+  required    cl/rt-vm-printing                   x64
+  required    cl/rt-native-printing               x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/rt-vm-printing, cl/rt-native-printing)
+submitted r1: test ctk-cl/018-streams: 2 items, expected about 2 h 15 min (configured times: no run of these suites measured yet)
+  cl/rt-vm-printing, cl/rt-native-printing: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[2:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[3:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[4:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[5:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[6:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[7:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[8:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[9:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[10:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[11:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[12:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[13:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[14:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[15:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[16:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[17:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[18:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[19:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[20:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[21:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h more (configured times: no run of these suites measured yet)
+[22:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[23:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[24:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[25:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[26:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[27:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[28:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[29:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[30:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[31:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[32:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[33:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[34:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[35:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[36:00] r1: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 h 45 min more (configured times: no run of these suites measured yet)
+[37:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[38:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[39:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[40:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[41:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[42:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[43:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[44:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[45:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[46:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[47:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[48:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[49:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[50:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[51:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 30 min more (configured times: no run of these suites measured yet)
+[52:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (configured times: no run of these suites measured yet)
+[53:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (configured times: no run of these suites measured yet)
+[54:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (configured times: no run of these suites measured yet)
+[55:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-streams (r1) on tree 6bc56f67576ea5d4 after 55:39: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/rt-vm-printing,cl/rt-native-printing: part of test's plan
+  (judged by the expectations it was submitted with, config 13b91054f47a; this checkout is tree 6031ac614b236b28)
+pass  cl/rt-vm-printing @x64               laptop    ok 1
+pass  cl/rt-native-printing @x64           laptop    ok 1

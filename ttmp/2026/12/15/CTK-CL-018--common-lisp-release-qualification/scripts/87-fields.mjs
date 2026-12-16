@@ -27,7 +27,7 @@ for (const mode of ['vm', 'native']) {
 
 for (const [platform, log] of observations) {
   const cases = log.split('\n').filter(line => line.startsWith('COEFFICIENT '));
-  assert.equal(cases.length, 2); // The two samples in 87-decimal-vm.txt
+  assert.equal(cases.length, 6); // 87-decimal-vm.txt, 88-qualified-vm.json and 88-main-native.json
   for (const row of cases) {
     const [, places, exponent, m, b, n, d, near, den, same, rendered] = row.split(' ');
     // The recorded values are positive, with a negative binary exponent.

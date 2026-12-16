@@ -464,3 +464,57 @@ sed -n '690,716p' apps/common-lisp/src/world/machine.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-services && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-services; npm run -s gate -- unlink 86-print-effects.local.ts
 grep -E '^#gate|^TREE|^REGISTERED|^DIGEST|^OBSERVE |^SERVICE' /home/manuel/.cache/ctk-gate/gated/local-jobs/3314a5-j2/log >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-services-log.txt
 ```
+
+## Step 8 — Follow the same rounding boundary through the ordered chapter groups
+
+The immediate-service experiment and first diagnostic ledger are in `4f20612`. I kept the original run trees separate when extracting the corrected VM group and the diagnostic native group. Each supplied new fixed examples of the same decimal midpoint effect.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+I ran `03-ledger.py` after each `END` marker and retained the metadata, names, statuses and full failure packets. I extended `87-fields.lisp` with the exact new values from each packet and executed the same independent comparison on SBCL, VM and native. No further production-source edits were needed.
+
+### Why
+
+A single success for a randomized entry is weak evidence about a previously failing argument. Replaying each logged argument identifies whether the new failure has the same mechanism, while retaining the result of the actual chapter run.
+
+### What worked
+
+The [complete VM run with the prerequisite](../sources/88-qualified-vm.txt) matched 3,282 of 3,288 and passed every file and stream test. The [diagnostic native run](../sources/88-main-native.txt) recorded 3,191 matches in 3,201. The [first additional replay](../sources/88-coeff-vm-log.txt) checked all three inputs then known. The [next replay](../sources/88-coeff-native-log.txt) checked all six from the three failing executions and all rendered the exact nearest digits.
+
+### What didn't work
+
+The VM group returned `"3663588" "3663589" NIL` for the new `FORMAT.E.26` sample. The diagnostic native group reported three pairs differing in the last place, `"554732749069020" "554732749069021"`, `"152856" "152857"` and `"1053698" "1053699"`. It also had the same four scratch pathname failures as the diagnostic VM group. The five reviewable width disputes appeared in both of these runs.
+
+### What I learned
+
+Both returned the same packet type for the randomized test, with different input lists. The direct comparison isolated all six observed cases from the random generator. In these cases the fraction selected by `RATIONALIZE` lies above a decimal midpoint and the exact argument lies below it.
+
+### What was tricky to build
+
+The native diagnostic has exactly 3,191 archive matches and 3,191 observations with a generated invocation. The ten missing from the second count are ten passing printer controls. The two sets with equal counts are different.
+
+### What warrants a second pair of eyes
+
+Follow `88-main-native.json` and `88-qualified-vm.json` to the corresponding argument list in `87-fields.lisp`. Compare the bit decompositions and integer coefficients with `88-coeff-native-log.txt`.
+
+### What should be done in the future
+
+Finish the corrected native selection and the comparison of all six ordered exports. Keep the unseeded observations distinct from the later full release tree.
+
+### Code review instructions
+
+The original observations used the Gate commands in Step 4. The commands below extract their results and launch only the fixed-argument probes.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/d5078f-j2/log --save 88-qualified-vm
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/a96e6a-j3/log --save 88-main-native
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+rg '^RESULT .*","fail",0,' /home/manuel/.cache/ctk-gate/gated/local-jobs/a96e6a-j3/log|wc -l
+```

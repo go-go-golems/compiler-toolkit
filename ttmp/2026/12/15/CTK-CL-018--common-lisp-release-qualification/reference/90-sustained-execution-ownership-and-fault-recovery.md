@@ -1,0 +1,223 @@
+---
+Title: Sustained execution, ownership and fault recovery
+Ticket: CTK-CL-018
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: reference
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/debugger.ts
+      Note: Live stop and restart ownership
+    - Path: repo://apps/common-lisp/src/world/file-loader.ts
+      Note: Positioned reads and cleanup
+    - Path: repo://apps/common-lisp/src/world/heap.ts
+      Note: Lisp reachability, arena size and reservation limit
+    - Path: repo://apps/common-lisp/src/world/machine.ts
+      Note: Program pruning and native release
+    - Path: repo://apps/common-lisp/src/world/native-abi.ts
+      Note: Direct, guarded and service operations
+    - Path: repo://apps/common-lisp/src/world/session.ts
+      Note: Direct calls and submission cleanup
+    - Path: repo://apps/common-lisp/test/sqlite.ts
+      Note: Nested foreign transfers under collection
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-reload.mjs
+      Note: Measured source-reload exposure
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-window.mjs
+      Note: Observation controls for retained native code
+ExternalSources: []
+Summary: Controlled session lifetime, code retirement and recovery under concrete host and language faults.
+LastUpdated: 2026-12-16T01:52:45.929120779-05:00
+WhatFor: Decide which long-lived, debugging and interruption behaviors have direct evidence in each compiler profile.
+WhenToUse: Before changing the heap, program ownership, native boundary, debugger or file and foreign services.
+---
+
+# Sustained execution, ownership and fault recovery
+
+## Read this before running the compiler
+
+A Common Lisp session is a stateful application. A caller can install a function, obtain a closure for its current definition, replace the symbol's function binding, and continue to call either version. A collector that releases the first program at the moment of replacement invalidates the held closure. A collector that retains every old program makes memory proportional to all past edits. Neither behavior is acceptable for interactive development.
+
+This part of [CTK-CL-018](../index.md) measures that distinction and the effect of interruptions on a session that will receive another request. Start with the [release guide](../design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md), especially its sustained-execution and endurance sections. The [installation study](08-building-and-qualifying-an-offline-common-lisp-source-installation.md) supplies the corresponding evidence for system edits, portable files, initial-world identity and image compatibility. This document covers task `z54a`.
+
+**Supported input domain.** The experiment uses trusted, deterministic programs in the repository's Common Lisp implementation. Tests run inside a single Node process per profile on Linux x86-64 and AArch64. The VM uses the default bytecode backend. Native execution uses `native(nativeWindow)` and the synchronous service contract. The host grants a disposable file root, a small set of named operations and the pinned SQLite 3.54.1 in-memory binding. The tests observe only their own heap, resources and callbacks. Each deliberately faulty request uses a specific intervention described below. No unreviewed Lisp or external library is executed.
+
+The release question is whether the named operations complete with the right results, caller-visible effects and resource owners during these measured sequences. We have no production uptime or workload distribution. Report the observed UTC interval and operation counts per process. Do not infer a production lifetime or performance guarantee. Record throughput comparisons only through the repository's separate timing protocol on uu.
+
+## Identify each owner
+
+The application API is [apps/common-lisp/src/index.ts](../../../../../../apps/common-lisp/src/index.ts). [Session](../../../../../../apps/common-lisp/src/world/session.ts) compiles, installs and calls Lisp definitions. `Session.use` controls subsequently compiled units. Existing definitions retain their compiled representation. `Session.evaluate` reads, expands and executes source. `Session.compile` returns a portable compiled file whose code is instantiated by `Session.load`. `Session.call` invokes an existing function designator directly, which prevents the measurement driver from creating an extra compiled wrapper on every observation.
+
+A Lisp word can be an immediate value or a tagged reference managed by the [heap](../../../../../../apps/common-lisp/src/world/heap.ts). A JavaScript variable holding that word is insufficient to retain a Lisp object across collection. A caller that needs the value beyond the current request uses [World.retain](../../../../../../apps/common-lisp/src/world/world.ts) and eventually releases the returned root. The session also keeps its most recent result packet until the next submission. Arrange the last result before collecting to consist of immediate integers. An accidentally retained closure in that packet would invalidate the experiment.
+
+```text
+           Lisp world                               host
+      ┌──────────────────┐
+      │ symbol function  │──► new closure ──► pool B ──► program B ──► native B
+      └──────────────────┘
+      ┌──────────────────┐
+      │ retained root    │──► old closure ──► pool A ──► program A ──► native A
+      └──────────────────┘          │
+                          captured cells and literal graph
+
+release root → collect unreachable objects → prune program A → close native A
+```
+
+The [machine](../../../../../../apps/common-lisp/src/world/machine.ts) indexes executable units by their Lisp pool. The machine's index does not determine Lisp reachability. After collection, `Machine.describe` first prunes dead keys and invokes each discarded executable's `close` method. `Session.describe` requests that description and adds heap and stream counters. This order matters. Reading the kernel mapping count immediately after a Lisp collection but before pruning can overstate the number of live windows.
+
+[Native windows](../../../../../../packages/run/src/native/window.ts) are handles for machine-code images. [The window builder](../../../../../../packages/run/src/native/window-image.ts) creates a temporary directory, links a shared object and removes the temporary files. A live handle can keep the executable mapping after unlink. CL-016 [counted those mappings independently](../../CTK-CL-016--general-common-lisp-native-compilation/scripts/11-views.mjs). Repeat the same Linux observation by counting executable rows with a `ctk-window-` shared-object path in the current process's mapping table. Exclude the one-time Node addon. Keep only counts. Compare the physical mapping count with the linked and released totals. A source-only test with a fake native handle could count calls to `close` while missing a native loader leak.
+
+### Minimal, composed and observational calls
+
+```js
+const session = new Session()
+session.evaluate('(defun compute (x) (+ x 1))')
+const world = session.world
+const name = world.package('COMMON-LISP-USER').find('COMPUTE')
+const old = world.retain(world.symbol(name).function.get())
+try {
+  session.use(native(nativeWindow))
+  session.evaluate('(defun compute (x) (+ x 2))')
+  const x = world.heap.integer(40n)
+  session.call(old.get(), x) // 41, from the earlier VM closure
+  session.call(name, x)      // 42, through the current function binding
+} finally {
+  old.release()
+  world.heap.collect()
+  world.heap.verify()
+  const { programs, native, streams } = session.describe()
+  session.close()
+}
+```
+
+The actual tests keep each workload in one backend so the exact owner count is independently predictable. The mixed example above demonstrates how a client can compose them. An observer of a native service is installed through `native(nativeWindow).observe(event => ...)` before compiling the function. It runs synchronously between a completed native region and the requested host operation. The [RegionEvent contract](../../../../../../apps/common-lisp/src/world/backend.ts) distinguishes a region that entered machine code from an immediate service. A positive invocation delta proves actual native entry for a named operation.
+
+## Derive the workload from prior evidence
+
+Read the final rows of the CL-017 [x64](../../CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-reload-x64.txt) and [arm64](../../CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-reload-arm64.txt) reload records. [49-reload.mjs](../../CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-reload.mjs) booted ASDF, loaded CL-PPCRE tests, rebuilt after a feature change and then reused the products. The first and second builds each compiled 43 source components. The third compiled none. Both final sessions held 1,709 programs after 4,534 native links and 3,866 releases. Subtraction gives 668 still-live native units. [49-window.mjs](../../CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-window.mjs) separately measured retained host IR with a weak reference. These are recorded exposures, not implementation limits.
+
+A prior count of 4,097 in [the loader test](../../../../../../packages/run/test/window.test.ts) counts calls into native code. It does not measure independent Lisp definitions. No distinct long single-name Lisp edit trace was available. The control below creates one, using the measured number of actual native links. The same input counts on both engines make implementation differences visible.
+
+| Series | Input construction | Exposure per process |
+|---|---|---|
+| Single-name control | Replace a function in the same session, using source evaluation and one retained predecessor per observation interval. | 4,534 installed definitions including the initial definition |
+| File cohort | Create 43 names in distinct files. Replace one prior live-program population of 1,709 definitions. Grow by retaining 668 replaced closures. Release them in groups, then repeat the fixed phase. | 43 + 1,709 + 668 + 1,709 = 4,129 installed definitions |
+| Interruption controls | Drive a known service, request, read or callback without interruption, then inject the named fault and repeat a successful request. | One trial per distinct effect and control path, with a 43-operation loop where repeated ownership is at issue |
+
+These generated definitions model replacement and ownership. The real dependency behavior is covered by the [two-system ASDF run](../scripts/84-consumer.mjs) and the earlier full CL-PPCRE rebuild. Re-running the upstream suite per generated replacement would mix planner state and source parsing into the ownership experiment. The file cohort uses genuine `CompiledFile` encoding, decoding and loading. The single-name control exercises direct interactive evaluation. The two inputs deliberately separate identity turnover from a growing package of distinct interned names. An ever-growing namespace would retain symbols even if every superseded program had been released.
+
+### Sequence and checkpoints
+
+Use one deterministic permutation of the 43 file indices per edit group. Retain the event seed and derivation in the record. Process the final partial group rather than rounding the exposure up. A stamped function returns the definition's generation and a computed value on its input. The explicit input and generation give an independent expected packet. Before controlling the live set, run a small probe to confirm what the loaded fixture owns, that the compiler actually invokes the selected backend and that the observer can see its independent mappings.
+
+```text
+initialize one session and take a post-library baseline
+install the first definition of every selected name
+for every edit group
+    retain the function words that should survive replacement
+    install distinct successors
+    call the new functions through their names
+    force collection and prune
+    call the retained functions through their old words
+    verify result packets, liveness, owners and physical mappings
+    release the selected external roots
+    force collection, verify, prune, and check retirement
+grow the retained set to one prior live native population
+release in reverse groups, observing each transition
+repeat the original fixed experiment with the same initial name set
+close the session and check complete program and window retirement
+```
+
+The probe and driver must avoid hidden host roots. Keep scalar counters, numeric labels and printable results. A retained old closure is an explicit `World.retain` result that belongs to the experiment. A saved identifier used for a liveness check is a raw tagged word that does not participate in the root set. A diagnostic retaining an entire graph or live debug stop in an array would change host memory independently of the Lisp workload.
+
+### Measurements and decision rules
+
+At each checkpoint collect the traced heap, verify it, read `Session.describe()` to prune, and check `session.platform().describe()`. For the host-memory reading let the JavaScript turn end and request an exposed Node collection. Reuse the CL-017 process-memory fields. The pilot must confirm the current worker exposes these capabilities, including the self-only descriptor and child counts, before the full run relies on them.
+
+| Owner | Measurement | Interpretation |
+|---|---|---|
+| Lisp values | Live object count, used and reserved words, allocation, collection and reclamation totals | Track live references separately from arena capacity. Explicit held words survive. Released fixture closures and unique pools disappear. |
+| Compiled code | `programs` and `native.linked - native.released` | A known number of active and externally held definitions determines the expected program delta. A native profile must enter machine code. |
+| Executable memory | `native.liveBytes` and live window mappings | Compare ownership and final release. Record sizes without constraining code generation. |
+| Streams and providers | Open and pending stream counts, tracked file wrappers, own file descriptor count | Every handle opened by the file trial must close exactly once. Compare quiescent descriptors against the initialized process baseline. |
+| Foreign calls | Open handles, active calls, retained callbacks | Counts are nonzero in the nested callback. They must return to zero at the observed idle boundary. |
+| Host runtime | Node RSS, V8 live and reserved heap, external and ArrayBuffer bytes, own child count | Record the complete series. Inspect allocator retention separately from traced objects. The experiment must not leave worker subprocesses. |
+
+A high RSS value does not establish a leak. Test the exact owners first and compare fixed phases before and after deliberate retention. A capacity increase that persists after release is distinguishable from a retained program. If an owner count is wrong, preserve the first failing interval and inputs, reduce the responsible schedule, and change production code only after reproducing the fault. No fixed RSS threshold is justified by this evidence.
+
+## Interrupt actual operations
+
+Use a fresh session for each fault family and reuse that same session within a family. A new process for every failing request would hide contaminated dynamic bindings and unreleased calls. Record the control result, the operation that actually failed, the observable state during transfer and the next ordinary result. Use the two engines independently. Cross-check packets against fixed expected values first and against the other engine second.
+
+### Debug before unwinding
+
+Read [recovery.test.ts](../../../../../../apps/common-lisp/test/recovery.test.ts) and [debugger.ts](../../../../../../apps/common-lisp/src/world/debugger.ts). A debugger callback is synchronous. `stop.frames().describe()` exposes argument and lexical locations as printable values. `stop.evaluate` executes a nested form while the dynamic bindings are live. It does not implicitly install lexical names from the selected stack frame into the evaluator. Capture lexical values through the frame description and dynamic values through the nested evaluation.
+
+```text
+outer request with *scope* = :outer
+  establish restart clauses and a declining condition handler
+    enter FAIL-HERE with a known argument and a derived local
+      bind *scope* = :inner
+      signal ERROR inside UNWIND-PROTECT
+        inspect frames, evaluate dynamic scope, collect
+        invoke the selected restart by identity
+      cleanup records its effects in the inner scope
+  restart clause observes the restored outer scope
+next request exercises ABORT, then a normal call
+```
+
+Use two same-named restarts with distinguishable actions to check selection by identity. The debugger can inspect `stop.restarts().describe()` and invoke `stop.restarts().get(id).invoke(value)`. The escaping invocation transfers control. Assertions placed after the invocation inside that callback would not run. Check the result and cleanup sequence in the driver after the call. Exercise an explicit ABORT clause and a separate unhandled error. After the transfer, invoking a saved restart must report expiration. Avoid retaining the complete stop beyond that one check.
+
+### A known heap budget
+
+[Heap.make](../../../../../../apps/common-lisp/src/world/heap.ts) accounts for the header word and the payload. It compacts the live graph before deciding whether a reservation fits. With `maxWords` set, a request beyond the limit can produce the host diagnostic `heap word limit exceeded`. Do not report that host error as a Lisp `STORAGE-CONDITION` unless a Lisp handler actually observed it.
+
+First run the fixture without a maximum. Measure its initialized live size and the arena capacity after a complete ordinary execution. Use that demonstrated capacity as the finite budget for a second world with verification enabled. Run the successful small call first. Invoke the same previously compiled function with an array payload larger than the remaining capacity. The function records a visible mutation before allocation and allocates a small witness during `UNWIND-PROTECT` cleanup. A direct `session.call` avoids spending the measured allowance on compiling another driver. Observe the actual refusal, dynamic state, cleanup witness and next successful call. The deliberate failure uses the Lisp arena limit. It must not exhaust the operating system.
+
+### Partial file reads and nested LOAD
+
+A [FileSystem](../../../../../../apps/common-lisp/src/world/file-system.ts) supplies root-relative paths. `nodeFiles(root)` owns the Linux directory capability. Its caller closes that provider. The [file loader](../../../../../../apps/common-lisp/src/world/file-loader.ts) owns each opened pathname handle, performs positioned reads and closes it in a `finally` block. A borrowed stream has different ownership, so this experiment explicitly uses pathnames.
+
+Wrap the real provider's `open` operation. For a chosen inner file return a valid prefix on the first read, then fail the next read with a named interruption. A prefix ending after a visible complete form makes accidental partial execution observable. The outer file loads the inner file inside a dynamic extent with cleanup. Observe the Lisp condition and pathname, whether any prefix effect escaped, the outer cleanup, restored load path, package, readtable and every opened handle. Disable the fault and load the same files successfully. A missing file alone would test lookup before any handle had been read.
+
+### Foreign exits and pending cleanup
+
+Use the pinned SQLite amalgamation from `sqlite-3.54.1/0/sqlite-amalgamation-3540100` and [the installed binding](../../../../../../apps/common-lisp/src/node-sqlite.ts). The [CL-017 query fixture](../../../../../../apps/common-lisp/test/sqlite.ts) establishes a real native callback protocol. The only database is an in-memory connection. A callback invokes a second query synchronously. A named host observation inside the inner row collects the heap, records the open-handle count and current callback roots, then Lisp issues a nonlocal transfer carrying allocated values.
+
+```text
+Lisp outer extent → C query → Lisp row → C query → Lisp row
+                                                   collect
+                                                   throw packet
+Lisp cleanup      ← C exit  ← unwind   ← C exit  ← unwind
+   collect with a pending packet
+   close database
+   inspect packet, counts, fresh query and next ordinary call
+```
+
+The returned packet must cross both C invocations. Compare this path with normal callback completion, an early stop and a signaled row error. Use `session.platform().assertIdle()` after explicit close and verify zero retained callbacks and active calls. A handwritten JavaScript callback alone cannot exercise SQLite's abort return, argument copying, handle leases or the transfer back into Lisp.
+
+### Service coverage and guard invalidation
+
+[The native ABI](../../../../../../apps/common-lisp/src/world/native-abi.ts) classifies bytecode operations into direct, guarded and mandatory service operations. A service resumes the existing machine at a precise bytecode position. An immediate service may require no machine-code invocation for that particular region. Use [CL-016's activation study](../../CTK-CL-016--general-common-lisp-native-compilation/scripts/21-activation-observer.mjs) and [native-flow.test.ts](../../../../../../apps/common-lisp/test/native-flow.test.ts) as starting cases.
+
+A compact source corpus must reach ordinary control, boxed and dynamically scoped variables, closures, optional argument handling, multiple values, indirect calls, nonlocal exits and cleanup. Collect on **every** reported service event in the selected source, including requests that precede cleanup or resume. Keep counts by operation and compare against the complete current set capable of requesting a service. Record missed operations explicitly. Check the program's expected value and mutation log with and without the observer. An ordinary independent VM execution supplies the control for observable effects. An observer interruption has no ordinary execution equivalent, so use the same visible prefix and an intentional Lisp exit as its control.
+
+In a second case, install a synchronous host operation between an observable Lisp store and a guarded arithmetic use. Change the active operator cell in that operation, retain its old value and collect. Check that the rest of the application observes the replacement without duplicating the store. Restore the original operator in the host driver's `finally` block. Confirm the next call observes the original implementation. This mutation is a private runtime test of guard invalidation. Lisp applications need not modify the standard package.
+
+Finally reproduce the interruption just before `SCOPE` in protected code. Collect before throwing from the observer. The cleanup consumes a saved cons, allocates a result and must execute exactly once. Count the corresponding resume event. A second request must still execute normally. A result-only check could miss a duplicated store or a repeated cleanup.
+
+## Implementation and review order
+
+1. Run the smallest observation probe under Gate. Check the Linux counters in a disposable process, the real executable mapping, an old and a new closure, explicit release, the completed-program counts, and the pinned history row parser. Use its observation to settle the expected deltas and the initial workload cost.
+2. Implement one reusable ticket-level recorder for the single-name and file-cohort sequences. Keep resource state with the tested session, preserve primitive observations in newline-delimited records and retain the measured controls. Use the existing stage and backend APIs. No global registry or alternative compiler path is needed.
+3. Run the extended sequences through Gate on Linux x64 and arm64. Keep the backend, toolkit checking mode, counts, seed and UTC interval together. Record elapsed exposure rather than using it as a correctness criterion.
+4. Add the recovery, budget, loader, service and SQLite cases. Keep the replay source and first failure before any fix. For a demonstrated implementation defect add a focused application regression alongside the minimum correction.
+5. Reconcile the raw rows against the expected owners and work counts. Include the first discrepant transition, if present, and separate observations of retained host memory. Publish the per-profile evidence and its limits here.
+
+### Later
+
+- A production service-level claim requires observed customer workloads and deployment history.
+- An asynchronous foreign API would require a distinct lifetime contract. The current platform permits synchronous callbacks.
+- Exhaustion of process memory and persistent storage belongs in a separately provisioned failure environment.

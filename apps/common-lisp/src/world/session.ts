@@ -159,7 +159,7 @@ export class KernelSession extends Documented {
     }
   }
   describe() {
-    return { ...this.machine.describe(), heap: this.world.heap.describe(),
+    return { ...this.machine.describe(), heap: this.world.heap.describe(), recoveryWords: this.machine.storage?.words ?? 0,
       streams: this.streams.describe(), dispatch: this.generics.lookup.describe() };
   }
 
@@ -389,6 +389,7 @@ export class Session extends KernelSession {
         for (const { unit } of files) this.load(unit);
         this.initialized = { entry: undefined, library: files.map(({ unit }) => unit.describe()) };
       }
+      this.runtime().conditions.prepareStorage();
     } catch (error) {
       this.close();
       throw error;

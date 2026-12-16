@@ -23,3 +23,7 @@ Coordinator reviewed 828c0e1 and verified the design guide in /ai/2026/12/16/Com
 ## 2026-12-16
 
 All sixteen demand profiles reached the same peak of 44 charged words. Implement compaction before refusal and a single active reservation within the hard ceiling.
+
+## 2026-12-16
+
+Deliver bounded pressure through the live machine, protect pending exits, preserve typed reader refusals and rebuild the retained condition on restore.

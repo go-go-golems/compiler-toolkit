@@ -9,6 +9,8 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/README.md
+      Note: Embedding API and practical recovery limits
     - Path: repo://apps/common-lisp/src/world/condition-classes.ts
       Note: Allocate the standard storage condition record
     - Path: repo://apps/common-lisp/src/world/conditions.ts
@@ -25,6 +27,8 @@ RelatedFiles:
       Note: Cold and restored initialization, result ownership and close
     - Path: repo://apps/common-lisp/test/heap.test.ts
       Note: Compaction and exact-boundary reservation checks
+    - Path: repo://apps/common-lisp/test/storage-pressure.test.ts
+      Note: Permanent bounded session, reader, image and reentrancy regressions
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs
       Note: Original CL-018 host-only refusal and preflight comparison
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts
@@ -47,6 +51,8 @@ RelatedFiles:
       Note: Unchanged compiler on uu under 96 measured paths
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-verdict.txt
       Note: Independent Gate outcomes for both workers in r9274
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/24-before-hardware.txt
+      Note: Historical zero-margin and measured-margin trials on both workers
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/26-reader-local.txt
       Note: Preimplementation VM and native observations with checks off and on
 ExternalSources: []
@@ -491,3 +497,15 @@ The [x64 hardware record for r9274](../sources/22-demand-x64.txt) identifies the
 The proposed allowance is therefore **44 Lisp words inside the hard maximum**. The record itself costs a further two live words and is charged to ordinary capacity. For a bounded session the passive description should report `recoveryWords = 44`. For the unbounded session the value is zero. The active service does not change `HeapStats.maxWords`. The ordinary limit of the example 8,192-word heap is 8,148 words, including the condition record. A second, independent delivery after a transfer can be armed when at least 88 words are available for the first continuation and the next reserve.
 
 This is a reproducible bound for the listed paths rather than a claim about every handler. Continue to test the real refusal under maximum live data after the implementation lands. In particular, inspect the post-collection live set at the failing request, charges during nested callbacks, cleanup and the selected action, and the peak usage while the retained vector is still reachable.
+
+### Verify the full-data control on both workers
+
+[Gate r9279](../sources/24-verdict.txt) passed both worker jobs. Its [forty historical observations](../sources/24-before-hardware.txt) cover five triggers on two architectures, two engines and two checks settings. Every observed warm capacity was 8,192 words. All 24 zero-margin cases failed after zero successful charges, including eight that entered the handler for an already prepared condition. All sixteen 44-word-margin cases selected the expected two-value result. The charged totals were 36 for the prepared condition and 44 for preflight in every profile.
+
+## Implemented ownership and first regressions
+
+At [the arena boundary](../../../../../../apps/common-lisp/src/world/heap.ts) `reserve` returns two operations. The outermost drive installs the reservation. Calling `delivered` marks the selected transfer as eligible for rearming. Calling `release` removes this reservation when the drive leaves. A nested machine call installs no other owner. The normal check and the physical limit share the same allocation and compaction routine.
+
+[Conditions.prepareStorage](../../../../../../apps/common-lisp/src/world/conditions.ts) retains the condition after the session has either loaded its library or completed image restoration. It supplies the machine with the measured count and a distinguished Lisp fault. Both fault boundaries use [Machine.dispatchFault](../../../../../../apps/common-lisp/src/world/machine.ts). If a normal fault hits this refusal during its construction, the method makes one further dispatch attempt. During emergency delivery any crossing that escapes the handler can be identified by the original transfer object at `unwind`. It remains ineligible until that object reaches its destination. Another ordinary condition with the same printed text has no access to the prepared record.
+
+The [seven permanent regressions](../../../../../../apps/common-lisp/test/storage-pressure.test.ts) cover the prepared condition, rest-list creation before frame publication, partial condition construction, repeated recovery, hard failure during handler or pending cleanup, direct primitive entry, raw host errors, reader classification, image liveness and session close. [The first local session request](../sources/29-session.txt) passed the type check and both checks modes. [The adjacent regression request](../sources/30-previous.txt) passed 82 existing tests in each mode, including the native machine and reader suites. The [application reference](../../../../../../apps/common-lisp/README.md#recovering-from-a-bounded-lisp-heap) documents the public budget and passive session description.

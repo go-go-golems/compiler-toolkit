@@ -1,0 +1,14 @@
+.gate.d/72-focused.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 72-focused.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/019-storage for ctk-cl-019-storage on tree 7199ceecdef84dca (HEAD 4051cc2 + changes): 1 demands, 1 items before listing
+  required    cl/storage-regressions              x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/storage-regressions)
+submitted r1: test ctk-cl/019-storage: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/019-storage (r1) on tree 7199ceecdef84dca after 0:56: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-regressions: part of test's plan
+  (judged by the expectations it was submitted with, config 0f3d3b2318ce; this checkout is tree 253d8c85985de448)
+pass  cl/storage-regressions @x64          laptop    checks-off 82, checks-on 82
+removed .gate.d/72-focused.local.ts

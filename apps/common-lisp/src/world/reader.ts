@@ -5,7 +5,7 @@ import { isString, text } from './array-text.ts'
 import { spelling } from './package-macros.ts'
 import { structureStart } from './structures.ts'
 import { textCursor } from './text-cursor.ts'
-import { fault } from './faults.ts'
+import { fault, LispFault } from './faults.ts'
 import { occurrence as generated } from './syntax.ts'
 import { parsePathname } from './pathnames.ts'
 import { unpack } from './list.ts'
@@ -149,7 +149,9 @@ export class Reader extends Documented {
   private literal<T>(build: () => T): T {
     try { return build() }
     catch (e) {
-      if (!(e instanceof Error)) throw e
+      // A valid literal can exceed the active world's ordinary allocation
+      // limit. Preserve the typed refusal for the surrounding Lisp call.
+      if (!(e instanceof Error) || (e instanceof LispFault && e.type === 'STORAGE-CONDITION')) throw e
       this.invalid(e.message)
     }
   }

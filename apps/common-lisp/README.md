@@ -1193,3 +1193,51 @@ compiler graph borrows the reader's occurrence and generated values. Keep its re
 on that form until the last stage is consumed. The next `read()` releases the previous form.
 Construct symbols through `World` and cells through their symbols. See the
 [collector review](../../ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/design-doc/01-reviewing-the-compiler-and-runtime-after-recovery-became-programmable.md) and the [world guide](../../ttmp/2026/12/14/CTK-CL-007--persistent-common-lisp-world-and-definition-cells/design-doc/01-object-identity-and-definition-lookup-in-a-live-lisp-world.md).
+
+### Recovering from a bounded Lisp heap
+
+Pass `maxWords` to `Heap` to cap the Lisp arena. Each object costs one header word
+plus its payload. A pair costs three words. The limit includes library code and live
+data. Pick a budget that accommodates the loaded program and its recovery space.
+
+```ts
+import { Heap, Session, World } from './src/index.ts';
+
+function allocate(budget: number, length: number) {
+  const w = new World(new Heap({ maxWords: budget }));
+  const s = new Session(w);
+  try {
+    s.evaluate(`(defun attempt (n)
+                   (handler-case (progn (make-array n) :ok)
+                     (storage-condition (c) (type-of c))))`);
+    const { heap, recoveryWords } = s.describe();
+    const [result] = s.call(w.intern('ATTEMPT'), w.heap.integer(BigInt(length)));
+    return { outcome: w.symbol(result).name, ordinaryWords: heap.maxWords - recoveryWords };
+  } finally {
+    s.close();
+  }
+}
+```
+
+An initialized bounded `Session` protects `recoveryWords` inside the cap during Lisp
+execution. The current allowance is 44 words, measured across handler, restart,
+debugger and native callback paths. An additional two-word condition record is part
+of the ordinary live set. An unlimited session reports zero protected words. The
+[measurement guide](../../ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md)
+explains the measurements and ownership.
+
+If a request still exceeds ordinary capacity after collection, handlers can see a
+`STORAGE-CONDITION` while their dynamic bindings are active. It is a subtype of
+`SERIOUS-CONDITION` and a sibling of `ERROR`. A handler can transfer to a caller
+or choose a restart. An earlier store remains visible. The allocator never retries
+the operation. The condition object can be shared by successive refusals in one
+session. Saving it in user state preserves that value. Restoring an image derives
+the new allowance and service record from the destination world.
+
+Keep recovery small. Nested calls and protected cleanup share the remaining words.
+A second allocation that exceeds the hard cap during delivery produces the host
+diagnostic `heap word limit exceeded`. Once the selected exit reaches its destination,
+the session can protect the next allowance when there is space for both the current
+continuation and the next recovery. A new outer call starts with the ordinary limit.
+A bare heap, bootstrap, top-level reading before execution and host memory exhaustion
+have no such live recovery service. This option does not constrain process RSS.

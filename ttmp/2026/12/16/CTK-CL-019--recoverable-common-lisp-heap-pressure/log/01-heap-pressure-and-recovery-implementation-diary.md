@@ -327,3 +327,59 @@ docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap
 docmgr task check --ticket CTK-CL-019 --id t842 && docmgr changelog update --ticket CTK-CL-019 --entry 'All sixteen demand profiles reached the same peak of 44 charged words. Implement compaction before refusal and a single active reservation within the hard ceiling.'
 docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```
+
+## Step 6 — Deliver bounded storage faults while dynamic recovery remains live
+
+Commit `4051cc2` established arena ownership. This step integrates that single reservation with the machine, condition service and session lifecycle.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Added `Conditions.prepareStorage`, called after library installation or image restoration, and released its temporary owner on close. Routed both machine fault boundaries through `dispatchFault`. Matched the transfer escaping delivery with its exact control destination to permit rearming. Preserved typed storage through `Reader.literal` and documented the budget. Added seven permanent test cases including restored user-held records and a direct debugger call.
+
+### Why
+
+User handlers, restart identity, dynamic scope, native service points and pending transfers already use one condition and control protocol. A classifier in the embedder would run too late. A second handler stack could not reliably reconstruct the same destination.
+
+### What worked
+
+The unchanged historical full-data request r9279 passed both worker jobs. Forty observations matched the initial x64 control. The changed local session suite passed seven cases in each mode plus the application type check. The adjacent six test files passed 82 cases in each mode.
+
+### What didn't work
+
+A local diagnostic pipeline that selected the most recent Gate job with `ls -t | head -1` printed `ls: write error: Broken pipe` when the consumer exited. The explicit job logs for da97ec-j2 and da97ec-j3 and the completed verdict confirmed success. No production or Gate failure occurred in this step.
+
+### What I learned
+
+The same prepared record can be delivered repeatedly, stored by user code and retained across GC. A fresh target condition after restoration has a different identity. Once a user global is cleared, its temporary runtime owner no longer contributes to the image live set, and close releases the last root.
+
+### What was tricky to build
+
+The ordinary error path can hit the protected threshold while constructing a type error. The machine permits one handoff to the distinguished pressure fault. A second hard-limit refusal during that delivery must unwind through the existing path.
+
+### What warrants a second pair of eyes
+
+Check transfer matching in `Machine.unwind` against a local catch in protected cleanup. A broad rearm on every block exit would mistakenly start a second delivery in the middle of the first one.
+
+### What should be done in the future
+
+Run the full constrained workload through VM and emitted native execution, including synchronous host callbacks, the historical declining handler and the active reader. Verify both ISAs and checkpoint.
+
+### Code review instructions
+
+Read `storage-pressure.test.ts` in order, followed by the two fault catch sites in `machine.ts`. The source changes are confined to the application. The public change is the passive `recoveryWords` description and the bounded session's behavior.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-session,typecheck/apps/common-lisp; npm run -s gate -- unlink 72-focused.local.ts
+for arch in x64 arm64; do for suite in storage-before; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9279 cl/$suite@$arch --tail 36; done; done
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-regressions; npm run -s gate -- unlink 72-focused.local.ts
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/24-before-hardware.txt:Historical zero-margin and measured-margin trials on both workers' --file-note 'apps/common-lisp/test/storage-pressure.test.ts:Permanent bounded session, reader, image and reentrancy regressions' --file-note 'apps/common-lisp/README.md:Embedding API and practical recovery limits'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Deliver bounded pressure through the live machine, protect pending exits, preserve typed reader refusals and rebuild the retained condition on restore.'
+for job in da97ec-j2 da97ec-j3; do tail -42 /home/manuel/.cache/ctk-gate/gated/local-jobs/$job/log |cut -c1-184; done
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
+```

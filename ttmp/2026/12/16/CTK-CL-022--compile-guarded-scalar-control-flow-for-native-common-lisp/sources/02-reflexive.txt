@@ -1,0 +1,37 @@
+#gate node_modules ready
+#gate cl/regions: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/native-loop.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/native-loop.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/0e6022-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T09:23:15.862Z
+#gate enforced: 539 of the tree's 9698 files (its declared inputs), traced
+
+<--- Last few GCs --->
+
+[3792899:0x35364000]    50423 ms: Scavenge (interleaved) 4074.8 (4086.8) -> 4070.4 (4104.6) MB, pooled: 0 MB, 39.56 / 0.00 ms  (average mu = 0.289, current mu = 0.269) allocation failure;
+[3792899:0x35364000]    52950 ms: Mark-Compact (reduce) 4086.8 (4106.8) -> 4075.0 (4080.6) MB, pooled: 0 MB, 112.48 / 0.00 ms  (+ 1931.5 ms in 259 steps since start of marking, biggest step 22.8 ms, walltime since start of marking 2104 ms) (average mu = 0
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+----- Native stack trace -----
+
+ 1: 0x74eae8 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [/home/manuel/.nvm/versions/node/v24.18.0/bin/node]
+ 2: 0xc42680  [/home/manuel/.nvm/versions/node/v24.18.0/bin/node]
+ 3: 0xc4276f  [/home/manuel/.nvm/versions/node/v24.18.0/bin/node]
+ 4: 0xee5fc5  [/home/manuel/.nvm/versions/node/v24.18.0/bin/node]
+ 5: 0xee5ff2  [/home/manuel/.nvm/versions/node/v24.18.0/bin/node]
+ 6: 0xee62ea  [/home/manuel/.nvm/versions/node/v24.18.0/bin/node]
+ 7: 0xef6fea  [/home/manuel/.nvm/versions/node/v24.18.0/bin/node]
+ 8: 0xefb390  [/home/manuel/.nvm/versions/node/v24.18.0/bin/node]
+ 9: 0x198d931  [/home/manuel/.nvm/versions/node/v24.18.0/bin/node]
+✖ test/native-loop.test.ts (54749.297723ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 54886.589811
+
+✖ failing tests:
+
+test at test/native-loop.test.ts:1:1
+✖ test/native-loop.test.ts (54749.297723ms)
+  'test failed'

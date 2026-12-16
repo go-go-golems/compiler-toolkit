@@ -142,3 +142,60 @@ docmgr task check --ticket CTK-CL-022 --id pecs && docmgr doc relate --doc ttmp/
 remarquee upload bundle /tmp/ctk-cl-022-regions/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/design-doc/01-compiling-complete-arithmetic-loops-with-guarded-native-regions.md --name "CTK-CL-022 Compiling arithmetic loops as guarded native regions" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep 022
 ```
+
+## Step 3 — Compile lexical control to a bounded private Mid graph
+
+The proof probe landed in `fab85eb` after the initial guide. I reused the verified bytecode maps, arithmetic guards, Mid control builder and existing native dispatcher. I exercised the result through both the native window and the independent WebAssembly linker.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Factored operator recognition and arithmetic emission into `native-arithmetic.ts`. Shared the evaluated-callee and original-primitive test with ordinary inline calls.
+- Tracked the width of each incoming value packet through normal edges and exact local transfers, discarding candidates with ambiguous results, boxed locations or visible state. Offered a detached loop summary and reconstructed the private plan at the replacement boundary.
+- Generated tentative values with Mid `SsaBuilder`. Carried a backward-edge allowance in SSA. On a miss, took the original entry. On success, published the actual lexical slots and one complete result packet.
+- Updated the application reference and separated the old scalar probe from an assertion on the optimized entries. Added eleven checks covering both linkers, service rejection, alternate plans, redefinition, tracing, exhaustion, bad evidence and restored deployments.
+
+### Why
+
+A change in the number of calls crossing the host boundary is a direct and measurable property. Arithmetic was already inline. The durable improvement must come from avoiding repeated scope and transfer services while preserving real effects.
+
+### What worked
+
+The first integrated [request census](../sources/02-integrated.txt) showed one invocation in each of nine eligible functions and 146 requests in the store control at n = 10. With the original control pinned, both census variants passed on `bb3e539d781e9b17`. [Eleven checks in both modes](../sources/02-coverage.txt) and the type check passed on `6cb2d41eadf47fad`. The full code-space descent succeeded and the next count and a conditional self-loop both handed off at entry.
+
+### What didn't work
+
+The first `cl/regions` request on `9beefd4be2d0ca63` exhausted Node with `FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory`. My replacement for + used INCF on the invocation counter. The place expander lowers that form to + and thus invoked the replacement recursively. I changed the update to SETQ and 1+. The next request on `f9af4f41825ab597` passed ten tests and reported `The validation function is expected to return "true". Received false`. The observed error was `Error: definitions.lisp:0: ordinary path is observable`. Machine.drive attached source context and preserved the original exception as the cause. The test now checks that identity. See [first](../sources/02-reflexive.txt) and [second](../sources/02-miss.txt) logs. The `cl022-proof` command below was issued three times with the edits between invocations.
+
+### What I learned
+
+A selected private loop can coexist with a controller that declines ordinary call guards. The first entry has to request its own function cells even when the first ordinary operation is an unconditional service.
+
+### What was tricky to build
+
+Private table edges into the dispatcher never consume a private SSA variable. Success has to read all live assignments before the external jump. Keep logical binding numbers separate from reusable ABI lanes.
+
+### What warrants a second pair of eyes
+
+Review packet-prefix movement at GO and RETURN-FROM, overflow on each arithmetic step, and the exact set of operations admitted by planLoop. Check that re-entering PC zero cannot accidentally use previous scratch fields.
+
+### What should be done in the future
+
+Run both host architectures with the fixed Gate client, compare full workloads with an independent reference and retain the results of timed paired runs.
+
+### Code review instructions
+
+Start with the graph inspection test and the early return containing an evaluated addition prefix. Follow `native-sites.ts`, `native-loop.ts` and `native-mid.ts`, then inspect `native-transfer.ts` and the complete request census.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1d36da4 --no-supersede --also cl/scalar-probe,typecheck/apps/common-lisp --suites cl/scalar-probe,typecheck/apps/common-lisp; npm run -s gate -- unlink 50-scalar.local.ts
+npm run -s gate -- test --here --base 1d36da4 --no-supersede
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/52-regions.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1d36da4 --no-supersede --also cl/regions,typecheck/apps/common-lisp --suites cl/regions,typecheck/apps/common-lisp; npm run -s gate -- unlink 52-regions.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1d36da4 --no-supersede --also cl/scalar-probe,cl/scalar-lowered --suites cl/scalar-probe,cl/scalar-lowered; npm run -s gate -- unlink 50-scalar.local.ts
+docmgr task check --ticket CTK-CL-022 --id gctm
+```

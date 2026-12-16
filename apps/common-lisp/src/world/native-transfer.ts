@@ -70,9 +70,9 @@ function projection(code: Code, fn: FunctionSites) {
   });
   return (point: NativePoint): Inputs => {
     let need = demand.in(point.pc);
-    if (point.pc === 0 && fn.kernel) {
+    if (point.pc === 0 && (fn.loop || fn.kernel)) {
       for (const id of code.required) need |= arg(id);
-      for (const name of fn.kernel.dependencies) need |= cell(name);
+      for (const name of fn.kernel?.dependencies ?? layout.functions.keys()) need |= cell(name);
     }
     const args: [number, number][] = [], locals: [number, number][] = [];
     const functions: [Word, number][] = [], packets: [number, number][] = [];
@@ -94,7 +94,7 @@ export function transfers({ program, functions }: NativeSites) {
     const entries = new Map<number, Transfer>();
     for (const pc of fn.resumes) {
       const point = fn.points.get(pc)!;
-      if (!(pc === 0 && fn.kernel) && needsService(fn, point, code.instructions[pc])) {
+      if (!(pc === 0 && (fn.loop || fn.kernel)) && needsService(fn, point, code.instructions[pc])) {
         const immediate: Request =
           Object.freeze({ pc, invoked: false, steps: 0, fast: 0, misses: 0, kernel: 0, wordsIn: 0, wordsOut: 0 });
         entries.set(pc, { point, immediate });

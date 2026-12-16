@@ -23,7 +23,9 @@ class Inspect extends Native {
     return g;
   }
 }
-const events = [], s = new Session().use(new Inspect(nativeWindow).observe(e => { if (e.id) events.push(e); }));
+const baseline = process.argv.includes('--ordinary');
+const events = [], s = new Session().use(new Inspect(nativeWindow)
+  .specialize(c => !baseline || c.kind !== 'loop').observe(e => { if (e.id) events.push(e); }));
 try {
   for (const [name,body,expected] of loops) {
     current = name;
@@ -31,6 +33,9 @@ try {
     events.length = 0;
     const packet = s.evaluate('('+name+' 10)');
     assert.deepEqual(packet.map(x => s.world.heap.integerValue(x)),[BigInt(expected)]);
+    if (!baseline && name !== 'store')
+      assert.deepEqual(events.map(e => [e.op,e.kernel,e.invoked]), [['done',1,true]]);
+    else assert.equal(events.some(e => e.kernel), false);
     const total = field => events.reduce((n,e)=>n+Number(e[field]),0);
     const ops = {};
     for (const {op} of events) ops[op] = (ops[op]??0)+1;

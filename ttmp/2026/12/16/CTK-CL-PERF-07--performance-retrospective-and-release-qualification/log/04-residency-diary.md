@@ -15,9 +15,11 @@ RelatedFiles:
       Note: Archive the measured worker's Gate records
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-read.py
       Note: Validate matched pressure and reuse runs
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/41-checkpoint.txt
+      Note: Final scoped Gate verdict
 ExternalSources: []
 Summary: Observing the host-side resident memory that survives a temporary peak.
-LastUpdated: 2026-12-16T12:38:30-05:00
+LastUpdated: 2026-12-16T13:31:40-05:00
 WhatFor: Explain the resident memory gap in the CL-018 closure churn study.
 WhenToUse: During retrospective memory attribution and release reporting.
 ---
@@ -331,3 +333,64 @@ Compare the [application controls](../scripts/41-pressure.mjs) with [the origina
 ### Technical details
 
 The `pressureEffect` row subtracts the final RSS after pressure from the ordinary reading. The `growth` row subtracts the pre-growth reading from the live-array reading. Each `delta` subtracts release from retention, so a negative growth delta means the retained worker touched fewer additional resident pages.
+
+## Step 6: Demonstrate pooled-page reuse and repeat the measurements on the final diagnostic tree
+
+I recovered two accepted Gate requests after their monitoring connections closed. The bounded experiment showed direct reuse of the V8 chunk pool in the live application. The checkpoint gave fresh comparative runs. Those independently repeated the main pressure result and also showed that semi-space size did not reliably predict the native schedule gap.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Recover all results without a duplicate submission. State exactly which pools and worker configurations support the attribution.
+
+**Inferred user intent** Put a quantitative, reproducible explanation into the performance retrospective and avoid recommending an unmeasured production tradeoff.
+
+**Commit (direct x64 tracing and bounded challenge)** `6c435cd` — collect the direct counts and expose the cap in the reuse treatment.
+
+### What I did
+
+- Resumed both clients using `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r11018` and `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r11021`. The earlier worker jobs continued on the server. Kept the wait output with each original submission log.
+- Read both complete r11018 worker logs and generated `sources/41-comparison.tsv` using `python3 scripts/41-read.py r10999 r11007 r11018`.
+- Retrieved fresh x64 pressure, pool, VM and native checkpoint observations with `bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-save.sh r11021 41 pressure@x64 pool@x64` and `bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-save.sh r11021 40 native@x64 vm@x64`. Read the x64 baseline with `python3 scripts/40-read.py r11021 x64` during the arm64 jobs.
+- Linked the diagnostic documents to the scripts and archives via `docmgr doc relate --doc`. Checked ticket metadata with `docmgr doctor --ticket CTK-CL-PERF-07 --stale-after 30`.
+
+### Why
+
+A synchronous collection can trigger several independent reductions. Seeing the V8 pool shrink as an allocation becomes live and return to its earlier size as those objects are released is stronger evidence of available capacity than a single before-and-after RSS figure. The repeat discovers whether the initial pairing was unusual.
+
+### What worked
+
+The x64 bounded experiment consumed 129 pooled chunks in the early worker and 127 in the worker that had retained to peak. Neither worker required an increase in RSS at the live-array observation. After release and one ordinary repeat they had their starting counts again. A final pressure request emptied both. The independently repeated default worker had 220 local chunks compared with 112. The measured reduction in the gap was 27.04 MiB, matching the approximate capacity difference of 27 MiB.
+
+### What didn't work
+
+- Both verdict commands recorded in Step 5 printed `gate: the connection closed` after submission. The two `wait` commands recovered the existing requests. No replacement job was requested.
+- `cat ../../../14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate | head -n 60` from the ticket root emitted `cat: ../../../14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate: No such file or directory`. Inspected the actual route with `head -n 26 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate` from the repository root.
+- The capped x64 native schedule gap was 45.26 MiB in r10983 and 0.73 MiB in r11021. The cap did lower both absolute figures consistently. I revised the report to distinguish these observations and withdrew a directional conclusion about the capped gap.
+
+### What I learned
+
+Even at a fixed application endpoint, the old-space capacity and population of pooled chunks depend on earlier allocation behavior. The x64 ordinary and pressure measurements repeated more closely at default heap sizing. The arm64 runtime's response to the same 32 MiB exposure is different enough to require a separate explanation.
+
+### What was tricky to build
+
+The bounded early-release worker already had enough available chunks to satisfy 32 MiB. This confirms reuse but does not quantify a unique advantage for the initially larger pool. Each step is labeled by its treatment so a repeated GC observation cannot be mistaken for an ordinary unmodified endpoint.
+
+### What warrants a second pair of eyes
+
+Review the x64 fresh counts and the exact before-and-after pressure readings against the raw logs. Check that both of the observed residual classes are included before concluding how much of the gap has been explained.
+
+### What should be done in the future
+
+If the application needs a particular RSS budget, measure latency, new allocations, process high water and the post-idle trajectory under realistic repeats before choosing any host policy. None of these diagnostics changes the default process settings.
+
+### Code review instructions
+
+Start at [the findings](../reference/40-resident-memory-ownership-and-control-experiments.md#what-the-native-application-shows). Check the direct population changes in [the comparison table](../sources/41-comparison.tsv), then review the original Gate logs with each request ID and host in its filename.
+
+### Technical details
+
+The fresh x64 checkpoint jobs are j11032 for the pressure and reuse workers, j11034 for direct pool observations, j11036 for the VM and j11038 for native. These are additional observations. The source implementation remains the same as `e544e74`.
+
+The [checkpoint verdict](../sources/41-checkpoint.txt) on tree `ed9cbbd331b5373a` passed all 20 host items (18 run, two shared). The repeat archive includes j11033 for arm64 pressure, j11053 for arm64 pool, j11037 for the VM and j11044 for native. I ran `gzip -t sources/{40,41}-*.gz`, `python3 scripts/40-read.py r11021 > sources/40-repeat.tsv` and `python3 scripts/41-read.py r11021 r11021 > sources/41-repeat.tsv` from the ticket, and removed this worktree's own link with `npm run -s gate -- unlink 79-residency.local.ts`. The repeat native arm64 trim gap was 14.44 MiB and the separate pressure pair ended with a 7.87 MiB residual. These differences are reported in the guide. The closing evidence commit can be located with `git log --oneline -- ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/41-repeat.tsv`.

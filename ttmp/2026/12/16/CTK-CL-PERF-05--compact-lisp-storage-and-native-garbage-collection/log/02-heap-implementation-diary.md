@@ -80,3 +80,59 @@ Start with `pairs` and `list` in [the worker](../scripts/01-workload.mjs). Check
 Only the routed Gate client schedules tests. The three process types occupy every order position once per timing request. The command uses `tools/bench/uu.sh` with the same scoped transport as the repository's Gate wrapper.
 
 Gate r10548 on `8702eab2554ecaba` passed both declared items in 7 seconds. This is the diagnostic control, not a complete checkpoint. The service reported Gate `b24aba9e4bbc` and this client `6be1c63176d2`. The tests used the server scheduler.
+
+## Step 2: Separate descriptor cost from lookup and marking
+
+I replaced each retained descriptor object with a small integer slot and parallel typed columns. Adjacent offsets define length. Growth doubles capacity, while a drop below one quarter releases storage down to twice the occupied slots so another growth needs at least one live population of additions. The full word key still belongs to a JavaScript map. The timing and memory results justify a further experiment on that map.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Use an intermediate measured implementation before choosing a native-facing layout.
+
+**Inferred user intent** Address compiler memory and throughput at the same time.
+
+**Commit (control)** `9b1bb29` — matched pair and list workloads.
+
+### What I did
+
+- Measured the stock implementation with `PATH="/tmp/ctk-perf05-memory/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf05-memory/ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/sources tools/bench/uu.sh perf05-stock`. Repeated with label `perf05-columns` after editing `heap.ts`. The paired requests r10555 and r10571 passed. Separate requests r10548 and r10566 ran the diagnostic on both hosts.
+- Started the independent CL-018 residency control r10557 with `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --no-supersede --suites cl/residency-vm,cl/residency-native`.
+- Added [an offline analyzer](../scripts/02-results.py). Ran `python3 scripts/02-results.py stock:r10548 columns:r10566` in the ticket. Retained raw measurement rows and normalized trailing spaces in the CPU state and worker log receipts.
+
+### Why
+
+A signed handle remains stable while descriptors move. Typed columns remove a retained object per allocation, without changing the matching rule, lookup key or host metadata registry. Keeping the table isolates the remaining cost of full-key lookups.
+
+### What worked
+
+The diagnostic passed both hosts on tree `61645b6a54ab6abc`. At 342,016 objects x64 median live JavaScript memory fell from 54.224 to 38.578 MiB. Backing storage increased by 4.500 MiB. The three-cycle workload took a median 1,788 ms versus 1,913 ms. The median within-position ratio was 0.917.
+
+### What didn't work
+
+The traversal-only loop regressed in every order position, with median within-position ratio 1.062. The VM and native program samples were mixed. A smaller descriptor does not itself justify changing the heap.
+
+### What I learned
+
+At the allocated sample the candidate's used V8 heap remains 21.9 MiB above the empty reading. The map retains one bigint key per object even though the full key already exists in the object header.
+
+### What was tricky to build
+
+During compaction the write slot can equal the current read slot. Compute the source extent using the old offset and successor before writing the new start. Delay the sentinel write until the end. Weak liveness still uses the completed mark set throughout movement.
+
+### What warrants a second pair of eyes
+
+The timing requests had different run labels and tree ids. Both had the same workload digest, architecture, Node version, phase counts and passed results. Avoid comparing unrelated load phases. The independent host diagnostic does not serve as a timing measurement.
+
+### What should be done in the future
+
+Try replacing only the key map with a packed index using exact header comparisons. Retest a stale handle, sparse serials across heaps, high water followed by a small retained world and the same program checks.
+
+### Code review instructions
+
+Compare the control code at `9b1bb29` to this checkpoint, and read [the comparison](../sources/02-results.tsv) alongside the matching JSONL and host state.
+
+### Technical details
+
+The initial candidate stores one byte of kind and one double precision integer word offset per reserved slot plus a sentinel. Bounds remain full JS safe integers. Timing per phase is the median of cycles within each fresh process. The complete three-peak row sums all measured windows in each process before comparison.

@@ -31,6 +31,8 @@ const layouts: Record<Kind, Layout> = {
   integer: { raw: true, immutable: true }, float: { raw: true, immutable: true, length: 2 },
   ratio: { length: 2, firstStrong: 0, immutable: true }, complex: { length: 2, firstStrong: 0, immutable: true },
 };
+const kinds = Object.keys(layouts) as Kind[];
+const kindId = Object.fromEntries(kinds.map((kind, i) => [kind, i])) as Record<Kind, number>;
 const tag = (kind: Kind) => kind === 'pair' ? 3n : kind === 'string' ? 7n : 15n;
 // Unsigned eight-bit integers are tagged as even words in [0, 255 << 1].
 export const isOctet = (w: Word) => (w & 1n) === 0n && w >= 0n && w <= (255n << 1n);
@@ -40,7 +42,11 @@ let serial = 0n; // shared by heaps, so one world's object can't alias another w
 
 export class Heap extends Documented<HeapStats> {
   private arena: BigInt64Array;
-  private readonly table = new Map<Word, Entry>();
+  // Slots are dense in physical order. A final sentinel gives the last
+  // payload's bound. Keep the full word budget as exact JS integers.
+  private readonly table = new Map<Word, number>();
+  private starts = new Float64Array(1);
+  private types = new Uint8Array(0);
   private readonly metadata = new Map<Word, Metadata>();
   private readonly persistent = new Set<() => Iterable<Word>>();
   private readonly sources = new Set<() => Iterable<Word>>();
@@ -169,10 +175,21 @@ export class Heap extends Documented<HeapStats> {
   alive(w: Word): boolean { return this.table.has(w); }
 
   private entry(w: Word, kind?: Kind): Entry {
-    const entry = this.table.get(w);
-    if (!entry) throw Error('unknown heap handle');
-    if (kind && entry.kind !== kind) throw Error('expected ' + kind);
-    return entry;
+    const slot = this.table.get(w);
+    if (slot === undefined) throw Error('unknown heap handle');
+    const actual = kinds[this.types[slot]];
+    if (kind && actual !== kind) throw Error('expected ' + kind);
+    const offset = this.starts[slot];
+    return { kind: actual, offset, length: this.starts[slot + 1] - offset - 1 };
+  }
+
+  private resize(capacity: number) {
+    const count = this.table.size;
+    const types = new Uint8Array(capacity), starts = new Float64Array(capacity + 1);
+    types.set(this.types.subarray(0, count));
+    starts.set(this.starts.subarray(0, count + 1));
+    this.types = types;
+    this.starts = starts;
   }
 
   kind(w: Word): WordKind {
@@ -383,11 +400,15 @@ export class Heap extends Documented<HeapStats> {
       this.arena = next;
     }
     if (serial === (1n << 59n) - 1n) throw Error('heap handle space exhausted');
+    const slot = this.table.size;
+    if (slot === this.types.length) this.resize(Math.min(this.maxWords, Math.max(1, slot * 2)));
     const w = (++serial << 4n) | tag(kind);
     this.arena[this.used] = w;
     if ('initial' in fields) this.arena.fill(fields.initial, this.used + 1, end);
     else this.arena.set(fields, this.used + 1);
-    this.table.set(w, { kind, offset: this.used, length: fields.length });
+    this.types[slot] = kindId[kind];
+    this.starts[slot + 1] = end;
+    this.table.set(w, slot);
     this.used = end;
     this.allocations++;
     return w;
@@ -430,24 +451,33 @@ export class Heap extends Documented<HeapStats> {
     const live = this.mark(this.sources, argumentsInFlight);
     // Insertion order is allocation order. Sliding to a lower offset can't
     // overwrite any later object. Membership in live is now final.
-    let write = 0;
-    for (const [w, entry] of this.table) {
+    let write = 0, keep = 0;
+    const count = this.table.size;
+    for (let i = 0; i < count; i++) {
+      const offset = this.starts[i], w = this.arena[offset];
       if (!live.has(w)) {
         this.table.delete(w);
         continue;
       }
-      const { kind, offset, length } = entry;
+      const length = this.starts[i + 1] - offset - 1;
+      const kind = kinds[this.types[i]];
       if (kind === 'weak') {
         const target = this.arena[offset + 1];
         if ((isHandle(target) || this.metadata.has(target)) && !live.has(target)) this.arena[offset + 1] = 1n;
       }
       if (offset !== write) {
         this.arena.copyWithin(write, offset, offset + length + 1);
-        entry.offset = write;
         this.moved += length + 1;
+        this.table.set(w, keep);
       }
+      this.starts[keep] = write;
+      this.types[keep++] = this.types[i];
       write += length + 1;
     }
+    this.starts[keep] = write;
+    // A growth doubles capacity. Return space below one quarter, leaving
+    // room to double the live count before the next resize.
+    if (this.types.length > 4 * keep) this.resize(2 * keep);
     for (const [word, side] of this.metadata) if (!live.has(word)) {
       this.metadata.delete(word);
       side.retire?.();
@@ -465,9 +495,10 @@ export class Heap extends Documented<HeapStats> {
 
   private verifyArena(): void {
     let cursor = 0;
-    for (const [w, entry] of this.table) {
-      const { kind, length, offset } = entry;
-      if (offset !== cursor || offset + length >= this.used || this.arena[offset] !== w || (w & 15n) !== tag(kind))
+    let slot = 0;
+    for (const [w, index] of this.table) {
+      const { kind, length, offset } = this.entry(w);
+      if (index !== slot++ || length < 0 || offset !== cursor || offset + length >= this.used || this.arena[offset] !== w || (w & 15n) !== tag(kind))
         throw Error('invalid heap header');
       this.checkLength(kind, length);
       for (let i = 0; i < length; i++) this.checkField(kind, i, this.arena[offset + 1 + i]);

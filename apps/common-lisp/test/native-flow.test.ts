@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { World, bytecodeCompiler, reader } from '../src/index.ts';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+import { Heap, Session, World, bytecodeCompiler, native, printer, reader } from '../src/index.ts';
 import type { Instruction } from '../src/world/bytecode.ts';
 import type { NativeFlow, NativeFunction, NativePoint } from '../src/world/native-abi.ts';
 import { nativeFlow, verifyNativeFlow } from '../src/world/native-flow.ts';
@@ -288,4 +289,52 @@ test('an abandoned key in cleanup can signal before unwinding and a handler can 
     assert(replacement.live.includes(saved));
     assert(at(recovery).live.includes(saved));
   }
+});
+
+test('service failure enters the nearest cleanup even when the operation has a more local destination', () => {
+  const flow = compile(`(let ((saved (cons 4 7)) (unused 5))
+    (unwind-protect
+      (progn (let () 0) (catch :ok 1)
+             (block local (return-from local 2))
+             (tagbody (go end) end)
+             (unwind-protect 3 4)
+             (setq saved nil))
+      (record saved)))`);
+  const { find, at } = inspect(flow);
+  const [saved, unused] = find('bind').op.ids;
+  const outer = find('protect'), inner = find('protect', outer.pc + 1);
+  for (const op of ['scope', 'leave', 'catch', 'block', 'return', 'tagbody', 'go', 'protect'] as const) {
+    const point = find(op, outer.pc + 1);
+    assert(point.nonlocal.includes(outer.op.pc), op);
+    assert(point.live.includes(saved), op);
+    assert(!point.live.includes(unused), op);
+    assert(point.active.includes(unused), op);
+  }
+  assert.deepEqual(find('cleanup').nonlocal, [inner.op.pc]);
+  assert.deepEqual(find('resume').nonlocal, [outer.op.pc]);
+  assert(!find('set').live.includes(saved));
+  assert.deepEqual(at(outer.op.pc).live, [saved]);
+});
+
+test('throwing a native observer before SCOPE preserves the cleanup input across collection', () => {
+  const session = new Session(new World(new Heap({ stress: true, verify: true })));
+  try {
+    session.evaluate('(defparameter *cleaned* nil)');
+    let protectedBody = false, cleanups = 0;
+    session.use(native(nativeWindow).observe(event => {
+      if (event.op === 'protect') protectedBody = true;
+      if (event.op === 'scope' && protectedBody) {
+        protectedBody = false;
+        session.world.heap.collect();
+        throw Error('observer stopped before scope');
+      }
+      if (event.op === 'resume') cleanups++;
+    }));
+    assert.throws(() => session.evaluate(`(let ((saved (cons 4 7)))
+      (unwind-protect (progn (let () 0) (setq saved nil))
+        (setq *cleaned* saved)))`), /observer stopped before scope/);
+    assert.equal(cleanups, 1);
+    session.world.heap.collect();
+    assert.equal(printer(session.world).print(session.use().evaluate('*cleaned*')[0]), '(4 . 7)');
+  } finally { session.close(); }
 });

@@ -364,3 +364,57 @@ bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reu
 python3 ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/scripts/05-summary.py >ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources/05-summary.tsv && cat ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources/05-summary.tsv
 python3 ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/scripts/05-summary.py ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources/clret6-units.jsonl |diff - ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources/05-summary.tsv && sed -i -E 's/[[:blank:]]+$//' ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources/clret6-units.state.txt && docmgr task check --ticket CTK-CL-RET6 --id ifad,gego && docmgr doctor --ticket CTK-CL-RET6
 ```
+
+## Step 7 — Keep the default VM, publish the measured policy and close the review
+
+The complete six-policy analysis is in `4b04a4f`. I published [Compiling a Common Lisp program when it is first called](https://github.com/go-go-golems/go-go-parc/blob/main/Projects/2026/12/16/PROJECT%20REPORT%20-%20CTK-CL-RET6%20-%20Compiling%20a%20Common%20Lisp%20program%20when%20it%20is%20first%20called.md) to the project vault and delivered the expanded guide.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Verified the two remote PDF titles. The final edition contains both the negative cold result and the effective restore policy.
+- Wrote the technical chapter from the actual lifetime code, recursive control tests and measured workers. Verified the vault reference after pushing.
+
+### Why
+
+A general claim about faster startup would omit the unchanged number of cold links and the activation costs of a later return to ASDF. The guide and report are organized around distinct phases.
+
+### What worked
+
+The vault push advanced main to `d727eba745abd9855d87e197103f4a4ebbb16545`. The same identifier was returned by ls-remote. The production compiler retains its previous VM default and eager semantics for explicitly supplied backends.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+The observation belongs to a restored application with a small set of active definitions. The same entry plan on an eager source bootstrap has no opportunity to skip initializers.
+
+### What was tricky to build
+
+The initial duplicate experiment and the measured workload differ by the definitions of the protocol. Their program counts remain separate in both publications.
+
+### What warrants a second pair of eyes
+
+The execution mode belongs to an invocation. Any later code that re-reads the executable from a mutable program record would invalidate the recursion experiment.
+
+### What should be done in the future
+
+Verify the policy on the combined runtime revision and distinguish successful private loop activation from the cost of installing it.
+
+### Code review instructions
+
+Read the example in `apps/common-lisp/README.md` and the two timing tables in the guide. Use the analysis script against the archived JSONL to examine ranges and CPU costs.
+
+### Technical details
+
+```sh
+remarquee upload bundle /tmp/ctk-cl-ret6-units/ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/design-doc/01-choosing-a-native-compilation-unit-and-measuring-repeated-compiler-work.md --name "CTK-CL-RET6 Native compilation on entry - policy, lifetime and measured costs" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep RET6
+test ! -e '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET6 - Compiling a Common Lisp program when it is first called.md' && test -z "$(git -C ../go-go-parc log --oneline origin/main..HEAD)" && mkdir -p '../go-go-parc/Projects/2026/12/16' && mv ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/sources/article.md '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET6 - Compiling a Common Lisp program when it is first called.md' && git -C ../go-go-parc add -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET6 - Compiling a Common Lisp program when it is first called.md' && git -C ../go-go-parc diff --cached --check -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET6 - Compiling a Common Lisp program when it is first called.md' && git -C ../go-go-parc commit -m 'Measure compilation on entry, activation ownership and ASDF restore costs' -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-RET6 - Compiling a Common Lisp program when it is first called.md' && git -C ../go-go-parc push origin main && git -C ../go-go-parc rev-parse HEAD && git -C ../go-go-parc ls-remote origin refs/heads/main
+docmgr task check --ticket CTK-CL-RET6 --id vdri && docmgr doc relate --ticket CTK-CL-RET6 --file-note "apps/common-lisp/src/world/backend.ts:ProgramEntry, EntryPlan and onEntry" --file-note "apps/common-lisp/src/world/machine.ts:Invocation, activation and frame-local ownership" --file-note "apps/common-lisp/test/entry.test.ts:Reentry and lifetime regression cases" --file-note "ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/scripts/05-summary.py:Independent six-policy audit" && docmgr ticket close --ticket CTK-CL-RET6 --changelog-entry "Verified onEntry ownership with 366 checkpoint items and fresh 155-item historical replay. Measured cold and restored workloads in r9121. Published guide and vault report d727eba. VM remains the default." && docmgr doctor --ticket CTK-CL-RET6 --stale-after 30
+```

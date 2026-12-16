@@ -265,6 +265,7 @@ export class Types extends NominalTypes {
     const w = this.world;
     return w.heap.scope(keep => {
       const actual = this.parse(spec, env, keep);
+      if (is(actual, w.t)) return 'T';
       for (const kind of ['NIL', 'BIT', 'CHARACTER', 'OCTET'] as const) {
         const storage = this.parse(elementSpecifier(w, kind), env, keep);
         if (subset(w, actual, storage, (x, t) => this.contains(x, t)) === 'yes') return kind;

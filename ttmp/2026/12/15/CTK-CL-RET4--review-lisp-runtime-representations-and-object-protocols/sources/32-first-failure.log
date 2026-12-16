@@ -1,0 +1,29 @@
+#gate node_modules ready
+#gate cl/reentrant-slots: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/32-reentrant-slots.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/a1bdde-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T01:25:11.274Z
+#gate enforced: 451 of the tree's 8511 files (its declared inputs), traced
+type SBCL (T (:CHANGED) T :UNTOUCHED) callbacks 0
+type CTK (NIL NIL T (:CHANGED)) callbacks 1
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: type
++ actual - expected
+
++ '(NIL NIL T (:CHANGED))'
+- '(T (:CHANGED) T :UNTOUCHED)'
+
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/a1bdde-j2/enforce/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/32-reentrant-slots.mjs:50:10
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: '(NIL NIL T (:CHANGED))',
+  expected: '(T (:CHANGED) T :UNTOUCHED)',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.18.0

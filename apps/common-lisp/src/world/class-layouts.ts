@@ -158,9 +158,10 @@ export class Layouts {
     return value === this.unbound ? undefined : value;
   }
 
+  /** Callers finish validation before this store. No Lisp can run between
+   * choosing the final slot and writing into its layout. */
   write(obj: Word, slot: Effective, value?: Word) {
     const h = this.world.heap;
-    if (value !== undefined) checkSlot(this.world, slot, value);
     if (slot.shared) slot.shared.value = value;
     else h.set(h.get(obj, 3), slot.index, value ?? this.unbound);
   }

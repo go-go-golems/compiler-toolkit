@@ -1,0 +1,105 @@
+#gate node_modules ready
+#gate cl/ret4-classes: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/classes.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/classes.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T01:31:02.822Z
+#gate enforced: 450 of the tree's 8537 files (its declared inputs), traced
+✔ forward declarations, differing packages and shadowed allocations use the effective layout (116.390106ms)
+✔ class initialization and dynamic slot defaults have distinct lifetimes (802.385389ms)
+✔ missing, unbound and bound NIL remain distinct through direct and generated methods (15.698934ms)
+✔ initialization checks declared method keys, preserves duplicates and calls all phases once (18.954843ms)
+✔ class replacement migrates descendants on access with historical values and fresh slots (22.711493ms)
+✔ detachment and class change preserve identities, state and unboundness (13.076898ms)
+✔ compiled declarations expose class identities without running shared initializers twice (25.825704ms)
+✔ successive revisions preserve each transition, shared storage and retired closures only as needed (15.844252ms)
+✔ an accessor replaced by a user method survives removal of its generating declaration (16.192086ms)
+✔ a forward class initializes an inherited class slot once when its parent is available (17.258105ms)
+✔ malformed definitions are reported through ordinary Lisp conditions (13.570153ms)
+✔ pending inconsistent precedence is reported without poisoning later declarations (11.279195ms)
+✔ all initialization, function and method keyword names are symbols, even in open calls (25.836324ms)
+✔ forward-only history handles discarded values, NIL and reentrant access under stress collection (1379.685054ms)
+✔ replaced methods are weakly indexed and obsolete class identities become collectible (18.422793ms)
+✔ CHANGE-CLASS brings an obsolete object current before computing the previous state (29.157155ms)
+✔ a newly shadowed shared slot starts from the inherited value and becomes independent (20.692274ms)
+✔ allocation preserves storage-specific unbound slots behind the common slot protocol (22.438267ms)
+✖ a Lisp slot predicate can reorder the receiving instance before the store (1033.482936ms)
+✖ a reentrant initializer preserves the target and the remaining initforms by name (889.400782ms)
+✖ after a callback the current slot determines allocation and validation (846.096337ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 18
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5794.805096
+
+✖ failing tests:
+
+test at apps/common-lisp/test/classes.test.ts:327:1
+✖ a Lisp slot predicate can reorder the receiving instance before the store (1033.482936ms)
+  Error: classes.lisp:124: unbound slot OTHER
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:628:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:571:17)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:217:35)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:234:24
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:162:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:151:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:240:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:138:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:239:17) {
+    [cause]: Error: unbound slot OTHER
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/conditions.ts:145:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/conditions.ts:196:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/conditions.ts:192:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/conditions.ts:84:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:606:62)
+        at Machine.call (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:589:19)
+        at Generics.call (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/generics.ts:161:56)
+        at Classes.access (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/classes.ts:116:29)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/classes.ts:54:51
+  }
+
+test at apps/common-lisp/test/classes.test.ts:346:1
+✖ a reentrant initializer preserves the target and the remaining initforms by name (889.400782ms)
+  Error: classes.lisp:526: unknown heap handle
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:628:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:571:17)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:217:35)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:234:24
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:162:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:151:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:240:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:138:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/session.ts:239:17) {
+    [cause]: Error: unknown heap handle
+        at Heap.entry (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/heap.ts:100:23)
+        at Heap.kind (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/heap.ts:109:40)
+        at Machine.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:314:18)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:589:36
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:604:22)
+        at Machine.call (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/machine.ts:589:19)
+        at Classes.shared (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/classes.ts:214:40)
+        at Object.body (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/classes.ts:142:81)
+        at MethodCalls.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/method-call.ts:65:58)
+        at MethodCalls.chain (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/method-call.ts:71:17)
+  }
+
+test at apps/common-lisp/test/classes.test.ts:366:1
+✖ after a callback the current slot determines allocation and validation (846.096337ms)
+  Error: cannot print record readably
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at unreadable (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/printer.ts:252:54)
+      at Printer.emit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/printer.ts:394:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/printer.ts:238:40
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at Printer.print (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/src/world/printer.ts:238:21)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/test/classes.test.ts:11:52
+      at Array.map (<anonymous>)
+      at check (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/test/classes.test.ts:11:34)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ebe1ae-j2/enforce/apps/common-lisp/test/classes.test.ts:376:3) {
+    type: 'PRINT-NOT-READABLE',
+    fields: { OBJECT: 644447n }
+  }

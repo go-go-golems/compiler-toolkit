@@ -323,3 +323,61 @@ test('allocation preserves storage-specific unbound slots behind the common slot
            (values (event-id *n*) (sample-struct-id *s*) (slot-value *o* 'id)
                    (slot-boundp (slot-makunbound *n* 'id) 'id)))`, '1', '2', '3', 'NIL');
 });
+
+test('a Lisp slot predicate can reorder the receiving instance before the store', t => {
+  const { check, run, heap } = fixture(t, true);
+  run(`(defvar *visits* 0) (defvar *target* nil)
+       (defun accept-payload (v)
+         (incf *visits*)
+         (defclass packet () (spare payload other))
+         (slot-value *target* 'spare)
+         (consp v))
+       (defclass packet () ((payload :type (satisfies accept-payload) :initarg :payload)
+                            (other :initarg :other) spare))
+       (setq *target* (allocate-instance (find-class 'packet)))
+       (setf (slot-value *target* 'spare) :untouched)
+       (shared-initialize *target* nil :payload (list :changed) :other nil)`);
+  check(`(values *visits* (slot-value *target* 'payload) (slot-value *target* 'spare)
+                 (slot-boundp *target* 'other) (slot-value *target* 'other))`,
+    '1', '(:CHANGED)', ':UNTOUCHED', 'T', 'NIL');
+  heap.verify();
+});
+
+test('a reentrant initializer preserves the target and the remaining initforms by name', t => {
+  const { check, run, heap } = fixture(t, true);
+  run(`(defvar *visits* nil) (defvar *target* nil)
+       (defun revise ()
+         (push :payload *visits*)
+         (defclass envelope ()
+           (spare (tail :initform (progn (push :new *visits*) (list 9))) payload))
+         (slot-value *target* 'spare)
+         (list :changed))
+       (defclass envelope ()
+         ((payload :initform (revise)) (tail :initform (push :obsolete *visits*)) spare))
+       (setq *target* (allocate-instance (find-class 'envelope)))
+       (setf (slot-value *target* 'spare) :untouched)
+       (shared-initialize *target* t)`);
+  check(`(values *visits* (slot-value *target* 'payload) (slot-value *target* 'spare)
+                 (slot-value *target* 'tail))`,
+    '(:NEW :PAYLOAD)', '(:CHANGED)', ':UNTOUCHED', '(9)');
+  heap.verify();
+});
+
+test('after a callback the current slot determines allocation and validation', t => {
+  const { check, run, heap } = fixture(t, true);
+  run(`(defvar *target* nil)
+       (defun revise ()
+         (defclass shared-probe () (neighbor (item :type integer :allocation :class)))
+         (slot-value *target* 'neighbor)
+         (list :invalid))
+       (defclass shared-probe () ((item :initform (revise)) neighbor))
+       (setq *target* (allocate-instance (find-class 'shared-probe)))
+       (setf (slot-value *target* 'neighbor) :untouched)`);
+  check(`(handler-case (progn (shared-initialize *target* '(item)) :accepted)
+           (type-error (e) (type-error-datum e)))`, '(:INVALID)');
+  check(`(values (slot-value *target* 'neighbor) (slot-boundp *target* 'item)
+                 (setf (slot-value *target* 'item) 99)
+                 (slot-value (make-instance 'shared-probe) 'item))`,
+    ':UNTOUCHED', 'NIL', '99', '99');
+  heap.verify();
+});

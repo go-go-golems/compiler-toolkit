@@ -1,5 +1,5 @@
 import { text } from './array-text.ts';
-import { classForm, decodeDefinition, slotNames, suppliedValue } from './class-forms.ts';
+import { checkSlot, classForm, decodeDefinition, slotNames, suppliedValue } from './class-forms.ts';
 import { added, Layouts, type Layout } from './class-layouts.ts';
 import type { ConditionClasses } from './condition-classes.ts';
 import type { MacroRuntime } from './expand.ts';
@@ -107,8 +107,15 @@ export class Classes {
       return w.structures.access(shape, w.heap.integer(BigInt(ordinal)), obj, value);
     }
     if (op === 'SETF' || op === 'SLOT-MAKUNBOUND') {
-      if (layout) layouts.write(obj, slot!, value);
-      else conditions.write(obj, key, value, condition);
+      if (layout) {
+        if (value !== undefined && slot!.types.length) {
+          // SATISFIES may run Lisp, including CHANGE-CLASS or a lazy migration.
+          // Only an unchanged layout can authorize a store by this offset.
+          checkSlot(w, slot!, value);
+          if (this.require(obj) !== layout) return this.access(op, obj, key, value);
+        }
+        layouts.write(obj, slot!, value);
+      } else conditions.write(obj, key, value, condition);
       return value ?? obj;
     }
     const found = layout ? layouts.read(obj, slot!) : conditions.read(obj, key, condition);
@@ -204,16 +211,23 @@ export class Classes {
     const { w, layouts, machine } = this;
     const layout = this.require(obj), selected = names === w.t ? undefined : new Set(unpack(w, names));
     const supplied = parseKeywords(w, args, 0, [], true);
-    for (const slot of layout.slots.values()) {
-      const value = suppliedValue(slot, supplied);
-      if (value !== undefined) layouts.write(obj, slot, value);
-    }
-    for (const slot of layout.slots.values()) {
-      if (slot.init === undefined || selected && !selected.has(slot.name) || layouts.read(obj, slot) !== undefined)
-        continue;
-      layouts.write(obj, slot, machine.call(slot.init, [])[0] ?? w.nil);
-    }
-    return obj;
+    return w.heap.scope(keep => {
+      // Retain the original name and initarg plan across callbacks. Resolve
+      // the current location and constraints at each individual assignment.
+      keep(layout.owner);
+      for (const slot of layout.slots.values()) {
+        const value = suppliedValue(slot, supplied);
+        if (value !== undefined) this.access('SETF', obj, slot.name, value);
+      }
+      for (const key of layout.slots.keys()) {
+        if (selected && !selected.has(key)) continue;
+        const slot = this.require(obj).slots.get(key);
+        if (slot?.init === undefined || layouts.read(obj, slot) !== undefined) continue;
+        const value = keep(machine.call(slot.init, [])[0] ?? w.nil);
+        this.access('SETF', obj, key, value);
+      }
+      return obj;
+    });
   }
 
   private require(obj: Word): Layout {

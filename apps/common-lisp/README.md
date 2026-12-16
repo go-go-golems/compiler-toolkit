@@ -98,6 +98,8 @@ Dispatch uses every required argument, including EQL specializers. The following
 
 A class and its current name are distinct. Removing a FIND-CLASS binding leaves existing objects and methods attached to the original class. Redefining a still-named class updates its instances on access. The [layout tests](test/classes.test.ts) cover unbound and shared slots, multiple inheritance, lexical initforms, CHANGE-CLASS and the update hooks. The [generic call tests](test/generics.test.ts) cover qualifier ordering, escaped next functions, custom method combinations and replacement. Condition accessors, DOCUMENTATION, PRINT-OBJECT and DESCRIBE-OBJECT also participate in dispatch. Custom metaclasses and a full Metaobject Protocol are outside the current implementation.
 
+A slot initializer or a `SATISFIES` check can run Lisp and change the receiver's layout. An assignment resolves its destination again after such a change. `SHARED-INITIALIZE` retains its original names and keyword associations, then looks up the current initializer, allocation and constraints for each chosen name. The [condition tests](test/condition-classes.test.ts) cover a separate case. A condition retains the names of its allocated fields, so a later inherited slot reorder cannot swap stored values. The condition and standard class protocols share [effective field construction](src/world/class-forms.ts).
+
 For a literal instance produced by a macro, supply a MAKE-LOAD-FORM method. This example saves the local slots while leaving class slots under control of the receiving world's definitions.
 
 ```lisp

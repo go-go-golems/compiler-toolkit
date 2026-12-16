@@ -1,0 +1,10 @@
+#gate node_modules ready
+#gate cl/reentrant-slots: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/32-reentrant-slots.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/550cf3-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T01:31:56.715Z
+#gate enforced: 451 of the tree's 8539 files (its declared inputs), traced
+SBCL 2.2.9.debian
+type SBCL (T (:CHANGED) T :UNTOUCHED) callbacks 0
+type CTK (T (:CHANGED) T :UNTOUCHED) callbacks 1
+init SBCL (NIL NIL T (:CHANGED)) callbacks 1
+init CTK (T (:CHANGED) T :UNTOUCHED) callbacks 1
+SBCL initializer retained the old offset. CTK must preserve SPARE.

@@ -24,7 +24,7 @@ type PathAccess = {
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const magic = new TextEncoder().encode('CTK-FASL/');
 
-function readBytes(handle: ByteFile, start = 0) {
+export function readBytes(handle: ByteFile, start = 0) {
   const size = handle.size();
   if (!Number.isSafeInteger(size) || size < start || size - start > artifactBytes)
     throw Error('file byte limit exceeded');
@@ -43,7 +43,7 @@ let serial = 0;
 // Destination and temporary are siblings. Exclusive creation arbitrates
 // identical serial numbers in independent processes. Never replace an
 // unrelated temporary left by a previous writer.
-function publish(fs: FileSystem, path: string[], bytes: Uint8Array) {
+export function publish(fs: FileSystem, path: string[], bytes: Uint8Array) {
   if (bytes.length > artifactBytes) throw Error('compiled file byte limit exceeded');
   const dir = path.slice(0, -1);
   for (;;) {

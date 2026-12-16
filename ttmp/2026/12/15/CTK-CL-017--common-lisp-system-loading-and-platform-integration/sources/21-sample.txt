@@ -1,0 +1,61 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/asdf-sample: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/21-sample.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/aedbbc-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:05:25.401Z
+#gate enforced: 491 of the tree's 8821 files (its declared inputs), traced
+cold define-op sample done /sample/sample.asd undefined undefined undefined a9eb118b6d9db9aa7e14c467a6b0c8b42a4983db5fffc0636e41621d5b61ae30
+cold compile-op package done /sample/package.lisp /cache/sample/package.ctkfasl no record undefined 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22
+cold load-op package done /cache/sample/package.ctkfasl undefined undefined undefined 9e44df9c9b03e377378dececcd22321ea1566a081a18b1f6093f5659250c5011
+cold compile-op ops done /sample/ops.lisp /cache/sample/ops.ctkfasl no record undefined 1b0b7b4b1d94d623256142e1d32b667c8a16450fe81b01fe73d1a351765b5be9
+cold load-op ops done /cache/sample/ops.ctkfasl undefined undefined undefined 785240a7938d95b0d0512a7dbdf1567e458d796141b74a4f3e3378fc0e80ba0b
+cold compile-op reader done /sample/reader.lisp /cache/sample/reader.ctkfasl no record undefined 4acca9730b68e2b9d86075cd006d2da547ca57024700567798be0dd4c7332c46
+cold load-op reader done /cache/sample/reader.ctkfasl undefined undefined undefined ea3d922689b99f09c7610b7413a8b7a0f714230472be14bd044647c061e86d42
+cold SAMPLE 41 42
+same-world compile-op package current /sample/package.lisp /cache/sample/package.ctkfasl undefined 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22
+same-world compile-op ops current /sample/ops.lisp /cache/sample/ops.ctkfasl undefined 1b0b7b4b1d94d623256142e1d32b667c8a16450fe81b01fe73d1a351765b5be9 1b0b7b4b1d94d623256142e1d32b667c8a16450fe81b01fe73d1a351765b5be9
+same-world compile-op reader current /sample/reader.lisp /cache/sample/reader.ctkfasl undefined 4acca9730b68e2b9d86075cd006d2da547ca57024700567798be0dd4c7332c46 4acca9730b68e2b9d86075cd006d2da547ca57024700567798be0dd4c7332c46
+same-world SAMPLE 43 44
+new-world define-op sample done /sample/sample.asd undefined undefined undefined a9eb118b6d9db9aa7e14c467a6b0c8b42a4983db5fffc0636e41621d5b61ae30
+new-world compile-op package current /sample/package.lisp /cache/sample/package.ctkfasl undefined 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22
+new-world compile-op ops current /sample/ops.lisp /cache/sample/ops.ctkfasl undefined 1b0b7b4b1d94d623256142e1d32b667c8a16450fe81b01fe73d1a351765b5be9 1b0b7b4b1d94d623256142e1d32b667c8a16450fe81b01fe73d1a351765b5be9
+new-world compile-op reader current /sample/reader.lisp /cache/sample/reader.ctkfasl undefined 4acca9730b68e2b9d86075cd006d2da547ca57024700567798be0dd4c7332c46 4acca9730b68e2b9d86075cd006d2da547ca57024700567798be0dd4c7332c46
+new-world load-op package done /cache/sample/package.ctkfasl undefined undefined undefined 9e44df9c9b03e377378dececcd22321ea1566a081a18b1f6093f5659250c5011
+new-world load-op ops done /cache/sample/ops.ctkfasl undefined undefined undefined 785240a7938d95b0d0512a7dbdf1567e458d796141b74a4f3e3378fc0e80ba0b
+new-world load-op reader done /cache/sample/reader.ctkfasl undefined undefined undefined ea3d922689b99f09c7610b7413a8b7a0f714230472be14bd044647c061e86d42
+new-world SAMPLE 41 42
+same-date-edit compile-op package current /sample/package.lisp /cache/sample/package.ctkfasl undefined 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22
+same-date-edit compile-op ops stale /sample/ops.lisp /cache/sample/ops.ctkfasl inputs changed 1b0b7b4b1d94d623256142e1d32b667c8a16450fe81b01fe73d1a351765b5be9 bb63e5f9da7fe4f196885344aa5ec440bec7cdf4dac4ba877bb3af23f89a7462
+same-date-edit compile-op ops stale /sample/ops.lisp /cache/sample/ops.ctkfasl inputs changed 1b0b7b4b1d94d623256142e1d32b667c8a16450fe81b01fe73d1a351765b5be9 bb63e5f9da7fe4f196885344aa5ec440bec7cdf4dac4ba877bb3af23f89a7462
+same-date-edit compile-op ops done /sample/ops.lisp /cache/sample/ops.ctkfasl inputs changed 1b0b7b4b1d94d623256142e1d32b667c8a16450fe81b01fe73d1a351765b5be9 bb63e5f9da7fe4f196885344aa5ec440bec7cdf4dac4ba877bb3af23f89a7462
+same-date-edit load-op ops done /cache/sample/ops.ctkfasl undefined installed input changed 785240a7938d95b0d0512a7dbdf1567e458d796141b74a4f3e3378fc0e80ba0b f764e8b9e7268c372eaf2f71e8814fabc3d841920d9ede8f7b4bcece66cd320e
+same-date-edit compile-op reader done /sample/reader.lisp /cache/sample/reader.ctkfasl inputs changed 4acca9730b68e2b9d86075cd006d2da547ca57024700567798be0dd4c7332c46 4616969432983af41114c15d6e1e338fd0495b747a7e13b2b76afd798b4e7f75
+same-date-edit load-op reader done /cache/sample/reader.ctkfasl undefined installed input changed ea3d922689b99f09c7610b7413a8b7a0f714230472be14bd044647c061e86d42 799307af770c6a4707d6374e236d7dbd679d6e764d586a6c97339566048de514
+same-date-edit SAMPLE 42 44
+consumer inputs [["/sample/sample.asd","440618c0be6a2a80b2d8d021b07298f1ba8ab69b33519273bd01e582252472db"],["/sample/package.lisp","5b3d3e1818a3651c9d2bb2670e87ae945afe42482d69c193bbd9ead5027f1905"],["/cache/sample/package.ctkfasl","99c24e40dac3dbcf8bf5509bd1749835aaf51b6ee9eed5bd3982c556af02901a"],["/sample/ops.lisp","19c30d4d80d324f028aee6ac2e2704a44745ced57a2a81c903b66da4ad085660"],["/cache/sample/ops.ctkfasl","d6ce15631152511efcabe4f74a1c3c1c29640dd8fd4a44f5e177f9fc6c954b25"],["/sample/reader.lisp","fd2b724f821e8c613317766bb67de8ef18da55c5e02a7296ff77fdaff0e2b386"]]
+corrupt-object compile-op package current /sample/package.lisp /cache/sample/package.ctkfasl undefined 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22
+corrupt-object compile-op ops current /sample/ops.lisp /cache/sample/ops.ctkfasl undefined bb63e5f9da7fe4f196885344aa5ec440bec7cdf4dac4ba877bb3af23f89a7462 bb63e5f9da7fe4f196885344aa5ec440bec7cdf4dac4ba877bb3af23f89a7462
+corrupt-object compile-op reader stale /sample/reader.lisp /cache/sample/reader.ctkfasl object or record changed 4616969432983af41114c15d6e1e338fd0495b747a7e13b2b76afd798b4e7f75 4616969432983af41114c15d6e1e338fd0495b747a7e13b2b76afd798b4e7f75
+corrupt-object compile-op reader stale /sample/reader.lisp /cache/sample/reader.ctkfasl object or record changed 4616969432983af41114c15d6e1e338fd0495b747a7e13b2b76afd798b4e7f75 4616969432983af41114c15d6e1e338fd0495b747a7e13b2b76afd798b4e7f75
+corrupt-object compile-op reader done /sample/reader.lisp /cache/sample/reader.ctkfasl object or record changed 4616969432983af41114c15d6e1e338fd0495b747a7e13b2b76afd798b4e7f75 4616969432983af41114c15d6e1e338fd0495b747a7e13b2b76afd798b4e7f75
+corrupt-object load-op reader done /cache/sample/reader.ctkfasl undefined undefined 799307af770c6a4707d6374e236d7dbd679d6e764d586a6c97339566048de514 799307af770c6a4707d6374e236d7dbd679d6e764d586a6c97339566048de514
+corrupt-object SAMPLE 42 44
+same-date-asd define-op sample stale /sample/sample.asd undefined installed input changed a9eb118b6d9db9aa7e14c467a6b0c8b42a4983db5fffc0636e41621d5b61ae30 76e9e3468bfc669a289120fe10279797cfbeb326431beb91d9f075b2741a1492
+same-date-asd define-op sample stale /sample/sample.asd undefined installed input changed a9eb118b6d9db9aa7e14c467a6b0c8b42a4983db5fffc0636e41621d5b61ae30 76e9e3468bfc669a289120fe10279797cfbeb326431beb91d9f075b2741a1492
+same-date-asd define-op sample done /sample/sample.asd undefined installed input changed a9eb118b6d9db9aa7e14c467a6b0c8b42a4983db5fffc0636e41621d5b61ae30 76e9e3468bfc669a289120fe10279797cfbeb326431beb91d9f075b2741a1492
+same-date-asd compile-op package done /sample/package.lisp /cache/sample/package.ctkfasl inputs changed 9fef598afcec1a6a31ec97a2a30264283d06f4582fbb6cffdd5a90f3206f0b22 475ed2ecb51497361314617d333356756a64ab7b5ba997bff095a59e903b5a17
+same-date-asd load-op package done /cache/sample/package.ctkfasl undefined undefined 9e44df9c9b03e377378dececcd22321ea1566a081a18b1f6093f5659250c5011 9e44df9c9b03e377378dececcd22321ea1566a081a18b1f6093f5659250c5011
+same-date-asd compile-op ops done /sample/ops.lisp /cache/sample/ops.ctkfasl inputs changed bb63e5f9da7fe4f196885344aa5ec440bec7cdf4dac4ba877bb3af23f89a7462 e35f836586d1ab8cd299588749ed71bac3c5f3eb89fb6d8facd12c17b3fc5c6b
+same-date-asd load-op ops done /cache/sample/ops.ctkfasl undefined undefined f764e8b9e7268c372eaf2f71e8814fabc3d841920d9ede8f7b4bcece66cd320e f764e8b9e7268c372eaf2f71e8814fabc3d841920d9ede8f7b4bcece66cd320e
+same-date-asd compile-op reader done /sample/reader.lisp /cache/sample/reader.ctkfasl inputs changed 4616969432983af41114c15d6e1e338fd0495b747a7e13b2b76afd798b4e7f75 aff48325f991486aab6856434c1168d22123e730636de13c88dedcd564ee6b12
+same-date-asd load-op reader done /cache/sample/reader.ctkfasl undefined undefined 799307af770c6a4707d6374e236d7dbd679d6e764d586a6c97339566048de514 799307af770c6a4707d6374e236d7dbd679d6e764d586a6c97339566048de514
+same-date-asd SAMPLE 42 44
+new-policy define-op sample done /sample/sample.asd undefined undefined undefined 69ef06979dd9e0ff6f5b5afc326866e41869039a9337387d7eb552439db1a05c
+new-policy compile-op package stale /sample/package.lisp /cache/sample/package.ctkfasl inputs changed 475ed2ecb51497361314617d333356756a64ab7b5ba997bff095a59e903b5a17 dd7852af8f8615fb970831d762f6dc1d6f68773136776c0186a463f6afb96f8a
+new-policy compile-op package stale /sample/package.lisp /cache/sample/package.ctkfasl inputs changed 475ed2ecb51497361314617d333356756a64ab7b5ba997bff095a59e903b5a17 dd7852af8f8615fb970831d762f6dc1d6f68773136776c0186a463f6afb96f8a
+new-policy compile-op package done /sample/package.lisp /cache/sample/package.ctkfasl inputs changed 475ed2ecb51497361314617d333356756a64ab7b5ba997bff095a59e903b5a17 dd7852af8f8615fb970831d762f6dc1d6f68773136776c0186a463f6afb96f8a
+new-policy load-op package done /cache/sample/package.ctkfasl undefined undefined undefined abb92989559f11f7025fd95fbba2fca35584dbce0ae69bb8340f1e65eb799630
+new-policy compile-op ops done /sample/ops.lisp /cache/sample/ops.ctkfasl inputs changed e35f836586d1ab8cd299588749ed71bac3c5f3eb89fb6d8facd12c17b3fc5c6b 891bcd26b64d196b1cb0bfcc9f91d1c5188b1ab3424c145c7b67e6614629aa8a
+new-policy load-op ops done /cache/sample/ops.ctkfasl undefined undefined undefined e3168f4b1a50a5cdd22db770da556eac1ff1bad51e0bc484dd41a503bc08054d
+new-policy compile-op reader done /sample/reader.lisp /cache/sample/reader.ctkfasl inputs changed aff48325f991486aab6856434c1168d22123e730636de13c88dedcd564ee6b12 e82d913de315ff12d56a251ca8b9b2f70db46a6f4b8462ae99714eac4096322b
+new-policy load-op reader done /cache/sample/reader.ctkfasl undefined undefined undefined 898bc4c9e2af8be6fb1db132962d401438f472d26fc566d1bc0bad5932ef6178
+new-policy SAMPLE 42 44

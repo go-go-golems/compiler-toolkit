@@ -229,17 +229,22 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
   c.ret();
 }
 
-/** Lower the complete linked unit. Only one synchronous frame uses its
- * scratch memory at a time, so the widest function determines the page count. */
-export function lowerNative(sites: NativeSites, world: World, plan: MidPlan, loops: ReadonlyMap<number, LoopPlan>): MidProgram {
-  const words = sites.functions.reduce((n, fn) => Math.max(n, fn.layout.words), 0);
+type Unit = { sites: NativeSites; loops: ReadonlyMap<number, LoopPlan> };
+
+/** Lower a linked unit. The widest function determines the page count,
+ * while the export number is dense across all constituent programs. */
+export function lowerNative(units: readonly Unit[], world: World, plan: MidPlan): MidProgram {
+  let words = 0;
+  for (const { sites } of units)
+    for (const fn of sites.functions) words = Math.max(words, fn.layout.words);
   const pages = Math.ceil(words * 8 / 65536);
   const p = mid.program({
     mems: [{ limits: { min: pages, max: pages } }],
     exports: [{ kind: 'memory', name: 'memory', index: 0 }],
   });
-  for (const fn of sites.functions) {
-    const name = 'fn' + fn.id;
+  let index = 0;
+  for (const { sites, loops } of units) for (const fn of sites.functions) {
+    const name = 'fn' + index++;
     const id = p.declare(name, [], []);
     p.define(id, b => emitFunction(b, sites.program, fn, world, loops.get(fn.id)));
     p.exportFunction(name, id);

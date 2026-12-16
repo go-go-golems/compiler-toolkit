@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-policy.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate/50-policy.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-03 for ctk-perf03-policy on tree ca7cb3892ae30359 (HEAD 6faa46f + changes): 1 demands, 1 items before listing
+  required    cl/install-policies                 x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  --arch x64 leaves out cl/install-policies @arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree ca7cb3892ae30359 in 10.8 s
+submitted r10575: test ctk/cl-perf-03: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+FAIL  test ctk/cl-perf-03 (r10575) on tree ca7cb3892ae30359 after 0:04: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/install-policies on x64: part of test's plan
+  (judged by the expectations it was submitted with, config e9710600115c; this checkout is tree 154177e9f045141a)
+FAIL  cl/install-policies @x64             uu        ok 0 (1 failed)
+      cl/install-policies on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j10576/log
+      cl/install-policies/ok on uu: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/install-policies @x64  cl/install-policies  [j10576]
+  why they failed: npm run gate -- log r10575 (a job's log: --job J)
+  log: npm run gate -- log r10575 cl/install-policies@x64

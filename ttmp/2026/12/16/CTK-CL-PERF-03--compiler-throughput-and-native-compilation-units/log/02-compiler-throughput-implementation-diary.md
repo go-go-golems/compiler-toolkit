@@ -135,3 +135,61 @@ Inspect `packages/run/src/window.ts` and `packages/run/test/window.test.ts`. The
 ### Technical details
 
 The native window still validates every generated function against its own fixed frame prefix twice. The API takes only an existing linker, an existing Mid program and a list of lists of widths.
+
+## Step 3: Build the installation policy and prove release
+
+The common lease operation is in `6faa46f`. I implemented the actual application policy and installed an image containing unrelated programs and interleaved files. The explicit `onInstall` builder accepts an eligibility predicate and grouping key. Existing ordinary and on-entry deployments remain independent choices.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Expose a source-level policy with passive inspection and unambiguous callback timing, then exercise the resulting native ownership.
+
+**Inferred user intent** Improve startup without weakening verification, observability or live redefinition.
+
+### What I did
+
+- Added `InstallPlan` and `GroupBackend` to the Common Lisp backend contract. The machine now adopts each completed group and charges the image once. An ungrouped source still runs its initializer before subsequent definitions.
+- Added the `verified` graph stage and one lowering path accepting a list of program inputs. Each member keeps its local indices and an independent transfer buffer. A binding helper outside the graph owner captures only live execution state.
+- Added a native and WebAssembly differential fixture in `apps/common-lisp/test/install.test.ts`, plus group release tests in Run. The eligibility predicate changes itself during restoration to establish binding time. The source test uses an earlier initializer's effect to distinguish source order.
+- Added the ticket suite, linked it with `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate`, and planned its reach before submitting.
+- Temporarily changed the final release condition to `--owner.remaining < 0`. Submitted `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --suites cl/install-policies --arch x64` and restored the original comparison after the failing result.
+
+### Why
+
+Selecting all groups before any linking preserves a single view of the policy. The materialized sequence of groups exists only during installation. The backend remains in charge of target preparation. Observers receive the existing local function id. A group never allows an observer-bearing callee to be silently substituted.
+
+### What worked
+
+The planted fault produced two independent kinds of evidence. [r10575](../sources/01-planted-detail.txt) failed `a later group failure releases every completed library exactly once` with `0 !== 1` and `disjoint windows own one checked native image through the last close` with `1 !== 0`. The application test counted closes and Run counted executable mappings. With the mutation removed the focused request's x64 suite and Common Lisp typecheck passed. The complete workspace request is still in progress at this step.
+
+### What didn't work
+
+- `npm run -s gate -- plan test --base 9b64a50 --suites cl/install-policies` first failed under sandbox access with `error: unable to create temporary file: Read-only file system` and `fatal: updating files failed`. Gate snapshots write Git objects in the common repository. The elevated plan succeeded.
+- `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50` submitted r10577 with 42,530 items, including Test262 from shared Run reach. The projected time was about six hours. I coordinated the broader checks with the integration owner and superseded only this worktree's request with `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --suites cl/install-policies,typecheck/apps/common-lisp,typecheck/packages/run,test/packages/run,test/apps/common-lisp` (r10613). A superseded request has no passing verdict.
+- An inspection command `tail -7 ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/sources/{02-test,03-focused}.txt` returned `tail: option used in invalid context -- 7`. I used `tail -n 7` instead.
+
+### What I learned
+
+Changing the unit of preparation does not require a change to the live service contract. An old closure's future call through a named binding still uses the current function, while the old machine image stays mapped until the saved closure's owner dies.
+
+### What was tricky to build
+
+Run's release count controls real library lifetime. The machine separately counts live resources and cumulative bytes. They agree even after partial collection and an exception in the next group. The interpreter also sees a complete program registry before linkage, provided by the shared PERF-02 revision.
+
+### What warrants a second pair of eyes
+
+Check the lifecycle of nonadjacent pools compiled into one module and the snapshot of selector callbacks. Confirm that future changes to live call specialization preserve the observer guards.
+
+### What should be done in the future
+
+Finish the workspace run and compare the separate, grouped, deferred and edited schedules under the same saved application.
+
+### Code review instructions
+
+Start with `InstallPlan.install` and `Machine.installPools`. Read `Native.compileGroup`, the dense numbering in `lowerNative` and the call to `linkWindows`. The negative controls are in the two linked files. The failure receipt has trailing spaces trimmed.
+
+### Technical details
+
+The x64 Gate diagnostic reported 2,344.8 ms for the final mode of the linked test process, including both test files. The Run lookup still uses each member's declared word width regardless of a sibling's frame size.

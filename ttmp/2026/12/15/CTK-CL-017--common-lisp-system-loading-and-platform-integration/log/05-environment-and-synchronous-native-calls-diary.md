@@ -188,3 +188,54 @@ Read the host example in apps/common-lisp/README.md, world/platform.ts and the E
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
 ```
+
+## Step 4 — Exercise exact calendar arithmetic against SBCL
+
+Commit `992fbb06a1cd3049145c7895dd584454bbcfb304` installed named host functions. The next group consists of six missing standard functions, the internal time constant and a shared conversion for FILE-WRITE-DATE.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Moved GET-UNIVERSAL-TIME into world/calendar.ts. Added both internal clocks, GET-DECODED-TIME, ENCODE-UNIVERSAL-TIME, DECODE-UNIVERSAL-TIME and SLEEP. The platform owns clock and delay callbacks. Added an SBCL comparison at every UTC month end from 1900 through 2299 in four zones, plus stress tests of two-digit years, leap centuries, a bignum year, subsecond times and clock independence.
+
+### Why
+
+The Gregorian calendar repeats every 400 years. The year estimate counts 365 days per year inside one cycle. At most 97 leap days remain in that cycle, so the estimate can be high by at most one year. One correction followed by a month scan works even for arbitrarily large years. A host Date conversion would limit the year range.
+
+### What worked
+
+The [oracle](../sources/32-reference-results.txt) checked all nine decoded values and exact encode round trips in 19,200 cases. Four focused tests passed in each mode, [3.14 s and 2.95 s](../sources/32-calendar-results.txt). [Gate fa76cff200bbbbff](../sources/32-calendar-verified.txt) rechecked types, both modes and the comparison after restoring the planted fault.
+
+### What didn't work
+
+I temporarily omitted the 400-year exception from daysInMonth. The second command below failed as intended with `AssertionError [ERR_ASSERTION]: 3160857599 59 59 23 29 2 2000 1 NIL 0`. The [diff](../sources/32-century-fault-results.txt) shows March 1 in place of February 29. I restored the exception and repeated the first command.
+
+### What I learned
+
+[Decoded time](https://www.lispworks.com/documentation/HyperSpec/Body/25_ada.htm) allows two-digit years in a sliding century. Explicit zones count rational hours west in whole seconds. CTK chooses a fixed UTC session, which also avoids reading local clock configuration.
+
+### What was tricky to build
+
+Rounding after adding the epoch delta avoids truncating a negative Unix timestamp toward zero. Convert a requested SLEEP duration to the ceiling of its exact rational value in microseconds. The delay is injectable, so the tests never require a wall-clock threshold.
+
+### What warrants a second pair of eyes
+
+Node supplies all three clocks and synchronous Atomics.wait. Embeddings without a CPU clock or a blocking primitive must supply their own callbacks. Documented this bound in the app README.
+
+### What should be done in the future
+
+Use the existing stream and machine context for dynamic APROPOS, INSPECT, DISASSEMBLE, ROOM and DRIBBLE.
+
+### Code review instructions
+
+Read world/calendar.ts, src/host.ts and the cross-check in scripts/32-calendar.mjs. The comparison script runs only on x64 with SBCL. The deterministic platform tests run in both checks modes.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+```

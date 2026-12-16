@@ -247,8 +247,7 @@ session.close()
 
 Inspection returns detached facts and leaves the resolver untouched. Trusted
 hosts can install a synchronous function on an interned symbol or its SETF name
-in the same World. Its arity
-is a count or `[minimum, maximum?]`. The machine checks argument count and
+in the same World. Its arity is a count or `[minimum, maximum?]`. The machine checks argument count and
 retains the argument words during the call. Use `heap.scope` to retain new words
 across further allocations. Return one packet of zero or more words.
 `(provide :demo)` adds `"DEMO"` to the dynamic `*modules*` list once. `(require :demo)`
@@ -256,6 +255,32 @@ consults the list with case-sensitive string equality. For an absent name it
 resolves paths once and calls LOAD on each in order using the current session.
 Passing paths directly to REQUIRE replaces the lookup. The loaded module calls
 PROVIDE when ready. Install a filesystem provider for actual loads.
+
+### Time
+
+The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns
+all nine components. A supplied zone counts rational hours west of Greenwich
+in whole seconds. The calendar uses integer arithmetic across Gregorian cycles,
+including years beyond the host date range. Two-digit years occupy the century
+starting 50 years before the session's current year. FILE-WRITE-DATE uses the
+same epoch, January 1, 1900.
+
+The three clock callbacks and delay use integer microseconds. The Unix clock
+drives civil time. The elapsed and process CPU clocks drive the corresponding
+internal time functions, with `INTERNAL-TIME-UNITS-PER-SECOND` set to 1,000,000.
+The Node defaults use Date.now(), process.hrtime.bigint(), process.cpuUsage()
+and a synchronous Atomics.wait(). Hosts without a CPU clock or a blocking
+wait primitive must supply the corresponding callback before use.
+
+```ts
+let micros = 0n
+session.platform()
+  .clock('unix', () => micros)
+  .clock('elapsed', () => micros)
+  .clock('cpu', () => 0n)
+  .delay(us => { micros += us })
+session.evaluate('(sleep 1/3) (get-internal-real-time)') // 333334
+```
 
 ## Recovering before unwind
 

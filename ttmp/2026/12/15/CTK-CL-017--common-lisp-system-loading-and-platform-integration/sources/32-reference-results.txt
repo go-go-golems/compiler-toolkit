@@ -1,0 +1,8 @@
+#gate node_modules ready
+#gate cl/calendar-reference: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/32-calendar.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/338865-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:52:55.864Z
+#gate enforced: 490 of the tree's 8783 files (its declared inputs), traced
+UTC month ends 1900..2299, explicit zone 0 agree with SBCL and round-trip: 4800
+UTC month ends 1900..2299, explicit zone 5 agree with SBCL and round-trip: 4800
+UTC month ends 1900..2299, explicit zone -11/2 agree with SBCL and round-trip: 4800
+UTC month ends 1900..2299, explicit zone 1/60 agree with SBCL and round-trip: 4800

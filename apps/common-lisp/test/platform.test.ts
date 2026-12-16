@@ -82,3 +82,42 @@ test('REQUIRE calls the same machine LOAD in path order, retaining pending paths
   h.verify();
   m.close();
 });
+
+test('the clock and scheduler share exact microsecond units without sampling on inspection', () => {
+  const s = new Session(stress());
+  try {
+    const show = printer(s.world);
+    const run = (text: string) => s.evaluate(text).map(x => show.print(x));
+    assert.deepEqual(run('(values (integerp (get-universal-time)) (integerp (get-internal-real-time)) ' +
+      '(integerp (get-internal-run-time)) (sleep 0))'), ['T','T','T','NIL']);
+    const reads: string[] = [], delays: bigint[] = [];
+    let unix = 0n;
+    const platform = s.platform().clock('unix', () => { reads.push('unix'); return unix; })
+      .clock('elapsed', () => { reads.push('elapsed'); return 9n; })
+      .clock('cpu', () => { reads.push('cpu'); return 3n; }).delay(us => { delays.push(us); });
+    platform.describe();
+    platform.help();
+    assert.deepEqual(reads, []);
+    assert.deepEqual(run('(values internal-time-units-per-second (get-universal-time) ' +
+      '(get-internal-real-time) (get-internal-run-time))'), ['1000000', '2208988800', '9', '3']);
+    assert.deepEqual(reads, ['unix', 'elapsed', 'cpu']);
+    assert.deepEqual(run('(get-decoded-time)'), ['0','0','0','1','1','1970','3','NIL','0']);
+    assert.deepEqual(run('(values (encode-universal-time 0 0 0 1 1 20) (encode-universal-time 0 0 0 1 1 19))'),
+      run('(values (encode-universal-time 0 0 0 1 1 1920) (encode-universal-time 0 0 0 1 1 2019))'));
+    unix = -1n;
+    assert.deepEqual(run('(get-universal-time)'), ['2208988799']);
+    assert.deepEqual(run('(values (sleep 1/3) (sleep 0.125d0) (sleep 0) (sleep 1/1000000000))'),
+      ['NIL','NIL','NIL','NIL']);
+    assert.deepEqual(run('(handler-case (sleep -1) (type-error () :negative))'), [':NEGATIVE']);
+    assert.deepEqual(delays, [333334n,125000n,0n,1n]);
+    assert.deepEqual(run('(decode-universal-time 0 1/3600)'), ['59','59','23','31','12','1899','6','NIL','1/3600']);
+    assert.deepEqual(run('(decode-universal-time 0 -11/2)'), ['0','30','5','1','1','1900','0','NIL','-11/2']);
+    assert.deepEqual(run('(decode-universal-time (encode-universal-time 59 59 23 29 2 2000 -11/2) -11/2)'),
+      ['59','59','23','29','2','2000','1','NIL','-11/2']);
+    assert.deepEqual(run('(handler-case (encode-universal-time 0 0 0 29 2 2100) (type-error () :invalid))'), [':INVALID']);
+    const year = '12000000000000000000000'; // exact multiple of the Gregorian cycle
+    assert.deepEqual(run('(decode-universal-time (encode-universal-time 59 59 23 29 2 ' + year + ' 24) 24)'),
+      ['59','59','23','29','2',year,'1','NIL','24']);
+    s.world.heap.verify();
+  } finally { s.close(); }
+});

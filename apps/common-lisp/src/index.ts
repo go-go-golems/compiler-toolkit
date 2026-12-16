@@ -186,6 +186,7 @@ export type { DispatchControl } from './world/generic-cache.ts';
 export { Session } from './world/session.ts';
 export type { ExpansionEvent } from './world/expand.ts';
 export type { CompiledFile } from './world/unit.ts';
+export type { Clock } from './world/calendar.ts';
 export type { Arity } from './world/primitives.ts';
 export type { HostField, ModulePaths, Platform } from './world/platform.ts';
 export { Repl } from './world/repl.ts';

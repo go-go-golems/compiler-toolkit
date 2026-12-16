@@ -13,6 +13,15 @@ export default (g: GateConfig) => {
     expect:{ok:at(1)},tiers:ALL,
   });
   g.join('test',{suites:[name],when:'reached',strength:'required',why:what});
+  const calendar = 'cl/calendar-reference';
+  g.suite({
+    name:calendar, what:'Compare every UTC month end in a Gregorian cycle to SBCL',
+    cwd:'.', argv:[...NODE,scripts+'32-calendar.mjs'], report:'exit',
+    arch:['x64'], jobs:1, minutes:1, timeout:10, workspaces,
+    inputs:{paths:[scripts+'32-calendar.mjs'],tools:NATIVE_TOOLS,npm:true},
+    expect:{ok:at(1)},tiers:ALL,
+  });
+  g.join('test',{suites:[calendar],when:'reached',strength:'required',why:'Cross-check calendar arithmetic'});
   const test = NODE.join(' ') + ' --test apps/common-lisp/test/platform.test.ts';
   const focus = 'cl/platform';
   g.suite({

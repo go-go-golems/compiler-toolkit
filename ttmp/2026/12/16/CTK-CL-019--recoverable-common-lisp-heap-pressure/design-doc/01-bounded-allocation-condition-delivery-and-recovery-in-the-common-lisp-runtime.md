@@ -155,12 +155,22 @@ RelatedFiles:
       Note: Host conditions and the explicit timing warning for the occupied processor group
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-verify.txt
       Note: Ten tested archive readers over every distinct workload to this stage
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/69-direct.txt
+      Note: Direct replay on the same CPU with only six other scheduled jobs
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/70-final-local.txt
+      Note: Final paired finite revision change +1.24 percent
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/70-verify.txt
+      Note: Eleven fresh checks covering every hardware and timing dataset in the reproduction guide
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.jsonl
       Note: Quiet-host replay with identical userspace digests
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl
       Note: Direct host call repeats with the prepared reservation
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.state.txt
       Note: Cache group activity during r9879
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay.jsonl
+      Note: Low-activity repetition of the same four direct-call budget variants
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay.state.txt
+      Note: Other CPUs in the same group had 0.1–0.3 percent activity during the repetition
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b.jsonl
       Note: Budget comparison after root consolidation on the occupied host
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-5d26273.jsonl
@@ -189,6 +199,7 @@ At production revision `6d2adb3`, an initialized bounded session reserves 44 Lis
 - [The isolated direct call](#measured-cost-of-an-isolated-call) separates the cost of a fresh outer execution from list and arithmetic kernels.
 - [The lifetime experiment](#experiment-with-reservation-lifetime) describes the later, session-owned reservation and its activation boundaries.
 - [The registration experiment](#separating-a-root-source-from-reservation-entry) isolates the additional collector owner from the active reservation. The [shutdown probe](#the-exact-end-of-the-temporary-owners-lifetime) determines when that owner may be released.
+- [The decision](#repetition-with-an-idle-processor-group-and-the-final-decision) compares the three production candidates and the controlled root experiment.
 - [Reproducing the comparisons](#reproduce-the-comparisons) identifies the exact code and offers a local Gate command over the archived records. [The checkpoint](#integrated-production-checkpoint) gives the separate branch verdict.
 
 ## The question this ticket answers
@@ -1073,6 +1084,29 @@ The result is a valid workload execution. [All ten archive readers](../sources/6
 
 The positive direct-call penalty observed in the earlier bounded measurements did not recur. The earlier B/A control centered near zero when other activity was low. Here B/A was positive in every block and C/A varied by more than sixteen percentage points. A general speedup claim would require much stronger evidence. The appropriate follow-up is one independent repetition of the same workload with fewer concurrent jobs on the host. Preserve both observations and apply the same summaries.
 
+### Repetition with an idle processor group and the final decision
+
+[The first placement check](../sources/69-before.txt) still showed the two four-worker test requests and six long-running applications on uu. [A second check](../sources/69-before2.txt) showed only the six long-running jobs. The [repetition r10176](../sources/69-direct.txt) used CPU 15 again. Those six applications were present at both endpoints. The [processor record](../sources/cl19-direct-3a2c81b-replay.state.txt) reports 0.1–0.3% activity on the other logical processors in the same group and 3,794 and 3,788 MHz at its endpoints. The timed interval was 252 seconds.
+
+The [recorded workload](../sources/cl19-direct-3a2c81b-replay.jsonl) contains the same 128 rows by schedule, four worker digests, two application inventories and Node v24.18.0 as r9933. Gate recorded the submitting revision as `24c40bc+`. No timing input or application source had changed from `3a2c81b`. [All eleven archival analyses](../sources/70-verify.txt) passed. The [paired summary](../sources/70-final-local.txt) again verified exactly 1,048,576 direct calls, 3,145,728 charged words and 245 collections in each of 96 timed batches. Every timed batch lasted more than one second.
+
+| Control | A | B | C | D |
+|---|---:|---:|---:|---:|
+| Late elapsed μs per call | 1.9903 | 1.9497 | 1.9638 | 1.9739 |
+| Late CPU μs per call | 1.9901 | 1.9495 | 1.9635 | 1.9736 |
+| Early elapsed μs per call | 1.9651 | 1.9725 | 1.9840 | 1.9890 |
+
+| Comparison | Four paired changes | Paired median |
+|---|---|---:|
+| Budget on consolidated implementation, D/C | +0.21%, +1.14%, −1.87%, +4.17% | +0.67% |
+| Default revision change, C/A | −1.38%, −5.44%, +3.15%, −4.46% | −2.92% |
+| Finite revision change, D/B | +1.13%, +1.58%, +0.26%, +1.35% | +1.24% |
+| Original budget control, B/A | −2.27%, −5.85%, +0.95%, −1.81% | −2.04% |
+
+**Keep the implementation at `6d2adb3`.** The design has one reusable reservation per bounded session and one temporary session reader for the condition and packet. It preserves the measured allowance and all tested lifetimes. Across the three lower-activity direct comparisons, the paired finite revision change D/B was +13.97% with setup on each drive, +12.54% with a reusable reservation and +1.24% after sharing the root reader. All four final D/B changes remain positive. The final comparison within `6d2adb3` between finite and default budgets had mixed signs. The data support a substantial reduction in the observed penalty for these host calls. They provide no assurance of zero cost, no general application speedup and no independent estimate of the effect on other JavaScript engines. The controlled `NIL` registration experiment explains why simply moving reservation construction earlier was insufficient.
+
+A new root registry, specialized single-primitive call path or different collector would complicate ownership and require separate evidence. None is needed to keep the actual bounded execution envelope and remove the extra registration. The direct timing is sensitive to the set of owners installed in a session. Long-running application kernels should be measured with their own profiles and real workloads.
+
 ## Reproduce the comparisons
 
 The following analysis runs on the evidence committed with this ticket. It does not run a timer or need new worker reservations. Use tmux from the repository root. The two configuration links select only the evidence readers.
@@ -1084,7 +1118,7 @@ ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
   npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
   trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
   npm run -s gate -- test --here --base 8df03f6 --no-supersede \
-    --suites cl/storage-records,cl/storage-replay,cl/storage-constrained,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat,cl/storage-inert,cl/storage-session-cost
+    --suites cl/storage-records,cl/storage-replay,cl/storage-constrained,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat,cl/storage-inert,cl/storage-session-cost,cl/storage-final
 )
 ```
 
@@ -1097,7 +1131,7 @@ Each distinct driver has a recorded instrumentation revision. An exact repetitio
 | Direct, per-drive setup | `5d26273` | `76-host.ts` | `a` through `d` on `host` only |
 | Direct, session setup and repetition | `3960f94` | `76-host.ts` | `a` through `d` on `host` only |
 | Direct, inert owner | `624a799` | `76-host.ts` | `a` through `d` on `host` with no finite budget |
-| Direct, combined owner | `3a2c81b` | `76-host.ts` | `a` through `d` on `host` with the original budget groups |
+| Direct, combined owner and repetition | `3a2c81b` | `76-host.ts` | `a` through `d` on `host` with the original budget groups |
 
 The direct-call measurements use the selection below. The preceding comparisons use the staging suite `cl/storage-stage` plus the eight corresponding `cl/storage-check-<variant>-<profile>` suites. Use a fresh timing label and output directory so an independent repetition keeps the archived files intact.
 

@@ -1326,3 +1326,80 @@ sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sour
 docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/65-verdict.txt:Final 366-item checkpoint and both 810-test Common Lisp configurations per architecture' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b.jsonl:Budget comparison after root consolidation on the occupied host' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-timing-log.txt:Host conditions and the explicit timing warning for the occupied processor group' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-cost-local.txt:All direct cost medians for the consolidated candidate under simultaneous work' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/68-verify.txt:Ten tested archive readers over every distinct workload to this stage'
 docmgr changelog update --ticket CTK-CL-019 --entry 'Checkpoint r9897 passed all 366 fresh items including 810 Common Lisp tests per architecture and mode. The D/B comparison in r9933 was −4.24 percent on a heavily occupied host. Keep it as the loaded measurement and replicate.'
 ```
+
+## Step 21 — Compare the quieter control and prepare the technical report
+
+The high-load control and its warning are committed at `24c40bc`. After the coordinator reported a possible gap in the integrated run, I checked the current scheduled work twice. The two four-worker application campaigns ended, leaving six long-running jobs. I submitted an unchanged replay on the same CPU and completed the technical report.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Drafted and reviewed the article for the go-go-parc vault using the Obsidian and textbook skills. Used the existing CL-016 and RET5 report structure. Moved the packet definition before its ownership diagram, separated the small printed result from the longer callback trace, shortened repeated explanations and preserved the failed approaches. Extended the archive reader to include the quieter repetition. Verified that the shell block listed in the article is the command executed through Gate.
+
+### Why
+
+The first consolidated measurement used a busy processor group. Keeping that result alongside a repetition with little neighboring activity distinguishes measurements in two execution contexts from a claim about intrinsic instruction costs.
+
+### What worked
+
+Gate r10176 completed on CPU 15 in a measured interval of 252 seconds. Sibling utilization was 0.1–0.3%. All 128 rows matched the earlier qualified workers, including the original 245 collections and 3,145,728 charged words in every timed batch. D/B was +1.24% (+0.26% to +1.58%). D/C was +0.67% (−1.87% to +4.17%). C/A and B/A had mixed signs. All eleven archive readers passed. Frontmatter, docmgr doctor, 196 guide links, 25 index links and Git checks passed.
+
+### What didn't work
+
+The residual finite change is positive in all four paired blocks. The quieter comparison does not reproduce the apparent improvement in the heavily loaded comparison. Claims of a general speedup or a completely free recovery protocol would exceed the evidence. There were no failed commands in this final measurement.
+
+### What I learned
+
+The controlled extra registration reproduced most of the original direct-call cost. Reusing the reservation alone did little. Sharing the session reader retained the same semantics and left a much smaller change in the measured direct path. A separate heap registry or a second dispatch path is unnecessary.
+
+### What was tricky to build
+
+The incoming state SHA-256 was `1dcbc1362da13fbb1d0da3935120c9d5ede2825c1d07d4323c3c515dc66c6d58` before removing the processor-list trailing space. Kept the raw JSONL unchanged. The article draft contains 5,944 words and 12 closed code or diagram blocks. Its SHA-256 at handoff was `e90e8c2327795886d6f7aaccff8e4cdf0feb1d5386f303212a18270d6a44429c`.
+
+### What warrants a second pair of eyes
+
+Review the three lower-activity D/B effects (+13.97%, +12.54%, +1.24%) beside the inert controls and the raw high-load warning. The percentages are paired medians within each run. The machine-level evidence includes the separate hard-cap cases and the shutdown exception control.
+
+### What should be done in the future
+
+The coordinator owns final ticket closure, reMarkable publication and moving the article into the vault for review, commit and push. The working draft is intentionally left untracked at `sources/article.md`. The compiler branch has not been published.
+
+### Code review instructions
+
+Start with `index.md` and the decision section of the implementation guide. Review `git diff 8df03f6..6d2adb3 -- apps/common-lisp`. The eleven-reader gate command below checks the recorded counts and driver identities without new timing reservations.
+
+### Technical details
+
+```sh
+git status --short; git diff --check 8df03f6..HEAD; git diff --exit-code 3a2c81b -- ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/ ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/{73-compare,76-host}.ts apps/common-lisp/src tools/uu/{timed.sh,calib.c}; rg -n '^## Step|^### Technical details' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md |tail -8; grep -n '^\x60\x60\x60' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/article.md || true
+rg -n '^```' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/article.md; rg -n '`|£\{|TODO|FIXME|\.\.\.' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/article.md || true
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts && PATH="/tmp/ctk-cl-019-storage/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources tools/bench/uu.sh cl19-direct-3a2c81b-replay; npm run -s gate -- unlink 76-host.local.ts
+wc -lc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay*; cat ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay.state.txt; grep '^PASS' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/69-direct.txt
+sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay.state.txt && sed -i 's/ *$//' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay.state.txt
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
+  trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-records,cl/storage-replay,cl/storage-constrained,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat,cl/storage-inert,cl/storage-session-cost,cl/storage-final
+)
+wc -wl ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/article.md; sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/article.md; rg -n '^(## |\x60\x60\x60)' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/article.md; git status --short; git diff --stat; git diff --check 8df03f6
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/69-direct.txt:Direct replay on the same CPU with only six other scheduled jobs' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay.state.txt:Other CPUs in the same group had 0.1–0.3 percent activity during the repetition' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b-replay.jsonl:Low-activity repetition of the same four direct-call budget variants' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/70-final-local.txt:Final paired finite revision change +1.24 percent' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/70-verify.txt:Eleven fresh checks covering every hardware and timing dataset in the reproduction guide'
+docmgr task check --ticket CTK-CL-019 --id 6z09 && docmgr changelog update --ticket CTK-CL-019 --entry 'Quiet replay r10176 leaves +1.24 percent D/B and mixed +0.67 percent D/C. Preserve the small residual and the loaded-host control. Keep 6d2adb3. All eleven archival checks passed and the article draft is ready for coordinator review.'
+python3 - <<'PY'
+from pathlib import Path
+import re
+for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md'),Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md')]:
+    links=re.findall(r'\]\(([^)]+)\)',d.read_text())
+    print(d.name,len(links))
+    for link in links:
+        if not (d.parent/link.split('#',1)[0]).exists(): print("missing",link)
+PY
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error && git diff --check 8df03f6 && git diff --exit-code 3a2c81b -- ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/ ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/{73-compare,76-host}.ts apps/common-lisp/src tools/uu/{timed.sh,calib.c}
+```

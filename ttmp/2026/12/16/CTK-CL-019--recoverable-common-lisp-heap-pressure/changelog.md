@@ -79,3 +79,7 @@ Share the condition with the session root reader in 6d2adb3. Preserve collecting
 ## 2026-12-16
 
 Checkpoint r9897 passed all 366 fresh items including 810 Common Lisp tests per architecture and mode. The D/B comparison in r9933 was −4.24 percent on a heavily occupied host. Keep it as the loaded measurement and replicate.
+
+## 2026-12-16
+
+Quiet replay r10176 leaves +1.24 percent D/B and mixed +0.67 percent D/C. Preserve the small residual and the loaded-host control. Keep 6d2adb3. All eleven archival checks passed and the article draft is ready for coordinator review.

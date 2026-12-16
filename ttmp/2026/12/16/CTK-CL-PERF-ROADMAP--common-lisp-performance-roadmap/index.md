@@ -27,7 +27,7 @@ WhenToUse: Use this first to choose a workstream or revise the plan after new me
 
 Separate startup, throughput and memory decisions using the system merged in PR 126. Use this first to choose a workstream or revise the plan after new measurements.
 
-Read the [analysis and implementation guide](../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/design-doc/01-making-common-lisp-programs-fast-to-build-start-and-run.md) first. The guide is published. The implementation tasks are tracked separately.
+Read the [analysis and implementation guide](../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/design-doc/01-making-common-lisp-programs-fast-to-build-start-and-run.md) first.
 
 ## Workstreams
 
@@ -39,10 +39,24 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-ROADMAP--common-lisp
 - [CTK-CL-PERF-06 · Persistent native code and fast Lisp application startup](../CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/design-doc/01-restoring-a-compiled-lisp-application-without-rebuilding-its-native-code.md)
 - [CTK-CL-PERF-07 · Performance retrospective and release qualification](../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/design-doc/01-making-a-performance-decision-for-the-shared-toolkit-and-common-lisp.md)
 
+## Measured results and reports
+
+The project reports describe the measurements and the scope of each decision. Each implementation edition on reMarkable contains the revised guide followed by its report. The original design-only editions remain available.
+
+| Ticket | Project report | go-go-parc | Reader receipt |
+|---|---|---|---|
+| CTK-CL-PERF-01 | [Measuring the cost of compiling and running Common Lisp programs](../CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/reference/01-measuring-the-cost-of-compiling-and-running-common-lisp-programs.md) | `9d32224` | [Delivered](sources/implementation-1.txt) |
+| CTK-CL-PERF-02 | [Compiling calls across live Common Lisp function bindings](../CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/reference/02-compiling-calls-across-live-common-lisp-function-bindings.md) | `eda7ca4` | [Delivered](sources/implementation-2.txt) |
+| CTK-CL-PERF-03 | [Grouping native code without merging Lisp object lifetimes](../CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/reference/02-grouping-native-code-without-merging-lisp-object-lifetimes.md) | `fc16e57` | [Delivered](sources/implementation-3.txt) |
+| CTK-CL-PERF-04 | [Compiling recursive Lisp calls with precise runtime reentry](../CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/reference/01-compiling-recursive-lisp-calls-with-precise-runtime-reentry.md) | `51548b9` | [Delivered](sources/implementation-4.txt) |
+| CTK-CL-PERF-05 | [Stable identities and compact storage in the Common Lisp heap](../CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/reference/02-stable-identities-and-compact-storage-in-the-common-lisp-heap.md) | `f9d0d23` | [Delivered](sources/implementation-5.txt) |
+| CTK-CL-PERF-06 | [Reusing native code across fresh Lisp processes](../CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/reference/02-reusing-native-code-across-fresh-lisp-processes.md) | `88eb82f` | [Delivered](sources/implementation-6.txt) |
+
 ## Working records
 
 - [Implementation checklist](tasks.md)
 - [Design diary](log/01-design-diary.md)
+- [Integration diary](log/02-integration-diary.md)
 - [Changelog](changelog.md)
 
 ## Reader copy

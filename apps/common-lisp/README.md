@@ -2,6 +2,11 @@
 
 [Install the private source workspace offline](docs/install.md) for a separate runtime with its own dependency lock and native tools.
 
+New sessions use verified bytecode. For a compiled application, start with
+[choosing an execution policy](#choosing-an-execution-policy). The
+[performance roadmap](../../ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/index.md)
+links the benchmarks, implementation guides and deployment decisions.
+
 ## Interactive bytecode
 
 From the repository root, start a persistent session or send it the [counter example](examples/counter.lisp).
@@ -1027,6 +1032,28 @@ nonlocal control use the [machine](src/world/machine.ts). A linked unit keeps it
 chosen policy until its code pool dies or the session closes. Loading a compiled file
 links its functions in the receiving world. Keep one session per live world.
 
+### Choosing an execution policy
+
+Measure the time to the first useful answer separately from steady execution.
+An application can load a large system and call only a few of its functions.
+In the [six-policy ASDF study](../../ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-system.tsv)
+on x86-64, the VM reached the first answer in 1.99 s. Eager native installation
+opened 1,052 libraries and took 58.12 s. Selecting application functions at
+first entry opened one and took 2.11 s. Each measurement includes startup.
+
+| Workload | Where to start | What to measure |
+|---|---|---|
+| Interactive edits or a single request | `new Session()` or `restore(bytes)` | Total time through the answer, including initialization |
+| A few hot functions in a large image | [`onEntry`](#choosing-when-to-compile) with a source predicate | First call, later requests and new links after an edit |
+| Many related definitions used together | [`onInstall`](#selecting-and-grouping-at-installation) with `groupBy` | Total preparation time and bytes kept alive by old closures |
+| Repeated numeric or recursive work | [Native specialization](#inspecting-a-backend) and optionally [`stack`](#bounded-native-calls) | Calls per invocation, guard misses, published frames and load cost |
+| Frequent restarts of the same trusted build | [`windowStore`](#reusing-compiled-code-across-launches) | Time through first answer including misses, disk budget and peak process memory |
+
+These choices compose at different points. `onEntry` and `onInstall` select
+when to compile a program. `native` selects sites, lowers the program and
+applies the chosen Mid plan. Its linker can reuse machine code. A saved
+Lisp image contains neither policy callbacks nor mapped machine code.
+
 ### Choosing when to compile
 
 The ordinary backend compiles at installation. Use `onEntry(backend)` to delay
@@ -1136,6 +1163,48 @@ definitions can supersede individual members while saved closures still
 use their original code. `describe().native` counts each linked image and
 its bytes once. Any surviving member keeps the entire library resident.
 Use separate compilation for programs with independent edit lifetimes.
+
+### Reusing compiled code across launches
+
+Supply a [Run window store](../../packages/run/README.md#reusing-a-native-window-between-processes)
+as the linker. This example restores a trusted image with a saved entry and
+application definitions under `/application/`. The example needs no external
+services. A system that uses ASDF must also [reattach its services](#reattaching-asdf-services-to-an-image).
+
+```ts
+import { native, onInstall, restore } from '@go-go-golems/ctk-common-lisp';
+import { windowStore } from '@go-go-golems/ctk-run/window';
+
+function start(bytes: Uint8Array, directory: string, buildId: string, budgetBytes: number) {
+  const products = windowStore(directory, buildId, budgetBytes);
+  const compiler = native(products.link).stack(65536 / BigInt64Array.BYTES_PER_ELEMENT);
+  const policy = onInstall(compiler)
+    .when(unit => unit.file.startsWith('/application/'))
+    .groupBy(unit => unit.file);
+  console.log(policy.describe(), compiler.help(), products.describe());
+  const app = restore(bytes, s => s.use(policy));
+  try {
+    app.start();
+    console.log(app.describe().native, products.describe());
+  } finally {
+    app.close();
+  }
+}
+```
+
+The stack budget here is one 64 KiB Mid memory page in 64-bit words. It is
+independent of the on-disk budget. Calling `describe()` runs no selector and
+opens no native code. A product hit still requires image validation, lowering,
+Mid optimization and linking a private mapping. `app.close()` releases that
+mapping. A later process can reuse the published product.
+
+Use this option on Linux with procfs and a private directory controlled by
+the deployment owner. Every writer must be trusted to publish executable
+code. Keep it outside the Lisp filesystem. The deployment must change
+`buildId` when the compiler, toolchain, calling convention or runtime layout
+changes. Use `nativeWindow` when a private store is unavailable. The
+[combined receiver](../../ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/21-combined.mjs)
+exercises reuse, a changed build, debugging, collection and redefinition.
 
 ### Inspecting a backend
 

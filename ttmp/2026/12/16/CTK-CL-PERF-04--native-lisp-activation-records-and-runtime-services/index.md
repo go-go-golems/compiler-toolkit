@@ -26,7 +26,7 @@ WhenToUse: Use after the first guarded call proof and before borrowing heap stor
 
 Let generated callers and callees share a bounded execution stack and publish precise state at service exits. Use after the first guarded call proof and before borrowing heap storage.
 
-Read the [analysis and implementation guide](../CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/design-doc/01-calling-lisp-functions-and-resuming-the-runtime-from-native-frames.md) first. The guide is published. The implementation tasks are tracked separately.
+Read the [analysis and implementation guide](../CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/design-doc/01-calling-lisp-functions-and-resuming-the-runtime-from-native-frames.md) first.
 
 ## Dependencies
 
@@ -38,9 +38,12 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-04--native-lisp-acti
 
 - [Implementation checklist](tasks.md)
 - [Design diary](log/01-design-diary.md)
+- [Implementation diary](log/02-implementation-diary.md)
 - [Changelog](changelog.md)
 
 ## Reader copy
+
+The [implementation edition](../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/sources/implementation-4.txt) includes the final guide and the project report in the `Implementation` folder below the original.
 
 `CTK-CL-PERF-04 Native frames and services.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
 

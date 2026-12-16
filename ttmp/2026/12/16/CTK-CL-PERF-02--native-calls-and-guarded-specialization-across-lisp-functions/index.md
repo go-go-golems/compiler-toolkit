@@ -26,7 +26,7 @@ WhenToUse: Start with observed interprocedural calls and stop at the first unsup
 
 Remove repeated host transitions for arithmetic helpers whose live definitions can be proved and guarded. Start with observed interprocedural calls and stop at the first unsupported effect.
 
-Read the [analysis and implementation guide](../CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/design-doc/01-keeping-arithmetic-calls-in-native-code-across-live-definitions.md) first. The guide is published. The implementation tasks are tracked separately.
+Read the [analysis and implementation guide](../CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/design-doc/01-keeping-arithmetic-calls-in-native-code-across-live-definitions.md) first.
 
 ## Dependencies
 
@@ -43,6 +43,8 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-02--native-calls-and
 - [Changelog](changelog.md)
 
 ## Reader copy
+
+The [implementation edition](../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/sources/implementation-2.txt) includes the final guide and the project report in the `Implementation` folder below the original.
 
 `CTK-CL-PERF-02 Guarded calls and specialization.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
 

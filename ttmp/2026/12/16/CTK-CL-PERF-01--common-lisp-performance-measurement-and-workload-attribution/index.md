@@ -26,7 +26,7 @@ WhenToUse: Begin here before changing runtime or compiler policy.
 
 Explain a slow request by matching phase, code path, host and object ownership to the same input. Begin here before changing runtime or compiler policy.
 
-Read the [analysis and implementation guide](../CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/design-doc/01-measuring-compiler-cost-execution-and-memory-on-matched-common-lisp-workloads.md) first. The guide is published. The implementation tasks are tracked separately.
+Read the [analysis and implementation guide](../CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/design-doc/01-measuring-compiler-cost-execution-and-memory-on-matched-common-lisp-workloads.md) first.
 
 ## Dependencies
 
@@ -43,6 +43,8 @@ Start from the merged compiler at `ab414dc` and the [recorded worker summary](..
 - [Conformance comparison](sources/r10231-comparison.txt)
 
 ## Reader copy
+
+The [implementation edition](../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/sources/implementation-1.txt) includes the final guide and the project report in the `Implementation` folder below the original.
 
 `CTK-CL-PERF-01 Measurements and workload attribution.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
 

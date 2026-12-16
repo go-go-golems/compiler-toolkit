@@ -48,6 +48,8 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-05--compact-lisp-sto
 
 ## Reader copy
 
+The [implementation edition](../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/sources/implementation-5.txt) includes the final guide and the project report in the `Implementation` folder below the original.
+
 `CTK-CL-PERF-05 Heap layout and collection.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
 
 ## Project report

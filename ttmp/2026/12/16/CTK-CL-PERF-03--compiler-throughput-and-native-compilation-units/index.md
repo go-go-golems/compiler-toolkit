@@ -30,7 +30,7 @@ WhenToUse: Use for improving compile-to-first-answer cost and sustained editing 
 
 Cut unnecessary preparation by measuring entry demand, transformation costs and shared object construction. Use for improving compile-to-first-answer cost and sustained editing workflows.
 
-Read the [analysis and implementation guide](../CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/design-doc/01-choosing-when-and-how-much-common-lisp-code-to-compile.md) first. The guide is published. The implementation tasks are tracked separately.
+Read the [analysis and implementation guide](../CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/design-doc/01-choosing-when-and-how-much-common-lisp-code-to-compile.md) first.
 
 ## Dependencies
 
@@ -47,6 +47,8 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-03--compiler-through
 - [Changelog](changelog.md)
 
 ## Reader copy
+
+The [implementation edition](../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/sources/implementation-3.txt) includes the final guide and the project report in the `Implementation` folder below the original.
 
 `CTK-CL-PERF-03 Compilation policy and throughput.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
 

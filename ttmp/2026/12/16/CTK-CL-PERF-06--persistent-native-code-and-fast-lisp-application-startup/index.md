@@ -46,6 +46,8 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-06--persistent-nativ
 
 ## Reader copy
 
+The [implementation edition](../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/sources/implementation-6.txt) includes the final guide and the project report in the `Implementation` folder below the original.
+
 `CTK-CL-PERF-06 Native artifacts and startup.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
 
 ## Project report

@@ -72,7 +72,8 @@ try {
     } else {
       const repetitions = mode === 'probe' ? 1 : counts[name];
       run(repetitions, 'warm');
-      run(repetitions, 'sample');
+      // A median of three tolerates one outlying batch. Compare two successive windows.
+      for (let i = 1; i <= 6; i++) run(repetitions, `sample-${i}`);
     }
   }
 } finally {

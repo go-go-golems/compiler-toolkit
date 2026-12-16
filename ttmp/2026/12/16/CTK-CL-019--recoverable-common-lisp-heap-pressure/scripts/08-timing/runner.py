@@ -3,18 +3,16 @@ from hashlib import sha256
 import json
 import subprocess
 import sys
-from sources import digest, here, root, staged
+from sources import staged, verified_inputs
 
-fixture = root/'ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/47-input.lisp'
+action, arg1, arg2, pin = sys.argv[1:]
+fixture, driver = verified_inputs(pin)
 workload = sha256(fixture.read_bytes()).hexdigest()
-drivers = [*here.glob('*'), root/'tools/uu/timed.sh', root/'tools/uu/calib.c']
-driver = digest({p.relative_to(root).as_posix(): p.read_bytes() for p in drivers if p.is_file()})
 variants = {'A': ('before', 'unlimited'), 'B': ('before', 'bounded'),
             'C': ('candidate', 'unlimited'), 'D': ('candidate', 'bounded')}
 orders = ['ABDC', 'BCAD', 'CDBA', 'DACB']
 assert all(set(column) == set(variants) for column in zip(*orders))
 assert len({pair for row in orders for pair in zip(row, row[1:])}) == len(variants) * (len(variants) - 1)
-action, arg1, arg2 = sys.argv[1:]
 label, revision = ('probe', None) if action == 'probe' else (arg1, arg2)
 
 

@@ -608,3 +608,69 @@ for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressur
 PY
 docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```
+
+## Step 10 — Check the actual job identity before repeating timings
+
+Short-batch evidence and the repeated-batch design are in `0fa140f`. Added two groups of three measured samples. A previous verdict surfaced even though the measured workload changed.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Inspected the recorded job identifiers and phase names. Added the full workload digest to each job definition and its independent check in the Python worker. Ran the stage, baseline VM and candidate native probes locally. Submitted the complete nine checks on uu.
+
+### Why
+
+The name of the test and a passing verdict cannot establish which version of a script was executed. At this branch’s base, the Gate tree index excludes files below `ttmp/` and its job definition hashes the supplied command.
+
+### What worked
+
+The new driver emits `sample-1` through `sample-6`. Three local jobs passed with matching content digests between the configuration and received files. The first timing was already verified against its own source and driver fingerprints.
+
+### What didn't work
+
+Request r9523 completed with `9 items, 0 run, 0 shared, 9 already proven`. The logs were for the earlier j9502–j9510 and contained `sample` from the shorter comparison. Excluded these from the repeated-batch qualification. During source discovery, zsh printed `zsh:1: no matches found: /home/manuel/*/go-go-parc`. The vault path is explicit in the writing skill. The source search printed `rg: tools/gate/src/index.ts: No such file or directory (os error 2)`. The relevant implementation lives in tools/gate/cache.ts and tools/gate/src/inputs.ts. The post-probe glob `ls .gate.d/73*.local.ts` returned `zsh:1: no matches found: .gate.d/73*.local.ts`, consistent with the successful unlink.
+
+### What I learned
+
+The coordinator identified a later client fix for inert files in RET7. This isolated comparison uses the old branch and its explicit digest.
+
+### What was tricky to build
+
+The command pin covers the driver, fixture, timing wrapper and CPU calibration program. The separate per-worker digest covers the runtime inventory, actual fixture, driver, backend and budget. The two serve different checks.
+
+### What warrants a second pair of eyes
+
+Inspect `scripts/08-timing/measure.sh` for the positions of all five arguments in the timed subprocess and verify the job pin matches the qualification command.
+
+### What should be done in the future
+
+Retrieve r9524 and inspect all the individual fingerprints and phase names. Submit the timing only after the checks pass on the new driver.
+
+### Code review instructions
+
+Compare `sources/43-verdict.txt` with `sources/44-pin-local.txt`. Read `gate/73-compare.ts` and `scripts/08-timing/sources.py` together.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-stage,cl/storage-check-a-vm,cl/storage-check-a-native,cl/storage-check-b-vm,cl/storage-check-b-native,cl/storage-check-c-vm,cl/storage-check-c-native,cl/storage-check-d-vm,cl/storage-check-d-native; npm run -s gate -- unlink 73-compare.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9523
+for suite in storage-stage storage-check-a-vm storage-check-a-native storage-check-b-vm storage-check-b-native storage-check-c-vm storage-check-c-native storage-check-d-vm storage-check-d-native; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9523 cl/$suite@x64 --tail 42; done
+ls -d /home/manuel/*/go-go-parc /home/manuel/go-go-parc /home/manuel/code/wesen/go-go-golems/go-go-parc /home/manuel/Obsidian/go-go-parc 2>/dev/null || true
+rg -n "ticket|ttmp|fingerprint|match\\(" tools/gate/{inputs.ts,src/inputs.ts,src/index.ts,docs/user-guide.md} |head -58
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-stage,cl/storage-check-a-vm,cl/storage-check-d-native; npm run -s gate -- unlink 73-compare.local.ts
+ls .gate.d/73*.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-stage,cl/storage-check-a-vm,cl/storage-check-a-native,cl/storage-check-b-vm,cl/storage-check-b-native,cl/storage-check-c-vm,cl/storage-check-c-native,cl/storage-check-d-vm,cl/storage-check-d-native; npm run -s gate -- unlink 73-compare.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9524
+docmgr changelog update --ticket CTK-CL-019 --entry 'Detect stale pre-RET7 ticket fingerprints in r9523. Pin the workload in the Gate command, verify its received bytes and prepare independent repeated-batch probes.'
+```
+
+Request r9524 passed with nine fresh jobs. Retrieved the raw logs before freezing the repeated driver. All eight fingerprints differ from the previous eight. The six sample labels each occur twenty times, along with twenty first and twenty warm batches.
+
+```sh
+for suite in storage-stage storage-check-a-vm storage-check-a-native storage-check-b-vm storage-check-b-native storage-check-c-vm storage-check-c-native storage-check-d-vm storage-check-d-native; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9524 cl/$suite@x64 --tail 42; done
+rg -o '"fingerprint": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt |sort|uniq -c; rg -c '^r9524 ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt; rg -o '"phase": "[^"]+"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt |sort|uniq -c
+```

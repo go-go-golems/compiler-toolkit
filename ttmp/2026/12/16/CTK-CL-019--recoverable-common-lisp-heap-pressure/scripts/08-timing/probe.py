@@ -1,8 +1,9 @@
 """Verify the reverse patch, exact inputs and installed source entry points."""
 import subprocess
-from sources import staged, root
+import sys
+from sources import staged, verified_inputs
 
-fixture = root/'ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/47-input.lisp'
+fixture, _ = verified_inputs(sys.argv[1])
 for version in ['before', 'candidate']:
     with staged(version, 'probe.mjs') as (workspace, facts):
         print('STAGE', facts, flush=True)

@@ -39,3 +39,7 @@ Pin isolated before and candidate app graphs, qualify the staged public imports 
 ## 2026-12-16
 
 Checkpoint r9296 passed 366 items and timed request r9517 matched all eight qualified fingerprints. Record the mixed-sign short-batch results and design repeated sampling.
+
+## 2026-12-16
+
+Detect stale pre-RET7 ticket fingerprints in r9523. Pin the workload in the Gate command, verify its received bytes and prepare independent repeated-batch probes.

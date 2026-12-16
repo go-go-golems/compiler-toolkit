@@ -26,6 +26,16 @@ def digest(parts):
     return h.hexdigest()
 
 
+def verified_inputs(pin):
+    fixture = root/'ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/47-input.lisp'
+    drivers = [*here.glob('*'), root/'tools/uu/timed.sh', root/'tools/uu/calib.c']
+    parts = {p.relative_to(root).as_posix(): p.read_bytes() for p in drivers if p.is_file()}
+    driver = digest(parts)
+    parts[fixture.relative_to(root).as_posix()] = fixture.read_bytes()
+    assert digest(parts) == pin, 'Gate workload files differ from their qualification digest'
+    return fixture, driver
+
+
 if __name__ == '__main__':
     manifest = {}
     for name, revision in versions.items():

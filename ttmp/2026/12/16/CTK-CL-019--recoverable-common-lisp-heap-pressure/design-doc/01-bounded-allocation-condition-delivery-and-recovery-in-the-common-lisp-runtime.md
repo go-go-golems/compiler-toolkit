@@ -664,3 +664,20 @@ Keep the four balanced process orders, calibration, counters, capacity and two s
 ## Integrated production checkpoint
 
 The production branch at `c07e5ea` passed [r9296](../sources/31-verdict.txt) with 366 of 366 items freshly run on tree `577ed8df21643a97`. Both x64 and arm64 ran 807 Common Lisp tests with checks off and 807 with checks on. Workbench reported 56 tests per mode on x64. Both x64 typechecks passed. The [request](../sources/31-checkpoint.txt) records the scheduler code revision warning. These numbers describe the configured checkpoint, which does not run every optional conformance program. The separate worker and workload probes complement that verdict.
+
+### Establish which worker actually ran
+
+The repeated-batch qualification exposed an important distinction between reading a file at execution and naming it in a cached verdict. At this ticket's base, `tools/gate/cache.ts` excludes paths under `ttmp/` from the tree index passed to the fingerprint function. The exact workload files can be present in the execution sandbox while a change to those files is absent from the cache key. Changing the loop in `worker.mjs` alone produced [r9523](../sources/43-verdict.txt) with nine previous passes and zero new executions. Its [worker log](../sources/43-repeat-raw.txt) names the previous jobs and contains a single `sample` per workload. A six-batch qualification must include `sample-1` through `sample-6`. Discard this result for the follow-up.
+
+A task-specific fix uses [the comparison suite's command](../gate/73-compare.ts), which this Gate revision includes in the job definition. Build the following SHA-256 digest over the complete script directory, shared Lisp fixture and timing support files. The names are repository-relative paths encoded as UTF-8 and ordered by their bytes. All the names in this experiment are ASCII.
+
+```text
+H = SHA256.initialize()
+for name in sorted(files):
+    H.update(name, NUL, SHA256(bytes_of(name)))
+pin = H.finish()
+```
+
+Pass `pin` as an argument to the staging probe, each of the eight worker probes and the timed request. [The worker setup](../scripts/08-timing/sources.py) recomputes it from the files actually received. A mismatch prevents measuring a different workload. The digest binds the job to the script and fixture contents. Within that job, a separate fingerprint still distinguishes the eight specific runtime, engine and budget combinations. A [three-job local check](../sources/44-pin-local.txt) verified that the TypeScript and Python digest procedures agreed. The earlier short-batch evidence was already matched by the full worker fingerprint, so the discovery does not invalidate those records.
+
+The pin changed the outcome of the qualification. [Request r9524](../sources/45-verdict.txt) ran all nine items on uu. The [new logs](../sources/45-repeat-raw.txt) contain 160 records with distinct fingerprints for each of eight workers. There are 20 `first` rows, 20 `warm` rows and 20 in each of the six measured positions. The staging command and all eight executed workers had the same input pin. The unclocked probes use one repetition throughout.

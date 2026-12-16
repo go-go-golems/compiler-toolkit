@@ -1,0 +1,450 @@
+.ca {
+  container: coding / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.5;
+  --hint: color-mix(in srgb, var(--accent) 6%, var(--bg));
+}
+.ca :is(button, select, input, summary, pre):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.ca-grid {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 192px minmax(0, 1fr) 39%;
+  min-height: 0;
+  flex: 1;
+}
+.ca-rail,
+.ca-chat,
+.ca-project,
+.ca-view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+}
+.ca-rail {
+  border-right: 1px solid var(--line);
+  background: var(--soft);
+}
+.ca-project {
+  border-left: 1px solid var(--line);
+}
+.ca-between,
+.ca-end,
+.ca-actions,
+.ca-context,
+.ca-views,
+.ca-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ca-between,
+.ca-context {
+  justify-content: space-between;
+}
+.ca-end,
+.ca-actions {
+  justify-content: flex-end;
+}
+.ca-actions,
+.ca-links,
+.ca-context {
+  flex-wrap: wrap;
+}
+.ca-head {
+  min-height: 50px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.ca-head strong,
+.ca-threads strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ca-head select {
+  max-width: 72%;
+  font-size: 13px;
+}
+.ca-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ca-status::before {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.ca-status.available {
+  color: var(--green);
+}
+.ca-threads,
+.ca-feed,
+.ca-view {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ca-threads {
+  min-height: 90px;
+  padding: 8px;
+}
+.ca-quiet {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px;
+  overflow-wrap: anywhere;
+}
+.ca-threads button {
+  display: grid;
+  text-align: left;
+  width: 100%;
+  background: transparent;
+  border-color: transparent;
+  padding: 9px;
+}
+.ca-threads button:hover {
+  background: var(--bg);
+}
+.ca-threads button[aria-current] {
+  background: var(--bg);
+  border-color: var(--line);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.ca-settings {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 14px 12px;
+}
+.ca-settings label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ca-settings select {
+  width: 100%;
+  color: var(--ink);
+  padding: 6px 3px;
+}
+.ca-settings > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ca-budget {
+  padding: 0 12px 12px;
+}
+.ca-switch,
+.ca-to-chat {
+  display: none;
+}
+
+.ca-feed {
+  min-height: 75px;
+  padding: 14px 18px;
+}
+.ca-welcome {
+  max-width: 365px;
+  margin: auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 9px;
+  padding: 10px 0;
+}
+.ca-mark {
+  color: var(--accent);
+  font: bold 28px var(--font-code);
+  letter-spacing: -3px;
+}
+.ca-welcome h2 {
+  font-size: 23px;
+  letter-spacing: -0.7px;
+  margin: 0;
+}
+.ca-welcome p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+.ca-welcome button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  padding: 10px 12px;
+}
+.ca-welcome button b {
+  color: var(--accent);
+}
+.ca-msg {
+  margin-bottom: 16px;
+  line-height: 1.58;
+  overflow-wrap: anywhere;
+}
+.ca-msg > small {
+  display: block;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  margin-bottom: 5px;
+}
+.ca-msg > div:not(.ca-step) {
+  white-space: pre-wrap;
+}
+.ca-user {
+  background: var(--soft);
+  padding: 10px 12px;
+  border-radius: 5px;
+}
+.ca-assistant > small:first-child {
+  color: var(--green);
+}
+.ca-error,
+.ca-alert,
+.ca-diff [role='alert'] {
+  color: var(--rust);
+}
+.ca-alert {
+  padding: 6px 12px;
+  background: var(--hint);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.ca-alert button {
+  flex: none;
+}
+.ca-msg .ca-live {
+  font-weight: normal;
+}
+.ca-review,
+.ca-approval {
+  margin: 4px 12px;
+  padding: 10px 12px;
+  background: var(--hint);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--bg));
+  border-radius: 4px;
+}
+.ca-approval {
+  flex: none;
+  overflow: auto;
+  max-height: 55%;
+  overflow-wrap: anywhere;
+}
+.ca-approval p {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.ca-approval pre,
+.ca-step pre {
+  max-height: 160px;
+  overflow: auto;
+  margin: 6px 0;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.ca-step {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  border-radius: 4px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.ca-step summary {
+  cursor: pointer;
+}
+.ca-step summary b {
+  color: var(--violet);
+  font-family: var(--font-code);
+}
+.ca-step summary small {
+  float: right;
+}
+.ca-links {
+  margin-top: 6px;
+}
+.ca-links button,
+.ca-diff button {
+  color: var(--blue);
+  font: 12px var(--font-code);
+  padding: 4px 6px;
+}
+
+.ca-compose {
+  padding: 10px 12px 12px;
+}
+.ca-approval ~ .ca-compose :is(textarea, .ca-context) {
+  display: none;
+}
+.ca-context {
+  color: var(--muted);
+  font: 12px var(--font-code);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.ca-context button {
+  font: inherit;
+  color: var(--ink);
+  padding: 4px 7px;
+  background: var(--soft);
+}
+.ca-context label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ca-input {
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.ca-input:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 12%, transparent);
+}
+.ca-input textarea {
+  display: block;
+  width: 100%;
+  padding: 2px;
+  resize: vertical;
+  border: none;
+  outline: none;
+  margin-bottom: 4px;
+}
+.ca-input button {
+  flex: none;
+}
+.ca-input .primary:enabled {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.ca-input .primary:enabled:hover {
+  filter: brightness(0.9);
+}
+
+.ca-views,
+.ca-switch {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 10px;
+  gap: 3px;
+}
+.ca-views button,
+.ca-switch button {
+  flex: 1;
+  border-color: transparent;
+}
+.ca-path,
+.ca-base {
+  margin: 8px 10px;
+  font: 12px var(--font-code);
+}
+.ca-actions {
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+.ca-actions small {
+  margin-right: auto;
+}
+.ca-diff {
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.ca-change {
+  border: 1px solid var(--line);
+  margin-top: 12px;
+}
+.ca-change > .ca-between {
+  background: var(--soft);
+  padding: 8px 10px;
+}
+.ca-change p {
+  padding: 0 10px;
+}
+.ca-change small {
+  flex: none;
+}
+.ca-add,
+.ca-remove {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 1px 8px;
+}
+.ca-change code {
+  white-space: pre-wrap;
+}
+.ca-change code:empty::before {
+  content: ' ';
+}
+.ca-add {
+  background: color-mix(in srgb, var(--green) 10%, var(--bg));
+}
+.ca-remove {
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+}
+.ca-add small,
+.ca-remove small {
+  min-width: 5ch;
+  text-align: right;
+}
+.ca-add small {
+  color: var(--green);
+}
+.ca-remove small {
+  color: var(--rust);
+}
+
+/* Reserve 192 px for the rail and at least 340 px each for chat and code. */
+@container coding (max-width: 872px) {
+  .ca-switch {
+    display: flex;
+  }
+  .ca-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ca:not([data-panel='Threads']) .ca-rail,
+  .ca:not([data-panel='Chat']) .ca-chat,
+  .ca:not([data-panel='Project']) .ca-project {
+    display: none;
+  }
+  .ca-rail,
+  .ca-project {
+    border: none;
+  }
+  .ca-to-chat {
+    display: block;
+    margin: 10px;
+  }
+  .ca-switch button,
+  .ca-actions button,
+  .ca-input button,
+  .ca-end button {
+    min-height: 38px;
+  }
+  .ca-feed {
+    padding: 12px;
+  }
+  .ca-input textarea {
+    font-size: 16px;
+  }
+  .ca-approval {
+    max-height: 65%;
+  }
+}

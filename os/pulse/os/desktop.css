@@ -1,0 +1,307 @@
+.instrument {
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.instrument button,
+.ledger button,
+article button {
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--hair);
+  background: var(--bg);
+  padding: 6px 9px;
+  cursor: pointer;
+}
+.instrument button:hover,
+.route button[aria-pressed='true'],
+.ledger button:hover {
+  background: var(--focus);
+  color: var(--blue);
+}
+.line,
+.widgets,
+.route {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.line {
+  font: 12px/1.5 var(--font-code);
+  padding: 8px;
+  color: var(--ink-2);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 3px;
+}
+.steps button {
+  font: 11px var(--font-code);
+  padding: 9px 0;
+  border-radius: 3px;
+}
+.steps .hit,
+.widgets button:first-child {
+  background: #097961;
+  color: white;
+}
+.steps .now {
+  outline: 2px solid #e98738;
+}
+.widgets > div {
+  width: 100%;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 22px,
+      var(--hair) 23px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent,
+      transparent 22px,
+      var(--hair) 23px
+    );
+  border: 1px solid var(--hair);
+}
+.widgets label,
+.instrument label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.instrument input {
+  width: 90px;
+  accent-color: #097961;
+}
+.widgets output {
+  color: var(--green);
+}
+.route button {
+  font: 11px var(--font-code);
+  flex: 1;
+}
+.counts {
+  font-size: 11px;
+}
+.ledger {
+  overflow: auto;
+  min-height: 0;
+}
+.ledger button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 14% 40% 26% 20%;
+  text-align: left;
+  font: 12px var(--font-code);
+  border: none;
+  border-bottom: 1px solid var(--hair);
+}
+.ledger em {
+  color: var(--green);
+}
+.ledger p {
+  padding: 0 12px;
+  color: var(--ink-2);
+}
+.permission {
+  padding: 10px;
+  border-bottom: 1px solid var(--hair);
+}
+.btn.solid {
+  background: var(--ink);
+  color: var(--bg);
+}
+.btn:disabled {
+  opacity: 0.4;
+}
+.instrument {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.widgets > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.widgets canvas {
+  max-height: 135px;
+}
+.steps {
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+}
+.steps button {
+  min-width: 0;
+}
+.route button {
+  white-space: nowrap;
+  padding: 6px 4px;
+}
+.line {
+  padding: 5px;
+}
+.ledger small {
+  font-size: 11px;
+}
+.ledger button {
+  grid-template-columns: 14% 41% 25% 20%;
+}
+.instrument {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.readout[role='status'] {
+  color: var(--green);
+}
+
+.catalog {
+  width: min(1000px, 94vw);
+  height: min(720px, 90vh);
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0;
+  box-shadow: 0 20px 90px #0003;
+}
+.catalog::backdrop {
+  background: #13243166;
+}
+.catalog[open],
+.catalog section {
+  display: flex;
+  flex-direction: column;
+}
+.catalogHead,
+.catalog footer,
+.catalog .files {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.catalogHead {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 16px;
+}
+.catalogHead span,
+.catalog footer,
+.catalog small {
+  color: var(--ink-2);
+  font: 12px var(--font-code);
+}
+.catalogBody {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.catalog nav {
+  padding: 12px;
+  border-right: 1px solid var(--hair);
+  overflow: auto;
+}
+.catalog small {
+  display: block;
+  margin: 18px 10px 8px;
+  letter-spacing: 1px;
+}
+.catalog nav button,
+.files button {
+  border: 0;
+  cursor: pointer;
+  color: var(--ink);
+  background: transparent;
+  border-radius: 4px;
+  font: inherit;
+  padding: 10px;
+}
+.catalog nav button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  margin-bottom: 4px;
+}
+.catalog nav button span {
+  font: 11px var(--font-code);
+  color: var(--ink-2);
+}
+.catalog button[aria-pressed='true'],
+.catalog button[aria-pressed]:hover {
+  background: var(--focus);
+  color: var(--blue);
+}
+.catalog section {
+  min-height: 0;
+  overflow: auto;
+  padding: 22px;
+}
+.catalog h2 {
+  font-size: 22px;
+  margin: 0;
+}
+.catalog p {
+  line-height: 1.5;
+  margin: 8px 0 14px;
+  max-width: 74ch;
+}
+.catalog .files {
+  flex-wrap: wrap;
+  gap: 4px;
+  font: 13px var(--font-code);
+}
+.catalog .preview {
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  border: 1px solid var(--hair);
+  margin: 8px 0 16px;
+}
+.catalog footer {
+  justify-content: space-between;
+}
+@media (max-width: 740px) {
+  .catalogBody {
+    display: flex;
+    flex-direction: column;
+  }
+  .catalog nav {
+    max-height: 25%;
+  }
+  .catalog section {
+    flex: 1;
+    padding: 10px;
+  }
+  .catalog nav button span {
+    display: none;
+  }
+}
+.steps button,
+.steps select {
+  width: 100%;
+  padding: 5px 0;
+  text-align: center;
+}
+.steps select {
+  appearance: none;
+  cursor: pointer;
+  font: 11px var(--font-code);
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--hair);
+  border-top: 0;
+}
+.steps select.manual {
+  color: var(--rust);
+  font-weight: bold;
+}
+.steps {
+  grid-template-columns: repeat(auto-fit, minmax(26px, 1fr));
+}

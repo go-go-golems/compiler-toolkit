@@ -1,4 +1,4 @@
-import { tk } from '@go-go-golems/compiler-toolkit';
+import { tk, type AnyBuilder, type AnyValue } from '@go-go-golems/compiler-toolkit';
 import { mid, verifyMid, type MidProgram } from '@go-go-golems/ctk-mid';
 import type { CoreProgram, Expr } from './core.ts';
 import type { Word } from './heap.ts';
@@ -138,17 +138,21 @@ export function kernel(world: World, core: CoreProgram): Kernel | undefined {
   return { id, arity, dependencies: [...dependencies], bound, operations, result };
 }
 
+/** Emit the proved operations on raw integers. Entry and tag checks belong to the caller. */
+export function emitKernel(b: AnyBuilder, k: Kernel, args: readonly AnyValue[]): AnyValue {
+  const slots = [...args];
+  for (const op of k.operations) {
+    slots.push(op.op === 'const' ? b['i64.const'](op.value)
+      : b['i64.' + op.op](slots[op.left], slots[op.right]));
+  }
+  return slots[k.result];
+}
+
 /** Emit a fresh, verified scalar program. Operands and result are untagged. */
 export function lowerKernel(k: Kernel): MidProgram {
   const p = mid.program();
   const run = p.declare('run', Array(k.arity).fill('i64'), ['i64']);
-  p.define(run, (b, ...slots) => {
-    for (const op of k.operations) {
-      slots.push(op.op === 'const' ? b['i64.const'](op.value)
-        : b['i64.' + op.op](slots[op.left], slots[op.right]));
-    }
-    b.ret(slots[k.result]);
-  });
+  p.define(run, (b, ...args) => b.ret(emitKernel(b, k, args)));
   p.exportFunction('run', run);
   const program = p.finish();
   program.ir.apply(tk.std.verifySSA);

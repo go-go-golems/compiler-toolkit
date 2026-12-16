@@ -517,3 +517,57 @@ Read `52-ctk.mjs` around the STATS branch and `53-drive.py` around `verify_prepa
 ### Technical details
 
 Preparation starts at worker code after module imports. The caller clock measures only the REPORT block. The charged sum intentionally omits the separate PING calibration block, before and after statistics commands and final forced validation.
+
+## Step 10: Reconcile the charged intervention
+
+**Commit (shared harness and explicit intervention)** — `4cd6823`. Gate r11078 passed the original scanner and new preparation checks on uu and bling. Gate r11086 ran all 16 measured workers. The intervention changed the first relocation but did not yield a uniform improvement in response maxima or charged time.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 5.
+
+**Assistant interpretation** — Evaluate measured, charged outcomes and resist inferring mechanism from moved words alone.
+
+**Inferred user intent** — Choose a practical next step without prematurely changing heap policy.
+
+### What I did
+
+- Collected the [four check verdicts](../sources/53-first.txt) and raw host logs. Submitted `PATH="/tmp/ctk-perf07-closures/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf07-closures/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources tools/bench/uu.sh clperf07-service-prime` via tmux. The timing job used CPU 15 for 248 seconds.
+- Replayed `python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/53-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-prime.jsonl` with default worker, `--events` and `--ranges` modes. Examined all per-worker response maxima, compaction indices and preparation charges.
+- Removed the local link with `npm run -s gate -- unlink 85-service-prime.local.ts`. Stored all receipts and tables with the [analysis](../reference/53-moving-the-first-collection-before-service.md).
+
+### Why
+
+The 52 study showed that the first compaction was the largest pause in every worker. An intervention with the same automatic collection count and much less first movement is a stronger test of that explanation.
+
+### What worked
+
+All 16 measured workers agreed on real application state probes, tagged allocations, allocated words, VM dispatches and calls. The immediate collection moved 39,053 words. The first automatic collection then moved only 99 or 267 words depending on capacity. It occurred two requests later.
+
+### What didn't work
+
+No Gate or reader failure. The movement-only explanation failed in large workers. The first compact became shorter but the associated maximum became larger in all four rotations. Only 39.1–41.0% of the slowest large primed request was inside the measured collector.
+
+### What I learned
+
+At default capacity the median worker maximum fell from 73.84 to 55.75 ms but the charged median through 1,000 reports rose from 11.895 to 12.650 seconds. At larger capacity those directions reversed. No general policy follows from these measurements.
+
+### What was tricky to build
+
+The intervention is already in preparation and never added again. The paired service block excludes the independent PING block. The short correctness images differed in movement and must not be pooled with the timing image.
+
+### What warrants a second pair of eyes
+
+Review the post-primer state, charged sums and the unmeasured portions of the first large primed response. Do not label that unmeasured time as V8 collection.
+
+### What should be done in the future
+
+Instrument allocator and runtime phases before pursuing a new collector architecture based on these maxima. Repeat on independent image builds to study movement sensitivity.
+
+### Code review instructions
+
+Read [the raw campaign](../sources/clperf07-service-prime.jsonl), [worker evidence](../sources/53-workers.tsv) and [compaction intervals](../sources/53-events.tsv). The report gives commands for all three views.
+
+### Technical details
+
+The prior and current reader revisions share the same earlier observations. The new report separates per-worker medians, largest observations and the exact first collection's words moved. The pre-service charge does not include Node launch or imports.

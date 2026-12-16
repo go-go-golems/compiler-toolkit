@@ -27,3 +27,7 @@ Reopened physical Unicode files in eea7aa7, checked all 35 bases and compared 14
 ## 2026-12-16
 
 Recorded checkpoint r9492, both architecture and checking modes, and original chapter receipts. The five narrow fields and separate exact decimal calculations are retained as archive differences.
+
+## 2026-12-16
+
+r9492 completed all 369 checkpoint items. Both x64 engines retained 6,741 matching chapter results out of 6,747. Guide verified on reMarkable. Report in go-go-parc 03617b3. Combined qualification tracked separately.

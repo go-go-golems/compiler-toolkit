@@ -2,7 +2,7 @@ import { EntryPlan, type Backend, type Deployment, type Executable, type FormGra
 import { fromCore, type Bytecode, type Code, type Instruction } from './bytecode.ts';
 import { effect } from './native-abi.ts';
 import type { Context, CoreProgram } from './core.ts';
-import type { Word } from './heap.ts';
+import type { Heap, Word } from './heap.ts';
 import type { Arity } from './primitives.ts';
 import { eql } from './equality.ts';
 import { checked, primitives } from './primitives.ts';
@@ -132,6 +132,8 @@ export class Machine {
   private floor = 0;
   private running = false;
   onFault?: (problem: LispFault) => never;
+  storage?: { refusal: LispFault; reservation: ReturnType<Heap['reservation']> };
+  private recoveryExit?: Transfer;
   /** Selection is passive. The native identity check can ask whether a
    * function requires observation without reporting a call to that function. */
   observeCall?: (fn: Word) => ((args: Word[]) => OnReturn | undefined) | undefined;
@@ -464,6 +466,12 @@ export class Machine {
         const record = f.controls.pop()!;
         f.stack.length = record.depth;
         if ('destination' in transfer && record === transfer.destination) {
+          // An unrelated exit in a handler or protected cleanup must not
+          // close the allowance while the selected packet is still pending.
+          if (transfer === this.recoveryExit) {
+            this.recoveryExit = undefined;
+            this.storage!.reservation.delivered();
+          }
           if (record.kind === 'tagbody') {
             f.controls.push(record);
             f.pc = record.targets[transfer.index!];
@@ -715,9 +723,29 @@ export class Machine {
     }
   }
 
+  /** An ordinary fault can exhaust the arena while preparing its condition.
+   * Hand off to the prepared record once. A failure during that delivery
+   * unwinds normally, without another attempt at reporting pressure. */
+  private dispatchFault(cause: unknown): unknown {
+    const { onFault, storage } = this;
+    if (!onFault || !(cause instanceof LispFault)) return cause;
+    if (!storage || cause !== storage.refusal) {
+      try { return onFault(cause); }
+      catch (exit) {
+        if (!storage || exit !== storage.refusal) return exit;
+      }
+    }
+    try { return onFault(storage.refusal); }
+    catch (exit) {
+      if (exit instanceof Crossing) this.recoveryExit = exit.transfer;
+      return exit;
+    }
+  }
+
   private drive(start: () => Packet | undefined): Packet {
     const floor = this.frames.length, dynamic = this.dynamic.length;
     const previous = this.floor, outer = this.running;
+    if (!outer) this.storage?.reservation.enter();
     const restoreTypes = this.world.types.enter(this);
     const release = outer ? undefined : this.world.heap.roots(() => this.roots());
     this.floor = floor;
@@ -725,10 +753,7 @@ export class Machine {
     try {
       let direct: Packet | undefined;
       try { direct = start(); }
-      catch (cause) {
-        if (cause instanceof LispFault && this.onFault) this.onFault(cause);
-        throw cause;
-      }
+      catch (cause) { throw this.dispatchFault(cause); }
       if (direct !== undefined) return direct;
       for (;;) {
         const frame = this.frames[this.frames.length - 1];
@@ -765,10 +790,7 @@ export class Machine {
           if (result) return result;
         } catch (cause) {
           if (this.frames.length === floor) throw cause;
-          if (cause instanceof LispFault && this.onFault) {
-            try { this.onFault(cause); }
-            catch (result) { cause = result; }
-          }
+          cause = this.dispatchFault(cause);
           if (cause instanceof Crossing) {
             this.unwind(cause.transfer);
             continue;
@@ -784,7 +806,11 @@ export class Machine {
       this.dynamic.length = dynamic;
       this.floor = previous;
       this.running = outer;
-      if (!outer) this.prune();
+      if (!outer) {
+        this.storage?.reservation.leave();
+        this.recoveryExit = undefined;
+        this.prune();
+      }
     }
   }
 }

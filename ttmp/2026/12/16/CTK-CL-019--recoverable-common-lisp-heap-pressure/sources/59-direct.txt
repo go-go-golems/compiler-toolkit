@@ -1,0 +1,19 @@
+.gate.d/76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/cl19-direct-3960f94-replay for ctk-cl-019-storage on tree f7167d8d3d84bec0 (HEAD 8ddf511 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree f7167d8d3d84bec0 in 5.8 s
+submitted r9881: timing timing/cl19-direct-3960f94-replay: 1 items, expected about 10 min (measured times)
+[1:00] r9881: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[2:00] r9881: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[3:00] r9881: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[4:00] r9881: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+PASS  timing timing/cl19-direct-3960f94-replay (r9881) on tree f7167d8d3d84bec0 after 4:13: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 8276e4d6a231; this checkout is tree 634afb1e5f8a25ba)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j9882: at its start 4 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9878 bench/timed), load 6.99 11.12 13.57
+timed job j9882: at its end 4 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream), load 6.67 8.73 12.00
+results: /tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.jsonl, cl19-direct-3960f94-replay.state.txt
+removed .gate.d/76-host.local.ts

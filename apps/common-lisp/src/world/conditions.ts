@@ -3,7 +3,7 @@ import type { MethodTable } from './generics.ts';
 import { ConditionClasses } from './condition-classes.ts';
 import { stopAt, type Debugger } from './debugger.ts';
 import type { MacroRuntime } from './expand.ts';
-import { fault, typeFault, type LispFault } from './faults.ts';
+import { fault, typeFault, LispFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
 import { Output } from './output.ts';
@@ -20,6 +20,7 @@ export type Prompt = (message: string) => string | undefined;
 export class Conditions {
   private readonly world: World;
   private readonly machine: Machine;
+  private prepared?: ReturnType<World['retain']>;
   readonly classes: ConditionClasses;
   private readonly restarts: Restarts;
   private readonly handlers: Word;
@@ -94,7 +95,21 @@ export class Conditions {
     machine.onFault = problem => this.problem(problem);
   }
 
+  /** The final world must already own its classes, including after restore.
+   * CTK-CL-019 scripts/02-demand measured 44 charged words through the
+   * longest complete callback, restart and debugger paths on both ISAs. */
+  prepareStorage() {
+    const { world, machine } = this;
+    if (world.heap.describe().maxWords === Number.MAX_SAFE_INTEGER) return;
+    this.prepared = world.retain(this.classes.allocate(world.cl('STORAGE-CONDITION')));
+    const refusal = new LispFault('heap word limit exceeded', 'STORAGE-CONDITION', {});
+    machine.storage = { refusal, reservation: world.heap.reservation(44, refusal) };
+  }
+
   close() {
+    this.prepared?.release();
+    this.prepared = undefined;
+    this.machine.storage = undefined;
     this.machine.onFault = undefined;
     this.classes.close();
   }
@@ -206,7 +221,8 @@ export class Conditions {
     const { world: w } = this;
     return w.heap.scope(keep => {
       const pairs = Object.entries(problem.fields).flatMap(([k, v]) => [w.keyword(k), keep(v)]);
-      const condition = keep(this.classes.make(w.cl(problem.type), pairs));
+      const condition = problem === this.machine.storage?.refusal
+        ? this.prepared!.get() : keep(this.classes.make(w.cl(problem.type), pairs));
       this.signal(condition);
       return this.enter(condition, problem.message);
     });

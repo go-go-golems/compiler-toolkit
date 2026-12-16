@@ -1,0 +1,104 @@
+#gate node_modules ready
+#gate cl/storage-late: python3 -B ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/10-costs.py ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-repeat-ea0e106.jsonl
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/952938-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T09:19:41.339Z
+#gate enforced: 6 of the tree's 9741 files (its declared inputs), traced
+Qualified 160 observations for 8 separate workers
+A native v24.18.0 852c68b42b9e646c52a37daf3e11caae9179ef9866ded521451e865546b9dfbe
+A vm v24.18.0 7d72b415984519e4cb7cfcb49dbea7df4baa6600d6fbe878fdfdea0a19c90f17
+B native v24.18.0 baae2e3ee6f5b1381829899afb2499aefde5dc12e28420df944de0296253e241
+B vm v24.18.0 da855959b1e19ea71a5b409cfd7bea5b81cdeaf1f943b7344407b8af972fffdf
+C native v24.18.0 97fd133453286a9a6b433f48cb25cd70805a939a3ae605fccc9fa90c3c507fe1
+C vm v24.18.0 0124b1c3a00ee136a01123b24bab6be58a2cf624c519bcd09fe61c27b5352d52
+D native v24.18.0 c8baad23de5bb20d9314dcc03c90d7a2d75f1f66f41d48f4c63a42734438e7c8
+D vm v24.18.0 558a2b2db07c435ea19977491d53bfbb735ce053c77bf06e59afd427964bd4a7
+cl19-repeat-ea0e106 revisions ['ea0e106+'] records 791
+vm SUM-KERNEL: 4 rounds, 0/96 samples < 100ms
+  reps: [64]  calls: [64]  words: [0]  entries: [0]  gc: [0]  live: [3546, 3548, 3549, 3550, 3551]
+    batch 1 us, median 1973.9919 range 1826.3694..2670.7643
+    batch 2 us, median 1827.1179 range 1643.8418..2387.9845
+    batch 3 us, median 1786.1012 range 1643.5906..2621.1963
+    batch 4 us, median 1760.3130 range 1654.4937..2369.0363
+    batch 5 us, median 1703.9083 range 1640.9701..2259.1974
+    batch 6 us, median 1835.1110 range 1688.9136..2260.2681
+          us A B C D: 1795.2179 1731.6975 1853.0822 1714.0455
+         cpu A B C D: 1795.6250 1731.8516 1853.1172 1714.1328
+       first A B C D: 24337.7705 23074.1395 21980.9560 22719.1935
+   warmRatio A B C D: 0.5120 0.5327 0.5740 0.5190
+       early A B C D: 1868.8009 1765.2935 1885.4435 1821.2721
+   lateEarly A B C D: 0.9761 0.9814 0.9857 0.9583
+  D/C: -4.74% [-15.28,+26.22] CPU -4.73% rounds +26.22 -15.28 +4.06 -13.54
+  C/A: +2.30% [-4.33,+11.44] CPU +2.29% rounds -4.33 +2.52 +2.08 +11.44
+  D/B: -0.97% [-12.20,+27.79] CPU -0.98% rounds +27.79 -1.46 -12.20 -0.48
+  B/A: -4.34% [-11.86,+20.98] CPU -4.36% rounds -5.50 -11.86 +20.98 -3.18
+vm LIST-KERNEL: 4 rounds, 77/96 samples < 100ms
+  reps: [32]  calls: [32]  words: [24576]  entries: [0]  gc: [1]  live: [3546, 3548, 3549, 3550, 3551]
+    batch 1 us, median 3140.0061 range 2892.5204..4062.9489
+    batch 2 us, median 3120.8093 range 2920.1001..3530.1438
+    batch 3 us, median 2845.2596 range 2586.2791..3503.9208
+    batch 4 us, median 2437.7258 range 2252.2347..2919.1150
+    batch 5 us, median 2500.9168 range 2285.4900..2947.5550
+    batch 6 us, median 2752.9282 range 2576.7251..3326.4547
+          us A B C D: 2492.9322 2452.3379 2541.6900 2524.4207
+         cpu A B C D: 2493.4219 2452.7812 2542.1094 2524.4375
+       first A B C D: 4078.3680 4142.3230 4962.9005 4545.2470
+   warmRatio A B C D: 0.8276 0.8333 0.8443 0.8676
+       early A B C D: 3086.9267 3040.7783 3126.4017 3015.0516
+   lateEarly A B C D: 0.7894 0.7990 0.8178 0.8131
+  D/C: -0.52% [-17.18,+26.28] CPU -0.54% rounds +8.83 -9.88 +26.28 -17.18
+  C/A: -0.62% [-8.91,+14.07] CPU -0.62% rounds -8.57 +7.34 -8.91 +14.07
+  D/B: +2.62% [-4.30,+17.32] CPU +2.60% rounds +4.40 +0.83 +17.32 -4.30
+  B/A: -3.01% [-4.69,-1.29] CPU -3.01% rounds -4.69 -4.06 -1.95 -1.29
+vm CONS: 4 rounds, 0/96 samples < 100ms
+  reps: [256]  calls: [65536]  words: [196608]  entries: [0]  gc: [15]  live: [3549, 3551, 3552, 3553, 3554]
+    batch 1 us, median 2.0909 range 1.9010..2.8494
+    batch 2 us, median 1.9412 range 1.8589..3.0473
+    batch 3 us, median 1.9486 range 1.8417..2.7863
+    batch 4 us, median 2.2734 range 2.1183..2.6437
+    batch 5 us, median 2.3876 range 2.2760..2.8890
+    batch 6 us, median 2.0181 range 1.9011..2.5406
+          us A B C D: 2.2347 2.1941 2.2922 2.4119
+         cpu A B C D: 2.2304 2.1876 2.2887 2.4120
+       first A B C D: 2.3586 2.2803 2.2597 4.0707
+   warmRatio A B C D: 0.7659 0.7765 0.8100 0.7569
+       early A B C D: 1.9501 1.9266 1.9465 2.5665
+   lateEarly A B C D: 1.1510 1.1423 1.1705 0.9358
+  D/C: +5.26% [-2.77,+23.83] CPU +5.42% rounds +0.48 +10.04 +23.83 -2.77
+  C/A: -1.31% [-3.63,+9.13] CPU -1.28% rounds -3.63 -1.43 -1.18 +9.13
+  D/B: +10.92% [+1.81,+22.11] CPU +11.34% rounds +3.62 +18.23 +22.11 +1.81
+  B/A: -3.17% [-8.26,+4.22] CPU -3.13% rounds -6.55 -8.26 +0.21 +4.22
+native SUM-KERNEL: 4 rounds, 0/96 samples < 100ms
+  reps: [64]  calls: [64]  words: [0]  entries: [98688]  gc: [0]  live: [3546, 3548, 3549, 3551]
+    batch 1 us, median 2548.9510 range 2265.0660..3601.5177
+    batch 2 us, median 2497.9651 range 2272.7932..3580.8132
+    batch 3 us, median 2524.4620 range 2221.1641..3509.5008
+    batch 4 us, median 2426.4687 range 2206.1090..3402.1132
+    batch 5 us, median 2650.2265 range 2251.5907..3497.4139
+    batch 6 us, median 2705.1511 range 2464.8151..3815.2382
+          us A B C D: 2978.9582 2417.7340 2522.1155 2508.5857
+         cpu A B C D: 2979.1641 2417.3906 2522.0625 2508.9141
+       first A B C D: 26207.4145 24410.0150 23726.9975 24532.5990
+   warmRatio A B C D: 0.7853 0.7299 0.7336 0.7439
+       early A B C D: 2876.2026 2522.0540 2450.1707 2410.3563
+   lateEarly A B C D: 1.0559 0.9935 0.9990 0.9790
+  D/C: -0.81% [-16.08,+2.77] CPU -0.79% rounds +1.70 -3.32 +2.77 -16.08
+  C/A: -5.95% [-32.60,+5.94] CPU -5.97% rounds -14.84 +2.93 -32.60 +5.94
+  D/B: -1.58% [-4.10,+8.01] CPU -1.58% rounds -4.10 +8.01 -0.09 -3.07
+  B/A: -8.98% [-30.67,-7.87] CPU -9.00% rounds -9.70 -7.87 -30.67 -8.27
+native LIST-KERNEL: 4 rounds, 65/96 samples < 100ms
+  reps: [16]  calls: [16]  words: [12288]  entries: [28800]  gc: [0]  live: [3546, 3548, 3549, 3551]
+    batch 1 us, median 8550.6577 range 7197.6825..12310.7591
+    batch 2 us, median 5881.8193 range 4921.1159..7833.5944
+    batch 3 us, median 4525.0777 range 3690.5432..6962.2420
+    batch 4 us, median 4815.2439 range 4270.6564..7298.7773
+    batch 5 us, median 4028.8165 range 3837.6791..6698.0739
+    batch 6 us, median 4046.1785 range 3654.2101..6633.9741
+          us A B C D: 4986.3704 4412.0221 3938.2609 4220.9801
+         cpu A B C D: 4986.6250 4413.0312 3939.0938 4222.0312
+       first A B C D: 9881.0920 9303.4685 8533.4905 9072.7485
+   warmRatio A B C D: 0.9276 0.8655 0.8833 0.9504
+       early A B C D: 6040.4789 5518.3526 5217.1175 6058.6370
+   lateEarly A B C D: 0.8131 0.7991 0.7827 0.7744
+  D/C: +3.44% [-12.10,+11.87] CPU +3.43% rounds +11.87 +0.18 +6.70 -12.10
+  C/A: -8.06% [-29.19,-1.45] CPU -8.05% rounds -14.65 -1.45 -29.19 -1.46
+  D/B: -4.84% [-15.32,+2.52] CPU -4.84% rounds -9.99 +0.32 +2.52 -15.32
+  B/A: +0.35% [-26.30,+6.08] CPU +0.34% rounds +6.08 -1.59 -26.30 +2.29

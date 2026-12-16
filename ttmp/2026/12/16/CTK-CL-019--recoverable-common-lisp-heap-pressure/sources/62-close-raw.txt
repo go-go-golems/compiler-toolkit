@@ -1,0 +1,22 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+r9892 cl/storage-dispose @x64 (job j9893 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j9893/log, its last 8 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/storage-dispose: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/12-dispose.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j9893/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T09:54:39.380Z
+    | #gate enforced: 574 of the tree's 9793 files (its declared inputs), traced
+    | {"arch":"x64","checks":false,"restored":false,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}
+    | {"arch":"x64","checks":false,"restored":true,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}
+    | {"arch":"x64","checks":true,"restored":false,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}
+    | {"arch":"x64","checks":true,"restored":true,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3261},{"where":"inside-disposer","usedWords":3259},{"where":"after-close","usedWords":3255}]}
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+r9892 cl/storage-dispose @arm64 (job j9894 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j9894/log, its last 8 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/storage-dispose: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/12-dispose.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j9894/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T09:54:39.141Z
+    | #gate enforced: 574 of the tree's 9793 files (its declared inputs), traced
+    | {"arch":"arm64","checks":false,"restored":false,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3260},{"where":"inside-disposer","usedWords":3258},{"where":"after-close","usedWords":3254}]}
+    | {"arch":"arm64","checks":false,"restored":true,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3260},{"where":"inside-disposer","usedWords":3258},{"where":"after-close","usedWords":3254}]}
+    | {"arch":"arm64","checks":true,"restored":false,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3258},{"where":"inside-disposer","usedWords":3256},{"where":"after-close","usedWords":3252}]}
+    | {"arch":"arm64","checks":true,"restored":true,"visits":1,"snapshots":[{"where":"idle-with-replacement-packet","usedWords":3258},{"where":"inside-disposer","usedWords":3256},{"where":"after-close","usedWords":3252}]}

@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:01] r9501: 0 of 9 items have an outcome; 0 jobs running, 9 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[2:01] r9501: 0 of 9 items have an outcome; 0 jobs running, 9 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[3:01] r9501: 0 of 9 items have an outcome; 0 jobs running, 9 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[4:00] r9501: 0 of 9 items have an outcome; 0 jobs running, 9 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/019-storage (r9501) on tree e42dddb75cc81785 after 5:22: 9 items, 9 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-stage,cl/storage-check-a-vm,cl/storage-check-a-native,cl/storage-check-b-vm,cl/storage-check-b-native,cl/storage-check-c-vm,cl/storage-check-c-native,cl/storage-check-d-vm,cl/storage-check-d-native: part of test's plan
+  (judged by the expectations it was submitted with, config 69ab7f807a10; this checkout is tree e9851d5493c2894c)
+pass  cl/storage-stage @x64                uu        ok 1
+pass  cl/storage-check-a-vm @x64           uu        ok 1
+pass  cl/storage-check-a-native @x64       uu        ok 1
+pass  cl/storage-check-b-vm @x64           uu        ok 1
+pass  cl/storage-check-b-native @x64       uu        ok 1
+pass  cl/storage-check-c-vm @x64           uu        ok 1
+pass  cl/storage-check-c-native @x64       uu        ok 1
+pass  cl/storage-check-d-vm @x64           uu        ok 1
+pass  cl/storage-check-d-native @x64       uu        ok 1

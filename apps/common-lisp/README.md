@@ -1246,6 +1246,10 @@ try {
   stops at unconditional services. The machine retains the full activation for GC and debugging.
   A failed kernel guard enters the ordinary generated body. A failed call guard invokes
   the already evaluated callable with the original operands.
+- Case-sensitive character predicates compare Unicode scalar values in ordinary generated code,
+  restartable loops and packed calls. The [guard](src/world/native-arithmetic.ts) checks every
+  argument, even after a false relation. Case folding and all-pairs `CHAR/=` with three or
+  more operands use the ordinary primitive.
 - `specialize` receives a `Specialization` once per candidate at build time. A `'call'`
   describes the original operator at a single PC. A `'kernel'` has an interval
   proof. A `'loop'` describes a complete [private loop](src/world/native-loop.ts)

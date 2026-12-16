@@ -157,3 +157,73 @@ Read the new profile table and selected-design subsection. Compare the four host
 ### Technical details
 
 All census totals in the design are for two complete reports in `r11137`. Timings still come solely from the archived PERF-07 runs.
+
+## Step 3: Lower ordered character comparisons through the existing immediate guard
+
+After the coordinator verified the reMarkable upload of the `83deb3a` revision, I merged PERF-08's existing worker and census protocol. The shared comparison code now emits a relation on encoded Unicode scalars only after independently checking every tag. This applies to ordinary calls, private loops and nested native calls.
+
+### Prompt Context
+
+**User prompt** — Step 1, implementation after publication.
+
+**Assistant interpretation** — Keep the new operation in the existing builder policy and require real machine evidence for valid and invalid operands.
+
+**Inferred user intent** — Extend the shared compiler mechanism with tests that expose incorrect shortcuts in the fast path.
+
+**Commits** — `83deb3a` revised the guide with the measured selection. `fe43a3a` merged the PERF-08 harness at `dff0225` without rewriting either guide.
+
+### What I did
+
+- Ran `npm ci --offline --ignore-scripts --no-audit --no-fund`. It installed 40 packages in the isolated worktree.
+- Reused `comparison` from `text-forms.ts` to select case-sensitive relations and the established Mid operations for exact comparisons. Checked earlier unsigned i64 comparisons in `native-stack-mid.ts` and the window whitelist.
+- Added paired native and WebAssembly tests for Unicode order, equality, mixed tags, a late type error, distinctness, folded predicates, a restartable loop and a packed recursive caller.
+- Linked the ticket-only suite with `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/77-reads.ts`. Its scope is the workspace type check followed by this test file with checks enabled.
+
+### Why
+
+A tagged character is a monotonically increasing encoding of the Unicode scalar. An arithmetic tag test based on the bitwise OR of all operands cannot establish that every tag equals 11. A trailing fixnum zero leaves the OR unchanged.
+
+### What worked
+
+The elevated plan selected precisely one job on each native architecture. Gate `r11146` passed both, running two tests per engine in the paired test definitions. See [the receipt](../sources/01-char.log). No local tests or timings ran.
+
+### What didn't work
+
+```text
+$ rg -n 'character.*(error|α)|handler-case.*type-error|CHAR<=' apps/common-lisp/test/strings.test.ts | head -10
+rg: apps/common-lisp/test/strings.test.ts: IO error for operation on apps/common-lisp/test/strings.test.ts: No such file or directory (os error 2)
+$ npm run -s gate -- plan test --base 23216db --suites cl/guarded-reads | tail -14
+gate: Command failed: git -C /tmp/ctk-perf09-reads add -A
+error: unable to create temporary file: Read-only file system
+error: apps/common-lisp/src/world/native-arithmetic.ts: failed to insert into database
+error: unable to index file 'apps/common-lisp/src/world/native-arithmetic.ts'
+fatal: updating files failed
+```
+
+Repository search located `world-strings.test.ts`. The Git object database is shared and read-only to a sandboxed Gate client. Repeating the plan with reviewed access produced the expected two jobs.
+
+### What I learned
+
+A declined ordinary call and a loop or peer optimization have independent selection. The matched comparison will use the same entry set with and without the ordinary operators.
+
+### What was tricky to build
+
+A false comparison does not exempt later operands from type checks. The test checks the datum supplied by the Lisp type condition and that exactly one original call was requested.
+
+### What warrants a second pair of eyes
+
+Check that the parser recognizes only exact character relations here and does not accidentally accept folded string calls. General distinctness needs all-pairs checking, so the primitive retains higher arities.
+
+### What should be done in the future
+
+Add checked indexed reads and a service ablation that separately shows the effect of admission, comparisons and reads.
+
+### Code review instructions
+
+Review the small changes in `native-arithmetic.ts`. Follow the negative cases in `native-reads.test.ts` and check the two architecture lines in the receipt.
+
+### Technical details
+
+```sh
+tmux new-session -d -s ctk09-01-char -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/guarded-reads --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/01-char.log 2>&1'
+```

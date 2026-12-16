@@ -1,4 +1,5 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
+import { comparison } from '../text-forms.ts';
 import type { Word } from './heap.ts';
 import type { World } from './world.ts';
 
@@ -18,7 +19,11 @@ export function inlineOperator(world: World, name: Word, arity: number): string 
     case '1+': case '1-': case 'ZEROP': case 'NOT': case 'NULL':
       if (arity !== 1) return;
       break;
-    default: return;
+    default: {
+      const relation = operator.startsWith('CHAR') && comparison(operator);
+      // Case folding and all-pairs distinctness remain language services.
+      if (!relation || relation.fold || !arity || (relation.relation === 'ne' && arity > 2)) return;
+    }
   }
   if (world.cl(operator) === name) return operator;
 }
@@ -36,12 +41,17 @@ export function inline(b: AnyBuilder, operator: string, args: V[], truth: (test:
   if (operator === 'EQ') return { valid, value: truth(b['i64.eq'](args[0], args[1])) };
   if (operator === 'NOT' || operator === 'NULL') return { valid, value: truth(b['i64.eq'](args[0], nil)) };
 
-  if (args.length) {
+  const characters = operator.startsWith('CHAR') && comparison(operator);
+  if (characters) {
+    // x = 16 * scalar + 11 preserves scalar order. An OR of all tags
+    // cannot prove character membership: a mixture may also end in 1011.
+    for (const x of args) require(b['i64.eq'](b['i64.and'](x, word(15n)), word(11n)));
+  } else if (args.length) {
     const tags = args.reduce((x, y) => b['i64.or'](x, y));
     require(b['i64.eqz'](b['i64.and'](tags, word(1n))));
   }
   if (operator === 'ZEROP') return { valid, value: truth(b['i64.eqz'](args[0])) };
-  const relation = relations.get(operator);
+  const relation = characters ? 'i64.' + characters.relation : relations.get(operator);
   if (relation) {
     let test = b['i32.const'](1);
     for (let i = 1; i < args.length; i++)

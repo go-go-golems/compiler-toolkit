@@ -89,3 +89,58 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-c
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/57-transport.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/transport-probe; npm run -s gate -- unlink 57-transport.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/57-transport.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 235f3ad --no-supersede --suites cl/transport-probe; npm run -s gate -- unlink 57-transport.local.ts
 ```
+
+## Step 2 — Measure the call boundary and complete the pre-implementation guide
+
+The two generated forms from `00b4957` passed both architectures. I replaced the preliminary child-host design with a measured fixed-memory entry for compiler-generated code, completed the implementation guide and uploaded the reading copy before any production work.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I compared scalar host calls, the existing array entry and generated loads and stores on a caller-owned scratch view. Six balanced orders used identical inputs and 4,864 calls per batch. I reran the entire timing after the concurrent RET4 requests finished. I read the source schedule in the job log, checked PCs 0 through 27 and described the required continuation and root ownership for each group. I checked prior numeric backend clients before deciding which tests need migration.
+
+### Why
+
+The preliminary plan allowed either growing the process protocol or testing a direct linker. The same CPU made the cost of process transitions measurable. The in-process caller must have a restricted domain and an independent module lifetime. RET4's class callback demonstrated the need to commit state before an unknown operation and reacquire any assumptions it can invalidate.
+
+### What worked
+
+`r7667` passed the native transport on x86-64 and AArch64. `r7672` on CPU 15 reported 16,910.89, 15,618.97 and 16,802.61 ns per call through the scalar host. The fixed memory form took 98.50, 97.08 and 100.68 ns for the same widths. The scalar array form took 103.01, 101.89 and 103.63 ns. All word and bounds checks passed. The in-process forms have similar crossing costs. A single fixed-memory signature supports the extent of a compiled frame. `docmgr doctor` passed. The guide had 7,332 words and 11 balanced examples. The upload reported `OK: uploaded CTK-CL-016 General native compilation after the runtime review.pdf -> /ai/2026/12/15/Compiler-Toolkit/Common-Lisp`.
+
+### What didn't work
+
+`r7670` passed, but the timing state recorded substantial use of neighboring CPUs, including 55.7% on CPU 30. I preserved it as a separate run. The repeat had zero other scheduler cores at its start and end and 0–0.7% observed utilization of adjacent CPUs. The first attempt to assemble the new guide in the orchestration tool failed before executing, with `SyntaxError: missing ) after argument list` in a quoted string replacement. I generated the text in sections and checked the written file. No production paths changed during this step.
+
+### What I learned
+
+The process call measures encoding, marshalling and the round trip. This experiment says little about total runtime with live packets, guards and debugger state. We need independent end-to-end measurements and throughput counters before deciding where generation pays.
+
+### What was tricky to build
+
+The fixture uses exactly two known functions and links them at build time. It can prove the array entry convention without solving arbitrary native module ownership. Production work still has to validate the permitted Mid operations, manage module handles and close them independently.
+
+### What warrants a second pair of eyes
+
+Review platform support and ownership at the loader boundary. Compare the effect table to the source switch in `bytecode.ts` and the expected request timing to `Machine.drive`. Check the counts of a multiple-value packet before attempting an optimization.
+
+### What should be done in the future
+
+Implement the site analysis, loader and lowering in independent worktrees. The coordinator owns the shared contract, application builder, machine integration, cumulative Gate verdict and report.
+
+### Code review instructions
+
+Read `design-doc/01-compiling-live-common-lisp-functions-through-mid-and-native-code.md`, `sources/01-transport-repeat.csv` and the two CPU state files. Recompute with `scripts/01-compare.py`. The ticket's design worktree is `/tmp/ctk-cl-016-preflight`. Its base is the RET4 production commit. Future verification compares to `e888dc4`, the final docmgr closure commit.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/94-transport-timing.ts && PATH="/tmp/ctk-cl-016-preflight/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-016-preflight/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources tools/bench/uu.sh cl16-transport; npm run -s gate -- unlink 94-transport-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/94-transport-timing.ts && PATH="/tmp/ctk-cl-016-preflight/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-016-preflight/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources tools/bench/uu.sh cl16-transport-repeat; npm run -s gate -- unlink 94-transport-timing.local.ts
+python3 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/01-compare.py cl16-transport-repeat > ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources/01-transport-repeat.csv
+docmgr doctor --ticket CTK-CL-016 --stale-after 30
+cd /home/manuel/code/wesen/go-go-golems/compiler-toolkit
+remarquee upload bundle /tmp/ctk-cl-016-preflight/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/design-doc/01-compiling-live-common-lisp-functions-through-mid-and-native-code.md --name "CTK-CL-016 General native compilation after the runtime review" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```

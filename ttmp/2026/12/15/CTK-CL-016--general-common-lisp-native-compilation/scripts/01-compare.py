@@ -9,7 +9,8 @@ from statistics import median
 out = csv.writer(sys.stdout, lineterminator='\n')
 out.writerow(['width', 'mode', 'median_ns', 'min_ns', 'max_ns', 'paired_vs_pipe', 'rounds'])
 groups = defaultdict(dict)
-for line in (Path(__file__).resolve().parents[1] / 'sources' / 'cl16-transport.jsonl').read_text().splitlines():
+name = sys.argv[1] if len(sys.argv) > 1 else 'cl16-transport'
+for line in (Path(__file__).resolve().parents[1] / 'sources' / (name + '.jsonl')).read_text().splitlines():
     row = json.loads(line)
     key = (row['width'], row['mode'])
     assert row['round'] not in groups[key]

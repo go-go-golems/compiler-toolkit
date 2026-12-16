@@ -52,13 +52,21 @@ Consider a function that increments a private counter and reports the new number
   (funcall *next* (lambda (x) (throw 'stop (values x :stop)))))
 ```
 
-The first call returns two values, 41 and 42. The next returns 42 and `:STOP` through CATCH. The final contents of `*seen*` are `(42 41)`. Each invocation updates the location once and executes the cleanup once. [VALUES](https://www.lispworks.com/documentation/HyperSpec/Body/f_values.htm), [CATCH](https://www.lispworks.com/documentation/HyperSpec/Body/s_catch.htm) and [UNWIND-PROTECT](https://www.lispworks.com/documentation/HyperSpec/Body/s_unwind.htm) determine these observations. Treat this as a proposed regression fixture. The code below describes the design, not a claim that a general native executable exists yet.
+The first call returns two values, 41 and 42. The next returns 42 and `:STOP` through CATCH. The final contents of `*seen*` are `(42 41)`. Each invocation updates the location once and executes the cleanup once. [VALUES](https://www.lispworks.com/documentation/HyperSpec/Body/f_values.htm), [CATCH](https://www.lispworks.com/documentation/HyperSpec/Body/s_catch.htm) and [UNWIND-PROTECT](https://www.lispworks.com/documentation/HyperSpec/Body/s_unwind.htm) determine these observations. The preflight experiment in `scripts/00-counter.mjs` established these results in the VM and on SBCL before any native implementation. The VM kept one shared cell across both calls with collection forced at every allocation.
 
 **Supported domain.** Target trusted synchronous programs accepted by the verified Core compiler at implementation time. Include every expression kind in that revision, all lambda-list defaults, recursive closures, arbitrary result counts within the runtime's documented limits, dynamic bindings, conditions, restarts, generic dispatch, file-loaded code and nonlocal exits. Use Linux x86-64 and AArch64 with the repository's native toolchains. Compile user functions and top-level initializers. The runtime may implement operations such as allocation, class migration and handler invocation. Require generated code to implement control flow, value movement and fast operations in real functions, including functions that call those services. Calling an evaluator with an entire function as data would leave this objective untested.
 
 Core is the compiler’s tree of resolved expressions. A nonlocal exit moves control to an enclosing destination, possibly across function calls. A condition describes a situation detected by the program. A restart supplies an available recovery operation. Generic dispatch chooses methods from the classes of the actual arguments.
 
-This initial plan is grounded at `ca43b40`. Before implementation read the outcomes of CL-013 through CL-015, RET3 and RET4. Update this document's activation layout, object kinds, class revision rules and service list. Record the live Core and VM variants, run the counter in the VM through Gate and keep its phase and effect history under this ticket. Resolve any differences before coding.
+This revision incorporates the integrated runtime through `0a88cf6`, the RET4 verdicts at `05a018a` and preflight code at `00b4957`. The live compiler still executes general forms on its VM at this point. The decisions below describe the work to implement. The native probes demonstrate specific capabilities and their cost. The counter must still be compiled.
+
+## The question being answered
+
+Can generated code execute the same live Lisp definitions as the VM, retain their identity across future calls, and resume correctly after an arbitrary Lisp callback? The observable contract includes mutations, dynamic variable bindings, condition and restart context, cleanup order and the exact number of values. It also includes what an interactive debugger can observe about suspended lexical variables.
+
+The implementation should remain useful when a program allocates on most calls and replaces definitions interactively. A numerical leaf benchmark cannot establish these properties. The decisive integration case is a compiled, relocated counter in a fresh session, called across both execution tiers. A callback must allocate and collect, then either return, throw or invoke a restart. The program must retain its old captured cell and execute each cleanup once. A separate trace must establish the executed native entries and service sites.
+
+The source contract applies to inputs checked by the existing Lisp reader, expansion, Core and bytecode stages. The new in-process linker receives compiler-generated, verified leaf functions with fixed memory accesses. Its caller is trusted compiler code. The native service protocol is synchronous. Multiple activations can be suspended in the machine, but a single native entry cannot call into JavaScript. The portable package can be imported without a compiler, shared library or Node headers. The Node-specific linker implements native execution for the two Linux hosts. The VM remains the language reference and a separate execution choice.
 
 ## What is already compiled
 
@@ -79,52 +87,55 @@ In the present implementation `Executable.invoke(id, args)` sees neither the clo
 
 The [RET2 experiment](../../../14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/sources/ablation-summary.txt) found that two reduced pass plans both produced 1,302 Wasm bytes on 22 selected definitions. On three held-out definitions they produced 181 and 173 bytes. These are compiled sizes for arithmetic. They give no native speed estimate for a callback or a collecting call. Preserve the experiment's use of distinct selection and evaluation programs.
 
-## One execution contract for mixed frames
+### What the intervening work changed
 
-An activation is the per-invocation state of a function. A continuation identifies the block that can resume an activation after a service completes. The VM already maintains a stack of activations and dynamic control records. Make it the owner for bytecode and native activations. Give generated code a bounded interval of execution and an explicit result describing its next action.
+- [CL-013](../../CTK-CL-013--common-lisp-conditions-restarts-and-debugger/index.md) added handlers, restarts and debugger snapshots. `Machine.framesAtStop` reads locals, arguments and the instruction's original source range. An argument can still be observable there after its last arithmetic use.
+- The numeric tower, arrays and library work introduced bignums, ratios, floating point values, complex numbers, displaced storage and user code inside standard functions. Untagging a non-integer or overlooking a slow-path allocation would be a semantic error. Use the existing runtime operations for these cases.
+- [CL-015](../../CTK-CL-015--common-lisp-object-system-and-generic-dispatch/index.md) routes effective methods and next-method invocations through the machine. A redirect can introduce a new function and arguments. Keep `Machine.invoke` responsible for these dynamic calls even when the caller is native.
+- [RET4](../../CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/index.md) verified that an apparently ordinary type test can perform a nested class revision, move an instance and change the correct field offset. Preserving the receiver's handle does not preserve that offset. Reuse `Classes.assign` and the generic protocol at service boundaries. RET4 also established that a caller must publish live handles while suspended even if the collector never changes a handle's bits.
+
+## The compilation path
+
+There is one stage at which binding storage, evaluation order, packet demand and control destinations are already explicit. It is the verified instruction schedule in `bytecode.ts`. Use this schedule as the input to a control-flow representation for native execution. Generating separate trees for native lambda lists, rest arguments, default evaluations, special bindings and nonlocal control would repeat the resolver's decisions. Going straight from raw instructions to Mid without recording the possible suspension points would make it difficult to verify a missing root or diagnose an invalid resume target.
 
 ```text
-one verified Core and shared binding analysis
-        |                               |
-  verified bytecode               Lisp control blocks
-        |                         + root and resume maps
-        |                               |
-        |                         Mid -> native module
-        v                               v
-   VM activation                  native activation
-        \                               /
-         Machine driver and control records
-                  |
-     runtime services in the same World
-     heap, calls, handlers, dispatch, debugger
+reader -> occurrence -> expansion and resolution -> verified Core
+                                                             |
+relocated file -> already resolved Core ---------------------+
+                                                             v
+                                        binding layout and instruction schedule
+                                           /                            \
+                             verified VM instructions          Lisp blocks and exits
+                                      |                              |
+                                      |                       site and root maps
+                                      |                              |
+                                      |                       Mid program -> plan
+                                      |                              |
+                                      |                    native x64 / AArch64
+                                      v                              v
+                              Machine frames, packets, services and unwind
+                                                      |
+                                       persistent World and precise heap
 ```
 
-A native activation need not leave a processor stack frame suspended while the VM runs a callback. Its compiled entry takes a resume label and the words needed there. On an operation requiring the host it writes the live values and a request, then returns. The driver handles the request and resumes the selected activation. Bytecode calls can therefore enter native code, and native callers can enter bytecode or another native function. Neither path recursively invokes `Session.evaluate`.
+Core records the distinction between an expression requiring one value, all values or a discarded result. The shared lowering turns that distinction into explicit packet instructions. A packet is an ordered sequence of Lisp words. `[]` is a successful zero-value result. `[NIL]` is one value. An expression evaluated in a one-value context projects the first element or supplies `NIL`. `MULTIPLE-VALUE-CALL` uses every element. The compiler can choose how to represent an unobserved tail. It cannot discard that tail just because a call usually returns one value.
 
-Proposed internal contract, written as abbreviated TypeScript. The actual result and transfer records should reuse the types in `machine.ts` as they evolve.
+The guide uses `pc` for a program counter, the index of an instruction in a function. This gives the VM, native compiler and debugger a common source coordinate. Native code receives a resume index, executes a region of its own machine instructions and returns a request at a specific program point. There is no VM dispatch between the direct operations in that region. On return the same machine handles the requested operation, which may enter another function or unwind to a different activation. The VM and the native backend have different representations of execution inside a region. They share the semantics of an operation that can reenter the language.
 
-```ts
-type Exit =
-  | { kind: 'return', packet: Word[] }
-  | { kind: 'call', fn: Word, args: Word[], resume: Label }
-  | { kind: 'service', site: Site, inputs: Word[], resume: Label }
-  | { kind: 'transfer', transfer: Transfer }
+## Reading a real control schedule
 
-interface Code {
-  enter(closure: Word, evaluated: readonly Word[]): Activation
-  step(frame: Activation, incoming: Word[]): Exit
-}
-```
+The preflight counter's inner function has one capture. The following intervals come from `sources/00-initial-3.log`. Count from zero. The function name of `(funcall notify n)` in this schedule is the global function FUNCALL. Its first argument is the local variable NOTIFY. A global function lookup and an indirect call are distinct actions.
 
-Keep code selection on the linked unit. Choose an entry before binding defaults, with enough information to distinguish ineligible functions from failed assumptions about these arguments. `enter` receives the actual closure. Reuse `Machine.arguments` for suppliedness, keyword handling and rest values. Default expressions still execute in their defined order and environment. Implement the existing pure arithmetic specialization as a lowering of proven regions within the general path once it reproduces the RET2 observations. Remove the superseded optional invocation convention and its call sites together. No compatibility switch is needed.
+| PC | Emitted schedule | Why it matters |
+|---|---|---|
+| 0–1 | argument, bind | Establish the local NOTIFY and its supplied value. |
+| 2–12 | scope, function, read, literal, call, one, bind, read, set, drop, leave | Perform the expanded increment and write the shared location once. The temporary binding has lexical extent. |
+| 13 | protect | Save the cleanup destination and dynamic depths. |
+| 14–20 | read, function, read, read, call, one, values | Evaluate the first result before calling NOTIFY. The callback may recursively update the same cell. |
+| 21 | cleanup | Save a normal packet on the existing control record. A nonlocal exit can enter cleanup by another route. |
+| 22–27 | function, read, call, drop, resume, done | Read N again, run the cleanup, restore the saved packet or transfer and finish if control returns normally. |
 
-The simplest fallback would invoke bytecode from the beginning on any failed guard. It works in the pure pilot. In the counter, after writing 41 the same fallback would increment N again. Use an alternate successor at the failing operation with the exact live inputs. For instance, the integer addition can branch on tags and checked overflow to a generic arithmetic call, then join before a single store. Invalidate assumptions about a function at the point of its use, including after a callback. [FDEFINITION](https://www.lispworks.com/documentation/HyperSpec/Body/f_fdefin.htm) accesses the current global definition. A retained closure still refers to its original pool.
-
-## Lower a real call
-
-Introduce a small Lisp-specific control-flow IR between Core and Mid. A block takes typed parameters, performs operations in order and terminates with a branch, a service request or an exit. Put the VM's existing binding-layout analysis before the split into consumers. Reuse the toolkit's IR construction, verification and pass facilities. A separate hand-built optimizer for integer expressions would duplicate Mid. Direct emission to Mid would force the compiler to reconstruct Lisp value demand, live captured cells and cleanup edges from scalar operations.
-
-Here is the counter's inner lambda in proposed pseudocode. Each `await` marks a resumable edge in generated code. It does not require JavaScript promises.
+The following pseudocode groups the instructions by effect. Each `await` marks a resumable edge in generated code. It does not require JavaScript promises.
 
 ```text
 entry(cell, notify):
@@ -148,72 +159,262 @@ The reads of the captured location illustrate the evaluation points. The first r
 
 For a concrete suspension map, take the call to NOTIFY. The frame keeps a tagged cell handle for cleanup and the tagged value 41 for the first result. The outbound call owns NOTIFY and the argument 41 until the callee takes them. A resume label for the ordinary answer and a cleanup destination are raw control indices. The collector visits the tagged words, never the indices. A throw uses the cleanup destination instead of the ordinary label, so liveness calculated only along ordinary returns would miss the cleanup's cell use.
 
-Implement a verifier before selecting Mid instructions.
+The callable FUNCALL, the lexical binding and the arguments can occupy separate logical locations even when some words are equal. The transport pilot samples one primary result, a two-value result and a four-word slice of the live data to measure how size affects a call. Those widths do not limit a frame. The layout calculation below accounts for all packet positions, arguments, lookups and bindings.
 
-- Check join parameters against every incoming edge. Distinguish tagged words, raw integers, predicate bits, packet lengths, local slot indices and control identities. Each continuation must accept its documented incoming result demand.
-- Derive liveness by a backward fixed point over ordinary and exceptional successors. Protect values used only by cleanup, handler or debugger paths. Include request operands whose final use is inside the service.
-- Assign stable frame slots to values live across a suspension. Verify that the stores cover each resume map and that each map describes exactly the tagged locations to trace. Preserve source spans and dynamic extent for debugging.
-- Classify operations by effect. Assume unknown calls can allocate, change definitions, signal or transfer. Hoist checks or combine reads only across operations proved safe for that fact.
-- Emit Mid with `mid.program()` and `MidControl`. Verify block parameters with `tk.std.verifySSA` and apply `verifyMid` before and after the configured optimization plan. Check generated request and resume layouts against the same site table after lowering.
+## A typed control representation
 
-## Memory and native transport
-
-Read `packages/run/src/native/instance.ts` and `host.c` before writing the linker. `nativeInstance` builds a shared object and starts a child process. Calls exchange scalar bit patterns through pipes. The current wrapper checks actual signatures and the limits of the C host's fixed argument and return arrays. Sending an address in the parent's heap cannot make that memory accessible to the child. A module per function would also start too many processes for a complete system.
-
-Use a bounded exchange area in a native module's linear memory, the byte array addressed by generated code. Add a checked bulk exchange operation to Run for clients passing a byte buffer to an exported scalar entry and retrieving its result bytes. Concrete second use to qualify before sharing is Scheme, whose `apps/scheme/src/heap.ts` already lays out tagged data in linear memory. Test a Scheme client inspecting a bounded result area alongside Lisp. If this proves to be a single-client operation, keep its record encoding and scheduling in the Lisp linker. Run should know only module identity, export signature, memory ranges, transport framing and lifecycle.
-
-The proposed record has a fixed header containing module-local function and resume IDs, input and output sizes, and a site ID. A site table specifies the layout of the following tagged slots, scalar fields and variable-length packets. Specify byte order explicitly. Validate both ends against the module memory size, declared site and available bytes before access, including overflow in offset calculations. Use an exact-sized staging area derived from the frame layout and current packets. For variable-size outputs reserve space before committing effects, or return a request to reserve the required space with the suspended state. Repeating an effectful entry to grow a buffer is incorrect. Bound process and module resources by the explicit host configuration and release mappings when the owning pool becomes unreachable or the session closes.
-
-Reuse the existing host's module IDs to serve multiple pools per session. Today `host.c` has a fixed `MAX_INST` table, and `instance.ts` starts a process for one module. Extend the host and runtime to track the loaded library, memory ownership and live dependencies per instance. Release those resources explicitly once no calls, suspended activations or referencing instances remain. Recycle a module ID only after the host acknowledges release. Exercise repeated compile, redefine, collect and close cycles beyond the current table capacity. The initial scalar probe should measure transport cost with a no-op exported function and packet sizes observed in VM traces. Compare against the bulk transport using identical generated computations. If process transitions dominate, prototype an in-process native linker under the same entry contract with a Node-specific module, isolate that code from portable application exports, then compare again. Keep one production transport for this workload after measurement. A direct in-process pointer API would require independent ownership and invalidation of pointers into a moving heap.
-
-```text
-step(active):
-    publish inputs, captures and pool in Machine roots
-    run generated block with collection excluded in this interval
-    validate returned site and lengths
-    publish live Word slots, request operands and pending packets
-    perform service, which may allocate or transfer
-    install returned packet in destination frame before dropping roots
-    continue at the label selected by the driver
-```
-
-The exclusion applies to a synchronous interval with no host callback. Split before any possible collection or debugger entry. Child-local memory is scratch storage. Save every required value to the host activation before a nested invocation can reuse that memory. The compiler can group pure operations into one interval. Add polling at loop back edges so a computation without allocations can still be interrupted by the agreed debugger policy.
-
-Scheme's `apps/scheme/src/lower.ts` uses `keepGcRoots` in precise mode. Its collector rewrites tagged references in generated memory. `packages/mid/src/opt/gcroots.ts` saves and reloads values around collecting calls. Common Lisp currently moves payloads while keeping handles stable. The host must see live handles, not native spill slots, and a raw i64 arithmetic result need not be a handle. Reuse the liveness or verification machinery only where both protocols actually agree. Give RET5 the two concrete maps and the measurements, including any failed sharing attempt.
-
-## Configure and inspect compilation
-
-Reuse `Session.use`, the stage graph and `MidPlan`. These examples sketch a proposed `native` builder. The linker is supplied by a Node caller. The graph argument in the inspection example is created from an existing verified unit.
+Expose the successful flow analysis of `verifyBytecode` in `bytecode.ts` to `native-flow.ts`. The verifier already checks branch targets, packet depth, lexical owner identities, recursive storage and the identity of the enclosing control regions. Build each native function from reachable PCs. Retain its original `Instruction` and source range on each operation. Keep a control map by PC and form straight-line basic blocks ending at branches, calls that may require a service, resumption points and terminal requests. Names in the following internal sketches may change with implementation.
 
 ```ts
-const session = new Session().use(native(link))
-
-const observations = []
-const plan = mid.standard.derive('counter').observe(e => observations.push(e))
-const target = native(link).plan(plan).doc(({ params }) => ({
-  summary: params.target + ' with verified suspension sites'
-}))
-const graph = target.extend(formGraph, world)
-const descriptions = graph.stages().describe()
-const sites = graph.get('sites')
+interface Point {
+  pc: number
+  depth: number
+  normal: readonly number[]
+  nonlocal: readonly number[]
+  active: readonly number[]
+  live: readonly number[]
+  effect: 'direct' | 'guarded' | 'service'
+}
+interface FunctionFlow {
+  id: number
+  entry: number
+  points: ReadonlyMap<number, Point>
+  resumes: readonly number[]
+}
 ```
 
-`describe` must not lower code, spawn a host or invoke a pass. `get('sites')` requests the layout and its prerequisites. The proposed builder supplies contextual documentation with the selected target. Keep linkage in `compile` so passive tools can inspect stages without native resources. In a real caller close the session in a `finally` block. Changing a policy for new units cannot silently change old closures.
+`normal` describes ordinary successors. The `nonlocal` edges include destinations reachable through cleanup and dynamic exits, including an exit from a callee whose target belongs to this frame. An enclosing `BLOCK` can receive a packet after the caller has already evaluated part of a larger expression. The verifier's base depth and the target context determine whether this edge contributes zero or one packets. A tag target keeps its tagbody record. A cleanup destination retains a pending result or transfer and resumes with the protected form's original base depth. Use the same region facts as `verifyBytecode` for these edges. A conservative set of potential enclosing targets is sufficient for a call through an unknown closure. The transfer actually taken is still chosen by `Machine.unwind`.
+
+Use `tk.view.graph` for the graph of program points and `tk.std.dataflow` for the backward fixed point. Both are documented in `packages/toolkit/docs/guide.md` under graph algorithms and dataflow. The operation here is on binding identities, including captured cells and exit keys. Scheme's `keepGcRoots` works on Mid values and writes relocated pointers to its own root stack. It cannot directly express which lexical words a suspended VM frame exposes to the debugger. The additional Lisp representation should retain only Lisp-specific facts.
+
+```text
+liveOut[p] = union(liveIn[q] for every normal or nonlocal successor q)
+liveIn[p]  = uses[p] union (liveOut[p] minus locally defined bindings[p])
+```
+
+A closure uses every captured binding. A store through a cell uses the handle even when it replaces the previous contents. A direct assignment defines a new value. A branch can merge distinct histories of suppliedness. Model optional argument evaluation using two different outgoing depths, then join after the selected value has been placed on the packet stack. Include the caller's remaining packet prefix, all operands of the current service and values needed only by cleanup. Distinguish computational liveness from debugger visibility. The latter requires all active locals and supplied arguments, including shadowed bindings. The frame can continue to hold a debugger-visible word even when it has no further computational use.
+
+For each service construct a map of tagged slots, the live packet prefix, dynamic roots and the resume destinations. The map enumerates binding IDs, never printed names. Check that active captured locations and live roots have storage, that every edge reaches a compatible depth and region, and that a request code denotes a legal exit at that point. Reject a map missing a captured location or a destination before native loading. Include tests that delete the only live reference to a cons, omit a cleanup-only use, change a join depth and point a resume at a non-entry. Feeding a modified map to the checker must detect the discrepancy. The ordinary bytecode verifier continues to check unreachable immediates.
+
+### Ownership of the operations
+
+Separate generated computation from service requests by semantics. A service can run arbitrary Lisp or change the dynamic environment. Within a generated interval the host makes no callbacks and initiates no heap operation. The program can assign directly to scratch words. It cannot keep a raw heap address. Every function, including function zero for the top level, gets a generated entry even if that function begins with a request.
+
+| Operations in `bytecode.ts` | Implementation at this boundary |
+|---|---|
+| `literal`, `read`, `set` | Generate immediate or pool-word loads, direct lexical reads and direct assignments. Use a host operation for indirect cell access and special/global mutation. |
+| `argument`, `supplied` | Read separate supplied and value lanes. Branch over the optional default only when supplied. Explicit NIL is supplied. |
+| `bind` | Generate direct lexical writes. The machine binds special, boxed and recursive locations. A mixed binding group goes through one machine operation. |
+| `branch`, `jump` | Generate real control-flow edges. Compare a Lisp condition with the world's NIL word. Zero is a true Lisp integer. |
+| `values`, `one`, `drop` | Generate construction, projection and consumption. Preserve the opaque suffix of any incoming packet the operation leaves unchanged. |
+| `function`, `call` | Read a projected binding or request a lookup when unbound. Emit guarded fast calls where proved. Otherwise publish the evaluated callee and arguments and request invocation. |
+| `closure`, `reserve`, `defun`, `specialDef`, `global`, `ifBound`, `progv` | Use the existing allocation, definition and dynamic lookup operations, with their original source locations. |
+| `mvCall`, `mvBind` | The machine consumes arbitrary incoming packet lengths, flattens arguments, supplies missing NIL values and handles binding effects. |
+| `scope`, `leave`, `block`, `catch`, `tagbody`, `protect`, `cleanup`, `resume` | Change the existing control records. Native code resumes at the location selected by the operation. |
+| `go`, `return`, `throw`, `done` | Publish the transfer operands or return packet. The machine owns the destination search and unwinding. |
+
+This table describes the general path. It is deliberately possible to compile with specialization disabled. A function combining direct operations and calls must continue executing generated code on the ordinary edges in that configuration. Tests will count native entries, direct operations, requests and guard outcomes separately. A fallback consisting of invoking the whole VM function would fail the coverage assertion.
+
+## The activation and its roots
+
+The machine already has a stack. Each element owns its arguments, lexical slots, local restoration order, ordered value packets, pool, PC and control records. Add the function index and a reference to its linked unit. The code pool remains the owner of the linked resource. A retained older closure reaches that pool even after its global definition has been overwritten. The entry frame must be visible in the root set before a backend callback can collect.
+
+The old `Executable.invoke(id,args)` interface has no place for the incoming packet, the dynamic environment or the resume point. Replace it. One synchronous service request can be identified by its PC because the checked program already owns the operation, names, counts and target. There is no need to allocate a second copy of the instruction or a recursive driver to represent every call.
+
+```ts
+interface Activation {
+  readonly pc: number
+  readonly args: ReadonlyMap<number, Word>
+  readonly slots: Map<number, Word>
+  readonly locals: number[]
+  readonly stack: Word[][]
+}
+interface Executable {
+  resume(id: number, activation: Activation): Request
+  close(): void
+}
+```
+
+`Request` identifies the stopped PC and the operations performed. `Machine.drive` records the stopped operation's source coordinate before dispatching the service. An ordinary return installs a packet on the caller. A call into compiled code pushes a new frame. A host redirect such as FUNCALL reuses the existing iterative `Machine.invoke`. If an exception crosses a synchronous host callback, `Crossing` and the current driver floor already describe where the unwind must continue. Do not convert a Lisp transfer into an unqualified host failure.
+
+```text
+while a frame is active above the current driver floor
+    frame = top of the machine stack
+    if frame has linked code
+        fill its entry lanes from the frame at this PC
+        execute generated code until it requests a service
+        validate site, dimensions and all modified fields
+        publish the current slots and packet prefix back into the frame
+        instruction = program[reported service PC]
+    else
+        instruction = program[frame.pc]
+    advance PC before the operation so the debugger sees its source
+    run the shared machine operation
+    honor the resulting call, packet or transfer
+```
+
+The service path and the VM use a single implementation of calls, dynamic control and allocation. A request is legal only at an operation classified for that purpose. Separate that dispatch from direct VM evaluation so that a computed value cannot be evaluated twice. The machine owns active roots continuously, including temporary roots within an individual service. The static map establishes which words have to be visible at publication. Once the service starts, partial binding of rest arguments or a new unwind can change those locations. The existing root enumeration tracks these dynamic updates.
+
+### One scratch buffer per linked unit
+
+Use a signed `BigInt64Array` as transient storage. Its elements are eight bytes in native little-endian order on the two targets. The layout is computed from the verified function. Number the words first and convert to byte offsets only at the Mid memory boundary. Each function's lanes are determined by the bindings and packet depths it actually needs. A linked unit can reuse the largest such allocation, because no callback can reenter it while a native entry is active.
+
+| Field | Contents | Traced as a Lisp value |
+|---|---|---|
+| Header | Requested entry, reported exit, operation and optimization counters | No |
+| Argument | Word and supplied flag | Only the supplied word |
+| Lexical binding | Current value or shared cell handle, and indication of a new binding or assignment | Only the active word |
+| Global function projection | Callable word and information about the defining primitive | Only the live Lisp word, owned by the function cell or the active packet |
+| Packet at depth d | Size or unchanged marker, primary value and space for statically produced secondary words | Each actual result, including opaque results still owned by the frame |
+
+The header is private to the compiled path. `Machine.roots` does not scan a scratch array indiscriminately. A raw PC whose bits resemble an object handle is still a PC. A slot written during the region must be committed even if it is used only by a later debugger invocation. A fresh lexical binding must also enter `locals` so `restore` knows when to remove it. At boundaries where no callback can run, entries and exits are entirely synchronous. No scratch address survives a return from the native module.
+
+The incoming packet at each occupied depth stays on the frame until the request. Mark an untouched packet with a negative raw count reserved for this purpose. The scratch primary can be `NIL` for an empty packet, without changing the packet's actual cardinality. A new direct `VALUES` of arity `n` writes its own count and the words into a static range of at least `max(1,n)` lanes at that depth. A projection to one value explicitly sets the count to one. A zero-value constructor sets it to zero. No operation moves a variable-length tail to a new depth inside a direct region. Operations that need the complete sequence consume the original packet in the machine. This supports arbitrary dynamic return counts without allocating a fixed result budget or replaying a side effect to grow a buffer. The verifier derives the maximum **static** width at each depth from the actual constructors.
+
+An activation suspended in a nested native call keeps its host frame, never a borrowed pointer into a reused buffer. This property is necessary for recursive calls and two closures from the same unit. Force collection in a callback that reenters the same unit, then compare its returned list identity and any secondary values against a VM execution.
+
+## From a Lisp operation to Mid
+
+`mid.program()` declares a module. Each Lisp function becomes one exported generated function. The export receives no scalar operands and returns no scalar results in the selected layout. It reads a resume PC and writes its service PC in the checked memory view. The machine supplies the function index separately. Generate static offsets, each relative to a constant base, and use the ordinary Mid instructions `i64.load` and `i64.store`. An empty signature keeps the processor calling convention independent of the number of Lisp arguments and values. Module memory sizes use whole WebAssembly pages when building the Mid descriptor. A native entry uses just the statically accessed word range.
+
+Use `MidControl` for typed labels and branches. Place the entry dispatch at the start of each function. Its legal incoming PCs are the initial PC, service continuations, tag and block destinations, and cleanup entries. A compiler-generated jump inside a conditional stays in native code. The existing compiler represents loops with `TAGBODY` and `GO`. Their transfer takes the machine path, which provides a point for inspection on back edges. A standalone cycle made entirely of newly generated direct operations would also need a poll. No second interpreter for the control representation is needed.
+
+Within a direct region, repeated reads and stores may stay in Mid values until publication. The simplest initial lowering emits the fixed loads and stores, retains exact flags and relies on the existing Mid optimization plan. A measured reduction of redundant transfers is preferable to introducing a second set of algebraic rewrites. Check the finished function with `tk.std.verifySSA` and `verifyMid` before and after the chosen `MidPlan`. The native backend then owns target preparation, selection, register allocation and assembly emission. Keep the unoptimized and optimized plans on independently built modules.
+
+### Point-of-use guards
+
+A global function in a call is evaluated before its arguments. Evaluating an argument can change that definition. The called word on the stack still denotes the function already obtained. Preserve a direct source name on `call` when the callee is a resolved global function. The compiler may recognize that name, but a name is insufficient evidence for executing an arithmetic instruction.
+
+At the start of each uninterrupted generated interval, project just the function bindings used by the compiled code. Compare the captured function word, the current cell and the original implementation at the point of specialization. With a missing or replaced primitive, a changed callee or a non-fixnum input, issue the original operation as a service with the previously evaluated operands. A global lookup that fails must signal at the lookup's own position. Do not signal eagerly while projecting unused branches. A closed-over local function with an identical spelling has no such global proof.
+
+The Lisp fixnum represents an integer `x` as the signed word `2x`. A clear low bit identifies an immediate integer. The interval is `−2^62` through `2^62 − 1`. To add two such integers, compute the signed 64-bit sum of the tagged operands. It is exact if there is no signed overflow. The sign of `(x xor sum) and (y xor sum)` detects addition overflow. Subtraction uses `(x xor y) and (x xor difference)`. Use the actual tagged words in these tests. For multiplication, shift one operand right arithmetically by one bit. Multiplying that untagged operand by the other tagged operand gives the desired tagged product. The high 64 bits of the signed product, `i64.mulh_s`, must equal the sign extension of its low half. This handles the negative endpoint without converting a 64-bit integer to a JavaScript number. Mid currently has i32 overflow predicates, plus high multiplication for i64. No new architecture-specific arithmetic instruction is necessary.
+
+```text
+fast addition at a particular call site
+    if evaluated function no longer proves the primitive
+        request this call with all evaluated arguments
+    if either operand has a set tag bit
+        request this call
+    sum = add64(left, right)
+    if signed overflow
+        request this call
+    replace the argument sequence and function by one packet containing sum
+    continue with the ordinary successor
+```
+
+Use direct comparisons to select the world's `T` or `NIL` for proved integer predicates. Include fast calls in branches or after mutable operations. The slow path must support bignums, exact ratios, floating and complex arithmetic, redefined operators and exceptional calls. A source program that increments a counter before an overflowing addition must increment once. Replaying the enclosing function would violate that property.
+
+Retain `kernel.ts` as the existing interval proof for a recognized pure definition. Reuse its operation emitter in the generated function with the same signature and ownership as its general path. An entry guard can check original functions and bounded arguments before any effects and jump to the ordinary native path on failure. A successful specialization contributes one result and finishes the same activation. The old separate invocation convention and public numeric backend can then be removed. Migrate the existing numeric, kernel, close, replacement and acceptance tests, the RET2 grid and program measurements. Keep their semantic cases, including the endpoints, changed dependencies, zero values, repeated linking and non-integer inputs. Comparing isolated scalar sizes is still a valid analysis of the arithmetic emitter. It must have no role in choosing an alternate runtime protocol.
+
+## The measured transport decision
+
+A call involving generated code has two costs before doing useful Lisp work. The host must pass values to machine code and receive its request. Then it must run any required Lisp service. The first cost can be isolated by making every implementation add the tagged constant two to each input and return immediately.
+
+The existing `nativeInstance` in `packages/run/src/native/instance.ts` uses a child host and a scalar line protocol. `packages/run/src/native/host.c` maintains an instance table of size 4,096. The protocol encodes scalar values in hex. The simple option of keeping this process interface for each service would retain process protection and use existing tools. It would also transfer each frame at every call. The preflight experiment compared this cost to the existing compiled array entries reached by a synchronous Node-API call.
+
+`scripts/00-window.c` first checked that a signed subarray with a nonzero byte offset could be updated in place while the adjacent words were preserved. `r7661` passed on both hosts, along with the VM comparison. `scripts/01-transport.mjs` then built a real Mid module with a scalar export and a fixed-memory export. `scripts/01-transport.c` called the existing array entries in the generated ABI v4 descriptor. Both architectures passed `r7667`. These files are experiments in the ticket. The production loader requires an explicit lifetime and a verified input domain.
+
+Each timing batch used 4,864 crossings, matching the repeated-edit batch from RET4. A warm batch preceded the measurements. Three transports have six possible orders. Executing every order once balances each transport's position. The pilot uses three widths chosen from the counter example. It checks the outside words and the final value of every word. Build and link work is outside this particular interval.
+
+| Words | Scalar process, ns | In-process scalar lanes, ns | In-process fixed memory, ns |
+|---:|---:|---:|---:|
+| 1 | 16,910.89 | 103.01 | 98.50 |
+| 2 | 15,618.97 | 101.89 | 97.08 |
+| 4 | 16,802.61 | 103.63 | 100.68 |
+
+Numbers are median nanoseconds per call on uu, request `r7672`, with zero other scheduled cores at its start and end. The first run `r7670` encountered activity on adjacent cores. Its scalar medians were 19,187–20,678 ns. Both sets, including min, max, per-round records and CPU observations, are in `sources/01-transport*.csv` and `sources/cl16-transport*`. The measurement covers transport and a trivial computation. It is not a speedup figure for compiling or executing a Lisp program.
+
+The two in-process forms are close in absolute cost. Choose the fixed-memory form because the scalar form needs a new function signature and a result for every word that survives a suspension. A function with a large number of live locations should not require a correspondingly large processor argument and result list. An in-process synchronous call to a restricted module also avoids a host process per definition. Keep the existing process path for its ordinary scalar and specification clients. There will be only one native transport in the new Lisp compiler.
+
+### Implement the linker next to the native ABI
+
+`packages/run/src/native/build.ts` already provides `buildRuntime`, `hostTarget`, `compileToSo` and the linker arguments. `packages/backend/src/abi.ts` and `packages/run/src/native/runtime.h` define the array entry and context. Put the bounded entry and Node-specific library loading beside them in Run, with a dedicated subpath export and no runtime npm dependency. The Lisp compiler is one client. Another is the direct Mid transport and arithmetic test driver, which should be able to call a checked, state-free memory kernel with ordinary signed words and no Lisp metadata. The Scheme comparison in RET5 will evaluate what else transfers. Do not generalize this entry to unrelated Wasm modules.
+
+Support trusted generated leaf functions with static, naturally aligned accesses inside the supplied word range. Reject imports, calls, traps, globals, start functions, tables, data initialization, memory growth, dynamic addresses and any unsupported instruction at the boundary that knows the module and final Mid operations. A useful diagnostic names the offending function and operation, for example `native window requires fixed memory offsets`. Validate the instruction subset on the program that reaches code generation. If a custom Mid plan introduces an unsupported operation, fail before loading. Ordinary backend verification must still run.
+
+Use the existing compiler to create the target shared object in private temporary storage. Require the selected Node executable's headers or installed system headers, the system C compiler and dynamic loading support. The minimal preflight built with `cc -shared -fPIC` and loaded the resulting `.node` file through `createRequire`. The production addon is built once per process or isolated build directory. It loads only the shared objects built for these verified modules, with local symbol visibility. A raw user-provided library path does not belong in the public interface. C must check the descriptor ABI, export index, signature, typed-array element type, view size and representable byte offsets before calling the generated entry. Use the runtime ABI constants in one place. Do not install the general guest's signal handler inside Node or rely on a guard page beyond a JavaScript view.
+
+A typed-array pointer is valid only for the synchronous duration of the call. Clear the temporary memory view before any host interaction. In particular a subsequent service might call the same linked function again. There is no live processor frame in the previous invocation by then. `close` releases the specific library and the application drops the reference when the last owning pool dies. Close resources allocated before a failed link, including when native selection or checking fails. A currently suspended frame roots its pool and cannot lose its code. Test repeated load, call and close cycles beyond the 4,096 slots of the old host using supported reuse of an already compiled test image. Also test fresh compilation and release across redefinitions. Confirm that loader ownership returns to baseline and that closing one session leaves the other operational.
+
+## Configure a target and inspect the work
+
+Author the target as a small documented builder. The loader is injected. A caller should be able to run the compiler, extend its existing graph, choose a Mid plan and restrict specialization independently. The following is the intended public shape. Check import paths and names against the implementation examples when the ticket closes.
+
+```ts
+import { Session, native } from '@go-go-golems/ctk-common-lisp'
+import { nativeWindow } from '@go-go-golems/ctk-run/window'
+
+const session = new Session().use(native(nativeWindow))
+try {
+  session.evaluate('(defun square (x) (* x x))')
+  const result = session.evaluate('(square 19)')
+  console.log(session.world.heap.integerValue(result[0]))
+  console.log(session.describe().native)
+} finally {
+  session.close()
+}
+```
+
+Select a plan when building the compiler. Resolve the specialization filter only during compilation. An existing closure retains its own linked unit if the session later changes target. A filter that disables a specialization still compiles the ordinary native path. This makes an experiment comparing guard strategies independent of the user's choice of engine.
+
+```ts
+const observations: string[] = []
+const plan = mid.standard.derive('counter')
+  .observe(event => observations.push(event.name))
+const target = native(nativeWindow)
+  .plan(plan)
+  .specialize(candidate => candidate.kind === 'call')
+  .doc(context => ({ summary: 'Native code for ' + context.params.plan }))
+
+const graph = target.extend(bytecodeCompiler(world, occurrence), world)
+const overview = graph.stages().describe()
+const points = graph.get('sites')
+const optimized = graph.get('mid')
+```
+
+`overview` is passive. It must not invoke the filter, ask for contextual help, schedule passes, open a library or install a definition. `get('sites')` requests the control description and maps with their prerequisites. `get('mid')` performs the selected transformations on that graph. Neither action needs to install definitions or create a native resource. The linking step belongs in `Backend.compile` after the entry frame has published its pool. The same graph extension must accept `fromCore` for relocated units. There must be no call back into source expansion at that point.
+
+Make the runtime observations belong to `Machine` and expose a detached snapshot through `Session.describe()`. Record at least native function entries, region executions, direct operations, generated fast paths taken, guard exits, requests by operation, transferred words and code units linked and released. Keep bytecode execution attributable separately. An opt-in trace should identify the function, input PC, returned site and source span. Publish each complete event only after the host activation owns its words. The default statistics must not retain a frame or a Lisp object from a completed call.
 
 ## Implementation and qualification
 
-1. Record the current baseline with the counter, a recursive generic visitor, an allocation-heavy parser and the RET2 arithmetic corpus. Add validation for revision changes, calls returning zero or many values and callbacks that leave a protected region. Keep original fixture inputs and independent SBCL results.
-2. Factor shared activation setup and control operations from `machine.ts`. Introduce the control blocks, site maps and verifier with deliberately invalid test cases. A map missing the only reference to a captured cons must be detected before linking.
-3. Implement the transport, linker and mixed execution. Force collection at every service, retain old closures across redefinition and check deterministic close on both normal and failing sessions. Include top-level and relocated units. Record which lambdas ran native code, service counts, fallback reasons and executed native blocks. Require actual native coverage on the named fixtures so an all-bytecode run cannot pass.
-4. Compare a general lowering with guarded regions on fresh copies of the same Core. Change one primitive or class revision during a callback and compare packet contents, graph identity, mutations, cleanup order and condition/restart transcripts. Select candidate passes on one workload family and test them on another. Retire the old closed path only after migrating its target checks and decoder observations without weakening them.
-5. Put scripts under `scripts/`, evidence under `sources/` and experimental suites in `gate/`. Read `tools/gate/docs/user-guide.md` chapters 1 and 8 and the feature playbook. Use `npm run -s gate -- plan test --base <branch-base>`, then the planned test event. Request a two-host checkpoint for the milestone, including all reached Run, Mid, backend, Scheme and Lisp suites. Native is the default engine. A local `--here` run covers only that host.
-6. Register the workload with Gate's timing family before using `tools/bench/uu.sh LABEL …` on uu. Measure cold lowering/link time separately from warm calls, allocation, collection, transferred bytes, code size and services per call. Preserve each round, compiler revision, target and selected pass schedule. Compare repeated interleaved trials until the uncertainty can distinguish the proposed change, or report an inconclusive result. Correctness is gated. Timing and size are reported.
+### Milestone 1. Language facts and a native entry
 
-The decisive regression is a counter compiled from a file in a fresh session that crosses implementations in both directions, survives collection inside NOTIFY and executes cleanup once on a throw. Alongside the result packet, publish the native entry and resume trace that establishes what actually ran.
+Create the internal typed contracts. Attach the existing flow analysis to the shared schedule. Implement the native control representation, resume maps and verifier. In parallel, implement the isolated Node entry in Run, with negative tests on unsuitable modules, insufficient view lengths, stale references and resources. Use the preflight two-export fixture as the smallest behavioral reference. Test the portable Mid representation independently with `tk.std.verifySSA`, `verifyMid` and the existing WebAssembly emitter. The intended production engine remains native.
+
+### Milestone 2. Regions and mixed activations
+
+Lower each function into Mid with a true native entry, real branches, direct locals and packet movement. Migrate the activation driver and remove the old optional leaf-call convention. Keep all paths for dynamic effects in the machine. Include the following cases and identify which compiled functions, ordinary services and guards actually executed.
+
+- A top-level initializer, an optional default with an effect, keyword aliases and supplied NIL, an `&REST` list, recursive `LABELS` and a pair of closures sharing a mutated cell.
+- An old VM caller invoking a new native definition, and the reverse. Replace a definition while retaining the original function object. Execute functions from a compiled file in another world with a different arrangement of symbols and live heap objects.
+- Zero values, multiple values, nested `MULTIPLE-VALUE-PROG1`, a variable-length result passed to `MULTIPLE-VALUE-CALL`, and a packet longer than every static `VALUES` constructor at the receiving site.
+- A closure targeting a live lexical block, a tagbody back edge, a throw through nested cleanups, replacement of a pending transfer, dynamic rebinding and restoration, a handler invoking a restart and a debugger snapshot in a compiled caller.
+- The reentrant class example in RET4, a generic visitor using a combination, a parser holding a list across allocating calls and the original counter. Repeat with forced collection and verify graph identity, output and callback count.
+- A modified map and a malformed exit report must fail at their respective boundaries. A throwing native link or operation must not cause the caller to replay a committed effect.
+
+The driver should compare source, VM and compiled-file executions against expected observations. Use SBCL for shared language examples. Keep specific invariants for CTK behaviors and record any reference discrepancy separately. A successful packet alone does not demonstrate native execution. Assert that the intended entries executed and that the relevant pure regions, transfers and guard misses appear in the counters or trace. Use deliberately damaged root and guard observations as negative controls.
+
+### Milestone 3. Specialization and measurement
+
+Exercise the existing RET2 arithmetic corpus, the counter, a recursive generic visitor and an allocation-heavy parser. Keep training and evaluation programs separate. Evaluate each under the VM, general lowering, guarded operation lowering and the combined policy, with fresh graphs and matched inputs. Use at least the standard and baseline Mid plans on a measured subset. Keep the simplest policy consistent with the observations. A candidate can lose. The report should give an explicit reason for retaining or removing it.
+
+Register the workloads in `gate/` and keep sources, reductions and failed experiments in `scripts/` and `sources/`. All correctness requests use Gate. Work from the repository root in a separate tmux session for long requests. Use the roadmap's routed Gate client when the ordinary client cannot reach uu. A local request with `--here` covers the local architecture only. Include the actual Run, backend, Common Lisp, Scheme and other reached workspace obligations at the checkpoint. Select the event and inspect its plan before submitting it. Report the verdict, host coverage, measured suite counts and any unrelated failures separately.
+
+```sh
+npm run -s gate -- plan test --base e888dc4
+npm run -s gate -- test --base e888dc4
+npm run -s gate -- plan checkpoint --base e888dc4
+npm run -s gate -- checkpoint --base e888dc4
+```
+
+For times use the reserved scheduler via `tools/bench/uu.sh`, and inspect the group state file after each run. The transport pilot demonstrated the need for that last step. Record cold read and expansion time, verification, control analysis, Mid lowering and optimization, target preparation, assembly and dynamic loading. Count emitted machine code or object bytes separately from source text. Measure subsequent calls with compilation excluded. Preserve every round's input size, checksum, allocation deltas, collection counts, number of requests, compiled region executions and words transferred. Compare to the existing SBCL protocol on the same concrete source where it applies. Avoid extrapolating from the isolated call benchmark. Use the raw observations to explain a slowdown, especially when the crossing itself is cheap but copying an activation dominates.
+
+The ticket closes after both hosts exercise the linked implementation, the selected code is committed, previous conformance cohorts have run, the intern guide identifies the actual production interfaces, and the article in go-go-parc records the resulting limitations. A general native path alone does not qualify a Lisp release. It gives RET5 and the release work a second executable implementation to assess.
 
 ## Later
 
-- RET5 compares the Scheme and Common Lisp root contracts before extracting any additional common mechanism.
-- CL-017 owns persistent compiled files, foreign libraries and callbacks from outside the Lisp runtime.
-- CL-018 qualifies complete systems and supported platform combinations over sustained execution.
-- Concurrent execution needs a synchronization protocol for mutation and collection across active threads.
+- RET5 compares the Scheme and Common Lisp publication rules, value-to-slot assignment and use of toolkit passes on real emitted programs.
+- CL-017 owns durable compiled files, dependency checks, external libraries and callbacks from outside the Lisp machine.
+- CL-018 qualifies whole systems and platform combinations over sustained execution and publishes the release decision.
+- Concurrent access to the same world requires a synchronization protocol beyond the synchronous contract.

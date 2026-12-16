@@ -470,6 +470,74 @@ Request the calibrated measurements only through `tools/bench/uu.sh` on uu with 
 - The public policy has a minimal example, a composed example and passive inspection. The author can identify the exact callback time. The machine contains a single accounting and ownership path.
 - Measurements include failed hypotheses, artifact and heap costs and a fair control. The final guide, release implications and review appear in the ticket and the technical report.
 
+## Measured decision
+
+Keep `onEntry` as a policy that a caller can select. A VM session stays the default. A caller passing a backend directly continues to request eager compilation. Commit `d1d11ad` introduced the change. The checked observation of a suspended frame is in `681dc7e`. Entry-based selection removed most of the native preparation cost for one use of a large restored system. It also introduced a measurable first-call cost and produced no general improvement in application throughput.
+
+### The experiment
+
+The [source of the six-way study](../scripts/04-measure.py) uses the same ASDF version, application, worker protocol, commands and heap accounting as CL-017. The policies apply at two distinct times. The following names are the exact labels used in the data.
+
+| Label | What causes compilation |
+| --- | --- |
+| `vm` | No backend installed |
+| `native` | Each installed program, including every program restored from an image |
+| `entry` | First entry into any function of the program, including initializer zero |
+| `functions` | First entry whose index is nonzero |
+| `selected` | Installation if the program's source is the protocol driver or a sample file |
+| `application` | First nonzero entry from one of the selected files |
+
+A separate VM producer ran the application through the answers 41 and 42. It wrote one 4,545,159-byte image, whose SHA-256 is `fd87b22ad451adae5ca92b0ae636be196e87c97dcd654589caa7437c1fccd382`. Before and after each restore worker the driver recomputed the digest. Every worker observed 43 and 44 from the saved entry and 45 through the batch driver. The driver then advanced the same counter during calibration and the measured series. The [auditor](../scripts/05-summary.py) reconstructs each sum. It verifies the image-producing process separately and excludes it from the policy estimates.
+
+Each restored worker then asked ASDF for the same system again. None of those requests compiled or loaded a new sample source file. That observation concerns the ASDF actions. The compiler may still have to activate code belonging to ASDF itself. Cold workers began with new directories, booted ASDF, compiled and loaded PACKAGE, OPS and READER and returned 41 and 42.
+
+On uu, [r9121](../sources/clret6-units.txt) used timing CPU 15, Node v24.18.0, tree `fc63dee64c47c789`, label `clret6-units`. Six rotations put each policy in each process position once within each workload. The [948 records](../sources/clret6-units.jsonl) describe 72 measured workers and the producer. The [host record](../sources/clret6-units.state.txt) documents execution and neighbouring CPU activity. The tables give the medians across six fresh processes per cell. Open the [summary](../sources/05-summary.tsv) for every range, individual phase, CPU, memory and paired ratio.
+
+### Opening an existing application
+
+| Policy | Ready through first answer, s | First call alone, ms | Links before and after that call | Final links | Repeat ASDF, s | Peak MiB | Steady μs/call |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| vm | 2.158 | 6.51 | 0 → 0 | 0 | 0.538 | 301 | 39.52 |
+| native | 72.055 | 16.59 | 1,052 → 1,052 | 1,053 | 0.885 | 1,408 | 51.22 |
+| entry | 2.387 | 196.98 | 0 → 1 | 176 | 13.615 | 434 | 52.65 |
+| functions | 2.446 | 195.43 | 0 → 1 | 175 | 13.580 | 435 | 53.06 |
+| selected | 3.199 | 6.55 | 11 → 11 | 11 | 0.557 | 318 | 50.24 |
+| application | 2.364 | 193.35 | 0 → 1 | 2 | 0.816 | 310 | 51.68 |
+
+An unconditional first-entry policy took a median 0.03293 times the eager restore-through-first-answer interval within a rotation. The observed ratios ranged from 0.03177 to 0.03366. It had to compile the saved function on that first call, at a median cost of 196.98 ms for the whole call. The later batch driver was the second program. Returning to ASDF triggered 174 more links. The source-filtered policy avoided those links. In every process the machine released all its linked images on close.
+
+All native policies made approximately 11 generated invocations per operation of the steady counter loop. That number includes the driver. VM execution took 39.52 μs per operation, with observed values between 36.70 and 45.98. The source-filtered entry policy took 51.68 μs, between 47.29 and 56.14. Its within-rotation median time ratio to VM was 1.256. The comparison concerns this stateful counter, which accesses the application through operations the native engine repeatedly hands to the machine. It motivates the separate transfer study in CTK-CL-022.
+
+### Booting the system from source
+
+| Policy | Through first answer, s | Bootstrap, s | Sample load, s | Links through first answer | Total process CPU, s | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| vm | 25.93 | 24.40 | 0.613 | 0 | 25.99 | 446 |
+| native | 141.71 | 139.35 | 1.509 | 2,291 | 139.45 | 732 |
+| entry | 144.34 | 141.59 | 1.780 | 2,291 | 141.66 | 733 |
+| functions | 75.81 | 60.50 | 14.333 | 453 | 75.16 | 610 |
+| selected | 27.14 | 25.30 | 0.960 | 24 | 27.26 | 445 |
+| application | 26.34 | 24.01 | 1.379 | 9 | 26.36 | 445 |
+
+The fresh-load negative control behaved as predicted. Each initializer runs, so unconditional entry selection made all 2,291 links. Its paired time ratio to eager was 1.017 with range 0.934 to 1.127. Excluding initializer entries cut the number to 453 but moved expensive activations into the first request to build the sample. For `application` versus VM, the paired median was 0.9998 with range 0.954 to 1.076. This experiment gives no clear evidence of a faster cold start than VM.
+
+The earlier count of 1,043 restored programs and 2,276 cold links came from the unclocked census. That program does not install the timing protocol's definitions. The production cost experiment includes its driver and instrumentation controls. Use the 1,052 and 2,291 counts from the latter when accounting for these times. The exact-byte duplicate count is useful for choosing an experiment. It is never a compiler correctness requirement.
+
+### Independent checks and reproduction
+
+The [checkpoint](../sources/clret6-checkpoint.txt) passed all 366 items, including 812 Common Lisp tests in each mode on each host. The [client run](../sources/clret6-clients2.txt) exercised the cold and restored protocols on both hosts and the activation, application and image suites. Two historical frame observers initially assumed a frame would look up its execution mode from the shared unit. The diagnostic now inspects the actual frame. The [fresh replay](../sources/clret6-historical3.txt) with the corrected Gate client ran and passed all 155 items in r9537.
+
+From the repository root the following commands inspect the archived data and reproduce the measurement with a distinct label. The last command removes this worktree's ticket registration. Use the exact worktree and tailnet wrapper from the [diary](../log/01-implementation-diary.md) when a host requires that path.
+
+```sh
+t=ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients
+python3 "$t/scripts/05-summary.py"
+npm run -s gate -- link "$t/gate/52-measure.ts"
+OUT="$PWD/$t/sources" tools/bench/uu.sh clret6-independent
+npm run -s gate -- unlink 52-measure.local.ts
+python3 "$t/scripts/05-summary.py" "$t/sources/clret6-independent.jsonl"
+```
+
 ## Later
 
 - Consider per-function code splitting only after profiling expensive units with many cold siblings.

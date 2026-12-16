@@ -1,5 +1,6 @@
 import { tk, type AnyBuilder, type AnyValue } from '@go-go-golems/compiler-toolkit';
 import { mid, verifyMid, type MidProgram } from '@go-go-golems/ctk-mid';
+import type { Linkage } from './backend.ts';
 import type { CoreProgram, Expr } from './core.ts';
 import type { Word } from './heap.ts';
 import type { World } from './world.ts';
@@ -136,6 +137,23 @@ export function kernel(world: World, core: CoreProgram): Kernel | undefined {
   const bound = magnitude(arity, operations);
   if (bound < 0n) return;
   return { id, arity, dependencies: [...dependencies], bound, operations, result };
+}
+
+export type BoundKernel = { target: Word; proof: Kernel };
+export type Lookup = (name: Word) => BoundKernel | undefined;
+
+/** Selection and verification share one snapshot per name in this graph.
+ * Retain only the proof and a non-owning identity, never the callee's pool. */
+export function kernelLookup(world: World, linkage?: Linkage): Lookup {
+  const seen = new Map<Word, BoundKernel | undefined>();
+  return name => {
+    if (!seen.has(name)) {
+      const def = linkage?.resolve(name);
+      const proof = def && kernel(world, def.core);
+      seen.set(name, def && proof?.id === def.id ? { target: def.target, proof } : undefined);
+    }
+    return seen.get(name);
+  };
 }
 
 /** Emit the proved operations on raw integers. Entry and tag checks belong to the caller. */

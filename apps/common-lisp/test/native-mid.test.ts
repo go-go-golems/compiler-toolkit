@@ -157,7 +157,7 @@ test('ordinary branches publish only the chosen packets and lexical bindings', t
   t.after(() => input.close());
   const graph = bytecodeCompiler(w, input.read()!);
   const { functions } = graph.get('bytecode');
-  const target = native(web).compile(graph, w, () => false);
+  const target = native(web).compile(graph, w, { resolve: () => undefined, matches: () => false });
   t.after(() => target.close());
   const { required: [x], optional: [y] } = functions[1];
   const cases: [bigint, bigint | undefined, bigint[]][] = [
@@ -212,7 +212,9 @@ test('kernel entry initializes arguments at done and falls through to the ordina
   const code = graph.get('bytecode').functions[1];
   const [x, y] = code.required;
   let replaced = false;
-  const target = native(nativeWindow).compile(graph, w, name => !replaced || name !== w.cl('*'));
+  const target = native(nativeWindow).compile(graph, w, {
+    resolve: () => undefined, matches: name => !replaced || name !== w.cl('*'),
+  });
   t.after(() => target.close());
   for (const [value, success] of [[-6n, true], [max * 2n, false], [w.nil, false], [8n, true], [8n, false]] as const) {
     const frame = activation(new Map([[x, value], [y, 2n]]));
@@ -235,7 +237,7 @@ test('a call miss publishes both the preceding assignment and evaluated operand 
   t.after(() => input.close());
   const graph = bytecodeCompiler(w, input.read()!);
   const code = graph.get('bytecode').functions[1], [x] = code.required;
-  const target = native(web).compile(graph, w, () => false);
+  const target = native(web).compile(graph, w, { resolve: () => undefined, matches: () => false });
   t.after(() => target.close());
   const frame = activation(new Map([[x, 2n]]));
   const req = target.resume(1, frame);

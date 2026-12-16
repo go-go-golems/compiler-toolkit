@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-helpers.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/50-helpers.ts, 51-rotation.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/51-rotation.ts, 52-private.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/52-private.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk/cl-perf-02 for ctk-perf02-live on tree 18136fb0121bad2e (HEAD de5728f + changes): 2 demands, 2 items before listing
+  required    cl/helper-private                   x64
+  required    cl/helper-private                   arm64
+  --also cl/helper-private: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 18136fb0121bad2e in 4.1 s
+uu: copied tree 18136fb0121bad2e in 10.9 s
+submitted r10616: test ctk/cl-perf-02: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-02 (r10616) on tree 18136fb0121bad2e after 0:04: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/helper-private: part of test's plan
+  (judged by the expectations it was submitted with, config d8d6f4136cb5; this checkout is tree 5681c3ab6614d270)
+pass  cl/helper-private @x64               uu        ok 1
+pass  cl/helper-private @arm64             bling     ok 1

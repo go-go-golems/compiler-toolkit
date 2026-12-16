@@ -292,3 +292,43 @@ The first two `streams,printer` runs after merging the arithmetic work exposed a
 The simplest alternative of creating the missing directory in the driver would make `ENSURE-DIRECTORIES-EXIST.8` see a different precondition. Use `files,streams` to confirm the dependency, then preserve the file chapter at the start of `files,streams,printer` in combined replays. Preserve the first runs with their actual selections, outcomes and hashes. Replacing four rows within a prior export would invalidate the digest and misrepresent which tests ran in one session. The supported set remains 803 stream identities and 2,398 printer identities. The file prerequisite has its own 87 rows which are counted separately.
 
 A second comparison concerns the narrow field cases. Direct formatting calls showed a difference from the registry expectation in both SBCL and CTK. To verify this observation with original inputs, load the same two pinned drivers into SBCL in a private directory, select the reviewed small numeric entries including the generated `FORMATTER` forms, and call the original `RT:DO-TEST` once per selected name. Reuse the archive checksum, extraction and cleanup policy of [01-archive.mjs](../scripts/01-archive.mjs). The older literal-expression driver rejects some generated registrations by design, so it is insufficient for this comparison. Check each returned symbol, preserve RT's reported packet and label this as x64 reference evidence. A reference disagreement remains visible in the CTK ledger.
+
+## What the controlled runs establish
+
+The early disagreement about dispatch had a direct observable cause. [Before validating priorities](../sources/86-before-log.txt), `PPRINT-DISPATCH` first reported no selected method. After the non-real priority case it returned the symbol `IDENTITY` as the selected function. `PPRINT-FILL.4` changed from a pass to a failure. [After validation](../sources/86-effects-log.txt), both selector calls reported no selected method and all three calls returned their test symbols. These results explain why isolated reruns of only the failing print call could miss the defect.
+
+For the seven disputed suffix cases, compare [the initial observations](../sources/86-suffix-sample.txt) and [the subsequent ones](../sources/86-suffix-fixed-sample.txt). The input is the same sequence beginning at `FORMAT.A.58`, compiled from the same reviewed registry in a fresh process. Both jobs reached the end of 1,164 entries. The discrepancy count for that diagnostic fell from seven to zero. The direct compiler test in [format-plan.test.ts](../../../../../../apps/common-lisp/test/format-plan.test.ts) checks that automatic breaks inside an iteration and a conditional share the ordinary directive shape, retain zero-width source positions and do not appear in `tokens`.
+
+The [paired context run](../sources/88-context.txt) ran the 87 original file cases, then all 803 stream cases. Both [VM](../sources/88-context-vm.tsv) and [native](../sources/88-context-native.tsv) returned 890 matching results. In the native [chapter record](../sources/88-context-native.txt) all 890 test executions entered generated code. The file and stream chapters account for 7,311 and 273,203 invocations respectively. These counts describe generated calls, not a fraction of the runtime compiled ahead of time. The RT library was installed before the backend switch.
+
+### How to interpret a disagreement with the numeric archive
+
+The [SBCL log](../sources/88-oracle-log.txt) reports 5 successes and 9 discrepancies among 14 deliberately selected examples. They are a diagnostic selection, so the percentage would be uninformative. The wider field and exponential controls passed. The archive includes generated `FORMATTER` tests. Their function and argument checks are separate entries even if an underlying operation is identical. The [real-value comparison on uu](../sources/87-uu-fields.txt) also checks the two exponent-input offsets. All eight CTK evaluations finished and the sampled rational reconstructions compared equal at the original precision. The two printed strings need not use identical counts of significant digits to do so.
+
+| Literal control and input | Upstream expectation | SBCL observation | CTK policy |
+|---|---|---|---|
+| `~2f` on 1 | `1.0` | `1.` | Retain width two when the fractional zero cannot fit. |
+| `~3@f` on 1 | `+1.0` | `+1.` | The sign takes one of the three positions. |
+| `~2f` on 1.1 | `1.0` | `1.` | With no fractional positions, round the number to units. |
+| `~0f` on 0.01 | `.0` | `.01` | Preserve a fractional zero after rounding and omitting the leading zero. |
+| `~0,0f` on 0.01 | `0.` | `.` | Preserve a digit in the whole part when precision is explicitly zero. |
+| `~6e` on 1.0 | `" 1.e+0"` | `1.0e+0` | Six positions permit the zero digit in a zero fraction. |
+
+A successful local test for a documented choice does not turn a failed archive identity into a pass. A useful release table retains both records. The [focused Gate verdict](../sources/87-hosts.txt) also distinguishes the x64 and AArch64 unit checks, each with the toolkit checks enabled and disabled, from the x64-only SBCL probe.
+
+### Audit the grouped records
+
+Use [03-ledger.py](../scripts/03-ledger.py) independently on each finished job. For a pair of runs, require identical ordered reference names and dispositions in both outputs. A separate join should compare each identifier in the complete group with the same identifier in the contextual control. Use the paired `files,streams` run to check stream outcomes, and the `streams,printer` run to check the effect of the missing file prerequisite. Preserve each archive failure packet. Join the 14 selected SBCL outcomes by their exact names and show which implementation disagrees with the archive. Do not substitute one implementation's answer for another's.
+
+```text
+for each completed Gate log:
+    derive the name order from the historical inventory
+    verify START, RESULT, chapter totals and final digest
+    save the compact observations and failed RT packets
+for each execution mode:
+    compare the same 803 streams before and after loading files
+    compare the same 2398 printer cases in the two selections
+    compare the 890 file and stream controls to the longer run
+compare VM and native status by exact identifier
+report each selected SBCL outcome next to the same CTK identifier
+```

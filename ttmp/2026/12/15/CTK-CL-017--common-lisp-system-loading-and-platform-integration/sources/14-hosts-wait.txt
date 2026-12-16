@@ -1,0 +1,6 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 62-image-feed.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-image-feed.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+r8524:
+  cl/gray @x64, 1 items: queued 4.5 min, rank 1: waiting for 2.31 cores on uu (charged 2.31, given 1, as measured); the jobs holding them have run past their estimates
+  cl/gray @arm64, 1 items: queued 4.5 min, rank 1: would delay j8399, which starts on bling in about 0 s
+  cl/portable-files @x64, 1 items: queued 4.5 min, rank 1: waiting for 2.89 cores on uu (charged 2.89, given 1, as measured); the jobs holding them have run past their estimates
+  expected to end in about 1 min (measured times), if nothing more urgent arrives

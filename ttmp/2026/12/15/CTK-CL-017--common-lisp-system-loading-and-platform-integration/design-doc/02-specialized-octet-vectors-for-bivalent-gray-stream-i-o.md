@@ -191,6 +191,65 @@ Test this path with a real compiled definition and an instance whose slot captur
 
 The [recorded run](../sources/14-extended-flexi.txt) returned `T`, `(NIL NIL 42)`, `T` and `:EOF` in both checks modes. The path was used to compile and collect the bytes. The loader receives a new in-memory object with no file identity. Its method receives a specialized octet vector through the Gray protocol.
 
+### Resuming an octet stream from a saved image
+
+A CLOS instance can own a queue of compiled data without retaining a host stream. In [the process probe](../scripts/14-image-feed.mjs), a Lisp program compiles a definition, reads the resulting file into its own unsigned octet array, and stores that array and its current index in a Gray input object. A one-byte marker comes before the file. Reading the marker sets the index to one. Both files are closed and the provider is removed before saving the world.
+
+```text
+process A    memory file provider ──► specialized vector and cursor
+             close files, detach provider, collect, save image, close session
+                                      │
+              ┌───────────────────────┴─────────────────────────┐
+process B     restore with VM                          process C restore with native backend
+              assert cursor = 1                                  assert cursor = 1
+              LOAD the remaining octets                          LOAD the remaining octets
+              assert value, open state and EOF                   assert value, open state and EOF
+```
+
+The [local result](../sources/14-image-log.txt) and the [x64](../sources/14-image-x64.txt) and [ARM64](../sources/14-image-arm64.txt) job logs confirm both cold processes read the same Lisp state in both checks modes. Each observed the original `(UNSIGNED-BYTE 8)` specialization, index 1 and an initially unbound answer. Loading initialized the answer to `(NIL NIL 42)`, kept the Gray object open and exhausted the remaining data. Neither child process was configured with a file provider.
+
+## Testing the full Flexi input set
+
+The upstream `RUN-ALL-TESTS` calls nine groups. [The corpus log](../sources/13-corpus-log.txt) records the individual results of the in-memory, column, peek-byte, external-format, error-handling, sequence, unread-character and string groups. Separating the ninth group matters because its work grows quadratically with the number of encodings of each text.
+
+For a text family with `n` variants, `CREATE-TEST-COMBINATIONS` generates `n × n` ordered source and destination pairs. The two copying functions use line operations and sequence operations respectively. The two input directions are INPUT and IO. The output directions are OUTPUT and IO. The comparison reads every output as binary data, checks its file length and compares each byte against the pinned target. Comparing strings alone would discard evidence of a wrong octet order or a substituted line ending.
+
+| Text family | Variants | Ordered pairs | Comparisons |
+| --- | ---: | ---: | ---: |
+| Kafka | 9 | 81 | 648 |
+| Tilton | 6 | 36 | 288 |
+| Mac characters | 6 | 36 | 288 |
+| Hebrew | 6 | 36 | 288 |
+| Russian | 6 | 36 | 288 |
+| XJT | 3 | 9 | 72 |
+| Unicode demo | 15 | 225 | 1,800 |
+| Total | **51** | **459** | **3,672** |
+
+### Measuring the cost before scheduling all pairs
+
+The [sample runner](../scripts/13-transcodes.mjs) uses the order of variants from the library. Each source at index `i` is paired with destination `(i + 4) mod n`. This permutation visits every destination exactly once. An encoding group contains three successive line endings. Shifting four positions changes the ending and moves to a different encoding or byte order where possible. A plain pass that copies each file to its own encoding would skip these conversions.
+
+On the [quiet host run](../sources/cl17-13-flexi.jsonl), one setup took 37.37 seconds. The 51 measured line-based copies took 126.15 seconds and the 51 bulk copies took 34.18 seconds, including byte comparison. These measurements cover the full operation. They cannot isolate method dispatch, transcoding or filesystem cost. The [projection script](../scripts/13-project.mjs) multiplies each observation by `4n`, the number of destination and direction choices for the given source and strategy. The resulting [projection](../sources/13-estimate.txt) was 133.14 core-minutes of copies before setup. This is an estimate of work on the timing host. The total elapsed time of a Gate request also depends on queuing, parallel execution and competing work.
+
+### Checking every row
+
+Running the whole group in one job is the simplest choice. The Unicode family alone accounts for 107.26 of the projected core-minutes. To let the scheduler assign the work separately, six jobs each bind `*TEST-FILES*` to one entire family. Five further jobs keep the Unicode target set intact and select rows by input encoding and byte order. Each of those jobs is responsible for three input endings and all fifteen destinations.
+
+```text
+all Unicode pairs: 15 sources × 15 destinations
+   input subset                 retained destination columns
+   UTF-8             3    ───►  15
+   UTF-16 LE         3    ───►  15
+   UTF-16 BE         3    ───►  15
+   UTF-32 LE         3    ───►  15
+   UTF-32 BE         3    ───►  15
+   total                   225 pairs × 8 comparisons = 1,800
+```
+
+Only the Unicode jobs install a temporary source-row filter around the original `CREATE-TEST-COMBINATIONS` in a private Lisp world. UNWIND-PROTECT restores the binding. Restricting the encoding list before enumeration would also restrict outputs and lose cross-encoding cases. Each job runs the upstream `COMPARE-FILES` and checks its Boolean return, counts a progress dot for each comparison and records its selection. The Flexi sources are unchanged. The single-row XJT pilot is separate from the production counts.
+
+The jobs are defined in [62-gray.ts](../gate/62-gray.ts). The local input for `cl/flexi-coverage` is the set of `sources/13-files-*.txt` logs. A new run needs fresh complete logs for every group. The [coverage checker](../scripts/13-coverage.mjs) recomputes the source inventory from the pinned directory, rejects overlapping selections and checks the observed answer counts for each group. [The intentional incomplete run](../sources/13-coverage-before-log.txt) shows the missing filenames when only three groups are available. The [diary](../log/03-portable-units-and-nested-file-loading-diary.md) records the Gate commands and host requests.
+
 ## Later
 
 - Investigate packed byte storage only after measuring actual allocation or cache costs.

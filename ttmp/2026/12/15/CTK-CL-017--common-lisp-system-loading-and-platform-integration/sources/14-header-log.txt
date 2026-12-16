@@ -1,0 +1,17 @@
+#gate node_modules ready
+#gate cl/artifact-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/10-wire-probe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/4c3fbe-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:19:50.903Z
+#gate enforced: 514 of the tree's 9118 files (its declared inputs), traced
+Two unsigned 32-bit header fields occupy 8 bytes
+CRC-32 123456789 = cbf43926, float64 -0 = 8000000000000000, invalid UTF-8 rejected
+COMPILE-FILE present
+COMPILE-FILE-PATHNAME present
+LOAD present
+*COMPILE-FILE-TRUENAME* true
+*COMPILE-FILE-PATHNAME* true
+*LOAD-PATHNAME* true
+*LOAD-TRUENAME* true
+*COMPILE-PRINT* true
+*COMPILE-VERBOSE* true
+*LOAD-PRINT* true
+*LOAD-VERBOSE* true

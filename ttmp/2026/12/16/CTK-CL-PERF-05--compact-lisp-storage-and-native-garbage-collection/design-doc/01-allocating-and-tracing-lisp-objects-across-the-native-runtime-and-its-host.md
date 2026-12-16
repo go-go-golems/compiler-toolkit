@@ -1,0 +1,164 @@
+---
+Title: Allocating and tracing Lisp objects across the native runtime and its host
+Ticket: CTK-CL-PERF-05
+Status: active
+Topics:
+    - backend
+    - frontend
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/heap.ts
+      Note: Identity and layout
+    - Path: repo://apps/common-lisp/src/world/image-arena.ts
+      Note: Portable object relocation
+    - Path: repo://apps/common-lisp/src/world/machine.ts
+      Note: Roots during execution
+    - Path: repo://apps/common-lisp/test/heap.test.ts
+      Note: Tracing controls
+    - Path: repo://apps/common-lisp/test/storage-pressure.test.ts
+      Note: Recovery and failure paths
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md
+      Note: Retention evidence
+ExternalSources: []
+Summary: Control live storage and resident cost with compact metadata, bounded allocation and an exact collector.
+LastUpdated: 2026-12-16T10:25:09.000319518-05:00
+WhatFor: Allocating and tracing Lisp objects across the native runtime and its host
+WhenToUse: Use with the frame maps from PERF-04 or to start the independent retention census.
+---
+
+# Allocating and tracing Lisp objects across the native runtime and its host
+
+**CTK-CL-PERF-05** · Milestone C • memory · [Performance roadmap](../../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/design-doc/01-making-common-lisp-programs-fast-to-build-start-and-run.md)
+
+## What does a large process mean?
+
+A Lisp program can release every temporary object while its operating system process retains pages. A second program can retain a single closure that keeps a large compiled library alive. A third may spend most of its time allocating short-lived cons cells while displaying a small live set. Each needs a different change. This ticket starts by separating retention, reservation and allocation rate.
+
+Scope includes all existing heap layouts, one synchronous world per Session, bytecode and native execution, host metadata, image save and restore, and the existing recoverable storage-pressure protocol. Introduce native allocation first for fixed-layout pairs and cells. All other kinds continue through the heap owner until their field checks and root rules are implemented. The collector must cover every kind, including mixed populations created by both paths.
+
+### Evidence to reproduce
+
+The [CL-018 sustained study](../../../../../../ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md) sampled repeated replacement and retained versus released objects. At matched release points the live object and word counts returned to the same values. The Lisp arena grew from 8,192 to 32,768 words in one cohort. That explains exactly 196,608 additional backing bytes. It cannot explain a change of tens of MiB.
+
+In a separate matched study the native process retained about 26–30 MiB of extra resident memory after allocator trimming on both architectures. The attribution was unresolved. Trimming was a diagnostic intervention. It does not identify individual owners or establish an unbounded leak. The [r10529](../../../../../../ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10529.tsv) combined peak of 203.7 MiB versus 146.7 MiB for VM belongs to another workload and measures a high-water mark. Do not subtract one study from another.
+
+## Read the storage representation
+
+[heap.ts](../../../../../../apps/common-lisp/src/world/heap.ts) represents a `Word` as a bigint. Immediate integers use an even tagged word. Objects have stable tagged handles. The handle serial is shared across heaps so an object from a different world cannot accidentally select a local allocation. A handle indexes metadata, including an offset into a `BigInt64Array`, the kind and the payload length.
+
+```text
+root providers      machine packets       host metadata edges
+      |                    |                     |
+      +--------------------+---------------------+
+                           v
+                  stable handle H
+                           |
+              table[H] = offset, kind, length
+                           |
+        arena ... [ H | field 0 | field 1 ] ...
+                    ^       |         |
+                  header  strong    strong        pair
+                          raw id    strong ...    closure
+                          weak                    weak object
+```
+
+A pair occupies three words including its handle. A closure skips its first payload word when tracing. Raw integer limbs, floating-point bits, characters and packed data must never be interpreted as references because their bit patterns resemble a handle. A weak referent needs protection during construction even though the resulting weak field is not strong. A host side table can be keyed by a symbol as well as an arena object.
+
+### Practice with the current API
+
+```ts
+import { Heap } from '@go-go-golems/ctk-common-lisp'
+
+const h = new Heap({ stress: true, verify: true })
+const nil = 1n
+const pair = h.scope(keep => {
+  const label = keep(h.string('A'))
+  return h.cons(label, nil)
+})
+const release = h.roots(() => [pair])
+h.set(pair, 1, pair)
+const live = h.collect()
+const same = h.get(pair, 1) === pair
+release()
+const after = h.collect()
+```
+
+`scope` keeps a temporary through subsequent allocations. Register the returned word before another allocating operation. JavaScript holding the bigint is insufficient for Lisp liveness. With the explicit root the pair is cyclic and reachable. After release the cycle cannot keep itself alive. Compare `live.objects` and `after.objects`. `describe()` reports capacity and cumulative counters without performing a collection. See [the ownership tests](../../../../../../apps/common-lisp/test/heap.test.ts).
+
+## Part I. Locate the owner before changing the representation
+
+Run equal-input processes using [PERF-01](../../CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/design-doc/01-measuring-compiler-cost-execution-and-memory-on-matched-common-lisp-workloads.md). Compare a small population, a deliberately retained population and a released population with the same peak allocation work. Repeat installation under one name, rotation across names and repeated creation and closing of sessions. Keep the number and identity of definitions and artifact bytes in the record. Include the previous high-water workload so prior measurements remain comparable.
+
+| Accounting domain | Record at each named point | Interpretation |
+|---|---|---|
+| Lisp | Objects, used words, capacity, allocated and moved words by kind | Logical retention and collector traffic |
+| JavaScript | Live heap, physical heap, external bytes, backing stores | Host and metadata ownership |
+| Code | Live pools, handles, mapped libraries and executable pages | Loading and retirement |
+| Process | Current resident, proportional if available, anonymous and file-backed pages, peak | Memory visible to the OS |
+| Work | Calls, stores, bytes allocated per operation, collection time and pauses | Cost per completed result |
+
+Backing stores can appear in several counters. Do not sum overlapping categories. Match mapping identities across phases and label the residual unassigned. Record both an ordinary run and a separate diagnostic run with explicit collection at fixed release boundaries. Never include diagnostic trims or profiler snapshots in a timing claim. If retained compiler graphs dominate, fix the lease or closure that retains them before drawing a conclusion about GC.
+
+## Part II. Replace expensive metadata experimentally
+
+The simplest change is to preserve the existing arena and compact `Map<Word, Entry>` values into numeric columns. Use a handle-to-slot map plus typed offset, kind and length arrays indexed by a dense local slot. Maintain a live extent and allocation-order traversal. Derive widths from the supported word and length limits. Do not truncate a potentially larger offset to 32 bits. Compare memory at identical live counts and lookup costs on pair traversal.
+
+A table addressed directly by global serial can grow with past allocations or unrelated worlds. Reject it. If the remaining map dominates profile cost, prototype a packed sparse handle index with full-key comparisons and explicit deletion. Demonstrate a benefit on alternating worlds and repeated peaks before replacing the simpler map. Keep side metadata sparse. Do not allocate an empty JS descriptor for every cons cell.
+
+When moving compacted metadata, update each surviving handle's local slot and preserve its original identity. Reusing a local slot must not admit a stale handle. Continue walking objects in physical allocation order when sliding payloads. A hash iteration order that differs from physical order can overwrite an unread record.
+
+## Part III. Give generated code a bounded allocation path
+
+Use the precise frame maps from [PERF-04](../../CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/design-doc/01-calling-lisp-functions-and-resuming-the-runtime-from-native-frames.md). The heap owner supplies an exclusive allocation range, a checked allowance of distinct handles from the existing serial authority and space to publish corresponding descriptors. Run currently admits a bounded exchange window. A general heap pointer cannot be smuggled into a word slot. Extend the verified memory view and native bridge with explicit extents and resource ownership. Validate layout, offset arithmetic, alignment and access width in the shared runtime.
+
+```text
+before borrowing:
+    owner applies pressure allowance and capacity limits
+    publish frame maps and bind arena, descriptors and handles
+during a proven pair allocation:
+    require space for header, two fields and a descriptor
+    validate and keep both inputs live
+    initialize the object and its descriptor
+    publish the new handle and committed cursor together
+on exhaustion or service:
+    publish roots, committed objects and the exact continuation
+    end the borrow before any collection, growth or callback
+    let the existing heap owner service the pending allocation
+```
+
+Permit no collection or reentrant call while native code holds a movable backing store. Earlier committed allocations must be visible to the service. A failed reservation resumes before the pending allocation. Do not replay a store or issue a handle twice. Stress collection should force the normal service path so it still exercises every allocation.
+
+[The existing reservation](../../../../../../apps/common-lisp/src/world/heap.ts) distinguishes armed, delivering and eligible phases. An outer drive shares its allowance with nested work. A refusal may need memory to signal a Lisp condition. Preserve the delivery reserve and the current rearm test, including collection before refusal. Test exact-fit and just-over-limit requests with a handler that releases live data and one that does not.
+
+## Part IV. Move tracing while retaining one liveness decision
+
+Begin with the existing collector over compact metadata, then implement the native scan against the same layout description. Keep the host responsible for enumerating JS-owned roots and retirement callbacks. A frontier exchange lets a native scanner request edges for discovered metadata owners. Eagerly rooting the entire metadata table would retain dead cycles.
+
+```text
+seed work with active roots and protected allocation inputs
+while pending words or pending host owners exist:
+    visit each newly discovered identity once
+    scan the strong suffix defined by its object kind
+    enqueue edges from reachable host metadata
+freeze membership after both queues drain
+for each live weak object:
+    clear a dead collectable referent according to current heap rules
+slide survivors in physical order and update offsets
+retire unreachable metadata once and update accounting
+```
+
+Use the same reachability routine with persistent world roots for [image writing](../../../../../../apps/common-lisp/src/world/image-arena.ts). Image liveness excludes transient session roots and must not free objects still used by the source Session. Host `attach(owner, edges, retire)` callbacks are synchronous and cannot allocate Lisp objects during collection. Preserve this constraint. Retire code leases only after the complete graph is known. The native experiment replaces the production scan only after exact agreement. Keep independent graph fixtures for testing.
+
+## Acceptance evidence
+
+- Check sharing, cycles crossing JS metadata, weak-only paths, immediate scalar bit patterns, cross-world handles, shifted overlapping records, closures, cleanup packets and saved-image identity.
+- Extend [pressure tests](../../../../../../apps/common-lisp/test/storage-pressure.test.ts), [ownership tests](../../../../../../apps/common-lisp/test/ownership.test.ts), [image tests](../../../../../../apps/common-lisp/test/image.test.ts) and [native frame tests](../../../../../../apps/common-lisp/test/native-frame.test.ts). Force collection at every permitted service boundary with callbacks and pending results.
+- Compare before and after each of metadata, allocation and tracing separately. Report elapsed work, pauses, live and peak bytes, bytes per live object, final releases and the unassigned residual on the same populations. A lower peak obtained by doing less work is invalid.
+- Hand [PERF-06](../../CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/design-doc/01-restoring-a-compiled-lisp-application-without-rebuilding-its-native-code.md) a versioned description of layouts actually used by generated code. Hand [PERF-07](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/design-doc/01-making-a-performance-decision-for-the-shared-toolkit-and-common-lisp.md) the retained controls, all remaining unexplained memory and any reason to retain the current collector.
+
+## Later
+
+- A generational collector needs measured age distributions and a proven write barrier across all mutation paths.
+- Concurrent collection needs a synchronization design for borrowed execution and host metadata.

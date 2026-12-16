@@ -1,0 +1,166 @@
+---
+Title: Making a performance decision for the shared toolkit and Common Lisp
+Ticket: CTK-CL-PERF-07
+Status: active
+Topics:
+    - testing
+    - tooling
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/systems.ts
+      Note: Application deployment
+    - Path: repo://apps/scheme/src/lower.ts
+      Note: Second compiler client
+    - Path: repo://packages/toolkit/docs/api-design.md
+      Note: API review criteria
+    - Path: repo://tools/gate/docs/user-guide.md
+      Note: Execution policy
+    - Path: repo://ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/scripts/02-compare.py
+      Note: Registry qualification
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10231-comparison.txt
+      Note: Checked historical control
+ExternalSources: []
+Summary: Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
+LastUpdated: 2026-12-16T10:25:12.360295891-05:00
+WhatFor: Making a performance decision for the shared toolkit and Common Lisp
+WhenToUse: Use before changing defaults or making a performance claim.
+---
+
+# Making a performance decision for the shared toolkit and Common Lisp
+
+**CTK-CL-PERF-07** · Milestone D · [Performance roadmap](../../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/design-doc/01-making-common-lisp-programs-fast-to-build-start-and-run.md)
+
+## What this review must decide
+
+A candidate can improve a tight arithmetic loop, slow down system bootstrap and increase the amount of native code retained by a single closure. The purpose of this milestone is to decide which policies to support for which workloads, and how much of the implementation belongs in the compiler toolkit. Publish the measurements and decisions together. A reader should be able to reproduce a negative result as easily as a positive one.
+
+The review covers the integrated Common Lisp implementation, its existing source and image deployments and any new policies actually implemented by [PERF-02](../../CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/design-doc/01-keeping-arithmetic-calls-in-native-code-across-live-definitions.md) through [PERF-06](../../CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/design-doc/01-restoring-a-compiled-lisp-application-without-rebuilding-its-native-code.md). Use the baseline from [PERF-01](../../CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/design-doc/01-measuring-compiler-cost-execution-and-memory-on-matched-common-lisp-workloads.md). Include x86-64 and AArch64 correctness on the supported Linux hosts. Controlled timing and SBCL evidence come from uu. Do not project x86-64 performance onto bling. Scope any new claim to the exact tested artifacts, inputs and configurations.
+
+## Establish a candidate before running expensive jobs
+
+```text
+baseline revision + immutable fixtures       candidate revision
+                |                                   |
+          archived records                dependency and ABI review
+                |                                   |
+                +------ matched correctness --------+
+                                   |
+                         disposition by name
+                                   |
+               matched timings and memory diagnostics
+                                   |
+                deployment decisions + toolkit review
+                                   |
+                        qualification record
+```
+
+Create a manifest in this ticket's `sources/`. Give each input a path, digest, owner and expected use. Include the starting and final trees, policies, target, tools, Gate configuration, exact corpus, test names, expected output, instrumentation mode, run order and application launch sequence. Mark a working snapshot explicitly. A commit alone does not identify uncommitted ticket inputs. Preserve previous receipts when a candidate changes.
+
+Use [the prior deployment fixture](../../../../../../ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/scripts/01-deployment.mjs), [arithmetic source](../../../../../../ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-workload.lisp), [application system worker](../../../../../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts) and the held-out application selected in PERF-01. Record what was used to choose policies and what remained unseen. Once the held-out trace is used to tune a selector it becomes training data. Replace it with a separate trace or narrow the claim.
+
+## Review the architecture before accepting default behavior
+
+Read [the toolkit API checklist](../../../../../../packages/toolkit/docs/api-design.md), [the optimization study method](../../../../../../packages/toolkit/docs/optimization-studies.md) and the changed public guides. For every shared change name a second real caller and show the behavior the two callers genuinely need. A second hypothetical language is insufficient evidence for a new framework.
+
+| Concern | Existing owner | Review question |
+|---|---|---|
+| Binding, tracing, multiple values, dynamic control | [Common Lisp machine](../../../../../../apps/common-lisp/src/world/machine.ts) | Can a shared target execute without understanding Lisp names? |
+| Flow facts, proofs and frame maps | [Native stages](../../../../../../apps/common-lisp/src/world/native.ts) and verifier | Are assumptions checked before lowering and after reentry? |
+| Optional transforms | [Mid pipeline](../../../../../../packages/mid/src/opt/pipeline.ts) | Can a caller select, explain and replay an occurrence? |
+| Stages, observation, plan grammar | [Toolkit](../../../../../../packages/toolkit/src/index.ts) | Does a non-Mid pass use the same primitives? |
+| Checked executable and lease | [Run](../../../../../../packages/run/src/native/window-image.ts) | Are extent, export and lifetime contracts independent of Lisp policy? |
+| Artifacts, bindings and ASDF invalidation | [Image](../../../../../../apps/common-lisp/src/world/image.ts) and [Systems](../../../../../../apps/common-lisp/src/systems.ts) | Are identities relocated and phase effects preserved? |
+
+Use [Scheme's stage graph](../../../../../../apps/scheme/src/index.ts) and [its Mid builder](../../../../../../apps/scheme/src/lower.ts) as a second client for generic stage and plan observation. The direct and checked paths give a useful test of whether an inspection request evaluates stages. Scheme has its own memory representation. It is not evidence that a Lisp activation window generalizes. For Run, compare an ordinary ephemeral window with an installed native application. Keep language-specific policy in Common Lisp if the proposed shared service has no independent consumer.
+
+### Require three caller examples for an API change
+
+The following existing operations serve as a control. Add examples for any new public surface beside them.
+
+```ts
+import { Session, native, onEntry } from '@go-go-golems/ctk-common-lisp'
+import { nativeWindow } from '@go-go-golems/ctk-run/window'
+import { mid } from '@go-go-golems/ctk-mid'
+
+const simple = new Session().use(native(nativeWindow))
+simple.close()
+
+const plan = mid.standard.derive('review')
+  .doc(({ params }) => ({ summary: 'Inline limit ' + params.maxCallee }))
+const backend = native(nativeWindow).plan(plan)
+  .specialize(site => site.kind !== 'loop')
+const deployment = onEntry(backend).when(entry => entry.id !== 0)
+
+const description = plan.steps().describe()
+const help = deployment.help()
+```
+
+A builder edit changes future choices. Passive description must not select a site, install a pool or open an executable. Calling contextual help may evaluate its documentation lambda. Record when selection, observation and service callbacks actually occur. Avoid adding a new named convenience method when a stage or step view already exposes the needed control. Compare with [entry tests](../../../../../../apps/common-lisp/test/entry.test.ts) and [numeric tests](../../../../../../apps/common-lisp/test/numeric.test.ts).
+
+## Prove that the same programs still run
+
+### A disposition is a result attached to a named case
+
+The [historical comparison](../../../../../../ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10231-comparison.txt) checks r10231 against r8844 on VM and native deployments for both architectures. Each profile registered 21,830 names, omitted two, passed 21,818 and failed ten. [The CL-018 decision](../../../../../../ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/92-release-decision-candidate-matrix-and-reproducible-evidence.md) explains the four LOOP final-index disagreements, six numeric FORMAT cases and the two omitted pathname cases. The old counts are evidence for comparison, not a target to manufacture. A fixed discrepancy is valuable when its cause and new expected answer are reviewed.
+
+```text
+for each deployment and architecture:
+    verify archive, random state, registration and case identities
+    index both registries by unique name
+    inspect missing and newly present names explicitly
+    for each common name:
+        compare disposition and diagnostic payload
+        report changes with the reproducer and first differing value
+    compare path coverage and explain counter differences separately
+require independent review of every unexplained semantic change
+```
+
+Start with [the existing comparator](../../../../../../ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/scripts/02-compare.py). It pins the historical baseline. Extend the input selection for the PERF-01 control if needed. Never relabel a different archive as the recorded baseline. Retain raw failures even when a comparison is accepted. Equal pass counts can hide a newly failing test and an unrelated fix.
+
+### Exercise contracts the corpus does not cover
+
+- **Live calls.** Test helper replacement, old closures, changed arithmetic operators, tracing, forced range misses, backedge exhaustion, visible stores and late promotion. Check dynamic effects and packets as well as numeric results.
+- **Compilation.** Load source and compiled files, edit a provider, restore the saved application and invoke ASDF again. Check compile-time effects, initializer order, passive inspection and reentry during a compilation decision.
+- **Frames and memory.** Force a materialization during nested calls. Keep a pending cleanup or multiple-value packet alive across a collection. Compare retained and released populations, weak edges, callbacks, storage recovery and code lease release.
+- **Deployment.** Execute independent fresh-process launches, compatible and incompatible products, an incomplete publication and eviction with a live old session. Verify explicit application start and the currently selected receiving policy.
+- **Applications.** Retain direct and preloaded CL-PPCRE runs, source and restored system workers, stream behavior and a real request after an edit. Check answers with the fixed input corpus.
+
+Keep the r10293 character case dispute separate from the six archived numeric FORMAT discrepancies. Confirm that the corrected driver asserts the exact intended case behavior, records the reference difference and runs its later field checks. The previous full PR request was prevented by the Gate server mismatch. It supplies no full verdict for this milestone.
+
+### Run and document the right Gate work
+
+Read [the user guide](../../../../../../tools/gate/docs/user-guide.md), [feature playbook](../../../../../../tools/gate/docs/playbook-feature-tests.md) and [event definitions](../../../../../../.gate.d/90-events.ts). A branch worker requests `test` during development and `checkpoint` at a milestone with the actual branch start. Check the planned reach first. Register new fixtures in the owning ticket. Promote required configuration and unlink local overrides before final review.
+
+```sh
+npm run gate -- plan checkpoint --base <branch-start>
+npm run gate -- checkpoint --base <branch-start>
+npm run gate -- wait <request-id>
+```
+
+The coordinator requests the final `pr` verdict when shared compiler code is reached. A confined application change follows the documented narrowed checkpoint policy on both hosts. State the exact included suites and reasons. Preserve every not-run item as missing evidence. The Lisp VM comparison is an application deployment. It does not require adding Gate's optional interpreter or RV32 emulator engines. A changed toolkit source also carries its documented public types, distribution and QuickJS obligations.
+
+## Decide by workload
+
+Choose the simplest deployment that preserves the supported behavior and explains the measured costs. Compare alternatives with matching order, total work and tool versions. Do not take the fastest value from unrelated jobs.
+
+| Use | Primary interval | Costs that can overturn the choice |
+|---|---|---|
+| Interactive development | Edit to next correct answer | Repeated cold compilation, stalls, old code held live |
+| One-shot command | Process start to completed output | Installation and bootstrap, resident peak |
+| Installed application | Restore through first useful action | Publication, disk usage, missed reuse, edit invalidation |
+| Sustained service | Same requests completed per elapsed time | Tail stalls, collection, correctness under reentry, code growth |
+
+For each row compare VM, existing native, the simplest selector and the final candidate. Isolate the contribution of each major change with a paired omission where feasible. Repeat an entire rotation if direction depends on order. Report raw pairs, medians and spread. Describe application latency distributions only when individual requests were recorded. A batch average cannot establish a tail percentile. Include generated invocations, link bytes, storage and retained objects alongside wall and CPU time. Explain residual variance. Speed and size remain reported evidence.
+
+Adopt a default when the paired results support the intended workload, its effects are correct and its additional maintenance and resource costs are justified. Keep a specialized option when the gain depends on an explicit workload property. Remove an experiment that adds an unneeded second path. When the comparison is inconclusive, retain the current policy and name the measurement that could change the decision.
+
+## Publish the decision
+
+Provide reproducible commands, manifest, Gate receipts, per-name changes, workload table, unresolved issues and a concise user-facing explanation of the supported defaults. Update the application README, public package guides and any changed design decisions. Link each recommendation to a tested revision and state what evidence remains missing. Return to [the parent roadmap](../../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/design-doc/01-making-common-lisp-programs-fast-to-build-start-and-run.md) with accepted, rejected and deferred decisions, including whether further shared work is warranted.
+
+## Later
+
+- Cross-machine speed ratios need independent controlled timing infrastructure for each host.
+- Future language conformance work should use its own case-by-case disposition review.

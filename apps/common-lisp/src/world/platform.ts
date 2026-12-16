@@ -1,6 +1,8 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
 import { machineType, softwareType } from '../host.ts';
 import { fault } from './faults.ts';
+import type { Word } from './heap.ts';
+import { checked, type Arity } from './primitives.ts';
 import { unpack } from './list.ts';
 import type { Machine } from './machine.ts';
 import { spelling } from './package-macros.ts';
@@ -18,11 +20,15 @@ type Settings = { identity: Identity; moduleLookup: boolean };
 
 /** Per-session capabilities. Only execution reads provider callbacks. */
 export class Platform extends Documented<Settings> {
+  declare private readonly world: World;
+  declare private readonly machine: Machine;
   private readonly identity: Identity = { ...defaults };
   private locate?: ModulePaths;
 
   constructor(w: World, m: Machine) {
     super();
+    this.world = w;
+    this.machine = m;
     const { heap: h, nil } = w;
     this.doc({ summary: 'Set implementation host facts and the module locator used by REQUIRE.' });
     m.define('LISP-IMPLEMENTATION-TYPE', 0, () => [h.string('CTK')]);
@@ -60,6 +66,14 @@ export class Platform extends Documented<Settings> {
       }
       return [nil];
     });
+  }
+
+  /** Install trusted synchronous host code in this machine's function namespace. */
+  install(symbol: Word, arity: Arity, procedure: (args: Word[]) => Word[]): this {
+    const w = this.world, fn = w.symbol(symbol);
+    if (!w.symbol(fn.accessor ?? symbol).home) throw Error('host function needs an interned name');
+    this.machine.install(symbol, checked(fn.name, arity, procedure));
+    return this;
   }
 
   identify(field: HostField, value?: string): this { this.identity[field] = value; return this; }

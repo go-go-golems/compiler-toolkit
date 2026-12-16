@@ -236,6 +236,7 @@ session.evaluate('(lisp-implementation-type)')
 
 const host = session.platform()
   .identify('SHORT-SITE-NAME', 'build')
+  .install(session.world.intern('BUILD-ID'), 0, () => [session.world.heap.string('local')])
   .modules(name => name === 'DEMO' ? ['package.lisp', 'demo.lisp'] : undefined)
   .doc(({ params }) => ({ summary: params.moduleLookup ? 'Module lookup enabled' : 'Explicit paths only' }))
 
@@ -244,7 +245,12 @@ const summary = host.help().summary
 session.close()
 ```
 
-Inspection returns detached facts and leaves the resolver untouched.
+Inspection returns detached facts and leaves the resolver untouched. Trusted
+hosts can install a synchronous function on an interned symbol or its SETF name
+in the same World. Its arity
+is a count or `[minimum, maximum?]`. The machine checks argument count and
+retains the argument words during the call. Use `heap.scope` to retain new words
+across further allocations. Return one packet of zero or more words.
 `(provide :demo)` adds `"DEMO"` to the dynamic `*modules*` list once. `(require :demo)`
 consults the list with case-sensitive string equality. For an absent name it
 resolves paths once and calls LOAD on each in order using the current session.

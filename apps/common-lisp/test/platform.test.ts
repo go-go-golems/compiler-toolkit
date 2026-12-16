@@ -25,6 +25,14 @@ test('host facts are explicit per session and passive inspection cannot resolve 
       ['"CTK"', '"0.1.0"', '"unit"', '"6"', 'NIL', 'NIL', '"Example"']);
     if (process.platform === 'linux' && ['x64', 'arm64'].includes(process.arch))
       assert.deepEqual(run('(values (machine-type) (software-type))'), [process.arch === 'x64' ? '"X86-64"' : '"ARM64"', '"Linux"']);
+    const { world: w } = s;
+    assert.throws(() => platform.install(w.uninterned('TEMP'), 0, () => []), /interned name/);
+    platform.install(w.intern('ECHO-HOST'), [1, 2], args => {
+      w.heap.collect();
+      return args;
+    });
+    assert.deepEqual(run('(echo-host (list 4) 7)'), ['(4)', '7']);
+    assert.deepEqual(run('(handler-case (echo-host) (error () :arity))'), [':ARITY']);
     assert.deepEqual(visits, []);
     assert.deepEqual(run("(handler-case (require :missing) (error () :missing))"), [':MISSING']);
     assert.deepEqual(visits, ['MISSING']);

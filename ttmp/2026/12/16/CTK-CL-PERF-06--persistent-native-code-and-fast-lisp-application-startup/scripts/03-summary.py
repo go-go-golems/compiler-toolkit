@@ -67,6 +67,11 @@ for work in ['scalar','asdf']:
         gains = [t['plain'][metric]-t['warm'][metric] for t in trials]
         required = 1+ceil(max(0, median(costs))/median(gains)) if median(gains)>0 else None
         print('launches including publisher',metric,required)
+    publishers = [r['processMs'] for r in cases if r['order'] == -1 and r['choice'] == 'empty']
+    assert len(publishers) == len(labels)
+    benefit = median(t['plain']['launch_to_answer_ms'] - t['warm']['launch_to_answer_ms'] for t in trials)
+    repay = ceil(median(publishers)/benefit) if benefit > 0 else None
+    print('offline publisher ms', stats(publishers), 'launches to repay offline publisher', repay)
     for r in cases:
         if r['choice'] == 'build' and work == 'asdf':
             print('plan', r['label'], r['plan'], r['phases'])

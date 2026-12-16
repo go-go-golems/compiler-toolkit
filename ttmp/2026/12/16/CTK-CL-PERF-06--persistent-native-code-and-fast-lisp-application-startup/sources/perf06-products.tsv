@@ -26,6 +26,7 @@ warm minus vm	peak_MiB	45.3965 [42.4805, 48.0156]	46.8281,43.9648,48.0156,42.480
 warm minus vm	process_ms	460.8621 [416.2855, 520.6397]	416.2855,520.6397,445.2072,476.5171
 launches including publisher restore_ms 2
 launches including publisher launch_to_answer_ms 2
+offline publisher ms 2099.7180 [2099.7180, 2099.7180] launches to repay offline publisher 4
 profile	perf06-products	vm	stage	runs	self_ms
 profile	perf06-products	vm	stage/core	40	0.0408
 profile	perf06-products	vm	stage/cl.verify-bytecode	40	23.4646
@@ -88,6 +89,7 @@ warm minus vm	peak_MiB	-1.3906 [-8.9648, 18.8672]	-8.9648,-2.9727,0.1914,18.8672
 warm minus vm	process_ms	193.5014 [22.5229, 213.2102]	22.5229,179.3810,207.6218,213.2102
 launches including publisher restore_ms 1
 launches including publisher launch_to_answer_ms 1
+offline publisher ms 1986.5362 [1986.5362, 1986.5362] launches to repay offline publisher 53
 plan perf06-products [{'phaseName': 'initial', 'compiled': ['package', 'macro', 'helper', 'consumer', 'independent'], 'current': 42, 'count': 1}, {'phaseName': 'current', 'compiled': [], 'current': 42, 'old': 42, 'count': 1}, {'phaseName': 'macro', 'compiled': ['macro', 'consumer'], 'current': 43, 'old': 42, 'count': 2}, {'phaseName': 'helper', 'compiled': ['helper', 'consumer'], 'current': 45, 'old': 44, 'count': 3}] {'session': {'ms': 194.03853500000002, 'cpuMs': 193.981}, 'boot-asdf': {'ms': 18949.023005000003, 'cpuMs': 18947.799}, 'initial': {'ms': 630.4583819999971, 'cpuMs': 592.454}, 'save-base': {'ms': 408.2748139999967, 'cpuMs': 408.268}, 'current': {'ms': 278.36701299999913, 'cpuMs': 278.51}, 'macro': {'ms': 357.41521600000124, 'cpuMs': 337.321}, 'save-macro': {'ms': 259.2784439999996, 'cpuMs': 259.268}, 'helper': {'ms': 371.8530460000002, 'cpuMs': 356.292}, 'save-helper': {'ms': 239.77137399999992, 'cpuMs': 239.788}}
 profile	perf06-products	vm	stage	runs	self_ms
 profile	perf06-products	vm	stage/core	1045	0.3364

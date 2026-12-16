@@ -253,3 +253,7 @@ A single pending file serializes publishers and eviction. A concurrent reader ca
 - Earlier lookup needs stable authority over analysis results and relocation. Revisit only if Mid construction dominates on a hit.
 - Persisting bytecode needs evidence that rebuilding it dominates and a single checked relationship to Core.
 - Caching the loader itself would add Node header, runtime and compiler dependencies. Measure its remaining share first.
+
+## Implementation result
+
+The [deployment report and paired measurements](../reference/01-reusing-checked-native-code-across-fresh-common-lisp-deployments.md) describe the implemented boundary. Run opens and checks the generated descriptor **before** publishing the product. On an existing product it checks and copies the record before opening the fresh path. In the final timing rotation an existing product saved 395.8 ms through first scalar answer and 78.5 ms through first ASDF answer, relative to preparing the identical selected groups on every launch. The VM reached the first answer sooner than both. Keep persistence opt-in, preserve the existing bytecode derivation, and measure application-specific payback before prebuilding anything.

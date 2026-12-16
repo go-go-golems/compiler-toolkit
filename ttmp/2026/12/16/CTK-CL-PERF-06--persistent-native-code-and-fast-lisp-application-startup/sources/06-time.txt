@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-probe.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/50-probe.ts, 51-products.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/51-products.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/perf06-repeat for ctk-perf06-products on tree 3a3078e583b1db8b (HEAD 51bc85f + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 3a3078e583b1db8b in 9.6 s
+submitted r10796: timing timing/perf06-repeat: 1 items, expected about 10 min (measured times)
+[1:00] r10796: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+PASS  timing timing/perf06-repeat (r10796) on tree 3a3078e583b1db8b after 1:39: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 33b56bb29693; this checkout is tree db3b725addbf5f3b)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j10797: at its start 1 cores of other work (j10792 cl/registry-sample; j10795 bench/timed), load 10.45 9.03 7.11
+timed job j10797: at its end 1 cores of other work (j10803 cl/heap-census), load 4.84 7.54 6.77
+results: /tmp/ctk-perf06-products/ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources/perf06-repeat.jsonl, perf06-repeat.state.txt

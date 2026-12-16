@@ -243,3 +243,66 @@ Read [the paired data](../sources/perf06-products.tsv) together with [the machin
 The first trial used the same compiled path and private directory layout as the follow-up, without a terminal slash in the actual benchmark argument. Only the terminal path spelling check and documentation change between the code revisions.
 
 [Hardening check r10784](../sources/05-hardening.txt) passed all 23 selected items on both native hosts, including 33 Run tests per mode per host, type checking and the full deployment script.
+
+## Step 5: Repeat the trial and qualify the final owner boundary
+
+The final code revision is `51bc85f`. I repeated all policies on fresh images, with system state and timing evidence preserved separately. The second rotation confirmed the difference between the scalar and ASDF applications. A large fraction of the first application's target work is avoided. The ASDF planner already restored its own state in the VM and only a few small files used native execution.
+
+### Prompt Context
+
+**User prompt** — Same implementation, diary and report request as Step 1.
+
+**Assistant interpretation** — Finish the readiness checks and make the evidence usable for a deployment decision.
+
+**Inferred user intent** — Identify the scope of a reproducible improvement and the costs and limits of that improvement.
+
+### What I did
+
+- Ran `PATH="/tmp/ctk-perf06-products/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf06-products/ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources tools/bench/uu.sh perf06-repeat` and captured [r10796](../sources/06-time.txt). Repeated the identical analysis separately on both revisions, adding the offline publisher's process time.
+- Submitted the final focused checkpoint, verified all docmgr tasks and related the implementation and experiment sources to the report.
+
+```sh
+python3 ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources/perf06-products.jsonl > ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources/perf06-products.tsv
+python3 ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources/perf06-repeat.jsonl > ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources/perf06-repeat.tsv
+npm run -s gate -- unlink 51-products.local.ts && npm run -s gate -- unlink 50-probe.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base c7b7d82 --suites test/packages/run,typecheck/packages/run
+docmgr doctor --ticket CTK-CL-PERF-06 --stale-after 30
+```
+
+### Why
+
+The first ASDF rotation had one slower warm launch. The second rotation measures the effect again under a different background load. Charging a complete separate publisher process also addresses the cost of pre-installation before the first actual user launch.
+
+### What worked
+
+- [r10798](../sources/07-checkpoint.txt) passed all 21 selected Run items after removal of local Gate links. Both hosts reported 33 checks in each mode and the x86-64 type check passed.
+- The final rotation used CPU 11 for 93 seconds. In all four pairs on both applications the populated store reached the first answer sooner than uncached native installation. Paired median gains were 395.8 ms for scalar and 78.5 ms for ASDF. Prebuilding in a separate process would require five or 25 subsequent launches at those median gains.
+- All five ticket tasks are checked. Docmgr reported all checks passed.
+
+### What didn't work
+
+The store did not close the first-answer gap to the VM. Warm native launching remained slower by 439.0 ms and 146.4 ms at paired medians. The two revisions' ASDF estimates for repaying a separate publisher differed substantially. Neither establishes an admission threshold. No additional job failed.
+
+### What I learned
+
+After a verified hit, scalar warm installation still spends time serializing the input, optimizing Mid, and building the process loader. On ASDF, verifying and reconstructing the complete set of installed bytecodes remains visible even though the target compiler skips every selected group.
+
+### What was tricky to build
+
+Each timing request includes a separate producer and fresh image. A matched pair requires the same image digest within the rotation. Combining rows by trial number across independent requests would give an invalid comparison. The reducer rejects different toolchain revisions and incomplete rotations.
+
+### What warrants a second pair of eyes
+
+Check the cost model for the separate installer. It includes a complete process and its answer checks. A deployment with its own packaging step may have a different marginal cost. Assess the trust model before sharing any directory among publishers.
+
+### What should be done in the future
+
+Carry these observations into the retrospective and re-qualify the integrated backend with its own build ID. The coordinator handles the vault publication, reader copy and the broader verdict.
+
+### Code review instructions
+
+Read [the project report](../reference/01-reusing-checked-native-code-across-fresh-common-lisp-deployments.md), [second reduction](../sources/perf06-repeat.tsv) and [worker records](../sources/perf06-repeat.jsonl). The report distinguishes temporary disk files, published records, library file lengths and peak resident memory.
+
+### Technical details
+
+The first and second Gate trees for timing were `bc40bf06d792093d` and `3a3078e583b1db8b`. The working-tree suffix in both revisions includes the local receipts and report edits. No timing used the laptop. Gate retained its existing server build. Trailing whitespace was trimmed from text receipts.

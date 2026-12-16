@@ -25,6 +25,7 @@ export type Literal =
   | { kind: 'component'; ratio: Slot; index: number }
   | { kind: 'complex'; real: Slot; imag: Slot }
   | { kind: 'character' | 'string' | 'bit-vector'; value: string }
+  | { kind: 'octet-vector'; value: number[] }
   | { kind: 'symbol'; name: string; home?: string }
   | { kind: 'setter'; accessor: Slot }
   | { kind: 'pair' | 'vector' | 'array'; fields: Slot[] };
@@ -186,6 +187,7 @@ export class UnitBuilder {
       case 'complex': return { kind, real: ref(h.get(word, 0)), imag: ref(h.get(word, 1)) };
       case 'character': return { kind, value: h.characterValue(word) };
       case 'string': return { kind, value: h.text(word) };
+      case 'octet-vector': return { kind, value: h.octets(word) };
       case 'bit-vector': {
         let value = '';
         const length = h.length(word);
@@ -281,6 +283,7 @@ export class CompiledFile extends Documented<Summary> {
         case 'float': word = h.float(literal.value, literal.format); break;
         case 'character': word = h.character(literal.value); break;
         case 'string': word = h.string(literal.value); break;
+        case 'octet-vector': word = h.fromOctets(literal.value); break;
         case 'bit-vector': word = h.bits(literal.value); break;
         case 'symbol': {
           if (literal.home === undefined) {

@@ -155,7 +155,7 @@ The results are `2`, `4`, `30`, `90`, `2` and `3`. AREF and CHAR see capacity. E
   (values out (reduce #'+ out) (aref #2A((1 2) (3 4)) 1 0)))
 ```
 
-- [Array operations](src/world/arrays.ts) support rank zero, empty axes, adjustment, chained views, fill pointers and generalized assignment. The actual element types are T, CHARACTER, BIT and the empty type NIL. Characters occupy scalar positions. Bits occupy tagged words.
+- [Array operations](src/world/arrays.ts) support rank zero, empty axes, adjustment, chained views, fill pointers and generalized assignment. The actual element types are T, CHARACTER, BIT, `(unsigned-byte 8)` and the empty type NIL. Characters occupy scalar positions. Bits and octets occupy tagged words. An octet array accepts only integers from 0 through 255. Its specialized element type lets a bivalent stream distinguish a byte buffer from a character buffer.
 - [Sequences](src/world/sequences.ts) support finite proper lists and vectors, directional search and filtering, overlap-safe replacement, callbacks, sorting and merging. [Type checks](src/world/types.ts) use physical dimensions, including the spare capacity of a vector.
 - [Compiled literals](src/world/unit.ts) retain inactive slots and backing relationships across loading. Printed forms show visible data. Use the compiled file API to preserve shared storage.
 - The [reference review](../../ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/reference/01-reviewing-and-replaying-registered-array-and-sequence-expressions.md) records 3,679 matches with 98 earlier identities. The reviewed union reached **5,756 distinct matches out of 21,829 registrations**. Three selected forms still require pathname syntax. The [implementation guide](../../ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/design-doc/01-sharing-array-storage-across-displaced-views-and-sequence-operations.md) explains the covered domain, helper specializations, timings and reproduction commands.
@@ -290,17 +290,118 @@ image creation.
 
 ### Gray streams
 
-The bundled module `(require :ctk-gray)` loads the `CTK.GRAY` classes and
-stream methods into the current world. This module is available before host
-module lookup. Ordinary CLOS subclasses participate in stream predicates.
+Load the bundled [CTK.GRAY module](lib/gray.lisp) with `(require :ctk-gray)`.
+REQUIRE checks this name before asking the host to locate a module. A Gray
+stream is an ordinary CLOS instance whose slots hold the cursor, open flag
+and other application state. Define methods to specialize its operations.
 
 ```lisp
 (require :ctk-gray)
-(defclass source (ctk.gray:fundamental-character-input-stream) ())
-(let ((s (make-instance 'source)))
-  (values (typep s 'stream) (stream-element-type s) (close s)))
+(defclass input (ctk.gray:fundamental-character-input-stream)
+  ((remaining :initarg :remaining :accessor remaining)))
+(defmethod ctk.gray:stream-read-char ((s input))
+  (or (pop (remaining s)) :eof))
+(defmethod ctk.gray:stream-unread-char ((s input) c)
+  (push c (remaining s))
+  nil)
+(defun source (text)
+  (make-instance 'input :remaining (coerce text 'list)))
+
+(let ((s (source "Aβ")))
+  (values (streamp s) (peek-char nil s) (read-line s) (read-char s nil :done)))
+;; T, #\A, "Aβ", :DONE
+
+(let* ((out (make-string-output-stream))
+       (in (make-concatenated-stream (make-string-input-stream "") (source "42")))
+       (echo (make-echo-stream in out)))
+  (values (read echo) (get-output-stream-string out)))
+;; 42, "42"
+
+(let ((s (source "")))
+  (values (typep s 'stream) (stream-element-type s) (open-stream-p s)))
 ;; T, CHARACTER, T
 ```
+
+| Base class or operation | Method contract |
+| --- | --- |
+| `fundamental-character-input-stream` | `stream-read-char` returns a character or `:EOF`. Provide `stream-unread-char` for default peeking and listening. `stream-read-char-no-hang` may also return NIL when input would block. |
+| `fundamental-character-output-stream` | Implement `stream-write-char`. Override `stream-line-column` to report a nonnegative column for FORMAT tabulation. Its default is NIL. |
+| `fundamental-binary-input-stream` and `fundamental-binary-output-stream` | Implement `stream-read-byte` or `stream-write-byte`. The default element type is `(unsigned-byte 8)`. A read may return `:EOF`. |
+| `stream-read-sequence` and `stream-write-sequence` | Receive the stream, original sequence, inclusive start and exclusive end. The default methods transfer individual elements. A read returns the first unwritten index. |
+| `stream-file-position` and its SETF function | Report or set the position. The default NIL means positioning is unavailable. |
+
+The [stream walker](src/world/streams.ts) follows native compositions and
+dispatches to the [Gray methods](src/world/gray.ts) in the current dynamic
+environment. Closing a composite leaves its constituent streams open.
+[Tests](test/gray.test.ts) exercise nested LOAD, partial input across image
+restore, callback collection, closed streams and nonblocking input.
+
+The [Trivial Gray Streams port](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/12-gray-port.mjs)
+adds a `#+ctk` import from CTK.GRAY and forwards sequence and positioning
+methods in the fixture's private copy. It checks the two source file hashes
+before editing. [The ASDF exercise](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/12-gray-systems.mjs)
+then builds the pinned TGS and Flexi Streams test systems. Flexi Streams
+supplies the encoding logic and uses ordinary Common Lisp I/O on its
+underlying streams.
+
+### Compiling a C binding
+
+Use [node-foreign](src/node-foreign.ts) only for trusted, reviewed C code on
+Linux x86-64 or AArch64 with a C compiler and Node headers. The addon runs
+in the Node process. Host code supplies the declarations, C text and any
+extra compiler arguments. Lisp receives only named functions and opaque
+handles. The declaration builder runs immediately. Inspecting it or its
+stages never loads native code.
+
+```ts
+import { bindings, callback } from '@go-go-golems/ctk-common-lisp/node-foreign'
+
+const ops = bindings('EXAMPLE')
+  .source('static int64_t echo(int64_t n) { return n; }')
+  .bind('ECHO', 'echo', f => f.takes('i64').returns('i64'))
+
+ops.source(`
+  static uint64_t scan(const uint8_t *p, size_t n,
+                       int (*visit)(void *, uint8_t), void *ctx) {
+    for (size_t i = 0; i < n; i++) if (visit(ctx, p[i])) return i + 1;
+    return n;
+  }`)
+  .bind('SCAN', 'scan', f => f.takes('bytes', callback('u8')).returns('u64')
+    .doc(({ params }) => ({ summary: 'Stop ' + params.name + ' at the first true result.' })))
+
+const description = ops.functions().describe()
+const help = ops.functions().get('SCAN').help()
+const plan = ops.plan()
+const stages = plan.stages().describe()
+const generated = plan.get('c') // inspect prototype checks and C entry points
+const addon = plan.get('module') // compile and load once, then reuse
+addon.install(session)
+session.evaluate('(example:echo -17)')
+session.evaluate('(example:scan #(1 7 10) (lambda (x) (> x 5)))') // 2
+```
+
+A plan snapshots the declaration sequence. The `abi` stage indexes resources,
+`c` generates the C source and `module` loads a private addon. The C11 compiler
+checks the complete prototype, including callback argument order. Each
+`.takes(...)` appends inputs. Omitting `.returns(...)` means C `void` and
+zero Lisp values. `.errors()` adds a final `const char **`. Leave it null on
+success or store a message valid until the wrapper copies it.
+
+| Declaration | C representation | Lifetime and use |
+|---|---|---|
+| `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64` | Exact signed or unsigned fixed-width integer | Lisp integer input or result, range checked before narrowing |
+| `bytes` | `const uint8_t *, size_t` | A private copy of a vector of octets, respecting displacement and fill pointer |
+| `text` | `const char *` | NUL-free Lisp string copied into owned UTF-8 storage |
+| `handle('item', 'CLOSE-ITEM', 'destroy')` | `item *` | Return a fresh owned pointer, borrow it as an argument and release it through `void destroy(item *)` |
+| `callback(...fields)` | `int (*)(void *, ...fields), void *` | Synchronous only. Return zero to continue and nonzero to stop. Honor cancellation before the next callback. |
+
+Callback fields can be fixed-width integers, `text` or `strings`. The last
+uses `ctk_strings` from [bridge.h](src/foreign/bridge.h), a count and an array
+of nullable C strings. A callback receives fresh Lisp vectors and strings.
+NULL maps to NIL. All callback pointers, buffer addresses and contexts
+expire at return. A resource disposer is synchronous and must not reenter
+Lisp. The [binding tests](test/foreign.test.ts) include nested calls, image
+restoration and a C constructor interrupted by a Lisp exit.
 
 ### Time
 
@@ -651,7 +752,10 @@ new session. For example, `restore(bytes, s => s.files(files).use(native(nativeW
 rebuilds the saved Core programs as native regions. Omit `use` for the VM.
 The callback runs once while the fresh kernel is idle, before reconnecting
 saved names. Install platform operations there with matching package, symbol, setter
-status and argument range. A fixed arity of `2` and `[2, 2]` agree. Evaluation
+status and argument range. A fixed arity of `2` and `[2, 2]` agree. A fourth
+argument to `platform.install` can specify a stable ABI identifier. Generated
+C bindings supply their full signature automatically, so restoring an image
+with a different scalar type fails even when the arity is unchanged. Evaluation
 and nested saves during setup are unavailable. The optional third argument
 sets the same `ArtifactLimits` as a compiled file.
 

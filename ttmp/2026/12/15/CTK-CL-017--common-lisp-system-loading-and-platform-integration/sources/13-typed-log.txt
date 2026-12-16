@@ -1,0 +1,45 @@
+#gate node_modules ready
+#gate cl/octet-arrays: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/octet-arrays.test.ts test/array-layout.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/octet-arrays.test.ts test/array-layout.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T04:42:17.337Z
+#gate enforced: 503 of the tree's 8971 files (its declared inputs), traced
+✔ array verification walks displacement once and rejects corrupt layout fields (232.208694ms)
+✖ octets participate in type upgrading, DEFTYPE and checked assignment under GC stress (7663.060458ms)
+✔ octet arrays retain specialized storage through adjustment, displacement and sequence copies (120.769569ms)
+✔ compiled octet leaves and images preserve shared storage and reject wrong revisions and malformed payloads (1166.739534ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17325.670075
+
+✖ failing tests:
+
+test at test/octet-arrays.test.ts:15:1
+✖ octets participate in type upgrading, DEFTYPE and checked assignment under GC stress (7663.060458ms)
+  Error: <string>:139: unknown heap handle
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/machine.ts:709:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/machine.ts:632:17)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/session.ts:285:35)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/session.ts:302:24
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/session.ts:229:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/session.ts:217:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/session.ts:308:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/session.ts:186:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/session.ts:307:17) {
+    [cause]: Error: unknown heap handle
+        at Heap.entry (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/heap.ts:150:23)
+        at Heap.kind (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/heap.ts:159:40)
+        at Heap.checkField (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/heap.ts:297:23)
+        at Heap.allocate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/heap.ts:327:50)
+        at Heap.cons (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/heap.ts:324:50)
+        at list (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/list.ts:8:59)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/types.ts:110:14
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Types.typeOf (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/types.ts:108:14)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/5be995-j3/enforce/apps/common-lisp/src/world/type-operators.ts:70:52
+  }

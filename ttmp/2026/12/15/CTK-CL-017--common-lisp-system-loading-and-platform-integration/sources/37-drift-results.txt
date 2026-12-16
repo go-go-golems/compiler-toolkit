@@ -1,0 +1,9 @@
+#gate node_modules ready
+#gate cl/ffi-drift: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/37-drift.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/81f956-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:24:00.649Z
+#gate enforced: 518 of the tree's 8907 files (its declared inputs), traced
+_Static_assert(_Generic(&wrong, uint32_t (*)(int8_t):1, default:0), "signature mismatch for wrong");
+/home/manuel/.cache/ctk-gate/gated/local-jobs/81f956-j3/tmp/ctk-lisp-fBrEmN/module.c:5:1: error: static assertion failed: "signature mismatch for wrong"
+    5 | _Static_assert(_Generic(&wrong, uint32_t (*)(int8_t):1, default:0), "signature mismatch for wrong");
+      | ^~~~~~~~~~~~~~
+Expected refusal before loading the mismatched binding.

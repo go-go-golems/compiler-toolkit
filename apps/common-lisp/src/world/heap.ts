@@ -13,7 +13,7 @@ export type HeapStats = {
 // unsigned 32-bit byte domain at eight bytes per word (text.ts).
 export const storageLengthLimit = 0x1ffffffe;
 type Mutable = 'pair' | 'array' | 'vector' | 'record' | 'closure' | 'cell' | 'weak';
-type Kind = Mutable | 'string' | 'bit-vector' | 'integer' | 'ratio' | 'complex' | 'float';
+type Kind = Mutable | 'string' | 'bit-vector' | 'octet-vector' | 'integer' | 'ratio' | 'complex' | 'float';
 export type WordKind = Kind | 'fixnum' | 'symbol' | 'character';
 type Metadata = { edges: () => Iterable<Word>; retire?: () => void };
 type Entry = { offset: number; kind: Kind; length: number };
@@ -23,11 +23,13 @@ type Layout = { length?: number; firstStrong?: number; raw?: true; immutable?: t
 const layouts: Record<Kind, Layout> = {
   pair: { length: 2, firstStrong: 0 }, cell: { length: 1, firstStrong: 0 },
   array: { firstStrong: 0 }, vector: { firstStrong: 0 }, record: { firstStrong: 0 }, closure: { firstStrong: 1 },
-  weak: { length: 1 }, string: {}, 'bit-vector': {},
+  weak: { length: 1 }, string: {}, 'bit-vector': {}, 'octet-vector': {},
   integer: { raw: true, immutable: true }, float: { raw: true, immutable: true, length: 2 },
   ratio: { length: 2, firstStrong: 0, immutable: true }, complex: { length: 2, firstStrong: 0, immutable: true },
 };
 const tag = (kind: Kind) => kind === 'pair' ? 3n : kind === 'string' ? 7n : 15n;
+// Unsigned eight-bit integers are tagged as even words in [0, 255 << 1].
+export const isOctet = (w: Word) => (w & 1n) === 0n && w >= 0n && w <= (255n << 1n);
 const isHandle = (w: Word) => (w & 3n) === 3n && (w & 15n) !== 11n;
 const scalar = (c: number) => c >= 0 && c <= 0x10ffff && (c < 0xd800 || c > 0xdfff);
 let serial = 0n; // shared by heaps, so one world's object can't alias another world's
@@ -175,7 +177,7 @@ export class Heap extends Documented<HeapStats> {
 
   /** Fill after the budget check, without a host-sized temporary. A general
    * vector traces its initial value through allocation and every slot after. */
-  filled(kind: 'vector' | 'string' | 'bit-vector', length: number, initial: Word): Word {
+  filled(kind: 'vector' | 'string' | 'bit-vector' | 'octet-vector', length: number, initial: Word): Word {
     if (!Number.isInteger(length) || length < 0 || length >= storageLengthLimit)
       throw Error('invalid ' + kind + ' length');
     this.checkField(kind, 0, initial);
@@ -187,7 +189,7 @@ export class Heap extends Documented<HeapStats> {
   copyStorage(from: Word, src: number, to: Word, dst: number, count: number): void {
     const source = this.entry(from), target = this.entry(to);
     if (source.kind !== target.kind ||
-        (source.kind !== 'vector' && source.kind !== 'string' && source.kind !== 'bit-vector'))
+        (source.kind !== 'vector' && source.kind !== 'string' && source.kind !== 'bit-vector' && source.kind !== 'octet-vector'))
       throw Error('expected matching array storage');
     if (!Number.isInteger(src) || !Number.isInteger(dst) || !Number.isInteger(count)
         || src < 0 || dst < 0 || count < 0 || src + count > source.length || dst + count > target.length)
@@ -201,6 +203,17 @@ export class Heap extends Documented<HeapStats> {
     let s = '';
     for (let i = 0; i < entry.length; i++) s += this.characterValue(this.arena[entry.offset + 1 + i]);
     return s;
+  }
+  /** @internal Untag octets for a file or image, without exposing storage. */
+  octets(word: Word): number[] {
+    const { length, offset } = this.entry(word, 'octet-vector');
+    return Array.from({ length }, (_, i) => Number(this.arena[offset + 1 + i] >> 1n));
+  }
+  /** @internal Restored values pass through the normal typed write path. */
+  fromOctets(values: readonly number[]): Word {
+    const word = this.filled('octet-vector', values.length, 0n);
+    for (let i = 0; i < values.length; i++) this.set(word, i, BigInt(values[i]) << 1n);
+    return word;
   }
   bits(text: string): Word {
     if (/[^01]/.test(text)) throw Error('expected a bit string');
@@ -284,6 +297,7 @@ export class Heap extends Documented<HeapStats> {
     const type = this.kind(w);
     if (kind === 'closure' && index === 0 && type !== 'fixnum') throw Error('expected a fixnum code identifier');
     if (kind === 'string' && type !== 'character') throw Error('expected a character');
+    if (kind === 'octet-vector' && !isOctet(w)) throw Error('expected an octet');
     if (kind === 'bit-vector' && w !== 0n && w !== 2n) throw Error('expected a bit');
   }
 

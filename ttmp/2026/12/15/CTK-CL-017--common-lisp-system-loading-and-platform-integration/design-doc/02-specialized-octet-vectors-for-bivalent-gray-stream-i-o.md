@@ -1,0 +1,136 @@
+---
+Title: Specialized octet vectors for bivalent Gray stream I/O
+Ticket: CTK-CL-017
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/arrays.ts
+      Note: Descriptor grammar and public array element selection
+    - Path: repo://apps/common-lisp/src/world/heap.ts
+      Note: Typed leaf storage and field validation
+    - Path: repo://apps/common-lisp/src/world/image-arena.ts
+      Note: Whole-world storage encoding
+    - Path: repo://apps/common-lisp/src/world/types.ts
+      Note: Type inclusion and public compound specifiers
+    - Path: repo://apps/common-lisp/src/world/unit-wire.ts
+      Note: Compiled-file literal records
+ExternalSources: []
+Summary: Preserve binary element types and certify octet data in runtime arrays, compiled files and saved worlds.
+LastUpdated: 2026-12-15T23:36:47.38693509-05:00
+WhatFor: Explain and fix the upstream Flexi Streams sequence failure at its array representation boundary.
+WhenToUse: Before editing array type upgrading, specialized storage or a persistent array record.
+---
+
+# Specialized octet vectors for bivalent Gray stream I/O
+
+## The result to reproduce
+
+A bivalent stream accepts both characters and binary values. Its bulk methods must decide how to interpret the supplied sequence. In a UTF-8 stream, byte values 206 and 187 describe one character, λ. A two-byte target should receive both octets. A character target should receive one character. The stream can choose the right operation only when the compiler and runtime preserve useful information about the array.
+
+This is an addendum to the [file and system design](01-loading-versioned-compiled-files-and-complete-lisp-systems.md). The existing stream protocol already accepts the original sequence and explicit bounds. This work changes the array representation and its persistence. It does not add a Flexi-specific compiler operation.
+
+### Evidence from the pinned systems
+
+The CTK port uses one implementation feature branch in [Trivial Gray Streams](../scripts/12-gray-port.mjs). Its generic methods forward bulk operations between the TGS and CTK calling conventions. The Flexi sources and their tests run unchanged. ASDF discovers and compiles both systems in a private file provider.
+
+- [The first full TGS operation run](../sources/19-tgs-log.txt) passed all 23 invocation checks. Two sequence calls share one list entry in RUN-TESTS. The current [runner](../scripts/12-gray-systems.mjs) counts printed invocations as well.
+- [The larger Flexi run](../sources/19-corpus-log.txt) passed exact byte comparison of Russian KOI8-R with carriage returns to UTF-8 with line feeds, and Mac-formatted UTF-8 input to Mac Roman with CRLF. Seven upstream suites completed. Sequence input then returned the wrong middle section of an octet vector. A bulk output call eventually reached CHAR-CODE with an integer at `encode.lisp:10790`.
+- [The isolated probe](../scripts/13-specialize.mjs) reproduces both dispatch decisions in a fresh session. [The initial result](../sources/13-before-log.txt) shows general element type T, both binary predicates false, and an accepted write of 256.
+
+```lisp
+(deftype octet () '(unsigned-byte 8))
+(let ((v (make-array 3 :element-type 'octet :initial-contents '(0 128 255))))
+  (values (array-element-type v)
+          (typep v '(and vector (not string) (not (vector t))))
+          (subtypep (array-element-type v) 'integer)))
+;; Required CTK specialization yields (UNSIGNED-BYTE 8), T, T
+```
+
+`input.lisp` in the pinned Flexi distribution selects a binary read for a vector outside both the string and general vector types. Its alternative checks an explicitly binary stream. `output.lisp` selects a binary write if the array element type is provably a subtype of INTEGER. These are independent predicates. Fixing only READ-SEQUENCE would leave output wrong.
+
+## Supported domain
+
+CTK already supports finite arrays within the published rank and dimension limits. Those limits are unchanged. This addition supplies a specialized array element type `(unsigned-byte 8)`. Its domain is exactly the integers from zero through 255. The upper bound is the largest magnitude expressible in eight unsigned bits. Character scalars, general vector elements, bits and arrays of empty element type retain their own representations.
+
+Use the type relation already implemented in [types.ts](../../../../../../apps/common-lisp/src/world/types.ts) and [type-proof.ts](../../../../../../apps/common-lisp/src/world/type-proof.ts). It expands DEFTYPE aliases and normalizes numeric intervals and finite members. A proof that the requested type is a subset of a storage type allows that upgrade. Choose the most specific supported type. An array requested as `(unsigned-byte 1)` stays BIT. A declaration such as `(member 0 2)` can use unsigned octet storage. A range that includes negative numbers or the value 256 does not fit an unsigned octet.
+
+The contract applies to ordinary and adjustable arrays, displaced views, rank zero, non-vector ranks, fill pointers, sequence constructors, array accessors, text and binary stream clients, compiled constants and image restoration. Lisp can observe the resulting type through ARRAY-ELEMENT-TYPE, UPGRADED-ARRAY-ELEMENT-TYPE, TYPE-OF, TYPEP and SUBTYPEP. An octet vector is a VECTOR and may be a SIMPLE-ARRAY. A SIMPLE-VECTOR stores T, so SVREF retains its existing domain.
+
+## Data path
+
+```text
+Lisp type specifier or DEFTYPE
+    │
+    ▼
+Types.arrayElement ── normalized inclusion proof ──► OCTET
+    │                                                │
+    ▼                                                ▼
+makeArray / make-sequence                     (unsigned-byte 8)
+    │                                         public type specifier
+    ├─ simple vector ───────────────────────┐
+    └─ multidimensional / adjustable / view │
+                  │                         │
+          descriptor + target ──────────────┤
+                                            ▼
+                                    octet-vector leaf
+                                    tagged values 0 .. 510, even
+                                     │                 │
+                                  READ/WRITE        persist values
+                                     │                 │
+                              Gray stream method    checked bytes
+```
+
+[Heap](../../../../../../apps/common-lisp/src/world/heap.ts) represents a small integer `n` by an even word `n << 1`. A single octet therefore occupies one word. The leaf contains no references. The collector can skip its payload during tracing. The descriptor continues to point to its immediate owner. A displaced view sees the owner's replacement storage after ADJUST-ARRAY. The actual backing array never escapes through ARRAY-DISPLACEMENT on an undisplaced owner.
+
+```text
+upgrade(spec, environment):
+    actual = parse_and_expand(spec, environment)
+    for element in NIL, BIT, CHARACTER, OCTET:
+        if proved_subset(actual, specifier(element)):
+            return element
+    return T
+
+store(owner, index, word):
+    check that word fits the upgraded element type
+    resolve the current backing leaf and displacement
+    write the typed leaf through Heap.set
+```
+
+The public type specifier for OCTET is a newly allocated Lisp list. The internal spelling OCTET must never introduce a CL:OCTET symbol or override a library DEFTYPE. Retain the dimension list across allocation of the compound specifier in TYPE-OF. The heap allocator can collect at every allocation.
+
+## Decisions
+
+| Question | Chosen implementation | Simpler alternative and its limitation |
+| --- | --- | --- |
+| Where is the binary decision made? | Keep it in the original library. Both type predicates work for every caller. | Forcing all Flexi streams into octet mode would lose text reads into unrelated sequences. |
+| How is a byte stored? | Add an `octet-vector` leaf and one element tag to the existing descriptor grammar. The heap enforces its integer range directly. | Marking an ordinary T vector with a byte descriptor leaves writable general storage underneath and permits invalid elements through an alias. |
+| Why use one word? | Existing indexed access, compaction, allocation budgets and same-kind copying operate on words. | Packed bytes save space but would require a new physical indexing and mutation implementation. There is no measurement here justifying that extra representation. |
+| What travels across worlds? | An octet leaf carries the vector of integer values. Descriptors and graph edges preserve aliases through the existing reference machinery. | Treating octets as generic slot references inflates the reference graph and makes validation depend on unrelated initializer results. |
+| How are previous payloads handled? | Revise the runtime marker in the compiled-file envelope and the image format. Each parser accepts the one current schema. | Old untyped vectors carry no evidence that they were requested as octets. Guessing from current element values would change the type of legitimate general vectors. |
+
+## Implementation order
+
+1. Reproduce the fault using `cl/octet-probe`. Observe the two exact predicates and the invalid write before editing the runtime.
+2. Extend [arrays.ts](../../../../../../apps/common-lisp/src/world/arrays.ts), the Heap and Types together. Use the existing row-major access and overlap-safe copy operations. Preserve simple and displaced shape tests. Add the element to the explicit [structure](../../../../../../apps/common-lisp/src/world/structures.ts) shape grammar.
+3. Route ordinary output through [printer.ts](../../../../../../apps/common-lisp/src/world/printer.ts). The usual vector notation shows values. Under PRINT-READABLY signal the existing unreadable-array diagnostic when reading the printed form back would give a different element type.
+4. Use one checked byte-list representation shared by [unit-wire.ts](../../../../../../apps/common-lisp/src/world/unit-wire.ts) and [image-arena.ts](../../../../../../apps/common-lisp/src/world/image-arena.ts). Validate each byte before constructing a leaf. A malformed value reports an invalid octet. Validate all descriptors against their backing element type and extent before they can be observed.
+5. Keep the outer CTK-FASL/1 framing, update the inner runtime revision to `ctk-cl-core/2`, and write `CTK-IMAGE/2`. Test obsolete revisions with valid checksums, well-formed current payloads containing an invalid byte, and descriptors with incompatible backing leaves. Recompile previous disk artifacts. An image needs regeneration from source under the current runtime.
+6. Rerun the isolated probe. Exercise both checks modes through the ticket gate. Load fresh CTK files on the other architecture using the VM and native backend. The subsequent Flexi sequence suite must run on the untouched pinned library.
+
+## Review cases
+
+- A vector containing 0 and 255 accepts both values. Assignments of −1 and 256 reach the existing TYPE-ERROR path with the compound expected type.
+- A displaced vector and its owner survive extension and compaction with the same relative offset. Sequence copies preserve the specialization. A general vector with identical contents remains a general vector.
+- A fresh compiled-file load and an image restore preserve the original element type, inactive storage and shared mutation. Validation rejects malformed octets before running the first load initializer.
+- The two Flexi type predicates hold for an octet buffer. The test using a general vector and character stream must still choose text.
+- The existing ABI reads arrayInfo and rowMajorRef. The same accessors expose the new specialization to the checked foreign-call code.
+
+## Later
+
+- Investigate packed byte storage only after measuring actual allocation or cache costs.
+- Add additional numeric storage classes when a concrete client needs their exact element domains.

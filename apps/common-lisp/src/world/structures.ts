@@ -28,7 +28,7 @@ const slot = wire.row<Slot>({
   name: value, keyword: value, owner: value, type: value, fixed: flag, init: value, offset: id,
 });
 const layouts = wire.entries(value, wire.row<Definition>({
-  name: value, identity: value, shape: wire.oneOf('record', 'list', 'T', 'BIT', 'NIL', 'CHARACTER'),
+  name: value, identity: value, shape: wire.oneOf('record', 'list', 'T', 'BIT', 'NIL', 'CHARACTER', 'OCTET'),
   width: id, markers: wire.entries(id, value), readers: wire.unique(value), fields: wire.list(slot),
   lineage: wire.list(value), standard: value, constructorFn: value, published: flag, printer: value, depth: flag,
 }));

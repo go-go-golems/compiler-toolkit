@@ -82,6 +82,9 @@ export class HostCalls {
     const call: HostCall = {
       own: (owner, data) => {
         check();
+        // A constructor can return a new resource after a callback requested
+        // an exit. No Lisp caller will receive that handle.
+        if (pending) { owner(data); throw pending.cause; }
         const close = () => owner(data);
         try {
           const word = h.allocate('record', [w.package('CTK').intern('FOREIGN-HANDLE')]);

@@ -1,0 +1,13 @@
+#gate node_modules ready
+#gate cl/octet-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/13-specialize.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3927dc-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:40:53.626Z
+#gate enforced: 503 of the tree's 8967 files (its declared inputs), traced
+octet proof [
+  '(UNSIGNED-BYTE 8)',
+  '(SIMPLE-ARRAY (UNSIGNED-BYTE 8) (3))',
+  'T',
+  'T',
+  'T',
+  'NIL',
+  ':OUTSIDE'
+]

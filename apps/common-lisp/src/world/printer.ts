@@ -345,11 +345,11 @@ export class Printer extends Documented {
             if (!p.length) { out('...'); close(); break }
             todo.push({ tail: h.get(value, 1), level, count: 1 }, { word: h.get(value, 0), level: level + 1 })
             break
-          case 'vector': case 'string': case 'bit-vector': case 'array': {
+          case 'vector': case 'string': case 'bit-vector': case 'octet-vector': case 'array': {
             const info = arrayInfo(h, value)!, rank = info.dimensions.length
             const length = info.fillPointer ?? info.totalSize
             if (p.readably && p.lisp && (info.fillPointer !== undefined ||
-                (rank !== 1 && info.element !== 'T') || info.element === 'NIL' ||
+                (rank !== 1 && info.element !== 'T') || info.element === 'NIL' || info.element === 'OCTET' ||
                 info.dimensions.some((d, i, dims) => d > 0 && dims.indexOf(0) >= 0 && dims.indexOf(0) < i)))
               unreadable(value, 'specialized array')
             if (rank === 1 && isStringElement(info.element) && (!length || info.element !== 'NIL')) {

@@ -556,7 +556,7 @@ The release subject is a source workspace with the private Lisp package, its run
 | Boundary | Current format and owner | Proof needed |
 |---|---|---|
 | Lisp compiled files | `CTK-FASL/1` framing plus `ctk-cl-core/2` in `world/unit-wire.ts` | Relocate Core and its indexed literals in another session. Test the octet specialization, array displacement, cyclic sharing and load-time actions. |
-| Session snapshots | `CTK-IMAGE/2` in `world/image.ts` | Save after the entry function has changed state. Restore with freshly installed runtime services and call the entry. Compare the next state and initialization count. |
+| Session snapshots | `CTK-IMAGE/3` in `world/image.ts` | Save after the entry function has changed state. Restore with freshly installed runtime services and call the entry. Compare the next state and initialization count. |
 | ASDF products | System manager, `system-facts.ts` and its artifact location | Cold, warm, repeated and same-stamp provider edits must give the expected rebuild action sequence. Verify a missing or inconsistent artifact by rebuilding. |
 | Native mappings and FFI resources | `@go-go-golems/ctk-run/window` and the process-local foreign provider | Generate code for the current host and reattach explicit external services. Never transport a mapping address, descriptor or callback from the writer. |
 

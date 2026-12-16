@@ -758,3 +758,64 @@ git diff --stat d088918..HEAD -- apps packages tools
 docmgr task check --ticket CTK-CL-018 --id 8my0
 docmgr doctor --ticket CTK-CL-018 --stale-after 30
 ```
+
+## Step 13 — Verify the first complete ordered run and reproduce a four-way system measurement
+
+The first complete registry on the pinned candidate finished on bling using the VM. I checked the packed transcript and reconstructed the missing, extra and active names from outside RT. The result is 21,818 matches and ten discrepancies in 21,828 completed observations. The two standard omissions and the SBCL interruption are separate records.
+
+A complete run also produced measurements in 48 fresh worker processes. The eager backend currently takes about a minute to produce the first checked answer after restoring the application. I opened a separate review at CTK-CL-RET6 to investigate that cost without changing this candidate.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Merged the ordered SBCL reference `c8029c6`, fresh process replays `6ac9e0a`, order controls `8ba2fe9`, the explicit stream audit `90a207d`, seeded decimal comparison `a3859f1` and memory studies `579556b` and `aacd934`. Integrated production stayed equal to `d088918`. Created the release review, regenerated the first table from the raw Gate tail, and implemented a matrix that requires all four profiles before publishing. Challenged the independent reader with duplicate and reordered observations, incomplete runs and altered digests.
+
+### Why
+
+Gate validates that the observation job completed. RT decides which original expectations match. The reference implementation can disagree with RT for a different reason or argument. A release decision needs all three records.
+
+### What worked
+
+The complete ARM64 VM ledger shows all 21,677 SBCL matches as CTK matches. All nine fixed reports agree on their actual values after line wrapping. The tenth reports different arguments from the SBCL run. Both new CTK inputs agreed with the exact fraction under SBCL, CTK VM and CTK native. All 11 inputs have three-way checks. The intact receipt and eight negative controls passed on `35ec0e3da4dd36fd`. The ASDF timing `r9062` (CPU 15) contained 923 rows, four rotations and 48 workers. The state and counter arithmetic passed for every worker.
+
+### What didn't work
+
+The older local `cl/rt-native` request on tree `ff57e826a92fd64e`, started at `5cd13fb` plus worktree changes, returned `FAIL  cl/rt-native @x64                    laptop    ok 0 (1 failed)`. The first escape was `/rt.lsp:9402: /auxiliary/char-aux.lsp:3086: expected one character` at `CHARACTER.2`. I preserved the first 16,381 observations only as a diagnostic prefix. No result in that run counts toward the four candidate profiles. A shell glance at two release logs with `tail -3` on more than one file returned `tail: option used in invalid context -- 3`. I repeated it with `tail -n 3`.
+
+### What I learned
+
+The previous expectation of one new discrepancy per distinct printed report would be wrong. SBCL's isolated replay preserved 149 of 149 classifications but only 61 of 145 failure texts matched exactly. Original execution order is part of the diagnostic. See the 70-series reference and 76-series controls.
+
+### What was tricky to build
+
+I compared actual packet text only for the nine known fixed forms and removed printer indentation at line boundaries. I kept the complete diagnostics in the JSON records. The final join operates on the case names and states. A changed native invocation count would be a useful diagnostic, never a conformance criterion.
+
+### What warrants a second pair of eyes
+
+Read the separate interrupted record for COPY-SEQ.19 and the disabled OPEN cases. Confirm that every occurrence of the earlier image revision is historical. Re-check both benchmark phases and the difference between native entries and invocations.
+
+### What should be done in the future
+
+Wait for all profiles, repeat the stream corpus audit on the selected candidate, inspect the deployment and fault results, and write the scoped decision. No release is implied by these observations.
+
+### Code review instructions
+
+Read `reference/92-*.md`. Run `python3 scripts/15-matrix.py vm-arm64` inside this ticket and check the result against `sources/15-vm-arm64.join.txt`. Use `sources/16-summary.txt` for timings.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-native --suites cl/rt-native
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial --save 11-native /home/manuel/.cache/ctk-gate/gated/local-jobs/c1e54a-j2/log
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8844 cl/rt-vm@arm64 --tail 12 >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-arm64.gate.txt && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --packed --save 15-vm-arm64 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-arm64.gate.txt && python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/73-compare.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-arm64.tsv >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-arm64.join.txt && head -19 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-arm64.join.txt && python3 -c 'import json;print(list(json.load(open("ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-vm-arm64.json"))))'
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/63-receipts.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/ledger --suites cl/ledger; npm run -s gate -- unlink 63-receipts.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts && PATH="/tmp/ctk-cl-018-qualify/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-018-qualify/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources tools/bench/uu.sh cl18-systems; npm run -s gate -- unlink 71-system-bench.local.ts
+python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/47-summary.py ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/cl18-systems.jsonl > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/16-summary.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --also cl/churn-vm-single,cl/churn-native-single,cl/churn-vm-cohort,cl/churn-native-cohort,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite --suites cl/churn-vm-single,cl/churn-native-single,cl/churn-vm-cohort,cl/churn-native-cohort,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite; npm run -s gate -- unlink 92-faults.local.ts; npm run -s gate -- unlink 91-churn.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --also cl/tgs,cl/flexi,cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-mac_chars,cl/flexi-files-hebrew,cl/flexi-files-russian,cl/flexi-files-xjt,cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be --suites cl/tgs,cl/flexi,cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-mac_chars,cl/flexi-files-hebrew,cl/flexi-files-russian,cl/flexi-files-xjt,cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be; npm run -s gate -- unlink 62-gray.local.ts
+{ git rev-parse d088918 && git ls-tree d088918 -- apps/common-lisp apps/workbench packages/{run,toolkit,mid,backend} tools/gate package-lock.json package.json .gate.d && git diff --exit-code d088918 43f2844 -- apps packages tools .gate.d package.json package-lock.json && git diff --exit-code d088918 HEAD -- apps packages tools .gate.d package.json package-lock.json; } >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/15-candidate.txt
+docmgr doc add --doc-type reference --ticket CTK-CL-018 --title "Release decision, candidate matrix and reproducible evidence"
+```

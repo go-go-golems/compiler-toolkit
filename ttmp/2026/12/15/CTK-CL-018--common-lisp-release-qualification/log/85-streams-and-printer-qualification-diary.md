@@ -596,3 +596,63 @@ for document in [Path('ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualifica
     print(document.name, len(links), pending)
 PY
 ```
+
+## Step 10 — Replay the seeded AArch64 observation on the three x64 paths
+
+The first joined release-group analysis is in `33d4758`. The coordinator's seeded whole-registry AArch64 VM result in r8844 had two additional `FORMAT.E.26` arguments. Neither appeared in the nine earlier examples.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+I transcribed the two positive finite inputs, seven places and exponent −27 into `87-fields.lisp`. I extended the count check and submitted the same Gate diagnostic with the existing integer comparison.
+
+### Why
+
+The earlier random examples did not establish the observed result for the particular seeded release inputs. Replaying each new value avoids extrapolation from an unrelated sample.
+
+### What worked
+
+[The x64 probe](../sources/88-coeff-release.txt) passed. It compared the same fractions on SBCL, CTK VM and CTK native. The exact inputs were `14065371 × 2^-116` and `14357874 × 2^-115`. The [logged results](../sources/88-coeff-release-log.txt) returned nearest exact coefficients `1693057` and `3456532`, while the simpler fractions yielded `1693058` and `3456533`. The first nine examples still gave the same results.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+All eleven fixed samples cross a decimal midpoint under `RATIONALIZE`. The 33 checked output strings reflect the exact fractions of the stored inputs. This explains the two additional arguments in the original observer's failure without modifying the release runner.
+
+### What was tricky to build
+
+The source of the two arguments was the AArch64 VM result. The independent check runs on x64, where the paired SBCL driver is available. The guide identifies both hosts.
+
+### What warrants a second pair of eyes
+
+Check the last two `COEFFICIENT` rows in each platform block and compare the last two `COEFFICIENT-CHECK` entries per platform. The exponent of the scale multiplier is 34 in each case.
+
+### What should be done in the future
+
+Record the queued architecture-specific tests separately from the x64 field experiment.
+
+### Code review instructions
+
+The same Gate command now covers all eleven examples. No candidate runtime changes were made.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+python3 - <<'PY'
+from pathlib import Path
+import json
+rows = [json.loads(row.split(' ', 1)[1]) for row in Path('ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-coeff-release-log.txt').read_text().splitlines() if row.startswith('COEFFICIENT-CHECK ')]
+for engine in ('SBCL', 'vm', 'native'):
+    samples = [item for item in rows if item['platform']==engine]
+    matched = [item for item in samples if item['rendered']=='0.'+item['exact']['nearest'][0]+'e'+item['exponent']]
+    split = [item for item in matched if [item[key]['midpoint'] for key in ('exact','rationalized')]==['below','above']]
+    print(engine, len(samples), 'match exact', len(matched), 'below/above', len(split))
+PY
+```

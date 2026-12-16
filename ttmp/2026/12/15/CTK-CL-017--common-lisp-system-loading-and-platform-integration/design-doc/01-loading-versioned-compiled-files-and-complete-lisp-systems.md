@@ -550,6 +550,37 @@ const counters = session.describe().native
 
 Startup includes process creation, module import and runtime initialization. First-call wall time includes a controller round trip. Process CPU excludes the controller. ASDF boot includes loading instrumentation. Export includes writing the file and exiting. The dedicated steady loop accumulates a sum in Lisp. The controller independently predicts `n × initial + increment × n × (n + 1) / 2`. Starting with one iteration, double until the batch takes at least 100 ms, making a 1 ms disturbance at most one percent of that observation. Reuse the count in a separate sample with its own checksum. Report the range and median over one rotation per position. The four policies occupy each position exactly once. This design cannot establish a tail latency percentile.
 
+### What the four policies cost
+
+The [balanced run](../sources/cl17-timing.txt) used tree `78b8100d6307ab90` at `16b9b75` plus the working changes. In [the host record](../sources/cl17-systems.state.txt) CPU 15 on uu was at 3,790 MHz at each endpoint. Its seven siblings recorded between 0.4% and 1.5% activity. Other work ran on the remaining cores. The workload occupied the reserved slot for 2,022 seconds. It ran CTK on Node v24.18.0 and SBCL 2.1.11.debian with ASDF 3.3.7.3. This is one application on one host.
+
+The [summary reader](../scripts/47-summary.py) checks all 920 [records](../sources/cl17-systems.jsonl) from 48 processes. That count comes from three process roles for each of four implementations in each of four rotated orders. It verifies exact component sequences, versions, positive native execution, the counter after each restart and edit, and the sum of all increments during each batch. Read [every median and range](../sources/47-summary.txt) before comparing small differences. The four rotations test order effects. They provide little information about rare delays.
+
+| Median observation | VM | Eager native | Selected native | SBCL |
+|---|---:|---:|---:|---:|
+| Process through first cold answer, s | 29.040 | 149.992 | 28.904 | 1.586 |
+| ASDF and driver bootstrap, s | 27.423 | 147.430 | 26.961 | 1.487 |
+| First system build and load, ms | 671.53 | 1,425.62 | 1,030.92 | 87.53 |
+| Component compilation CPU, ms | 96.21 | 246.23 | 165.21 | 5.13 |
+| Component loading CPU, ms | 56.07 | 208.85 | 160.93 | 0.72 |
+| Load existing products in a fresh process after boot, ms | 566.87 | 1,390.67 | 843.65 | 84.91 |
+| Same-process request with no actions, ms | 427.10 | 665.07 | 367.48 | 2.06 |
+| Rebuild after editing the provider, ms | 409.89 | 1,025.72 | 685.23 | 5.41 |
+| Save request through process exit, ms | 692.58 | 843.89 | 753.57 | 1,568.78 |
+| Restore through first answer, ms | 2,201.82 | 67,420.28 | 3,215.71 | 5.92 |
+| Steady restored invocation, ns | 39,310 | 52,428 | 58,321 | 7.645 |
+| Peak RSS during restore process, KiB | 310,622 | 1,444,350 | 326,518 | 31,488 |
+| Compiled application files, bytes | 4,901 | 4,901 | 4,901 | 2,527 |
+| Median image size, bytes | 4,544,091 | 4,544,103 | 4,544,076.5 | 43,173,488 |
+
+Each process total sums its observed phases before taking the median. Each component CPU counter measures an inclusive interval between two ASDF methods. The rest of a system request includes discovery, planning, validation and other work. Saving includes shutdown. The fractional image size is the midpoint of two observed sizes. The files themselves have integer lengths. The CTK cache, including state records, occupied 8,027 bytes for the measured tree. The comparison uses the product and state format of that tree.
+
+A cold load compiles and loads `package`, `ops` and `reader` in order. The unchanged warm load runs just the three load actions. Repeating it requires no component actions but still visits the system manager. After the macro edit only `ops` and `reader` recompile. The state initialized by the program returns 41 and then 42. A restored process returns 43 and 44. The edited program increments by two from a newly loaded 40, returning 42 and 44. This order distinguishes correct resumption from executing initialization a second time.
+
+For the small counter task the restored VM executed about 68 bytecode instructions per increment. Both native policies made approximately 11 machine entries per increment. Restoring eagerly linked 1,054 program pools and left 16,426,576 executable bytes live. Selecting only application code and the driver linked 11 pools and kept 160,880 bytes live, out of the same 1,054 installed programs. The smaller resident code set improved time to the first answer substantially. The steady-state call comparison was unfavorable to both native policies. Use bytecode for this program. The figures support directing code-generation effort toward proven hot operations and measuring both build and execution. They provide no evidence that enabling native compilation for arbitrary functions will accelerate an ASDF system.
+
+The steady comparison times the Lisp loop, including its indirect `FUNCALL`, counter update and checksum addition. The worker amortizes the single request and reply over a separately calibrated batch. CTK used 2,048 to 4,096 invocations in its restored batches and SBCL used 16,777,216. The mechanism described above preserves an independent sum even though the number of preceding calibration calls varies.
+
 ### Reopen a system with a foreign dependency
 
 The integration exercise uses the trusted in-process SQLite binding. An ASDF component defines a function that opens a private database, passes a Lisp closure to a query, collects rows and closes the database on every exit. Save only after all handles and callbacks have been released. The function can then be invoked through the stored entry with a newly registered module. Its ordinary Lisp cells survive export. The connection and the query cursor have process lifetimes. A simpler test could call SQLite outside ASDF and restore SAMPLE independently. It would miss mistakes in the package and callback registrations established while a system is loaded.

@@ -40,6 +40,14 @@ fixture(['trivial-gray-streams','flexi-streams'], (world, dir) => {
           (values (coerce octets 'list) (read-line input) (read-char input nil :eof))))`);
       console.log('UTF-8', result);
       assert.deepEqual(result, ['(65 206 187 240 157 132 158 33)', '"Aλ𝄞!"', ':EOF']);
+      const borrowed = show(`(with-open-file (out "/cache/borrowed.lisp" :direction :output :if-exists :supersede)
+          (write-line "(defparameter *from-bytes* (list *load-pathname* *load-truename* 42))" out))
+        (let* ((file (compile-file "/cache/borrowed.lisp"))
+               (data (flexi-streams-test::file-as-octet-vector file))
+               (stream (flex:make-in-memory-input-stream data)))
+          (values (load stream) *from-bytes* (open-stream-p stream) (read-byte stream nil :eof)))`);
+      console.log('COMPILE-FILE -> Flexi octets -> LOAD', borrowed);
+      assert.deepEqual(borrowed, ['T', '(NIL NIL 42)', 'T', ':EOF']);
       // Use the upstream copy functions and byte-for-byte comparison on
       // different text encodings, newline conventions and I/O directions.
       for (const [source, from, target, to, copy, input, output] of [

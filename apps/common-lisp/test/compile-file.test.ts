@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { memFS } from '@go-go-golems/ctk-run/wasi';
 import { Heap, memoryFiles, printer, Session, World } from '../src/index.ts';
+import { headerLength } from '../src/world/artifact.ts';
+import { fileFormat } from '../src/world/unit-wire.ts';
 
 function fixture(stress = true) {
   const files = memoryFiles(memFS());
@@ -222,4 +224,83 @@ test('failed publication preserves the previous file and releases all temporary 
       assert.deepEqual(run('(load "/change.ctkfasl") *edit*'), [':OLD']);
     }
   } finally { close(); }
+});
+
+function borrowed() {
+  const { s, close, run } = fixture(false);
+  s.files();
+  const bytes = s.compile('(defparameter *borrowed* (list *load-pathname* *load-truename* 42))').encode();
+  const w = s.world;
+  let wire = bytes;
+  s.platform().install(w.intern('PAYLOAD'), 0, () => [w.heap.fromOctets(Array.from(wire))]);
+  s.platform().install(w.intern('SWEEP'), 0, () => { w.heap.collect(); return []; });
+  s.evaluate(`(require :ctk-gray)
+    (deftype my-octet () '(unsigned-byte 8))
+    (defclass feed (ctk.gray:fundamental-binary-input-stream)
+      ((data :initarg :data :reader contents)
+       (cursor :initform 0 :accessor cursor)))
+    (defmethod stream-element-type ((s feed)) 'my-octet)
+    (defmethod ctk.gray:stream-read-byte ((s feed))
+      (if (< (cursor s) (length (contents s)))
+          (prog1 (aref (contents s) (cursor s)) (incf (cursor s)))
+          :eof))
+    (defclass bulk (feed) ())
+    (defmethod ctk.gray:stream-read-sequence ((s bulk) buffer start end)
+      (let* ((from (cursor s))
+             (n (min (- (length (contents s)) from) (if (zerop from) 1 (- end start)))))
+        (when (zerop from) (sweep))
+        (replace buffer (contents s) :start1 start :end1 (+ start n) :start2 from)
+        (incf (cursor s) n)
+        (+ start n)))`);
+  return { run, bytes, close, send: (payload: Uint8Array) => { wire = payload; } };
+}
+
+test('LOAD reads finite Gray and concatenated octet streams without a filesystem and keeps them open', t => {
+  const { run, close } = borrowed();
+  t.after(close);
+  for (const name of ['feed', 'bulk']) {
+    assert.deepEqual(run(`(let ((s (make-instance '${name} :data (payload))))
+      (values (load s) *borrowed* (open-stream-p s) (read-byte s nil :done)))`),
+    ['T', '(NIL NIL 42)', 'T', ':DONE']);
+  }
+  assert.deepEqual(run(`(let* ((data (payload))
+        (a (make-instance 'feed :data (subseq data 0 1)))
+        (b (make-instance 'feed :data (subseq data 1)))
+        (s (make-concatenated-stream a b)))
+      (values (load s) *borrowed* (open-stream-p a) (open-stream-p b)
+              (open-stream-p s) (read-byte s nil :done)))`),
+    ['T', '(NIL NIL 42)', 'T', 'T', 'T', ':DONE']);
+});
+
+test('borrowed compiled streams check framing before loading and preserve a Lisp transfer', t => {
+  const { run, close, send, bytes } = borrowed();
+  t.after(close);
+  const checksum = bytes.slice(), huge = bytes.slice(), extra = new Uint8Array(bytes.length + 1);
+  checksum[checksum.length - 1] ^= 1;
+  extra.set(bytes);
+  const prefix = fileFormat.length + 1;
+  new DataView(huge.buffer).setUint32(prefix, 0xffffffff, true);
+  for (const bad of [checksum, bytes.slice(0, -1), extra, huge]) {
+    send(bad);
+    const [caught, bound, consumed] = run(`(let ((s (make-instance 'bulk :data (payload))))
+      (values (handler-case (load s) (stream-error (c) (eq (stream-error-stream c) s)))
+              (boundp '*borrowed*) (cursor s)))`);
+    assert.equal(caught, 'T');
+    assert.equal(bound, 'NIL');
+    if (bad === huge) assert.equal(consumed, String(headerLength(fileFormat)));
+  }
+  assert.deepEqual(run(`(defclass bad-count (feed) ())
+    (defmethod ctk.gray:stream-read-sequence ((s bad-count) x start end) (1+ end))
+    (defclass signed (feed) ())
+    (defmethod stream-element-type ((s signed)) '(signed-byte 8))
+    (flet ((rejected (kind)
+             (handler-case (load (make-instance kind))
+               (stream-error () :rejected))))
+      (values (rejected 'bad-count) (rejected 'signed)))`), [':REJECTED', ':REJECTED']);
+  assert.deepEqual(run(`(defclass escape (feed) ())
+    (defmethod ctk.gray:stream-read-sequence ((s escape) x start end)
+      (throw 'outside :crossed))
+    (let ((s (make-instance 'escape)))
+      (values (catch 'outside (load s)) (open-stream-p s) (boundp '*borrowed*)))`),
+    [':CROSSED', 'T', 'NIL']);
 });

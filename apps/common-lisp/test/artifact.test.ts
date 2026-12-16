@@ -4,7 +4,7 @@ import { compileForm } from '../src/world/resolve.ts';
 import { World } from '../src/world/world.ts';
 import { reader } from '../src/world/reader.ts';
 import { decodeCore, encodeCore, mapCore } from '../src/world/core-wire.ts';
-import { frame, unframe } from '../src/world/artifact.ts';
+import { frame, frameHeader, headerLength, unframe } from '../src/world/artifact.ts';
 
 test('portable artifacts preserve UTF-8 and escaped delimiters, including in a larger byte window', () => {
   const value = ['λ,β', ['💡"[', '\\', ']'], 4];
@@ -22,6 +22,9 @@ test('portable artifacts preserve UTF-8 and escaped delimiters, including in a l
 test('artifact version, size and checksum precede decoding', () => {
   const expected = 'test/1', frameBytes = frame(expected, [123456789]);
   const vector = frame(expected, 123456789);
+  const header = vector.subarray(0, headerLength(expected));
+  assert.equal(frameHeader(expected, header).total, vector.length);
+  assert.throws(() => frameHeader(expected, header, vector.length - 1), /byte limit/);
   assert.equal(new DataView(vector.buffer).getUint32(expected.length + 1 + 4, true), 0xcbf43926);
   assert.throws(() => unframe('test/2', frameBytes), /format/);
   assert.throws(() => unframe(expected, frameBytes.slice(0, 1)), /truncated/);

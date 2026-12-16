@@ -12,6 +12,8 @@ const crc32 = data => {
 };
 assert.equal(crc32(bytes), 0xcbf43926);
 const view = new DataView(bytes.buffer, 1);
+assert.equal(2 * Uint32Array.BYTES_PER_ELEMENT, view.byteLength);
+console.log('Two unsigned 32-bit header fields occupy', view.byteLength, 'bytes');
 view.setFloat64(0,-0,false);
 assert(Object.is(view.getFloat64(0,false),-0));
 assert.equal(view.getBigUint64(0,false),1n<<63n);

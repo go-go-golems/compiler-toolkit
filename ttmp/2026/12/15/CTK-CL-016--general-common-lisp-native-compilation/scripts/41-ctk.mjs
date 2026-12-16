@@ -15,6 +15,7 @@ const s = new Session(), h = s.world.heap;
 if (engine !== 'vm') {
   const plan = engine === 'baseline' || engine === 'helper-baseline' ? mid.baseline : mid.standard;
   const target = native(nativeWindow).plan(plan);
+  if (engine === 'stack') target.stack(65536 / BigInt64Array.BYTES_PER_ELEMENT);
   if (engine === 'general') target.specialize(() => false);
   if (engine === 'calls') target.specialize(c => c.kind === 'call');
   if (engine === 'ordinary') target.specialize(c => c.kind !== 'loop');

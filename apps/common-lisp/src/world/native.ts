@@ -8,6 +8,7 @@ import { nativeFlow } from './native-flow.ts';
 import { pack, publish } from './native-frame.ts';
 import { lowerNative } from './native-mid.ts';
 import { nativeSites, verifySites } from './native-sites.ts';
+import { packStack, planStacks, publishStack, type StackLayout } from './native-stack.ts';
 import { transferAt, transfers } from './native-transfer.ts';
 import type { World } from './world.ts';
 
@@ -18,13 +19,21 @@ export type NativeLink = WindowLink;
 // Keep the binding outside the graph builder. A surviving member must not
 // retain its siblings' graphs, compiler input or scratch allocations.
 function bind(world: World, linkage: Linkage, functions: readonly FunctionSites[],
-    entries: ReturnType<typeof transfers>, data: BigInt64Array, target: NativeWindow,
+    entries: ReturnType<typeof transfers>, layouts: (StackLayout | undefined)[], data: BigInt64Array, target: NativeWindow,
     observe?: (event: RegionEvent) => void): Executable {
   return {
     bytes: target.bytes, observe, substitutable: !observe,
     resume(id, frame) {
       const fn = functions[id];
       const entry = transferAt(entries[id], frame);
+      const layout = layouts[id];
+      if (layout) {
+        const count = packStack(layout, world, linkage, frame, data);
+        if (count) {
+          target.invoke(id, data);
+          return publishStack(layout, world, data, count);
+        }
+      }
       if ('immediate' in entry) return entry.immediate;
       const wordsIn = pack(world, linkage, fn.layout, entry.inputs, frame, data);
       target.invoke(id, data);
@@ -34,20 +43,29 @@ function bind(world: World, linkage: Linkage, functions: readonly FunctionSites[
   };
 }
 
-export class Native extends Documented<{ plan: string }> implements GroupBackend {
+export class Native extends Documented<{ plan: string; stack: number }> implements GroupBackend {
   private readonly link: NativeLink;
   private selected: MidPlan = mid.standard;
   private select: Specialize = () => true;
+  private budget = 0;
   private observer?: (event: RegionEvent) => void;
 
   constructor(link: NativeLink) {
     super();
     this.link = link;
-    this.doc(({ params }) => ({ summary: 'Compile resumable Lisp functions with the ' + params.plan + ' Mid plan.' }));
+    this.doc(({ params }) => ({ summary: 'Compile resumable Lisp functions with the ' + params.plan + ' Mid plan.'
+      + (params.stack ? ' Up to ' + params.stack + ' words for native calls.' : '') }));
   }
 
-  protected settings() { return { plan: this.selected.name }; }
+  protected settings() { return { plan: this.selected.name, stack: this.budget }; }
   plan(plan: MidPlan) { this.selected = plan; return this; }
+  /** Permit nested calls in a private frame array. Zero or a region observer disables it. */
+  stack(words: number) {
+    if (!Number.isSafeInteger(words) || words < 0 || words > 2 ** 32 / BigInt64Array.BYTES_PER_ELEMENT)
+      throw Error('native stack budget must fit the wasm32 address space');
+    this.budget = words;
+    return this;
+  }
   /** Called during site selection, once per eligible optimization. */
   specialize(select: Specialize) { this.select = select; return this; }
   /** Called at runtime after publishing a request, before its machine effect. */
@@ -55,6 +73,7 @@ export class Native extends Documented<{ plan: string }> implements GroupBackend
 
   extend<N extends FormStages>(graph: FormGraph<N>, world: World, linkage?: Linkage) {
     const { selected, select } = this;
+    const budget = this.observer ? 0 : this.budget;
     const lookup = kernelLookup(world, linkage);
     const g = graph
       .node('kernel', ['core'], core => kernel(world, core))
@@ -63,6 +82,7 @@ export class Native extends Documented<{ plan: string }> implements GroupBackend
       .node('transfers', ['sites'], transfers)
       .node('verified', ['sites', 'kernel'], (sites, proof) => ({
         sites, loops: tk.stage('cl.verify-sites', () => verifySites(sites, world, proof, lookup)),
+        stacks: planStacks(sites, world, linkage, budget, select),
       }))
       .node('mid', ['verified'], unit => lowerNative([unit], world, selected));
     g.stages().get('kernel').doc({ summary: 'Prove an optional integer entry interval and its operator dependencies.' });
@@ -85,12 +105,15 @@ export class Native extends Documented<{ plan: string }> implements GroupBackend
       tk.stage('cl.group-mid', () => lowerNative(stages.map(g => g.get('verified')), world, selected));
     const bindings = stages.map(g => {
       const { functions } = g.get('sites');
-      const words = functions.map(fn => fn.layout.words);
+      const { stacks } = g.get('verified');
+      const layouts = functions.map(fn => stacks.get(fn.id)?.layout);
+      const words = functions.map(fn => layouts[fn.id]?.words ?? fn.layout.words);
       const data = new BigInt64Array(words.reduce((a, b) => Math.max(a, b)));
-      return { functions, entries: g.get('transfers'), words, data };
+      return { functions, entries: g.get('transfers'), layouts, words, data };
     });
     const targets = linkWindows(this.link, program, bindings.map(b => b.words));
-    return bindings.map(({ functions, entries, data }, i) => bind(world, linkage, functions, entries, data, targets[i], observer));
+    return bindings.map(({ functions, entries, layouts, data }, i) =>
+      bind(world, linkage, functions, entries, layouts, data, targets[i], observer));
   }
 }
 

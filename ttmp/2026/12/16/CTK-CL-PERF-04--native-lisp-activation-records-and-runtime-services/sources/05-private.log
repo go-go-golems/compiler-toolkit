@@ -1,0 +1,24 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-private.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/52-private.ts, 60-inputs.ts, 73-jvm.ts, 76-stack.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/gate/76-stack.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk/cl-perf-04 for ctk-perf04-frames on tree ebb3b63a40cc34b1 (HEAD 46c709a + changes): 5 demands, 5 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/helper-private                   x64
+  required    cl/helper-private                   arm64
+  required    cl/stack                            x64
+  required    cl/stack                            arm64
+  --also typecheck/apps/common-lisp: test takes it already
+  --also cl/stack: test takes it already
+  --also cl/helper-private: test takes it already
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree ebb3b63a40cc34b1 in 4.4 s
+uu: copied tree ebb3b63a40cc34b1 in 10.5 s
+submitted r10739: test ctk/cl-perf-04: 5 items, expected under a minute (measured times)
+PASS  test ctk/cl-perf-04 (r10739) on tree ebb3b63a40cc34b1 after 0:04: 5 items, 2 run, 0 shared, 3 already proven
+  narrowed to --suites typecheck/apps/common-lisp,cl/stack,cl/helper-private: part of test's plan
+  (judged by the expectations it was submitted with, config 7f117426d3b4; this checkout is tree f828a269834a9d44)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/helper-private @x64               uu        ok 1
+pass  cl/helper-private @arm64             bling     ok 1
+pass  cl/stack @x64                        uu        checks-off 12, checks-on 12
+pass  cl/stack @arm64                      bling     checks-off 12, checks-on 12

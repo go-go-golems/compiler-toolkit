@@ -80,6 +80,7 @@ export interface LoopSummary {
 }
 
 export type Specialization =
+  | { kind: 'stack'; id: number; members: number; capacity: number; words: number }
   | ({ kind: 'loop'; id: number } & LoopSummary)
   | { kind: 'kernel'; id: number; kernel: Kernel }
   | { kind: 'call'; id: number; pc: number; name: Word; operator: string; arity: number };

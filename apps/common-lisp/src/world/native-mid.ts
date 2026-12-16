@@ -2,6 +2,8 @@ import { tk, type AnyBuilder, type AnyValue as V } from '@go-go-golems/compiler-
 import { mid, MidControl, verifyMid, type Label, type MidPlan, type MidProgram } from '@go-go-golems/ctk-mid';
 import type { Bytecode } from './bytecode.ts';
 import { emitLoop, type LoopPlan } from './native-loop.ts';
+import { emitStack } from './native-stack-mid.ts';
+import type { StackPlan } from './native-stack.ts';
 import { inline } from './native-arithmetic.ts';
 import { emitKernel, type Kernel } from './kernel.ts';
 import { header, needsService, type FunctionSites, type NativeSites } from './native-abi.ts';
@@ -10,7 +12,7 @@ import type { World } from './world.ts';
 /** @internal Keep the verified frame protocol independent of how a proved
  * integer body is emitted. The in-process target requires a call-free body. */
 export function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world: World,
-    loop: LoopPlan | undefined, emit: typeof emitKernel = emitKernel) {
+    { loop, stack, emit = emitKernel }: { loop?: LoopPlan; stack?: StackPlan; emit?: typeof emitKernel }) {
   const c = new MidControl(b);
   const { layout, points, resumes } = fn;
   const { instructions, required } = program.functions[fn.id];
@@ -110,6 +112,11 @@ export function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites
 
   for (const [first, block] of blocks) {
     const [count, fast] = c.bind(block);
+    if (first === 0 && stack) {
+      const ordinary = c.label('ordinaryStack');
+      emitStack(b, c, stack, world, ordinary);
+      c.bind(ordinary);
+    }
     if (first === 0 && fn.kernel) specialize(fn.kernel);
     if (first === 0 && loop) {
       const ordinary = c.label('ordinaryLoop');
@@ -232,24 +239,24 @@ export function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites
   c.ret();
 }
 
-type Unit = { sites: NativeSites; loops: ReadonlyMap<number, LoopPlan> };
+type Unit = { sites: NativeSites; loops: ReadonlyMap<number, LoopPlan>; stacks?: ReadonlyMap<number, StackPlan> };
 
 /** Lower a linked unit. The widest function determines the page count,
  * while the export number is dense across all constituent programs. */
 export function lowerNative(units: readonly Unit[], world: World, plan: MidPlan): MidProgram {
   let words = 0;
-  for (const { sites } of units)
-    for (const fn of sites.functions) words = Math.max(words, fn.layout.words);
+  for (const { sites, stacks } of units)
+    for (const fn of sites.functions) words = Math.max(words, stacks?.get(fn.id)?.layout.words ?? fn.layout.words);
   const pages = Math.ceil(words * 8 / 65536);
   const p = mid.program({
     mems: [{ limits: { min: pages, max: pages } }],
     exports: [{ kind: 'memory', name: 'memory', index: 0 }],
   });
   let index = 0;
-  for (const { sites, loops } of units) for (const fn of sites.functions) {
+  for (const { sites, loops, stacks } of units) for (const fn of sites.functions) {
     const name = 'fn' + index++;
     const id = p.declare(name, [], []);
-    p.define(id, b => emitFunction(b, sites.program, fn, world, loops.get(fn.id)));
+    p.define(id, b => emitFunction(b, sites.program, fn, world, { loop: loops.get(fn.id), stack: stacks?.get(fn.id) }));
     p.exportFunction(name, id);
   }
   const program = p.finish();

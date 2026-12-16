@@ -95,9 +95,9 @@ Declare further functions on the same builder and pass each required lane count 
 The [window checker](src/native/window-image.ts) validates a private copy before target preparation and again before linking. Inspect the original Mid through `program.ir.fns` before or after compilation. Run a chosen Mid plan before passing the program to Run. The supported subset has the following properties.
 
 - One wasm32 memory, optional memory export, one or more exported `() -> ()` functions and no other runtime state. Each declared prefix fits the initial memory.
-- Each `i64.load` and `i64.store` has a constant `i32` base and fixed nonnegative byte offset. The sum must address a complete aligned lane, with `align: 3`.
+- Each `i64.load` and `i64.store` has a constant `i32` base or an `i32.and` base with a constant mask. The nonnegative byte offset must address a complete aligned lane for every possible base, with `align: 3`. For a variable base, both the mask and offset must be multiples of eight and the unsigned mask plus offset plus eight must fit in the declared prefix. This proves the memory extent. Callers must still implement the logical range checks appropriate to their data.
 - Integer constants, comparisons, arithmetic without traps, shifts, rotations, signed and unsigned high products, overflow predicates, integer conversions and `select` are supported. Control uses typed block arguments, jumps, branches, dense zero-based switches and returns.
-- Calls, imports, traps, global state, data and element segments, tables, tags, memory growth and dynamic addresses are excluded.
+- Calls, imports, traps, global state, data and element segments, tables, tags, memory growth and unrestricted dynamic addresses are excluded.
 
 To link a program with independent lifetimes for different function ranges, pass
 the linker and one list of frame widths per owner. For example, given a program

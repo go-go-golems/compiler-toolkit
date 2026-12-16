@@ -1,0 +1,247 @@
+---
+Title: Service diary
+Ticket: CTK-CL-PERF-07
+Status: active
+Topics:
+    - testing
+    - tooling
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: Daily protocol, controls and evidence for steady application latency.
+LastUpdated: 2026-12-16T13:19:16.420963826-05:00
+WhatFor: Reconstruct the sustained service experiment and its limits.
+WhenToUse: Before repeating this comparison or attributing latency to GC.
+---
+
+# Service diary
+
+## Step 1: Design a matched warm service comparison
+
+The previous process studies include setup. To answer a question about recurring service, I traced the image entry to the real file reader and checked the independently maintained SBCL source setup. Both can return the same ordered report, including the rejected line.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> is it the GC / allocation?
+
+**Resumed implementation brief (verbatim)**
+
+> Then implement, you can use subagents when appropriate. All should commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each milestone / significant work is done:
+>  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation** — Measure recurring application requests and distinguish allocation pressure, observed collection overlap and the cost that remains. The coordinator handles publication.
+
+**Inferred user intent** — Base the next performance decision on end-to-end data.
+
+### What I did
+
+- Switched the separate worktree `/tmp/ctk-perf07-closures` to new branch `ctk/cl-perf-07-service` from `2bae4e0`. Created this diary and a reference via `docmgr doc add`, renumbering for independent work.
+- Studied the PERF-01 producer and oracle, CL-017 reference, process accounting, CTK session instrumentation and PERF-07 comparison harness.
+- Designed a single-client warm workload with controlled ordering, cached reply calibration, heap collection marks and lifetime resource counters.
+
+### Why
+
+A microbenchmark would lose the scanner and library calls. A startup total would include work that doesn't recur on each request.
+
+### What worked
+
+The existing saved entry opens the file on every call. The source reference prints the corresponding two-value result.
+
+### What didn't work
+
+No setup failures. The existing application trial has only two unmodified calls per worker, insufficient for a distribution.
+
+### What I learned
+
+The two duration fields are mean and median. The independently checked malformed line matters as much as the service rows.
+
+### What was tricky to build
+
+The warm timing boundary must exclude compilation and restore. Lifetime peak RSS still includes both, and a counter change between replies may include bookkeeping.
+
+### What warrants a second pair of eyes
+
+Review whether cached responses have equal output bytes and collector instrumentation, whether both native selections actually run, and whether each file is a fresh copy.
+
+### What should be done in the future
+
+Probe the installed reference implementation on uu, then validate the worker protocol in Gate.
+
+### Code review instructions
+
+Read the [service design](../reference/50-measuring-sustained-event-report-service.md) against `03-events.mjs`, `03-events.py` and `26-reference.lisp`.
+
+### Technical details
+
+A four-way balanced crossover gives 16 independent workers. Each worker supplies 1,000 report observations and 1,000 cached controls, with two of each in correctness mode.
+
+## Step 2: Connect the image producer and reference application
+
+**Commit (design)** — `beb57f1`. I added a ticket-local Gate configuration, counter probe, worker processes, protocol driver and timing launcher. All worker calls are under Gate. The design stays independent of startup policy and avoids changing any application or toolkit source.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 1.
+
+**Assistant interpretation** — Use the real pinned application on both sides and keep evidence of exactly which path ran.
+
+**Inferred user intent** — Make the comparison repeatable and quantify recurring allocation and collection.
+
+### What I did
+
+- Ran `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/82-service.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --suites cl/service-probe` in tmux, then `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11045 cl/service-probe@x64 --tail 10`.
+- Added `50-drive.py`. The existing producer runs in `check` mode even in a timing campaign. The workers receive their own verified copies and an identical response contract.
+- Used `50-ctk.mjs` for VM, on-entry and grouped on-install policies. Recorded selected files at grouping time, installed and final native link counts, heap counters and zero-based collection indices.
+- Loaded the installed CL-017 `check.lisp` inside `50-sbcl.lisp`. Required SBCL 2.1.11.debian and ASDF 3.3.7.3. Used the existing CL-015 after-GC hook approach and a point stack reading.
+- Submitted `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 2bae4e0 --suites cl/service,cl/service-sbcl` in tmux. This is an isolated ticket probe, with `TK_CHECKS=1` on CTK.
+
+### Why
+
+The SBCL control-stack reader is implementation-specific. The probe established its availability before the driver used it. A digest validates the full sequence on offline replay. Each individual reply must first pass an exact byte comparison online.
+
+### What worked
+
+Gate r11045 passed. On uu it reported `SBCL 2.1.11.debian stack SB-KERNEL::CONTROL-STACK-USAGE usage 4288 dynamic 25682208 bytes 25682208 hooks 0`. The SBCL arm of r11049 passed, including both commands, version pinning and two responses per block.
+
+### What didn't work
+
+No protocol failure on the reference arm. CTK checks were still running as I recorded the probe.
+
+### What I learned
+
+The installed implementation exposes current stack bytes in a private SB-KERNEL symbol. This point sample cannot establish the high water mark during an inner scan. The CTK maximum activation depth uses a different unit.
+
+### What was tricky to build
+
+A snapshot command itself can allocate. A mark belongs to the next observed counter change, which can include a command boundary. The audit requires at least as many observed collections as marked indices and allows multiple collections in one interval.
+
+### What warrants a second pair of eyes
+
+Check that the total block clock includes digest updates while the per-request clock excludes them, and that all REPORT commands reach the image entry.
+
+### What should be done in the future
+
+Complete CTK checks, run the timing request on uu and audit worker distributions.
+
+### Code review instructions
+
+Start with `schedule`, `command_lines` and `verify` in `scripts/50-drive.py`. Inspect `50-ctk.mjs` and `50-sbcl.lisp` side by side. The [probe output](../sources/50-probe-uu.txt) identifies the installed counter API.
+
+### Technical details
+
+The scheduling estimate uses the prior [repeat measurements](../sources/clperf07-events.tsv). At 72.18 ms per call, 12,000 CTK calls would take 866 seconds. The configured 17 minutes adds time for the producer, restores, reference service and control blocks. This estimate does not set a latency acceptance criterion.
+
+## Step 3: Validate both hosts and prepare the offline reader
+
+**Commit (workers and protocol)** — `a02cbd7`. Gate r11049 passed all three requested items in 1 minute 56 seconds. I retained the verdict and all three job logs. I submitted the measured campaign from the committed worker code and kept the replay code independent of the worker executables.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 1.
+
+**Assistant interpretation** — Compare complete request distributions and control blocks per independent worker.
+
+**Inferred user intent** — Learn how often the implementation collects, and whether expensive responses persist outside those events.
+
+### What I did
+
+- Collected `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11049 cl/service@x64 --tail 35`, the corresponding `cl/service@arm64` and `cl/service-sbcl@x64` logs. The direct Gate logs are in `sources/50-first-*.txt`.
+- Submitted `PATH="/tmp/ctk-perf07-closures/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf07-closures/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources tools/bench/uu.sh clperf07-service` via tmux, request r11054. The timing tree includes untracked check receipts. All worker, producer and configuration sources are at `a02cbd7`.
+- Added `51-summary.py`. It audits the crossover and data identity before computing one record per worker and command. It can also print across-worker ranges for each metric. Recorded both the worker APIs and commands in the reference.
+
+### Why
+
+Pooling the 4,000 requests per engine would hide differences in worker startup state, time and order. The worker is the replication unit. Splitting each worker block into two equal halves permits an additional check for drift.
+
+### What worked
+
+Both CTK hosts selected 15 initialization units grouped into four links, compared with eight links under on-entry. Each native worker made 602 invocations over the two checked reports. All mappings were released. SBCL returned the same complete answer. No timing clock was used to summarize those observations.
+
+### What didn't work
+
+An exploratory search `rg -n 'random.*median|median.*random|alexandria:median' apps/common-lisp ttmp/2026/12/{15,16}/*PERF* -g '*.md' | head -12` gave `zsh:1: no matches found: ttmp/2026/12/15/*PERF*`. Repeating with the two date directories and no ticket glob found no documented cause of the counter difference below. I left the cause unassigned.
+
+### What I learned
+
+The pair of reports allocated 434 objects on uu and 414 on bling. Each host had an independently built image and a different Node version. Each host's policies agreed exactly with each other. The measured experiment uses one shared image identity for the CTK workers.
+
+### What was tricky to build
+
+Counter semantics differ. `instructions` counts VM dispatch steps, and `native.invocations` counts entries into generated code. Neither indicates CPU instructions. The reader preserves the units and reports both counters separately.
+
+### What warrants a second pair of eyes
+
+Check the crossover columns, ordered predecessor balance, units and offline digest verification. Ensure the marked median is absent when no collection was observed.
+
+### What should be done in the future
+
+Read the returned timing archive, compare REPORT with its PING control and inspect overlap with collections.
+
+### Code review instructions
+
+Read [the verdict](../sources/50-first.txt), [worker reader](../scripts/51-summary.py) and [the implementation guide](../reference/50-measuring-sustained-event-report-service.md). The host logs include all before and after statistics.
+
+### Technical details
+
+The controlled request initially queued at rank zero behind an existing timed run and nine active work cores. `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r11054` distinguished wait time from execution. No other request was cancelled.
+
+## Step 4: Separate tail observations from typical request cost
+
+**Commit (reader and checks)** — `148148f`. The measured application campaign completed successfully on uu. The four rotations provided 16,000 exact real replies and 16,000 cached replies. The eleven highest-latency CTK reports in each worker aligned exactly with eleven collection marks.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 1.
+
+**Assistant interpretation** — Explain how collection overlaps the observed distribution without assigning it the entire cost of a request.
+
+**Inferred user intent** — Choose the next intervention with evidence.
+
+### What I did
+
+- Collected the `r11054` receipt, host state and all 17 JSONL records. The actual timing job took 310 seconds, with 10 minutes 27 seconds from submission to completion including the queue.
+- Ran `python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/51-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service.jsonl` and `python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/51-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service.jsonl --ranges` offline. Added explicit p99 mark, maximum unmarked time and capacity columns and regenerated both tables. Removed the local Gate configuration with `npm run -s gate -- unlink 82-service.local.ts`.
+- Reviewed all marked indices and sorted ranks. Recorded the observed medians, p95, p99, maxima, PING, drift, link size, allocations and limits in the reference.
+
+### Why
+
+A single outlying value could distort a mean. The marked indices explain which observations determine the p99 rank and how much of the total block response time falls inside those requests.
+
+### What worked
+
+The independent reader accepted the ordering, versions, oracle digests, image, counters and command schedule. All 12 CTK workers showed exactly the same eleven collection indices. The ten slowest and the nearest-rank p99 were all marked. The VM median across unmarked worker medians was 14.243 ms, while SBCL's overall median was 58.33 µs.
+
+### What didn't work
+
+There were no timing or replay failures. An early `ls ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/ | grep clperf07-service` returned no match before the job completed. Gate returned both files on completion. The hypothesis that these collections alone explain typical latency lacks support. Whole marked reports occupied only 4.40–4.89% of each worker's summed response time.
+
+### What I learned
+
+The application selections reduced VM dispatches by about 6.15% with 301 native invocations per report. Both had a higher median than the VM in all four rotations. Grouping reduced linked code bytes but left request counts unchanged. Readiness did not imply stationary latency.
+
+### What was tricky to build
+
+Each CTK worker had only eleven marked reports. That is enough to put one precisely at nearest-rank p99, but the shared image makes observations correlated. A mark records a change in a counter and cannot measure a pause duration.
+
+### What warrants a second pair of eyes
+
+Check the complete response time share calculation and the distinction between median worker summaries and absolute maxima. Compare marked rank with the unmarked maxima in the worker table.
+
+### What should be done in the future
+
+Measure collector duration directly and assess capacity as a controlled variable.
+
+### Code review instructions
+
+Use the [raw observations](../sources/clperf07-service.jsonl), [timing receipt](../sources/50-time.txt), [worker table](../sources/50-workers.tsv) and [ranges](../sources/50-ranges.tsv).
+
+### Technical details
+
+There are no clock fields in check blocks. The source producer uses `trial=check` in the measured file too. For each measured worker the controller has a `latency_ns` array of 1,000 values per command. The p99 is the 990th smallest and the maximum is the 1,000th.

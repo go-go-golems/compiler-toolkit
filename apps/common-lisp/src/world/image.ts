@@ -21,7 +21,7 @@ import type { Streams } from './streams.ts';
 import { isTable } from './table-storage.ts';
 import { entries, flag, id, list, oneOf, optional, replace, row, scalar, text, value, vector, type Read } from './wire.ts';
 
-const format = 'CTK-IMAGE/1';
+const format = 'CTK-IMAGE/2';
 type Entry = { package: string; name: string };
 type Settings = { entry?: Entry };
 

@@ -6,10 +6,10 @@ import { decodeCore, encodeCore } from './core-wire.ts';
 import type { Directory, Part, Path } from './pathnames.ts';
 import { gcd } from './real.ts';
 import type { Literal, Unit } from './unit.ts';
-import { index, vector } from './wire.ts';
+import { index, octets, vector } from './wire.ts';
 
 export const fileFormat = 'CTK-FASL/1';
-const runtime = 'ctk-cl-core/1';
+const runtime = 'ctk-cl-core/2';
 
 function check(ok: unknown, why: string): asserts ok {
   if (!ok) throw Error('invalid compiled file ' + why);
@@ -77,7 +77,7 @@ function encodeLiteral(l: Literal) {
     case 'component': return [kind, l.ratio, l.index];
     case 'complex': return [kind, l.real, l.imag];
     case 'pathname': return [kind, path(l.value)];
-    case 'character': case 'string': case 'bit-vector': return [kind, l.value];
+    case 'character': case 'string': case 'bit-vector': case 'octet-vector': return [kind, l.value];
     case 'symbol': return [kind, l.name, l.home ?? null];
     case 'setter': return [kind, l.accessor];
     case 'pair': case 'array': case 'vector': return [kind, l.fields];
@@ -110,6 +110,7 @@ function decodeLiterals(records: unknown[], slot: (v: unknown) => number, work: 
     const r = vector(record), [kind, a, b] = r;
     if (r.length === 2) switch (kind) {
       case 'integer': return { kind, value: integer(a) };
+      case 'octet-vector': return { kind, value: octets(a) };
       case 'character': {
         const value = text(a), cp = value.codePointAt(0);
         check(cp !== undefined && value === String.fromCodePoint(cp), 'character');
@@ -197,6 +198,7 @@ function validate(literals: Literal[]) {
       case 'array': return { fields: l.fields };
       case 'vector': return { element: 'T', totalSize: l.fields.length };
       case 'bit-vector': return { element: 'BIT', totalSize: l.value.length };
+      case 'octet-vector': return { element: 'OCTET', totalSize: l.value.length };
       case 'string': {
         let length = lengths.get(i);
         if (length === undefined) {

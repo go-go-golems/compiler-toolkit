@@ -58,8 +58,9 @@ fixture(['trivial-gray-streams','flexi-streams'], (world, dir) => {
         console.log(suite, results);
         assert.deepEqual(results, ['T']);
       }
-      if (mode === 'flexi-corpus') {
-        for (const suite of ['unread-char-tests', 'string-tests', 'sequence-tests', 'compare-files']) {
+      if (mode === 'flexi-corpus' || mode === 'flexi-files') {
+        const suites = mode === 'flexi-corpus' ? ['sequence-tests', 'unread-char-tests', 'string-tests'] : ['compare-files'];
+        for (const suite of suites) {
           const results = show('(flexi-streams-test::' + suite + ')');
           console.log(suite, results);
           assert.deepEqual(results, ['T']);

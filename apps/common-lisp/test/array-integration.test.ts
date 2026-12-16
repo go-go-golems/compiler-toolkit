@@ -77,7 +77,7 @@ test('element upgrading, wildcard rank and physical dimensions agree across pred
     [`(mapcar #'upgraded-array-element-type
         '(nil (integer (-1) (2)) (integer -1 1) (or bit (integer 0 0)) (and character bit)
               standard-char (member 0 1) (member 0 2) (unsigned-byte 8)))`,
-      ['(NIL BIT T BIT NIL CHARACTER BIT T T)']],
+      ['(NIL BIT T BIT NIL CHARACTER BIT (UNSIGNED-BYTE 8) (UNSIGNED-BYTE 8))']],
     [`(let ((v (make-array 0 :element-type nil)))
          (values (typep v '(simple-array nil (0))) (typep v 'simple-vector) (array-element-type v)
                  (stringp v) (bit-vector-p v) (equal v "")))`, ['T', 'NIL', 'NIL', 'T', 'NIL', 'T']],

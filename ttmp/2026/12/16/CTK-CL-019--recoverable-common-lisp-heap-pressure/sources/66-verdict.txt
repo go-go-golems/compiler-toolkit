@@ -1,0 +1,28 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+PASS  test ctk-cl/019-storage (r9903) on tree 822ca75081f09f56 after 0:40: 24 items, 24 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-probe,cl/storage-demand,cl/storage-full,cl/storage-literal,cl/storage-historical,cl/storage-exits,cl/storage-heap,cl/storage-session,cl/storage-owners,cl/storage-dispose,cl/storage-check-a-host,cl/storage-check-b-host,cl/storage-check-c-host,cl/storage-check-d-host: part of test's plan
+  (judged by the expectations it was submitted with, config eab9bd3642bd; this checkout is tree ba4a9fd6c353f30c)
+pass  cl/storage-probe @x64                uu        ok 1
+pass  cl/storage-probe @arm64              bling     ok 1
+pass  cl/storage-demand @x64               uu        ok 1
+pass  cl/storage-demand @arm64             bling     ok 1
+pass  cl/storage-full @x64                 uu        ok 1
+pass  cl/storage-full @arm64               bling     ok 1
+pass  cl/storage-exits @x64                uu        ok 1
+pass  cl/storage-exits @arm64              bling     ok 1
+pass  cl/storage-literal @x64              uu        ok 1
+pass  cl/storage-literal @arm64            bling     ok 1
+pass  cl/storage-historical @x64           uu        ok 1
+pass  cl/storage-historical @arm64         bling     ok 1
+pass  cl/storage-heap @x64                 uu        checks-off 19, checks-on 19
+pass  cl/storage-heap @arm64               bling     checks-off 19, checks-on 19
+pass  cl/storage-session @x64              uu        checks-off 9, checks-on 9
+pass  cl/storage-session @arm64            bling     checks-off 9, checks-on 9
+pass  cl/storage-check-a-host @x64         uu        ok 1
+pass  cl/storage-check-b-host @x64         uu        ok 1
+pass  cl/storage-check-c-host @x64         uu        ok 1
+pass  cl/storage-check-d-host @x64         uu        ok 1
+pass  cl/storage-owners @x64               uu        ok 1
+pass  cl/storage-owners @arm64             bling     ok 1
+pass  cl/storage-dispose @x64              uu        ok 1
+pass  cl/storage-dispose @arm64            bling     ok 1

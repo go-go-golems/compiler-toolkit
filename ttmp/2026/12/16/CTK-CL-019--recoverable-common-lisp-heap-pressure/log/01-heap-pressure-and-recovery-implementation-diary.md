@@ -1192,3 +1192,67 @@ ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
 docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-inert-624a799.jsonl:Same two unlimited graphs with and without one inert reference' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/64-inert-local.txt:Measured +10.87 and +11.07 percent direct-call changes in the inert experiment' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/64-verify.txt:Independent checks for two constrained and six timing datasets'
 docmgr changelog update --ticket CTK-CL-019 --entry 'Coordinator reviewed and uploaded the root design. r9895 gave +10.87 and +11.07 percent medians for an inert reference alone, with both applications running unlimited.'
 ```
+
+## Step 19 — Share one temporary session reader and preserve shutdown semantics
+
+The isolated result at `a4d7685` satisfied the approved experimental condition. I implemented the new ownership boundary in `6d2adb3` and returned the timed worker and runner to the original budget workload at `3a2c81b`.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Moved the prepared condition word into the existing machine storage record. Included it in the session’s temporary root callback at collection. Cleared the result immediately on close, denied new submissions and deferred detachment until the existing finally after disposers run. Added a permanent test whose disposer collects and throws. Reinstated A/B and C/D at the two original budgets, regenerated the source manifest and reverse patch and reran the hardware cohort and its independent archive reader.
+
+### Why
+
+One runtime reader is sufficient to cover both values. Replacing the packet can never clear the storage preparation. Removing the separate owner is justified by the controlled extra-source experiment. The stronger test ensures a future refactor cannot detach the reader before running a collecting host disposer.
+
+### What worked
+
+Each local checks mode passed 19 heap, 9 pressure and 82 adjacent tests. Both independent probes and the application typecheck passed. Gate r9903 ran 24 fresh items. All four registration profiles now report six idle sources for the bounded session, eight during the normal operation, eleven during CAR failure and three after close. All eight disposer visits still saw a live condition, and none survived shutdown. All three archive readers passed. Each produced exactly the same 288 constrained cases, 96 completed transfers and 32 hard failures. Each native profile had 999 and 291 invocations in its two respective runs.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+The session already knew when its runtime-only references were needed. Keeping the preparation in the same record as the marker avoids both the second managed field and a non-null assertion in condition dispatch. The active reservation remains scoped to the outer machine drive.
+
+### What was tricky to build
+
+The changed root reader runs only on collection. It does not append a word to any packet observed by a Lisp or host caller. During shutdown the release callback is saved in a local before the session is marked closed. A host failure propagates only after detachment in the finally block.
+
+### What warrants a second pair of eyes
+
+Review the order of condition preparation and publishing machine.storage. Verify the absence of new Lisp allocations between creation and publication, and the release order when a disposer raises the exact exception used by the test.
+
+### What should be done in the future
+
+Finish the final checkpoint and timing requests. Compare all within-block effects while preserving earlier negative observations.
+
+### Code review instructions
+
+See `git show 6d2adb3 -- apps/common-lisp`, `sources/66-owners-raw.txt` and `sources/67-constrained-local.txt`. The command below verified the timing programs against `5d26273`. The new script pin is `19593408fae3a6b844805e5018b6eae580732ac3a6f8bc63e757281690d9b646`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-heap,cl/storage-session,cl/storage-regressions,cl/storage-owners,cl/storage-dispose,typecheck/apps/common-lisp; npm run -s gate -- unlink 72-focused.local.ts 77-owners.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8df03f6 --no-supersede --detach
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9897
+python3 -B ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.py && cp ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.json ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-6d2adb3.json && cat ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.json && git diff --exit-code 5d26273 -- ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/{measure.sh,worker.mjs,runner.py,probe.py,probe.mjs} ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/{73-compare,76-host}.ts ttmp/2026/12/15/CTK-CL-015*/scripts/47-input.lisp tools/uu/{timed.sh,calib.c} && git diff --stat -- ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-probe,cl/storage-demand,cl/storage-full,cl/storage-literal,cl/storage-historical,cl/storage-exits,cl/storage-heap,cl/storage-session,cl/storage-owners,cl/storage-dispose,cl/storage-check-a-host,cl/storage-check-b-host,cl/storage-check-c-host,cl/storage-check-d-host; npm run -s gate -- unlink 70-pressure.local.ts 72-focused.local.ts 76-host.local.ts 77-owners.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9903
+for suite in storage-check-a-host storage-check-b-host storage-check-c-host storage-check-d-host; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9903 cl/$suite@x64 --tail 25; done
+rg -o '"fingerprint": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-host-raw.txt |sort|uniq -c; rg -c '^r9903 ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-host-raw.txt; rg -o '"phase": "[^"]+"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-host-raw.txt |sort|uniq -c; rg '^    \| #gate cl/storage-' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-host-raw.txt |awk '{print $NF}'|sort|uniq -c; rg -o '"budget": "[^"]+"|"protected": [0-9]+|"maxWords": [0-9]+|"sha256": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-host-raw.txt |sort|uniq -c
+for arch in x64 arm64; do for suite in storage-probe storage-demand storage-full storage-literal storage-historical; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9903 cl/$suite@$arch --tail 220; done; done
+for arch in x64 arm64; do for suite in storage-exits; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9903 cl/$suite@$arch --tail 68; done; done
+for arch in x64 arm64; do for suite in storage-owners storage-dispose; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9903 cl/$suite@$arch --tail 14; done; done
+rg -c 'its items passed' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-*-raw.txt; rg '^    \| \{' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-owners-raw.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/74-records.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-records,cl/storage-replay,cl/storage-constrained; npm run -s gate -- unlink 74-records.local.ts
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/65-focused.txt:Consolidation regression typecheck, pressure, heap and adjacent suites' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-verdict.txt:Twenty-four fresh qualifications and probes after consolidation' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-owners-raw.txt:Revised idle root count and exceptional close on both architectures' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-hardware-raw.txt:Revised full-pressure, literal and historical measurements' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-exits-raw.txt:Revised transfers and exact hard-limit attempts' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/67-constrained-local.txt:All constrained charges and generated invocation totals in the new session' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/66-host-raw.txt:Requalified direct budget control after consolidation'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Share the condition with the session root reader in 6d2adb3. Preserve collecting disposal during errors. Gate r9903 passed 24 fresh items and every hardware profile retained its charges and invocation counts.'
+```

@@ -8,6 +8,7 @@ export default (g: GateConfig) => {
   for (const [name, hardware, exits] of [
     ['cl/storage-records', '34-hardware-raw.txt', '36-exits-raw.txt'],
     ['cl/storage-replay', '54-hardware-raw.txt', '54-exits-raw.txt'],
+    ['cl/storage-constrained', '66-hardware-raw.txt', '66-exits-raw.txt'],
   ] as const) {
     const records = [hardware, exits].map(f => ticket + 'sources/' + f);
     g.suite({

@@ -1,0 +1,15 @@
+r8598 cl/window-descriptor @arm64 (job j8718 on bling): 1 item did not pass
+  cl/window-descriptor: fail: cl/window-descriptor on bling: exited 1; log /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8718/log / cl/window-descriptor/ok on bling: 0 passed, expected at least 1; 1 failed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j8718/log, its last 12 lines:
+    | #gate node_modules ready
+    | #gate cl/window-descriptor: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/12-descriptor.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8718/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T05:42:33.101Z
+    | #gate enforced: 276 of the tree's 9218 files (its declared inputs), traced
+    | file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8718/enforce/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/12-descriptor.mjs:26
+    |   const load = createRequire(import.meta.url)(buildWindowLoader(dir));
+    |                                               ^
+    |
+    | TypeError: buildWindowLoader is not a function
+    |     at file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8718/enforce/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/12-descriptor.mjs:26:47
+    |
+    | Node.js v26.8.1

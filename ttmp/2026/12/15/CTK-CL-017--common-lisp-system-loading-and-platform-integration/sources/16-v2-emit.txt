@@ -1,0 +1,35 @@
+.gate.d/63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+plan test on tree 2079aa52f041 against 54feebc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp, packages/run; documents of apps/common-lisp, packages/run
+  request 1: test worktree: 3 demands, 3 items, about 3 core-minutes; expected about 1 min on idle hosts (configured times)
+    why: Transfer CTK Lisp file bytes across hosts and compare file phases with SBCL (g.join in 63-file-transfer.local.ts)
+    required    cl/file-emit                            x64        1 item    1.0 min on 1  333102b1e60fba77?
+    required    cl/file-emit                            arm64      1 item    1.0 min on 1  1cef389cd000af19?
+    required    cl/file-sbcl                            x64        1 item    1.0 min on 1  ebea5047a745965b?
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk-cl/017-files for ctk-cl-017-files on tree 1c6c57ea44227ece (HEAD d647bf2 + changes): 3 demands, 3 items before listing
+  required    cl/file-emit                        x64
+  required    cl/file-emit                        arm64
+  required    cl/file-sbcl                        x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 1c6c57ea44227ece in 2.2 s
+uu: copied tree 1c6c57ea44227ece in 10.6 s
+submitted r8347: test ctk-cl/017-files: 3 items, expected about 8 min (measured times)
+  ctk-cl-017-files has 1 other active test (r8303 ctk-cl/017-files: 4 items to go): each runs to its own end
+[1:03] r8347: 0 of 3 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[2:05] r8347: 1 of 3 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[3:03] r8347: 1 of 3 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[4:00] r8347: 1 of 3 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[5:05] r8347: 1 of 3 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[6:08] r8347: 1 of 3 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+PASS  test ctk-cl/017-files (r8347) on tree 1c6c57ea44227ece after 6:44: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/file-emit,cl/file-sbcl: part of test's plan
+  (judged by the expectations it was submitted with, config 103ccf68e0b2; this checkout is tree cb32a8d629f6b72e)
+pass  cl/file-emit @x64                    uu        ok 1
+pass  cl/file-emit @arm64                  bling     ok 1
+pass  cl/file-sbcl @x64                    uu        ok 1
+removed .gate.d/63-file-transfer.local.ts

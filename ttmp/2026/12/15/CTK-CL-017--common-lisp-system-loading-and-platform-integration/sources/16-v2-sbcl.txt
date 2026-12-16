@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 62-octet.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+r8347 cl/file-sbcl @x64 (job j8350 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8350/log, its last 24 lines:
+    | {
+    |   step: 1,
+    |   nativeCode: false,
+    |   reference: 'SAMPLE 41 42',
+    |   result: [ '41', '42' ]
+    | }
+    | {
+    |   step: 1,
+    |   nativeCode: true,
+    |   reference: 'SAMPLE 41 42',
+    |   result: [ '41', '42' ]
+    | }
+    | {
+    |   step: 2,
+    |   nativeCode: false,
+    |   reference: 'SAMPLE 42 44',
+    |   result: [ '42', '44' ]
+    | }
+    | {
+    |   step: 2,
+    |   nativeCode: true,
+    |   reference: 'SAMPLE 42 44',
+    |   result: [ '42', '44' ]
+    | }

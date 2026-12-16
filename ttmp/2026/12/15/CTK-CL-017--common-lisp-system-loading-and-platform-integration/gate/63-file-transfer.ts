@@ -13,7 +13,7 @@ export default (g: GateConfig) => {
       arch: mode === 'sbcl' ? ['x64'] : ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 60,
       workspaces: ['apps/common-lisp', 'packages/mid', 'packages/toolkit', 'packages/run', 'packages/backend'],
       inputs: { paths: [base+'scripts/11-*', base+'scripts/sample/*',
-        ...(mode === 'receive' ? [base+'sources/16-x64.txt',base+'sources/16-arm64.txt'] : [])],
+        ...(mode === 'receive' ? [base+'sources/16-v2-x64.txt',base+'sources/16-v2-arm64.txt'] : [])],
         tools: NATIVE_TOOLS, npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });

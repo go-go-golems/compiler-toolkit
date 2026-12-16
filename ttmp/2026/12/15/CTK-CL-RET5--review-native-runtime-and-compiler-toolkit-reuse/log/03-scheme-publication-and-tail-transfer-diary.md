@@ -87,3 +87,59 @@ Read `scripts/10-scheme-probe.mjs` with `sources/10-probe-job.txt`. Compare the 
 docmgr doc add --ticket CTK-CL-RET5 --doc-type log --title 'Scheme publication and tail transfer diary'
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/66-scheme.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/scheme-roots
 ```
+
+## Step 2 — Measure real root traffic and detect one deliberately stale operand
+
+The probe in `ffe9bb7` established that Mid's profiler survives Scheme lowering. I added counters for stack usage and the addresses changed by collection. Each instrumented program had to match its uninstrumented optimized result and collection count. A pair allocated immediately after discarded garbage supplied a counterexample to relying on structural verification alone.
+
+### Prompt Context
+
+See Step 1 for the user request. This step covers the design's publication, root-depth and negative-control experiments on Wasm.
+
+### What I did
+
+- Added a ticket-only pass to `scripts/11-scheme-publication.mjs`. Tagged the volatile saves, reloads and frame zeros with their original identities and call locations before inline expansion.
+- Reserved three i32 observations above the entire bounded copying heap. Measured high water, return SP and changed root words. Reused `profileMid` and `readProfile` for dynamic block counts.
+- Wrote `scripts/12-programs.mjs` with a branch merge, cyclic vector and sibling closures, three tail transfer forms, ordinary recursion and a list containing two occurrences of one pair.
+- Substituted the original SSA value for the sole reload of a separate stale-pointer control, only inside the Wasm test.
+
+### Why
+
+The source programs should select real direct, indirect and loop transfers. Counting their optimized basic blocks checks this property. The ordinary recursive control validates the depth observer. The heap bound is the one used by the existing cyclic test, and the 1,024-byte stack follows the pressure test. Two transitions are the minimum to exercise both directions of mutual recursion. 129 transitions exceed the number of root words that fit in the stack, even with just one leaked word per transition.
+
+### What worked
+
+- On x86-64 via local Gate, both routes passed calibration tree `210aebb490f50b62`. For the one-root case, peak depth was 8 bytes and the collector changed one root. The valid car was `168n`, or 42. The modified program passed both verifiers and read `-1n` from the poisoned old pair.
+- Selection tree `02572ebe096c0a63` passed in 28 seconds. Self, known and indirect versions executed 129 of the intended transfers, 130 collections and respectively 523, 523 and 653 saves. Their respective depth peaks were 56, 56 and 64 bytes at both tested depths. Ordinary recursion grew from 120 bytes at depth 2 to 312 bytes at depth 8. The deeper sample is a preliminary calibration for the 32-byte growth per recursive call observed here.
+- Both routes observed the branch save and reload exactly once despite entering the function twice. The cyclic program completed two mutations and returned 42. The held-out shared pair printed as `((42) (42))` after Scheme verified identity.
+
+### What didn't work
+
+The source search `rg -n 'removeDeadFunctions|addFunctionImport|tail\.call' packages/mid/test/{*.test.ts}` reported `zsh:1: no matches found: packages/mid/test/{*.test.ts}`. Searching the directory directly succeeded. No unexpected Gate failure occurred.
+
+### What I learned
+
+A volatile store associated with a source call can be elided when the same home already holds its value. A reload can therefore execute without an immediate preceding save. In the cycle run, 40 saves covered 41 reloads. Arithmetic helpers dominate static counts in the module even though most never run.
+
+### What was tricky to build
+
+Mid's inliner keeps a copy's source location and changes its origin to the inline call. I preserved the original site as a diagnostic location before optimization so exact call identities survive. I stop block attribution at an actual tail transfer even though Mid also requires a syntactic return.
+
+### What warrants a second pair of eyes
+
+The collector changes counted here are rewritten root slots, including aliases. The count does not measure unique moved objects. The full evidence still requires the native hosts.
+
+### What should be done in the future
+
+Audit direct tail target remapping and effect summaries before relying on function pruning or timed profiling. The coordinator approved a focused Mid correction if the probes demonstrate it. Repeat the Scheme suite on both native hosts with bounded snapshots.
+
+### Code review instructions
+
+Compare `sources/11-calibrate-job.txt` and `sources/12-select-job.txt`. Inspect `observe` and `count` in the driver with `packages/mid/src/instrument/profile.ts`.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/scheme-roots
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/scheme-roots
+```

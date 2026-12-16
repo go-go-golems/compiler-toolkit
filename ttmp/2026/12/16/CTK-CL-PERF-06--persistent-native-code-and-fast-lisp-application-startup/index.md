@@ -26,7 +26,7 @@ WhenToUse: Use once compilation costs and the native interface are specified.
 
 Reuse trusted local machine code without confusing portable definitions, process addresses and live bindings. Use once compilation costs and the native interface are specified.
 
-Read the [analysis and implementation guide](../CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/design-doc/01-restoring-a-compiled-lisp-application-without-rebuilding-its-native-code.md) first. The guide is published. The implementation tasks are tracked separately.
+Read the [analysis and implementation guide](../CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/design-doc/01-restoring-a-compiled-lisp-application-without-rebuilding-its-native-code.md) first. The [measured deployment study](reference/01-reusing-checked-native-code-across-fresh-common-lisp-deployments.md) covers installation, disk costs, live provider changes and worker startup.
 
 ## Dependencies
 
@@ -38,8 +38,10 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-06--persistent-nativ
 
 ## Working records
 
+- [Deployment report](reference/01-reusing-checked-native-code-across-fresh-common-lisp-deployments.md)
 - [Implementation checklist](tasks.md)
 - [Design diary](log/01-design-diary.md)
+- [Implementation diary](log/02-persistent-native-product-implementation-diary.md)
 - [Changelog](changelog.md)
 
 ## Reader copy

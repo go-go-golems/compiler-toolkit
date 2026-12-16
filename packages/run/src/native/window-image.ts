@@ -82,26 +82,34 @@ function loaded(handle: ReturnType<Load>, bytes: number): NativeWindow {
   return { bytes, invoke: (i, frame) => handle.invoke(i, frame), close: () => handle.close() };
 }
 
+// An internal store writes only a validated hit to the fresh loader path.
+// On a miss, publish only after the loader has checked the descriptor.
+type Lookup = (unit: MidProgram, widths: readonly number[], path: string) =>
+  { hit: true } | { hit: false; publish(): void };
+
 /** Internal lifetime boundary. The opener is valid only during use. Each
  * opened handle owns a reference to the code, independent of its disk file. */
-export function withWindowImage<T>(program: MidProgram, words: readonly number[], use: (open: () => NativeWindow) => T): T {
+export function withWindowImage<T>(program: MidProgram, words: readonly number[], use: (open: () => NativeWindow) => T, lookup?: Lookup): T {
   const widths = Array.from(words);
   const unit = { ...program, ir: program.ir.clone() };
   verifyWindow(unit, widths);
   if (process.platform !== 'linux' || (process.arch !== 'x64' && process.arch !== 'arm64'))
     throw new Error('native window requires Linux x64 or arm64');
-  const { asm } = tk.stage('window.target', () => compileMid(unit.module, unit.ir, {
-    target: hostTarget(), features: unit.features, verify: true, vectorize: false,
-  }));
-  // compileMid mutates its private Mid in target preparation. Recheck the
-  // operations it selected from before assembling or opening the image.
-  verifyWindow(unit, widths);
   const counts = Uint32Array.from(widths);
   const dir = mkdtempSync(join(tmpdir(), 'ctk-window-'));
   try {
     // The loader can still hold an unlinked file. Never reuse its dlopen name.
     const path = join(dir, randomUUID() + '.so');
-    tk.stage('window.assemble', () => assembleSo(asm, path));
+    const product = lookup?.(unit, widths, path);
+    if (!product?.hit) {
+      const { asm } = tk.stage('window.target', () => compileMid(unit.module, unit.ir, {
+        target: hostTarget(), features: unit.features, verify: true, vectorize: false,
+      }));
+      // compileMid mutates its private Mid in target preparation. Recheck
+      // the operations it selected before assembling or opening the image.
+      verifyWindow(unit, widths);
+      tk.stage('window.assemble', () => assembleSo(asm, path));
+    }
     const bytes = statSync(path).size;
     if (!loader) tk.stage('window.loader', () => {
       const addon = buildNodeAddon(join(dir, 'window.node'), [join(NATIVE_SRC, 'window.c'), '-ldl']);
@@ -114,6 +122,7 @@ export function withWindowImage<T>(program: MidProgram, words: readonly number[]
         // The instrument observes the phase, never the private loader handle.
         // If its after-hook throws, nobody else can release this new reference.
         tk.stage('window.open', () => { handle = load(path, counts); });
+        if (product && !product.hit) product.publish();
         return loaded(handle, bytes);
       } catch (cause) {
         handle?.close();

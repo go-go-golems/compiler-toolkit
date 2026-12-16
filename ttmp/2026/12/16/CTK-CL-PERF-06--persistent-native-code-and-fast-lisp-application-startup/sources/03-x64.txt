@@ -1,0 +1,26 @@
+r10754 cl/product-launch @x64 (job j10755 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10755/log, its last 24 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/product-launch: python3 ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/scripts/02-run.py /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10755/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T16:42:47.072Z
+    | #gate enforced: 558 of the tree's 10483 files (its declared inputs), traced
+    | checked binding build base []
+    | checked binding empty base [{'file': 'application.lisp', 'bytes': 14064, 'hit': False}]
+    | checked binding warm base [{'file': 'application.lisp', 'bytes': 14064, 'hit': True}]
+    | checked scalar build base []
+    | checked scalar empty base [{'file': 'application.lisp', 'bytes': 56104, 'hit': False}]
+    | checked scalar vm base []
+    | checked scalar plain base [{'file': 'application.lisp', 'bytes': 56104, 'hit': False}]
+    | checked scalar empty base [{'file': 'application.lisp', 'bytes': 56104, 'hit': False}]
+    | checked scalar warm base [{'file': 'application.lisp', 'bytes': 56104, 'hit': True}]
+    | checked asdf build base [{'phaseName': 'initial', 'compiled': ['package', 'macro', 'helper', 'consumer', 'independent'], 'current': 42, 'count': 1}, {'phaseName': 'current', 'compiled': [], 'current': 42, 'old': 42, 'count': 1}, {'phaseName': 'macro', 'compiled': ['macro', 'consumer'], 'current': 43, 'old': 42, 'count': 2}, {'phaseName': 'helper', 'compiled': ['helper', 'consumer'], 'current': 45, 'old': 44, 'count': 3}]
+    | checked asdf empty base [{'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': False}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': False}, {'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': False}]
+    | checked asdf vm base []
+    | checked asdf plain base [{'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': False}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': False}, {'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': False}]
+    | checked asdf empty base [{'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': False}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': False}, {'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': False}]
+    | checked asdf warm base [{'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': True}]
+    | checked asdf warm macro [{'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': False}]
+    | checked asdf warm macro [{'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': True}]
+    | checked asdf warm helper [{'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': False}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': True}]
+    | checked asdf warm helper [{'file': '/sample/independent.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/helper.lisp', 'bytes': 13776, 'hit': True}, {'file': '/sample/consumer.lisp', 'bytes': 13776, 'hit': True}]

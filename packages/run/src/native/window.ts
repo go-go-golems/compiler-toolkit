@@ -9,3 +9,6 @@ export type { NativeWindow } from '../window.ts';
 export function nativeWindow(program: MidProgram, words: readonly number[]): NativeWindow {
   return withWindowImage(program, words, open => open());
 }
+
+export { windowStore } from './window-store.ts';
+export type { WindowStore } from './window-store.ts';

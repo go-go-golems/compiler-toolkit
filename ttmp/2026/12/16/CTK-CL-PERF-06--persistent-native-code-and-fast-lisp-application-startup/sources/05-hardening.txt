@@ -1,0 +1,22 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-probe.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/50-probe.ts, 51-products.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/51-products.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk/cl-perf-06 for ctk-perf06-products on tree ab03ff4a8421177f (HEAD 3db8eab + changes): 5 demands, 5 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    typecheck/packages/run              x64
+  required    cl/product-launch                   x64
+  required    cl/product-launch                   arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree ab03ff4a8421177f in 4.0 s
+uu: copied tree ab03ff4a8421177f in 11.6 s
+submitted r10784: test ctk/cl-perf-06: 23 items, expected under a minute (measured times)
+  listed 1 of 1 suites' items on uu in 0.7 s
+[1:00] r10784: 22 of 23 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  test ctk/cl-perf-06 (r10784) on tree ab03ff4a8421177f after 1:03: 23 items, 23 run, 0 shared, 0 already proven
+  narrowed to --suites cl/product-launch,test/packages/run,typecheck/packages/run: part of test's plan
+  (judged by the expectations it was submitted with, config 33b56bb29693; this checkout is tree a329ec9628d295bd)
+pass  test/packages/run @x64               uu        checks-on 33, checks-off 33
+pass  test/packages/run @arm64             bling     checks-off 33, checks-on 33
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  cl/product-launch @x64               uu        ok 1
+pass  cl/product-launch @arm64             bling     ok 1

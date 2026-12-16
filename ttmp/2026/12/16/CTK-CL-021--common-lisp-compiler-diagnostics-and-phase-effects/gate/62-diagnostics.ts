@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import type { GateConfig } from '@go-go-golems/ctk-gate';
 import { ALL, at, NODE, NATIVE_TOOLS } from '#gate/lib.ts';
 
@@ -6,16 +8,24 @@ import pinned, { data, scripts as systems } from '../../../15/CTK-CL-017--common
 const scripts = 'ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/scripts/';
 export default (g: GateConfig) => {
   if (!g.fetch.get(data)) pinned(g);
+  // Ticket files are present in an enforced job but g.inert(['ttmp/'])
+  // omits them from the Git index used for reuse. Name the exact fixture
+  // in argv so editing only the experiment changes the demand as well.
+  function fixture(paths: string[]) {
+    const inputs = paths.map(p => [p, readFileSync(g.root + '/' + p, 'utf8')]);
+    return '--fixture=' + createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
+  }
   for (const sbcl of [false, true]) {
     const name = 'cl/diagnostic-observe' + (sbcl ? '-sbcl' : '');
     const what = 'Observe the local and outward compilation conditions of ' + (sbcl ? 'SBCL' : 'CTK');
-    const argv = [...NODE, scripts + '01-conditions.mjs'];
+    const paths = [scripts + '01-conditions.mjs', scripts + '01-conditions.lisp'];
+    const argv = [...NODE, paths[0], fixture(paths)];
     g.suite({
       name, what, cwd: '.', report: 'exit',
       argv: sbcl ? [...argv, '--sbcl'] : ['bash','-ec','"$@" && TK_CHECKS=1 "$@"','both', ...argv],
       arch: sbcl ? ['x64'] : ['x64','arm64'], jobs: 1, minutes: 1, timeout: 10,
       workspaces: ['apps/common-lisp','packages/toolkit','packages/mid'],
-      inputs: { paths: [scripts + '01-*'], tools: sbcl ? NATIVE_TOOLS : ['node'], npm: true },
+      inputs: { paths, tools: sbcl ? NATIVE_TOOLS : ['node'], npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });
     g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });
@@ -23,14 +33,17 @@ export default (g: GateConfig) => {
   for (const engine of ['vm', 'native', 'sbcl']) {
     const name = 'cl/diagnostic-schema-' + engine;
     const what = 'Observe generated receipt codecs and ASDF phase effects in ' + engine;
-    const argv = [...NODE, scripts + '02-schema.mjs', '{thirdParty}/' + data, '--' + engine];
+    const directory = scripts + 'receipt-wire/';
+    const paths = [scripts + '02-schema.mjs', scripts + '02-reference.lisp', systems + '20-fixture.mjs',
+      systems + '20-reference.mjs', ...readdirSync(g.root + '/' + directory).sort().map(name => directory + name)];
+    const argv = [...NODE, paths[0], '{thirdParty}/' + data, '--' + engine, fixture(paths)];
     const sbcl = engine === 'sbcl';
     g.suite({
       name, what, cwd: '.', report: 'exit',
       argv: sbcl ? argv : ['bash', '-ec', '"$@" && TK_CHECKS=1 "$@"', 'both', ...argv],
       arch: sbcl ? ['x64'] : ['x64','arm64'], jobs: 1, minutes: 2, timeout: 20, fetch: [data],
       workspaces: ['apps/common-lisp','packages/toolkit','packages/mid','packages/run','packages/backend'],
-      inputs: { paths: [scripts + '02-*', scripts + 'receipt-wire/*', systems + '20-*'], tools: NATIVE_TOOLS, npm: true },
+      inputs: { paths, tools: NATIVE_TOOLS, npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });
     g.join('test', { suites: [name], when: 'reached', strength: 'required', why: what });

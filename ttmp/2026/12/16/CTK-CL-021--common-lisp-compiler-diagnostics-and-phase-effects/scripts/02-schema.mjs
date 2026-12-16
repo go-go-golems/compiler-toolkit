@@ -50,7 +50,7 @@ fixture([], (world, dir) => {
         if (e.operation === 'compile-op' && e.outcome === 'done') done.push(e.component);
       });
       if (step !== 'cold') show('(setf receipt-wire::*events* nil)');
-      const [result] = show('(handler-case (progn (asdf:load-system "receipt-wire") :loaded) (error (c) (list :error (type-of c))))');
+      const [result] = show('(let ((asdf:*compile-file-failure-behaviour* :error)) (handler-case (progn (asdf:load-system "receipt-wire") :loaded) (error (c) (list :error (type-of c)))))');
       console.log('CTK', step, 'BUILD', result, 'COMPILED', done.join(','));
       if (result === ':LOADED') console.log('CTK', step, 'PACKET', show('(receipt-wire:summary)')[0]);
       console.log('CTK', step, 'HISTORY', show('(receipt-wire:history)')[0]);

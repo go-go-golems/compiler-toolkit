@@ -123,3 +123,72 @@ docmgr task check --ticket CTK-CL-021 --id 0fuy
 docmgr changelog update --ticket CTK-CL-021 --entry "Recorded the pre-change compiler packets, SBCL driver differences, and multi-file receipt system with default ASDF warning policy."
 docmgr doctor --ticket CTK-CL-021
 ```
+
+## Step 2 — Measure strict ASDF and define the diagnostic ownership boundary
+
+The default-policy fixture is committed at `2b3b50b`. I changed the private build invocations to select the documented ASDF `:ERROR` failure policy on both implementations. This step completes the implementation guide for coordinator review. No production code changed.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I applied the strict policy to the schema experiment and expanded the guide with the competing behaviors, source-level control flow, planned changes and acceptance checks. I also inspected the remote Gate jobs for the previous two observer requests and found that the second one reused the previous driver.
+
+### Why
+
+A strict builder should reject a genuinely failed compilation. An ordinary, locally handled parser condition in a valid macro should not cause a strict build to reject the file. The strict experiment isolates that consequence without changing ASDF.
+
+### What worked
+
+On local Gate `bd16ef02bd9da6d2` the strict CTK VM and native runs both reached `(:CODEC :EXPAND :GENERATED-COMPILE)` and returned `(:ERROR UIOP/LISP-BUILD:COMPILE-FILE-ERROR)` on the valid fallback. They retained the previous explicit-width program, as shown by the subsequent restored input and `(:RUN)`. SBCL built the fallback and returned the same packet as version two. The guide links 57 sources, including the HyperSpec, and docmgr doctor passed.
+
+### What didn't work
+
+The previous remote observation r9282 failed on SBCL under --script. Request r9286 on a different tree reported `3 items, 0 run, 3 shared, 0 already proven` and reused j9285. Its log still listed `Error: Command failed: sbcl --noinform --no-sysinit --no-userinit --disable-debugger --script probe.lisp`. That did not exercise the new non-interactive LOAD. The ticket directory is listed as inert in the repository configuration. Gate's tree index drops it before computing fingerprints. I included the digest of every experimental input in the existing suite argv and resubmitted with both control families as r9287. The guide preserves the earlier failures and the independent local results.
+
+### What I learned
+
+The scratch source in the declared workspace and the set of inputs used to reuse a prior verdict are different concerns. A script can appear in the enforced tree yet not change its demand fingerprint. A digest in the definition binds these two observations together for this ticket.
+
+### What was tricky to build
+
+The existing dynamic handler chain has a stable tail at compiler entry. A local handler that transfers out can stop search before that tail is visited. The empty caller list requires checking NIL as an actual boundary. A nested compiler must restore the previous invocation even after a transfer.
+
+### What warrants a second pair of eyes
+
+The coordinator should review the distinction between external suppression and local handling. The proposed change leaves exterior muffling semantics alone. The guide deliberately distinguishes ANSI diagnostic returns, measured SBCL choices and CTK-specific recovery behavior.
+
+### What should be done in the future
+
+Send the completed guide to the coordinator for review and upload. Wait for the resulting confirmation before production changes and capture r9287 when it settles.
+
+### Code review instructions
+
+Compare the default and strict logs with `scripts/02-schema.mjs` and read sections 4 through 9 of the guide. Inspect `tools/gate/cache.ts`, `.gate.d/02-data.ts`, and the exact SBCL command in the shared job's log.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/diagnostic-schema-vm,cl/diagnostic-schema-sbcl,cl/diagnostic-schema-native
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/1e91bf-j2/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/02-strict-vm.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/1e91bf-j3/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/02-strict-native.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/1e91bf-j4/log; a=ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/sources/02-strict-sbcl.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9286 cl/diagnostic-observe-sbcl@x64 --tail 155
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 8df03f6 --no-supersede --suites cl/diagnostic-observe,cl/diagnostic-observe-sbcl,cl/diagnostic-schema-vm,cl/diagnostic-schema-sbcl,cl/diagnostic-schema-native
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md --file-note "apps/common-lisp/src/world/conditions.ts:Condition dispatch and current compilation" --file-note "apps/common-lisp/src/world/compiler-symbols.ts:Lisp COMPILE entry" --file-note "apps/common-lisp/src/world/session.ts:File callback and top-level processing" --file-note "apps/common-lisp/src/world/resolve.ts:Source checks and spans" --file-note "apps/common-lisp/src/world/recovery-macros.ts:Dynamic handler groups" --file-note "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/scripts/01-conditions.lisp:Shared diagnostic probes" --file-note "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/scripts/02-schema.mjs:Private source staging and ASDF builds" --file-note "ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/gate/62-diagnostics.ts:Scoped Gate suites and fixture identity"
+docmgr task check --ticket CTK-CL-021 --id 171e
+docmgr changelog update --ticket CTK-CL-021 --entry "Completed the pre-implementation guide. Confirmed strict ASDF rejects a valid handled fallback and isolated a Gate script fingerprint issue."
+python3 - <<'PY'
+from pathlib import Path
+import re
+chapter=Path('ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/design-doc/01-compile-time-diagnostics-recovery-and-phase-effects-in-a-real-asdf-system.md')
+links=re.findall(r'\]\(([^ )#]+)',chapter.read_text())
+missing=[link for link in links if not link.startswith("https://") and not (chapter.parent / link).exists()]
+print(len(links), 'links', missing)
+assert not missing
+PY
+docmgr doctor --ticket CTK-CL-021
+git diff --check
+```

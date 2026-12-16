@@ -4,6 +4,7 @@
 (asdf:initialize-output-translations
   `(:output-translations (t ,(namestring (merge-pathnames "cache/" (truename "."))))
     :ignore-inherited-configuration))
-(asdf:load-system "receipt-wire" :force t)
+(let ((asdf:*compile-file-failure-behaviour* :error))
+  (asdf:load-system "receipt-wire" :force t))
 (let ((*print-pretty* nil))
   (format t "~&PACKET ~s~%HISTORY ~s~%" (receipt-wire:summary) (receipt-wire:history)))

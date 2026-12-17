@@ -387,3 +387,59 @@ Read the last two statements of the worker's image-opening callback, then follow
 ### Technical details
 
 The unsigned endpoints and one adjacent state test reproducibility and wrap behavior without a search over random seeds. All observations came from checked workers through Gate. No diagnostic calls were inserted into the already submitted timed workers.
+
+## Step 7: Add independent controls for profile preparation
+
+**State study commit:** `108e1ae` — `test(cl): isolate profile variation from the saved random state`.
+
+The full checkpoint completed successfully. The original service comparison includes a selected deployment but does not bound the cost of preparing the measurements themselves. I added a small crossover with no native linking and the existing two-report correctness protocol. This keeps training and proof-only costs visible even when the deployment decision declines every native candidate.
+
+### Prompt Context
+
+**User prompt:** Same request as Step 1.
+
+**Assistant interpretation:** Include the cost of adopting the workflow and distinguish that cost from request throughput.
+
+**Inferred user intent:** Support a practical decision about using the feature, including when running a profile is worthwhile.
+
+### What I did
+
+- Reviewed the [planned checkpoint](../sources/06-plan.txt) and [final receipt](../sources/06-checkpoint.log). The full `r11228` checkpoint completed all 434 items in 8 minutes 3 seconds. It covered both Common Lisp targets and modes with 923 checks each, the workbench, Gate, related type checks, the two service profiles and the SBCL oracle. Gate's own test workspace recorded five skips.
+- Extended the ticket's [worker](../scripts/05-worker.mjs) to isolate digest-only and profile-read operations. Added [08-cost.py](../scripts/08-cost.py) and a [timing selector](../scripts/08-time.sh). A `setup` argument selects the additional study and the regular command still selects the long service trial.
+- Ran `tmux new-session -d -s ctk11-prepare -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/library-preparation --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/08-prepare.log 2>&1"` and captured `gate log r11261 cl/library-preparation --tail 15` using the same scoped client.
+
+### Why
+
+An empty serving decision is a legitimate outcome. In that case we still need to identify the incremental cost of copying image bytes, reading feedback, training and deriving verified sites. Timing the complete compiler for one selected program cannot answer those questions separately.
+
+### What worked
+
+[Gate request r11261](../sources/08-prepare.log) passed on both hosts. Training, replay and proof extraction agreed on 31 programs and 1,274 calls within the x86-64 image, and 31 programs and 1,271 calls within the AArch64 image. [The job details](../sources/08-prepare.txt) retain the distinct input digests.
+
+### What didn't work
+
+The first benchmark design combined image identity and policy adoption. It could not isolate the profile reader when the serving policy selected a nonempty cohort. The added controls address that gap. No command failed in this step.
+
+### What I learned
+
+The same short service protocol can check profile membership in independent processes without acquiring a timing slot. Only timing mode enables the measurement clocks. The probe and measurement share the exact admission and restoration implementation.
+
+### What was tricky to build
+
+The timed setup workers must retain the short request count. Passing the ordinary measured-service flag to the protocol would issue 1,000 requests and conflate preparation with steady state. The setup mode keeps the check protocol's two requests and measures the outer worker transaction plus the prepare and restore phases explicitly.
+
+### What warrants a second pair of eyes
+
+Check that the outer process time includes the primer, warmup, two PINGs, two reports, artifact work and process exit. It cannot be interpreted as a single request latency. The inner preparation clock begins after the main image file has already been read.
+
+### What should be done in the future
+
+Validate all 25 measured workers, record the between-rotation variation and compare the fixed sample size with the launch cost of selected native code.
+
+### Code review instructions
+
+The deployment study and setup crossover share `05-worker.mjs`. Review `08-cost.py` at `run` and `analyze` and the dispatch in `08-time.sh`. The final checkpoint predates these ticket-only controls. The application code is unchanged.
+
+### Technical details
+
+There is one full cyclic rotation over all five positions for each arm. The initial untimed producer and training run establish a shared image and reference sample. No controls are installed in the production package.

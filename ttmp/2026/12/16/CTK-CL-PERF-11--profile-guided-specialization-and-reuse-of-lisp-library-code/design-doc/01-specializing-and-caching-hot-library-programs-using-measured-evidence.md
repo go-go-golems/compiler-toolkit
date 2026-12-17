@@ -564,6 +564,22 @@ The [sensitivity driver](../scripts/07-random.py) built one image per host. Ever
 
 [Gate request r11243](../sources/07-random.txt) produced those counts independently on both architectures. Resetting the counter to zero reproduced the entire recorded profile within each host. Both leading programs remained the same. This isolates an input to the variation in work. It does not establish the cause of any elapsed-time difference between earlier runs. Keep paired comparisons on one producer's exact bytes and record the digest. To compare different host versions, explicitly control the application random state or describe the difference as a confounder.
 
+### 9.4 Isolate the preparation cost
+
+The long study measures deployments. It does not separately price recording and proof extraction in the training process. [08-cost.py](../scripts/08-cost.py) therefore runs a short independent crossover on the same service interface. After linking the ticket configuration, use the same timing command as section 8 with `tools/bench/uu.sh clperf11-preparation setup`. Read the resulting file with `python3 -B scripts/08-cost.py read sources/clperf11-preparation.jsonl` from the ticket directory.
+
+| Arm | Work added to the raw restore | Comparison |
+|---|---|---|
+| `raw` | None | Startup and protocol control |
+| `digest` | Copy and identify image bytes | Against raw |
+| `read` | Copy, identify and read the previously recorded observations | Against digest |
+| `train` | Copy, identify, count calls and save the training record | Against digest |
+| `proof` | Read the record and request verified sites on the first observed entry of each program | Against read |
+
+Each arm rotates through all five positions, so there are 25 measured processes plus the initial untimed producer and trainer. The service first computes an answer, accepts one warmup PING and one warmup REPORT, then performs two checked PINGs and two reports. Training records only the two reports bracketed by the statistics boundaries. Each process validates its output and closes its session. The driver measures wall time around the whole worker, including protocol and diagnostic file writes. It captures the worker's peak resident memory separately.
+
+Inside the worker, `prepare_ms` starts after reading the image from disk. It covers profile construction and any profile file read. `restore_ms` measures the checked session restoration, including systems setup. The proof path can move work into the first REPORT. Its total process times therefore answer a different question from its restore times. This control quantifies a short calibration transaction. It does not estimate profiling overhead per steady-state production request.
+
 ## 10. Deliverables and later work
 
 Commit the profile component with identity tests, the scheduling change with behavioral tests, then the fresh-process evidence and interpreted results. Update this guide with the realized API and measured decisions. The diary must link the exact revisions, Gate receipts and any failed attempts. The milestone report should distinguish reproducible behavior, measured costs and remaining hypotheses.

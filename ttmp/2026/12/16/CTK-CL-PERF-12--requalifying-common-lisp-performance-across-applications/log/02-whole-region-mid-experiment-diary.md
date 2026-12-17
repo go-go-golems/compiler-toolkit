@@ -163,3 +163,70 @@ tmux new-session -d -s perf12-region-60-graph -c /tmp/ctk-perf12-region 'ttmp/20
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r11529
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts
 ```
+
+## Step 3: Count logical work independently and submit fresh comparisons
+
+Commit `476da28` added the Mid emitter, service, driver and the two-host Gate workload. I used the queue time to separate algorithm work from measured runtime, then saved the first architecture's evidence.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Make the experiment auditable even when one timing block is too short to estimate much about a deployment.
+
+**Inferred user intent**
+
+Determine whether a coherent compiler region merits investigation without conflating a hand-written lowering and actual Common Lisp performance.
+
+### What I did
+
+Recomputed enqueues and degree-weighted edge counts from the independent reachability answer matrix in [`60-audit.py`](../scripts/60-audit.py). Added an offline worker reader with response, invocation and source identities. Reused the PERF-07 receipt verifier. Submitted the single-response phase as `r11532` and the final, strengthened ordered-row inspection on both architectures as `r11534`. The [guide](../design-doc/02-measuring-whole-region-execution-of-the-dependency-sweep-in-mid.md) records the workload counts, measurement clocks and reproduction commands.
+
+### Why
+
+The edge count per search varies with the reachable set. Charging each search for every edge or treating 149 native entries as 149 client round trips would misstate the work. Only the endpoint schedule changes between these two native modes.
+
+### What worked
+
+Both the [Arm64 job](../sources/60-graph-arm64.txt) and [x64 job](../sources/60-graph-x64.txt) of [`r11529`](../sources/60-graph.txt) checked all membership pairs twice per schedule across check modes. The cycle edit gave 977 and reversing the relation's input order retained 800 while changing the queue. Separately, [the logical workload](../sources/60-work.tsv) yielded 12,280 enqueues per direction with 80,314 and 73,441 visits to adjacency entries. Regenerating that table and comparing it with `cmp` succeeded. The checkpoint preview selected only the two desired architecture jobs.
+
+### What didn't work
+
+The x64 half of the graph check remained queued after the Arm64 job returned. Gate reported the shared host load and scheduling constraints. I left both requests intact. The two-host test passed after 26 minutes and 1 second including the queue. The measurement was still queued.
+
+### What I learned
+
+A 149-call service reaches 596 invocations after the first sweep, 298 primer requests and one repeated sweep. Its single-call peer reaches 300. Both return the same two sweep replies. The cached control enters neither native body.
+
+### What was tricky to build
+
+Splitting readiness into worker-owned phases and a client-owned remainder keeps startup visible. The SBCL producer is outside its service lifetime. The direct Mid construction occurs inside each fresh service.
+
+### What warrants a second pair of eyes
+
+Check the direction swap in `workload` when deriving the number of times a queue row is scanned. Also check that the worker reader requires full evidence for all six orders before aggregating any timing.
+
+### What should be done in the future
+
+Archive both checkpoint reports and the full timing evidence. Use the observed single-response spread to decide whether to add the planned longer matched block.
+
+### Code review instructions
+
+Read both directional rows in `60-work.tsv`. Confirm the load and store arithmetic against the emitted search and reduction loops. Compare the original service protocol in `02-drive.py` with `60-drive.py:verify`.
+
+### Technical details
+
+```sh
+tmux new-session -d -s clperf12-region-once -c /tmp/ctk-perf12-region 'PATH="/tmp/ctk-perf12-region/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf12-region/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources tools/bench/uu.sh clperf12-region-once 1 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once.log 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11529 cl/region@arm64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-graph-arm64.txt 2>&1
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11529 cl/region@x64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-graph-x64.txt 2>&1
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --workload > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-work.tsv
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/design-doc/02-measuring-whole-region-execution-of-the-dependency-sweep-in-mid.md --file-note "ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-region.mjs:Emit typed queue and reduction loops over a disjoint checked layout" --file-note "ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-service.mjs:Own one mapping and the endpoint schedules" --file-note "ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-drive.py:Compare every membership and mutation against the closure oracle" --file-note "ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py:Audit work, measurements and gate receipts" --file-note "ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/66-region.ts:Link the two-host checks and reserved-core measurement"
+npm run -s gate -- plan checkpoint --base c98f1c9
+tmux new-session -d -s perf12-region-60-checkpoint -c /tmp/ctk-perf12-region 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base c98f1c9 --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-checkpoint.txt 2>&1'
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --workload | cmp - ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-work.tsv
+```

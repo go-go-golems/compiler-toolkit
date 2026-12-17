@@ -13,12 +13,22 @@ RelatedFiles:
       Note: Express loops with typed labels
     - Path: repo://packages/run/src/native/window-image.ts
       Note: Enforce the memory range proof and native subset
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/66-region.ts
+      Note: Link the two-host checks and reserved-core measurement
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/02-answer.py
       Note: Verify all module memberships and the pinned projection
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/02-drive.py
       Note: Reuse the exact first response, FULL, REPORT, SWEEP and PING client
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/02-impact.lisp
       Note: Preserve the two ordered worklists and scalar reduction
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py
+      Note: Audit work, measurements and gate receipts
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-drive.py
+      Note: Compare every membership and mutation against the closure oracle
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-region.mjs
+      Note: Emit typed queue and reduction loops over a disjoint checked layout
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-service.mjs
+      Note: Own one mapping and the endpoint schedules
 ExternalSources: []
 Summary: Hand-lower the dependency traversal into Mid and compare verified execution at two call granularities.
 LastUpdated: 2026-12-16T22:54:52.200098573-05:00
@@ -203,9 +213,93 @@ The [masked loop probe](../scripts/60-probe.mjs) compiled an integer reduction t
 | [`60-region.mjs`](../scripts/60-region.mjs) | `layout` assigns disjoint extents. `pack` writes both sparse row indexes. `emitRange` emits two queue traversals and the weighted reduction. `compile` verifies and links the finished program. |
 | [`60-service.mjs`](../scripts/60-service.mjs) | One process owns the frame, mapped code and running invocation count. `invoke` writes the current endpoint and calls the same export for both schedules. `run` clears the total once per request. The command loop formats the response. |
 | [`60-drive.py`](../scripts/60-drive.py) | `changed` repacks inputs without relinking. `execute` reuses the original client's `serve` call. `verify` checks exact membership and scalar digests, measured phase boundaries, physical transfers and release evidence. |
+| [`60-audit.py`](../scripts/60-audit.py) | `workload` counts logical operations from the oracle. `workers` verifies the execution order and all worker evidence before deriving rates. `medians`, `contrasts` and `receipts` retain the units, signed differences and Gate identities. |
 | [`66-region.ts`](../gate/66-region.ts) | Isolate these requests from the installed comparison. Keep a small shape probe, the two-architecture workload and the standard timing runner. |
 
 The ordinary service implementation has a Lisp instruction count. For this control it is zero because no interpreter is present. The independent transfer audit starts from the actual call counter after the first response. Each `FULL` and `REPORT` reply advances it once. A cached `PING` advances it zero times. A complete measured sweep advances it exactly once or exactly 149 times according to the mode. The live byte count describes the image opened by the control and is cleared after `close` returns. The post-close invocation test supplies a distinct observation of release in correctness mode.
+
+### 5.1 Count logical work without assuming a machine cost
+
+We can count queue operations directly from the relation closure used for correctness. This avoids instrumenting the generated program and gives a check on the scale of the computation. Define `A(v)` as the number of vertices that can reach `v`, including itself. The length of the affected list at `v` is `A(v)`. Define `R(v)` as the number of vertices that `v` can reach. Count how many affected lists contain `v` to get `R(v)`.
+
+A forward traversal processes the row at `v` in exactly `A(v)` of the 149 searches. A reverse traversal processes the same vertex's reverse row in `R(v)` searches. Sum once for each input edge to count neighbor examinations.
+
+```text
+import edge visits    = sum A(u) for each edge (u, v)
+consumer edge visits  = sum R(v) for each edge (u, v)
+all enqueues          = sum A(v) + sum R(v)
+```
+
+[The offline reader](../scripts/60-audit.py) produces the following [work account](../sources/60-work.tsv). The maximum is the maximum number of entries ever appended to the FIFO in one traversal, including entries already read. An edge that encounters an already marked target causes no enqueue. Each direction seeds 149 searches, so the number of already marked targets equals the edge visits minus the total enqueues plus 149.
+
+| Direction | Searches | Enqueues | Maximum appended | Edge visits | Already marked |
+|---|---:|---:|---:|---:|---:|
+| Imports | 149 | 12,280 | 138 | 80,314 | 68,183 |
+| Consumers | 149 | 12,280 | 135 | 73,441 | 61,310 |
+
+A reached vertex requires a queue load and two row boundary loads in the emitter. Each edge reads one target and its mark. The search also clears `n` marks and writes a new mark and a pending vertex for each enqueue. The reduction reads two masks and writes one intersection word per position. With four header reads and two header writes per native invocation, the whole-sweep implementation expresses 425,596 64-bit loads and 115,725 stores. The schedule issuing 149 native calls adds 592 header loads and 296 header stores. These are **logical operations in the source emitter** before optimization. They say nothing about physical bus traffic, compiler reuse of a value, cache misses or the cost of a real Lisp request.
+
+### 5.2 Interpret the client and worker clocks
+
+The Python client in [`02-drive.py`](../scripts/02-drive.py) starts its clock before spawning the process. Its readiness observation includes loading Node, importing the toolkit, reading the graph and all preparation performed by the service. The separate `first_ns` measurement stops after checking the first complete sweep reply. The difference `first_ns − ready_ns` gives the first exchange including channel and checking costs. Neither value is the elapsed time of the native body alone.
+
+The native worker records elapsed nanoseconds around seven preparation phases. It includes JSON reading, hashing and parsing, physical row conversion and allocation, lowering to Mid, optimizing with verification and linking. Linking includes both verification of the native subset and building the loader in a fresh Node process. The sum of these phases leaves module imports and other process startup costs in the readiness remainder. The SBCL worker uses the original FASL producer once and loads the product in each fresh process. Its build cost is reported separately. The FASL and a mapped native shared object serve different purposes, so their file sizes cannot be compared as equivalent deliverables.
+
+Within a measured worker the active command and PING exchange identical decimal payloads over the same pipe. The client checks the digest and every answer in both blocks. The ordinary per-command clock includes system calls and formatting. CPU deltas come from process snapshots and include service accounting around the requests. They are especially sensitive to overhead for a block containing one reply. The peak resident set size comes from `wait4` over the process lifetime. It includes preparation and the 298 full-identity and scalar primer requests. The absence of Lisp allocation work in a native control gives no evidence of zero JavaScript allocation.
+
+The arms occupy each launch position twice. The shared client chooses `PING` first at positions zero and two, `SWEEP` first at position one. That gives every arm four workers with a cached reply first and two with active computation first. There are six independent workers per arm in one timed job on one CPU. A block of many commands inside one worker can reveal changes within the process. It does not supply that many independent process observations.
+
+## 6. Results
+
+### 6.1 Correctness and the live graph
+
+The [initial Gate test](../sources/60-graph.txt) passed both check modes on [x86-64](../sources/60-graph-x64.txt) and [AArch64](../sources/60-graph-arm64.txt). Each schedule emitted the same 149 full membership pairs with digest `f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383` and all 149 individual scores with digest `ed2792e4002c2d1091e9d5e2ae1168905d8e94bb54c4a554361890f9024c9329`. The client compared each full line before hashing it.
+
+| Graph in the same window | Order of reverse search from 1 | Sweep total |
+|---|---|---:|
+| Original control | 1, 3, 2, 0 | 800 |
+| Same control with input rows reversed | 1, 0, 2, 3 | 800 |
+| Replace edge (2, 1) by (2, 4) | 1, 3, 0 | 977 |
+| Reload the 149-module graph | Observed through the original scalar request | 22,037,295,098 |
+
+The first change isolates the physical insertion order while retaining the same abstract relation. The second changes reachability while leaving the array capacity and machine code unchanged. These two observations, together with direct ordered-row inspection and exact identities, exercise different properties. One matching sweep alone establishes none of them.
+
+## 7. Reproducing the experiment
+
+Use a worktree with the experiment files, the pinned projection, its reference answers and the repository dependencies. Read [Gate's user guide](../../../../../../tools/gate/docs/user-guide.md) before submitting. Link only the experiment configuration, since the ticket's other configurations replace the same timing definition. The commands below assume a terminal in tmux, the normal Gate route and repository root as the working directory. The [diary](../log/02-whole-region-mid-experiment-diary.md) records the route used for the original experiment.
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications
+npm run -s gate -- link "$ticket/gate/66-region.ts"
+npm run -s gate -- test --base c98f1c9 --suites cl/region --no-supersede
+
+label=clperf12-region-example
+prefix="$ticket/sources/$label"
+OUT="$PWD/$ticket/sources" tools/bench/uu.sh "$label" 1 > "$prefix.log" 2>&1
+```
+
+Choose a fresh label whenever you repeat the command. Inspect the verdict and request identifier in the log. After the timing command finishes, save the corresponding Gate status under the same prefix, replacing `REQUEST` with that identifier. The offline reader does not run either compiler.
+
+```sh
+npm run -s gate -- status REQUEST > "$prefix.receipt.txt"
+audit="$ticket/scripts/60-audit.py"
+python3 -B "$audit" --workload
+python3 -B "$audit" "$prefix.jsonl" > "$prefix.tsv"
+python3 -B "$audit" --medians "$prefix.jsonl"
+python3 -B "$audit" --pairs "$prefix.jsonl"
+python3 -B "$audit" --receipts "$prefix.jsonl"
+npm run -s gate -- unlink
+```
+
+The [shared receipt reader](../../../../../../ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/13-audit.py) verifies the snapshot, code revision, launch, request identity, host load record, raw worker checksum and independently regenerated worker table. Keep the original JSONL in its source directory with its unchanged label and companion files. A later source edit can invalidate the recorded digest. Use the recorded revision for reproducing the experiment before comparing a revised emitter.
+
+### Diagnosing differences
+
+- A different input digest means the process did not receive the immutable projection. Check the source path and the saved bytes before investigating the backend.
+- Correct totals with a `FULL` mismatch direct attention to the mask direction, intersection and exact membership order. Correct memberships with a `QUEUE` mismatch direct attention to row packing or marking on dequeue.
+- A transfer count mismatch indicates the service measured another schedule. Compare the first call, the two sets of 149 primer requests, then the invocation deltas within each block.
+- A nonzero invocation delta during `PING` invalidates that control. A nonzero live count after close invalidates resource accounting.
+- A timing reader that rejects the number or order of rows is detecting an incomplete campaign. Keep the failed receipt and use a fresh label for a complete rerun.
 
 ## Later
 

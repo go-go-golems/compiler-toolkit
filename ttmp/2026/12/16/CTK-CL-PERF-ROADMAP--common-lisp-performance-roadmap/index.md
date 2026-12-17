@@ -60,6 +60,7 @@ The project reports describe the measurements and the scope of each decision. Ea
 | CTK-CL-PERF-07 | [Where a compiled Common Lisp program spends its time](../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/reference/41-where-a-compiled-common-lisp-program-spends-its-time.md) | `db5de83` | [Delivered](sources/implementation-7.txt) |
 | CTK-CL-PERF-08 | [Why compiling the busiest Lisp code slowed a service down](../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/reference/01-why-compiling-the-busiest-lisp-code-slowed-a-service-down.md) | `a7db86b` | [Delivered](sources/implementation-8.txt) |
 | CTK-CL-PERF-09 | [Guarded character operations in a native Common Lisp compiler](../CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/reference/01-guarded-character-operations-in-a-native-common-lisp-compiler.md) | `4d86c16` | [Delivered](sources/implementation-9.txt) |
+| CTK-CL-PERF-10 | [Keeping suspended Common Lisp calls in generated code](../CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/reference/01-keeping-suspended-common-lisp-calls-in-generated-code.md) | `0e1f587` | [Delivered](sources/implementation-10.txt) |
 
 ## Working records
 

@@ -156,3 +156,35 @@ Gate [r11382](../sources/40-probe.log) ran this focused suite in 6 minutes 39 se
 `call` counts occurrences of one bytecode instruction. Invocations include calls entered after host redirection. Neither is a count of JS allocations. On x86-64 the `ordinary` overlay removes one intermediate slice operation from each of 5,938 dispatches, while `multi` removes two. Both policies create a fresh argument vector for every call.
 
 The two hosts used the same staged file manifests and different core images. The service runs Lisp's `RANDOM` as part of its work, as seen in the [earlier census](../../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/01-census-x64.work.txt). [Session initialization](../../../../../../apps/common-lisp/src/world/session.ts) supplies a new seed and [the library](../../../../../../apps/common-lisp/lib/random.lisp) keeps its state in a Lisp object. Its rejection loop can repeat. This is one reason a fresh image can perform different work. The observed cross-image difference cannot be attributed exclusively to random state, host architecture or Node version. The experiment compares only workers derived from one producer.
+
+## First timing and a refinement of the contract
+
+The [checkpoint](../sources/40-checkpoint.log) reused both earlier passes. The [first timing run](../sources/40-clperf12-packets.log) executed sixteen checked workers on uu. [Raw records](../sources/40-clperf12-packets.jsonl), [machine state](../sources/40-clperf12-packets.state.txt), [workers](../sources/40-workers.tsv), [paired deltas](../sources/40-pairs.tsv) and [the audit](../sources/40-review.txt) preserve the individual observations. Each worker made 1,000 REPORT and 1,000 PING requests. Timed REPORT blocks all executed 25,094,100 instructions and 3,617,695 calls with 208,622 Lisp allocations and eleven collections.
+
+| Variant | Median REPORT block, s | Paired change from base, s | Range of changes, s | Faster orders |
+| --- | ---: | ---: | ---: | ---: |
+| `base` | 12.274 | — | — | — |
+| `ordinary` | 10.830 | −1.526 | −2.913 to −1.336 | 4/4 |
+| `multi` | 12.210 | −0.153 | −2.801 to +0.420 | 3/4 |
+| `all` | 10.712 | −1.557 | −1.719 to −1.292 | 4/4 |
+
+The unconditional copy reduced the median block by 12.7%. Its paired CPU reduction was 1.555 seconds. The paired PING change was −1.889 milliseconds across 1,000 replies. The measured peak RSS change of +0.268 MiB varied from −2.320 to +2.375 MiB. Neither memory savings nor a general tail-latency improvement follows from this measurement. `ordinary` beat `multi` in every order by a median 1.234 seconds. In the first order, however, the control itself beat `base` by 2.801 seconds. Keep that observation and repeat all rotations on a newly built image before drawing a conclusion.
+
+### Why the stack snapshot may matter
+
+The built-in interpreter initializes frames with an empty JS array and maintains the stack with pushes, pops and truncation. [Native frame publication](../../../../../../apps/common-lisp/src/world/native-frame.ts) fills each active packet from checked words or keeps an existing slot. [Stack reconstruction](../../../../../../apps/common-lisp/src/world/native-stack.ts) builds packet arrays using `push`. These ordinary paths explain why an event-report run can succeed with the direct loop.
+
+The public interfaces cover more cases. [Platform.install](../../../../../../apps/common-lisp/src/world/platform.ts) accepts a trusted synchronous [HostFunction](../../../../../../apps/common-lisp/src/world/host-call.ts) returning `Word[]`. `HostCalls.invoke` returns the array supplied by the host. `Machine.invoke` distinguishes arrays from redirects but does not copy or freeze each element. A [Backend](../../../../../../apps/common-lisp/src/world/backend.ts) can populate `Activation.stack`, and `Machine.adopt` accepts `SuspendedFrame.stack`. The types alone do not imply dense arrays of inert data properties. The bounded production question covers ordinary arrays with in-order indexed access, including holes and getters. Custom species and proxies are outside the comparison.
+
+Consider an accessor on the first packet that replaces the second stack slot. `slice` fixes all packet references **before** `flat` reads the first word. Direct traversal can see the replacement. Preserving holes inside one packet does not guarantee the original read order across packets.
+
+```text
+before                      stack = [ [fn], A, B ]
+A[0] getter                 stack[2] = C, then return a
+slice followed by flatten   copy [A, B], then read a, b
+one direct traversal        read a, then get stack[2] and read c
+```
+
+The second intervention keeps `stack.slice(start + 1)` and replaces only the inner `flat` operation. Take each packet's length once, visit its present indexes in order and retain a fresh argument vector. Skip missing packet slots in the copied suffix. Keep the outer stack available for the normal invocation and do not dereference elements twice. This deliberately retains a temporary array and removes the interleaving of packet-reference and word reads. Restricting the optimization to ordinary `call` would not protect a caller whose stack was published by a custom backend.
+
+The additional diagnostic will compare both opcodes with a getter that changes a later stack slot, sparse packets, a length-changing getter, and a backend returning to a host service. It will distinguish the observable difference in the direct candidate from the behavior required for the snapshot candidate. Retain the original negative control, `base` and `all` in a third balanced study, replacing `ordinary` with `snapshot`. This keeps all four positions and provides a direct paired comparison of `snapshot` with the original, the cheaper candidate and the rare-use intervention. The repeat of the original experiment and this new comparison have distinct image identities and must be reported separately.

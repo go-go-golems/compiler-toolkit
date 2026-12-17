@@ -208,3 +208,66 @@ Review the two `40-check-*.txt` receipts, `40-drive.py`'s `verify` and the compa
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11382 cl/vm-packets@arm64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-check-arm64.txt
 tmux new-session -d -s ctk12-40-clperf12-packets -c /tmp/ctk-perf12-40-vm '( PATH="$(pwd)/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$(pwd)/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh 40-clperf12-packets ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-packets.log 2>&1'
 ```
+
+## Step 4: Keep the negative control and inspect extension behavior
+
+The first timing found a consistent improvement in ordinary calls but a large disturbance in the rare-call control in one rotation. I kept that rotation and scheduled an independent repeat. A closer review of the public extension boundary also uncovered a case the direct loop could handle differently. That warrants a new candidate before any release decision.
+
+### Prompt Context
+
+**User prompt** — See Step 1.
+
+**Assistant interpretation** — Capture all performance and control outcomes. Assess the proposed implementation against the real host and backend interfaces. The coordinator requested a focused accessor probe and a paired deployment preserving the outer packet snapshot.
+
+**Inferred user intent** — Establish which improvements can transfer safely into the public toolkit.
+
+**Commit (checks)** — `fe68df2`, “docs(cl): verify packet copying and VM work in four staged releases on both hosts”.
+
+### What I did
+
+- Submitted the scoped checkpoint. [r11395](../sources/40-checkpoint.log) reused both prior passes. The [first timing](../sources/40-clperf12-packets.log) ran on CPU 11. I kept all 16 worker rows, the producer record, the state report and reconstructed worker and paired tables.
+- Reviewed `Machine.invoke`, `Machine.adopt`, `Platform.install`, `HostCalls.invoke`, `Activation`, `SuspendedFrame`, `native-frame.publish`, `native-stack.stackWords` and the packed call loop in `native-continuation.ts`.
+- Added the next comparison to the [design](../reference/40-copying-vm-call-arguments-in-a-single-pass.md) before implementing it. Submitted the exact same first comparison as `r11400` on a fresh image.
+
+### Why
+
+The rare-call control beat the original by 2.801 seconds in rotation zero. Both the ordinary and unconditional direct copies won all four matched comparisons against the original, but dropping an outlying control would overstate confidence. A wider interface review also matters because the interpreter steps native service points after frame publication.
+
+### What worked
+
+`r11393` took 8 minutes 18 seconds including queueing. Its [audit](../sources/40-review.txt) verified all 32,000 responses, 16 workers and checked manifests. The unconditional copy reduced the median 1,000-report elapsed time from 12.274 s to 10.712 s. The median within-rotation change was −1.557 s and the CPU change was −1.555 s. All four orders were faster. Lisp allocations and collection counts were unchanged.
+
+### What didn't work
+
+- The initial status follower `tail -n1 --pid=2372377 -f ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-packets.log` exited before the external tmux job finished because the isolated process could not observe that PID. Trying to store the absent follower session then produced `Unable to store "m12". Only plain serializable objects can be stored.` I issued the same read-only command with tmux visibility and monitored the result to completion.
+- `rg -n '[[:blank:]]+$' ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-packets.{log,state.txt}` identified a trailing space on the generated CPU group line. The original state file had SHA-256 `854f3e0d6feb5ed550086074d5386439dc03851f0a2ed4b94780b3c780d5c500`. Removed the trailing space only. The [raw JSONL](../sources/40-clperf12-packets.jsonl) remains byte-for-byte intact, SHA-256 `84097ef99d093067599d33e423d6d86aa484d43b55d1932a0a485c2e21c7b1e5`.
+
+### What I learned
+
+The API exposes `Word[]` data through trusted synchronous callbacks. Neither the type nor the ordinary array test guarantees that indexed reads are passive. The current implementation snapshots packet references before it reads any packet elements.
+
+### What was tricky to build
+
+The outer operand stack must remain rooted in both designs. A first packet's getter can replace the next stack reference during the copy. Snapshotting the outer array separates that mutation from choosing the argument packets.
+
+### What warrants a second pair of eyes
+
+Check that the additional study uses the same unmodified timed worker and original comparator in every campaign. Its only additional policy should isolate keeping `slice` while replacing the flattening loop.
+
+### What should be done in the future
+
+Record the repeat separately. Exercise the accessor case through both call forms and a public extension. Measure whether keeping the snapshot retains a useful portion of the gain.
+
+### Code review instructions
+
+Compare [the workers](../sources/40-workers.tsv) and [paired changes](../sources/40-pairs.tsv) with the raw JSONL using the commands below.
+
+### Technical details
+
+```sh
+tmux new-session -d -s ctk12-40-checkpoint -c /tmp/ctk-perf12-40-vm '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base e4389bd --suites cl/vm-packets --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-checkpoint.log 2>&1'
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-packets.jsonl --view workers > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-packets.jsonl --view pairs > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-pairs.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-packets.jsonl --view review > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-review.txt
+tmux new-session -d -s ctk12-40-clperf12-confirm -c /tmp/ctk-perf12-40-vm '( PATH="$(pwd)/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$(pwd)/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh 40-clperf12-confirm ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-confirm.log 2>&1'
+```

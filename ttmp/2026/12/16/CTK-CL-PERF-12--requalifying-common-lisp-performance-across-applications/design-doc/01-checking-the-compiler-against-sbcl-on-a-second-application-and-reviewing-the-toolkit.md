@@ -421,3 +421,43 @@ Exercise direct and dynamic calls with empty, single and over-width returns. Cha
 [Gate r11416](../sources/08-private.log) passed the fresh-process matrix on [x64](../sources/08-private-x64.txt) and [arm64](../sources/08-private-arm64.txt). In each compiled process the workload recorded 12 private runs, eight peer entries, seven host services, ten resumptions, one private root scan, one completed fault, 18 fast operations and two guard misses. Both configured scanners produced the same observations. The three-product capacities were 51,256 bytes and 205,520 bytes respectively. Different product sizes are expected. The checks concern answers, observation, measured admission and ownership.
 
 The first two attempts exposed an instrumentation mistake. The JavaScript subclass used `count` and therefore changed the heap's object count. Both [the first failure](../sources/08-combined-x64.txt) and [the attempted filter](../sources/08-identity-x64.txt) are preserved. The latter made it clear that filtering by argument identity was insufficient without private storage for the test counter. The corrected method is `CollectInChild.watch`.
+
+## 12. The first comparison of installed releases
+
+The four timing requests are bound to the worker records in [09-jobs.tsv](../sources/09-jobs.tsv). The [graph reader](../scripts/06-read.py) and [service reader](../scripts/07-read.py) check the schedule, manifests, reply hashes, code ownership and actual execution. [09-release.py](../scripts/09-release.py) replays the tables against Gate, constructs [per-policy levels](../sources/09-levels.tsv) and computes [matched contrasts](../sources/09-contrasts.tsv). In each trial the second direction reverses producer order. The two directions ran on different isolated CPUs on uu. The statistic for a policy below is the median over twelve workers. Each difference quoted in prose is computed within an order before taking a median. Raw process ranges matter because this comparison spans different placement and machine loads.
+
+### Cold compilation
+
+Building a complete event image in the earlier deployment took 38.12 and 37.87 seconds. The integrated deployment took 37.05 and 38.54 seconds. Those process times include bootstrap, a cold ASDF load, the features probe, a warm load, saving and close. The saved images were about 8.53 MB. The integrated builds reached 608.6 and 605.6 MiB peak RSS. There are only two builds per release. There is no reliable improvement in these build times. Check [the forward builds](../sources/clperf12-package-events-builds.tsv) and [the reverse builds](../sources/clperf12-package-events-reverse-builds.tsv) before attributing these costs to any single compiler stage.
+
+The graph has an independent producer in each deployment including a separate SBCL `COMPILE-FILE` process. Compare the graph [first direction](../sources/clperf12-package-graph-builds.tsv) and [reversal](../sources/clperf12-package-graph-reverse-builds.tsv). The toolkit saves an image and can link on demand at execution time. SBCL saves a compiled Lisp file. The timings of producing and launching those artifacts must accompany any comparison of their size.
+
+### Complete graph search
+
+| Deployment | Launch to first sweep ms | Subsequent sweep ms | Peak RSS MiB |
+|---|---:|---:|---:|
+| Earlier VM | 3,760.66 | 2,499.78 | 152.91 |
+| Integrated VM | 3,692.51 | 2,507.03 | 153.17 |
+| Earlier first-entry native | 9,487.60 | 7,786.38 | 197.88 |
+| Integrated first-entry native | 8,885.99 | 6,982.28 | 199.13 |
+| Integrated first-entry with private stack | 8,894.43 | 7,255.90 | 200.97 |
+| SBCL | 12.67 | 0.721 | 29.25 |
+
+First-entry native improved against its predecessor in all twelve pairs. The paired median saving was 776.63 ms and the median ratio was 0.896. A sweep required 597 Lisp entries. Physical calls into generated code fell from 2,377,550 to 2,140,194. Integrated native execution still took 2.79 times the integrated VM interval at the paired median. The private stack executed 150 runs and zero peer continuations and improved six of twelve comparisons against integrated first-entry. No toolkit worker allocated a Lisp object during a timed sweep. No measured sweep recorded a Lisp collection. These counts exclude allocations by Node.
+
+### Event processing
+
+| Deployment | Ready ms | Repeated report ms | Peak RSS MiB |
+|---|---:|---:|---:|
+| Earlier VM | 2,406.78 | 12.994 | 390.96 |
+| Integrated VM | 2,475.33 | 13.004 | 400.94 |
+| Earlier first-entry native | 5,206.55 | 16.948 | 422.13 |
+| Integrated first-entry native | 5,334.73 | 15.960 | 440.88 |
+| Integrated feedback with grouped product hits | 4,054.15 | 17.149 | 442.43 |
+| SBCL | 2,961.69 | 0.0570 | 158.43 |
+
+Each measured event worker reran the complete application 1,000 times and returned 1,000 cached replies separately. Readiness includes the initial report. SBCL loads its own reference ASDF system. Its launch path differs from restoring the toolkit image. The median worker ratio of cached-reply to actual block duration was 18.37% for SBCL and 0.231% for the integrated VM. These are end-to-end comparisons and cannot establish raw CPU speed ratios for the Lisp bodies alone.
+
+The integrated first-entry revision beat the earlier one in eleven of twelve report intervals. It saved a median 0.761 ms per report. Against integrated bytecode it lost every comparison by 1.529–3.627 ms per report. Grouped product hits improved launch compared with first entry, but lost ten of twelve repeated intervals. The combined ready-plus-report cost of the hit policy lost all twelve comparisons with the VM. In particular, reusing five products did not eliminate the 2,069 generated invocations per report.
+
+These results justify keeping the VM as the general deployment. They also motivated two separate studies. The first changes the repeated copying of Lisp arguments in the machine. Read the [production decision and test plan](02-preserving-argument-evaluation-while-reducing-the-cost-of-lisp-calls.md). The second measures a manually expressed native region on the same graph to estimate how much work can run between host calls. A manually constructed Mid program cannot establish that a Lisp compiler can derive the same representation automatically.

@@ -1045,6 +1045,7 @@ first entry opened one and took 2.11 s. Each measurement includes startup.
 |---|---|---|
 | Interactive edits or a single request | `new Session()` or `restore(bytes)` | Total time through the answer, including initialization |
 | A few hot functions in a large image | [`onEntry`](#choosing-when-to-compile) with a source predicate | First call, later requests and new links after an edit |
+| A training workload for a saved image | [`feedback`](#training-on-a-saved-image) and a deployment predicate | Work per program, marginal cost and held-out requests |
 | Many related definitions used together | [`onInstall`](#selecting-and-grouping-at-installation) with `groupBy` | Total preparation time and bytes kept alive by old closures |
 | Repeated numeric or recursive work | [Native specialization](#inspecting-a-backend) and optionally [`stack`](#bounded-native-calls) | Calls per invocation, guard misses, published frames and load cost |
 | Frequent restarts of the same trusted build | [`windowStore`](#reusing-compiled-code-across-launches) | Time through first answer including misses, disk budget and peak process memory |
@@ -1120,6 +1121,60 @@ It receives the installed `core` and verified `bytecode` stages, without the
 original reader or expansion state. Saving an image stores neither compiled
 targets nor callbacks. Restore always validates the saved state and applies
 the receiving session's deployment.
+
+### Training on a saved image
+
+The Node entry point `@go-go-golems/ctk-common-lisp/node-feedback` prepares
+an owned copy of one image. Its `restore` method uses the usual checks and
+adds a `program` key to each restored program's installation and entry
+events. That key combines the SHA-256 of the private bytes with the pool's
+position in the saved image. Two forms with the same file and source span
+remain distinct. Source loads, compiled files and ordinary raw-byte
+`restore` have no such key.
+
+```ts
+import { native, onEntry, onInstall } from '@go-go-golems/ctk-common-lisp';
+import { feedback } from '@go-go-golems/ctk-common-lisp/node-feedback';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+// Train on an image with a no-argument entry point.
+const training = feedback(bytes);
+const observe = onEntry(native(nativeWindow)).when(entry => {
+  training.record(entry);
+  return false; // keep receiving offers and execute this call as bytecode
+});
+const trial = training.restore(s => s.use(observe));
+try { trial.start(); } finally { trial.close(); }
+const samples = training.save();
+
+// A separate process can read these two artifacts.
+const image = feedback(bytes, samples);
+const observed = image.programs();
+console.log(image.describe(), observed.describe());
+const plan = onInstall(native(nativeWindow))
+  .when(unit => unit.program !== undefined && observed.has(unit.program))
+  .groupBy(unit => unit.file);
+const service = image.restore(s => s.use(plan));
+try { service.start(); } finally { service.close(); }
+```
+
+`record` adds one observation for the called lambda and ignores offers
+outside the image. The pool's `entry.calls` is cumulative across lambdas.
+Keep the selector passive and decline each offer to count an entire
+training interval. `programs().get(key).functions().get(String(id))`
+returns a live handle with the call count and body coordinates. A
+collection's `filter` chooses membership immediately. `describe` returns
+detached data. `feedback(bytes, samples, limits)` accepts the existing
+artifact limits and checks the saved digest before using the observations.
+`image.restore(configure, world)` can supply the same services and world
+as ordinary image restoration.
+
+This example compiles every observed program. Measure it against bytecode
+and restrict selection to programs that reduce total time on new inputs.
+An entry count alone cannot establish that benefit. The feedback record
+contains no code, proof, linker or Lisp reference. The compiler still
+checks current bindings and the [native window store](#reusing-compiled-code-across-launches)
+identifies products from the actual lowered program and deployment.
 
 ### Selecting and grouping at installation
 

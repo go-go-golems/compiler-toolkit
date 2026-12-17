@@ -43,15 +43,22 @@ export interface GroupBackend extends Backend {
   compileGroup<N extends FormStages>(graphs: readonly FormGraph<N>[], world: World, linkage: Linkage): readonly Executable[];
 }
 
-type Source = Readonly<Span>;
+export interface ProgramSource extends Readonly<Span> {
+  /** Qualified saved-pool identity, available only on a feedback image restore. */
+  readonly program?: string;
+}
+
+/** @internal Ordinal is the insertion position in the verified saved-pool map. */
+export function programKey(image: string, ordinal: number) { return image + ':' + ordinal; }
+
 type Group = string | number;
 
 /** Select programs on installation. Only an image offers multiple programs
  * at once. A source initializer must remain observable in source order. */
 export class InstallPlan extends Documented<{ filtered: boolean; grouped: boolean }> implements Backend {
   private readonly backend: GroupBackend;
-  private select?: (unit: Source) => boolean;
-  private key?: (unit: Source) => Group;
+  private select?: (unit: ProgramSource) => boolean;
+  private key?: (unit: ProgramSource) => Group;
 
   constructor(backend: GroupBackend) {
     super();
@@ -60,8 +67,8 @@ export class InstallPlan extends Documented<{ filtered: boolean; grouped: boolea
       ' programs at installation' + (params.grouped ? ', grouping restored programs by key.' : '.') }));
   }
 
-  when(select: (unit: Source) => boolean) { this.select = select; return this; }
-  groupBy(key: (unit: Source) => Group) { this.key = key; return this; }
+  when(select: (unit: ProgramSource) => boolean) { this.select = select; return this; }
+  groupBy(key: (unit: ProgramSource) => Group) { this.key = key; return this; }
   describe() { return { filtered: !!this.select, grouped: !!this.key }; }
   protected settings() { return this.describe(); }
 
@@ -72,11 +79,13 @@ export class InstallPlan extends Documented<{ filtered: boolean; grouped: boolea
 
   /** @internal Each returned group is immediately adopted by the machine. */
   install<N extends FormStages>(pools: ReadonlyMap<Word, FormGraph<N>>, world: World, linkage: Linkage,
-      adopt: (owners: readonly Word[], targets: readonly Executable[]) => void) {
+      adopt: (owners: readonly Word[], targets: readonly Executable[]) => void, identity?: string) {
     const { select, key, backend } = this;
     const groups = new Map<Group | Word, Word[]>();
+    let ordinal = 0;
     for (const [pool, graph] of pools) {
-      const source = { ...graph.get('core').lambdas[0].body.span };
+      const program = identity === undefined ? undefined : programKey(identity, ordinal++);
+      const source = { ...graph.get('core').lambdas[0].body.span, program };
       if (select && !select(source)) continue;
       const label = key ? key(source) : pool;
       const owners = groups.get(label);
@@ -97,7 +106,7 @@ export class InstallPlan extends Documented<{ filtered: boolean; grouped: boolea
 export function onInstall(backend: GroupBackend) { return new InstallPlan(backend); }
 
 /** One offer to compile a program. Index zero runs its initializer. */
-export interface ProgramEntry extends Readonly<Span> {
+export interface ProgramEntry extends ProgramSource {
   readonly id: number;
   /** Entry count for this program pool, across all its lambdas. */
   readonly calls: number;
@@ -124,7 +133,7 @@ export class EntryPlan extends Documented<{ filtered: boolean }> {
   protected settings() { return this.describe(); }
 
   /** @internal The program owns the decision, independently of later edits. */
-  pending() { return { backend: this.backend, select: this.select, calls: 0 }; }
+  pending(program?: string) { return { backend: this.backend, select: this.select, calls: 0, program }; }
 }
 
 export function onEntry(backend: Backend) { return new EntryPlan(backend); }

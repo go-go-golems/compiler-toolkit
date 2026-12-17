@@ -148,3 +148,65 @@ The ticket is intentionally limited to documentation and offline analysis at thi
 ### Validation and local commit
 
 `docmgr doctor --ticket CTK-CL-PERF-11 --stale-after 30` reported `All checks passed`. A first Markdown link scan interpreted the inline Python call `docs['read'](...)` as a link. Excluding inline code found 54 links, all resolving. The first `git add -- ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code` failed with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/ctk-perf11-library/index.lock': Read-only file system`. I requested the same scoped local Git operations with worktree metadata access.
+
+## Step 3: Bind training observations to the restored image
+
+**Design commit:** `9e44fce` — `docs(cl): design image-bound library feedback from measured work`.
+
+**Base merge:** `88a4a6f` — merge `dff0225`, the coordinator's shared service protocol and attribution worker, preserving the design commit.
+
+The coordinator confirmed delivery of the guide to `/ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance/CTK-CL-PERF-11 Profile guided library compilation.pdf`. The first implementation binds the bytes to the profile at construction and carries the derived program identity into both deployment paths.
+
+### Prompt Context
+
+**User prompt:** Same request as Step 1. The coordinator approved implementation after delivery and specified `dff0225` as the new Gate base.
+
+**Assistant interpretation:** Make the saved-image profile usable by host code without any dependency on the research scripts. Preserve the ordinary restoration path and the existing meaning of entry offers.
+
+**Inferred user intent:** Support reproducible policy selection across worker processes with stable identity and independently validated compiler inputs.
+
+### What I did
+
+- Ran `git merge --no-edit dff0225` in the dedicated branch. `python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/02-library-candidates.py | cmp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/02-library-candidates.tsv -` confirmed that the adjacent merged reader recovers all rows.
+- Updated the guide with PERF-08's uninstrumented `r11142` result. Each rotation of the repetition file took longer than VM. Across 1,000 reports the median paired increase was 842.89 ms. Calls alone and VM dispatch counts alone both need independent time comparisons.
+- Added `./node-feedback`. A private image copy is hashed by the existing Node digest. Its restore delegates to the common `resume` helper. Only that path supplies an identity to the verified pool installation. Both scheduling branches qualify program ordinals before applying any filter.
+- Built the bounded feedback record with the current artifact and wire helpers. The owner records one observation per eligible training callback and provides ordered toolkit collections. Added tests for colliding spans, shared pools, original byte-buffer mutation, raw restoration, replacement definitions, malformed inputs and live versus detached observations.
+- Linked `ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate` through `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate link ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate`. Ran `tmux new-session -d -s ctk11-image -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/feedback --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/03-image.log 2>&1"`.
+
+### Why
+
+A profile digest supplied as a separate argument would rely on the caller to connect the right bytes. Keeping the private byte copy and the hash with one Node owner avoids this class of mistake. The portable world sees only an optional identifier. It retains no image buffer for pending programs.
+
+### What worked
+
+[Gate request r11152](../sources/03-image.log) passed the focused `cl/feedback` check on x86-64 and AArch64. This includes the application type check, the Node workspace export probe, training under `TK_CHECKS=1` and restored execution through the existing WebAssembly-backed test linker. Worker execution took four seconds. This is a narrowed check, separate from the later native integration exercise.
+
+### What didn't work
+
+- `ls -d node_modules* || true` reported `zsh:1: no matches found: node_modules*`. The root Gate CLI runs TypeScript directly. No local dependency installation was needed.
+- `ls -la ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate || true` reported `ls: cannot access 'ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate': No such file or directory`. I created the ticket directory and added the numbered configuration.
+- `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate plan test --base dff0225 |head -18` failed while building Gate's temporary Git index with `error: unable to create temporary file: Read-only file system` and `fatal: updating files failed`. Running the same plan with scoped Git metadata access succeeded. At that time the branch contained documentation only and the plan listed zero demands.
+
+### What I learned
+
+The application package can provide the Node operation as a subpath alongside its filesystem and foreign interfaces. Existing toolkit collection filtering retains handles while a detached description remains an earlier snapshot. The test witnesses both after further entries.
+
+### What was tricky to build
+
+`Buffer` is a subtype of `Uint8Array` with its own behavior for slices. Copying the entire supplied view with `new Uint8Array(bytes)` keeps hashing and restore on identical bytes even if the caller overwrites the input buffer. The image byte budget is checked before that copy.
+
+### What warrants a second pair of eyes
+
+Check the pending activation conflict boundary with the ABI work. Verify that mixed backend groups cannot share a compiled target based only on file or callback descriptions. Confirm that all observation and restore timing stays outside the uninstrumented request block.
+
+### What should be done in the future
+
+Implement target callbacks, verify grouped ownership, demonstrate a real hit in a new process and measure independent cohorts. Full workspace checks are still pending.
+
+### Code review instructions
+
+Read `apps/common-lisp/src/node-feedback.ts` first, then trace `resume → restoreImage → Machine.installPools`. Review the field-level malformed records in `test/feedback.test.ts` alongside the actual artifact and wire helpers.
+
+### Technical details
+
+`cl/feedback` deliberately runs only focused checks, needed for a short edit loop. The subsequent checkpoint retains the application tests in both modes. No timing or correctness test ran on the local workstation.

@@ -9,6 +9,8 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/node-feedback.ts
+      Note: Image-bound program and function observations
     - Path: repo://apps/common-lisp/src/world/backend.ts
       Note: Entry and install deployment plans
     - Path: repo://apps/common-lisp/src/world/image.ts
@@ -19,6 +21,8 @@ RelatedFiles:
       Note: Verified site selection and grouped lowering
     - Path: repo://apps/common-lisp/src/world/session.ts
       Note: Restoration boundary and host setup
+    - Path: repo://apps/common-lisp/test/feedback.test.ts
+      Note: Identity and artifact cases
     - Path: repo://packages/run/src/native/window-store.ts
       Note: Existing native product identity and persistence
     - Path: repo://packages/toolkit/src/collection.ts
@@ -389,6 +393,12 @@ The first row recorded direct calls to `>=` 360 times, `+` 276 times, `FUNCALL` 
 
 The full digest and all observed rows are in [the qualified candidate table](../sources/02-library-candidates.tsv). [The reader](../scripts/02-library-candidates.py) uses PERF-08's checked reader and validates dispatch and entry totals. Run it with the path of the PERF-08 ticket as its argument when using separate worktrees. Its inputs are the companion ticket's `sources/01-census-x64.txt` and `scripts/02-read.py`. No constant program ordinal from this table belongs in production code. A new application image requires new matching observations.
 
+### Timing update before implementation
+
+The independent, uninstrumented PERF-08 study `r11142` found that compiling the repetition file regressed every paired block. Across four rotations, the median additional cost for 1,000 reports was 842.89 ms against bytecode and 1,005.03 ms in addition to application-only compilation. The library-only arm removed 9,468 VM dispatches per report while introducing 1,416 invocations, 1,848 requested services and 6,096 words exchanged. Each arm recorded 11 collections per block. The underlying table is `CTK-CL-PERF-08/sources/clperf08-files.pairs.tsv`.
+
+The consequence is a change in deployment policy. Treat this file as a known negative control. Give the program with the largest dispatch count and the one with the largest entry count separate experiments. Also measure a cohort chosen by the fraction of direct calls eligible for guarded arithmetic or comparison, with entries and exits still charged to the program. Include a decision table listing rejected members and the observations that disqualified them. An empty profitable set is possible. No production default selects this library by name.
+
 ### 6.2 Join evidence without linking the application to a research script
 
 PERF-08's `scripts/01-ledger.mjs` observes machine operations in a diagnostic worker. The worker records its image digest next to `blocks`. For the `REPORT` block, `after.profile.rows` contains program ordinal, local id, root and body spans, optional name, entries, VM dispatches, native services, operation counts, direct names and host invocations. It obtains ordinals from the ordered argument to `installPools`. Programs installed outside that image have no ordinal. The training record in section 4 needs only the public entry selector. Keep the heavier diagnostic in ticket scripts.
@@ -451,9 +461,9 @@ The following commands are the intended working procedure once the ticket suite 
 ticket=ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code
 route=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet
 "$route/gate" link "$ticket/gate"
-"$route/gate" plan test --base 23216db
-"$route/gate" test --base 23216db --no-supersede
-"$route/gate" checkpoint --base 23216db --no-supersede
+"$route/gate" plan test --base dff0225
+"$route/gate" test --base dff0225 --no-supersede
+"$route/gate" checkpoint --base dff0225 --no-supersede
 PATH="$(pwd)/$route:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" \
   OUT="$(pwd)/$ticket/sources" tools/bench/uu.sh clperf11-library
 "$route/gate" unlink

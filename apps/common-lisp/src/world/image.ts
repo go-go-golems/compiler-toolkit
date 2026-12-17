@@ -146,7 +146,7 @@ function programs(machine: Machine, saved: ReturnType<typeof data.read>, read: R
   return programs;
 }
 
-export function restoreImage(rt: Runtime, [arena, body]: unknown[]) {
+export function restoreImage(rt: Runtime, [arena, body]: unknown[], identity?: string) {
   const { machine, conditions, generics, streams, classes, reading, paths, platform, backend } = rt;
   const w = machine.world, h = w.heap;
   platform.assertIdle();
@@ -175,7 +175,7 @@ export function restoreImage(rt: Runtime, [arena, body]: unknown[]) {
     const units = programs(machine, saved, read, objects);
     machine.recover(saved.docs, saved.exits);
     h.verify();
-    machine.installPools(units, backend);
+    machine.installPools(units, backend, identity);
     return { entry: saved.entry, library: saved.library };
   });
   h.collect();

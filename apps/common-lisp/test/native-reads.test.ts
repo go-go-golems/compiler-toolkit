@@ -189,3 +189,36 @@ test('a shadowed name does not acquire a standard indexed or comparison guard', 
   run('(shadowed "A")', ':LOCAL', ':OTHER');
   assert(!choices.some(c => c.kind === 'call'));
 });
+
+test('an entry without a read candidate cannot reuse a projection from a different resumption', t => {
+  const { s, install, run } = fixture(t, nativeWindow);
+  s.evaluate('(defparameter *row* (vector :before))');
+  install(`(defun read-at-join (v direct)
+             (svref v (if direct 0 (identity 0))))`);
+  // The service publishes both arguments to the read. On the next call
+  // the same receiver and index arrive through a branch, without a service.
+  const prepared = run('(read-at-join *row* nil)', ':BEFORE');
+  assert.equal(prepared.hits, 1);
+  s.evaluate('(setf (svref *row* 0) :after)');
+  s.world.heap.collect();
+  run('(read-at-join *row* t)', ':AFTER');
+  run('(read-at-join *row* nil)', ':AFTER');
+});
+
+test('exact generated predicates agree with the machine across scalar encoding boundaries', t => {
+  const { s, install, run } = fixture(t, nativeWindow);
+  const expressions = '(values (char< x y) (char<= x y) (char= x y) (char/= x y) (char>= x y) (char> x y))';
+  s.evaluate('(defun machine-compare (x y) ' + expressions + ')');
+  install('(defun generated-compare (x y) ' + expressions + ')');
+  const out = printer(s.world);
+  // First and last scalar, neighbors of the surrogate gap, the final BMP
+  // scalar and the first supplementary scalar. UTF-16 ordering differs here.
+  const limits = [0, 0xd7ff, 0xe000, 0xffff, 0x10000, 0x10ffff];
+  for (const a of limits) for (const b of limits) {
+    const args = ` (code-char ${a}) (code-char ${b}))`;
+    const expected = s.evaluate('(machine-compare' + args).map(x => out.print(x));
+    const result = run('(generated-compare' + args, ...expected);
+    assert.equal(result.hits, expected.length);
+    assert.equal(result.calls, 0);
+  }
+});

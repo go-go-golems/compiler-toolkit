@@ -36,7 +36,7 @@ An ordinary call to `CAR` can cost considerably more than reading one field. The
 
 This guide starts with a reproducible result, traces the compiler and runtime responsible for it, and describes how to select and implement a sound optimization. The application target is one complete `REPORT` request from the event-report service, including its calls into libraries. The compiler feature must work on arbitrary programs within its stated domain. A service name, input file, library package, or observed answer must never decide the generated semantics.
 
-**Design status.** The code references describe `23216db`. CTK-CL-PERF-07 supplies the sustained measurements. CTK-CL-PERF-08’s application census selects case-sensitive character relations, simple string reads and simple general-vector reads. A control experiment on a recursive function answers a cost question. It cannot select the feature for the application on its own. Revise this document with the implementation and paired results before closing the ticket.
+**Reading the revisions.** The original execution path here describes `23216db`. The implementation record in section 7 starts from `4325d31` and `a56a0ee`. CTK-CL-PERF-07 supplies the sustained measurements. CTK-CL-PERF-08’s application census selects case-sensitive character relations, simple string reads and simple general-vector reads. A control experiment on a recursive function answers a cost question. It cannot select the feature for the application on its own. The final sections separate what the code changed from what clean timing establishes.
 
 ### Trace the request
 
@@ -99,7 +99,7 @@ In the second row a single primitive request exposes all seventeen frames. The f
 
 ### The profile selects indexed reads and character comparisons
 
-PERF-08's x86-64 Gate census `r11137` measured **two** complete reports. Its `sources/01-census-x64.work.txt` is in the sibling ticket `CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl`. The VM counted 50,388 instruction dispatches, 5,989 host calls and 1,270 frames. Of 43 active functions, two anonymous functions in `/cl-ppcre/repetition-closures.lisp` accounted for 18,936 dispatches, 37.6% of the total. The following source offsets identify this particular census. Do not encode the program IDs in the compiler.
+PERF-08's x86-64 Gate census `r11137` measured **two** complete reports. Read the [recorded work table](../../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/01-census-x64.work.txt) and the [per-function target counts](../sources/01-site-summary.tsv). The VM counted 50,388 instruction dispatches, 5,989 host calls and 1,270 frames. Of 43 active functions, two anonymous functions in `/cl-ppcre/repetition-closures.lisp` accounted for 18,936 dispatches, 37.6% of the total. The following source offsets identify this particular census. Do not encode the program IDs in the compiler.
 
 | Unit, local function and source start | Entries | VM instructions | Host calls |
 | --- | ---: | ---: | ---: |
@@ -264,7 +264,7 @@ For one configuration the elapsed-time change can be estimated as the sum of add
 
 Use two complementary mechanisms. A comparison needs only values already inside the window. An indexed read additionally needs heap evidence from the current entry. Keep both in the existing selected-call abstraction. The alternatives below explain their tradeoffs and use other primitives to illustrate the representation rules.
 
-**Character comparisons.** Register the case-sensitive monotone relations `CHAR<`, `CHAR<=`, `CHAR=`, `CHAR>=` and `CHAR>` at positive arity using the existing `comparison` parser in [text-forms.ts](../../../../../../apps/common-lisp/src/text-forms.ts) and the Mid relation table. Each character encoding is `16 × scalar + 11`. The multiplier is positive, and even the largest Unicode scalar fits in a positive signed i64 after tagging. Comparing encoded characters directly therefore preserves Unicode scalar order, including supplementary characters. Require the low nibble of **each** operand to be `11`. Combining words with a bitwise OR before checking the nibble can turn mixed inputs into a false match. Validate every argument even if an earlier comparison was false. A unary relation returns true after the character check. Leave case folding and general all-pairs distinctness to the existing implementation.
+**Character comparisons.** Register the case-sensitive ordered relations `CHAR<`, `CHAR<=`, `CHAR=`, `CHAR>=` and `CHAR>` at positive arity using the existing `comparison` parser in [text-forms.ts](../../../../../../apps/common-lisp/src/text-forms.ts) and the Mid relation table. Also admit `CHAR/=` at one or two operands, where pairwise and adjacent distinctness agree. Each character encoding is `16 × scalar + 11`. The multiplier is positive, and even the largest Unicode scalar fits in a positive signed i64 after tagging. Comparing encoded characters directly therefore preserves Unicode scalar order, including supplementary characters. Require the low nibble of **each** operand to be `11`. Combining words with a bitwise OR before checking the nibble can turn mixed inputs into a false match. Validate every argument even if an earlier comparison was false. A unary relation returns true after the character check. Leave case folding and general all-pairs distinctness to the existing implementation.
 
 ```text
 valid ← original primitive is still installed and callable without tracing
@@ -402,23 +402,24 @@ Use [native-sites.test.ts](../../../../../../apps/common-lisp/test/native-sites.
 
 Create a private worktree at the revision under examination. Use the [Gate playbook](../../../../../../tools/gate/docs/playbook-feature-tests.md) and [tailnet client notes](../../../../../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/01-usage.md). Run long commands inside a named tmux session. Keep ticket-specific scripts under `scripts/`, scheduler definitions under `gate/` and results and receipts under `sources/`. Gate uploads the selected tree. Commit the necessary inputs before a run intended as evidence.
 
-The following is the reproduction path for the existing sustained-service harness, with a fresh label and the base of this worktree. The first command installs dependencies and suppresses lifecycle scripts. The ordinary workspace suite is relevant after a change to the app. For a targeted iteration use the ticket's smallest reached test instead. The older service configuration replaces the timing recipe, so link only that timing definition in the measuring worktree.
+Use the following protocol in a separate worktree. Its driver reuses the PERF-07 service and PERF-08 ledger. The linked recipes cover only the new checks and the timing job. Avoid linking another timing recipe in the same worktree. Use a fresh label if this ticket's prior results are already present.
 
 ```sh
 npm ci --offline --ignore-scripts --no-audit --no-fund
-prior=ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification
 here=ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path
 route=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet
-npm run -s gate -- link "$prior/gate/82-service.ts"
+npm run -s gate -- link "$here/gate"
 "$route/gate" plan test --base 23216db
-"$route/gate" test --base 23216db --suites cl/service,cl/service-sbcl --no-supersede
+"$route/gate" test --base 23216db --suites cl/guarded-reads,cl/operation-service --no-supersede
 PATH="$(pwd)/$route:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" \
-  OUT="$(pwd)/$here/sources" tools/bench/uu.sh clperf09-service-control
-npm run -s gate -- unlink 82-service.local.ts
-python3 -B "$prior/scripts/51-summary.py" "$here/sources/clperf09-service-control.jsonl" --ranges
+  OUT="$(pwd)/$here/sources" tools/bench/uu.sh clperf09-ops-repeat
+python3 -B "$here/scripts/03-summary.py" "$here/sources/clperf09-ops-repeat.jsonl"
+python3 -B "$here/scripts/03-summary.py" "$here/sources/clperf09-ops-repeat.jsonl" --pairs
+npm run -s gate -- unlink 77-reads.local.ts
+npm run -s gate -- unlink 78-operations.local.ts
 ```
 
-The [service timing definition](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/82-service.ts) pins the third-party systems, schedules the correctness probe and submits measured work to uu's isolated timing CPU. For a changed protocol register the recipe in this ticket and link it in isolation. Keep the original controls and assign a distinct label to each run. Check the Gate receipt, tree, target architecture, actual counters, checksums, and work performed before interpreting the time. Use a narrowed `checkpoint --base 23216db --suites test/apps/common-lisp` for the workspace milestone after checking the plan. The workspace suite is registered for both architectures and both check modes. The coordinator handles integrated qualification.
+The [service timing definition](../gate/78-operations.ts) pins the third-party systems, schedules the correctness probe and submits measured work to uu's isolated timing CPU. For a changed protocol register the recipe in this ticket and link it in isolation. Keep the original controls and assign a distinct label to each run. Check the Gate receipt, tree, target architecture, actual counters, checksums, and work performed before interpreting the time. Use a narrowed `checkpoint --base 23216db --suites test/apps/common-lisp` for the workspace milestone after checking the plan. The workspace suite is registered for both architectures and both check modes. The coordinator handles integrated qualification.
 
 ### Separate diagnosis from measurement
 
@@ -446,3 +447,95 @@ The final record must name the operator family and input domain, show a represen
 - CTK-CL-PERF-11 owns hot library admission and cache policy, which determine how many service sites become reachable.
 - CTK-CL-PERF-12 evaluates the combined changes across clients, including costs that disappear in a single-operator experiment.
 - General heap imports, write barriers and arbitrary in-place allocation require a different memory proof. Revisit them only with evidence that checked reads and immediate operations leave the dominant cost unresolved.
+
+## 7. Implementation record and checked evidence
+
+### Where to start reviewing the code
+
+The implementation uses ordinary build-time specialization and leaves program admission to the deployment policy. Two code commits separate the changes so that a reviewer can inspect the character and memory semantics independently.
+
+| Commit | Entry point | Responsibility |
+| --- | --- | --- |
+| `4325d31` | [native-arithmetic.ts](../../../../../../apps/common-lisp/src/world/native-arithmetic.ts), `inlineOperator` and `inline` | Recognize standard character predicates, validate each argument, emit an unsigned i64 relation |
+| `a56a0ee` | [native-sites.ts](../../../../../../apps/common-lisp/src/world/native-sites.ts), `callOperator`, `verifySites` | Restrict indexed primitives to ordinary entries, recheck symbol, arity, PC and offsets |
+| `a56a0ee` | [native-frame.ts](../../../../../../apps/common-lisp/src/world/native-frame.ts), `frameLayout` and `pack` | Assign a bounded group for each selected read, then populate it after primary inputs |
+| `a56a0ee` | [native-reads.ts](../../../../../../apps/common-lisp/src/world/native-reads.ts), `readInputs` and `packReads` | Recover input sources at build time and sample live heap fields at runtime |
+| `a56a0ee` | [native-mid.ts](../../../../../../apps/common-lisp/src/world/native-mid.ts), `guardedCall` | Check validity and both operands before publishing one result |
+| `a56a0ee` | [native-stack.ts](../../../../../../apps/common-lisp/src/world/native-stack.ts), `planStack` | Decline packed entry for a root requiring ordinary per-entry projections |
+| `a307794` | [service worker](../scripts/02-service.mjs), [driver](../scripts/02-drive.py), [audit](../scripts/03-summary.py) | Hold membership fixed while varying operation selection |
+
+As a minimal policy example, `native(nativeWindow).specialize(c => c.kind === 'call')` admits the ordinary operators and declines independent stack, loop and arithmetic-kernel candidates. A paired control can separately decline the two indexed reads. A graph description is passive. Requesting sites and transfers computes the actual layout and sampling plan.
+
+```ts
+const comparisonsOnly = native(nativeWindow).specialize(c =>
+  c.kind === 'call' && c.operator !== 'SCHAR' && c.operator !== 'SVREF')
+const allCalls = native(nativeWindow).specialize(c => c.kind === 'call')
+const graph = allCalls.extend(bytecodeCompiler(world, form), world)
+const stages = graph.stages().describe()
+const sites = graph.get('sites').functions[functionId]
+const offsets = sites.layout.reads
+const entries = graph.get('transfers')[functionId]
+```
+
+Here `comparisonsOnly` still includes the pre-existing arithmetic and identity operations. It means “only comparisons among the new operations” in the experiment. A policy comparing two configurations must hold all other decisions constant.
+
+### Walk a nested example
+
+The [new test suite](../../../../../../apps/common-lisp/test/native-reads.test.ts) defines `(defun nested-at (v i j) (schar (svref v i) j))`. Supply a vector containing `"a😀b"`, choose element zero and character one. Both reads can be completed by one straight-line projection plan when the arguments are already live.
+
+```text
+incoming live v, i, j                       ordinary frame lanes
+      v, i ──→ check general vector ──────→ [1, v, i, string-handle]
+                                             │
+                                      checked result
+                                             │
+             j ──→ check direct string ←─────┘
+                       │
+                       └──────────────────→ [1, string-handle, j, #\😀]
+
+in the window
+  check actual SVREF and operands → one string-handle packet
+  check actual SCHAR and operands → one character packet
+```
+
+A literal word is a `bigint`. An input-lane offset is a JavaScript number. The compiler resolves copies through the stack, direct arguments, direct lexical reads, direct stores and bindings. It stops at a conditional control split or a mandatory service. The packet coming back from a service can itself be a new input at the following entry. An arbitrary computed arithmetic expression is not re-evaluated in the packer. An unavailable source leads to the ordinary call.
+
+The engine stores one group for each selected PC. Its four fields are a raw validity flag and three Lisp words. A transfer clears the flags before filling the groups. A dependent read may use the previously sampled value. The packer overwrites the current result with the non-object fixnum zero before attempting the parent read, so a failed parent cannot cause the child to look up a handle left over from the last invocation. A failed parent guard in generated code immediately publishes the original call. No later candidate can consume the speculative child as a committed result.
+
+The primitive's own language behavior still controls negative cases. A traced operation is visible once. A redefinition during index evaluation can change the current cell without changing the previously evaluated callee. An observer may trigger collection at publication, with the activation already owning its live words. A type error after an earlier false character comparison must still report the offending value. The tests exercise these distinctions with native images, execution of the same Mid via WebAssembly and the ordinary Lisp machine.
+
+### Measure how much of the service changed
+
+The [distribution script](../scripts/01-site-summary.py) reads the hashed PERF-08 diagnostic record. Its [output](../sources/01-site-summary.tsv) locates 378 direct `SCHAR` calls inside the two leading functions. `SVREF` and the case-sensitive relations occur in other functions. The experiment therefore uses two admission sets. One includes the functions from the highest-dispatch library file. The wider set includes active functions with at least one observed direct occurrence of a new operator. The latter gave ten function identities and eight linked program pools. The compilation unit is a complete pool. Several function identities can select the same pool.
+
+For each worker the driver makes a private copy of the same image, verifies the input hashes before and after the run and checks the reply to each operation. The [PERF-08 ledger](../../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/01-ledger.mjs) reconciles host calls with actual machine frames, program ownership and native service requests. It runs only in diagnostics. An application-only control exercises the previous entry policy without admitting the library functions. The native comparison holds the selected identities fixed and disables independent whole-function optimizations.
+
+[Gate r11158](../sources/03-service.log) passed the native and independent execution fixtures and the complete-service census on [x86-64](../sources/03-work-x64.txt) and [AArch64](../sources/03-work-arm64.txt). These work counts are totals for two reports. The architectures agreed on all columns below. Absolute VM instruction counts can vary between independently built images, so each within-image comparison verifies that its paired variants have identical VM instruction and link counts.
+
+| Functions and operations | Native invocations | Services | Fast calls | Guard misses | Words in | Words out |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Application only | 602 | 854 | 38 | 0 | 1,154 | 1,428 |
+| Two leaders, previous operators | 2,832 | 3,696 | 1,404 | 0 | 8,256 | 3,936 |
+| Two leaders, new operators | 2,454 | 3,318 | 1,782 | 0 | 10,146 | 3,558 |
+| Wider set, previous operators | 6,710 | 9,222 | 2,064 | 0 | 18,224 | 12,346 |
+| Wider set, add comparisons | 6,564 | 8,638 | 2,648 | 0 | 18,420 | 10,874 |
+| Wider set, add indexed reads | 5,802 | 7,876 | 3,410 | 2 | 21,792 | 9,968 |
+
+The wide comparison removes all 354 direct `CHAR<=` calls and all 230 direct `CHAR=` calls. Twenty-six host calls to `CHAR=` remain because they did not originate at direct sites in this example. Indexed reads remove 618 of 620 direct `SCHAR` calls and all 144 `SVREF` calls. The combined total is 1,346 fewer host calls, 1,346 fewer native service requests and 908 fewer generated invocations. Some service continuations were already handled without a generated invocation. These counters need not decrease together.
+
+Transfer volume increases overall by 1,190 Lisp words across those two reports. To calculate it add inputs and outputs in each treatment and subtract the control. This includes changes to the demand for existing arguments and function cells, along with the three new words per successful sample. The counters do not measure traffic in raw control fields or the total bytes copied by the linker. That is why the experiment has a separate timing phase.
+
+### Explain the residual misses before proposing another optimization
+
+The second diagnostic pass [r11181](../sources/04-guard-path.log) attached an observer to the ordinary differential worker and recorded only the bytecode slice and operand kinds at a rejected call. A successful call does not publish an event at its own PC, so the earlier count reconciliation remains necessary. Both [uu](../sources/04-miss-x64.txt) and [bling](../sources/04-miss-arm64.txt) reported the same call once per report.
+
+```text
+/cl-ppcre/scanner.lisp    anonymous function 14    source start 17076
+resume 153    1-        compute a fixnum from the preceding operand
+       154    one       project the primary value
+       155    SCHAR     actual operands are string and fixnum
+```
+
+The operand types at PC 155 are valid, but the index is the result of a previous guarded call in the same generated region. It was unavailable to the straight-line copy analysis when the activation entered. Supplying the original index would be unsound. Predicting an arithmetic result and validating it on use is possible, but duplicates work in the packer and targets only one call per report in this profile. Retain the ordinary dispatch here. No code in the compiler identifies the scanner.
+
+The same Gate request checked all ordered pairs of six scalar boundaries, including both sides of the surrogate gap and the transition from BMP to supplementary scalars. At each of the 36 pairs, the suite compares the six generated predicates with the ordinary machine. A separate test prepares a valid read, mutates the same vector at the same index, collects, and re-enters through a branch without prepared evidence. It observes the new value. This distinguishes an actual lifetime check from an identity-only test.

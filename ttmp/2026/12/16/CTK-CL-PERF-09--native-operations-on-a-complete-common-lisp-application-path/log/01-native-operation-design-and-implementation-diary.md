@@ -297,3 +297,66 @@ tmux new-session -d -s ctk09-03-service -c /tmp/ctk-perf09-reads '( ttmp/2026/12
 ```
 
 Gate `r11158` subsequently passed all four items with the additional cell-replacement checks and service verification. [The x64 work log](../sources/03-work-x64.txt) and [the arm64 work log](../sources/03-work-arm64.txt) both show the same two-report reduction of 378 `SCHAR` host calls for the two leaders. With all ten active function identities selected, the candidate treatments avoided 1,346 of 1,348 direct target calls. Read the follow-up step for the transfer costs and paired timing study.
+
+## Step 5: Isolate missed guards and ablate the measured service
+
+The first complete comparison accounted for every removed host call. Its two unresolved `SCHAR` calls warranted a targeted diagnostic before timing could inform adoption. I added an observer to the diagnostic flavor only and recorded the actual resumption slice. The timed process installs no ledger and uses no observer.
+
+### Prompt Context
+
+**User prompt** — See Step 1, measure and revise the design based on new facts.
+
+**Assistant interpretation** — Show successes and failures in a complete service and avoid a change designed specifically for the remaining isolated call.
+
+**Inferred user intent** — Keep compiler design decisions attributable to reproducible measurements and the actual language semantics.
+
+**Commits** — `a56a0ee` implemented guarded indexed reads. `a307794` recorded the worker selection, differential protocol and verified controls used for the clean timing experiment.
+
+### What I did
+
+- Added `scripts/02-service.mjs`, `scripts/02-drive.py`, `scripts/03-summary.py` and `gate/78-operations.ts`. Reused PERF-07's service consumer and PERF-08's program attribution. The ticket-specific parts select operations from the observed admission set, reconcile the guard and request deltas, and schedule two controlled comparisons.
+- Submitted `r11172` with `tools/bench/uu.sh`. The only worktree addition at submission was the log being written under `sources`, so the receipt records `a307794 + changes`.
+- Added a diagnostic observer recording only the call location, verified instruction names and heap kinds for rejected guards. Checked scalar boundary pairs and stale evidence across entry paths.
+- Recorded the implementation path and diagnostic totals in section 7 of the guide. Checked the narrowed milestone plan against `23216db`.
+
+### Why
+
+The complete application uses more than one kind of value-producing operation. The largest two closures can test the marginal value of string reads. They never evaluate the other candidates. Additional members selected by actual dispatch are required to attribute the other guards.
+
+### What worked
+
+Both targets passed `r11181`, including 36 scalar pairs across all six ordinary predicates, a repeated projection after a service and branch, and the seven diagnostic treatment workers. [x64 evidence](../sources/04-miss-x64.txt) and [arm64 evidence](../sources/04-miss-arm64.txt) agree on the exact missed site and original argument kinds.
+
+### What didn't work
+
+The straight-line plan cannot predict the index computed by `1-` in `scanner.lisp` at the only missed PC. This costs one outstanding `SCHAR` request per report. No command failed in this step.
+
+### What I learned
+
+A selected site and correct runtime operand types do not prove availability at entry. The index is only computed at PC 153, the same location where the activation resumes. The call at PC 155 must still check the index. Predicting arithmetic in the packer for this sole call would add another implementation of part of the operator grammar.
+
+### What was tricky to build
+
+Some services already avoid a generated invocation because the next instruction requires immediate work. Counting one saved invocation per removed host call would overstate the benefit. Use the actual invocation counter.
+
+### What warrants a second pair of eyes
+
+Compare the original and later diagnostic work counts, especially the two `SCHAR` misses, with the observer enabled only in the second diagnostic. Check link and dispatch counts within each paired comparison. Absolute dispatch totals vary between independent image builds.
+
+### What should be done in the future
+
+Assess the clean timing distributions and scope any adoption claim to the measured treatment. Refresh the article evidence after integration if other ticket changes alter admission.
+
+### Code review instructions
+
+Begin with the release-independent `01-site-summary.tsv`. Trace the matching predicate in `02-service.mjs`. Inspect the checks in `02-drive.py` and verify the single selected call sequence in the recorded logs.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11158 cl/operation-service@x64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/03-work-x64.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11158 cl/operation-service@arm64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/03-work-arm64.txt
+tmux new-session -d -s ctk09-clperf09-ops -c /tmp/ctk-perf09-reads '( PATH="$(pwd)/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$(pwd)/ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources" tools/bench/uu.sh clperf09-ops ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-ops.log 2>&1'
+tmux new-session -d -s ctk09-04-guard-path -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/guarded-reads,cl/operation-service --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/04-guard-path.log 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11181 cl/operation-service@x64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/04-miss-x64.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11181 cl/operation-service@arm64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/04-miss-arm64.txt
+npm run -s gate -- plan checkpoint --base 23216db --suites test/apps/common-lisp,cl/operation-service
+```

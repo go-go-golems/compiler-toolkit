@@ -91,6 +91,9 @@ def run(pinned,trial,label='check',commit='working-tree'):
             print('ADMISSION',json.dumps(dict(leader=leader,cohort=cohort)),flush=True)
             for key,row in results.items():
                 print('WORK',key,json.dumps(row,separators=(',',':')),flush=True)
+            misses = report(rows[-1])['after']['profile']['guardMisses']
+            assert len(misses)==results['all']['misses']
+            print('GUARDS',json.dumps(misses,separators=(',',':')),flush=True)
             for ref,change,ops in [('leader-base','leader-all',indexed),('base','chars',relations),('chars','all',indexed)]:
                 a,b = results[ref],results[change]
                 assert (a['dispatch'],a['links'])==(b['dispatch'],b['links'])

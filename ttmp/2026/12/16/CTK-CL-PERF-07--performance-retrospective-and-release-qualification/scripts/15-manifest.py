@@ -82,6 +82,8 @@ additions('de9cb0b','scanner and initial capacity',('52-','83-'))
 additions('4cd6823','preparation before service',('52-','53-','83-','85-'))
 additions('b45cc69','service worker reused by GC-01',('52-','83-'))
 additions('3c0dc12','stack selection census',('18-','87-'))
+additions('23216db','stack dispatch census',('18-','19-','87-'))
+additions('dff0225','service harness used by PERF-08',('50-ctk','50-drive'))
 
 if __name__ == '__main__':
     print('owner','use','commit','path','object','git_oid',sep='\t')

@@ -606,3 +606,71 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 ```
 
 The original command used the three selected chapters of the pinned data. Its Gate result was `PASS` on tree `1c961392fd30aa21` after 27:03.
+
+## Step 9: Check actual native entries and close the first qualification matrix
+
+The stack selection census now distinguishes plans, dispatches and accepted continuations. The integrated checkpoint and all six upstream system runs have a final verdict. I joined these with the prior language results before making a recommendation.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Committed the added dispatch observations in `23216db` and recorded the two service helper changes used in PERF-08 at `dff0225`.
+- Recovered the existing Gate requests from the scheduler after a client disconnect. Extracted the six application receipts with `scripts/14-receipts.sh`.
+- Verified the 12 timing receipts, input manifest, language join, dispatch analysis and upstream totals using the replay below.
+
+### Why
+
+A planner can accept code whose surrounding workload never invokes it. A job client can disconnect while the scheduler continues the tests. Both situations require a second observation before reporting the result.
+
+### What worked
+
+- `r11130` passed 2,894 cases per host. The same positive control as `r11126` recorded an actual chain. Five planned functions were never entered. Four entered once each with 28 continuations in total and no accepted chain.
+- `r10833` passed the integrated checkpoint in 215.6 minutes with 2,640 items run and 50 already proven. `r10894` passed six suites in 192.7 minutes. Each upstream result checked 1,624 perltestdata cases and 80 simple cases. Five upstream exclusions remain.
+- The final replay printed `all-matched`. The manifest has 147 records including the later instrument changes.
+
+### What didn't work
+
+The waiting client `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r10894` ended with `gate: the connection closed` in `sources/14-combined.resumed2.txt`. The status query retrieved its final PASS. In this ticket, `rg -n 'scope|budget|stack|recommen' ../../../../../../apps/common-lisp/README.md` reported `rg: ../../../../../../apps/common-lisp/README.md: IO error for operation on ../../../../../../apps/common-lisp/README.md: No such file or directory (os error 2)`. I repeated the lookup at the repository root. A later search for total labels, `rg -n 'unhandled|TOTAL|total|failures|passing|success' ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/r10894-asdf-native-ppcre-preload-x64.txt`, had no matches. The fixture runner logs totals as `checked`.
+
+### What I learned
+
+All four executed plans have the name `(SETF %F)`. A lexical binding need not match a global function cell of that name. We measured no accepted chains. We did not record a specific failing predicate for each attempted transition.
+
+### What was tricky to build
+
+The worker receipt only establishes a Gate result. The test logs supply the suite-specific exclusions. Repeated output from a loader can give two copies of a line, so the replay tests for the presence of each total in each deployment.
+
+### What warrants a second pair of eyes
+
+The two excluded pathname names and ten current failures deserve separate language work. Recheck identity and debugger visibility as the next continuation protocol becomes available.
+
+### What should be done in the future
+
+Use the same release matrix with a separate request that proves admission to the new optional path in PERF-12.
+
+### Code review instructions
+
+Start at `sources/14-combined.status.txt` and the six `r10894-*.txt` logs. Read `sources/19-dispatch.txt` beside `scripts/18-scope.mjs`. The earlier language join remains `sources/17-comparison.txt`.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r10894
+bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/14-receipts.sh ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate r10894 combined
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/19-scope.py --dispatch > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/19-dispatch.txt
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/15-manifest.py > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/15-inputs.tsv
+set -eo pipefail; python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/13-audit.py|cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/13-timings.tsv; python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/15-manifest.py|cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/15-inputs.tsv; python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/02-compare.py r10818 --stack r10823 |cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/17-comparison.txt; python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/19-scope.py --dispatch |cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/19-dispatch.txt; for f in ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/r10894*.txt; do grep -Fq '1624 checked' "$f"; grep -Fq '80 checked' "$f"; done; echo all-matched
+```

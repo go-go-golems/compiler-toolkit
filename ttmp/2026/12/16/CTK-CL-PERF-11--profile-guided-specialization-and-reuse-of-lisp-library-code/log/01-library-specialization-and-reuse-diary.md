@@ -148,3 +148,185 @@ The ticket is intentionally limited to documentation and offline analysis at thi
 ### Validation and local commit
 
 `docmgr doctor --ticket CTK-CL-PERF-11 --stale-after 30` reported `All checks passed`. A first Markdown link scan interpreted the inline Python call `docs['read'](...)` as a link. Excluding inline code found 54 links, all resolving. The first `git add -- ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code` failed with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/ctk-perf11-library/index.lock': Read-only file system`. I requested the same scoped local Git operations with worktree metadata access.
+
+## Step 3: Bind training observations to the restored image
+
+**Design commit:** `9e44fce` — `docs(cl): design image-bound library feedback from measured work`.
+
+**Base merge:** `88a4a6f` — merge `dff0225`, the coordinator's shared service protocol and attribution worker, preserving the design commit.
+
+The coordinator confirmed delivery of the guide to `/ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance/CTK-CL-PERF-11 Profile guided library compilation.pdf`. The first implementation binds the bytes to the profile at construction and carries the derived program identity into both deployment paths.
+
+### Prompt Context
+
+**User prompt:** Same request as Step 1. The coordinator approved implementation after delivery and specified `dff0225` as the new Gate base.
+
+**Assistant interpretation:** Make the saved-image profile usable by host code without any dependency on the research scripts. Preserve the ordinary restoration path and the existing meaning of entry offers.
+
+**Inferred user intent:** Support reproducible policy selection across worker processes with stable identity and independently validated compiler inputs.
+
+### What I did
+
+- Ran `git merge --no-edit dff0225` in the dedicated branch. `python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/02-library-candidates.py | cmp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/02-library-candidates.tsv -` confirmed that the adjacent merged reader recovers all rows.
+- Updated the guide with PERF-08's uninstrumented `r11142` result. Each rotation of the repetition file took longer than VM. Across 1,000 reports the median paired increase was 842.89 ms. Calls alone and VM dispatch counts alone both need independent time comparisons.
+- Added `./node-feedback`. A private image copy is hashed by the existing Node digest. Its restore delegates to the common `resume` helper. Only that path supplies an identity to the verified pool installation. Both scheduling branches qualify program ordinals before applying any filter.
+- Built the bounded feedback record with the current artifact and wire helpers. The owner records one observation per eligible training callback and provides ordered toolkit collections. Added tests for colliding spans, shared pools, original byte-buffer mutation, raw restoration, replacement definitions, malformed inputs and live versus detached observations.
+- Linked `ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate` through `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate link ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate`. Ran `tmux new-session -d -s ctk11-image -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/feedback --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/03-image.log 2>&1"`.
+
+### Why
+
+A profile digest supplied as a separate argument would rely on the caller to connect the right bytes. Keeping the private byte copy and the hash with one Node owner avoids this class of mistake. The portable world sees only an optional identifier. It retains no image buffer for pending programs.
+
+### What worked
+
+[Gate request r11152](../sources/03-image.log) passed the focused `cl/feedback` check on x86-64 and AArch64. This includes the application type check, the Node workspace export probe, training under `TK_CHECKS=1` and restored execution through the existing WebAssembly-backed test linker. Worker execution took four seconds. This is a narrowed check, separate from the later native integration exercise.
+
+### What didn't work
+
+- `ls -d node_modules* || true` reported `zsh:1: no matches found: node_modules*`. The root Gate CLI runs TypeScript directly. No local dependency installation was needed.
+- `ls -la ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate || true` reported `ls: cannot access 'ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate': No such file or directory`. I created the ticket directory and added the numbered configuration.
+- `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate plan test --base dff0225 |head -18` failed while building Gate's temporary Git index with `error: unable to create temporary file: Read-only file system` and `fatal: updating files failed`. Running the same plan with scoped Git metadata access succeeded. At that time the branch contained documentation only and the plan listed zero demands.
+
+### What I learned
+
+The application package can provide the Node operation as a subpath alongside its filesystem and foreign interfaces. Existing toolkit collection filtering retains handles while a detached description remains an earlier snapshot. The test witnesses both after further entries.
+
+### What was tricky to build
+
+`Buffer` is a subtype of `Uint8Array` with its own behavior for slices. Copying the entire supplied view with `new Uint8Array(bytes)` keeps hashing and restore on identical bytes even if the caller overwrites the input buffer. The image byte budget is checked before that copy.
+
+### What warrants a second pair of eyes
+
+Check the pending activation conflict boundary with the ABI work. Verify that mixed backend groups cannot share a compiled target based only on file or callback descriptions. Confirm that all observation and restore timing stays outside the uninstrumented request block.
+
+### What should be done in the future
+
+Implement target callbacks, verify grouped ownership, demonstrate a real hit in a new process and measure independent cohorts. Full workspace checks are still pending.
+
+### Code review instructions
+
+Read `apps/common-lisp/src/node-feedback.ts` first, then trace `resume → restoreImage → Machine.installPools`. Review the field-level malformed records in `test/feedback.test.ts` alongside the actual artifact and wire helpers.
+
+### Technical details
+
+`cl/feedback` deliberately runs only focused checks, needed for a short edit loop. The subsequent checkpoint retains the application tests in both modes. No timing or correctness test ran on the local workstation.
+
+## Step 4: Resolve a backend after admission and group only compatible programs
+
+**Previous implementation commit:** `f2be626` — `feat(cl): train and replay bounded image-specific entry observations`.
+
+The separate image identity and admission callbacks are now in place. This step lets an admitted program choose a backend while retaining the ordering, lifetime and reentrancy rules of the existing plans.
+
+### Prompt Context
+
+**User prompt:** Same request as Step 1. The coordinator asked for measurements of different cohorts, including rejected decisions, and an explanation of how to use the new API in combined controls.
+
+**Assistant interpretation:** Extend the existing plan grammar without introducing a second grouping mechanism. Document the behavior for users who specialize one program and share another backend across many programs.
+
+**Inferred user intent:** Preserve composability of arbitrary backend choices and keep decisions independently testable.
+
+### What I did
+
+- Added a function alternative to the providers accepted by `onInstall` and `onEntry`. The `dynamic` flag in their descriptions reports this choice. A factory receives the same event as the preceding admission predicate. Inspecting plans does not run these callbacks.
+- Partitioned grouped owners by resolved backend and group label. Kept a separate list of groups in order of first acceptance. A deployment without a grouping function needs only a singleton group per owner.
+- Extended the existing recursive activation and sequential source tests, added interleaved groups A, B, A and a later distinct label, and documented the API in `apps/common-lisp/README.md`.
+- Ran `tmux new-session -d -s ctk11-plans -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/feedback --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/04-plans.log 2>&1"`.
+
+### Why
+
+A file label is insufficient once each accepted program may select a different linker, proof filter or observer. A backend's help and description omit executable behavior. Comparing object identity reuses deliberately shared instances and keeps independent choices separate.
+
+### What worked
+
+[Gate request r11166](../sources/04-plans.log) passed on uu and bling. It ran the application type check with the profile, installation and entry tests under checks, covering native windows and WebAssembly execution. The scheduled items took eleven seconds. The recursive test observed a single target choice for the accepted third entry, with suspended callers, dynamic bindings and multiple values preserved.
+
+### What didn't work
+
+The combined `git add -- apps/common-lisp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code && git diff --cached --check -- apps/common-lisp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code && git diff --cached --stat -- apps/common-lisp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code && git commit -m 'feat(cl): train and replay bounded image-specific entry observations' -- apps/common-lisp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code && git rev-parse --short HEAD && git status --porcelain` command received `The automatic permission approval review did not finish before its deadline.` The review explicitly allowed one retry. I narrowed staging to the named files, checked the index and committed separately. These local operations succeeded. No Gate job failed in this step.
+
+### What I learned
+
+An A, B, A experiment needs a third group with a different label on A to catch incorrect outer-map traversal. The expected order for the fixture is A for the shared label, B for the same label and finally A for the other label. Release counts confirm separate ownership.
+
+### What was tricky to build
+
+The pending offer is removed before both callbacks. A recursive call can therefore continue in bytecode during either one. The accepted callback must see the original entry object, including the same offer number. The static unfiltered path constructs no callback event.
+
+### What warrants a second pair of eyes
+
+Verify behavior when a callback creates a fresh backend for every program. This is a valid deployment that intentionally prevents grouping across programs. Check that per-program specialized variants and the control use the same linking partition in timing trials.
+
+### What should be done in the future
+
+Extend the shared service harness at its image-opening and reply-validation boundaries. Use the same producer bytes in distinct processes to train, select, build, verify hits and test changed inputs. Report the cold, warm and rejected choices independently.
+
+### Code review instructions
+
+Read `InstallPlan.install` and `Machine.activate` beside the dynamic tests in `install.test.ts` and `entry.test.ts`. The branch base is `dff0225`. The application itself imports no script from the research ticket.
+
+### Technical details
+
+The working clock jumped by several hours between the earlier Gate receipt and staging the implementation commit. The execution times above come from Gate receipts. They do not include that gap.
+
+## Step 5: Derive a library cohort and prove reuse between independent processes
+
+**Previous implementation commit:** `b9de4d1` — `feat(cl): choose per-program backends and partition compatible install groups`.
+
+The service now has three independent sources of evidence. A census counts dispatched operations, public feedback counts function entries and a proof-only backend describes eligible operator sites. The application imports none of the study scripts. The study itself requests normal compiler stages instead of copying the native operator eligibility rules into Python.
+
+### Prompt Context
+
+**User prompt:** Same request as Step 1. The coordinator requested comparison of real cohorts, including visible negative decisions, and authorized two additions to the existing PERF-07 protocol.
+
+**Assistant interpretation:** Validate both the public API and the chosen deployment on real workloads before the controlled study. Keep fresh processes and compare application output to SBCL independently.
+
+**Inferred user intent:** Avoid a new optimization that saves instructions on paper but costs more time in deployment.
+
+### What I did
+
+- Extended `50-ctk.mjs` with an image-opening callback and `50-drive.py` with an explicit expected response, a reusable block checker and a timed launch-to-ready measurement. Preserved the existing service interface for the earlier studies.
+- Added [the driver](../scripts/05-study.py), [Node worker](../scripts/05-worker.mjs), [policy calibration](../scripts/05-policy.py), [independent changed input](../scripts/05-heldout.txt) and [result reader](../scripts/06-read.py). The initial selector screens the library cohort using both aggregate fraction and absolute count relative to the observed library population.
+- Ran `tmux new-session -d -s ctk11-proof -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/library-profile --arch x64 --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/05-proof.log 2>&1"`. Captured the result via `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11188 cl/library-profile --tail 20`.
+- Extended the suite from a fresh-process proof to all scheduling and guard variants, with a separate SBCL command. Ran `tmux new-session -d -s ctk11-service -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/library-profile,cl/library-reference --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/05-service.log 2>&1"`. Captured both the reference and service jobs using `gate log r11201 cl/library-reference --tail 12` and `gate log r11201 cl/library-profile --tail 29` through the same client.
+- Removed mutable fields and update methods from the public observation handles. A private counter can change through the recording owner while callers hold a frozen view. Ran `tmux new-session -d -s ctk11-views -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/feedback --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/05-views.log 2>&1"` for the new JavaScript immutability check.
+
+### Why
+
+A standalone consumer test which shares a JavaScript object with the producer can accidentally measure already-open code. Here each process exits before the next starts. Only the exact image, bounded profile, external selection data and owner-only products cross the process boundary.
+
+### What worked
+
+- [r11188](../sources/05-proof.log) passed the initial x86-64 probe. Its candidate operators included 2,300 of 5,504 direct library calls. Two products totaling 215,696 bytes were stored, hit with a different input and independently invalidated by a build or site change.
+- [r11201](../sources/05-service.log) passed on both architectures. The [job records](../sources/05-service.txt) identify two groups from 4 programs on each host. The [SBCL job](../sources/05-reference.txt) confirmed both training and held-out replies. The latter includes two rejected input lines, a new service name, and status and latency values at the decision boundaries.
+- [r11221](../sources/05-views.log) confirmed that JavaScript cannot overwrite a view while its counts continue to advance. Both architecture checks passed.
+- The corpus ranks maximum entry count and maximum dispatch count differently. On both hosts the four-program candidate removed 13,230 VM instructions per training report, yet omitting a comparison left this metric unchanged. Generated work must be measured separately.
+
+### What didn't work
+
+`ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --help |grep -E 'arch|host|request' |head -8` reported `gate: unknown argument --help`. The Gate user guide section 4.4 documents `--arch x64` and focused suite selection. Early `gate log r11188` queries while the job was active had no completed items. The final log was available once the request finished.
+
+### What I learned
+
+Each producer's digest and a few VM counts differed. The cohort remained the same on the checked hosts. Matching exact bytes within each study permits this variation without assuming identical generated code or transferring arbitrary ordinals between unrelated images.
+
+### What was tricky to build
+
+The count of direct calls with a supported operator can overestimate specialization. Multiple PCs within one function can share a name. The study's intersection therefore screens candidates by name, then uses the existing site proofs and guards. A worker requesting the verified graph returns no executable after inspecting it, so its diagnostic result is separate from the deployment timings.
+
+### What warrants a second pair of eyes
+
+The selection test is conservative. It requires reductions in both request-block time and launch plus block in every paired training rotation. A candidate may still be useful for a different deployment horizon. Review the individual paired differences and the independent changed-input results before interpreting a rejection.
+
+### What should be done in the future
+
+Run the controlled timing request and the final checkpoint, validate the returned rows against this exact revision, and update the guide with the empirical decision.
+
+### Code review instructions
+
+The path from `gate/78-library.ts` to `05-study.py` starts the same service driver with a pinned image, separate directories, fresh processes and independent controls. Review the opportunity ranking in `05-policy.py` and the producer and consumer product assertions before considering timing.
+
+### Technical details
+
+The timing enrollment uses the prior 275 s for 16 measured workers and 142 s for the checked nine-worker setup. The timeout also allows 18.26 s per block, the slowest PERF-07 report throughput expressed as block time, and uses the checked launch cost for all 77 processes. The estimate and timeout are expressed directly in the ticket's Gate configuration.
+
+**Handle hardening commit:** `c7e3010` — `fix(cl): expose read-only live feedback handles to JavaScript`.

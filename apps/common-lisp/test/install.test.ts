@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
-import { native, onInstall, restore, Session, type NativeLink } from '../src/index.ts';
+import { native, onInstall, restore, Session, type NativeLink, type ProgramSource } from '../src/index.ts';
 import { web } from './native-web.ts';
 
 function fixture() {
@@ -17,10 +17,15 @@ function fixture() {
 
 test('source installation is sequential and grouping is limited to restored pools', t => {
   const linked: number[] = [];
-  const plan = onInstall(native((program, words) => {
+  const compiler = native((program, words) => {
     linked.push(words.length);
     return web(program, words);
-  })).when(unit => unit.file === 'inputs').groupBy(() => assert.fail('source grouping'));
+  });
+  const plan = onInstall(source => {
+    assert.equal(source.file, 'inputs');
+    assert.equal(source.program, undefined);
+    return compiler;
+  }).when(unit => unit.file === 'inputs').groupBy(() => assert.fail('source grouping'));
   const s = new Session().use(plan);
   t.after(() => s.close());
   s.evaluate('(defun prior (x) (+ 10 x)) (defparameter *saved* (prior 32))', 'inputs');
@@ -45,14 +50,14 @@ for (const [name, link] of [['native', nativeWindow], ['web', web]] as const)
       assert.equal(e.id, 1);
       events.add(e.file);
     }));
-    assert.deepEqual(plan.describe(), { filtered: false, grouped: false });
+    assert.deepEqual(plan.describe(), { filtered: false, grouped: false, dynamic: false });
     plan.when(source => ['pair.lisp', 'center.lisp'].includes(source.file)).groupBy(source => {
       // Current restore has already captured both callbacks.
       plan.when(() => false).groupBy(() => assert.fail('edited during restore'));
       keys.push(source.file);
       return source.file;
     });
-    assert.deepEqual(plan.describe(), { filtered: true, grouped: true });
+    assert.deepEqual(plan.describe(), { filtered: true, grouped: true, dynamic: false });
     assert.match(plan.help().summary, /grouping/);
     assert.equal(keys.length + linked.length, 0);
     const s = restore(image, receiver => receiver.use(plan));
@@ -94,4 +99,47 @@ test('a later group failure releases every completed library exactly once', () =
   assert.throws(() => restore(fixture(), receiver => receiver.use(plan)), /later preparation failed/);
   assert.equal(opened, 2);
   assert.equal(closed, 1);
+});
+
+test('same labels partition by backend and preserve first accepted group order', () => {
+  const links: string[] = [], releases: string[] = [], visits: string[] = [];
+  const target = (name: string) => native((program, words) => {
+    links.push(name);
+    const handle = web(program, words);
+    return { ...handle, close() { releases.push(name); handle.close(); } };
+  }).observe(e => {
+    if (e.entry === 0) visits.push(name + ' ' + e.file);
+  });
+  const a = target('a'), b = target('b');
+  let last: ProgramSource | undefined;
+  const schedule: string[] = [];
+  const plan = onInstall(unit => {
+    assert.equal(unit, last);
+    schedule.push('backend ' + unit.file);
+    return unit.file === 'center.lisp' ? b : a;
+  }).when(unit => {
+    last = unit;
+    return ['pair.lisp', 'center.lisp', 'other.lisp'].includes(unit.file);
+  }).groupBy(unit => {
+    assert.equal(unit, last);
+    schedule.push('label ' + unit.file);
+    return unit.file === 'other.lisp' ? 'other' : 'same';
+  });
+  assert.deepEqual(plan.describe(), { filtered: true, grouped: true, dynamic: true });
+  assert.match(plan.help().summary, /per accepted program/);
+  assert.deepEqual(schedule, []);
+  const s = restore(fixture(), receiver => receiver.use(plan));
+  try {
+    assert.deepEqual(schedule, ['pair.lisp', 'center.lisp', 'pair.lisp', 'other.lisp']
+      .flatMap(file => ['backend ' + file, 'label ' + file]));
+    assert.deepEqual(links, ['a', 'b', 'a']);
+    assert.deepEqual(visits, []);
+    const { heap: h } = s.world;
+    assert.deepEqual(s.start(h.integer(3n)), [h.integer(16n)]);
+    assert.deepEqual(s.call(s.world.intern('CENTER'), h.integer(1n)), [h.integer(-1n), h.integer(1n)]);
+    assert.deepEqual(visits, ['a other.lisp', 'a pair.lisp', 'a pair.lisp', 'b center.lisp']);
+    assert.equal(s.describe().native.linked, 3);
+  } finally { s.close(); }
+  assert.deepEqual(releases.sort(), ['a', 'a', 'b']);
+  assert.equal(s.describe().native.liveBytes, 0);
 });

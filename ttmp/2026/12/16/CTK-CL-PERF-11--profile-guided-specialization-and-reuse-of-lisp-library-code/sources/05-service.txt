@@ -1,0 +1,48 @@
+r11201 cl/library-profile @x64 (job j11202 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11202/log, its last 22 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/library-profile: bash -ec TK_CHECKS=1 "$@" ctk python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/05-study.py /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc check
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11202/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-17T02:43:03.345Z
+    | #gate enforced: 576 of the tree's 11121 files (its declared inputs), traced
+    | PROFILE aa7ad85bfba949c1a18c8ad9b115446f653031b2169db14c0208dec966cf4621 calls 1254 programs 31 eligible {'total_eligible': 2264, 'total_direct': 5394, 'library_programs': 23} operator >=
+    | LEADERS {'frequency': [1467], 'work': [1561], 'second': [1553], 'pair': [1561, 1553], 'dense': [1531, 1540, 1553, 1561]}
+    | PRODUCTS linked 2 bytes 215696 capacity 215760 hits 2 new build misses 2 new site misses 2
+    | ARM leaders vm links 0 dispatches 49334
+    | ARM leaders frequency links 1 dispatches 42968
+    | ARM leaders work links 1 dispatches 38078
+    | ARM leaders second links 1 dispatches 41654
+    | ARM leaders pair links 2 dispatches 30398
+    | ARM guards vm links 0 dispatches 49334
+    | ARM guards dense links 4 dispatches 22874
+    | ARM guards omit links 4 dispatches 22874
+    | ARM guards observed links 4 dispatches 22874
+    | ARM deployment vm links 0 dispatches 42456
+    | ARM deployment grouped links 2 dispatches 20508
+    | ARM deployment empty links 2 dispatches 20508
+    | ARM deployment warm links 2 dispatches 20508
+    | ARM deployment frozen links 0 dispatches 42456
+r11201 cl/library-profile @arm64 (job j11203 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11203/log, its last 22 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/library-profile: bash -ec TK_CHECKS=1 "$@" ctk python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/05-study.py /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc check
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11203/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T02:43:03.114Z
+    | #gate enforced: 576 of the tree's 11121 files (its declared inputs), traced
+    | PROFILE 9978038a5a216cb4245d50bba1ab5ab411370bb3f0bc9bfb0bdabafeef33fb5a calls 1268 programs 31 eligible {'total_eligible': 2300, 'total_direct': 5504, 'library_programs': 23} operator >=
+    | LEADERS {'frequency': [1467], 'work': [1561], 'second': [1553], 'pair': [1561, 1553], 'dense': [1531, 1540, 1553, 1561]}
+    | PRODUCTS linked 2 bytes 206384 capacity 206448 hits 2 new build misses 2 new site misses 2
+    | ARM leaders vm links 0 dispatches 50275
+    | ARM leaders frequency links 1 dispatches 43909
+    | ARM leaders work links 1 dispatches 39019
+    | ARM leaders second links 1 dispatches 42595
+    | ARM leaders pair links 2 dispatches 31339
+    | ARM guards vm links 0 dispatches 50275
+    | ARM guards dense links 4 dispatches 23815
+    | ARM guards omit links 4 dispatches 23815
+    | ARM guards observed links 4 dispatches 23815
+    | ARM deployment vm links 0 dispatches 42652
+    | ARM deployment grouped links 2 dispatches 20704
+    | ARM deployment empty links 2 dispatches 20704
+    | ARM deployment warm links 2 dispatches 20704
+    | ARM deployment frozen links 0 dispatches 42652

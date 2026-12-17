@@ -367,16 +367,24 @@ class Resume {
   readonly world: World;
   readonly data: unknown[];
   readonly configure?: (session: Session) => void;
-  constructor(world: World, data: unknown[], configure?: (session: Session) => void) {
+  readonly identity?: string;
+  constructor(world: World, data: unknown[], configure?: (session: Session) => void, identity?: string) {
     this.world = world;
     this.data = data;
     this.configure = configure;
+    this.identity = identity;
   }
 }
 
 export function restore(bytes: Uint8Array, configure?: (session: Session) => void,
     limits?: ArtifactLimits, world = new World()) {
-  return new Session(new Resume(world, readImage(bytes, limits), configure));
+  return resume(bytes, configure, limits, world);
+}
+
+/** @internal A feedback owner supplies the digest of its own private bytes. */
+export function resume(bytes: Uint8Array, configure?: (session: Session) => void,
+    limits?: ArtifactLimits, world = new World(), identity?: string) {
+  return new Session(new Resume(world, readImage(bytes, limits), configure, identity));
 }
 
 /** Prepare source once. Every target owns its functions, cells and literals. */
@@ -389,7 +397,7 @@ export class Session extends KernelSession {
       if (input instanceof Resume) {
         this.initialized = this.submit(() => {
           input.configure?.(this);
-          return restoreImage(this.runtime(), input.data);
+          return restoreImage(this.runtime(), input.data, input.identity);
         });
       } else {
         const files = standardLibrary();

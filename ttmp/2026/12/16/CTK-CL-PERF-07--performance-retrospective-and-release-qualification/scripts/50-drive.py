@@ -37,7 +37,6 @@ def count(trial):
 
 
 def verify(row):
-    timed = row['trial'] == 'measure'
     engine, ready = row['engine'], row['ready']
     assert row['source'] == events['sample'] and row['inputs'] == events['inputs']
     assert [b['command'] for b in row['blocks']] == list(blocks(row['position']))
@@ -52,9 +51,15 @@ def verify(row):
             assert ready['installed'] == len(ready['groups']) < ready['selected'], ready
         closed = row['closed']
         assert closed['released'] == closed['linked'] and closed['liveBytes'] == 0
+    verify_blocks(row, answer)
+
+
+def verify_blocks(row, expected):
+    timed = row['trial'] == 'measure'
+    engine = row['engine']
     for block in row['blocks']:
         n = count(row['trial'])
-        assert block['verified'] == n and block['reply_sha256'] == sha256(answer*n).hexdigest()
+        assert block['verified'] == n and block['reply_sha256'] == sha256(expected*n).hexdigest()
         if timed:
             ns = block['latency_ns']
             assert len(ns) == n and min(ns) > 0 and sum(ns) <= block['elapsed_ns']
@@ -73,7 +78,7 @@ def verify(row):
             assert (after['heap']['allocations'] > before['heap']['allocations']) == (block['command'] == 'REPORT')
 
 
-def command_lines(p, engine, trial, position):
+def command_lines(p, engine, trial, position, expected=answer, launched=None):
     def read(prefix):
         line = p.stdout.readline()
         assert line.startswith(prefix), (engine, prefix, line)
@@ -93,6 +98,7 @@ def command_lines(p, engine, trial, position):
                     stack_bytes=stack, cpu_us=cpu, gc_cpu_us=gc_cpu, marks=marks)
 
     line = read(b'READY ')
+    timing = {} if launched is None else {'launch_to_ready_ns': perf_counter_ns() - launched}
     if engine == 'sbcl':
         version, release = line.decode().split()
         ready = dict(version=version, asdf=release)
@@ -101,7 +107,7 @@ def command_lines(p, engine, trial, position):
         ready = json.loads(line)
     for op in (b'PING\n', b'REPORT\n'):
         send(op)
-        assert p.stdout.readline() == answer, (engine, op)
+        assert p.stdout.readline() == expected, (engine, op)
     result = []
     timed = trial == 'measure'
     for name in blocks(position):
@@ -117,7 +123,7 @@ def command_lines(p, engine, trial, position):
             line = p.stdout.readline()
             if timed:
                 samples.append(perf_counter_ns()-sent)
-            assert line == answer, (engine, i, line)
+            assert line == expected, (engine, i, line)
             digest.update(line)
         elapsed = perf_counter_ns()-start if timed else None
         block = dict(command=name, before=before, after=snapshot(), verified=n, reply_sha256=digest.hexdigest())
@@ -125,18 +131,19 @@ def command_lines(p, engine, trial, position):
             block.update(elapsed_ns=elapsed, latency_ns=samples)
         result.append(block)
     send(b'END\n')
-    return dict(ready=ready, blocks=result, closed=json.loads(read(b'END ')))
+    return dict(ready=ready, blocks=result, closed=json.loads(read(b'END ')), **timing)
 
 
-def consumer(root, engine, trial, position, worker=here/'50-ctk.mjs', arguments=()):
+def consumer(root, engine, trial, position, worker=here/'50-ctk.mjs', arguments=(), expected=answer):
     if engine == 'sbcl':
         if trial == 'measure':
             (root/'measure').touch()
         cmd = ['sbcl','--noinform','--no-sysinit','--no-userinit','--disable-debugger','--script',str(here/'50-sbcl.lisp')]
     else:
         cmd = ['node','--conditions=ctk-source','--stack-size=4000',str(worker),engine,trial,*arguments]
+    launched = perf_counter_ns() if trial == 'measure' else None
     with subprocess.Popen(cmd, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
-        packet = command_lines(p, engine, trial, position)
+        packet = command_lines(p, engine, trial, position, expected, launched)
         p.stdin.close()
         assert p.stdout.read() == b''
         _, status, usage = os.wait4(p.pid, 0)

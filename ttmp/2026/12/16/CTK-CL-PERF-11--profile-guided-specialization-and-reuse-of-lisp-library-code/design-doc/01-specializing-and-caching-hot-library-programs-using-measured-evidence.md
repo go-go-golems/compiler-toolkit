@@ -9,6 +9,8 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/node-feedback.ts
+      Note: Image-bound program and function observations
     - Path: repo://apps/common-lisp/src/world/backend.ts
       Note: Entry and install deployment plans
     - Path: repo://apps/common-lisp/src/world/image.ts
@@ -19,6 +21,8 @@ RelatedFiles:
       Note: Verified site selection and grouped lowering
     - Path: repo://apps/common-lisp/src/world/session.ts
       Note: Restoration boundary and host setup
+    - Path: repo://apps/common-lisp/test/feedback.test.ts
+      Note: Identity and artifact cases
     - Path: repo://packages/run/src/native/window-store.ts
       Note: Existing native product identity and persistence
     - Path: repo://packages/toolkit/src/collection.ts
@@ -38,7 +42,7 @@ Suppose a service restores a Common Lisp image, serves requests and exits. A Lis
 
 This ticket develops that decision for a particular image. A training process records which functions run. A separate diagnostic estimates how much work they do. An author chooses a deployment using those observations. Each serving process restores the same bytes, uses that deployment to compile selected programs, and can reuse previously linked native products. When the evidence favors bytecode, retaining bytecode is a successful result.
 
-The starting point is commit `23216db`. Sections 2 and 3 describe measured behavior and existing code. Sections 4 through 9 specify the proposed change and its evaluation. Update the decisions after PERF-08 attribution and again after uninstrumented measurements. All TypeScript examples showing `feedback` or a backend callback are proposed interfaces.
+The starting point was commit `23216db`. We merged the shared measurement protocol at `dff0225` before implementation. Sections 2 and 3 explain the baseline. Sections 4 and 5 describe the interfaces implemented in `f2be626` and `b9de4d1`. The remaining sections cover the experiment, verification and measured decisions. The price model and selected cohort are examples of deployment choices. They do not impose a default policy on the application.
 
 ### 1.1 Supported domain
 
@@ -242,7 +246,7 @@ A separate backend per specialized program distinguishes local lambda ids. Progr
 
 A diagnostic row aggregates by operator within one lambda. It cannot distinguish two calls to the same operator at different PCs. The example therefore admits both eligible call sites. An author who has PC-level data can use the existing `site.pc`. Using an aggregate operator count to infer one exact PC would give false precision.
 
-### 4.4 Proposed signatures and callback timing
+### 4.4 Public signatures and callback timing
 
 ```ts
 // Node entry point. Both inputs use the existing artifact budgets.
@@ -389,6 +393,12 @@ The first row recorded direct calls to `>=` 360 times, `+` 276 times, `FUNCALL` 
 
 The full digest and all observed rows are in [the qualified candidate table](../sources/02-library-candidates.tsv). [The reader](../scripts/02-library-candidates.py) uses PERF-08's checked reader and validates dispatch and entry totals. Run it with the path of the PERF-08 ticket as its argument when using separate worktrees. Its inputs are the companion ticket's `sources/01-census-x64.txt` and `scripts/02-read.py`. No constant program ordinal from this table belongs in production code. A new application image requires new matching observations.
 
+### Timing update before implementation
+
+The independent, uninstrumented PERF-08 study `r11142` found that compiling the repetition file regressed every paired block. Across four rotations, the median additional cost for 1,000 reports was 842.89 ms against bytecode and 1,005.03 ms in addition to application-only compilation. The library-only arm removed 9,468 VM dispatches per report while introducing 1,416 invocations, 1,848 requested services and 6,096 words exchanged. Each arm recorded 11 collections per block. The underlying table is `CTK-CL-PERF-08/sources/clperf08-files.pairs.tsv`.
+
+The consequence is a change in deployment policy. Treat this file as a known negative control. Give the program with the largest dispatch count and the one with the largest entry count separate experiments. Also measure a cohort chosen by the fraction of direct calls eligible for guarded arithmetic or comparison, with entries and exits still charged to the program. Include a decision table listing rejected members and the observations that disqualified them. An empty profitable set is possible. No production default selects this library by name.
+
 ### 6.2 Join evidence without linking the application to a research script
 
 PERF-08's `scripts/01-ledger.mjs` observes machine operations in a diagnostic worker. The worker records its image digest next to `blocks`. For the `REPORT` block, `after.profile.rows` contains program ordinal, local id, root and body spans, optional name, entries, VM dispatches, native services, operation counts, direct names and host invocations. It obtains ordinals from the ordered argument to `installPools`. Programs installed outside that image have no ordinal. The training record in section 4 needs only the public entry selector. Keep the heavier diagnostic in ticket scripts.
@@ -451,9 +461,9 @@ The following commands are the intended working procedure once the ticket suite 
 ticket=ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code
 route=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet
 "$route/gate" link "$ticket/gate"
-"$route/gate" plan test --base 23216db
-"$route/gate" test --base 23216db --no-supersede
-"$route/gate" checkpoint --base 23216db --no-supersede
+"$route/gate" plan test --base dff0225
+"$route/gate" test --base dff0225 --no-supersede
+"$route/gate" checkpoint --base dff0225 --no-supersede
 PATH="$(pwd)/$route:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" \
   OUT="$(pwd)/$ticket/sources" tools/bench/uu.sh clperf11-library
 "$route/gate" unlink
@@ -490,7 +500,53 @@ If the candidate starts slower and each later report is faster, the first nonpos
 
 The model assumes stable later cost. Compare early and late blocks and collection rates. If warm-up or heap growth changes throughput, use cumulative measured elapsed time by request index and report the observed crossing or its absence instead. For multiple deployments include preparation plus the sum of each deployment's actual launch and service costs. A faster first answer alone cannot establish that operational total.
 
-## 9. Deliverables and later work
+## 9. Implemented experiment and evidence
+
+The implementation lives in [node-feedback.ts](../../../../../../apps/common-lisp/src/node-feedback.ts). A function or program handle reports live counters, but external JavaScript cannot overwrite its fields. The owner updates private state. A detached description can be retained after closing the session. The profile record never takes a strong reference to a closure, pool or graph. The tests in [feedback.test.ts](../../../../../../apps/common-lisp/test/feedback.test.ts) exercise these distinctions. The new `dynamic` description field on both deployment plans identifies callback-based backend resolution without running the resolver.
+
+### 9.1 Reproduce calibration
+
+The suite [78-library.ts](../gate/78-library.ts) supplies pinned dependencies and selects the [study driver](../scripts/05-study.py) for timing. The [service worker](../scripts/05-worker.mjs) shares the exact reader, response loop and request checks with the earlier performance work. It receives its deployment before the service opens the image. Every worker has its own copy of the filesystem. The only intentionally shared mutable directory in the reuse experiment is the owner-only product store.
+
+1. Build one image. Hash its bytes before and after each worker. Record the input hashes and checkout revision. Check the training answer and the [changed events](../scripts/05-heldout.txt) with SBCL.
+2. Run three processes outside the timing sample. The census counts dispatches through PERF-08. The training worker uses `feedback.record` only between the STATS boundaries. The proof worker requests `native(link).extend(graph, world, linkage).get('verified')` for each observed program and returns no executable. This obtains the proven site map without emitting or linking native code.
+3. The [calibration script](../scripts/05-policy.py) joins by verified image digest, ordinal and local lambda id. It checks each source span and entry total. For each function intersect the observed direct names with the operators accepted by the compiler at its verified call sites. Aggregate those observed counts by program. This name-level quantity estimates opportunities. It cannot identify a particular PC or predict guard success.
+4. Let `E` be the sum of these eligible call counts, `D` the sum of direct calls and `N` the observed library program count. Compare each program's eligible count `e` and direct count `d` with the current corpus. Include it when `e × N > E` and `e × D > d × E`. The first criterion excludes rarely executed code with a high fraction. The second excludes large programs dominated by other operations. These are measured screening rules. The study records one inclusion or rejection reason per program.
+5. Size the private store using actual linked bytes plus the existing SHA-256 envelope per product. Start independent publisher and consumer processes. Re-run on different input with the same immutable image. Keep the build fixed and change one guard family, then test a separate build revision. Check hits and absences and that no executable remains live after close.
+
+[The initial x86-64 proof](../sources/05-proof-x64.txt) found 1,268 calls in 31 observed programs. The [two-host check](../sources/05-service.txt) used fresh images, with different digests and 1,254 and 1,268 calls respectively. The exact same-image join succeeded separately on both. The [reference output](../sources/05-reference.txt) confirms the changed answer includes a new service and two rejected lines. The repeated measurement of the file-only baseline in PERF-08 `r11144` also remained slower in each rotation. Its paired median penalty was 1,650.81 ms per block, illustrating why elapsed-time comparisons must be made within one request.
+
+| Independent check in `r11201` | uu, x86-64 | bling, AArch64 |
+|---|---:|---:|
+| Observed library programs | 23 | 23 |
+| Direct calls with a verified name match | 2,264 of 5,394 | 2,300 of 5,504 |
+| Selected programs | 1531, 1540, 1553, 1561 | 1531, 1540, 1553, 1561 |
+| Removed VM steps per training report | 13,230 | 13,230 |
+| Removed VM steps per changed report, grouped | 10,974 | 10,974 |
+| Products and total linked bytes | 2 and 215,696 | 2 and 206,384 |
+| Hits with a new input | 2 | 2 |
+| Misses after changing deployment build | 2 | 2 |
+| Misses after disabling the leading proven operator | 2 | 2 |
+
+These checks verify a correspondence and execution paths. In particular, the operation chosen for omission, `>=`, changed both products even though the VM instruction totals for the three guard variants were identical. Only a separate uninstrumented worker can say whether the difference matters to elapsed time.
+
+### 9.2 Controlled comparisons
+
+The timing protocol uses one complete cyclic rotation per position in each study. A five-arm study therefore has 25 independent processes and a four-arm study has 16. The study driver schedules 66 measured workers. This balances position within each study without treating individual requests in one process as independent workers.
+
+| Study | Policies in a rotation | Input |
+|---|---|---|
+| Leaders | VM, most entries, most dispatches, next most dispatches, both dispatch leaders | Training |
+| Guards | VM, selected cohort with default proof choices, omit the most frequent eligible operator, admit only observed operators per function | Training |
+| Deployment | VM, grouped plain native, grouped empty store, grouped populated store, frozen decision | Changed events |
+
+The first two studies install programs separately before serving. This keeps linking partitions identical across guard variants. The last study groups the same eligible cohort by file for the three product arms. The frozen candidate uses its original schedule. A frozen bytecode choice still reads the saved observations and installs an empty selection. Comparing it with raw VM isolates adoption overhead. The product checks also exercise `onEntry` separately. They make no timed claim for that path.
+
+The frozen decision considers only the training input. A candidate must improve both the elapsed report block and the sum of launch-to-ready and report block in every paired rotation. This conservative rule rejects a policy when the observed sign depends on order. It is a deployment choice, not a statistical significance test. Rank surviving policies by median proportional total-time change. If none survive, select bytecode. The launch measurement starts immediately before process creation and ends after the worker computes its first answer and reports READY. The sum excludes the warmup protocol and PING block, so interpret it as an estimate for one startup plus 1,000 additional reports.
+
+Use [06-read.py](../scripts/06-read.py) with the returned JSONL path. It recomputes the calibration and decision, verifies worker order, input hashes, answer digests, linked ownership and product accounting, then writes per-program reasons, per-worker counters, paired differences and the frozen choice.
+
+## 10. Deliverables and later work
 
 Commit the profile component with identity tests, the scheduling change with behavioral tests, then the fresh-process evidence and interpreted results. Update this guide with the realized API and measured decisions. The diary must link the exact revisions, Gate receipts and any failed attempts. The milestone report should distinguish reproducible behavior, measured costs and remaining hypotheses.
 

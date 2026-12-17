@@ -1,0 +1,8 @@
+r11201 cl/library-reference @x64 (job j11204 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11204/log, its last 6 lines:
+    | #gate node_modules ready (another job prepared it)
+    | /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/library-reference: python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/05-study.py /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc reference
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11204/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-17T02:43:03.755Z
+    | #gate enforced: 576 of the tree's 11121 files (its declared inputs), traced
+    | SBCL ((("api" 3 1 1 300 249) ("ledger" 2 1 1 510 510) ("worker" 1 0 0 12 12)) (3)) ((("api" 3 1 2 404 400) ("zeta" 2 1 1 400 400)) (2 6))

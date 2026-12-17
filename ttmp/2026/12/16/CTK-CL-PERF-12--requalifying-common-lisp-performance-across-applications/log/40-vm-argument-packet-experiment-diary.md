@@ -271,3 +271,67 @@ python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-packets.jsonl --view review > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-review.txt
 tmux new-session -d -s ctk12-40-clperf12-confirm -c /tmp/ctk-perf12-40-vm '( PATH="$(pwd)/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$(pwd)/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh 40-clperf12-confirm ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-confirm.log 2>&1'
 ```
+
+## Step 5: Reproduce the getter boundary in a real native service
+
+An indexed accessor on an ordinary packet is sufficient to distinguish the two implementations. Both architectures reproduced the difference through public APIs. This excludes the fastest direct candidate from production even though the event service did not exercise that case.
+
+### Prompt Context
+
+**User prompt** — See Step 1.
+
+**Assistant interpretation** — Test one additional candidate retaining `slice` and replacing only `flat`. Use both ordinary and multiple-value calls, including a getter changing a later slot.
+
+**Inferred user intent** — Preserve the behavior of toolkit extensions while improving steady-state performance.
+
+**Commit (prior measurement and design)** — `3465013`, “docs(cl): record the VM speedup and design the packet snapshot control”.
+
+### What I did
+
+- Added `snapshot` to the staged overlays, a [small driver](../scripts/40-snapshot.py) and a [Gate selection](../gate/40-packets/89-vm-snapshot.ts). Shared the checks and balanced order from the original campaign.
+- In the [probe](../scripts/40-probe.mjs) I tested empty and sparse arrays, deletion of a future item and append beyond the captured bound. A synthetic frame exposes the order of outer packet selection and inner word reads for each opcode.
+- Through the public platform and backend interfaces, I recorded whether a real native host operation would see the old second argument or its replacement after the getter ran. A separate host supplies a sparse packet to `multiple-value-call`. It is read once and still calls the two-argument target with exactly two values.
+- Recomputed all three archived tables from `r11393` with the extended reader using `cmp`. Every file matched.
+
+### Why
+
+The earlier intervention removes both the outer snapshot and the generic array operation. The cheaper change retains the snapshot and makes the word traversal explicit. The additional comparison isolates its performance cost.
+
+### What worked
+
+[Gate r11402](../sources/40-boundary.log) passed in 65 seconds. With `base` and `snapshot` both opcodes read the third outer slot before the first and second packets. With direct traversal the first getter ran before the third outer slot was read. The public call returned tagged words `[2,4]` with the snapshot and `[2,6]` with the unsnapshotted candidate. Both x64 and AArch64 agreed.
+
+### What didn't work
+
+The direct loop changes the observed argument, a correctness failure in the candidate. The diagnostic positively checks for this mismatch. It must not be mistaken for a successful production qualification. An initial attempt to build the Gate log command with `grep -E "ORDER|IMAGE|WORK"` nested inside a double-quoted command produced `SyntaxError: missing ) after argument list` before any shell command ran. I switched to a single-quoted pattern and obtained both receipts.
+
+### What I learned
+
+A frame can be both machine-owned and populated by a trusted provider. The callback receives ordinary arrays and may install getters. The extension's public surface admits the counterexample without custom species, proxies or invalid tagged values.
+
+### What was tricky to build
+
+The getter must replace a later **packet reference**, not just mutate the contents of the later packet. `slice` retains references rather than copying inner values. The test logs each access to make that distinction reviewable.
+
+### What warrants a second pair of eyes
+
+Inspect the two `ORDER` traces and the installed variant hashes in the [x64](../sources/40-boundary-x64.txt) and [ARM64](../sources/40-boundary-arm64.txt) job logs. The raw hashes before stripping the space on blank Gate separator lines were `61728a2640e9abd6ca1075eddd565086d5a8c04bf047fb417ace677c635d1421` and `2c3cf2e57aa52dfa5aad45a0f9d3cc014c4337d1af4ac3ef9396087dbab41142`, respectively.
+
+### What should be done in the future
+
+Measure the snapshot candidate against the original, direct replacement and negative control. Use native service tests for any production follow-up.
+
+### Code review instructions
+
+Read `order` in `40-probe.mjs` alongside `flattenArguments` in `40-drive.py`. Verify that the new candidate retains the reference snapshot for both opcodes, without adding a production selector.
+
+### Technical details
+
+```sh
+npm run -s gate -- unlink 89-vm.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/40-packets/89-vm-snapshot.ts
+npm run -s gate -- plan test --base e4389bd --suites cl/vm-packet-boundary
+tmux new-session -d -s ctk12-40-boundary -c /tmp/ctk-perf12-40-vm '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e4389bd --suites cl/vm-packet-boundary --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-boundary.log 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11402 cl/vm-packet-boundary@x64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-boundary-x64.txt
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11402 cl/vm-packet-boundary@arm64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-boundary-arm64.txt
+```

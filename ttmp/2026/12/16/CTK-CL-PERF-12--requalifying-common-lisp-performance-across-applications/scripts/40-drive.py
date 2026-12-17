@@ -15,7 +15,8 @@ profile = here.parents[1]/'CTK-CL-PERF-08--attributing-the-common-lisp-performan
 install = runpy.run_path(str(previous/'22-revisions.py'))['stage']
 protocol = runpy.run_path(str(profile/'01-drive.py'))
 service, events = protocol['service'], protocol['events']
-variants = ('base','ordinary','multi','all')
+direct = ('base','ordinary','multi','all')
+snapshot = ('base','snapshot','multi','all')
 machine = 'apps/common-lisp/src/world/machine.ts'
 pinned_machine = '9f14e96f49d61776c9994594b33fa4669e286fe21c4d490cae678021e741f530'
 copy = """
@@ -23,6 +24,18 @@ function copyArguments(stack: Packet[], first: number): Word[] {
   const args: Word[] = [];
   for (let i = first; i < stack.length; i++) {
     const packet = stack[i];
+    for (let j = 0, n = packet.length; j < n; j++)
+      if (j in packet) args.push(packet[j]);
+  }
+  return args;
+}
+"""
+flatten = """
+function flattenArguments(packets: Packet[]): Word[] {
+  const args: Word[] = [];
+  for (let i = 0; i < packets.length; i++) {
+    if (!(i in packets)) continue;
+    const packet = packets[i];
     for (let j = 0, n = packet.length; j < n; j++)
       if (j in packet) args.push(packet[j]);
   }
@@ -37,13 +50,15 @@ def digest(path):
 
 def overlay(source, variant):
     assert sha256(source.encode()).hexdigest() == pinned_machine
-    assert variant in variants
+    assert variant in direct or variant in snapshot
     if variant == 'base':
         return source
     declaration = 'type Packet = Word[];\n'
     old = 'stack.slice(start + 1).flat()'
     new = 'copyArguments(stack, start + 1)'
     assert source.count(declaration) == source.count(old) == 1
+    if variant == 'snapshot':
+        return source.replace(declaration,declaration+flatten).replace(old,'flattenArguments(stack.slice(start + 1))')
     if variant != 'all':
         op = 'call' if variant == 'ordinary' else 'mvCall'
         new = f"op.op === '{op}' ? {new} : {old}"
@@ -62,7 +77,7 @@ def stage(root, variant, check):
         worker = release/'40-probe.mjs'
         shutil.copyfile(here/worker.name,worker)
         shutil.copyfile(profile/'01-ledger.mjs',release/'01-ledger.mjs')
-        subprocess.run(['node','--conditions=ctk-source','--stack-size=4000',worker,'packets'],
+        subprocess.run(['node','--conditions=ctk-source','--stack-size=4000',worker,'packets',variant],
                        check=True,cwd=release,stdout=sys.stderr)
     # Inspect the staged manifest both to prove that the modules really
     # differ and to pin the invariant portion of each installation.
@@ -73,7 +88,7 @@ def stage(root, variant, check):
                                   common=sha256('\n'.join(common).encode()).hexdigest())
 
 
-def schedule(trial):
+def schedule(trial, variants):
     for i in range(len(variants) if trial == 'measure' else 1):
         for pos, shift in enumerate([0,1,3,2]):
             yield i,pos,variants[(i+shift)%len(variants)]
@@ -82,7 +97,8 @@ def schedule(trial):
 def verify(build, rows, trial):
     events['verify_row'](build)
     assert build['engine'] == 'build' and build['trial'] == 'check'
-    assert [(r['rotation'],r['position'],r['choice']) for r in rows] == list(schedule(trial))
+    variants = snapshot if any(r['choice']=='snapshot' for r in rows) else direct
+    assert [(r['rotation'],r['position'],r['choice']) for r in rows] == list(schedule(trial,variants))
     source = (here.parents[5]/machine).read_text()
     installed = {}
     work = {}
@@ -120,7 +136,7 @@ def verify(build, rows, trial):
     return work
 
 
-def execute(pinned, trial, label='check', commit='working-tree'):
+def execute(pinned, trial, label='check', commit='working-tree', *, variants=direct):
     assert trial in ('check','measure')
     check = trial == 'check'
     with TemporaryDirectory(prefix='ctk-args-') as tmp:
@@ -133,7 +149,7 @@ def execute(pinned, trial, label='check', commit='working-tree'):
         rows = []
         if not check:
             service['emit'](build)
-        for i,pos,name in schedule(trial):
+        for i,pos,name in schedule(trial,variants):
             _, worker, install_info = tools[name]
             with TemporaryDirectory(dir=root) as scratch:
                 system = Path(scratch)/'system'

@@ -188,3 +188,47 @@ one direct traversal        read a, then get stack[2] and read c
 The second intervention keeps `stack.slice(start + 1)` and replaces only the inner `flat` operation. Take each packet's length once, visit its present indexes in order and retain a fresh argument vector. Skip missing packet slots in the copied suffix. Keep the outer stack available for the normal invocation and do not dereference elements twice. This deliberately retains a temporary array and removes the interleaving of packet-reference and word reads. Restricting the optimization to ordinary `call` would not protect a caller whose stack was published by a custom backend.
 
 The additional diagnostic will compare both opcodes with a getter that changes a later stack slot, sparse packets, a length-changing getter, and a backend returning to a host service. It will distinguish the observable difference in the direct candidate from the behavior required for the snapshot candidate. Retain the original negative control, `base` and `all` in a third balanced study, replacing `ordinary` with `snapshot`. This keeps all four positions and provides a direct paired comparison of `snapshot` with the original, the cheaper candidate and the rare-use intervention. The repeat of the original experiment and this new comparison have distinct image identities and must be reported separately.
+
+### A bounded implementation that preserves packet access order
+
+The [snapshot driver](../scripts/40-snapshot.py) uses the same materializer, worker, verifier and order schedule. It changes only the chosen set of policies. The new `snapshot` expression in `Machine.step` is `flattenArguments(stack.slice(start + 1))`. In the ordinary-array domain, the private shallow copy fixes the reference at each present position. A later getter can mutate the contents of an already selected packet, exactly as before.
+
+```ts
+function flattenArguments(packets: Packet[]): Word[] {
+  const args: Word[] = [];
+  for (let i = 0; i < packets.length; i++) {
+    if (!(i in packets)) continue;
+    const packet = packets[i];
+    for (let j = 0, n = packet.length; j < n; j++)
+      if (j in packet) args.push(packet[j]);
+  }
+  return args;
+}
+```
+
+The outer check skips holes in the snapshot. The inner condition checks index presence *at the time of the visit*. Saving `n` before reading the first member means a getter can remove a pending item but cannot make a newly appended item beyond the original length appear in this call. This also matters for arity checking, which sees the resulting word count. No type, arity, tracing or heap check is removed.
+
+The focused diagnostic in `40-probe.mjs` uses a trusted host returning a sparse packet with an indexed getter. `multiple-value-call` receives exactly two values although the getter appends one during the traversal. The probe also wraps the standard native backend with a custom `Executable.resume`. It sets a getter on the first argument packet of a real native-to-host call. That getter replaces the later operand. The host function returns the observed words, making the difference visible to the Lisp caller. The same test records property access order on isolated `call` and `mvCall` instructions. Only the original and snapshot variants are expected to preserve all these observations. Passing the experimental suite means each diagnostic predicted its own outcome.
+
+The [additional Gate recipe](../gate/40-packets/89-vm-snapshot.ts) selects `cl/vm-packet-boundary`. Link it alone after unlinking the first recipe. The time command remains `tools/bench/uu.sh` with a fresh label. The following commands select the second diagnostic and timing policy.
+
+```sh
+npm run -s gate -- link "$T/gate/40-packets/89-vm-snapshot.ts"
+npm run -s gate -- test --base e4389bd --suites cl/vm-packet-boundary --no-supersede
+# After checking both receipts, run the timing driver in tmux.
+OUT="$T/sources" tools/bench/uu.sh 40-clperf12-snapshot-repeat
+npm run -s gate -- unlink 89-vm-snapshot.local.ts
+```
+
+### The observed difference
+
+Gate [r11402](../sources/40-boundary.log) ran the boundary probe on [x86-64](../sources/40-boundary-x64.txt) and [AArch64](../sources/40-boundary-arm64.txt). Both hosts produced the same traces. The public backend and platform example evaluated `(capture-pair 1 2)`. The two tagged words `[2n, 4n]` represent the two Lisp values 1 and 2. The unsnapshotted replacement returned 1 and **3**.
+
+| Variant | `call` reads | `mvCall` reads | Values at public interface |
+| --- | --- | --- | --- |
+| `base` | outer 3, inner 1, inner 2 | outer 3, inner 1, inner 2 | 1, 2 |
+| `snapshot` | outer 3, inner 1, inner 2 | outer 3, inner 1, inner 2 | 1, 2 |
+| `multi` | outer 3, inner 1, inner 2 | inner 1, outer 3 | 1, 2 |
+| `all` | inner 1, outer 3 | inner 1, outer 3 | 1, 3 |
+
+The generated caller enters `Machine.step` on a pending host call. An optimization in this switch therefore reaches both the VM and native service exits. Calls executed entirely by generated code and the completed-service path in [native-continuation.ts](../../../../../../apps/common-lisp/src/world/native-continuation.ts) do not use this copy. A production change should preserve the outer `slice` on both VM opcodes and leave the native protocol alone. Native performance would need a separate remeasurement.

@@ -43,7 +43,14 @@
         (when (svref *forward* i) (incf component (1+ i)))))
     (+ (* impact (1+ (* *module-count* *module-count*))) component)))
 
-(defun build-report (module detailed)
+(defun module-report (module detailed)
   (mark-reachable *imports* module *forward*)
   (mark-reachable *consumers* module *backward*)
   (if detailed (full-report) (report-value)))
+
+(defun build-report (module detailed)
+  ;; The service asks for an exact set, a checked scalar, or one full sweep.
+  (if module (module-report module detailed)
+      (let ((total 0))
+        (dotimes (i *module-count* total)
+          (incf total (module-report i nil))))))

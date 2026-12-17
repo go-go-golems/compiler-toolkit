@@ -87,6 +87,9 @@ def stats(p,sbcl):
 
 
 def commands(name,op):
+    if op in ('SWEEP','PING'):
+        total = expected[name]['identity']['sweep']
+        return [(f"{op} 0\n".encode(),f"{total}\n".encode())]
     return [(f"{op} {r['module']}\n".encode(),oracle['response'](op,r)) for r in expected[name]['rows']]
 
 
@@ -120,7 +123,7 @@ def serve(root,name,trial,mode,position,repeat=1,driver=base):
         data['ready'] = dict(version=ready.decode()) if sbcl else json.loads(ready)
         if timed:
             data['ready_ns'] = perf_counter_ns()-start
-        cmd, want = commands(name,'REPORT')[0]
+        cmd, want = commands(name,'SWEEP')[0]
         send(p,cmd)
         assert p.stdout.readline() == want
         if timed:
@@ -129,7 +132,7 @@ def serve(root,name,trial,mode,position,repeat=1,driver=base):
         data['identities'] = sweep(p,name,'FULL',False)
         data['primer'] = sweep(p,name,'REPORT',False)
         data['blocks'] = blocks = []
-        for op in (['REPORT','PING'] if position % 2 else ['PING','REPORT']):
+        for op in (['SWEEP','PING'] if position % 2 else ['PING','SWEEP']):
             before = stats(p,sbcl)
             block = sweep(p,name,op,timed,repeat)
             after = stats(p,sbcl)
@@ -137,8 +140,8 @@ def serve(root,name,trial,mode,position,repeat=1,driver=base):
             if not sbcl:
                 native = mode != 'vm'
                 assert (after['instructions']>before['instructions'] or
-                        after['native']['invocations']>before['native']['invocations']) == (op=='REPORT')
-                assert (after['native']['invocations']>before['native']['invocations']) == (native and op=='REPORT')
+                        after['native']['invocations']>before['native']['invocations']) == (op=='SWEEP')
+                assert (after['native']['invocations']>before['native']['invocations']) == (native and op=='SWEEP')
                 assert after['native']['linked'] == before['native']['linked']
         send(p,b'END\n')
         data['closed'] = end = json.loads(expect(p,b'END '))

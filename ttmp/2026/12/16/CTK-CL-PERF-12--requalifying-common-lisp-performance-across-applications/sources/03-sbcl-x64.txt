@@ -1,0 +1,8 @@
+r11251 cl/impact-sbcl @x64 (job j11254 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11254/log, its last 6 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/impact-sbcl: bash -ec TK_CHECKS=1 "$@" impact python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/02-drive.py check sbcl
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11254/enforce on CPUs 0,16,1,17,2,18,3,19,8,24,9,25,10,26,11,27; whole; 2026-12-17T02:54:33.569Z
+    | #gate enforced: 566 of the tree's 11309 files (its declared inputs), traced
+    | IMPACT control sbcl 2.1.11.debian 6659 {'op': 'FULL', 'count': 5, 'sha256': 'c001719e5a03ae4aeb357616471488f3e6c3eb0f130cc9ca6e23ef582d583b6c'} 80a99ac8d8c70014a1ffce7d0454d1d9b6163a77561746d6f6afc0193669c523 {}
+    | IMPACT modules sbcl 2.1.11.debian 15273 {'op': 'FULL', 'count': 149, 'sha256': 'f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383'} 1995b40955c737bc3be90116a69edb5df849caa0e580ac00b1a491cbdeb65367 {}

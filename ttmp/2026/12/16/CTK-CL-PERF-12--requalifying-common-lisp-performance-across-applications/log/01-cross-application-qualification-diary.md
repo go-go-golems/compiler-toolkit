@@ -157,3 +157,68 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 ```
 
 The first `git diff --cached --check -- ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/sources/reader-next-12.txt` reported `ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/01-probe-arm64.txt:4: trailing whitespace.` and `ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/01-probe-x64.txt:4: trailing whitespace.` in the printed shell command. I trimmed only the trailing whitespace with `sed -i 's/[[:blank:]]*$//' ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/01-probe-*.txt` and repeated the check.
+
+## Step 3: Move the sweep inside Lisp and recheck all 149 identities
+
+The first pilot exposed a channel cost comparable to a complete SBCL sweep. I moved the enumeration into Lisp and preserved exact per-vertex checks. Both generations of the workload remain independently auditable.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Requalify the new paths on a separate workload and review the toolkit before changing any defaults.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Frozen per-index protocol `0ae6424`. Introduced a complete sweep response of 22,037,295,098. A shared entry returns an individual report for a vertex or the sum of the checked report values when invoked with NIL.
+- Merged the measured read changes as `fde7ffd`, feedback as `60fd82a` and cold evidence as `e5f5254`. The second pilot uses those two implementations, before integrating continuations.
+- Implemented `03-read.py` and `03-audit.py` for both historical protocols, with independent hashes of all full responses and the actual source for each run.
+
+### Why
+
+A complete sweep in the measured program preserves all reachability work and removes 148 of the 149 exchanges per sweep. A cached reply tests the remaining cost. The VM results cannot be paired across the two pilots because their protocol and installed code both changed.
+
+### What worked
+
+`r11251` passed on both hosts and the SBCL reference, including the two set comparisons for every vertex, the scalar replies and the full sweep. `r11255` measured 720 µs per SBCL sweep and 12.84 µs per PING, a control of 1.78% of total time compared with about 65% in `r11186`. VM took 2.158 s and on-entry native took 4.911 s. The new PING interval executed no Lisp instructions.
+
+### What didn't work
+
+There was no additional failure in the service. The single-shot timing still gives no estimate of between-process spread. An important remaining cost is 2,140,194 invocations for 597 native entries.
+
+### What I learned
+
+A fixed random-state comparison from PERF-11 found that freshly built images differ in random generation work. Hold the initial Lisp random state constant for the cross-release event comparison.
+
+### What was tricky to build
+
+The identical FULL and scalar reply digests deliberately survive this protocol change. The source digest and meaning of the first response change. The audit checks both identities and keeps both protocols distinct.
+
+### What warrants a second pair of eyes
+
+Review that response sums are checked against the Python oracle, and verify that every program does a new traversal before returning a SWEEP response.
+
+### What should be done in the future
+
+Compare multiple fresh staged deployments with the same complete sweep. Include explicit controls for compilation cost, cross-image invalidation, and native mappings after close.
+
+### Code review instructions
+
+Read `03-jobs.tsv` alongside `clperf12-pilot.tsv` and `clperf12-sweep.tsv`. The historical source for the first deployment is in `0ae6424`. Replaying the result tables only needs the current scripts and committed Gate outputs.
+
+### Technical details
+
+```sh
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/02-answer.py > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/02-answers.json
+tmux new-session -d -s 'ctk-p12-03-sweep' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 0ae6424 --no-supersede --also cl/impact-ctk,cl/impact-sbcl --suites cl/impact-ctk,cl/impact-sbcl ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/03-sweep.log 2>&1'
+tmux new-session -d -s 'clperf12-sweep' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$PWD/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh clperf12-sweep ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-sweep.log 2>&1'
+set -e; for study in pilot sweep; do python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/03-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-$study.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-$study.tsv; done; python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/03-audit.py > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/03-jobs.tsv
+```

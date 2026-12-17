@@ -59,6 +59,7 @@ def identities(name):
         return sha256(b''.join(response(op, r) for r in rows)).hexdigest()
     return dict(source=sha256(source(name).encode('ascii')).hexdigest(),
                 full=digest('FULL'),report=digest('REPORT'),count=len(rows),
+                sweep=sum(r['value'] for r in rows),
                 affected=sum(len(r['affected']) for r in rows),
                 components=len({tuple(r['component']) for r in rows}),
                 largest=max(len(r['component']) for r in rows))

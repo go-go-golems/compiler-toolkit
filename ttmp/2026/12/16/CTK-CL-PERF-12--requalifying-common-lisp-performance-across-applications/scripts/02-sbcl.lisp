@@ -17,7 +17,7 @@
       (load "impact.fasl" :verbose nil :print nil)
       (format t "READY ~A~%" (lisp-implementation-version))
       (finish-output)
-      (let ((cache (make-array (symbol-value '*module-count*) :initial-element nil)))
+      (let ((cached nil))
         (loop for cmd = (read-line *standard-input* nil nil) while cmd do
           (cond ((equal cmd "END") (write-line "END {}") (return))
                 ((equal cmd "STATS")
@@ -27,10 +27,10 @@
                          (if *measured* sb-ext:*gc-run-time* 0)))
                 (t
                  (let* ((pos (position #\Space cmd)) (op (subseq cmd 0 pos))
-                        (u (parse-integer cmd :start (1+ pos)))
-                        (value (if (equal op "PING") (aref cache u)
+                        (u (unless (equal op "SWEEP") (parse-integer cmd :start (1+ pos))))
+                        (value (if (equal op "PING") cached
                                    (prin1-to-string (build-report u (equal op "FULL"))))))
-                   (when (equal op "REPORT") (setf (aref cache u) value))
+                   (when (equal op "SWEEP") (setf cached value))
                    (write-line value))))
           (finish-output)))))
 (finish-output)

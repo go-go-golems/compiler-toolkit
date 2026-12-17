@@ -37,7 +37,7 @@ export async function service(mode, trial, start = open) {
   const s = start(readFileSync('impact.core'),mode);
   try {
     const w = s.world, show = printer(w);
-    const cache = [];
+    let cached;
     output('READY',{version:process.version,linked:s.describe().native.linked});
     for await (const op of createInterface({input:process.stdin})) {
       if (op === 'END') break;
@@ -48,11 +48,10 @@ export async function service(mode, trial, start = open) {
         continue;
       }
       const [name, id] = op.split(' ');
-      const u = Number(id);
-      assert(['REPORT','FULL','PING'].includes(name));
-      const answer = name === 'PING' ? cache[u] :
-        show.print(s.start(w.heap.integer(BigInt(u)),name === 'FULL' ? w.t : w.nil)[0]);
-      if (name === 'REPORT') cache[u] = answer;
+      assert(['REPORT','FULL','SWEEP','PING'].includes(name));
+      const answer = name === 'PING' ? cached :
+        show.print(s.start(name==='SWEEP' ? w.nil : w.heap.integer(BigInt(id)),name === 'FULL' ? w.t : w.nil)[0]);
+      if (name === 'SWEEP') cached = answer;
       assert.equal(typeof answer,'string');
       process.stdout.write(answer+'\n');
     }

@@ -7,4 +7,4 @@
 - [x] Implement backend resolution for accepted programs and preserve grouping, activation and release invariants. <!-- t:ddao -->
 - [x] Exercise differential execution, image mismatches, redefinition, collection and cross-process code reuse on both Gate architectures. <!-- t:7pxv -->
 - [x] Run a fresh-process and held-out service study on uu, publish raw records, interpret regressions and revise the guide. <!-- t:olvc -->
-- [ ] Record the milestone in the vault, review the evidence and close the ticket. <!-- t:bi2d -->
+- [x] Record the milestone in the vault, review the evidence and close the ticket. <!-- t:bi2d -->

@@ -8,5 +8,5 @@
 - [x] Complete the toolkit retrospective and publish the evidence for default policies in PERF-07 <!-- t:7ylv -->
 - [x] Qualify the measured attribution of VM and native work before selecting more code in PERF-08 <!-- t:evin -->
 - [x] Review guarded operations and checked continuations from PERF-09 and PERF-10 at their shared dispatch boundary <!-- t:igzd -->
-- [ ] Validate image-specific feedback and product reuse in PERF-11 on changed workloads <!-- t:0kto -->
+- [x] Validate image-specific feedback and product reuse in PERF-11 on changed workloads <!-- t:0kto -->
 - [ ] Requalify both applications, review toolkit contracts and publish the integrated findings in PERF-12 <!-- t:2syi -->

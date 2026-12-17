@@ -12,6 +12,17 @@ import { parseKeywords } from './keywords.ts';
 import type { World } from './world.ts';
 
 type Packet = Word[];
+
+function flattenArguments(packets: Packet[]): Word[] {
+  const args: Word[] = [];
+  for (let i = 0; i < packets.length; i++) {
+    if (!(i in packets)) continue;
+    const packet = packets[i];
+    for (let j = 0, n = packet.length; j < n; j++)
+      if (j in packet) args.push(packet[j]);
+  }
+  return args;
+}
 type OnReturn = (values: Packet) => void;
 type Call = { fn: Word; args: Word[] };
 type Primitive = (args: Word[]) => Packet | Call;
@@ -572,7 +583,7 @@ export class Machine {
       case 'call': case 'mvCall': {
         const start = stack.length - op.count - 1;
         const fn = stack[start][0];
-        const args = stack.slice(start + 1).flat();
+        const args = flattenArguments(stack.slice(start + 1));
         // Keep packets in the caller while parameters or primitive results allocate.
         const result = this.invoke(fn, args);
         stack.length = start;

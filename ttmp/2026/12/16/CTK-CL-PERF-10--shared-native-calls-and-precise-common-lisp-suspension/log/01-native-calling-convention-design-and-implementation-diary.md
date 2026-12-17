@@ -625,3 +625,78 @@ done
 python3 -B "$ticket"/scripts/01-depth.py | cmp "$ticket"/sources/01-depth.tsv -
 wc -w "$ticket"/design-doc/*.md
 ```
+
+## Step 9: Complete the milestone checkpoint and hand off the measured branch
+
+The technical guide, reader, campaign evidence and Step 8 landed in `6e67025`. The milestone verdict covers the implementation and tests at `fd03448`. Subsequent commits update only the ticket.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Verify all reached application work and the added workloads on the requested architectures, then leave the local branch ready to integrate.
+
+**Inferred user intent**
+
+Make the release decision depend on behavioral evidence while keeping the timing decision separate.
+
+### What I did
+
+Requested the unfiltered checkpoint from base `23216db`. Waited for the [full receipt](../sources/12-checkpoint.txt), detached the two local ticket configuration links and updated the index and changelog. Sent the coordinator the guide, branch and outstanding release responsibilities.
+
+### Why
+
+The 75 focused cases per mode were helpful for debugging. The broader Common Lisp and workbench suites were also needed to catch changes at the shared installation, compilation and observation interfaces.
+
+### What worked
+
+Gate `r11269` passed all 407 scheduled items in 11 minutes 49 seconds. Every item ran. The Common Lisp suites passed 966 tests per check mode on uu and bling. Workbench passed 56 per mode on uu. Both typechecks, both paired-engine workloads, both restored application workloads and the SBCL reference passed. The unlink command removed only `76-calls.local.ts` and `77-returns.local.ts`.
+
+### What didn't work
+
+No failures in this step. The scheduling estimate was shorter than the final runtime. The progress lines were provisional until the verdict.
+
+### What I learned
+
+An application test count and a Gate item count refer to different units. Each application item can execute multiple cases, and each check mode is counted separately.
+
+### What was tricky to build
+
+The compiler was unchanged while the long request ran. Gate reports separate tree identities because ticket evidence, including the log being written, also participates in the checkout fingerprint. Preserve the submitted tree and result instead of repeating the request for notes.
+
+### What warrants a second pair of eyes
+
+Confirm how the larger release combines the live runtime checks here with the other deployment policies. This ticket deliberately leaves compact calls disabled by default.
+
+### What should be done in the future
+
+The coordinator will own the combined release checks, article and updated delivery. A next optimization should test observed eligible sites and repeat whole-worker setup comparisons. The first deployment attempt shows how many empty plans can overwhelm the small cost of a useful call.
+
+### Code review instructions
+
+Compare `fd03448` to the final ticket commit and confirm only this ticket changes. Read the final receipt after the focused test and both timing summaries. Link the ticket configuration again only to repeat these experiments.
+
+### Technical details
+
+```sh
+tmux new-session -d -s perf10-12-checkpoint -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 23216db --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/12-checkpoint.txt 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11269
+npm run -s gate -- unlink
+docmgr changelog update --ticket CTK-CL-PERF-10 --entry 'Gate r11269 passed the milestone checkpoint with 407 of 407 items. Both hosts passed 966 Common Lisp cases per mode, the controlled workload and the saved service. The SBCL reference passed on uu.'
+set -e
+docmgr doctor --ticket CTK-CL-PERF-10 --stale-after 30
+ticket=ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension
+for f in "$ticket"/{index,README}.md "$ticket"/{design-doc,log}/*.md; do
+  rg -o --no-filename --replace '$1' '\]\(([^)# ]+)\)' "$f" | while read -r link; do
+    test -f "$(dirname "$f")/$link" || { echo "missing $f $link"; exit 1; }
+  done
+done
+python3 -B "$ticket"/scripts/01-depth.py | cmp "$ticket"/sources/01-depth.tsv -
+wc -w "$ticket"/design-doc/*.md
+git diff --check 23216db..HEAD -- apps/common-lisp ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension
+git status --short --branch
+```

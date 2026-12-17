@@ -1176,11 +1176,40 @@ contains no code, proof, linker or Lisp reference. The compiler still
 checks current bindings and the [native window store](#reusing-compiled-code-across-launches)
 identifies products from the actual lowered program and deployment.
 
+Both plans also accept a function returning a backend. It runs only after
+the admission predicate accepts the program. `onEntry` passes the accepted
+entry to the function once per program. `onInstall` passes the root span
+and optional program key before computing a group label. Both callbacks
+receive the same event as `when`. The `dynamic` field of `describe()`
+reports whether a plan resolves a backend from a function. Inspection does
+not call the resolver.
+
+```ts
+// Supply a cost model or a set of measured decisions from the application.
+const hot = image.programs().filter(program => profitable(program));
+const targets = new Map(hot.map(program => [program.key,
+  native(nativeWindow).specialize(site =>
+    site.kind !== 'call' || program.functions().has(String(site.id)))
+] as const));
+const selected = onEntry(entry => targets.get(entry.program!)!)
+  .when(entry => entry.program !== undefined && targets.has(entry.program));
+const skipped = image.programs().filter(p => !hot.has(p.key)).describe();
+console.log(selected.describe(), skipped);
+```
+
+The example allows guarded call specialization only in observed lambdas of
+each admitted program. The call still needs a proof and the runtime guards
+still apply. Backend objects are deliberately separate because each
+selector closes over a program's local function ids. A policy that treats
+many programs alike can instead return a shared backend.
+
 ### Selecting and grouping at installation
 
 A saved application already owns all its checked program pools before linking.
 Select which pools receive native code with `onInstall`. Grouping uses one
-library for each key, while a pool can keep its own frame layout and observer.
+library for each backend instance and key. A pool keeps its own frame layout.
+Resolving two different backends with the same group label produces separate
+libraries, even when their descriptions look identical.
 
 ```ts
 import { native, onInstall, restore } from '@go-go-golems/ctk-common-lisp';

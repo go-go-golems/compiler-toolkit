@@ -52,48 +52,64 @@ export interface ProgramSource extends Readonly<Span> {
 export function programKey(image: string, ordinal: number) { return image + ':' + ordinal; }
 
 type Group = string | number;
+type InstallTarget = GroupBackend | ((unit: ProgramSource) => GroupBackend);
 
 /** Select programs on installation. Only an image offers multiple programs
  * at once. A source initializer must remain observable in source order. */
-export class InstallPlan extends Documented<{ filtered: boolean; grouped: boolean }> implements Backend {
-  private readonly backend: GroupBackend;
+export class InstallPlan extends Documented<{ filtered: boolean; grouped: boolean; dynamic: boolean }> implements Backend {
+  private readonly backend: InstallTarget;
   private select?: (unit: ProgramSource) => boolean;
   private key?: (unit: ProgramSource) => Group;
 
-  constructor(backend: GroupBackend) {
+  constructor(backend: InstallTarget) {
     super();
     this.backend = backend;
     this.doc(({ params }) => ({ summary: 'Compile ' + (params.filtered ? 'selected' : 'all') +
-      ' programs at installation' + (params.grouped ? ', grouping restored programs by key.' : '.') }));
+      ' programs at installation' + (params.dynamic ? ', selecting a backend per accepted program' : '')
+      + (params.grouped ? ', grouping restored programs by backend and key.' : '.') }));
   }
 
   when(select: (unit: ProgramSource) => boolean) { this.select = select; return this; }
   groupBy(key: (unit: ProgramSource) => Group) { this.key = key; return this; }
-  describe() { return { filtered: !!this.select, grouped: !!this.key }; }
+  describe() { return { filtered: !!this.select, grouped: !!this.key, dynamic: typeof this.backend === 'function' }; }
   protected settings() { return this.describe(); }
 
   compile<N extends FormStages>(graph: FormGraph<N>, world: World, linkage: Linkage) {
-    if (!this.select || this.select({ ...graph.get('core').lambdas[0].body.span }))
-      return this.backend.compile(graph, world, linkage);
+    const { select, backend } = this;
+    if (!select && typeof backend !== 'function') return backend.compile(graph, world, linkage);
+    const source = { ...graph.get('core').lambdas[0].body.span };
+    if (select && !select(source)) return;
+    const target = typeof backend === 'function' ? backend(source) : backend;
+    return target.compile(graph, world, linkage);
   }
 
   /** @internal Each returned group is immediately adopted by the machine. */
   install<N extends FormStages>(pools: ReadonlyMap<Word, FormGraph<N>>, world: World, linkage: Linkage,
       adopt: (owners: readonly Word[], targets: readonly Executable[]) => void, identity?: string) {
     const { select, key, backend } = this;
-    const groups = new Map<Group | Word, Word[]>();
+    // A backend owns its compiler settings, linker and observer. Its label
+    // space is private, but all groups compile in first-acceptance order.
+    const groups: { target: GroupBackend; owners: Word[] }[] = [];
+    const byTarget = new Map<GroupBackend, Map<Group, Word[]>>();
     let ordinal = 0;
     for (const [pool, graph] of pools) {
       const program = identity === undefined ? undefined : programKey(identity, ordinal++);
       const source = { ...graph.get('core').lambdas[0].body.span, program };
       if (select && !select(source)) continue;
-      const label = key ? key(source) : pool;
-      const owners = groups.get(label);
-      if (owners) owners.push(pool);
-      else groups.set(label, [pool]);
+      const target = typeof backend === 'function' ? backend(source) : backend;
+      if (!key) { groups.push({ target, owners: [pool] }); continue; }
+      const label = key(source);
+      let labels = byTarget.get(target);
+      if (!labels) byTarget.set(target, labels = new Map());
+      let owners = labels.get(label);
+      if (!owners) {
+        labels.set(label, owners = []);
+        groups.push({ target, owners });
+      }
+      owners.push(pool);
     }
-    for (const owners of groups.values()) {
-      const targets = backend.compileGroup(owners.map(pool => pools.get(pool)!), world, linkage);
+    for (const { target, owners } of groups) {
+      const targets = target.compileGroup(owners.map(pool => pools.get(pool)!), world, linkage);
       if (targets.length !== owners.length) {
         for (const target of targets) target.close();
         throw Error('expected one executable per program in a group');
@@ -103,7 +119,7 @@ export class InstallPlan extends Documented<{ filtered: boolean; grouped: boolea
   }
 }
 
-export function onInstall(backend: GroupBackend) { return new InstallPlan(backend); }
+export function onInstall(backend: InstallTarget) { return new InstallPlan(backend); }
 
 /** One offer to compile a program. Index zero runs its initializer. */
 export interface ProgramEntry extends ProgramSource {
@@ -113,30 +129,30 @@ export interface ProgramEntry extends ProgramSource {
 }
 
 export type EntrySelector = (entry: ProgramEntry) => boolean;
+type EntryTarget = Backend | ((entry: ProgramEntry) => Backend);
 
 /** Schedule a backend on the first accepted call to each installed program. */
-export class EntryPlan extends Documented<{ filtered: boolean }> {
-  private readonly backend: Backend;
+export class EntryPlan extends Documented<{ filtered: boolean; dynamic: boolean }> {
+  private readonly backend: EntryTarget;
   private select?: EntrySelector;
 
-  constructor(backend: Backend) {
+  constructor(backend: EntryTarget) {
     super();
     this.backend = backend;
-    this.doc(({ params }) => ({ summary: params.filtered
-      ? 'Compile this program on the first entry accepted by the selector.'
-      : 'Compile this program on its first entry.' }));
+    this.doc(({ params }) => ({ summary: (params.dynamic ? 'Select a backend and compile' : 'Compile') +
+      (params.filtered ? ' on the first entry accepted by the selector.' : ' on the first entry.') }));
   }
 
   /** Replace the predicate for future installations. A declined call uses bytecode. */
   when(select: EntrySelector) { this.select = select; return this; }
-  describe() { return { filtered: !!this.select }; }
+  describe() { return { filtered: !!this.select, dynamic: typeof this.backend === 'function' }; }
   protected settings() { return this.describe(); }
 
   /** @internal The program owns the decision, independently of later edits. */
   pending(program?: string) { return { backend: this.backend, select: this.select, calls: 0, program }; }
 }
 
-export function onEntry(backend: Backend) { return new EntryPlan(backend); }
+export function onEntry(backend: EntryTarget) { return new EntryPlan(backend); }
 export type Deployment = Backend | EntryPlan;
 
 /** The machine owns this state even while a generated region runs. */

@@ -686,14 +686,20 @@ export class Machine {
     unit.pending = undefined;
     try {
       const { select, backend, program } = pending;
-      if (select && !select({ ...unit.core.lambdas[id].body.span, program, id, calls: ++pending.calls })) {
-        unit.pending = pending;
-        return;
+      let target: Backend;
+      if (!select && typeof backend !== 'function') target = backend;
+      else {
+        const entry = { ...unit.core.lambdas[id].body.span, program, id, calls: ++pending.calls };
+        if (select && !select(entry)) {
+          unit.pending = pending;
+          return;
+        }
+        target = typeof backend === 'function' ? backend(entry) : backend;
       }
       // Install the already checked inputs. Retaining a source graph would
       // keep the reader and expansion state reachable through a cold pool.
       const graph = fromCore(unit.core).set('core', unit.core).set('bytecode', unit.program);
-      this.link(unit, graph, backend);
+      this.link(unit, graph, target);
     } catch (cause) {
       unit.pending = pending;
       throw cause;

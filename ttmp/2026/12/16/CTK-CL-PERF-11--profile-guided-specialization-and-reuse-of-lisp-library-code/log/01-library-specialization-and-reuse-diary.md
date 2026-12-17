@@ -210,3 +210,60 @@ Read `apps/common-lisp/src/node-feedback.ts` first, then trace `resume → resto
 ### Technical details
 
 `cl/feedback` deliberately runs only focused checks, needed for a short edit loop. The subsequent checkpoint retains the application tests in both modes. No timing or correctness test ran on the local workstation.
+
+## Step 4: Resolve a backend after admission and group only compatible programs
+
+**Previous implementation commit:** `f2be626` — `feat(cl): train and replay bounded image-specific entry observations`.
+
+The separate image identity and admission callbacks are now in place. This step lets an admitted program choose a backend while retaining the ordering, lifetime and reentrancy rules of the existing plans.
+
+### Prompt Context
+
+**User prompt:** Same request as Step 1. The coordinator asked for measurements of different cohorts, including rejected decisions, and an explanation of how to use the new API in combined controls.
+
+**Assistant interpretation:** Extend the existing plan grammar without introducing a second grouping mechanism. Document the behavior for users who specialize one program and share another backend across many programs.
+
+**Inferred user intent:** Preserve composability of arbitrary backend choices and keep decisions independently testable.
+
+### What I did
+
+- Added a function alternative to the providers accepted by `onInstall` and `onEntry`. The `dynamic` flag in their descriptions reports this choice. A factory receives the same event as the preceding admission predicate. Inspecting plans does not run these callbacks.
+- Partitioned grouped owners by resolved backend and group label. Kept a separate list of groups in order of first acceptance. A deployment without a grouping function needs only a singleton group per owner.
+- Extended the existing recursive activation and sequential source tests, added interleaved groups A, B, A and a later distinct label, and documented the API in `apps/common-lisp/README.md`.
+- Ran `tmux new-session -d -s ctk11-plans -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/feedback --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/04-plans.log 2>&1"`.
+
+### Why
+
+A file label is insufficient once each accepted program may select a different linker, proof filter or observer. A backend's help and description omit executable behavior. Comparing object identity reuses deliberately shared instances and keeps independent choices separate.
+
+### What worked
+
+[Gate request r11166](../sources/04-plans.log) passed on uu and bling. It ran the application type check with the profile, installation and entry tests under checks, covering native windows and WebAssembly execution. The scheduled items took eleven seconds. The recursive test observed a single target choice for the accepted third entry, with suspended callers, dynamic bindings and multiple values preserved.
+
+### What didn't work
+
+The combined `git add -- apps/common-lisp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code && git diff --cached --check -- apps/common-lisp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code && git diff --cached --stat -- apps/common-lisp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code && git commit -m 'feat(cl): train and replay bounded image-specific entry observations' -- apps/common-lisp ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code && git rev-parse --short HEAD && git status --porcelain` command received `The automatic permission approval review did not finish before its deadline.` The review explicitly allowed one retry. I narrowed staging to the named files, checked the index and committed separately. These local operations succeeded. No Gate job failed in this step.
+
+### What I learned
+
+An A, B, A experiment needs a third group with a different label on A to catch incorrect outer-map traversal. The expected order for the fixture is A for the shared label, B for the same label and finally A for the other label. Release counts confirm separate ownership.
+
+### What was tricky to build
+
+The pending offer is removed before both callbacks. A recursive call can therefore continue in bytecode during either one. The accepted callback must see the original entry object, including the same offer number. The static unfiltered path constructs no callback event.
+
+### What warrants a second pair of eyes
+
+Verify behavior when a callback creates a fresh backend for every program. This is a valid deployment that intentionally prevents grouping across programs. Check that per-program specialized variants and the control use the same linking partition in timing trials.
+
+### What should be done in the future
+
+Extend the shared service harness at its image-opening and reply-validation boundaries. Use the same producer bytes in distinct processes to train, select, build, verify hits and test changed inputs. Report the cold, warm and rejected choices independently.
+
+### Code review instructions
+
+Read `InstallPlan.install` and `Machine.activate` beside the dynamic tests in `install.test.ts` and `entry.test.ts`. The branch base is `dff0225`. The application itself imports no script from the research ticket.
+
+### Technical details
+
+The working clock jumped by several hours between the earlier Gate receipt and staging the implementation commit. The execution times above come from Gate receipts. They do not include that gap.

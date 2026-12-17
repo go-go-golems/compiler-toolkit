@@ -28,9 +28,18 @@ export interface Executable {
 /** Machine-owned facts for one synchronous installation. A backend may
  * borrow the current definition to derive a proof, never to root its pool. */
 export interface Linkage {
-  resolve(name: Word): { target: Word; id: number; core: CoreProgram; program: Bytecode } | undefined;
+  /** Only a unit installed without a deployment is known to stay in bytecode. */
+  resolve(name: Word): { target: Word; id: number; core: CoreProgram; program: Bytecode; bytecodeOnly: boolean } | undefined;
   /** Test a known Lisp closure, or the installed primitive when omitted. */
   matches(name: Word, current: Word, expected?: Word): boolean;
+  // Runtime capabilities are absent when compiling offline.
+  /** Current dynamic or global value. Unbound cells and deferred constants
+   * return undefined without forcing user-visible work. */
+  binding?(name: Word): Word | undefined;
+  /** A verified non-reentrant service, including its allocation behavior on failure. */
+  service?(target: Word): { allocates: boolean; invoke(args: Word[]): Word[] } | undefined;
+  /** Borrow the live unobserved entry for an evaluated Lisp closure. */
+  entry?(target: Word): { id: number; executable: Executable } | undefined;
 }
 
 export interface Backend {
@@ -168,7 +177,8 @@ export interface Activation {
  * consumed its callee and arguments and is waiting for the result packet.
  * The innermost activation still owns all operands of its next operation. */
 export interface SuspendedFrame {
-  readonly target: Word;
+  /** The outermost activation is already owned by the machine. */
+  readonly target?: Word;
   readonly pc: number;
   readonly args: Word[];
   readonly slots: Map<number, Word>;
@@ -176,10 +186,25 @@ export interface SuspendedFrame {
   readonly controls: readonly { start: number; depth: number; locals: number }[];
 }
 
-/** One completed region, stopping immediately before the operation at pc.
- * Word counts include Lisp values in both directions, not raw metadata. */
+/** A compact invocation can span several windows. Its last operation is
+ * pending unless an admitted service has already produced a packet or fault. */
+export interface Suspension {
+  frames: readonly SuspendedFrame[];
+  calls: number;
+  peak: number;
+  full: boolean;
+  services: number;
+  peers: number;
+  redirects: number;
+  invocations: number;
+  scans: number;
+  completed?: { values: Word[] } | { fault: unknown };
+}
+
+/** One completed region. Word counts include Lisp values in both
+ * directions, not raw metadata. */
 export interface Request {
-  readonly chain?: { frames: readonly SuspendedFrame[]; calls: number; peak: number; full: boolean };
+  readonly chain?: Suspension;
   readonly pc: number;
   /** Did this region enter generated code before requesting the service? */
   readonly invoked: boolean;

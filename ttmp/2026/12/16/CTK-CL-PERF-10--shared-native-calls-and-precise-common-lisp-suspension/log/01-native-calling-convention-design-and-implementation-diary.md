@@ -173,3 +173,357 @@ wc -w "$ticket"/design-doc/*.md
 ```
 
 All changes in this step are scoped to this ticket. The receipt remains in the PERF-08 ticket and is identified by its exact relative location in the guide.
+
+## Step 3: Return into one verified destination from services and compiled closures
+
+Guide commit `96eed08` was delivered by the coordinator to `/ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance/CTK-CL-PERF-10 Native calls and suspension.pdf`. I began implementation after that confirmation. The first complete route now handles compiled peers, closure calls and selected host services.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Preserve source language behavior as the criterion and measure the actual route through generated code. Keep the existing opt-in Native.stack policy and bound its entire live invocation.
+
+**Inferred user intent**
+
+The pressure program depends on closures and first-class values. A faster recursive sum alone would not answer the original application question.
+
+### What I did
+
+- Reused `Native.extend`, stack planning, checked Mid windows and machine installation. Local pushes and returns stay in one array. The new dispatcher lends independent bindings, checks current executable ownership, rejects cycles and communicates by evaluated words.
+- Added current closure lookup, canonical checked runtime procedures, one continuation destination per eligible call, and safe observation after collection or a fault. One walker identifies active words and can construct ordinary frames. Ordinary returns inspect only the stop.
+- Extended activation planning to fixed-arity anonymous and captured closures. The self-call identity proof is local to a push. Global rebinding can no longer reject the actual root solely because its name is missing.
+- Added three checks on each of the two existing adapters for exact invocations, real linked calls and two environments sharing one code index. Added a ticket-local narrowed suite including the workspace TypeScript check.
+
+### Why
+
+An activation belongs to a particular invocation. Its code can be shared across many closures. Passing the current environment into a verified return site preserves that distinction and isolates the ABI from deployment selection.
+
+### What worked
+
+Gate [r11163](../sources/03-mode.txt) ran 26 tests in each checks mode on both uu and bling. The depth-sixteen pair of reads used three generated invocations and one published frame. The two-value call crossed into a second linked unit and returned into two recursive callers. Reversing the order of two closures after collection preserved the correct offsets.
+
+### What didn't work
+
+Gate [r11155](../sources/02-smoke.txt) reported `checks-off 20 (6 failed)` on each host and `native delivers successive host results without expanding suspended callers: <string>:52: expected a function`. See the [failure extract](../sources/02-failure.txt). I had stored the continuation in `header.pc`. The ordinary entry switch consumes this field before stack dispatch. I moved the mode to `layout.enabled` and left the ordinary entry PC at zero. The same tests passed.
+
+`npm run -s gate -- plan test --base 23216db --suites cl/continuations` initially reported `error: unable to create temporary file: Read-only file system` when Gate prepared a temporary Git index. The approval review for a plan retry timed out. I submitted the test through the authorized remote client and its printed plan confirmed both hosts. `rg -n '--no-supersede|--arch' -- tools/gate/docs/user-guide.md` reported `rg: unrecognized flag --no-supersede|--arch`. Moving `--` before the pattern fixed it. `git ls-files .gate.d/*local*` produced `zsh:1: no matches found: .gate.d/*local*` before the local ticket link existed. The link command then installed the intended file.
+
+### What I learned
+
+The generated dispatch order matters. Entry zero reaches stack dispatch, and the reserved stack mode selects fresh entry or a dense, checked continuation. A service stop can already be carrying an exact result if collection invalidated the prior proof.
+
+### What was tricky to build
+
+Private storage is per binding, including one local window partition within a larger group. A single independent call cannot silently borrow extra stack space or reenter a currently leased array. Completed child values wider than the caller's capacity must leave the child's own `done` intact for the ordinary machine.
+
+### What warrants a second pair of eyes
+
+Check the exact root sequence on allocation and the distinct paths for a rejected call, successful collection and an already thrown fault. A direct producer broadening the caller's packet requirements deserves explicit coverage. Verify that ordinary projection-only guards from PERF-09 suppress stack planning when combined.
+
+### What should be done in the future
+
+Exercise pressure, observable failures, controls, restoration, replacement, tracing, repeated leases and budget limits. Measure the controlled contrast and actual application calls on a checked build. Revisit the cost of compiling incoming-only layouts for many anonymous functions.
+
+### Code review instructions
+
+Read `native-stack.ts`, `native-stack-mid.ts`, `native-continuation.ts`, `Machine.adopt` and `Machine.drive` in order. Review the three cases added at the end of `native-stack.test.ts` and compare the two receipts.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate
+npm run -s gate -- plan test --base 23216db --suites cl/continuations
+tmux new-session -d -s perf10-02-smoke -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/02-smoke.txt 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11155 cl/continuations@x64 > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/02-failure.txt 2>&1
+tmux new-session -d -s perf10-03-mode -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/03-mode.txt 2>&1'
+set -e
+sed -i 's/[ \t]*$//' ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/02-failure.txt
+docmgr changelog update --ticket CTK-CL-PERF-10 --entry 'Implement packed continuations, linked peers and actual captured closures. Gate r11163 passed the first 26 native and WebAssembly cases in each check mode on both architectures.'
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/design-doc/01-a-calling-convention-for-compiled-lisp-modules-and-precise-suspension.md --file-note '/tmp/ctk-perf10-conventions/apps/common-lisp/src/world/native-continuation.ts:Transfer through independently bound windows and defer suspension until needed' --file-note '/tmp/ctk-perf10-conventions/apps/common-lisp/test/native-stack.test.ts:Compare packets and exact generated execution paths'
+git diff --check
+```
+
+The failure extract had the terminal's trailing padding removed. Gate reported a scheduler source revision different from this worktree and accepted both jobs. Neither request was a full checkpoint.
+
+## Step 4: Protect deployment ownership and force real pressure through compact frames
+
+Implementation commit `7da8a3c` introduced the first working path. The next step was to make both kinds of suspension fail visibly when a condition, a changed definition or an exhausted resource needs a real machine frame.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Validate independently linked calls, actual closures and safepoint publication across deployment paths. Use the same pressure and debugger mechanisms applications already use.
+
+**Inferred user intent**
+
+Make the runtime preserve effects and function ownership for real programs even when optimization cannot continue.
+
+### What I did
+
+- Marked units installed without a deployment as bytecode-only. A planned deployment, including one not selected yet, can own a separate entry. The initial lookup cannot silently copy a future peer.
+- Added restored group, cyclic lease, empty packet, wide result, deferred activation, observer, retained closure, bound cell, mutable capture, debugger and dynamic restart cases. Both adapters run each engine-sensitive case.
+- Triggered an actual collection at the second pair operation with the first pair live only in the packed caller. Tested the storage refusal at the same boundary as `storage-pressure.test.ts`, using that fixture's existing capacity and reservation helpers.
+
+### Why
+
+At image installation the machine knows all symbol definitions before the first linker has finished. The absence of an executable can represent a future group member. A pending selector may require an actual call before deciding whether to compile.
+
+### What worked
+
+[Gate r11174](../sources/04-pressure.txt) passed 50 tests in both modes and on both hosts. A peer that forces collection retained the caller's pair and executed exactly two pair operations total. The pressure case made one service attempt, recorded one original fault and recovered the original storage condition after one cleanup. The traced alias delivered the two expected events, and releasing the last old reference allowed code retirement.
+
+### What didn't work
+
+The new runtime tests passed on their first submission. In preparatory inspection, `cat ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/24-timed.sh` reported `No such file or directory`. The script is `24-timing.sh`. `rg -n '(BATCH|batch|functions|case)' ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/41-sbcl* ttmp/2026/12/15/CTK-CL-015*/scripts/47-sbcl*` failed to expand the first glob. The CL-016 measurement driver reuses `47-sbcl.lisp` from CL-015.
+
+### What I learned
+
+The service collector can be triggered exactly when a generated value exists in a packed parent. Merely calling `heap.collect()` between independent requests cannot establish that property.
+
+### What was tricky to build
+
+Permitting only bytecode-only peers to be copied resolves both lazy installation and forward references during grouped restoration. A plan that eventually declines selection remains conservative. The associated capability is one Boolean. No execution policy or compiler object is retained in an otherwise cold bytecode unit.
+
+### What warrants a second pair of eyes
+
+Check how the first activation is rebuilt with `f.locals` excluding its captures and compare the two result-width cases. When merging with PERF-11, preserve the bytecode-only fact on registration and the deployment policy's pool ordinal.
+
+### What should be done in the future
+
+Merge the existing research helpers at `dff0225`, profile the actual restored application and perform the paired leaf and cross-unit experiment. Record code size, compiler work, fallback and collection costs. The annotated controls still apply.
+
+### Code review instructions
+
+Start in `native-stack.test.ts` with the two tests outside the adapter loop. Compare the bounded pressure test to its sibling fixture. Review Machine.register and Linkage.resolve for the conservative status bit.
+
+### Technical details
+
+```sh
+tmux new-session -d -s perf10-04-pressure -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/04-pressure.txt 2>&1'
+set -e
+docmgr task check --ticket CTK-CL-PERF-10 --id vwms,rpep,6ko1
+docmgr changelog update --ticket CTK-CL-PERF-10 --entry 'Protect restored and deferred ownership from copying. Gate r11174 passed 50 tests per mode and host including finalizers, storage refusal and nonlocal control.'
+git diff --check
+```
+
+I changed the changelog term “finalizers” to “code retirement” for precision. An independent status for extra coverage is recorded in the task list. Release qualification is still the coordinator's responsibility.
+
+## Step 5: Measure use before combining native operation changes
+
+Commit `c812e39` records the pressure cases. Merge `0c7c82d` brought in the coordinator's verified service and profile helpers at `dff0225`. I used these to check the actual resolved transfer counts separately from the new character and array work.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Compare the original controlled experiments to real linked, captured and opaque leaves. Verify the restored service without assuming that any planned call reaches its fast path.
+
+**Inferred user intent**
+
+Test changes under the application conditions that motivated optimization. Expose negative results before changing more code.
+
+### What I did
+
+- Added a seven-leaf paired driver with the original four controls, one two-value callee in a separate unit, one dynamic call to a closure and one unapproved service. Each case computes an independently checked sum at all four original depths. The same CTK and SBCL workers and calibration policy are used.
+- Reused the saved report service and selected the application plus the three measured source locations from PERF-08. A check-only wrapper runs around the actual stored executable, preserving its link identity. It reports each observed stop and the measured path.
+- Registered separate ticket suites for CTK, SBCL and the saved application. Prepared scripts for paired process timing and verification.
+
+### Why
+
+The baseline PERF-07 stack study saw little real use. Anonymous closure admission moves that boundary, but it cannot by itself make an unsupported instruction compact.
+
+### What worked
+
+Gate [r11193](../sources/05-path.txt) passed all five demands. CTK and the application passed on both architectures. The SBCL reference passed on uu. The [controlled audit](../sources/05-controls.txt) checked 28 paths per CTK configuration.
+
+### What didn't work
+
+The [first application probe](../sources/06-probe.txt) showed 702 packed entries and 12 cross-unit calls in two reports. No external call returned through a packed continuation. There were 714 expanded frames. The top three measured source locations stopped at `CHAR=`, `CHAR<=` or `global`. Ordinary generated invocations were 4,544 and the stack trial used 4,214. Both retained 11 links. Stack code occupied 368,304 bytes against 351,920 ordinary. These are checked counts, not elapsed time measurements.
+
+### What I learned
+
+The first code that prevents continuation is often a value read. Restored regular expression helpers use current dynamic bindings as well as lexical captures. The pair of compiled programs in the controlled trial is a positive control for work that was absent in the real request.
+
+### What was tricky to build
+
+The trial must preserve live entry capabilities. An ordinary request observer disables compact code. The verification path counts candidate plans at selection time and wraps the actual receiver's resume method for invocation evidence. The timed path uses neither action.
+
+### What warrants a second pair of eyes
+
+Review the exact source offsets, the no-replay assertions for allocation after collection and the marked difference between compact stack calls and ordinary host requests. The selected source files rely on the pinned image from CL-017.
+
+### What should be done in the future
+
+Run the independent timings on uu, integrate the reviewed PERF-09 work and repeat the application check. Investigate the dynamic binding stops and avoid unnecessary layout work for code that must immediately request an ordinary operation.
+
+### Code review instructions
+
+Start with `05-returns.lisp`, `05-paired.py` and `06-service.mjs`. Verify that `06-app.py` reuses the same image producer and checks input digests before and after a process. The corresponding Gate verdict lists each architecture.
+
+### Technical details
+
+```sh
+git merge --no-edit dff0225
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate
+tmux new-session -d -s perf10-05-path -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/return-check,cl/return-reference,cl/return-app --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/05-path.txt 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11193 cl/return-check@x64 > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/05-controls.txt 2>&1
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11193 cl/return-app@x64 > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/06-probe.txt 2>&1
+```
+
+The service and compiler experiments use different worker lifetimes. The paired worker reports the cost to load definitions and the service worker times requests after restore. Keep those observations separate.
+
+## Step 6: Use the measured application stops to narrow planning and admit structure reads
+
+Commit `2144ea8` defined the first paired measurement. I submitted both timing campaigns and merged PERF-09's guarded reads and character handling in `2805361`. That comparison showed two separate problems. Many plans could never reach an admitted continuation. The linked status-reader path reached a legitimate structure read that the machine could already perform safely.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Keep independent measurements identifiable, combine the two native changes and revise based on the actual call graph. Handle redefinition and invalidation under real stack and collector pressure.
+
+**Inferred user intent**
+
+Improve useful work per request while retaining ordinary behavior for every observable operation.
+
+### What I did
+
+- Ran the isolated campaigns [r11205](../sources/clperf10-returns.log) and [r11207](../sources/clperf10-app.log). Reverified both receipts offline with the shared answer audit. The labels have a plus after the commit because tmux opened its run log before the tree snapshot.
+- Merged `d67287e` and retained the rule that a projected indexed read belongs to a single ordinary entry. The first combined test [r11216](../sources/08-combined.txt) passed with [no successful service resumes](../sources/08-app.txt) in two reports.
+- Planned only normal edges up to definite machine-only operations. Shared the checked instruction schedule across functions in a single planning call. A root that cannot return or reach an eligible compact call receives no plan.
+- Registered the existing checked `CTK:STRUCTURE-REF` procedure as a non-reentrant leaf whose error path can allocate. Added word and validity lanes for nonforcing global and dynamic bindings. Preserve an unbound dynamic shadow. The ordinary machine still owns lazy constants and unbound-variable behavior.
+- Added coverage for rebinding after exhaustion, collection while a visible binding changes, tracing a structure reader through a second name and stale mutable capture reads. Included all fifteen PERF-09 checks in the ticket suite.
+
+### Why
+
+A single successful compact read should remove the slope associated with the number of suspended callers. A visible application effect remains expensive when expansion is semantically required. Planning many impossible calls can add code, startup and publication work even if more individual opcodes are generated.
+
+### What worked
+
+The [independent results](../sources/clperf10-returns.tsv) cover 1,036 records from 27 workers. The first read at depth sixteen took 8.60 µs, with a paired increase of 2.81 µs over the constant. Its increase per caller after subtracting depth zero was 0.0015 µs at sixteen and −0.0063 at sixty-four. The negative value is sampling noise. The observation control took 72.45 µs at sixteen. The VM, ordinary native and SBCL first-read medians were 94.18, 162.61 and 0.0935 µs. Linked installation measured 1,037 ms with compact stacks versus 643 ms without. Peak process memory was 337 versus 215 MiB.
+
+[Gate r11238](../sources/09-new.txt) passed 71 checks per mode and host plus the application. [The two-report ledger](../sources/09-work.txt) records 48 successful host leaves and 12 peer calls returning into their callers. It records 62 published frames, down from 714 in the first probe. [r11246](../sources/10-binding.txt) rechecked the revised trajectory, including a mutation during collection.
+
+### What didn't work
+
+The initial [application campaign](../sources/clperf10-app.tsv) lost in all four order pairs. Its median penalty was 1.456 ms per request at 1,000 requests per process. All 12 cross-unit calls in the two-report probe expanded their parents. The program still needs measurement after the changes.
+
+`git merge --no-edit d67287e` produced `CONFLICT (content): Merge conflict in apps/common-lisp/src/world/native-stack.ts`. I kept the new projection exclusion and removed only the name requirement that would exclude anonymous closures. `gate log r11216 cl/return-app@x64` initially returned `no item that has an outcome failed` while the request was still active. Repeating it after completion returned the probe.
+
+### What I learned
+
+Structure readers generated by `defstruct` use a standard internal procedure. Its definition still performs the representation, identity, index and type checks. The failure path through `indexFault` builds a type list, so the operation needs the same scoped provider as allocation even though an ordinary read is nonmutating.
+
+### What was tricky to build
+
+A deferred global can allocate when forced. A dynamic binding can intentionally shadow a bound global with no value. Pack only an existing word. The presence flag distinguishes an unbound or deferred value from the valid integer zero. After any actual collection the machine resumes the completed call, re-reading later bindings at the new point.
+
+### What warrants a second pair of eyes
+
+Verify all marked leaf procedures, especially their fault paths and the trust boundary for internal registrations. Inspect the supported-edge test beside the lowering switch. Confirm that replacing an original symbol or tracing an alias cannot cause an old service to execute. Review the revised dynamic workload's additional verified peer call.
+
+### What should be done in the future
+
+Repeat the paired timing and live service timing, then inspect whether the new use of the return path translates into a repeatable request improvement. Update the guide and run a checkpoint on the final implementation.
+
+### Code review instructions
+
+Read `machine.ts` at registerHost and linkage, `structures.ts` at the three-argument reader, `native-stack.ts` at the reachable walk, and the final three paired tests. Use `07-report.py` with the archived file basenames. The first artifact has a different expected global-read path from the revised artifact.
+
+### Technical details
+
+```sh
+tmux new-session -d -s clperf10-returns -c /tmp/ctk-perf10-conventions 'PATH="/tmp/ctk-perf10-conventions/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf10-conventions/ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources tools/bench/uu.sh clperf10-returns > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-returns.log 2>&1'
+tmux new-session -d -s clperf10-app -c /tmp/ctk-perf10-conventions 'PATH="/tmp/ctk-perf10-conventions/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf10-conventions/ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources tools/bench/uu.sh clperf10-app > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-app.log 2>&1'
+git merge --no-edit d67287e
+git add -- apps/common-lisp/src/world/native-stack.ts
+git commit -m 'Merge native operation guards while preserving closure entry and projection bounds'
+tmux new-session -d -s perf10-08-combined -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations,cl/return-app --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/08-combined.txt 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11216 cl/return-app@x64 > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/08-app.txt 2>&1
+tmux new-session -d -s perf10-09-new -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations,cl/return-app --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/09-new.txt 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11238 cl/return-app@x64 > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/09-work.txt 2>&1
+tmux new-session -d -s perf10-10-binding -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations,cl/return-check --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/10-binding.txt 2>&1'
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/scripts/07-report.py ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-returns.jsonl > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-returns.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/scripts/07-report.py ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-app.jsonl > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-app.tsv
+sed -i 's/[ \t]*$//' ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-*.state.txt
+```
+
+State files have trailing terminal whitespace removed. Worker JSONL records and Git identities are unchanged. Timing was scheduled only by `tools/bench/uu.sh` on uu.
+
+## Step 7: Enter lexical functions and publish captured exits through independent windows
+
+Commit `5041306` completed the live-binding and reachable-site changes in Step 6. Two remaining questions were whether an unrelated global could obstruct a lexical entry and whether a captured exit could bypass a pending native computation safely.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Exercise a named lexical function and a closure transferring multiple values through an enclosing block.
+
+**Inferred user intent**
+
+Use the profile to identify real unsupported shapes and pin down behavior when captured state becomes observable.
+
+### What I did
+
+Added two cases to [the native stack tests](../../../../../../apps/common-lisp/test/native-stack.test.ts) for both the native linker and WebAssembly. Raised the local suite minimum by four, documented live entry, capabilities and counters in the application README, and submitted the focused Gate event.
+
+### Why
+
+The earlier global proof unnecessarily constrained named lexical roots. A copied arithmetic example could pass without testing lexical identity. A nonlocal exit must return the specified packet and bypass a pending addition while protected cleanup still runs.
+
+### What worked
+
+[r11264](../sources/11-exits.txt) passed 75 cases per check mode on both x86-64 and AArch64. The first case called the original reader across global replacement and collection. The second used two compact reads, published the waiting closure and its caller and delivered both values through the captured exit. Cleanup ran once.
+
+### What didn't work
+
+No new failures in this step.
+
+### What I learned
+
+The lexical function can be a direct root and a selected function in another program. The original name is only relevant when proving a local generated push. A nonlocal exit has to use the ordinary control machine even if the inner reads were cheap.
+
+### What was tricky to build
+
+The caller deliberately adds one to the normal result. Returning through the wrong branch changes the answer. Separate counter assertions prevent silent ordinary fallback from satisfying the test.
+
+### What warrants a second pair of eyes
+
+Inspect lexical slot numbering and block restoration in `Machine.adopt`, particularly how a captured exit identity survives while newly entered blocks receive fresh keys.
+
+### What should be done in the future
+
+Finish the two integrated timing audits and the milestone checkpoint.
+
+### Code review instructions
+
+Compare the two new tests with the existing debugger, fault and pressure cases. Look for `choose-x` and `apply-then-add`. Read `stackRedirects` together with `stackPeers`.
+
+### Technical details
+
+```sh
+tmux new-session -d -s perf10-11-exits -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/11-exits.txt 2>&1'
+```

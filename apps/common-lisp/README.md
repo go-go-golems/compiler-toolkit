@@ -1398,38 +1398,72 @@ try {
 
 ### Bounded native calls
 
-An opt-in stack lets a named function with required arguments call itself or a known
-definition within one native invocation. Each eligible body is lowered from verified
-bytecode. A live closure check guards the group. Existing loop and arithmetic kernels
-take precedence. A function value passed to `FUNCALL` must match an admitted closure.
+The opt-in native stack keeps an activation's live values in a checked word array.
+It supports local recursion, calls to independently linked Lisp closures and
+short runtime operations. A [continuation](src/world/native-continuation.ts) identifies
+the verified successor of a waiting call, the packet that receives its results
+and the caller's live prefix. A packet carries its count, including zero.
 
 ```ts
 const page = 65536 / BigInt64Array.BYTES_PER_ELEMENT
 const backend = native(nativeWindow).stack(page)
 const session = new Session().use(backend)
-session.evaluate('(defun f (n) (if (< n 2) n (+ (f (1- n)) (f (- n 2)))))')
-session.evaluate('(f 8)')
+session.evaluate('(defun head (pair) (car pair))')
+session.evaluate('(defun adjust (f pair) (1+ (funcall f pair)))')
+session.evaluate("(adjust #'head '(41))") // 42
 const counters = session.describe().native
 session.close()
 
-const recursionOnly = native(nativeWindow).stack(page)
-  .specialize(site => site.kind !== 'stack' || site.members === 1)
-const help = recursionOnly.help()
+// Select plans with local push capacity. This also excludes single-record peers.
+const localCalls = native(nativeWindow).stack(page)
+  .specialize(site => site.kind !== 'stack' || site.capacity > 1)
+const help = localCalls.help()
 ```
 
-`stack(words)` limits the frame array in 64-bit words. The default is zero.
-Control metadata and the ordinary transfer prefix occupy additional words.
-At compile time the `'stack'` candidate reports member count, capacity in frames
-and total window words. At runtime `stackRuns` counts segment entries, `stackCalls`
-counts pushes, `stackPeak` measures the greatest segment depth including the root,
-`stackPublished` counts materialized frames, and `stackFull` counts capacity or
-work limit handoffs. Installing a region observer disables the stack.
+`stack(words)` limits the occupied frame space across a chain in 64-bit words.
+The default is zero. Ordinary transfer fields, guards and control metadata take
+additional space. The [planner](src/world/native-stack.ts) offers one `'stack'` site per
+eligible function with the member count, capacity in frames and total window words.
+A function must have required parameters only. A segment root may be anonymous and
+carry captures. Local pushes require a capture-free named member. Loop, kernel
+and projected element plans keep their existing entry protocols. A region observer
+disables the stack.
 
-An unsupported operation, missed guard or full segment returns [a request](src/world/backend.ts)
-holding the suspended callers and current frame. The [machine](src/world/machine.ts)
-restores argument maps, locals, value packets and control regions before running that
-operation. An outer caller waits after its call. The leaf still owns the call operands
-if the call itself needs service. See the [two-target examples](test/native-stack.test.ts).
+A local push stays in one invocation. Once the generated program stops at a call,
+the [machine](src/world/machine.ts) supplies three optional capabilities through
+[Linkage](src/world/backend.ts). `binding` reads a resident dynamic or global value
+without forcing a deferred initializer. `entry` resolves the evaluated closure to
+its live unobserved executable. `service` admits a specific installed procedure.
+A direct call or the original `FUNCALL` can enter a separately bound function
+with its actual captures. Each callee borrows its own scratch array. This also
+works for distinct programs in one linked group. A local group may include an
+uncompiled, capture-free callee only when `resolve` proves it is `bytecodeOnly`.
+
+The current trusted services are `CAR`, `CDR`, `NTH`, `CONS` and `CTK:STRUCTURE-REF`.
+An allocating service publishes a lazy root provider for the duration of that call.
+If collection runs, the same walker supplies the exact live words and the machine
+takes over after the call. A failed service delivers its fault once. Unsupported
+operations, exhausted space, unavailable callees, tracing and other failed guards
+also return control to the machine. It restores the complete live chain before
+arbitrary effects or inspection. See the [native and WebAssembly tests](test/native-stack.test.ts)
+and [storage-pressure cases](test/storage-pressure.test.ts).
+
+Read `session.describe().native` before and after a workload. The counters accumulate
+for the lifetime of the session.
+
+- `stackRuns` counts chains and `stackCalls` counts successful Lisp pushes in them.
+  `stackPeers` counts pushes to other bindings and `stackRedirects` counts admitted
+  `FUNCALL` redirections.
+- `stackServices` counts trusted runtime calls attempted, `stackFaults` their faults
+  and `stackResumes` generated reentries after receiving a peer or service result.
+  `invocations` counts all physical window invocations, including these reentries.
+- `stackPeak` measures maximum chain depth. `stackPublished` counts all frames
+  materialized at handoff, including the root. `stackFull` counts capacity, borrow
+  and work-limit exits. `stackScans` counts demands on private root providers.
+
+Measure the result on the intended workload. A service inside deep recursion may
+avoid rebuilding many frames. An immediate handoff can add planning, packing and
+publication costs without eliminating any machine work.
 
 ## Closed Mid compilation
 

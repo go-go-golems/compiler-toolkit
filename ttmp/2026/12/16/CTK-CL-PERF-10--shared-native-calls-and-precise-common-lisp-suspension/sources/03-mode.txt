@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-calls.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/76-calls.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-10 for ctk-perf10-conventions on tree bda0d3a0f744e969 (HEAD 96eed08 + changes): 2 demands, 2 items before listing
+  required    cl/continuations                    x64
+  required    cl/continuations                    arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree bda0d3a0f744e969 in 2.9 s
+uu: copied tree bda0d3a0f744e969 in 10.0 s
+submitted r11163: test ctk/cl-perf-10: 2 items, expected under a minute (measured times)
+PASS  test ctk/cl-perf-10 (r11163) on tree bda0d3a0f744e969 after 0:09: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/continuations: part of test's plan
+  (judged by the expectations it was submitted with, config 12224ee83558; this checkout is tree ab523d522b19d166)
+pass  cl/continuations @x64                uu        checks-off 26, checks-on 26
+pass  cl/continuations @arm64              bling     checks-off 26, checks-on 26

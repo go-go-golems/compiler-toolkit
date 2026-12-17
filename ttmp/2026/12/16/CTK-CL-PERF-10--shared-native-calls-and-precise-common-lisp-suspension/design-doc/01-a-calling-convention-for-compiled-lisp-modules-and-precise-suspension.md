@@ -15,12 +15,16 @@ RelatedFiles:
       Note: Protect live Lisp identities during allocation
     - Path: repo://apps/common-lisp/src/world/machine.ts
       Note: Own frame reconstruction and fault delivery
+    - Path: repo://apps/common-lisp/src/world/native-continuation.ts
+      Note: Transfer through independently bound windows and defer suspension until needed
     - Path: repo://apps/common-lisp/src/world/native-stack-mid.ts
       Note: Emit entry, push, return and publication branches
     - Path: repo://apps/common-lisp/src/world/native-stack.ts
       Note: Plan and decode packed activations
     - Path: repo://apps/common-lisp/src/world/native.ts
       Note: Bind verified layouts to executable windows
+    - Path: repo://apps/common-lisp/test/native-stack.test.ts
+      Note: Compare packets and exact generated execution paths
 ExternalSources: []
 Summary: Keep verified Lisp callers packed across selected services and separately linked code.
 LastUpdated: 2026-12-16T15:14:01.83672233-05:00

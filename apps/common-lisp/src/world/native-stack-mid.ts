@@ -43,7 +43,10 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
   }
 
   c.branchOut(b['i64.eqz'](get(l.enabled)), ordinary);
-  set(l.calls, zero);
+  // The enclosing native entry selects this body at PC zero. Its stack
+  // mode is zero for ordinary, one for fresh, then one per legal return.
+  const resume = c.label('resumeCall');
+  c.branchOut(b['i64.ne'](get(l.enabled), one), resume);
   set(l.peak, one);
   set(l.full, zero);
   write(int(0), record.member, zero);
@@ -66,6 +69,7 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
     const next = () => label(member, pc + 1);
     const stop = () => c.goto(publish, sp, word(pc));
     const guard = (ok: V) => c.branchOut(b['i32.eqz'](ok), publish, sp, word(pc));
+    if (!point.execute) { stop(); continue; }
     switch (op.op) {
       case 'scope': case 'leave': break;
       case 'block':
@@ -80,15 +84,12 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
         break;
       }
       case 'read':
-        if (point.service) { stop(); continue; }
         singleton(d, load(m.locals.get(op.id)!));
         break;
       case 'set':
-        if (point.service) { stop(); continue; }
         store(m.locals.get(op.target as number)!, primary(d - 1));
         break;
       case 'bind': case 'mvBind': {
-        if (op.op === 'bind' ? point.service : !body.plainBindings.has(pc)) { stop(); continue; }
         op.ids.forEach((id, i) => {
           const value = op.op === 'bind' ? primary(d - op.ids.length + i)
             : i + 1 >= packetSize ? nil : b.select(load(packet(d - 1) + 1 + i), nil,
@@ -112,6 +113,13 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
         inc(header.steps);
         b.br(b['i64.eq'](primary(d - 1), nil), label(member, op.pc).block.to(sp), next().block.to(sp));
         continue;
+      case 'global': {
+        const lane = l.globals.get(op.name)!;
+        guard(b['i64.eq'](get(lane + 1), one));
+        singleton(d, get(lane));
+        inc(header.fast);
+        break;
+      }
       case 'function': {
         const f = cell(op.name);
         c.branchOut(b['i64.eqz'](f), publish, sp, word(pc));
@@ -132,16 +140,24 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
         }
         const call = point.call;
         if (!call) { stop(); continue; }
-        const indirect = op.direct === world.cl('FUNCALL');
+        // External completion and local return use the same successor.
+        stops.set(call.continuation, { member, pc, destination: start });
+        next();
+        if (!call.targets.length) { stop(); continue; }
+        const { indirect } = call;
         if (indirect) guard(b['i32.and'](b['i64.eq'](f, cell(op.direct!)), original(op.direct!)));
         const callee = indirect ? primary(start + 1) : f;
         const push = c.label('push', ['i64']);
-        for (const index of call.targets)
-          c.branchOut(b['i64.eq'](callee, cell(members[index].name)), push, word(index));
+        for (const index of call.targets) {
+          const target = index ? cell(members[index].name!) : get(header.exit);
+          const same = b['i64.eq'](callee, target);
+          c.branchOut(index ? same : b['i32.and'](same, b['i64.ne'](target, zero)), push, word(index));
+        }
         stop();
         const [index] = c.bind(push);
         const room = c.label('room');
-        const available = b['i32.and'](b['i32.lt_u'](sp, int(mask)), b['i64.lt_u'](get(l.calls), word(attempts)));
+        const available = b['i32.and'](b['i64.lt_u'](b['i64.add'](depth(sp), one), get(l.limit)),
+          b['i64.lt_u'](get(l.calls), word(attempts)));
         c.branchOut(available, room);
         set(l.full, one);
         stop();
@@ -155,9 +171,8 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
         const h = b['i64.add'](depth(child), one), peak = get(l.peak);
         set(l.peak, b.select(h, peak, b['i64.gt_u'](h, peak)));
         inc(l.calls);
+        if (indirect) inc(l.redirects);
         inc(header.steps);
-        stops.set(call.continuation, { member, pc, destination: start });
-        if (pop) next();
         // A direct call has a single statically verified destination. A
         // function value must match an admitted closure before dispatch.
         for (const j of call.targets.slice(1))
@@ -166,41 +181,44 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
         continue;
       }
       case 'done':
-        // A function for which every path suspends has no generated
-        // return edges. Its continuations are machine entries only.
-        if (!pop) {
-          pop = c.label('pop', ['i32']);
-          for (const resume of stops.values()) label(resume.member, resume.pc + 1);
-        }
+        if (capacity === 1) { stop(); continue; }
+        pop ??= c.label('pop', ['i32']);
         c.branchOut(b['i32.eqz'](sp), publish, sp, word(pc));
         inc(header.steps);
         c.goto(pop, sp);
         continue;
       default:
-        if (!point.service) throw Error('unhandled direct native stack operation ' + op.op);
-        stop();
-        continue;
+        throw Error('unhandled direct native stack operation ' + op.op);
     }
     inc(header.steps);
     c.goto(next(), sp);
   }
 
+  const invalid = c.label('badReturn');
+  c.bind(resume);
+  const offset = b['i32.shl'](b['i32.wrap_i64'](get(l.top)), int(Math.log2(size)));
+  // Run uses dense zero-based switch tables. Stops beyond an earlier
+  // unconditional service are unreachable, so fill any holes explicitly.
+  let sizeOfTable = 0;
+  for (const id of stops.keys()) sizeOfTable = Math.max(sizeOfTable, id + 1);
+  if (sizeOfTable) {
+    const id = b['i64.sub'](get(l.enabled), word(2));
+    c.branchOut(b['i64.ge_u'](id, word(sizeOfTable)), invalid);
+    const destinations = Array.from({ length: sizeOfTable }, (_, i) => {
+      const site = stops.get(i);
+      return [i, site ? label(site.member, site.pc + 1).block.to(offset) : invalid.block.to()];
+    });
+    b.switch(b['i32.wrap_i64'](id), destinations, invalid.block.to());
+  } else c.goto(invalid);
+
   if (pop) {
     const [child] = c.bind(pop);
-    const invalid = c.label('badReturn');
     const returns = new Map<number, Label>();
-    let sizeOfTable = 0;
-    for (const index of stops.keys()) {
-      returns.set(index, c.label('returned', ['i32']));
-      sizeOfTable = Math.max(sizeOfTable, index + 1);
-    }
+    for (const index of stops.keys()) returns.set(index, c.label('returned', ['i32']));
     const table = Array.from({ length: sizeOfTable }, (_, i) =>
       [i, returns.get(i)?.block.to(child) ?? invalid.block.to()]);
     if (table.length) b.switch(b['i32.wrap_i64'](read(child, record.continuation)), table, invalid.block.to());
     else c.goto(invalid);
-    c.bind(invalid);
-    set(l.top, word(-1));
-    c.ret();
     for (const [id, { member, pc, destination }] of stops) {
       const [source] = c.bind(returns.get(id)!);
       const parent = b['i32.sub'](source, int(size));
@@ -208,6 +226,9 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
       c.goto(label(member, pc + 1), parent);
     }
   }
+  c.bind(invalid);
+  set(l.top, word(-1));
+  c.ret();
   const [sp, pc] = c.bind(publish);
   write(sp, record.pc, pc);
   set(l.top, depth(sp));

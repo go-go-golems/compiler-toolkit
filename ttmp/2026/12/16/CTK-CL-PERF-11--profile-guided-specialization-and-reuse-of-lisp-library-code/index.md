@@ -1,7 +1,7 @@
 ---
 Title: Profile guided specialization and reuse of Lisp library code
 Ticket: CTK-CL-PERF-11
-Status: active
+Status: complete
 Topics:
     - testing
     - tooling
@@ -29,7 +29,7 @@ RelatedFiles:
       Note: Bounds on cumulative deployment cost
 ExternalSources: []
 Summary: Select and specialize verified restored Lisp programs from measured training data, then evaluate native window reuse in separate processes.
-LastUpdated: 2026-12-16T22:14:06-05:00
+LastUpdated: 2026-12-16T22:39:56.944340255-05:00
 WhatFor: Coordinate the PERF-11 implementation and measurements across the performance roadmap.
 WhenToUse: Read to locate this ticket’s decisions, experiments and review evidence.
 ---
@@ -63,3 +63,9 @@ Can a deployment compile the library programs that dominate useful work, special
 The active implementation boundary is the Common Lisp application. Existing toolkit collections and stages provide inspection, deployment plans own admission, the machine owns executable lifetime and the native store owns code reuse. PERF-08 supplies diagnostic data. PERF-09 and PERF-10 can change which candidate sites and transfers are profitable.
 
 For a new controlled run, follow sections 8 and 9 of the guide. The [Gate extension](gate/78-library.ts) registers two-host service checks and chooses the long service or short preparation study through [08-time.sh](scripts/08-time.sh). Use [06-read.py](scripts/06-read.py) and [09-economics.py](scripts/09-economics.py) with the [service data](sources/clperf11-library.jsonl). Run [08-cost.py](scripts/08-cost.py) with `read` for the [preparation data](sources/clperf11-preparation.jsonl). The scripts recompute the worker order and validate responses before summarizing measurements. Section 10 explains the results and limits.
+
+## Project report
+
+[Choosing which Lisp programs to compile from recorded execution](reference/01-choosing-which-lisp-programs-to-compile-from-recorded-execution.md) is available in full in go-go-parc at `c29979a` under `Projects/2026/12/17/PROJECT REPORT - CTK-CL-PERF-11 - Choosing which Lisp programs to compile from recorded execution.md`.
+
+Image-bound training produced a reusable deployment policy. The four selected programs removed 52.73% of bytecode dispatches but added 1.306 s to the report block. Keep the VM on this workload. Reusing both native products saved 1.539 s of startup against an empty native store.

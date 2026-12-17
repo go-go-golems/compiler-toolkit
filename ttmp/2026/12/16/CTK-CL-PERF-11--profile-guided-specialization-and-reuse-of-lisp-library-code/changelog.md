@@ -27,3 +27,7 @@ The all-item branch checkpoint r11228 passed 434 items. 108e1ae isolates workloa
 ## 2026-12-16
 
 Commit b6280d1 archives the 66-worker service study r11226 and 25-worker preparation study r11267. The measured decision selected bytecode. Restricting verified guards by observed operator names and reusing native windows both reduced startup cost within native deployments. See the measured guide section 10 and diary step 8.
+
+## 2026-12-16
+
+Published the full project report in go-go-parc at c29979a. Image-bound training produced a reusable deployment policy. The four selected programs removed 52.73% of bytecode dispatches but added 1.306 s to the report block. Keep the VM on this workload. Reusing both native products saved 1.539 s of startup against an empty native store.

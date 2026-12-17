@@ -1,0 +1,34 @@
+r11243 cl/library-state @x64 (job j11244 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11244/log, its last 15 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/library-state: python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/07-random.py /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11244/enforce on CPUs 0,16,1,17,2,18,3,19,8,24,9,25,10,26,11,27; whole; 2026-12-17T02:53:09.748Z
+    | #gate enforced: 578 of the tree's 11130 files (its declared inputs), traced
+    | IMAGE 21899bf4362c7672ce7378c82f36f0747bf03f38df77d3117180314c8632613d
+    | ORDER 0 1 18446744073709551615 0
+    | TOTAL entries 1273 1272 1266 1273
+    | TOTAL vm 50799 50546 50079 50799
+    | TOTAL host 6042 6004 5956 6042
+    | DIRECT RANDOM 6 6 5 6
+    | DISPATCH /cl-alexandria/alexandria-1/numbers.lisp 2458 2344 1955 2458
+    | DISPATCH lib/random.lisp 1441 1302 1224 1441
+    | OTHER 46900 46900 46900 46900
+    | LEADERS [1553, 1561] [1553, 1561] [1553, 1561] [1553, 1561]
+r11243 cl/library-state @arm64 (job j11245 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11245/log, its last 15 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/library-state: python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/07-random.py /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11245/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T02:53:09.132Z
+    | #gate enforced: 578 of the tree's 11130 files (its declared inputs), traced
+    | IMAGE f2b488c58afe0a8f6e3ca858ba357f7976f75d77936a8b638d965e851478495a
+    | ORDER 0 1 18446744073709551615 0
+    | TOTAL entries 1273 1272 1266 1273
+    | TOTAL vm 50799 50546 50079 50799
+    | TOTAL host 6042 6004 5956 6042
+    | DIRECT RANDOM 6 6 5 6
+    | DISPATCH /cl-alexandria/alexandria-1/numbers.lisp 2458 2344 1955 2458
+    | DISPATCH lib/random.lisp 1441 1302 1224 1441
+    | OTHER 46900 46900 46900 46900
+    | LEADERS [1553, 1561] [1553, 1561] [1553, 1561] [1553, 1561]

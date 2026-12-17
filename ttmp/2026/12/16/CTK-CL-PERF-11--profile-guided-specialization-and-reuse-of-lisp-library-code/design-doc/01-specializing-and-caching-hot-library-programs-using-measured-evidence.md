@@ -546,6 +546,24 @@ The frozen decision considers only the training input. A candidate must improve 
 
 Use [06-read.py](../scripts/06-read.py) with the returned JSONL path. It recomputes the calibration and decision, verifies worker order, input hashes, answer digests, linked ownership and product accounting, then writes per-program reasons, per-worker counters, paired differences and the frozen choice.
 
+### 9.3 Why two fresh images can have different work counts
+
+The first repeated studies produced slightly different numbers of Lisp entries and dispatches on identical event files. The [session constructor](../../../../../../apps/common-lisp/src/world/session.ts) implements `CTK:RANDOM-SEED` with host randomness. [The Lisp random-state library](../../../../../../apps/common-lisp/lib/random.lisp) stores its generator state in a 64-bit counter. The original census also attributed direct `RANDOM` calls to Alexandria's `numbers.lisp`. This suggested a controlled experiment.
+
+The [sensitivity driver](../scripts/07-random.py) built one image per host. Every [worker](../scripts/07-random.mjs) restored the same bytes for its host, changed the dynamic value of `CL:*RANDOM-STATE*` before the primer and executed the same checked protocol. The counter choices were the unsigned lower and upper endpoints, the adjacent value to zero and a return to zero in a fresh process. These were untimed probes. Each column below covers two measured-for-work reports after warmup.
+
+| Starting counter | 0 | 1 | 2⁶⁴ − 1 | Repeat 0 |
+|---|---:|---:|---:|---:|
+| Lisp entries | 1,273 | 1,272 | 1,266 | 1,273 |
+| Host calls | 6,042 | 6,004 | 5,956 | 6,042 |
+| Direct `RANDOM` calls | 6 | 6 | 5 | 6 |
+| VM steps in Alexandria `numbers.lisp` | 2,458 | 2,344 | 1,955 | 2,458 |
+| VM steps in `lib/random.lisp` | 1,441 | 1,302 | 1,224 | 1,441 |
+| VM steps in every other file combined | 46,900 | 46,900 | 46,900 | 46,900 |
+| Total VM steps | 50,799 | 50,546 | 50,079 | 50,799 |
+
+[Gate request r11243](../sources/07-random.txt) produced those counts independently on both architectures. Resetting the counter to zero reproduced the entire recorded profile within each host. Both leading programs remained the same. This isolates an input to the variation in work. It does not establish the cause of any elapsed-time difference between earlier runs. Keep paired comparisons on one producer's exact bytes and record the digest. To compare different host versions, explicitly control the application random state or describe the difference as a confounder.
+
 ## 10. Deliverables and later work
 
 Commit the profile component with identity tests, the scheduling change with behavioral tests, then the fresh-process evidence and interpreted results. Update this guide with the realized API and measured decisions. The diary must link the exact revisions, Gate receipts and any failed attempts. The milestone report should distinguish reproducible behavior, measured costs and remaining hypotheses.

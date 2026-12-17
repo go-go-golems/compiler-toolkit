@@ -330,3 +330,60 @@ The path from `gate/78-library.ts` to `05-study.py` starts the same service driv
 The timing enrollment uses the prior 275 s for 16 measured workers and 142 s for the checked nine-worker setup. The timeout also allows 18.26 s per block, the slowest PERF-07 report throughput expressed as block time, and uses the checked launch cost for all 77 processes. The estimate and timeout are expressed directly in the ticket's Gate configuration.
 
 **Handle hardening commit:** `c7e3010` — `fix(cl): expose read-only live feedback handles to JavaScript`.
+
+## Step 6: Isolate a cause of variation between service profiles
+
+**Study implementation commit:** `d5f54cb` — `test(cl): calibrate verified library cohorts and exercise cross-process reuse`.
+
+Fresh producer measurements did not all contain the same number of entries. The first x86-64 profile observed 1,270, the initial reuse proof 1,268 and the later x86-64 run 1,254. The same ordinal ordering and chosen programs did not explain this difference. I traced `RANDOM` calls back to the existing Lisp library state and varied that value in a separate diagnostic.
+
+### Prompt Context
+
+**User prompt:** Same request as Step 1, including the request to adjust the work as needed.
+
+**Assistant interpretation:** Verify whether image state can affect workload coverage and document how a valid paired experiment controls it.
+
+**Inferred user intent:** Keep claims about optimization independent of changes in the amount of useful work being performed.
+
+### What I did
+
+- Submitted `tmux new-session -d -s ctk11-timing -c /tmp/ctk-perf11-library "PATH=\"/tmp/ctk-perf11-library/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:\$(dirname \"\$(command -v node)\"):/usr/local/bin:/usr/bin:/bin\" OUT=\"/tmp/ctk-perf11-library/ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources\" tools/bench/uu.sh clperf11-library > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/clperf11-library.log 2>&1"` as `r11226`. The timing workload consists of 66 independent measured workers. Its expected duration from workload size is longer than Gate's initial five-minute prediction based on the smaller previous benchmark.
+- Read the checkpoint plan with `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate plan checkpoint --base dff0225`, then submitted `tmux new-session -d -s ctk11-checkpoint -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base dff0225 --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/06-checkpoint.log 2>&1"` as `r11228`. Both requests use the tested production code from `d5f54cb`. The optional state study was added later as a separate test-only suite.
+- Reviewed `apps/common-lisp/lib/random.lisp`, `KernelSession` and the existing readable random-state tests. The service contribution from `RANDOM` is visible in [the observed per-function data](../sources/02-library-candidates.tsv).
+- Added the [state probe](../scripts/07-random.mjs) and [case driver](../scripts/07-random.py). Ran `tmux new-session -d -s ctk11-drift -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/library-state --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/07-random.log 2>&1"` and retrieved `gate log r11243 cl/library-state --tail 24`.
+
+### Why
+
+A fresh image carries mutable application state. Work differences between fresh producers can be legitimate even if the service reads identical event text and returns identical answers. A controlled state intervention is a better test of this explanation than comparing two independently built images.
+
+### What worked
+
+[The two-host result](../sources/07-random.txt) showed dispatch totals of 50,799, 50,546, 50,079 and 50,799 for counters 0, 1, 2⁶⁴ − 1 and a repeat of 0. Each worker returned the expected answer. Only Alexandria's `numbers.lisp` and `lib/random.lisp` varied. The combined contribution from all other files was 46,900 in every case. A fresh process repeating the first state reproduced the full profile.
+
+### What didn't work
+
+An initial `gate log r11188 --tail 18` followed by `gate log r11188 cl/library-profile --tail 18` during the prior live request could only report `no item that has an outcome failed`. I retrieved the complete logs after the verdict. No state-probe job failed.
+
+### What I learned
+
+Counts from distinct images have a real semantic source of variation. The selected two repetition programs stayed stable. The intervention is sufficient to change the workload, even though it cannot explain every independent source of elapsed-time noise.
+
+### What was tricky to build
+
+The state assignment must run after restore and before any application primer. An assignment at configure time would precede restoration of the saved world. An assignment after the first REPORT would mix different random states inside one measurement.
+
+### What warrants a second pair of eyes
+
+The probe verifies full equality only when revisiting the same state within the same host. It reports cross-host similarities without gating on identical compiler output or aggregate work counts.
+
+### What should be done in the future
+
+When changing the producer or library, retain one shared image per pairing or explicitly specify the random state. Repeat the cohort calculation for the new image regardless of apparent ordinal agreement.
+
+### Code review instructions
+
+Read the last two statements of the worker's image-opening callback, then follow the four workers and the independently aggregated per-file counts. The [narrowed Gate receipt](../sources/07-random.log) and [job records](../sources/07-random.txt) refer to the same request.
+
+### Technical details
+
+The unsigned endpoints and one adjacent state test reproducibility and wrap behavior without a search over random seeds. All observations came from checked workers through Gate. No diagnostic calls were inserted into the already submitted timed workers.

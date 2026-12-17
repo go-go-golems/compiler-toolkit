@@ -33,6 +33,14 @@ export default (g: GateConfig) => {
     g.join(event, { suites: [name], when: 'reached', strength: 'required', why: what });
     g.join(event, { suites: [reference], when: 'reached', strength: 'required', why });
   }
+  const drift = 'cl/library-state', reason = 'Isolate random-state sensitivity under a fixed Lisp image';
+  g.suite({
+    name: drift, what: reason, cwd: '.', report: 'exit', arch: ['x64', 'arm64'],
+    jobs: 1, minutes: 1, timeout: 5, tiers: ALL, workspaces, fetch: [data],
+    argv: ['python3', '-B', scripts + '07-random.py', source], expect: { ok: at(1) },
+    inputs: { ...inputs, paths: [...inputs.paths, scripts + '07-*'] },
+  });
+  g.join('test', { suites: [drift], when: 'reached', strength: 'required', why: reason });
   g.timing.replace('bench/timed', t => ({
     ...t, arch: ['x64'], list: undefined, build: undefined, workspaces, inputs,
     // Prior 16-worker r11142 took 275 s, the 9-worker r11188 calibration 142 s.

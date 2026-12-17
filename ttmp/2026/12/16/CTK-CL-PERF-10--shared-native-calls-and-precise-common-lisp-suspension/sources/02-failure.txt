@@ -1,0 +1,44 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-calls.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/76-calls.ts, 90-events.ts (1 .local: this worktree's own)
+r11155 cl/continuations @x64 (job j11156 on uu): 1 item did not pass
+  cl/continuations: fail: cl/continuations on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/log / cl/continuations/checks-off on uu: 20 passed, expected at least 26; 6 failed: checks-off/test/native-stack.test.ts: fail: native delivers successive host results without expanding suspended callers: <string>:52: expected a function / cl/continuations/checks-on on uu: no record with key "checks-on" (expected at
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11156/log, its last 40 lines:
+    |       at Session.submit (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:194:14)
+    |       at Session.evaluate (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:315:17) {
+    |     [cause]: Error: expected a function
+    |         at Conditions.enter (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/conditions.ts:167:11)
+    |         at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/conditions.ts:225:19
+    |         at Heap.scope (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/heap.ts:166:14)
+    |         at Conditions.problem (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/conditions.ts:219:19)
+    |         at Conditions.machine.onFault (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+    |         at Machine.dispatchFault (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/machine.ts:794:20)
+    |         at Machine.drive (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/machine.ts:929:24)
+    |         at Machine.run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/machine.ts:763:17)
+    |         at run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:293:35)
+    |         at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:310:24
+    |   }
+    |
+    | test at test/native-stack.test.ts:219:3
+    | ✖ WebAssembly dispatches FUNCALL by actual closure and preserves each captured environment (23.828165ms)
+    |   Error: <string>:36: expected a function
+    |       at Machine.drive (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/machine.ts:935:32)
+    |       at Machine.run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/machine.ts:763:17)
+    |       at run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:293:35)
+    |       at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:310:24
+    |       at Heap.scope (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/heap.ts:166:14)
+    |       at Session.process (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:237:17)
+    |       at Session.read (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:225:29)
+    |       at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:316:44
+    |       at Session.submit (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:194:14)
+    |       at Session.evaluate (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:315:17) {
+    |     [cause]: Error: expected a function
+    |         at Conditions.enter (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/conditions.ts:167:11)
+    |         at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/conditions.ts:225:19
+    |         at Heap.scope (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/heap.ts:166:14)
+    |         at Conditions.problem (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/conditions.ts:219:19)
+    |         at Conditions.machine.onFault (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+    |         at Machine.dispatchFault (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/machine.ts:794:20)
+    |         at Machine.drive (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/machine.ts:929:24)
+    |         at Machine.run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/machine.ts:763:17)
+    |         at run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:293:35)
+    |         at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11156/enforce/apps/common-lisp/src/world/session.ts:310:24
+    |   }

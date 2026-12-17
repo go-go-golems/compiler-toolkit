@@ -8,7 +8,8 @@ import { nativeFlow } from './native-flow.ts';
 import { pack, publish } from './native-frame.ts';
 import { lowerNative } from './native-mid.ts';
 import { nativeSites, verifySites } from './native-sites.ts';
-import { packStack, planStacks, publishStack, type StackLayout } from './native-stack.ts';
+import { packStack, planStacks, type StackLayout } from './native-stack.ts';
+import { runStack, windows } from './native-continuation.ts';
 import { transferAt, transfers } from './native-transfer.ts';
 import type { World } from './world.ts';
 
@@ -21,18 +22,16 @@ export type NativeLink = WindowLink;
 function bind(world: World, linkage: Linkage, functions: readonly FunctionSites[],
     entries: ReturnType<typeof transfers>, layouts: (StackLayout | undefined)[], data: BigInt64Array, target: NativeWindow,
     observe?: (event: RegionEvent) => void): Executable {
-  return {
+  const binding = { layouts, data, target };
+  const executable: Executable = {
     bytes: target.bytes, observe, substitutable: !observe,
     resume(id, frame) {
       const fn = functions[id];
       const entry = transferAt(entries[id], frame);
       const layout = layouts[id];
       if (layout) {
-        const count = packStack(layout, world, linkage, frame, data);
-        if (count) {
-          target.invoke(id, data);
-          return publishStack(layout, world, data, count);
-        }
+        const count = packStack(layout, world, linkage, frame, data, layout.budget);
+        if (count !== undefined) return runStack(world, linkage, binding, layout, count);
       }
       if ('immediate' in entry) return entry.immediate;
       const wordsIn = pack(world, linkage, fn.layout, entry.inputs, frame, data);
@@ -41,6 +40,8 @@ function bind(world: World, linkage: Linkage, functions: readonly FunctionSites[
     },
     close: () => target.close(),
   };
+  if (layouts.some(Boolean)) windows.set(executable, binding);
+  return executable;
 }
 
 export class Native extends Documented<{ plan: string; stack: number }> implements GroupBackend {

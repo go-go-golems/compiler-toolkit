@@ -179,3 +179,55 @@ for (const [name, link] of [['native', nativeWindow], ['WebAssembly', web]] as c
     run('*marks*', '(:CLEANUP 7)');
   });
 }
+
+for (const [name, link] of [['native', nativeWindow], ['WebAssembly', web]] as const) {
+  test(name + ' delivers successive host results without expanding suspended callers', t => {
+    const { install, run, stats } = fixture(t, link);
+    install(`(defun gather (n)
+               (if (zerop n) (car (nth 0 '((7)))) (+ n (gather (1- n)))))`);
+    const before = stats();
+    const result = run('(gather 16)', '143');
+    assert.equal(result.invocations - before.invocations, 3);
+    assert.equal(result.stackCalls, 16);
+    assert.equal(result.stackResumes, 2);
+    assert.equal(result.stackServices, 2);
+    assert.equal(result.stackScans, 0);
+    assert.equal(result.stackPublished, 1);
+  });
+
+  test(name + ' transfers a packet through a distinct linked callee and back into recursive code', t => {
+    const { install, run, stats } = fixture(t, link);
+    install('(defun terminal (x) (values (car x) (cdr x)))');
+    const linked = stats().linked;
+    install(`(defun use-terminal (n x)
+               (if (zerop n)
+                 (multiple-value-bind (v tail) (terminal x) (values (1+ v) tail))
+                 (multiple-value-bind (v tail) (use-terminal (1- n) x)
+                   (values (+ n v) tail))))`);
+    assert(stats().linked > linked);
+    const before = stats();
+    const result = run("(use-terminal 2 '(7 . 11))", '11', '11');
+    assert.equal(result.invocations - before.invocations, 5);
+    assert.equal(result.stackPeers, 1);
+    assert.equal(result.stackServices, 2);
+    assert.equal(result.stackCalls, 3);
+    assert.equal(result.stackResumes, 3);
+    assert.equal(result.stackPeak, 4);
+    assert.equal(result.stackPublished, 1);
+  });
+
+  test(name + ' dispatches FUNCALL by actual closure and preserves each captured environment', t => {
+    const { install, s, run, stats } = fixture(t, link);
+    install('(defun offset-reader (offset) (lambda (n) (+ n offset)))');
+    install('(defun apply-offset (reader n) (+ 1 (funcall reader n)))');
+    s.evaluate('(defparameter *a* (offset-reader 2)) (defparameter *b* (offset-reader 9))');
+    const before = stats();
+    run('(values (apply-offset *a* 5) (apply-offset *b* 5))', '8', '15');
+    s.world.heap.collect();
+    const result = run('(values (apply-offset *b* 7) (apply-offset *a* 7))', '17', '10');
+    assert.equal(result.stackPeers - before.stackPeers, 4);
+    assert.equal(result.stackRedirects - before.stackRedirects, 4);
+    assert.equal(result.stackPublished - before.stackPublished, 4);
+    s.world.heap.verify();
+  });
+}

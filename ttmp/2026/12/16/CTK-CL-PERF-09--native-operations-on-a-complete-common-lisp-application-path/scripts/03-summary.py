@@ -48,10 +48,12 @@ def summarize(row):
     return result
 
 
-def pairs(rows):
+def pairs(rows,comparisons=None):
     print('candidate','reference','metric','reference_median','candidate_median',
           'paired_delta','low','high','negative','n',sep='\t')
-    for goal,base in [('leader-all','leader-base'),('chars','base'),('all','chars'),('all','base'),('all','vm')]:
+    if comparisons is None:
+        comparisons = [('leader-all','leader-base'),('chars','base'),('all','chars'),('all','base'),('all','vm')]
+    for goal,base in comparisons:
         groups = {p:{r['rotation']:r for r in rows if r['choice']==p} for p in (goal,base)}
         assert groups[goal].keys()==groups[base].keys()
         for key in list(rows[0])[3:]:

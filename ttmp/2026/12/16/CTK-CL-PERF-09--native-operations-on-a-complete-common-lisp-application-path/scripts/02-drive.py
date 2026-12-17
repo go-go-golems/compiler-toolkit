@@ -1,5 +1,6 @@
 """Compare operation selection inside a fixed set of real service functions."""
 from collections import Counter
+from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -52,14 +53,14 @@ def summarize(row):
                 host={op:host[op] for op in tracked},direct={op:direct[op] for op in tracked})
 
 
-def run(pinned,trial,label='check',commit='working-tree'):
-    assert trial in ('check','measure')
+@contextmanager
+def cases(pinned,label,commit):
     with TemporaryDirectory(prefix='ctk-guarded-reads-') as tmp:
         image = Path(tmp)/'image'
         events['prepare'](image,pinned)
         build = events['observe'](image,'build',-1,0,'check',label,commit,service['producer'])
         events['verify_row'](build)
-        def worker(choice,rotation,position,entries,actual):
+        def worker(choice,rotation,position,entries,actual,script='02-service.mjs',*args):
             engine = 'vm' if choice=='vm' else 'entry'
             with TemporaryDirectory(dir=tmp) as private:
                 root = Path(private)/'system'
@@ -69,8 +70,8 @@ def run(pinned,trial,label='check',commit='working-tree'):
                     for k,v in build['inputs'].items():
                         if k!='pins': assert sha256((root/'event-report'/k).read_bytes()).hexdigest()==v
                 unchanged()
-                packet = service['consumer'](root,engine,actual,position,here/'02-service.mjs',
-                    [choice,json.dumps(entries,separators=(',',':'))])
+                packet = service['consumer'](root,engine,actual,position,here/script,
+                    [choice,json.dumps(entries,separators=(',',':')),*args])
                 unchanged()
                 row = dict(engine=engine,trial=actual,label=label,commit=commit,source=build['source'],
                            inputs=build['inputs'],image=build['image'],rotation=rotation,position=position,
@@ -81,6 +82,12 @@ def run(pinned,trial,label='check',commit='working-tree'):
         vm = worker('vm',-1,0,[],'check')
         profile = protocol['check_counts'](vm)
         leader,cohort = (select(profile,focus) for focus in (True,False))
+        yield worker,build,vm,leader,cohort
+
+
+def run(pinned,trial,label='check',commit='working-tree'):
+    assert trial in ('check','measure')
+    with cases(pinned,label,commit) as (worker,build,vm,leader,cohort):
         def entries(choice):
             if choice in ('vm','application'): return []
             return leader if choice.startswith('leader-') else cohort

@@ -1,7 +1,7 @@
 ---
 Title: Native operations on a complete Common Lisp application path
 Ticket: CTK-CL-PERF-09
-Status: active
+Status: complete
 Topics:
     - testing
     - tooling
@@ -16,10 +16,10 @@ RelatedFiles:
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/design-doc/01-keeping-common-lisp-reads-and-calls-in-generated-code.md
       Note: Intern guide and implementation plan
 ExternalSources: []
-Summary: "Measure and reduce the cost of ordinary Lisp operations that force a return from generated code."
-LastUpdated: 2026-12-16T21:53:33.578324-05:00
-WhatFor: "Guide one application-level optimization through attribution, implementation and measurement."
-WhenToUse: "Use when reviewing CTK-CL-PERF-09 or tracing a primitive guard through the native backend."
+Summary: Measure and reduce the cost of ordinary Lisp operations that force a return from generated code.
+LastUpdated: 2026-12-16T22:09:46.602982983-05:00
+WhatFor: Guide one application-level optimization through attribution, implementation and measurement.
+WhenToUse: Use when reviewing CTK-CL-PERF-09 or tracing a primitive guard through the native backend.
 ---
 
 # Native operations on a complete Common Lisp application path
@@ -54,3 +54,9 @@ Keep native admission explicit. The measured library set is an experiment. The c
 - Verify the proposed optimization and the original service path on both machine targets.
 - Contrast isolated work and clean application timings, including failure costs and unaffected requests.
 - Document what changes, what remains optional and which assumptions require a new profile.
+
+## Project report
+
+[Guarded character operations in a native Common Lisp compiler](reference/01-guarded-character-operations-in-a-native-common-lisp-compiler.md) is available in full in go-go-parc at `4d86c16` under `Projects/2026/12/17/PROJECT REPORT - CTK-CL-PERF-09 - Guarded character operations in a native Common Lisp compiler.md`.
+
+Guarded character predicates and read projections reduced the selected native deployment from 13.239 to 11.704 seconds per 1,000 checked reports. The VM took 9.639 seconds. Compilation remains an explicit deployment decision.

@@ -319,3 +319,75 @@ git diff --quiet 476da28 -- ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r11534
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11534 cl/region@x64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-checkpoint-x64.txt 2>&1
 ```
+
+## Step 5: Close the two-host checkpoint and deliver the experiment
+
+Commit `910ee60` collected timing evidence and revised the guide. The [final checkpoint](../sources/60-checkpoint.txt) for tree `1114ff4c38167819` then passed on both architectures.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Preserve the final evidence from both hosts and remove the worktree-local configuration once the jobs finish.
+
+**Inferred user intent**
+
+Keep the comparison reproducible without changing the shared test schedule or the production compiler.
+
+### What I did
+
+Retrieved [Arm64 job j11536](../sources/60-checkpoint-arm64.txt) and compared the output lines with [x64 job j11535](../sources/60-checkpoint-x64.txt). Included both links in the design. Verified that `66-region.local.ts` was the only local configuration before unlinking it.
+
+### Why
+
+The initial test ran before the stronger row-order inspection. The checkpoint proves that check ran on both architectures and with both toolkit check settings.
+
+### What worked
+
+Gate reported `2 items, 2 run, 0 shared, 0 already proven`. Each host log contains four complete graph results and twelve control graph observations. Each complete graph result includes both response digests, the correct sweep total and a released window. The cleanup command printed `removed .gate.d/66-region.local.ts`.
+
+### What didn't work
+
+No checkpoint job failed. Bling waited for a core while the full language jobs ran. The final elapsed time of 23 minutes 25 seconds includes that queue wait.
+
+### What I learned
+
+Both targets used the same frame. The linked object sizes differ substantially, which can reflect binary packaging and gives no direct instruction count or performance comparison.
+
+### What was tricky to build
+
+The test and checkpoint shared a suite name. Their recorded tree identifiers and Gate configurations distinguish their scopes. The timing jobs recorded the final worker sources even though the offline analysis changed later.
+
+### What warrants a second pair of eyes
+
+Check that the qualification report treats this implementation as a hand-lowered control. Host transfer counts refer to the experiment's export and cannot be converted into a guaranteed Lisp speedup.
+
+### What should be done in the future
+
+The coordinator owns the article, delivery, and any decision about a compiler implementation. Any follow-up region proposal needs a proof for the actual typed data, effects, aliases, observations and lifetime requirements of the Lisp program.
+
+### Code review instructions
+
+Read design sections 5 and 6, then compare the two checkpoint logs. Run the documented receipt and summary checks from the worktree. The only code introduced by the experiment is inside this ticket.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11534 cl/region@arm64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-checkpoint-arm64.txt 2>&1
+ls -l .gate.d/*.local.ts
+npm run -s gate -- unlink
+test ! -L .gate.d/66-region.local.ts
+git diff --check c98f1c9..HEAD
+set -e
+docmgr doctor --ticket CTK-CL-PERF-12 --stale-after 30
+for f in ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/design-doc/02-measuring-whole-region-execution-of-the-dependency-sweep-in-mid.md ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/log/02-whole-region-mid-experiment-diary.md; do
+ rg -o --no-filename --replace '$1' '\]\(([^)# ]+)\)' "$f" | while read -r link; do
+    test -f "$(dirname "$f")/$link" || { echo "missing $f $link"; exit 1; }
+ done
+done
+wc -w ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/design-doc/02-measuring-whole-region-execution-of-the-dependency-sweep-in-mid.md ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/log/02-whole-region-mid-experiment-diary.md
+```

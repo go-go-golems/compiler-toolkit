@@ -257,6 +257,8 @@ The arms occupy each launch position twice. The shared client chooses `PING` fir
 
 The [initial Gate test](../sources/60-graph.txt) passed both check modes on [x86-64](../sources/60-graph-x64.txt) and [AArch64](../sources/60-graph-arm64.txt). Each schedule emitted the same 149 full membership pairs with digest `f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383` and all 149 individual scores with digest `ed2792e4002c2d1091e9d5e2ae1168905d8e94bb54c4a554361890f9024c9329`. The client compared each full line before hashing it.
 
+The [final checkpoint r11534](../sources/60-checkpoint.txt) also checked every packed row directly against the Lisp prepend order. It ran each schedule twice on [uu with Node v24.18.0](../sources/60-checkpoint-x64.txt) and [bling with Node v26.8.1](../sources/60-checkpoint-arm64.txt), once with toolkit checks disabled and once with them enabled. For each ordinary worker the counters ended at 300 invocations for whole and 596 for query, with one link and one release. The native arrays held 3,332 words on both machines. The linked objects measured 13,688 and 67,392 bytes respectively. These file sizes include target-specific packaging. The Arm64 run establishes correctness alone.
+
 | Graph in the same window | Order of reverse search from 1 | Sweep total |
 |---|---|---:|
 | Original control | 1, 3, 2, 0 | 800 |

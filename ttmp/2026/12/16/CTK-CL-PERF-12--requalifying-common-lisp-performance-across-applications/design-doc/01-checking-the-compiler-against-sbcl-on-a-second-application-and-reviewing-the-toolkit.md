@@ -301,3 +301,38 @@ The first [image probe](../scripts/01-probe.mjs) (`r11169`) established that the
 The [pilot](../sources/clperf12-pilot.jsonl) in `r11186` charged one exchange per vertex. For 149 commands SBCL took 2.477 ms on REPORT and 1.608 ms on PING. This control is approximately 65 percent of the elapsed block. In contrast, one VM worker took 2,110 ms and one application-entry worker took 5,296 ms. The native path had 2,376,500 invocations and 2,852,659 services during this sweep. No interpretation of these isolated pilot values should assume the same cost of the channel on all runtimes.
 
 For the release comparison, put the whole sweep in Lisp and reply once. Keep the complete per-index comparison in correctness mode. Reducing 149 exchanges to one gives a measurable unit of application work on the fastest system without subtracting PING time. Check the remaining fraction against the observed sweep and keep it visible. Charge preparation and the first invocation separately. Compare a fresh worker in each applicable position, including the prior production tree. This adjustment preserves the traversal, data and oracle and changes only how many answers cross the pipe at once.
+
+## 9. Candidate, measured protocol and installed comparison
+
+The production integration is `e4389bd3d0ff966c28036df71f8a319fbb949745`. Its complete immutable [projection](../sources/05-projection.tsv) records two commits, an overlay checksum and 19 changed installation inputs. The earlier deployment is `e544e74901ab2017a9bd5227f1cbe05d695703b6`. No subsequent ticket guide change participates in these package inputs. The two full language requests, application operations, pressure tests and checkpoint were submitted from detached copies of that production commit.
+
+### What changed after the pilot
+
+The original per-index trial is available at `0ae6424`. [The revised entry](../scripts/02-impact.lisp) accepts a module id or NIL for a complete sweep. Its count-weighted observable sum is 22,037,295,098. Every call recomputes the graph traversal. The complete result digests for all individual queries stayed equal. [Both controls](../sources/03-jobs.tsv) replay with [their reader](../scripts/03-audit.py). `r11255` measured 720 µs for the SBCL sweep and 12.84 µs for the cached reply, reducing the measured channel fraction to 1.78%. That measurement used an intermediate revision with operations and feedback. It is used for choosing the request size only.
+
+### Build each release in isolation
+
+Use [the preparation script](../scripts/05-prepare.py) to resolve the historical files locally. It uses the existing PERF-07 release difference computation. In a disposable checkout, running it with `--materialize` writes the older contents under `scripts/05-delta.json`. Retain the checksum and original file hashes as inputs in the permanent ticket. The qualified process receives the data through Gate. It has no need for Git, network access or an installed compiler outside the staged release.
+
+[The installer](../scripts/05-stage.py) verifies the overlay digest, uses PERF-07 staging to validate each candidate file before substitution, runs the distribution builder in isolation and verifies its SHA256SUMS. The two distributions install with offline npm. Each Node worker lives in its corresponding distribution and resolves its imports there. A historical package has no new feedback entry point. No implementation of feedback is added to that package.
+
+### Balanced launch and execution
+
+[The comparison driver](../scripts/06-impact.py) uses six arms. They are the two ordinary VMs, the two first-entry deployments, the integrated first-entry deployment with the same 64 KiB stack budget as PERF-10, and SBCL. The stack setting is an experiment, and the reader must count actual executions. An absent stack plan on this application is itself useful information. The staged toolkit executes on both architectures. The separate SBCL check and the controlled timings run on uu.
+
+One measured worker performs a first complete sweep after opening its private image, independently checked FULL and scalar answers for each module, and a second measured sweep with its control. All numbers through the first answer include startup. One sweep is the unit of repeated useful work because the two pilots established the difference in communication cost. The experiment does not estimate p99 from a handful of sweeps. Each policy occupies every position and has each other policy as predecessor once over the six orders. Reversing build order in a second campaign provides independent builds. Reusing a single image within a campaign means repeated workers are independent runtime processes, not independent builds.
+
+```text
+for each campaign
+    reconstruct two isolated packages and verify their manifests
+    compile the identical graph source in each deployment
+    for each balanced order
+        start a new worker for each policy
+        verify cold sweep and record elapsed time at the client
+        compare every affected id and every component id
+        measure sweep and cached reply, verify every value and counter
+        check that ownership ends with zero executable bytes
+    compare within each order, retain spread and contradictory directions
+```
+
+The corresponding [ticket-local Gate configuration](../gate/89-packages.ts) uses the existing CL-018 installer inputs. Use an otherwise unlinked checkout for this study. Keep the generated overlay out of ordinary package and source-control inputs.

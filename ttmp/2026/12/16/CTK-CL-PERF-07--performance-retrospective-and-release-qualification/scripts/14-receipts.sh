@@ -6,7 +6,7 @@ set -euo pipefail
 gate=$1
 request=$2
 what=$3
-dest=$(dirname "$0")/../sources
+dest=${4:-$(dirname "$0")/../sources}
 [[ $request =~ ^r[0-9]+$ ]] || exit 2
 record() {
   local arch=$1 suite=$2 lines=$3 file

@@ -26,7 +26,12 @@ function compile(timed) {
 export function open(bytes,mode) {
   return restore(bytes, session => {
     const eligible = e => e.id !== 0 && e.file === 'impact.lisp';
-    if (mode === 'entry') session.use(onEntry(native(nativeWindow)).when(eligible));
+    if (mode === 'entry' || mode === 'stack') {
+      const code = native(nativeWindow);
+      // One 64 KiB page, the published PERF-07 and PERF-10 reference policy.
+      if (mode === 'stack') code.stack(65536 / BigInt64Array.BYTES_PER_ELEMENT);
+      session.use(onEntry(code).when(eligible));
+    }
     else if (mode === 'group') session.use(onInstall(native(nativeWindow)).when(e => e.file === 'impact.lisp')
       .groupBy(e => e.file));
     else assert.equal(mode,'vm');

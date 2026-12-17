@@ -9,7 +9,7 @@ case ${3:-ordinary} in
   stack) modes=(native) ;;
   *) exit 2 ;;
 esac
-dest=$(dirname "$0")/../sources/$request
+dest=${4:-$(dirname "$0")/../sources}/$request
 mkdir -p "$dest"
 capture() {
   local file=$1

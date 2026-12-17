@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "Independent notes for the guarded operation study."
-LastUpdated: 2026-12-16T15:13:54.312231961-05:00
+LastUpdated: 2026-12-16T21:53:33.580045-05:00
 WhatFor: "Keep design assumptions, probes, failed attempts and decisions reproducible."
 WhenToUse: "Review each step alongside its source change and evidence."
 ---
@@ -423,3 +423,74 @@ python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-commo
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-ops.jsonl --pairs > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/05-paired.tsv
 tmux new-session -d -s ctk09-06-checkpoint -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 23216db --suites test/apps/common-lisp,cl/operation-service --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/06-checkpoint.log 2>&1'
 ```
+
+## Step 7: Account for first-use compilation and hand off the verified evidence
+
+The steady-state advantage was measurable, but it did not answer what the caller pays to create native code on the first report. I added a scoped first-use worker over the same restored applications and the same admission policy. A separate untimed probe measures Mid value counts and frame extents. The timed worker records nested phase intervals without walking the graph.
+
+### Prompt Context
+
+**User prompt** — Step 1. The performance analysis covers compiler work and execution. The coordinator will publish the final report and close the ticket.
+
+**Assistant interpretation** — Measure first-use cost separately from steady-state response latency and support review of all raw data from a clean checkout.
+
+**Inferred user intent** — Identify the benefit and the cost of the new operations without implying an unconditional increase in performance.
+
+**Commits** — `e86b379` recorded the warm evidence and checkpoint. `97aeac6` shared the admission predicate, factored the image setup, and introduced the first-report study. The final evidence commit follows this entry.
+
+### What I did
+
+- Reused the shared service protocol, with one predicate for the warm and startup workers. The warm evidence audit still reproduced its checked-in paired table exactly after the extraction.
+- Added a ticket-only first-entry wrapper around `Session.start`, `Backend.compile` and the native link callback. The first Gate probe exercised those exact callback boundaries and verified all linked pools were released. No clock ran in the structural check.
+- [Gate r11211](../sources/07-build.log) passed both the original service protocol and the first-use probe on uu and bling after the refactor. The native targets agreed on the 82 generated functions and all three Mid counts. Both probes use the ten function identities observed in eight program pools.
+- Submitted [Gate timing r11224](../sources/clperf09-startup.log). Its only uncommitted addition at submission was the log redirection. The raw JSONL and CPU-state record are in `sources`. I removed one trailing blank from the CPU-state activity line, preserving all readings.
+- Reconciled the raw rows with `scripts/09-evidence.py`, updated the index and guide, and added file relations and a change log. The open publication task belongs to the coordinator.
+
+### Why
+
+The selected operators increased generated IR size. They could reduce service work while increasing first-use latency. Those two outcomes have different implications for short-lived processes and resident applications.
+
+### What worked
+
+The structural check counted 39,656 Mid values with the old operator set and 41,176 with both improvements. The corresponding per-pool maximum frame counts summed to 577 and 615 words. File sizes were unchanged within each target. The offline review reproduced the four TSV files and reconciled the diagnostic counts on both architectures, apart from aggregate VM instruction totals which varied by image.
+
+### What didn't work
+
+The first native report was more expensive with both additions in all four matched rotations. Median first-use wall time increased from 5,272.446 to 5,698.751 ms. The paired difference was +238.602 ms. Warm savings do not repair the measured native deficit against the VM. No command failed after the first-use probe.
+
+### What I learned
+
+The paired increases for the backend, its link callback and remaining work were +242.480, +149.737 and +92.743 ms. Here `nativeWindow` includes target generation and assembly. The timer does not isolate the dynamic loader. The eight compiled program pools cover many more functions than the ten active identities that caused compilation.
+
+### What was tricky to build
+
+The checked first-use protocol must validate the same service replies without including graph measurement in native compilation timings. The probe therefore traverses Mid only when timers are disabled. The first-report timer wraps the first call to `Session.start` and removes itself immediately.
+
+### What warrants a second pair of eyes
+
+The crossover calculation in the guide is illustrative. First-use timing excludes response I/O. The sustained wall clock includes the exchange. The samples are separate, and other Gate jobs were active outside the reserved group during the first-use comparison. No validation justifies using 159 reports as an automatic admission threshold.
+
+### What should be done in the future
+
+Track program scope, accepted operations and continuation costs separately when the other performance tickets are integrated. The coordinator owns final reader and Obsidian publication. Task `3gn2` remains open until that handoff is complete.
+
+### Code review instructions
+
+Start with the guide's results and sections 7–9. Compare `07-worker.mjs` with the live machine's `activate` and `link` methods. Run the offline evidence command to reproduce the derived tables. The checked-in [review](../sources/09-review.txt) records the 20 warm and 16 cold workers.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/startup/79-compiler.ts
+tmux new-session -d -s ctk09-07-build -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/operation-service,cl/operation-compiler --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/07-build.log 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11211 cl/operation-compiler@x64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/07-compile-x64.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11211 cl/operation-compiler@arm64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/07-compile-arm64.txt
+tmux new-session -d -s ctk09-clperf09-startup -c /tmp/ctk-perf09-reads '( PATH="$(pwd)/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$(pwd)/ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources" tools/bench/uu.sh clperf09-startup ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-startup.log 2>&1'
+set -e
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/08-startup-summary.py ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-startup.jsonl > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/08-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/08-startup-summary.py ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-startup.jsonl --pairs > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/08-paired.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/09-evidence.py > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/09-review.txt
+```
+
+### Final review
+
+I rechecked all 81 guide links and the other 28 Markdown links in this workspace. Every target existed. `docmgr doctor --ticket CTK-CL-PERF-09 --stale-after 30` reported all checks passed. Re-running `scripts/09-evidence.py` reproduced the recorded review. I removed this worktree's three temporary Gate links with `npm run -s gate -- unlink` for `79-compiler.local.ts`, `78-operations.local.ts` and `77-reads.local.ts`. The original numbered recipes remain in the ticket. All implementation and measurement tasks are checked. The publication task remains open for the coordinator.

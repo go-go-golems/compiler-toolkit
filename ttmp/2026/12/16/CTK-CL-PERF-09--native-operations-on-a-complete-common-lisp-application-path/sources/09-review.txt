@@ -1,0 +1,16 @@
+Verified timing cohorts 10 entries, 20 warm and 16 first-use workers
+Reproduced 05-workers.tsv
+Reproduced 05-paired.tsv
+Reproduced 08-workers.tsv
+Reproduced 08-paired.tsv
+Reconciled x64 guard observations 2 misses
+Reconciled arm64 guard observations 2 misses
+Shared diagnostic counts, excluding cross-image VM dispatches
+block_ms medians {'base': 13239.4923275, 'chars': 12579.525132499999, 'all': 11703.5834635, 'vm': 9639.024783500001}
+block_ms all/base median change, % -11.60096494644085
+block_ms all/vm median change, % 21.418750614004978
+first_ms medians {'base': 5272.4457354999995, 'chars': 5258.6896154999995, 'all': 5698.750517500001, 'vm': 79.798681}
+first_ms all/base median change, % 8.085522419503356
+first_ms all/vm median change, % 7041.409414398717
+compile_ms medians {'base': 5199.2889780000005, 'chars': 5185.7610205, 'all': 5630.585411, 'vm': 0.0}
+compile_ms all/base median change, % 8.295296430434318

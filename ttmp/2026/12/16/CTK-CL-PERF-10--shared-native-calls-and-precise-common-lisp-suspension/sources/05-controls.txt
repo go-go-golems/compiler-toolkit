@@ -1,0 +1,10 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-calls.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/76-calls.ts, 77-returns.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/77-returns.ts, 90-events.ts (2 .local: this worktree's own)
+r11193 cl/return-check @x64 (job j11194 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11194/log, its last 7 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/return-check: python3 -B ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/scripts/05-paired.py check
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11194/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-17T02:40:43.396Z
+    | #gate enforced: 565 of the tree's 11119 files (its declared inputs), traced
+    | CHECK vm 28 answers and transfers
+    | CHECK helper 28 answers and transfers
+    | CHECK stack 28 answers and transfers

@@ -317,3 +317,71 @@ git diff --check
 ```
 
 I changed the changelog term “finalizers” to “code retirement” for precision. An independent status for extra coverage is recorded in the task list. Release qualification is still the coordinator's responsibility.
+
+## Step 5: Measure use before combining native operation changes
+
+Commit `c812e39` records the pressure cases. Merge `0c7c82d` brought in the coordinator's verified service and profile helpers at `dff0225`. I used these to check the actual resolved transfer counts separately from the new character and array work.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Compare the original controlled experiments to real linked, captured and opaque leaves. Verify the restored service without assuming that any planned call reaches its fast path.
+
+**Inferred user intent**
+
+Test changes under the application conditions that motivated optimization. Expose negative results before changing more code.
+
+### What I did
+
+- Added a seven-leaf paired driver with the original four controls, one two-value callee in a separate unit, one dynamic call to a closure and one unapproved service. Each case computes an independently checked sum at all four original depths. The same CTK and SBCL workers and calibration policy are used.
+- Reused the saved report service and selected the application plus the three measured source locations from PERF-08. A check-only wrapper runs around the actual stored executable, preserving its link identity. It reports each observed stop and the measured path.
+- Registered separate ticket suites for CTK, SBCL and the saved application. Prepared scripts for paired process timing and verification.
+
+### Why
+
+The baseline PERF-07 stack study saw little real use. Anonymous closure admission moves that boundary, but it cannot by itself make an unsupported instruction compact.
+
+### What worked
+
+Gate [r11193](../sources/05-path.txt) passed all five demands. CTK and the application passed on both architectures. The SBCL reference passed on uu. The [controlled audit](../sources/05-controls.txt) checked 28 paths per CTK configuration.
+
+### What didn't work
+
+The [first application probe](../sources/06-probe.txt) showed 702 packed entries and 12 cross-unit calls in two reports. No external call returned through a packed continuation. There were 714 expanded frames. The top three measured source locations stopped at `CHAR=`, `CHAR<=` or `global`. Ordinary generated invocations were 4,544 and the stack trial used 4,214. Both retained 11 links. Stack code occupied 368,304 bytes against 351,920 ordinary. These are checked counts, not elapsed time measurements.
+
+### What I learned
+
+The first code that prevents continuation is often a value read. Restored regular expression helpers use current dynamic bindings as well as lexical captures. The pair of compiled programs in the controlled trial is a positive control for work that was absent in the real request.
+
+### What was tricky to build
+
+The trial must preserve live entry capabilities. An ordinary request observer disables compact code. The verification path counts candidate plans at selection time and wraps the actual receiver's resume method for invocation evidence. The timed path uses neither action.
+
+### What warrants a second pair of eyes
+
+Review the exact source offsets, the no-replay assertions for allocation after collection and the marked difference between compact stack calls and ordinary host requests. The selected source files rely on the pinned image from CL-017.
+
+### What should be done in the future
+
+Run the independent timings on uu, integrate the reviewed PERF-09 work and repeat the application check. Investigate the dynamic binding stops and avoid unnecessary layout work for code that must immediately request an ordinary operation.
+
+### Code review instructions
+
+Start with `05-returns.lisp`, `05-paired.py` and `06-service.mjs`. Verify that `06-app.py` reuses the same image producer and checks input digests before and after a process. The corresponding Gate verdict lists each architecture.
+
+### Technical details
+
+```sh
+git merge --no-edit dff0225
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate
+tmux new-session -d -s perf10-05-path -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/return-check,cl/return-reference,cl/return-app --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/05-path.txt 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11193 cl/return-check@x64 > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/05-controls.txt 2>&1
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11193 cl/return-app@x64 > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/06-probe.txt 2>&1
+```
+
+The service and compiler experiments use different worker lifetimes. The paired worker reports the cost to load definitions and the service worker times requests after restore. Keep those observations separate.

@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 89-vm.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/40-packets/89-vm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/40-clperf12-packets for ctk-perf12-40-vm on tree d29239b2fdf68a6c (HEAD 2896d70 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree d29239b2fdf68a6c in 11.9 s
+submitted r11393: timing timing/40-clperf12-packets: 1 items, expected about 9 min (measured times)
+[1:03] r11393: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[2:02] r11393: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[3:02] r11393: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[4:03] r11393: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[5:03] r11393: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[6:02] r11393: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[7:02] r11393: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[8:02] r11393: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+PASS  timing timing/40-clperf12-packets (r11393) on tree d29239b2fdf68a6c after 8:18: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 7e0907adaee6; this checkout is tree 543fa2cc3c96fdb6)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11394: at its start 8 cores of other work (j11281 cl/rt-native; j11286 cl/rt-native; j11284 cl/rt-vm; j11293 cl/asdf-native-ppcre-preload; j11291 cl/asdf-native-ppcre-upstream; j11289 cl/asdf-ppcre-upstream; j11381 bench/timed; j11298 test/apps/workbench), load 13.65 15.04 14.39
+timed job j11394: at its end 6 cores of other work (j11281 cl/rt-native; j11286 cl/rt-native; j11284 cl/rt-vm; j11293 cl/asdf-native-ppcre-preload; j11291 cl/asdf-native-ppcre-upstream; j11289 cl/asdf-ppcre-upstream; j11397 bench/timed), load 11.10 12.72 13.58
+results: /tmp/ctk-perf12-40-vm/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-packets.jsonl, 40-clperf12-packets.state.txt

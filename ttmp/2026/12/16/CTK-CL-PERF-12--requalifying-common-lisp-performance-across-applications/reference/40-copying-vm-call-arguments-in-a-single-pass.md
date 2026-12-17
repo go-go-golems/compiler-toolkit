@@ -30,6 +30,8 @@ WhenToUse: Before evaluating ordinary call packaging or extending the benchmark
 
 # Copying VM call arguments in a single pass
 
+**Recommendation** — Keep the outer `slice`. Replace only `flat()` with the indexed loop in [the snapshot candidate](#a-bounded-implementation-that-preserves-packet-access-order). Its median elapsed time for 1,000 reports was 10.544 seconds against 11.977 seconds for the original VM. It matched the access order of both opcodes through a custom backend. Removing `slice` changed a real host call's result. This ticket stores experimental installations only. [The final comparison](#snapshot-results-and-production-decision) explains the scope of adoption.
+
 ## Question and scope
 
 How much does creating a temporary array of Lisp argument packets cost on the ordinary bytecode interpreter? The source snapshot is `e4389bd3d0ff966c28036df71f8a319fbb949745`. The earlier [VM census](../../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/01-census-x64.work.txt) recorded 5,893 `call` and 2 `mvCall` instructions across two reports. Samples attributed to `Machine.step` include packaging, branching and dispatch. The count identifies a frequent operation. Only elapsed time on the entire service can tell us what the change is worth.
@@ -127,7 +129,7 @@ The `ordinary` and `multi` controls put a conditional at this one expression. Th
 
 ### Reproduction
 
-From a clean worktree at the experiment revision, install the locked workspaces, link [the ticket Gate configuration](../gate/40-packets/89-vm.ts), and run the one named suite on both targets. The suite requests the existing pinned system dependency and needs no manual downloads.
+For a new deployment, use an isolated worktree at `cb2854b`, which contains both policies and the unchanged VM used for the displayed measurements. The installer intentionally refuses a changed machine preimage. From that worktree install the locked workspaces, link [the ticket Gate configuration](../gate/40-packets/89-vm.ts), and run the one named suite on both targets. The suite requests the existing pinned system dependency and needs no manual downloads.
 
 ```sh
 T=ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications
@@ -138,7 +140,7 @@ npm run -s gate -- test --base e4389bd --suites cl/vm-packets --no-supersede
 
 Inspect the resulting `gate log` for each architecture before starting timing. Run `tools/bench/uu.sh` in a persistent terminal such as tmux. Use a fresh label for any repeat to avoid overwriting an earlier result. Point `OUT` at the ticket sources directory. The recorded session and transport commands are in the [experiment diary](../log/40-vm-argument-packet-experiment-diary.md).
 
-The [offline reader](../scripts/40-read.py) invokes no compiler or benchmark. `--view workers` reconstructs one line per worker. `--view pairs` computes signed deltas as candidate minus reference within the same rotation, with the median, range and the number of negative deltas. `--view review` compares the checked installations with the timing records. It needs the two captured Gate receipts and the source snapshot used for staging. Unlink the local configuration after the measurement.
+The [offline reader](../scripts/40-read.py) invokes no compiler or benchmark. It reconstructs the tested machine using `git show e4389bd3d0ff966c28036df71f8a319fbb949745:apps/common-lisp/src/world/machine.ts`, then verifies each overlay's digest. It needs that Git object and the original benchmark inputs. A later edit of the installed `machine.ts` does not affect the audit. `--view workers` reconstructs one line per worker. `--view pairs` computes signed deltas as candidate minus reference within the same rotation, with the median, range and the number of negative deltas. `--view review` compares the checked installations with the timing records. It also needs the two captured Gate receipts for the selected policy set. Unlink the local configuration after the measurement.
 
 ```sh
 npm run -s gate -- unlink 89-vm.local.ts
@@ -245,3 +247,34 @@ The generated caller enters `Machine.step` on a pending host call. An optimizati
 | `all` | 10.045 | −1.676 | −2.425 to −1.590 | 4/4 |
 
 The most informative comparison is `ordinary` against `multi`. Both insert a conditional in the same position. The earlier and later campaigns respectively saved a paired median 1.234 and 1.232 seconds per 1,000 REPORTs. All eight comparisons favor operating on the common path. Even `multi` moved the timing despite changing around one use per report. These controls support testing the cost of repeated packet processing. They cannot tell how much of that cost comes from generic flattening, allocation or code layout. The getter counterexample still excludes the unsnapshotted implementation.
+
+## Snapshot results and production decision
+
+[Timing r11407](../sources/40-clperf12-snapshot.log) measured a fresh image on [uu CPU 15](../sources/40-clperf12-snapshot.state.txt). [The raw records](../sources/40-clperf12-snapshot.jsonl), [workers](../sources/40-snapshot-workers.tsv), [paired changes](../sources/40-snapshot-pairs.tsv) and [audit](../sources/40-snapshot-review.txt) agree on 32,000 timed replies. Every REPORT block executed 25,107,776 instructions and 3,619,632 calls with 209,008 Lisp allocations and eleven collections.
+
+| Policy | Median REPORT block, s | Paired change vs base, s | Range of changes, s | Faster orders |
+| --- | ---: | ---: | ---: | ---: |
+| `base` | 11.977 | — | — | — |
+| `multi` | 12.047 | −0.012 | −0.291 to +0.276 | 2/4 |
+| `all` | 10.721 | −1.256 | −1.743 to −0.838 | 4/4 |
+| `snapshot` | 10.544 | −1.537 | −1.760 to −1.075 | 4/4 |
+
+The ratio of the median block durations gives a **12.0% reduction** for `snapshot`. Its paired change in CPU time was −1.535 seconds. Against the rare-call control the paired saving was 1.557 seconds, again in four out of four orders. The direct comparison between `snapshot` and `all` split two orders each way, with a paired change of −52 ms and a range from −923 to +210 ms. These four comparisons cannot establish equivalence, but they give no evidence of a consistent penalty for preserving the snapshot.
+
+| Metric | Original median | Snapshot median | Paired change |
+| --- | ---: | ---: | ---: |
+| Per-worker p50 | 10.562 ms | 9.078 ms | −1.474 ms |
+| Per-worker p95 | 18.247 ms | 16.680 ms | −1.557 ms |
+| Per-worker p99 | 46.570 ms | 44.719 ms | −1.846 ms |
+| CPU time per 1,000 reports | 11.938 s | 10.505 s | −1.535 s |
+| Cached PING block | 34.763 ms | 35.553 ms | +0.520 ms |
+| Process peak RSS | 390.143 MiB | 389.654 MiB | −0.539 MiB |
+
+The paired column is the median of the four within-order changes. It can differ from the difference between the two medians, even in sign. Every order improved p50 and p95. One p99 comparison grew by 0.632 ms. Peak RSS improved in only two of four orders. The experiment shows lower elapsed time and median request latency on this VM workload. It supplies no repeatable improvement in Lisp memory traffic or peak process size, and it does not isolate the JS runtime's allocation behavior.
+
+### Production assessment
+
+- **Use one helper for both opcodes.** `flattenArguments(stack.slice(start + 1))` at `Machine.step` keeps the caller rooted and delivers a fresh mutable argument array. Preserve the two presence checks and the captured inner length. The outer snapshot is required by the observable accessor order. The snapshot installation used machine SHA-256 `286a69b01499abf70f724ba992dfa8ab8c5bafeaee678c6c507518ee908b2a98`.
+- **Apply it only at the existing handoff.** Pending services from generated code reach the same VM switch. Completed services, cross-unit continuation packets and operations executed in generated code have their own checked transitions. No native calling convention or default needs to change. The timing workers used the VM. Native performance remains unmeasured here.
+- **Qualify a production patch separately.** Preserve the host, getter, sparse packet, reentry and collection cases. Run the normal application and integrated checks plus independent application measurements. This ticket-only comparison makes no SBCL claim. Its evidence concerns the cost of packaging arguments on one event service.
+- **Reproduce the reading.** In a checkout containing these receipts and the pinned Git commit, use `python3 -B "$T/scripts/40-read.py" "$T/sources/40-clperf12-snapshot.jsonl" --view pairs`. Select `workers` or `review` to inspect those views. The earlier inputs end in `packets.jsonl` and `confirm.jsonl`. The three deployments verify 96,000 timed replies from 48 fresh workers in total.

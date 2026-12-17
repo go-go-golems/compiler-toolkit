@@ -94,12 +94,11 @@ def schedule(trial, variants):
             yield i,pos,variants[(i+shift)%len(variants)]
 
 
-def verify(build, rows, trial):
+def verify(build, rows, trial, *, machine_source):
     events['verify_row'](build)
     assert build['engine'] == 'build' and build['trial'] == 'check'
     variants = snapshot if any(r['choice']=='snapshot' for r in rows) else direct
     assert [(r['rotation'],r['position'],r['choice']) for r in rows] == list(schedule(trial,variants))
-    source = (here.parents[5]/machine).read_text()
     installed = {}
     work = {}
     for row in rows:
@@ -128,7 +127,7 @@ def verify(build, rows, trial):
         if trial == 'check':
             protocol['check_counts'](row)
     for name, values in installed.items():
-        assert values['machine'] == sha256(overlay(source,name).encode()).hexdigest()
+        assert values['machine'] == sha256(overlay(machine_source,name).encode()).hexdigest()
         assert all(len(v) == 64 for v in values.values())
     assert len({v['common'] for v in installed.values()}) == 1
     assert len({v['manifest'] for v in installed.values()}) == len(variants)
@@ -173,7 +172,7 @@ def execute(pinned, trial, label='check', commit='working-tree', *, variants=dir
                     print('CHECK',name,json.dumps(install_info,sort_keys=True),flush=True)
                 else:
                     service['emit'](row)
-        work = verify(build,rows,trial)
+        work = verify(build,rows,trial,machine_source=Path(machine).read_text())
         if check:
             print('IMAGE',build['image'],build['version'])
             print('WORK',json.dumps(work,sort_keys=True))

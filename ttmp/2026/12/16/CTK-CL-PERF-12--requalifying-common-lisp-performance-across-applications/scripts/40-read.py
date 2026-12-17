@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 import json
 from pathlib import Path
 import runpy
+import subprocess
 
 here = Path(__file__).resolve().parent
 drive = runpy.run_path(str(here/'40-drive.py'))
@@ -12,7 +13,11 @@ comparisons = [('ordinary','base'),('multi','base'),('all','base'),('ordinary','
 
 def load(path):
     build,*rows = [json.loads(line) for line in path.read_text().splitlines()]
-    drive['verify'](build,rows,'measure')
+    # The VM may have adopted the result. Reconstruct each variant from
+    # the exact tested input. The driver still checks its SHA-256.
+    revision = 'e4389bd3d0ff966c28036df71f8a319fbb949745'
+    source = subprocess.check_output(['git','show',revision+':'+drive['machine']],cwd=here)
+    drive['verify'](build,rows,'measure',machine_source=source.decode())
     return rows
 
 

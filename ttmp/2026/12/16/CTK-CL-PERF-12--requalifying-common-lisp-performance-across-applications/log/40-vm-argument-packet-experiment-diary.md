@@ -8,12 +8,22 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/reference/40-copying-vm-call-arguments-in-a-single-pass.md
+      Note: Experimental design and adoption assessment
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-drive.py
+      Note: Verified isolated deployment
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-probe.mjs
+      Note: Host access order and real service evidence
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-snapshot-pairs.tsv
+      Note: Measured effects on each policy
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-snapshot-review.txt
+      Note: Raw evidence checks
 ExternalSources: []
 Summary: Design, measurements and decisions for the isolated VM study
 LastUpdated: 2026-12-16T22:13:14.360322003-05:00
-WhatFor: "Record the bounded VM follow-up and its validation"
-WhenToUse: "Before resuming the experiment or reading its measurements"
+WhatFor: Record the bounded VM follow-up and its validation
+WhenToUse: Before resuming the experiment or reading its measurements
 ---
 
 # VM argument packet experiment diary
@@ -361,7 +371,7 @@ The first rare-call control had a large outlier. Repeating the entire prespecifi
 
 ### What worked
 
-The control-adjusted comparison of `ordinary` against `multi` saved 1.232 seconds per 1,000 reports, within 0.002 seconds of the first run. All four orders favored `ordinary`. The unconditional direct replacement also beat the original in all orders. The 32,000 timed replies and all files passed audit.
+The control-adjusted comparison of `ordinary` against `multi` saved 1.232 seconds per 1,000 reports, about 0.002 seconds from the first run. All four orders favored `ordinary`. The unconditional direct replacement also beat the original in all orders. The 32,000 timed replies and all files passed audit.
 
 ### What didn't work
 
@@ -396,3 +406,70 @@ python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-confirm.jsonl --view pairs > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-confirm-pairs.tsv
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-confirm.jsonl --view review > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-confirm-review.txt
 ```
+
+## Step 7: Recommend the retained snapshot and make archival replay independent of adoption
+
+The last paired campaign showed that keeping the outer snapshot preserved the observed improvement over the original interpreter. The two optimized paths split the direct comparison two orders apiece. Only the snapshot version matched the original getter semantics. The coordinator owns the production patch and release qualification. Everything on this branch remains inside the ticket.
+
+### Prompt Context
+
+**User prompt** — See Step 1.
+
+**Assistant interpretation** — Finish the bounded comparison and keep it reproducible after the tested machine changes in the production tree.
+
+**Inferred user intent** — Preserve the evidence for a release decision, including negative controls and failed design assumptions.
+
+**Commit (repeat)** — `2cda4ca`, “docs(cl): reproduce the ordinary VM call effect across a second saved image”.
+
+### What I did
+
+- Retrieved [timing r11407](../sources/40-clperf12-snapshot.log), [the raw observations](../sources/40-clperf12-snapshot.jsonl) and [CPU placement](../sources/40-clperf12-snapshot.state.txt). Rebuilt the [worker](../sources/40-snapshot-workers.tsv) and [paired](../sources/40-snapshot-pairs.tsv) views and the [audit](../sources/40-snapshot-review.txt).
+- Passed the machine source explicitly to the existing verifier. The remote deployment supplies its staged source input. The offline audit reads `e4389bd3d0ff966c28036df71f8a319fbb949745:apps/common-lisp/src/world/machine.ts` with `git show`. Both check SHA-256 before reconstructing an overlay. A direct probe of the Git object reproduced `9f14e96f49d61776c9994594b33fa4669e286fe21c4d490cae678021e741f530`.
+- Regenerated all nine derived files from the original JSONL records and compared them with `cmp`. Each file matched exactly. Rechecked the shared verification change on both hosts through [checkpoint r11419](../sources/40-replay-checkpoint.log). It ran both items in 56 seconds. Removed the temporary Gate link.
+
+### Why
+
+A checked-in optimization would change the machine source. Reconstructing the originally tested overlay from an exact Git object lets the evidence survive adoption. A permissive string substitution on a later source could instead validate a different experiment.
+
+### What worked
+
+The original and retained-snapshot medians were 11.977 and 10.544 seconds per 1,000 reports. The paired change was −1.537 seconds across four faster orders. Against the rare control the change was −1.557 seconds, also four faster orders. Against the unsafe direct version it was −52 ms with a range of −923 to +210 ms. Only two of four orders favored the snapshot there. No repeatable cost of preserving the order emerged. All 48 timed workers together verified 96,000 replies, including cached PINGs.
+
+### What didn't work
+
+No application or audit failures. The local `tail -n1 --pid=2445734 -f ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-snapshot.log` follower remained after Gate completed successfully. `ps -o pid,ppid,stat,comm -p 2445734` showed `Zs`. I checked the exact follower command and stopped only that reader with `kill -TERM 2466496`. Its 143 exit belongs to the redundant log reader. The timing job itself exited zero. As for the other campaigns, I removed trailing whitespace from the generated CPU utilization line. The unmodified state file's hash was `dd0df0a148429945ceca7358d4b641cc7b051b16c2b3bfc5b71e07cb864a867b`. The original JSONL is `4df525997a3ee71ec6a94f4bbe622fbe8a8e4d0099141b2732157ceebb82e63d`.
+
+### What I learned
+
+Reducing host argument traversal cost does not require eliminating the temporary reference array. All four orders improved median and p95 request latency. The p99 changes included both signs. Lisp allocations were identical and peak RSS moved both ways.
+
+### What was tricky to build
+
+The proposed change affects ordinary VM dispatch and service exits when native code needs an ordinary call. It does not handle calls already completed inside a generated continuation. One workload measured on the VM cannot establish a performance result for a native deployment.
+
+### What warrants a second pair of eyes
+
+The original and snapshot helpers agree only within the stated ordinary-array domain. Keep the checks for indexed presence, the original upper bound of the current packet, the outer snapshot and the stack roots across invocation. Verify the public accessor case during production adoption.
+
+### What should be done in the future
+
+The coordinator will assess a production patch under the full integrated checks. There is no policy or default selection change in this study.
+
+### Code review instructions
+
+See the [recommendation and implementation](../reference/40-copying-vm-call-arguments-in-a-single-pass.md). Review the `snapshot` transformation in `40-drive.py` and the public `Backend` and `Platform` observer in `40-probe.mjs` before comparing the timings. The archived reader needs the named Git object and benchmark inputs.
+
+### Technical details
+
+```sh
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-snapshot.jsonl --view workers > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-snapshot-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-snapshot.jsonl --view pairs > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-snapshot-pairs.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-snapshot.jsonl --view review > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-snapshot-review.txt
+git show e4389bd3d0ff966c28036df71f8a319fbb949745:apps/common-lisp/src/world/machine.ts | sha256sum
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/40-packets/89-vm-snapshot.ts
+tmux new-session -d -s ctk12-40-replay-checkpoint -c /tmp/ctk-perf12-40-vm '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base e4389bd --suites cl/vm-packet-boundary --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-replay-checkpoint.log 2>&1'
+npm run -s gate -- unlink 89-vm-snapshot.local.ts
+docmgr doctor --ticket CTK-CL-PERF-12 --stale-after 30
+```
+
+**Final checks.** `docmgr doctor` passed. Every referenced file in the two new documents resolved, with 43 file links or relations in this diary and 53 in the reference. The archived reader reproduced the nine derived files byte for byte. `git diff --check` reported no whitespace issues. All experiment work stays under `CTK-CL-PERF-12` in `40-` files or directories.

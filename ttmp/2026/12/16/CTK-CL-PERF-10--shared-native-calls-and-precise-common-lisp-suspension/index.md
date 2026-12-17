@@ -1,7 +1,7 @@
 ---
 Title: Shared native calls and precise Common Lisp suspension
 Ticket: CTK-CL-PERF-10
-Status: active
+Status: complete
 Topics:
     - testing
     - tooling
@@ -17,7 +17,7 @@ RelatedFiles:
       Note: Design and implementation diary
 ExternalSources: []
 Summary: A compact calling convention for selected host services and calls across independently compiled Lisp units.
-LastUpdated: 2026-12-16T15:13:58.592096251-05:00
+LastUpdated: 2026-12-16T22:33:15.744294834-05:00
 WhatFor: Track the design, runtime contracts and qualification evidence for native call continuation.
 WhenToUse: When studying native invocation counts or a suspended caller at a service boundary.
 ---
@@ -49,3 +49,9 @@ On the opt-in native stack a call can return from a checked host operation or an
 Use the opt-in native stack policy. Exercise both named definitions and actual function values, including anonymous closures. Keep canonical service admission with the machine. Maintain one checked reconstruction path at observable operations, allocation pressure and invalidation.
 
 The branch `ctk/cl-perf-10` starts at `23216db`. The original experiments are [PERF-04](../CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/index.md) and [PERF-07](../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/index.md). The guide also reports the first application census from PERF-08. Additional experiments belong in this ticket. Gate schedules correctness on uu and bling. Timings use the uu measurement runner.
+
+## Project report
+
+[Keeping suspended Common Lisp calls in generated code](reference/01-keeping-suspended-common-lisp-calls-in-generated-code.md) is available in full in go-go-parc at `0e1f587` under `Projects/2026/12/17/PROJECT REPORT - CTK-CL-PERF-10 - Keeping suspended Common Lisp calls in generated code.md`.
+
+A single CAR at depth 64 now costs an additional 2.46 µs in the paired test. The combined service won three of four orders against ordinary native execution, with higher installation cost and peak memory. Keep the stack opt-in.

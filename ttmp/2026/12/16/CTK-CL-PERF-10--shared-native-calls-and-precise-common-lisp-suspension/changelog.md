@@ -23,3 +23,7 @@ Add verified packet and restored service comparisons on uu. Fold PERF-09 into th
 ## 2026-12-16
 
 Gate r11269 passed the milestone checkpoint with 407 of 407 items. Both hosts passed 966 Common Lisp cases per mode, the controlled workload and the saved service. The SBCL reference passed on uu.
+
+## 2026-12-16
+
+Published the full project report in go-go-parc at 0e1f587. A single CAR at depth 64 now costs an additional 2.46 µs in the paired test. The combined service won three of four orders against ordinary native execution, with higher installation cost and peak memory. Keep the stack opt-in.

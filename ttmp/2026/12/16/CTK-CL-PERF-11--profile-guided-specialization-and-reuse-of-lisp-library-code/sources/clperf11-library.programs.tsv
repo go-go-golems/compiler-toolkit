@@ -1,0 +1,32 @@
+ordinal	file	calls	vm	direct	eligible	reason	arms
+1561	/cl-ppcre/repetition-closures.lisp	84	11256	1380	912	above both library baselines	work,pair,dense
+1553	/cl-ppcre/repetition-closures.lisp	48	7680	912	492	above both library baselines	second,pair,dense
+1467	/cl-ppcre/convert.lisp	504	6366	708	0	eligible count at or below library mean	frequency
+1540	/cl-ppcre/closures.lisp	132	3852	624	276	above both library baselines	dense
+1531	/cl-ppcre/closures.lisp	24	3672	336	192	above both library baselines	dense
+1535	/cl-ppcre/closures.lisp	72	3564	324	0	eligible count at or below library mean	-
+1570	/cl-ppcre/scanner.lisp	14	2492	210	96	eligible count at or below library mean	-
+1269	/cl-alexandria/alexandria-1/numbers.lisp	19	1916	194	81	eligible count at or below library mean	-
+1627	/event-report/summary.lisp	14	1690	204	26	application control	-
+1539	/cl-ppcre/closures.lisp	48	1344	240	96	eligible count at or below library mean	-
+1578	/cl-ppcre/api.lisp	50	1240	88	0	eligible count at or below library mean	-
+1300	/cl-ppcre/util.lisp	72	720	144	72	eligible count at or below library mean	-
+1626	/event-report/parser.lisp	14	642	98	12	application control	-
+1575	/cl-ppcre/api.lisp	14	518	28	0	eligible count at or below library mean	-
+1544	/cl-ppcre/closures.lisp	24	492	48	24	eligible count at or below library mean	-
+28	lib/random.lisp	6	480	84	18	eligible count at or below library mean	-
+29	lib/random.lisp	5	346	44	22	eligible count at or below library mean	-
+1565	/cl-ppcre/scanner.lisp	14	308	42	14	eligible count at or below library mean	-
+30	lib/random.lisp	5	260	20	0	eligible count at or below library mean	-
+1615	/event-report/parser.lisp	12	204	12	0	application control	-
+1220	/cl-alexandria/alexandria-1/hash-tables.lisp	8	132	8	0	eligible count at or below library mean	-
+1616	/event-report/parser.lisp	12	120	12	0	application control	-
+1618	/event-report/parser.lisp	12	120	12	0	application control	-
+1620	/event-report/parser.lisp	12	120	12	0	application control	-
+1622	/event-report/parser.lisp	12	120	12	0	application control	-
+1250	/cl-alexandria/alexandria-1/sequences.lisp	6	102	12	0	eligible count at or below library mean	-
+1268	/cl-alexandria/alexandria-1/numbers.lisp	6	96	18	0	eligible count at or below library mean	-
+24	lib/random.lisp	6	78	6	0	eligible count at or below library mean	-
+1218	/cl-alexandria/alexandria-1/hash-tables.lisp	8	76	8	0	eligible count at or below library mean	-
+1628	/event-report/perf-report.lisp	2	70	6	0	application control	-
+23	lib/random.lisp	6	60	6	0	eligible count at or below library mean	-

@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 77-feedback.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate/77-feedback.ts, 78-library.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate/78-library.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/clperf11-preparation for ctk-perf11-library on tree acf0c5aba1ec586f (HEAD abe6e61 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree acf0c5aba1ec586f in 8.9 s
+submitted r11267: timing timing/clperf11-preparation: 1 items, expected about 4 min (measured times)
+  ctk-perf11-library has 1 other active timing (r11226 timing/clperf11-library: 1 items to go): each runs to its own end
+[1:00] r11267: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+PASS  timing timing/clperf11-preparation (r11267) on tree acf0c5aba1ec586f after 1:46: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 1fab1daf115b; this checkout is tree edbdee15dc8b458c)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11268: at its start 0 cores of other work (j11227 bench/timed; j11258 bench/timed), load 3.00 4.98 5.47
+timed job j11268: at its end 5 cores of other work (j11227 bench/timed; j11270 test/apps/common-lisp; j11272 test/apps/workbench; j11278 cl/return-app), load 7.89 5.91 5.74
+results: /tmp/ctk-perf11-library/ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/clperf11-preparation.jsonl, clperf11-preparation.state.txt

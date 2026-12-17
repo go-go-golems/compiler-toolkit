@@ -1,5 +1,6 @@
 """Recheck every answer and compare process rotations from the two Gate jobs."""
 from functools import partial
+from math import ceil
 from pathlib import Path
 from statistics import median
 import json
@@ -61,20 +62,34 @@ def paired(path):
             line(a+'-'+b,n,median(direct),min(direct),max(direct),median(delta)/n if n else '-')
 
 
+    # Same load-only crossover as the PERF-04 reader. Ignore initial
+    # worker startup and first answer. Price installation of the full file.
+    line('case','depth','control','order','install_delta_ms','steady_saving_us','crossover_calls')
+    for name,n in spec['cases']:
+        for other in ('vm','helper','sbcl'):
+            for i in orders:
+                delay = install[i,'stack']['load_ms'] - install[i,other]['load_ms']
+                saving = timing[i,other,name,n]['wall_us'] - timing[i,'stack',name,n]['wall_us']
+                line(name,n,other,i,delay,saving,ceil(max(0,delay)*1000/saving) if saving>0 else 'never')
+
+
 def service(path):
     spec = runpy.run_path(str(here/'06-app.py'))
+    worker = runpy.run_path(str(here.parents[1] /
+        'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/51-summary.py'))['worker']
     build,*samples = (json.loads(w) for w in path.read_text().splitlines())
     spec['events']['verify_row'](build)
     plans = spec['policies']
     assert [(r['rotation'],r['position'],r['policy']) for r in samples] == [
         (i,j,p) for i in range(4) for j,p in enumerate(plans[::1 if i%2==0 else -1])]
-    observations = {}
+    observations,workers = {},[]
     line('order','policy','replies','wall_us','cpu_us','p99_us','linked','code','peak_MiB','collections',
          'stackRuns','stackCalls','stackPublished','stackServices','stackPeers','stackResumes')
     for row in samples:
         for k in ('commit','label','inputs','source','image'):
             assert row[k]==build[k]
         report,delta = spec['check'](row)
+        workers.append((row['policy'],worker(row,report)))
         duration = report['elapsed_ns']/1000/report['verified']
         observations[row['rotation'],row['policy']] = duration
         x,y = report['before'],report['after']
@@ -89,6 +104,12 @@ def service(path):
         line(p,'median_wall_us',median(observations[i,p] for i in range(4)))
     diff = [observations[i,'stack']-observations[i,'ordinary'] for i in range(4)]
     line('stack-ordinary','paired_median_us',median(diff),'orders',*diff)
+    fields = ['median_us','p95_us','p99_us','marked','marked_median_us','unmarked_median_us',
+              'marked_in_slowest_ten','marked_pct_time','allocations_per_request','instructions_per_request',
+              'calls_per_request','invokes_per_request','words_in_per_request','words_out_per_request']
+    line('policy','order',*fields)
+    for policy,metrics in workers:
+        line(policy,metrics['rotation'],*(metrics[field] for field in fields))
 
 
 if __name__=='__main__':

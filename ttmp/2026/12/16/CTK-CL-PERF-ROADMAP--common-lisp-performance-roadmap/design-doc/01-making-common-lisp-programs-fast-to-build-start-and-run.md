@@ -193,3 +193,41 @@ The historical [four-profile comparison](../../../../../../ttmp/2026/12/16/CTK-C
 - Concurrent compilation and parallel collection require synchronization outside the current Session model.
 - A standalone runtime independent of Node needs a separate host and deployment contract.
 - New CPU targets and unrelated language features would change the comparison domain.
+
+## Extending the roadmap after the first release
+
+The [integrated report](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/reference/41-where-a-compiled-common-lisp-program-spends-its-time.md) establishes the baseline against which later choices must be measured. There is a large difference between a guarded arithmetic loop and an application that frequently requests runtime operations. The latter is the subject of the next four milestones. All five guides and the [collector experiment](../../CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/design-doc/01-designing-and-measuring-a-generational-lisp-heap-with-reusable-collector-components.md) are available in the reader collection. The production input for the next phase is `e544e74`.
+
+- [CTK-CL-PERF-08 · Attributing the Common Lisp performance gap with SBCL](../../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/design-doc/01-finding-time-and-work-in-compiled-lisp-services-before-choosing-an-optimization.md)
+- [CTK-CL-PERF-09 · Native operations on a complete Common Lisp application path](../../CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/design-doc/01-keeping-common-lisp-reads-and-calls-in-generated-code.md)
+- [CTK-CL-PERF-10 · Shared native calls and precise Common Lisp suspension](../../CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/design-doc/01-a-calling-convention-for-compiled-lisp-modules-and-precise-suspension.md)
+- [CTK-CL-PERF-11 · Profile guided specialization and reuse of Lisp library code](../../CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/design-doc/01-specializing-and-caching-hot-library-programs-using-measured-evidence.md)
+- [CTK-CL-PERF-12 · Requalifying Common Lisp performance across applications](../../CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/design-doc/01-checking-the-compiler-against-sbcl-on-a-second-application-and-reviewing-the-toolkit.md)
+
+### Dependency order and supported scope
+
+```text
+PERF-07 ──> PERF-08 counts and paired intervention
+                │          │                │
+                │          └─> PERF-10      │
+                └─> PERF-09     calls       └─> PERF-11
+                    operators      │             profile and reuse
+                        │          │                 │
+                        └──────────┴─────────────────┘
+                                   │
+                        PERF-12 two applications
+                        + release and toolkit review
+```
+
+The supported domain remains the existing synchronous Common Lisp implementation, its checked images and live bindings. The comparison includes identical event-report inputs, a changed-input check for profile reuse and an independent graph of build dependencies. It retains separate evidence for x64 and arm64 correctness, measured x64 service and compiler costs, installation boundaries, and the language registry. The SBCL comparisons cover the shared application behavior. Their results do not extend to all programs accepted by SBCL.
+
+1. **E. Localize and intervene.** The measured cost of the event service motivates observing the installed program. The simplest guide to selection would be the number of function entries. That can overvalue short predicates. PERF-08 instead counts dispatched instructions, host calls and services by program and tests a specific selection. Even this stronger ranking is a hypothesis. Two campaigns found 9,468 avoided VM dispatches per request and 1,416 extra native invocations. All eight pairs were slower.
+2. **F. Reduce the cost of executing useful work.** PERF-09 follows the observed reads and predicates. PERF-10 follows the live callers and their return path across compilation units. Both must offer their normal fallback when a guard cannot be proved, retain the complete observable program state, and show code actually executed. Simply compiling a larger fraction of the program would reproduce the failed selection experiment. The shared point of review is the frame layout and its projection of live values.
+3. **G. Decide where to compile.** PERF-11 uses image identity and a point of observation. Keep the collection independent from policy and from the ownership of mapped code. Compare individual strategies and held-out requests. A fixed file list is easier to specify but loses the causal relation between the observation and the program revision. A positive hit on the wrong program would invalidate the comparison.
+4. **H. Qualify the joint effect.** PERF-12 checks the entire program, then pays for build, installation, startup, instruction transfer and resource lifetime on both the calibration service and the independent workload. The first pilot established that the SBCL client protocol dominated small per-vertex queries. A whole sweep inside Lisp amortizes the channel while complete per-index results remain the semantic oracle. Every default needs a named beneficiary and a measured comparison with the ordinary VM.
+
+### Criteria for a reusable core
+
+An experiment uses existing compiler stages, plans, executable owners and passive descriptions where possible. A shared abstraction needs another real use and the same ownership constraints. A function cell, live binding, debugger-visible record and heap projection belong to Common Lisp. The shared backend can describe and own a generated product without understanding those operations. Keep those choices explicit even when a particular experiment can be implemented as one call.
+
+Collector changes remain independent. The first series found that moving the time of a full collection could move pauses outside a measured interval, and that ordinary arena writes did not cover every surviving edge. The collector study therefore requires an explicit provider contract before changing generational behavior. This decision avoids conflating collector, call and compiler changes in one cost claim.

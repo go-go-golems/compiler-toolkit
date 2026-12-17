@@ -219,3 +219,73 @@ python3 -B ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/scripts/01-reader.py ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/design-doc/01-allocating-and-tracing-lisp-objects-across-the-native-runtime-and-its-host.md ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/reference/02-stable-identities-and-compact-storage-in-the-common-lisp-heap.md 'CTK-CL-PERF-05 Heap layout and collection'
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/scripts/01-reader.py ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/design-doc/01-restoring-a-compiled-lisp-application-without-rebuilding-its-native-code.md ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/reference/02-reusing-native-code-across-fresh-lisp-processes.md 'CTK-CL-PERF-06 Native artifacts and startup'
 ```
+
+## Step 4: Extend the roadmap with measured work on two real applications
+
+The first integrated qualification is complete. The next four milestones proceed from an observation of the earlier release. The new request is recorded below.
+
+> ok, create the tickets, for each Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> Adjust when and if needed and update the design docs accordingly.
+>
+> Then work on them, in parallel if appropriate, and after each big milestone,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Coordinate the implementations and document the measured outcomes at each milestone.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Created five new docmgr tickets, integrated the three design branches at `0dc91bf` and uploaded all five first editions to reMarkable.
+- Published the first release report at `db5de83` in go-go-parc and the updated reader edition. Compiler work `a7eb4b8`, `7084c8f` and `ce1765c` contains the final qualification and decision.
+- Implemented PERF-08's census and paired intervention in `dff0225` and `64eb543` and the PERF-12 graph and matched pilot in `0ae6424`. The three independent implementation branches cover operations, calls and feedback.
+
+### Why
+
+An entry counter can demonstrate reach without establishing cost. A second application and separately billed preparation distinguish general effects from changes that help a particular shape of program.
+
+### What worked
+
+All five `reader-next-*.txt` receipts confirm upload. The new module oracle and each host agreed on all 149 complete answers. The independent collector study remains available as CTK-CL-GC-01.
+
+### What didn't work
+
+The cost of the selected library rose despite a large reduction in interpreted work. The graph pilot's per-index channel occupied most of the SBCL block. The guides now specify a complete in-language sweep. A receipt display command `tail -2 sources/reader-next-{9,10,11}.txt` printed `tail: option used in invalid context -- 2` and I read the confirmation lines with `grep '^OK:' sources/reader-next*.txt`.
+
+### What I learned
+
+A reduction in one machine's activity can be accompanied by much more frequent generated-code entries. The planned work has to record transfers and work as well as latency.
+
+### What was tricky to build
+
+The first integrated branch remains the comparison input even while the measurement, guide and qualification scripts evolve. Snapshot identifiers and application digests establish which comparisons are valid.
+
+### What warrants a second pair of eyes
+
+Review the separation between a portable image profile and a native product, and the rules on admission to a continuation when read operands are projected.
+
+### What should be done in the future
+
+Integrate the three branches with their own tests and requalify the resulting release against the independent graph and the matched service.
+
+### Code review instructions
+
+Open the roadmap guide and follow E through H. The initial receipt for each new guide is under `sources/reader-next-*.txt`. Open the active ticket diary for the actual Gate commands and verdicts.
+
+### Technical details
+
+```sh
+docmgr task add --ticket CTK-CL-PERF-ROADMAP --text 'Qualify the measured attribution of VM and native work before selecting more code in PERF-08' && docmgr task add --ticket CTK-CL-PERF-ROADMAP --text 'Review guarded operations and checked continuations from PERF-09 and PERF-10 at their shared dispatch boundary' && docmgr task add --ticket CTK-CL-PERF-ROADMAP --text 'Validate image-specific feedback and product reuse in PERF-11 on changed workloads' && docmgr task add --ticket CTK-CL-PERF-ROADMAP --text 'Requalify both applications, review toolkit contracts and publish the integrated findings in PERF-12' && docmgr task check --ticket CTK-CL-PERF-ROADMAP --id 7ylv
+grep '^OK:' ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/sources/reader-next*.txt
+```

@@ -674,3 +674,68 @@ python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/15-manifest.py > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/15-inputs.tsv
 set -eo pipefail; python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/13-audit.py|cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/13-timings.tsv; python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/15-manifest.py|cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/15-inputs.tsv; python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/02-compare.py r10818 --stack r10823 |cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/17-comparison.txt; python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/19-scope.py --dispatch |cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/19-dispatch.txt; for f in ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/r10894*.txt; do grep -Fq '1624 checked' "$f"; grep -Fq '80 checked' "$f"; done; echo all-matched
 ```
+
+## Step 10: Publish the integrated decision and its limits
+
+I wrote the end-to-end comparison after recovering all release verdicts. The individual optimizations can be useful while a larger selection still loses on deployment costs. The report explains both observations.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Global qualification evidence is at `a7eb4b8`. The scoped publication and close commit is `7084c8f`.
+- Consolidated the residency, debugger, compiler and restored-application studies in the same report. Extended the design with the decision and links to each evidence set.
+- Published the project report to the vault in `db5de83` and sent a separate implementation edition to reMarkable. The first edition remains available.
+
+### Why
+
+The combined recommendation has to cover correctness, time to first answer, steady state, deployment memory and the differences between candidate selection and actual execution.
+
+### What worked
+
+The reader upload ended with `OK: uploaded CTK-CL-PERF-07 Architecture review and qualification - Implementation.pdf`. The vault push advanced `1607010..db5de83` on main. The ticket doctor reported all checks passed.
+
+### What didn't work
+
+There was no new failure in the final publication. The production decisions explicitly exclude the unobservable-on-return but debugger-visible FLET rewrite, and no stack gain is claimed for the registry.
+
+### What I learned
+
+Across twelve paired orders the integrated compiler improved producer time and peak memory. The restored VM peak increased in every comparison. The sign of the application launch effect was inconsistent across the two campaigns.
+
+### What was tricky to build
+
+Separate treatment of pressure and ordinary endpoints changes the interpretation of process residence. A worker after forced pressure is an inadequate estimate of capacity during normal operation.
+
+### What warrants a second pair of eyes
+
+Check the actual command boundary for each experiment. The service block, first reply, build process, and complete release comparison charge different work.
+
+### What should be done in the future
+
+PERF-08 follows the installed code from this measurement. PERF-12 should rerun the comparison on an independent program as well as the event service.
+
+### Code review instructions
+
+Review the two revision tables, the reader bundle and the 12 replayed measurements before comparing any later release. The index links to the full report.
+
+### Technical details
+
+```sh
+docmgr task check --ticket CTK-CL-PERF-07 --id x1pg,j6la
+docmgr task check --ticket CTK-CL-PERF-07 --id eoku
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/scripts/01-reader.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/design-doc/01-making-a-performance-decision-for-the-shared-toolkit-and-common-lisp.md ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/reference/41-where-a-compiled-common-lisp-program-spends-its-time.md 'CTK-CL-PERF-07 Architecture review and qualification'
+docmgr doctor --ticket CTK-CL-PERF-07 --stale-after 30
+```

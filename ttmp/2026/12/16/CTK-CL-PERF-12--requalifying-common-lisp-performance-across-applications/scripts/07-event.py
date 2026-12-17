@@ -52,9 +52,13 @@ def check(row):
     assert set(spans).issubset(row['ready']['groups'])
     if row['action'] in ('publish','hit','replace'):
         store = details['store']
-        assert store['hits' if row['action']=='hit' else 'absent']==end['linked'],(row['action'],store)
-        if row['action']!='hit':
-            assert store['published']==end['linked']
+        # A full store never evicts an existing deployment implicitly.
+        links = end['linked']
+        hits = links if row['action']=='hit' else 0
+        saved = links if row['action']=='publish' else 0
+        build = row['manifest']+('-edit' if row['action']=='replace' else '')
+        assert store==dict(build=build,capacity=store['capacity'],hits=hits,absent=links-hits,
+                           invalid=0,published=saved,skipped=links-hits-saved),store
     if not row['changed']:
         block = active(row)
         start,stop = (block[p]['native'] for p in ('before','after'))
@@ -168,11 +172,16 @@ def execute(pinned,trial,direction,label='check',commit='working-tree'):
         capacity=active(sized)['after']['native']['bytes']+sha256().digest_size*count
         one('integrated-publish')
         assert sum(f.stat().st_size for f in cache.glob('*.window'))==capacity
+        def products():
+            return {f.name:sha256(f.read_bytes()).hexdigest() for f in cache.glob('*.window')}
+        original_products=products()
+        assert len(original_products)==count
         one('integrated-hit',alternate=True)
         for i,j,arm in stage['schedule'](choices,trial):
             if arm!='sbcl' or measured:
                 one(arm,i,j)
         one('integrated-replace')
+        assert products()==original_products
         if not measured:
             print('PROFILE',train['details']['observation'],len(saved),'bytes','store',count,capacity,flush=True)
 

@@ -1,4 +1,5 @@
 """Recheck every answer and compare process rotations from the two Gate jobs."""
+from functools import partial
 from pathlib import Path
 from statistics import median
 import json
@@ -16,6 +17,8 @@ def line(*values):
 
 def paired(path):
     spec = runpy.run_path(str(here/'05-paired.py'))
+    if path.name == 'clperf10-returns.jsonl':
+        spec['verify'] = partial(spec['verify'],projects_global=False)
     orders,timing,install,rows = audit(spec,path)
     raw = {(r['order'],r['engine'],r['name'],r['n']):r for r in rows if r['phase']=='steady'}
     line('engine','startup_ms','install_ms','code_bytes','links','maxRSS_MiB')

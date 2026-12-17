@@ -69,6 +69,7 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
     const next = () => label(member, pc + 1);
     const stop = () => c.goto(publish, sp, word(pc));
     const guard = (ok: V) => c.branchOut(b['i32.eqz'](ok), publish, sp, word(pc));
+    if (!point.execute) { stop(); continue; }
     switch (op.op) {
       case 'scope': case 'leave': break;
       case 'block':
@@ -83,15 +84,12 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
         break;
       }
       case 'read':
-        if (point.service) { stop(); continue; }
         singleton(d, load(m.locals.get(op.id)!));
         break;
       case 'set':
-        if (point.service) { stop(); continue; }
         store(m.locals.get(op.target as number)!, primary(d - 1));
         break;
       case 'bind': case 'mvBind': {
-        if (op.op === 'bind' ? point.service : !body.plainBindings.has(pc)) { stop(); continue; }
         op.ids.forEach((id, i) => {
           const value = op.op === 'bind' ? primary(d - op.ids.length + i)
             : i + 1 >= packetSize ? nil : b.select(load(packet(d - 1) + 1 + i), nil,
@@ -115,6 +113,13 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
         inc(header.steps);
         b.br(b['i64.eq'](primary(d - 1), nil), label(member, op.pc).block.to(sp), next().block.to(sp));
         continue;
+      case 'global': {
+        const lane = l.globals.get(op.name)!;
+        guard(b['i64.eq'](get(lane + 1), one));
+        singleton(d, get(lane));
+        inc(header.fast);
+        break;
+      }
       case 'function': {
         const f = cell(op.name);
         c.branchOut(b['i64.eqz'](f), publish, sp, word(pc));
@@ -183,9 +188,7 @@ export function emitStack(b: AnyBuilder, c: MidControl, plan: StackPlan, world: 
         c.goto(pop, sp);
         continue;
       default:
-        if (!point.service) throw Error('unhandled direct native stack operation ' + op.op);
-        stop();
-        continue;
+        throw Error('unhandled direct native stack operation ' + op.op);
     }
     inc(header.steps);
     c.goto(next(), sp);

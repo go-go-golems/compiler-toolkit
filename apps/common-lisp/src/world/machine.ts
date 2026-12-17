@@ -148,11 +148,9 @@ export class Machine {
     const install = (name: string, procedure: Primitive) => this.install(name, procedure);
     const builtins = primitives(world, this);
     for (const [name, procedure] of builtins) {
-      const target = this.install(name.startsWith('SETF:') ? world.setter(world.cl(name.slice(5))) : name, procedure);
-      // These checked procedures never call Lisp, mutate existing data or
-      // redirect control. Bind the original procedure, never a replacement.
-      if (name === 'CAR' || name === 'CDR' || name === 'NTH' || name === 'CONS')
-        this.leaves.set(target, { allocates: name === 'CONS', invoke: procedure });
+      const leaf = name === 'CONS' ? 'allocate' :
+        name === 'CAR' || name === 'CDR' || name === 'NTH' ? 'read' : undefined;
+      this.registerHost(name.startsWith('SETF:') ? world.setter(world.cl(name.slice(5))) : name, procedure, leaf);
     }
     install('FUNCALL', ([fn, ...args]) => {
       if (fn === undefined) fault('FUNCALL requires a function');
@@ -183,8 +181,17 @@ export class Machine {
     return value;
   }
 
-  define(name: string, arity: Arity, procedure: (args: Word[]) => Word[]) {
-    return this.install(name, checked(name, arity, procedure));
+  // Only a checked procedure that cannot call Lisp, mutate existing data
+  // or redirect control may opt in. Bind the exact installed identity.
+  private registerHost(name: string | Word, invoke: (args: Word[]) => Packet, leaf?: 'read' | 'allocate') {
+    const target = this.install(name, invoke);
+    if (leaf) this.leaves.set(target, { allocates: leaf === 'allocate', invoke });
+    return target;
+  }
+
+  /** @internal Include allocations on error paths when declaring a leaf. */
+  define(name: string, arity: Arity, procedure: (args: Word[]) => Word[], leaf?: 'read' | 'allocate') {
+    return this.registerHost(name, checked(name, arity, procedure), leaf);
   }
 
   procedure(procedure: Primitive, name?: string) {
@@ -663,6 +670,12 @@ export class Machine {
       const def = this.definition(target);
       if (def) return { target, id: def.id, core: def.unit.core, program: def.unit.program,
         bytecodeOnly: def.unit.bytecodeOnly };
+    },
+    binding: name => {
+      const dynamic = this.binding(name);
+      // An unbound dynamic shadows a global. A deferred global's getter
+      // can allocate, so only an already resident reference is admissible.
+      return dynamic ? dynamic.value : this.world.symbol(name).value.reference;
     },
     service: target => this.leaves.get(target),
     entry: target => {

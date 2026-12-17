@@ -13,7 +13,7 @@ services = {**base['services'], 'peer':1, 'dynamic':1, 'expose':0}
 cases = [(name, n) for n in depths for name in services]
 
 
-def verify(engine, name, n, row):
+def verify(engine, name, n, row, *, projects_global=True):
     count = row['count']
     assert row['checksum'] == answer(name,n)*count
     if engine == 'sbcl':
@@ -24,9 +24,11 @@ def verify(engine, name, n, row):
         assert t['stackRuns'] == t['stackCalls'] == 0
         assert bool(t['invocations']) == (engine != 'vm')
         return
-    peer = int(name in ('peer','dynamic'))
-    expose = int(name == 'expose')
     dynamic = int(name == 'dynamic')
+    # The initial PERF-10 artifact exited at the global lookup. With
+    # dynamic projection, the wrapper also enters an independent callee.
+    peer = int(name in ('peer','dynamic')) + dynamic * projects_global
+    expose = int(name == 'expose')
     scans = t['stackScans']
     assert scans == row['gc_count'] and (not scans or name == 'allocate'), (name,n,row)
     assert t['stackFull'] == t['stackFaults'] == 0
@@ -35,8 +37,8 @@ def verify(engine, name, n, row):
     assert t['stackServices'] == services[name]*count - scans, (name,n,row)
     assert t['stackResumes'] == (services[name] + peer)*count - 2*scans, (name,n,row)
     assert t['stackPublished'] == t['stackRuns'] + n*(scans + count*expose), (name,n,row)
-    assert row['requests'].get('call',0) == (dynamic + expose)*count + scans, (name,n,row)
-    if not dynamic:
+    assert row['requests'].get('call',0) == (dynamic*(not projects_global) + expose)*count + scans, (name,n,row)
+    if not dynamic or projects_global:
         assert t['stackRuns'] == count
         expected = (1 + services[name] + 2*peer + (n+1)*expose)*count + n*scans
         assert t['invocations'] == expected, (name,n,row)

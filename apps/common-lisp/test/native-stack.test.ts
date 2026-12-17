@@ -305,8 +305,10 @@ for (const [name, link] of [['native', nativeWindow], ['WebAssembly', web]] as c
     run('(through *count* 3)', '5');
     s.world.heap.collect();
     const result = run('(through *count* 4)', '9');
-    assert.equal(result.stackPeers - before.stackPeers, 3);
-    assert.equal(result.stackPublished - before.stackPublished, 6);
+    // The shared binding requires the ordinary cell read before any
+    // compact return is possible. Only the immutable reader borrows a peer.
+    assert.equal(result.stackPeers - before.stackPeers, 1);
+    assert.equal(result.stackPublished - before.stackPublished, 4);
     s.world.heap.verify();
   });
 
@@ -363,16 +365,23 @@ test('the collector sees a private caller-only pair while the peer allocates exa
   const s = new Session(w);
   t.after(() => s.close());
   s.use(native(nativeWindow).stack(page))
-    .evaluate(`(defun child (x) (cons nil x))
+    .evaluate(`(defparameter *current* t)
+               (defun child (x) (cons nil x))
                (defun parent (x)
                  (let ((saved (cons x nil)))
-                   (values saved (child x))))`);
+                   (values saved (child x) *current*)))`);
   s.use();
   const fn = w.intern('PARENT');
   heap.collect();
+  // A collection can run metadata providers. A pre-collection binding
+  // projection is no longer a proof about the value visible afterwards.
+  const current = w.symbol(w.intern('*CURRENT*')).value;
+  const release = heap.roots(() => { current.set(w.nil); return []; });
   heap.armed = true;
-  const [saved, child] = s.call(fn, w.t);
+  const [saved, child, later] = s.call(fn, w.t);
   heap.armed = false;
+  release();
+  assert.equal(later, w.nil);
   assert.deepEqual([heap.get(saved, 0), heap.get(saved, 1), heap.get(child, 0), heap.get(child, 1)],
     [w.t, w.nil, w.nil, w.t]);
   assert.equal(heap.calls, 2);
@@ -403,3 +412,69 @@ test('restored programs in one link group keep independent owners and actual cro
   h.collect();
   h.verify();
 });
+
+for (const [name, link] of [['native', nativeWindow], ['WebAssembly', web]] as const) {
+  test(name + ' refreshes a dynamic value and respects an unbound shadow and a host mutation', t => {
+    const { install, s, run, stats } = fixture(t, link);
+    s.evaluate('(defparameter *delta* 5)');
+    install(`(defun adjust (n)
+               (if (zerop n) (+ *delta* (car '(1))) (+ n (adjust (1- n)))))
+             (defun intervening (x) (+ (update-delta x) *delta*))`);
+    s.evaluate('(defun update-delta (x) (setq *delta* x))');
+    const before = stats();
+    run('(let ((*delta* 0)) (adjust 3))', '7');
+    const active = run('(adjust 3)', '12');
+    assert.equal(active.stackPublished - before.stackPublished, 2);
+    assert.equal(active.stackServices - before.stackServices, 2);
+    run("(handler-case (progv '(*delta*) nil (adjust 3)) (unbound-variable () :unbound))", ':UNBOUND');
+    run('(intervening 12)', '24');
+    run('(adjust 0)', '13');
+  });
+
+  test(name + ' rechecks a selected closure below a full stack and after rebinding', t => {
+    const { install, s, run, stats, choices, target } = fixture(t, link);
+    target.stack(1024 / 8);
+    install(`(defun get-first (x) (car x))
+             (defun get-second (x) (cdr x))
+             (defparameter *selected* #'get-first)
+             (defun via-value (n item)
+               (if (zerop n) (funcall *selected* item)
+                 (+ n (via-value (1- n) item))))`);
+    const site = choices.find(c => c.kind === 'stack' && c.capacity > 1);
+    assert(site?.kind === 'stack');
+    const n = site.capacity, sum = n*(n+1)/2;
+    const before = stats();
+    run("(via-value " + n + " '(2 . 7))", String(sum + 2));
+    s.evaluate("(setq *selected* #'get-second)");
+    s.world.heap.collect();
+    const after = run("(via-value " + n + " '(2 . 7))", String(sum + 7));
+    assert.equal(after.stackFull - before.stackFull, 2);
+    assert.equal(after.stackPeers - before.stackPeers, 2);
+    assert.equal(after.stackRedirects - before.stackRedirects, 2);
+  });
+
+  test(name + ' checks the live structure reader at a peer boundary before each invocation', t => {
+    const { install, s, run, stats } = fixture(t, link);
+    install(`(defstruct note value)
+             (defun read-note (x) (1+ (note-value x)))`);
+    s.evaluate('(defparameter *note* (make-note :value 40))');
+    const before = stats();
+    const active = run('(read-note *note*)', '41');
+    assert.equal(active.stackPeers - before.stackPeers, 1);
+    assert.equal(active.stackServices - before.stackServices, 1);
+    assert.equal(active.stackPublished - before.stackPublished, 1);
+    const w = s.world;
+    const read = w.package('CTK').intern('STRUCTURE-REF');
+    w.symbol(w.intern('WATCHED')).function.set(w.symbol(read).function.get());
+    let trace = '';
+    s.output(text => { trace += text; });
+    s.evaluate('(trace watched)');
+    const guarded = run('(read-note *note*)', '41');
+    assert.equal(guarded.stackServices, active.stackServices);
+    assert.equal(trace.match(/Enter WATCHED/g)?.length, 1);
+    s.evaluate('(untrace watched) (setf (note-value *note*) 99)');
+    run('(read-note *note*)', '100');
+    run('(handler-case (read-note 42) (type-error (e) (type-error-datum e)))', '42');
+    s.world.heap.verify();
+  });
+}

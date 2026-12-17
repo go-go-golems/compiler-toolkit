@@ -1,5 +1,5 @@
 import type { Activation, Linkage, SuspendedFrame } from './backend.ts';
-import { walkBytecode, type Bytecode, type Code } from './bytecode.ts';
+import { walkBytecode, type Bytecode, type BytecodePoint, type Code } from './bytecode.ts';
 import type { Word } from './heap.ts';
 import { header, type FunctionSites, type NativeFunction, type NativeSites, type Specialize } from './native-abi.ts';
 import { inlineOperator } from './native-arithmetic.ts';
@@ -24,6 +24,7 @@ type Point = {
   controls: SuspendedFrame['controls'];
   call?: StackCall;
   service: boolean;
+  execute: boolean;
 };
 interface Member {
   name?: Word;
@@ -37,13 +38,13 @@ interface Body {
   code: Code;
   literals: Word[];
   operators: Map<number, string>;
-  plainBindings: Set<number>;
 }
 
 export interface StackLayout {
   root: Bytecode;
   members: Member[];
   cells: Map<Word, number>;
+  globals: Map<Word, number>;
   enabled: number;
   calls: number;
   peak: number;
@@ -69,9 +70,12 @@ function eligible(code: Code) {
   return !code.optional.length && code.rest === undefined && !code.keys;
 }
 
-/** Only follow names in the root. The same recursive set is shared by
- * all frames. Unknown callees use the exact ordinary call instruction. */
-function planStack(root: Bytecode, fn: FunctionSites, world: World, linkage: Linkage, budget: number): StackPlan | undefined {
+type Schedule = (program: Bytecode, id: number) => ReadonlyMap<number, BytecodePoint>;
+
+/** Only the root's directly referenced, uncompiled peers can join its
+ * local recursive group. The machine resolves independent entries live. */
+function planStack(root: Bytecode, fn: FunctionSites, world: World, linkage: Linkage, budget: number,
+    schedule: Schedule): StackPlan | undefined {
   const code = root.functions[fn.id];
   // A projected element describes one ordinary entry. A packed caller
   // cannot reuse that evidence on another invocation or after a service.
@@ -92,11 +96,11 @@ function planStack(root: Bytecode, fn: FunctionSites, world: World, linkage: Lin
   }
   const funcall = world.cl('FUNCALL');
   const members: Member[] = [], bodies: Body[] = [];
-  const cells = new Map<Word, number>();
+  const cells = new Map<Word, number>(), globals = new Map<Word, number>();
   const enabled = fn.layout.words, calls = enabled + 1, peak = calls + 1, top = peak + 1, full = top + 1;
   const limit = full + 1, redirects = limit + 1;
-  function cell(name: Word) {
-    if (!cells.has(name)) cells.set(name, redirects + 1 + cells.size * 2);
+  function cell(name: Word, map = cells) {
+    if (!map.has(name)) map.set(name, redirects + 1 + (cells.size + globals.size) * 2);
   }
   let packets = 0, packetSize = 2, depth = 0, returns = 0, canPush = false;
   function add(i: number, flow: NativeFunction) {
@@ -105,67 +109,97 @@ function planStack(root: Bytecode, fn: FunctionSites, world: World, linkage: Lin
     const points = new Map<number, Point>(), locals = new Map<number, number>();
     const operators = new Map<number, string>();
     members.push({ name, id, expected, arity, locals, points });
-    const plainBindings = new Set<number>();
-    bodies.push({ code, literals: program.literals, operators, plainBindings });
+    bodies.push({ code, literals: program.literals, operators });
     if (name !== undefined) cell(name);
-    walkBytecode(program, (index, schedule) => {
-      if (index !== id) return;
-      for (const [pc, info] of schedule) {
-        const { active, effect } = flow.points.get(pc)!;
-        for (const slot of active) if (!locals.has(slot)) locals.set(slot, record.args + arity + locals.size);
-        const controls: { start: number; depth: number; locals: number }[] = [];
-        for (let r = info.region; r; r = r.outer) {
-          const before = flow.points.get(r.start)!;
-          controls.push({ start: r.start, depth: before.depth, locals: before.active.length - code.captures.length });
-        }
-        const point: Point = { slots: active, controls: controls.reverse(), depth: info.depth, service: effect !== 'direct' };
-        points.set(pc, point);
-        depth = Math.max(depth, info.depth);
-        const op = code.instructions[pc];
-        if (op.op === 'mvBind' && op.ids.every(k => !program.bindings[k].indirect &&
-            program.bindings[k].kind === 'lexical')) plainBindings.add(pc);
-        if (op.op === 'function') cell(op.name);
-        if (op.op === 'values') packetSize = Math.max(packetSize, 1 + op.count);
-        if (op.op === 'mvBind') packetSize = Math.max(packetSize, 1 + op.ids.length);
-        if (op.op !== 'call') continue;
+    const states = schedule(program, id);
+    // Only ordinary fall-through and branch edges can stay in this
+    // segment. Never compile a return that lies past an unavoidable exit.
+    const reachable = new Set([0]);
+    for (const pc of reachable) {
+      const info = states.get(pc)!;
+      const { active, effect } = flow.points.get(pc)!;
+      for (const slot of active) if (!locals.has(slot)) locals.set(slot, record.args + arity + locals.size);
+      const controls: { start: number; depth: number; locals: number }[] = [];
+      for (let r = info.region; r; r = r.outer) {
+        const before = flow.points.get(r.start)!;
+        controls.push({ start: r.start, depth: before.depth, locals: before.active.length - code.captures.length });
+      }
+      const op = code.instructions[pc];
+      const execute = effect !== 'service' || op.op === 'scope' || op.op === 'leave' || op.op === 'block' ||
+        op.op === 'done' || op.op === 'global' || (op.op === 'mvBind' &&
+          op.ids.every(k => !program.bindings[k].indirect && program.bindings[k].kind === 'lexical'));
+      const point: Point = { slots: active, controls: controls.reverse(), depth: info.depth,
+        service: effect !== 'direct', execute };
+      points.set(pc, point);
+      depth = Math.max(depth, info.depth);
+      if (!execute) continue;
+      if (op.op === 'function') cell(op.name);
+      if (op.op === 'global') cell(op.name, globals);
+      if (op.op === 'values') packetSize = Math.max(packetSize, 1 + op.count);
+      if (op.op === 'mvBind') packetSize = Math.max(packetSize, 1 + op.ids.length);
+      if (op.op === 'call') {
         if (op.direct !== undefined) {
           cell(op.direct);
           const prim = i ? inlineOperator(world, op.direct, op.count) : fn.calls.get(pc);
-          if (prim) { operators.set(pc, prim); continue; }
+          if (prim) operators.set(pc, prim);
         }
-        const indirect = op.direct === funcall;
-        const argc = op.count - Number(indirect);
-        if (argc < 0) continue;
-        const targets = definitions.flatMap((def, j) =>
-          def.name !== undefined && !def.program.functions[def.id].captures.length &&
-          (indirect || op.direct === undefined || def.name === op.direct) &&
-          def.program.functions[def.id].required.length === argc ? [j] : []);
-        if (targets.length) canPush = true;
-        point.call = { count: op.count, start: info.depth - op.count - 1, direct: op.direct,
-          indirect, targets, continuation: returns++ };
+        if (!operators.has(pc)) {
+          const indirect = op.direct === funcall;
+          const argc = op.count - Number(indirect);
+          const target = op.direct === undefined ? undefined : world.symbol(op.direct).function.reference;
+          // An unapproved installed primitive always stops in the machine.
+          // A missing or future user definition can still become a peer.
+          if (argc < 0 || (!indirect && target !== undefined && linkage.matches(op.direct!, target)
+              && !linkage.service?.(target))) {
+            point.execute = false;
+            continue;
+          }
+          const targets = definitions.flatMap((def, j) =>
+            def.name !== undefined && !def.program.functions[def.id].captures.length &&
+            (indirect || op.direct === undefined || def.name === op.direct) &&
+            def.program.functions[def.id].required.length === argc ? [j] : []);
+          if (targets.length) canPush = true;
+          point.call = { count: op.count, start: info.depth - op.count - 1, direct: op.direct,
+            indirect, targets, continuation: returns++ };
+        }
       }
-    });
+      for (const to of info.normal) reachable.add(to);
+    }
     packets = Math.max(packets, record.args + arity + locals.size);
   }
   add(0, fn);
   // A nonrecursive peer only needs its one incoming record. Do not
   // reserve the full recursion budget for every function in a library.
   const outgoing = returns > 0;
+  if (!outgoing && !Array.from(members[0].points.keys()).some(pc => code.instructions[pc].op === 'done')) return;
   if (canPush) for (let i = 1; i < definitions.length; i++)
     add(i, nativeFlow(definitions[i].program).functions[definitions[i].id]);
-  const first = redirects + 1 + cells.size * 2;
+  const first = redirects + 1 + (cells.size + globals.size) * 2;
   const stride = 2 ** Math.ceil(Math.log2(packets + depth * packetSize));
   const capacity = canPush ? 2 ** Math.floor(Math.log2(budget / stride)) : 1;
   const words = first + stride * capacity;
   if (stride > budget || (canPush && capacity < 2) || words > 2 ** 32 / BigInt64Array.BYTES_PER_ELEMENT) return;
-  return { layout: { root, members, cells, enabled, calls, peak, top, full, limit, redirects,
+  return { layout: { root, members, cells, globals, enabled, calls, peak, top, full, limit, redirects,
     first, stride, capacity, words, packets, packetSize, budget, outgoing }, bodies };
 }
 
 export function planStacks(sites: NativeSites, world: World, linkage: Linkage | undefined, budget: number, select: Specialize) {
   const stacks = new Map<number, StackPlan>();
+  // Walking a unit independently for each eligible lambda is quadratic
+  // for a large restored library. This cache lives for one planning call.
+  const schedules = new Map<Bytecode, ReadonlyMap<number, BytecodePoint>[]>();
+  const schedule: Schedule = (program, id) => {
+    let all = schedules.get(program);
+    if (!all) {
+      const points: ReadonlyMap<number, BytecodePoint>[] = [];
+      walkBytecode(program, (i, entries) => { points[i] = entries; });
+      schedules.set(program, points);
+      all = points;
+    }
+    return all[id];
+  };
   if (budget && linkage) for (const fn of sites.functions) {
-    const plan = planStack(sites.program, fn, world, linkage, budget);
+    const plan = planStack(sites.program, fn, world, linkage, budget, schedule);
     if (!plan) continue;
     const { members, capacity, words } = plan.layout;
     if (select({ kind: 'stack', id: fn.id, members: members.length, capacity, words })) stacks.set(fn.id, plan);
@@ -200,6 +234,12 @@ export function packStack(layout: StackLayout, world: World, linkage: Linkage, f
     data[lane] = target ?? 0n;
     data[lane + 1] = target !== undefined && linkage.matches(name, target) ? 1n : 0n;
     if (target !== undefined) count++;
+  }
+  for (const [name, lane] of layout.globals) {
+    const value = linkage.binding?.(name);
+    data[lane] = value ?? 0n;
+    data[lane + 1] = value === undefined ? 0n : 1n;
+    if (value !== undefined) count++;
   }
   const code = layout.root.functions[root.id];
   for (const [i, id] of code.required.entries())

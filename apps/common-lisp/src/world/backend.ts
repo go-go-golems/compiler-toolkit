@@ -32,8 +32,13 @@ export interface Linkage {
   resolve(name: Word): { target: Word; id: number; core: CoreProgram; program: Bytecode; bytecodeOnly: boolean } | undefined;
   /** Test a known Lisp closure, or the installed primitive when omitted. */
   matches(name: Word, current: Word, expected?: Word): boolean;
-  /** Runtime capabilities. An offline compilation has no authority to run a service or borrow an entry. */
+  // Runtime capabilities are absent when compiling offline.
+  /** Current dynamic or global value. Unbound cells and deferred constants
+   * return undefined without forcing user-visible work. */
+  binding?(name: Word): Word | undefined;
+  /** A verified non-reentrant service, including its allocation behavior on failure. */
   service?(target: Word): { allocates: boolean; invoke(args: Word[]): Word[] } | undefined;
+  /** Borrow the live unobserved entry for an evaluated Lisp closure. */
   entry?(target: Word): { id: number; executable: Executable } | undefined;
 }
 

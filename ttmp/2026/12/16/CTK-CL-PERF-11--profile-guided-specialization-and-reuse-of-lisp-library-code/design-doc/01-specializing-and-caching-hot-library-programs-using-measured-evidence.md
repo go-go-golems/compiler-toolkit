@@ -29,7 +29,7 @@ RelatedFiles:
       Note: Live ordered program and function views
 ExternalSources: []
 Summary: Train an image-bound profile, select guarded native compilation by measured cost, and verify linked code reuse in fresh processes.
-LastUpdated: 2026-12-16T15:22:00-05:00
+LastUpdated: 2026-12-16T22:14:06-05:00
 WhatFor: Design and review Common Lisp profile-guided installation, first entry and persistent window reuse.
 WhenToUse: Read before implementing CTK-CL-PERF-11, selecting library workloads or interpreting deployment timing.
 ---
@@ -43,6 +43,8 @@ Suppose a service restores a Common Lisp image, serves requests and exits. A Lis
 This ticket develops that decision for a particular image. A training process records which functions run. A separate diagnostic estimates how much work they do. An author chooses a deployment using those observations. Each serving process restores the same bytes, uses that deployment to compile selected programs, and can reuse previously linked native products. When the evidence favors bytecode, retaining bytecode is a successful result.
 
 The starting point was commit `23216db`. We merged the shared measurement protocol at `dff0225` before implementation. Sections 2 and 3 explain the baseline. Sections 4 and 5 describe the interfaces implemented in `f2be626` and `b9de4d1`. The remaining sections cover the experiment, verification and measured decisions. The price model and selected cohort are examples of deployment choices. They do not impose a default policy on the application.
+
+**Result.** The [measured deployment](../sources/clperf11-library.decision.json) retained bytecode. Among native configurations, filtering guarded calls by observed names and loading previously linked products both improved startup. Section 10 explains why the four-program candidate still lost to bytecode after removing 52.73% of VM dispatches.
 
 ### 1.1 Supported domain
 
@@ -424,15 +426,15 @@ The equality check on entries is meaningful for this workload's ordinary VM call
 
 ### 6.3 Measure the marginal work before broadening the selection
 
-Start with the maximum-entry program and the maximum-dispatch program, then the other observed repetition program. These choices follow directly from the competing rankings and the prior two-program experiment. Each isolated variant changes one admission decision. Combining the two repetition programs then probes whether their effects compose. A file-wide control measures the cost of including any cold programs from the same source.
+Start with the maximum-entry program and the maximum-dispatch program, then the other observed repetition program. These choices follow directly from the competing rankings and the prior two-program experiment. Each isolated variant changes one admission decision. Combining the two repetition programs then probes whether their effects compose. PERF-08 provides a separate file-wide control. Its elapsed times belong to its own pairing.
 
-For each candidate compare the default proven sites with a run declining just the observed `>=` family and a run admitting only observed call operators in the candidate lambdas. The former tests the most frequent direct operator in the leading function. The latter tests whether unobserved specializations matter to build cost or held-out input. Compare equal partitions and identical linkers. If PERF-09 or PERF-10 changes eligible sites or continuation handling, repeat the relevant comparisons on the integrated revision. Keep the previous counts labeled by commit and image.
+For the cohort selected by the two eligibility criteria in section 9.1, compare the default proven sites with a run declining just the observed `>=` family and a run admitting only observed call operators in the candidate lambdas. The former tests the most frequent eligible operator in this cohort. The latter tests whether enabling unobserved specializations changes build cost or repeated execution on training input. Compare equal partitions and identical linkers. Only a policy retained after calibration receives the separate frozen-policy evaluation on changed input. If PERF-09 or PERF-10 changes eligible sites or continuation handling, repeat the relevant comparisons on the integrated revision. Keep the previous counts labeled by commit and image.
 
 Use `Native.observe` or [toolkit stage instrumentation](../../../../../../packages/toolkit/src/stages.ts) only for separate diagnostics. A native observer changes stack eligibility in `Native.extend`. It cannot provide representative service timing. The uninstrumented deployment still exposes `Session.describe()` and `store.describe()` snapshots at block boundaries. Relate elapsed time to changes in invocation count, requested services, words exchanged, guard misses, allocations and collections. Reject a proposed performance explanation when those counts disagree with it.
 
 ## 7. Test behavior at the ownership boundaries
 
-Start with deterministic tests in the application package. Extend existing tests where they already construct the right worlds and targets. Add `apps/common-lisp/test/feedback.test.ts` for observations, mismatches and cross-session replay. Use independently constructed reference sessions. Compare Lisp results and observable effects in each world. Raw words from two worlds do not identify equal heap objects.
+Start with deterministic tests in the application package. The [feedback tests](../../../../../../apps/common-lisp/test/feedback.test.ts) cover observations, mismatches and cross-session replay. Existing machine tests construct independent reference sessions. Compare Lisp results and observable effects in each world. Raw words from two worlds do not identify equal heap objects.
 
 | Case | Procedure and invariant |
 |---|---|
@@ -442,8 +444,8 @@ Start with deterministic tests in the application package. Extend existing tests
 | Passive inspection | Count calls to selector, target resolver, grouping function, documentation callback, native site callback and linker. Query `describe`, `help` and collection membership first. Check exact phase and event identity after restoration and use. |
 | Activation | In [entry.test.ts](../../../../../../apps/common-lisp/test/entry.test.ts) extend a recursive, reentrant case. Decline an early offer and accept a later one. The original suspended caller resumes correctly, a pending target is never bypassed, and an accepted target compiles once. |
 | Ownership | In [install.test.ts](../../../../../../apps/common-lisp/test/install.test.ts) use the order A, B, A with the same file label and two backend instances. Assert separate groups, stable member order, live byte accounting and release after the last reachable owner. |
-| Site safety | Extend [native-sites.test.ts](../../../../../../apps/common-lisp/test/native-sites.test.ts) with a selected and unselected operation, a changed function binding and an argument outside a proved numeric representation. Compare the same values, side effects and condition handling with bytecode. |
-| Real execution | Compare the event service's complete printed answer with its independent SBCL result. Include matching and rejected lines, multiple values, captured state, old closures after redefinition, a forced collection and non-local control transfer through cleanup. |
+| Site safety | Use [native-sites.test.ts](../../../../../../apps/common-lisp/test/native-sites.test.ts) for invalid proof replacements, [native-helpers.test.ts](../../../../../../apps/common-lisp/test/native-helpers.test.ts) for changed function bindings and [native-stack.test.ts](../../../../../../apps/common-lisp/test/native-stack.test.ts) for a failed arithmetic guard. Compare values, side effects and condition handling with bytecode. |
+| Real execution | Compare the event service's complete printed answer with its independent SBCL result for matching and rejected lines. The application tests separately cover multiple values, captured state, old closures after redefinition, a forced collection and non-local control transfer through cleanup. |
 
 For persistent reuse use a dedicated private directory per case. Process A writes the image and samples. Process B restores it, confirms absence then publication of a selected product and exits. Process C restores those exact bytes and samples, obtains a hit, executes the entry and closes. A new deployment build id exercises invalidation. Alter a verified site choice that changes a lowered operation and confirm the resulting contract separately. A different policy name alone does not imply a miss. Reuse the existing store tests for invalid payloads, evictions and publication races.
 
@@ -455,7 +457,7 @@ Keep probes, drivers, result readers and the numbered private Gate extension in 
 
 Use [the event parser](../../../../../../apps/common-lisp/examples/event-report/parser.lisp) and [summarizer](../../../../../../apps/common-lisp/examples/event-report/summary.lisp). Train on the existing event file. For held-out correctness and timing, supply a second input exercising a changed ratio of rejected records, new service names, statuses on both sides of the server-error boundary, and durations around the application threshold of 400 ms. Preserve the compiled image by changing input data supplied to the same entry. Verify that the program actually reads the changed input and that the reference answer changes. If the producer embeds the old text, adjust the common producer before training and repeat the census on that new image.
 
-The following commands are the intended working procedure once the ticket suite exists. Run long commands inside a named tmux session. The `04-tailnet` wrapper routes Gate to the existing scheduler. The shell assignments here do not change host configuration.
+Run the following commands in a named tmux session from the repository root. The `04-tailnet` wrapper routes Gate to the existing scheduler. The shell assignments here do not change host configuration. Choose new output labels when retaining the original measurements.
 
 ```sh
 ticket=ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code
@@ -466,7 +468,13 @@ route=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts
 "$route/gate" checkpoint --base dff0225 --no-supersede
 PATH="$(pwd)/$route:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" \
   OUT="$(pwd)/$ticket/sources" tools/bench/uu.sh clperf11-library
+PATH="$(pwd)/$route:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" \
+  OUT="$(pwd)/$ticket/sources" tools/bench/uu.sh clperf11-preparation setup
 "$route/gate" unlink
+python3 -B "$ticket/scripts/06-read.py" "$ticket/sources/clperf11-library.jsonl"
+python3 -B "$ticket/scripts/09-economics.py" "$ticket/sources/clperf11-library.jsonl" \
+  > "$ticket/sources/clperf11-library.summary.tsv"
+python3 -B "$ticket/scripts/08-cost.py" read "$ticket/sources/clperf11-preparation.jsonl"
 ```
 
 Gate handles the correctness requests on uu and bling. Inspect the plan for reached native suites and the private cross-process proof. The independent SBCL producer runs wherever its reference tools are available. A timing request runs on uu's reserved core. Save the request ids, tree revision, generated inputs, original rows, worker order and timing host state alongside the analysis. Do not interpret queue delay as compiler time.
@@ -477,7 +485,7 @@ Separate the experiments so that each answers a single question.
 
 | Study | Controls and changes | Primary outcome |
 |---|---|---|
-| Adoption cost | Raw VM restore, digest-bound VM restore, decode samples with no admissions | Incremental launch time, CPU and peak RSS for using the API |
+| Adoption cost | Raw VM restore, digest-bound VM restore, decode samples with no admissions | Preparation, restoration, total process time and peak RSS for using the API |
 | Attribution | VM, application alone, entry leader, work leader, second repetition program, repetition pair | Output, time, dispatch reduction, transfers, guards, allocation and collections |
 | Site choice | Same members and groups with default, targeted omission and observed-only call specialization | Paired request time, guard misses, host services, lowering and product size |
 | Reuse | Same selected policy with plain linking, empty store, populated store and changed build | Launch to first answer, subsequent answer, CPU, peak RSS, logical bytes, hits, misses and publication |
@@ -580,11 +588,111 @@ Each arm rotates through all five positions, so there are 25 measured processes 
 
 Inside the worker, `prepare_ms` starts after reading the image from disk. It covers profile construction and any profile file read. `restore_ms` measures the checked session restoration, including systems setup. The proof path can move work into the first REPORT. Its total process times therefore answer a different question from its restore times. This control quantifies a short calibration transaction. It does not estimate profiling overhead per steady-state production request.
 
-## 10. Deliverables and later work
+## 10. Measurements and deployment decisions
 
-Commit the profile component with identity tests, the scheduling change with behavioral tests, then the fresh-process evidence and interpreted results. Update this guide with the realized API and measured decisions. The diary must link the exact revisions, Gate receipts and any failed attempts. The milestone report should distinguish reproducible behavior, measured costs and remaining hypotheses.
+### 10.1 Cost of constructing, recording and replaying feedback
 
-### Later
+[Request r11267](../sources/clperf11-preparation.log) ran on [uu CPU 15](../sources/clperf11-preparation.state.txt). It used an 8,526,781-byte image and a 2,426-byte feedback record covering 1,264 calls to functions in 31 programs. Each reported difference is the median of five paired differences, candidate minus control. Read the [full 25 workers](../sources/clperf11-preparation.workers.tsv) and [comparison table](../sources/clperf11-preparation.pairs.tsv) to recover the individual phases and their ranges. The [original records](../sources/clperf11-preparation.jsonl) include the image digest and answers.
+
+| Candidate against its control | Preparation, ms | Whole process, ms | Range across process pairs, ms | Peak RSS, MiB |
+|---|---:|---:|---:|---:|
+| Identify image against raw | +11.51 | +70.73 | −172.26 to +155.30 | +8.23 |
+| Read record against identify | +4.18 | −94.19 | −157.29 to −18.90 | −1.04 |
+| Read record against raw | +15.70 | −30.33 | −215.82 to −1.99 | +9.96 |
+| Train against identify | +0.24 | +32.13 | −28.39 to +255.41 | +1.53 |
+| Extract proofs against read | +0.56 | +507.42 | +301.37 to +810.18 | +4.59 |
+
+The most direct adoption measurement is the inner preparation interval. Constructing and reading a profile added 14.94 to 16.08 ms to this interval in the five comparisons against raw. The rest of the service startup is much larger. For example, raw restore had a median of 1,636.03 ms. Reading a record made the measured preparation phase longer in every pair, but the whole process finished earlier in all five pairs. The restore phase alone shifted by a paired median of −42.14 ms. There is no identified mechanism that speeds up the Lisp program when the unused record is read. Do not credit a serving improvement to decoding the record.
+
+Training occurs inside the request loop and saves a record at exit. Its preparation difference consequently omits the cost of observing calls. Even the whole-process comparison varied in sign. This run cannot establish a stable charge per recorded call. In contrast, obtaining the compiler’s verified sites cost at least 301 ms in every process comparison. This independently supports a design that computes the admission policy before opening a production worker, then sends only the resulting decisions and matching image to that worker.
+
+### 10.2 What the service actually ran
+
+[Request r11226](../sources/clperf11-library.log) completed on [uu CPU 7](../sources/clperf11-library.state.txt) with tree `99372714896226d3`. All 66 independently launched workers answered correctly. The [raw data](../sources/clperf11-library.jsonl) includes the common calibration, the deployment decision and 66 worker rows. The calibration used 2,425 bytes of feedback from 1,265 calls in 31 programs. Its image digest starts with `71518f5a`. The separately timed preparation study in section 10.1 used a different producer and image. Each comparison below stays inside the service study, on the exact same image.
+
+The [program table](../sources/clperf11-library.programs.tsv) shows which programs met the criteria in section 9.1. Eight were application programs and 23 were library programs. Of the latter, 19 fell below the observed mean of 2,295 eligible calls across 23 programs. All four remaining candidates also exceeded the weighted fraction of 2,295 eligible calls in 5,484 direct calls. In this particular census the fraction criterion made no further exclusions. A simpler count screen would have selected the same four.
+
+| Ordinal and CL-PPCRE file | Calls | VM steps | Eligible direct calls | Use |
+|---|---:|---:|---:|---|
+| 1467 `convert.lisp` | 504 | 6,366 | 0 | Most entries |
+| 1561 `repetition-closures.lisp` | 84 | 11,256 | 912 | Most dispatches |
+| 1553 `repetition-closures.lisp` | 48 | 7,680 | 492 | Second by dispatches |
+| 1540 `closures.lisp` | 132 | 3,852 | 276 | Additional eligible program |
+| 1531 `closures.lisp` | 24 | 3,672 | 192 | Additional eligible program |
+
+These are program totals over the same two diagnostic reports. The program with the most calls contains several lambdas. Ranking an individual function can yield a different answer. Ordinal 1467 is also a useful control. It is popular, yet the verified call names and executed direct operator names had no overlap for its observed functions. It still has ordinary bytecode operations that the native backend can lower.
+
+### 10.3 Selection and the cost of entering native code
+
+The [per-process data](../sources/clperf11-library.workers.tsv) and [paired differences](../sources/clperf11-library.pairs.tsv) distinguish the startup clock from the service clock. Each full block contains 1,000 checked REPORTs, giving ten values above the empirical 99th percentile in a worker. The individual requests are repeated observations within a process. Each comparison below uses four or five pairs of independent processes, according to the design in section 9.2. A VM worker serves as the control for several candidates in a rotation. The 32 comparisons share controls and are not independent replications.
+
+| Candidate | VM steps removed | Native invocations per report | Steps saved per invocation | Launch change, ms | Block change, ms | Launch plus block change, ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Most entries | 12.69% | 555 | 5.74 | +746 | +2,038 | +2,745 |
+| Most dispatches | 22.43% | 762 | 7.39 | +928 | +1,108 | +2,004 |
+| Second by dispatches | 15.31% | 654 | 5.87 | +1,527 | +1,734 | +3,333 |
+| Both dispatch leaders | 37.74% | 1,416 | 6.69 | +2,106 | +1,101 | +3,170 |
+| Four eligible programs, `dense` | 52.73% | 2,016 | 6.56 | +1,832 | +1,306 | +3,138 |
+| Four programs, omit `>=` | 52.73% | 2,355 | 5.62 | +1,720 | +2,351 | +4,040 |
+| Four programs, observed call names only | 52.73% | 2,016 | 6.56 | +1,197 | +1,383 | +2,641 |
+
+Each time column is a separate median of within-rotation differences from bytecode. Add the clocks inside a pair before finding the median. Adding the launch and block medians can give a different answer. For the first four rows the control block median was 10,155 ms. For the remaining three it was 9,807 ms. Compare candidates within the same study, using its common control.
+
+The four-program policy is the clearest example of why removed dispatches do not predict elapsed time. Each report saved 13,230 VM steps, executed 10,644 native steps and presented 2,586 service points. The two new counts sum to 13,230. Of the services, 2,016 involved an actual native invocation. The transfer counters recorded 9,006 words in both directions combined. The [machine loop](../../../../../../apps/common-lisp/src/world/machine.ts) distinguishes a service point from an invocation at `request.invoked`. It also records work that stayed inside generated code at `request.steps`. Counting a native instruction as a free operation would erase most of this work from the accounting.
+
+This policy raised median paired block CPU by 1,315 ms and elapsed block time by 1,306 ms. Its median request latency penalty was 1.35 ms. Across these matched blocks the Lisp heap showed the same 208,398 allocations and 11 collections on both paths. The median paired peak RSS increase was 33.5 MiB. Lisp heap counters cannot account for memory consumed by host objects, compilation or executable memory. The results point to reducing transitions and associated work per report. They do not establish a universal cost per transition or rule out changes in host garbage collection.
+
+All 32 training comparisons lost on both clocks used by the [decision rule](../scripts/05-policy.py). The [frozen decision](../sources/clperf11-library.decision.json) therefore selected bytecode. There was no need for a tie breaker. The decision file records the raw differences and reason for every rejected policy.
+
+### 10.4 When a specialization is useful
+
+Holding program membership and group boundaries fixed allows a more specific comparison than native versus VM. The `dense` policy enabled every compiler-approved candidate. Restricting call names to the observed ones retained 936 fast operations per report and zero guard misses on the training input. Compared with `dense`, this version had the following changes.
+
+- It linked 201,864 bytes instead of 234,632, saving 32,768 bytes in every process.
+- It lowered launch-to-ready by 569 ms and peak RSS by 18.13 MiB at the paired median. All four comparisons improved on each metric.
+- The block difference was +19 ms, ranging from −357 to +261 ms. Two pairs were faster. The total cost was lower in all four pairs, by a median of 653 ms.
+
+Omitting `>=` alone had the opposite effect on repeated execution. The fast count fell from 936 to 597. The service and invocation counts each rose by 339 per report while guard misses stayed at zero. Launch improved by 166 ms at the paired median. The report block became slower in every pair by 979 to 1,137 ms. These are two distinct benefits of feedback. Removing unused guards reduced preparation cost on this input. Preserving a frequently executed guard avoided repeated transfers to the runtime. Neither change alone made this deployment competitive with bytecode.
+
+### 10.5 Reuse on changed input
+
+The held-out event file changes the service names, rejected records and the expected result. The three native deployment variants loaded the same two groups of four programs and executed the same code choices. The store's capacity was 215,760 bytes, consisting of 215,696 linked bytes and two SHA-256 envelopes. Each empty worker published two products. Each populated worker hit both products in a different process from the publisher.
+
+| Candidate and control | Launch change, ms | Block change, ms | Launch plus block change, ms | Faster total pairs |
+|---|---:|---:|---:|---:|
+| Grouped against VM | +2,047 | +1,262 | +4,513 | 0 of 5 |
+| Empty store against VM | +2,766 | +1,578 | +5,000 | 0 of 5 |
+| Populated store against VM | +1,163 | +2,910 | +4,103 | 0 of 5 |
+| Populated against empty store | −1,539 | +869 | −806 | 5 of 5 |
+| Populated against plain grouped | −1,064 | +943 | −319 | 4 of 5 |
+| Frozen VM choice against raw VM | −121 | −14 | −149 | 3 of 5 |
+
+The populated store saved startup time in every comparison with both native controls. Against an empty store, it also saved a median of 22.69 MiB of peak RSS and 976 ms of process CPU. The benefit survives 1,000 reports in these five pairs. The report block itself ran slower in all five populated-versus-empty comparisons. Each executes the same two products. The sample does not explain the difference in repeated service time. It would be incorrect to price a cache lookup on each report, because the lookup occurs during installation.
+
+Against bytecode, even the populated store incurred 1,671 invocations and 2,143 service points per report. Its 99th percentile was worse in all five pairs by a median of 27.21 ms. Its peak RSS rose by 9.93 MiB. The same 184,764 Lisp allocations and ten collections occurred per block. The held-out service had substantial variation. For example, the frozen VM choice and raw VM used identical execution paths after startup, but their block differences spanned −752 to +1,264 ms. Treat small differences between those controls as unresolved.
+
+### 10.6 Is there an observed break-even point?
+
+The [economic analysis](../scripts/09-economics.py) produces [one row per paired series](../sources/clperf11-library.economics.tsv) and a [short summary](../sources/clperf11-library.summary.tsv). A fixed marginal cost gives a forecast. It cannot establish an actual crossing in a worker whose latency changes over time. The script also uses the measured request latencies to bound the cumulative cost at every prefix of the block.
+
+The protocol clocks each send and receive. The block clock additionally includes the driver's comparison, digest update and loop overhead. For a worker, let `R` be the full block time minus the sum of recorded request latencies. Every prefix includes some nonnegative amount of this overhead no larger than `R`. This gives the following bounds for the candidate's elapsed cost minus the control's.
+
+```text
+delta = candidate.launch - control.launch
+for each paired response:
+    delta += candidate.latency - control.latency
+    lower = delta - control.R
+    upper = delta + candidate.R
+    if upper < 0: candidate definitely faster at this prefix
+    if lower >= 0: candidate cannot be faster at this prefix
+at the final response use both exact block clocks
+```
+
+The launch already includes the primer answer. The first prefix therefore corresponds to answer 1 and the final one to answer 1,001. Warmup and PING remain excluded throughout. All 47 native-versus-VM pairs had zero prefixes where the native worker could have been faster, even under the favorable bound. Three held-out native blocks individually beat their control on block time. None recovered launch cost in the measured interval. The median request differences for the first and last half of the populated-store blocks were +1.50 ms and +2.47 ms respectively. Extending one favorable rotation's average far beyond the measured interval would be particularly risky.
+
+**Deployment recommendation.** Retain bytecode for this service on this revision. Keep the observed-only guard policy as a candidate for reducing compilation cost, and repeat the same controlled comparisons after changing native service or call handling. The prerequisite evidence for enabling native code is lower measured whole-service cost on the intended workload. The measurements cover one library workload, one held-out input and one timing architecture. Correctness and reuse were checked on both architectures.
+
+## 11. Later
 
 - Cross-image matching needs a stable structural identity across expansion and binding changes. Exact images cover the present producer and avoid heuristic matches.
 - Online recompilation would require a replacement and invalidation protocol for already active units. The current experiment freezes each deployment before serving.

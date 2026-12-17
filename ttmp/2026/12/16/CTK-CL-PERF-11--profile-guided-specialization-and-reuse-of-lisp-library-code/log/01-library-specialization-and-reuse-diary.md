@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "Implementation diary for the worker responsible for CTK-CL-PERF-11."
-LastUpdated: 2026-12-16T15:22:00-05:00
+LastUpdated: 2026-12-16T22:14:06-05:00
 WhatFor: "Reconstruct the observations, decisions and checks made during work on library specialization."
 WhenToUse: "Read before continuing the ticket or reviewing the measurements."
 ---
@@ -443,3 +443,85 @@ The deployment study and setup crossover share `05-worker.mjs`. Review `08-cost.
 ### Technical details
 
 There is one full cyclic rotation over all five positions for each arm. The initial untimed producer and training run establish a shared image and reference sample. No controls are installed in the production package.
+
+## Step 8: Measure real deployments and test the break-even assumption
+
+**Previous implementation commit:** `abe6e61` — `test(cl): separate profile setup costs and record the full checkpoint`.
+
+**Evidence commit:** `b6280d1` — `test(cl): publish paired library and profile preparation measurements`.
+
+The two timing requests completed on uu. I retained the bytecode decision, including the rejected alternatives. The important distinction is between the effect of a change on an existing native deployment and the choice of deployment itself. A populated native store and a narrower set of guards both improved startup for their respective native controls. Those improvements did not make the measured native configurations economically attractive for this service.
+
+### Prompt Context
+
+**User prompt:** Same request as Step 1.
+
+**Assistant interpretation:** Compare actual, previously unseen data and fresh-process costs. Report the negative deployment result with enough evidence to repeat or revisit it after changes to the compiler.
+
+**Inferred user intent:** Establish whether the added compiler capabilities can close the observed gap and identify the remaining expenses without assuming that a removed VM dispatch represents a speedup.
+
+### What I did
+
+- Submitted the service and preparation protocols to the shared timing scheduler, preserving the independent images and worker records in the ticket. The [first receipt](../sources/clperf11-library.log) is `r11226`, job `j11227`, tree `99372714896226d3` on CPU 7. The [second receipt](../sources/clperf11-preparation.log) is `r11267`, job `j11268`, tree `acf0c5aba1ec586f` on CPU 15. The measured trees were based on `d5f54cb` and `abe6e61` respectively. The host [service state](../sources/clperf11-library.state.txt) and [preparation state](../sources/clperf11-preparation.state.txt) retain frequencies and neighboring CPU activity. I trimmed trailing whitespace on the CPU utilization lines. The original JSONL rows are unchanged.
+- Verified the order, checksums, image identities, deployment decisions, linking, product publication, reuse and cleanup from the archives. Extended [the reader](../scripts/06-read.py) to apply the same identity and ownership checks to calibration and fresh-process product records as to measured rows.
+- Calculated the per-worker and paired values with the original service measurement definitions. Added [the cumulative analysis](../scripts/09-economics.py), which bounds client overhead at every answer prefix, and checked the first and last half of each request block before considering any forecast.
+- Updated sections 8 through 10 of [the guide](../design-doc/01-specializing-and-caching-hot-library-programs-using-measured-evidence.md) and the [ticket overview](../index.md). Recorded the result with the coordinator. Removed this worktree's two private Gate links once both requests had returned.
+
+### Why
+
+A single speed comparison between an all-native build and the VM would combine policy, compilation, store access, launch and runtime. The first group of experiments holds the deployment strategy fixed while changing program admission. The second keeps program membership fixed while changing verified call guards. The third uses the same grouped members and changes product reuse on a different input. The independent short study isolates preparation and training. These comparisons make a negative conclusion useful for the next implementation.
+
+### What worked
+
+- [The service reader](../scripts/06-read.py) reported `clperf11-library.jsonl verified workers 66 programs 31 frozen choice vm`. Seven candidates lost all 32 training comparisons on both the block and the launch-plus-block measure. No native combination could be faster at any prefix of its matched series, across 47 comparisons through answer 1,001. Several comparisons used the same VM worker.
+- The dense candidate removed 13,230 VM steps per report. Those corresponded to 10,644 native steps and 2,586 services, including 2,016 actual invocations. It incurred a paired median of 1,306 ms more across 1,000 reports. Lisp heap allocations and collections were unchanged.
+- Enabling only observed call names preserved 936 fast operations per report with no guard misses, saved 32,768 linked bytes and reduced median paired peak RSS by 18.13 MiB versus the default choices on these programs. The launch improvement of 569 ms survived the request block in all four pairs. Omitting `>=` removed 339 fast operations and added 339 services and invocations per report. The block became 1,013 ms slower at the paired median.
+- All five populated workers on changed input hit both products. Against the empty store, the populated store improved launch by 1,539 ms and the sum of launch and block by 806 ms at the paired median. The VM still won all five launch-plus-block comparisons against the populated store, by a median of 4,103 ms.
+- [The preparation reader](../scripts/08-cost.py) reported `verified 25 workers 8526781 image bytes 2426 feedback bytes`. Copying and identifying bytes added 11.51 ms at the paired median. Reading the record added another 4.18 ms. Proof extraction increased short transaction time in each comparison, by 301 to 810 ms.
+
+### What didn't work
+
+No submitted timing request or data reader failed. The first attempt to display too much evidence at once exhausted the available tool output, so I reran the offline readers and extracted the small summary tables. Reusing a product did not produce a faster REPORT block than publishing on an empty store. It improved startup enough to lower the total in all five pairs. The existing service data does not establish why the warm-store blocks ran slower, and the deployment controls varied considerably.
+
+### What I learned
+
+The four-program screen's second condition, the fraction of direct calls with a verified name match, made no additional exclusions in this sample. Counting calls alone picked a different program with zero eligible direct operations. The largest launch saving from the call policy came from reducing code generated for operations that this workload never exercised during profiling. The selective guard result is conditional on the observed input.
+
+### What was tricky to build
+
+The service measures whole blocks and individual responses. Per-response clocks omit the digest update and some loop work. Assigning the block's entire residual equally to every response would create fictitious timestamps. For each partial sum the analysis gives the candidate either none or all of its own residual and the control the opposite extreme. The resulting lower bound remained nonnegative at every native prefix. The startup and final block clocks are exact for the defined sum. The intervening PING and warmup protocol stays excluded.
+
+### What warrants a second pair of eyes
+
+Review the exact input digest and the clock boundaries. The storage result compares the same grouped programs and guards. The observed-only result compares ungrouped programs on the training input. Combining both improvements into one projected result would require a new measurement. The 47 native comparisons reuse their rotation's VM control and should not be treated as 47 independent statistical experiments.
+
+### What should be done in the future
+
+Repeat the checked comparison after the independent native operation and continuation work. The operator proof map remains compatible with that work as confirmed by the PERF-09 owner. Use the same procedure to derive a new selection on the new image. The coordinator is responsible for integration, the external milestone report and publication.
+
+### Code review instructions
+
+Begin with [the compact deployment table](../sources/clperf11-library.summary.tsv). For a particular launch or block result, read [the paired table](../sources/clperf11-library.pairs.tsv) and then the two rows in [the worker table](../sources/clperf11-library.workers.tsv) sharing the study and rotation. Compare the [decision](../sources/clperf11-library.decision.json) with the function `choose` in [05-policy.py](../scripts/05-policy.py). Check the exact sample sizes and program choices in [the program table](../sources/clperf11-library.programs.tsv). Inspect [the preparation comparisons](../sources/clperf11-preparation.pairs.tsv) separately.
+
+### Technical details
+
+The timing commands below ran from `/tmp/ctk-perf11-library`. The first Gate request took 19 minutes 49 seconds including scheduler and transfer time. The second took 1 minute 46 seconds. The timing host recorded 1,171 seconds and 103 seconds respectively. These durations are not request latencies.
+
+```sh
+tmux new-session -d -s ctk11-timing -c /tmp/ctk-perf11-library "PATH=\"/tmp/ctk-perf11-library/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:\$(dirname \"\$(command -v node)\"):/usr/local/bin:/usr/bin:/bin\" OUT=\"/tmp/ctk-perf11-library/ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources\" tools/bench/uu.sh clperf11-library > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/clperf11-library.log 2>&1"
+tmux new-session -d -s ctk11-cost -c /tmp/ctk-perf11-library "PATH=\"/tmp/ctk-perf11-library/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:\$(dirname \"\$(command -v node)\"):/usr/local/bin:/usr/bin:/bin\" OUT=\"/tmp/ctk-perf11-library/ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources\" tools/bench/uu.sh clperf11-preparation setup > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/clperf11-preparation.log 2>&1"
+```
+
+Before using Python's strict paired iteration for the new offline script, the local feature probe `python3 -B -c 'print(list(zip([1], [2], strict=True)))'` returned `[(1, 2)]`. The final archive checks and removal of local links used the following commands.
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code
+python3 -B "$ticket/scripts/06-read.py" "$ticket/sources/clperf11-library.jsonl"
+python3 -B "$ticket/scripts/09-economics.py" "$ticket/sources/clperf11-library.jsonl" > "$ticket/sources/clperf11-library.summary.tsv"
+python3 -B "$ticket/scripts/08-cost.py" read "$ticket/sources/clperf11-preparation.jsonl"
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate unlink
+```
+
+Both checks used the saved JSONL on the local machine. All compiler execution, SBCL comparisons and timed workers ran through Gate. There were no changes to compiler code after the [434-item checkpoint](../sources/06-checkpoint.log).
+
+`docmgr doctor --ticket CTK-CL-PERF-11 --stale-after 30` reported `All checks passed`. I checked 151 relative Markdown links throughout the ticket against the current tree and left the coordinator's publication task open.

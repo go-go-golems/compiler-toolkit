@@ -153,3 +153,70 @@ python3 -B ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performan
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/03-audit.py > ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/03-replay.tsv
 docmgr task check --ticket CTK-CL-PERF-08 --id 6rxe,8xwi
 ```
+
+## Step 3: Sample the service and measure perturbation independently
+
+I supplemented the exact work counts with statistical profiles of a complete request block. This distinguishes ordinary value accesses from collector work and measures how much time the instrument adds.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Explain the measured SBCL gap by following actual work in the restored Lisp application.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- `64eb543` commits the original two paired campaigns and their audit.
+- Probed Node's local inspector on uu. `r11199` confirmed that the current Node build completes the local profiler callbacks synchronously and provides sample and node vectors. Only this ticket's observer depends on that fact.
+- Added an optional service worker that records samples only between the two REPORT snapshots. It attributes one leaf per sample and retains the nearest machine action as a separate view. Collected four orders with unprofiled workers as controls in `r11209`. Updated the independent replay to verify the timing receipt, image and every row.
+
+### Why
+
+Charging a clock at every step can distort the ranking of instructions. A statistical sample has less dependence on instruction count. Measuring both policies with and without the profiler reveals the scale of perturbation.
+
+### What worked
+
+The 16 workers agreed within each pair on instructions, calls, native transfers, live bytes and allocations. VM self samples were concentrated in `machine.ts` (44.55%) and `heap.ts` (28.99%). A 7.96% share for `Heap.kind` distinguishes ordinary word classification from compacting the arena. On the selected path, `native-frame.ts` accounted for 8.25%.
+
+### What didn't work
+
+Profiling added a paired median 585 ms to the VM and 523 ms to the selected deployment for a 1,000-request block. I retained the original observer-free comparisons as the speed measurements. A diagnostic display `for i in vm selected; do grep "^$i" ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/clperf08-samples.tsv |grep -E 'block_ms|sample_count|\sfile |\sleaf ' | grep -E 'block_ms|sample_count|machine.ts|heap.ts|garbage coll|frame.ts'|head -13|cut -f1-5;done` emitted `grep: write error: Broken pipe` when head closed the pipe. The reader had already written the complete table and the receipt replay compared it byte for byte.
+
+### What I learned
+
+The Node row labelled garbage collector accounts for only a small fraction of the samples. Lisp collection is implemented by ordinary methods and includes roots provided by other components. Attributing all of heap.ts to collection would be incorrect.
+
+### What was tricky to build
+
+A sampled worker also emits statistics through the request stream. Start and stop at the correct snapshot, and never include time spent encoding the resulting profile in the earlier decisions. Empty symbols in a native stack are retained and labelled unknown.
+
+### What warrants a second pair of eyes
+
+Check the known blind spots of a JavaScript sampling profile, especially anonymous native or host frames. Compare across deployments using the paired blocks, not by subtracting shares from different totals.
+
+### What should be done in the future
+
+Target guarded reads, checked interaction with suspended callers and the selection policy. The downstream designs now have actual hot file names and per-request costs.
+
+### Code review instructions
+
+Read `04-sample.mjs` for the source of each row and `04-read.py` for the separate file, leaf and nearest-frame totals. The first part of `03-replay.tsv` lists both independent timings and the diagnostic.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/gate/89-profile.ts
+tmux new-session -d -s 'ctk-08-prof' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --no-supersede --also cl/profile-probe --suites cl/profile-probe ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/04-probe.log 2>&1'
+npm run -s gate -- unlink 88-impact.local.ts
+tmux new-session -d -s 'clperf08-samples' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$PWD/ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources" tools/bench/uu.sh clperf08-samples ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/clperf08-samples.log 2>&1'
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/04-read.py ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/clperf08-samples.jsonl > ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/clperf08-samples.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/03-audit.py > ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/03-replay.tsv
+```

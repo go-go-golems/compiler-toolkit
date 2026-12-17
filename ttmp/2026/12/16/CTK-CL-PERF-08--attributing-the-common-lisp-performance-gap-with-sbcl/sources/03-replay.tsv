@@ -8,6 +8,7 @@ timing	clperf08-replicate	r11144	47ab33e4aeb9d6cf	0dc91bf+	0cf108e44e83	b24aba9e
 pairs	replicate	fe8974aa1d3df126eef71fc4afa9879108f61977ee6361703ea53acc6404fab9
 work	replicate	7a6b3dd919c11434d7a0a0fd64143a0ac971575fe0e91d1aee695476d780d7cf
 image	replicate	8f3f1ef05340c22db4277f128d14925a62f2f230d1a3f96f3f7d89fde7d5485e
+diagnostic	clperf08-samples	r11209	d8574533758d2c3f	ce1765c+	64ec4013076b	b24aba9e4bbc	uu	x64	7	273	17	da35a88f8f104bb4ea22fedc124011dc5399fd92295fb1b52b005bdd00573175	c3ec5e53107d7e5c6d49787eaa09a76a1bb9865095dbb3e10fa74e58ca27d699	CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/04-read.py
 candidate	control	metric	pairs	low	median	high	faster_or_fewer	equal	slower_or_more
 entry	vm	p50_us	8	-560.0079999999998	725.25425	1064.705500000001	2	0	6
 entry	vm	p95_us	8	-303.22899999999936	1290.7309999999989	2059.2929999999997	2	0	6

@@ -43,6 +43,9 @@ def main():
             assert k not in data
             data[k] = decode['metrics'](worker)
     assert len(signatures)==1
+    sample = src/'clperf08-samples.jsonl'
+    print('diagnostic',*receipt(sample,sample.with_suffix('.log'),
+          str((here/'04-read.py').relative_to(day)),[],sample.with_suffix('.tsv')),sep='\t')
     print('candidate','control','metric','pairs','low','median','high','faster_or_fewer','equal','slower_or_more',sep='\t')
     for control,candidate in [('vm','entry'),('vm','selected'),('entry','both'),('vm','both')]:
         keys = sorted((c,i) for c,i,policy in data if policy==control)

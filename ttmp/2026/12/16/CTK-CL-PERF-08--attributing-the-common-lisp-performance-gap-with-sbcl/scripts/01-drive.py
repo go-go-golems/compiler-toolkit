@@ -70,8 +70,9 @@ def census(study):
     return file_rank(requests(study[0])['after']['profile'])[0][0]
 
 
-def execute(pinned, trial, label='probe', commit='working-tree'):
+def execute(pinned, trial, label='probe', commit='working-tree', *, sample=False):
     assert trial in ('check','measure')
+    choices = ('vm','sample-vm','selected','sample-selected') if sample else policies
     with TemporaryDirectory(prefix='ctk-attribution-') as tmp:
         image = Path(tmp)/'image'
         events['prepare'](image,pinned)
@@ -89,7 +90,10 @@ def execute(pinned, trial, label='probe', commit='working-tree'):
                         if path!='pins':
                             assert hashlib.sha256((root/'event-report'/path).read_bytes()).hexdigest()==digest
                 inputs()
-                packet = service['consumer'](root,engine,actual,pos,worker,[strategy,chosen or ''])
+                args = [strategy.removeprefix('sample-'),chosen or '']
+                if strategy.startswith('sample-'):
+                    args.append(str(2*service['blocks'](pos).index('REPORT')))
+                packet = service['consumer'](root,engine,actual,pos,worker,args)
                 inputs()
                 row = dict(engine=engine,trial=actual,label=label,commit=commit,source=build['source'],inputs=build['inputs'],
                            image=build['image'],rotation=rotation,position=pos,choice=kind,file=chosen,**packet)
@@ -109,12 +113,12 @@ def execute(pinned, trial, label='probe', commit='working-tree'):
             print('FILES',file_rank(check_counts(study[0])),flush=True)
         else:
             service['emit'](calibration)
-        for order in range(len(policies) if trial=='measure' else 1):
+        for order in range(len(choices) if trial=='measure' else 1):
             for pos,offset in enumerate([0,1,3,2]):
-                choice = policies[(order+offset)%len(policies)]
-                row = consume('vm' if choice=='vm' else 'entry',choice,order,pos,filename)
+                choice = choices[(order+offset)%len(choices)]
+                row = consume('vm' if choice.endswith('vm') else 'entry',choice,order,pos,filename)
                 b = requests(row)
-                assert 'profile' not in b['after']
+                assert ('profile' in b['after']) == choice.startswith('sample-')
                 if trial=='check':
                     print('PATH',choice,filename,'links',row['closed']['linked'],'dispatches',
                           b['after']['instructions']-b['before']['instructions'],'invocations',

@@ -31,16 +31,28 @@ RelatedFiles:
       Note: Matched crossover and operation counts
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/03-summary.py
       Note: Audit and summarize paired workers
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/07-worker.mjs
+      Note: First-report and nested backend timing intervals
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/09-evidence.py
+      Note: Offline audit of checked-in worker tables and guard counts
     - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/05-paired.tsv
       Note: Slowdown against VM and reduction over the prior operator set
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/06-checkpoint.log
+      Note: Common Lisp workspace milestone on both machine targets
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/08-paired.tsv
+      Note: First-use cost of the new guards on a restored image
 ExternalSources: []
 Summary: Design and validate guarded native operations against the sustained Common Lisp report workload.
-LastUpdated: 2026-12-16T15:13:51.467643747-05:00
+LastUpdated: 2026-12-16T21:53:33.562582-05:00
 WhatFor: Connect a measured primitive call to verified bytecode, generated Mid, packed suspension and application performance.
 WhenToUse: Read before selecting, implementing or reviewing an operation family in CTK-CL-PERF-09.
 ---
 
 # Keeping common Lisp reads and calls in generated code
+
+**Result.** Case-sensitive character relations and guarded simple string and vector reads removed 673 runtime calls per report in the measured library selection. The median elapsed time for 1,000 verified reports fell from 13.239 to 11.704 seconds. The VM completed the same work in 9.639 seconds. Keep the new operators available to selected native code and retain explicit deployment decisions.
+
+Sections 1–3 introduce the application, compiler and runtime contracts. Sections 4–6 explain the design options, implementation procedure and reproduction protocol. Sections 7–9 record the code, experiments, limitations and adoption decision.
 
 ## 1. The question and the unit of work
 
@@ -49,6 +61,14 @@ An ordinary call to `CAR` can cost considerably more than reading one field. The
 This guide starts with a reproducible result, traces the compiler and runtime responsible for it, and describes how to select and implement a sound optimization. The application target is one complete `REPORT` request from the event-report service, including its calls into libraries. The compiler feature must work on arbitrary programs within its stated domain. A service name, input file, library package, or observed answer must never decide the generated semantics.
 
 **Reading the revisions.** The original execution path here describes `23216db`. The implementation record in section 7 starts from `4325d31` and `a56a0ee`. CTK-CL-PERF-07 supplies the sustained measurements. CTK-CL-PERF-08’s application census selects case-sensitive character relations, simple string reads and simple general-vector reads. A control experiment on a recursive function answers a cost question. It cannot select the feature for the application on its own. The final sections separate what the code changed from what clean timing establishes.
+
+### Terms used below
+
+- **CTK** is this Compiler Toolkit repository. Its Common Lisp application includes a bytecode compiler, a virtual machine (VM) and an optional native backend. **SBCL** is Steel Bank Common Lisp, the reference implementation in the earlier service comparison.
+- **CL-PPCRE** is the regular-expression library used by the report. Alexandria supplies additional library functions for aggregation. An application request includes execution inside these libraries.
+- **IR** means intermediate representation. Core, bytecode and Mid serve different compiler stages. **ABI** means application binary interface. Here it includes how the runtime and generated functions agree on memory lanes, result packets and return points.
+- A **guard** is a test that must hold before using a cheaper implementation of an operation. A **projection** copies selected information from the runtime into a bounded region of memory available to a generated function. The generated code rechecks the copied information at the actual call.
+- A **program pool** owns the bytecode, Core definitions and literal data for a compilation unit. Calling one eligible function can trigger compilation of its entire pool.
 
 ### Trace the request
 
@@ -605,3 +625,79 @@ The tail observations have different strengths. The wider selection improved p99
 The wider generated selection still took 21.4% more time per block than the VM, despite executing roughly 80% fewer VM instructions. The median paired increase in lifetime peak RSS over the VM was 107.53 MiB. There were still 2,901 native invocations and 3,938 service requests per report. Membership, selection overhead and continuing runtime services matter. The VM control contains none of the selected library policy's work, so that comparison includes the entire cost of deploying the policy.
 
 **Adoption decision.** Retain the guarded operations for eligible native code. Keep ordinary Lisp entry policy under the caller's control. The evidence does not justify selecting the wider library set by default. The SBCL measurement in section 1 is a historical reference on another tree. There was no paired SBCL worker in this intervention, so these deltas do not support a new claim about the relative speed of the two implementations.
+
+## 9. The cost of compiling the first report
+
+The sustained comparison starts after a complete report has populated native images. To understand what a new worker pays, run an independent first-use experiment. It restores the same application format and selects the same eight program pools through the [shared predicates](../scripts/02-policy.mjs). It does not reuse warmed executables from another process.
+
+### What each measurement includes
+
+The compiler receives Core and verified bytecode from an already restored application. This experiment covers their subsequent native compilation. It excludes source reading, macroexpansion, initial compilation to bytecode, the creation of the application image and the time spent restoring that image. Those stages belong to the earlier application loading study.
+
+- The first report begins on entry to `Session.start` and ends when its result packet returns. The scope includes any first-use compilation of selected libraries. It excludes printing and the reply transport.
+- The `compile` interval surrounds each native backend compilation. It includes the graph analyses, generation and optimization of Mid, binding, and the native image link callback.
+- The nested `link` interval surrounds `nativeWindow`, including its verification and target code generation, native assembly and loading. It includes toolchain work and is broader than dynamic-loader time alone.
+- Subtract those nested links from native backend time within a worker to obtain the residual lowering and binding interval. No graph walk is inserted in this measured region.
+- The no-timing diagnostic counts Mid values, generated functions, the maximum window word count per pool and the actual linked file sizes. The sum of pool maxima represents the ordinary scratch space allocated by the binding for these independently linked pools. It does not measure heap occupancy or resident pages.
+
+[The worker](../scripts/07-worker.mjs) captures the first result, checks that later service requests do not add any linked programs and reports the pool observations. [The driver](../scripts/07-drive.py) and [audit](../scripts/08-startup-summary.py) verify image and result identity, pool order, function counts, nested intervals and release counts. The warm protocol's short checked exchanges still validate both `REPORT` and `PING`. Only Gate's timing job enables the first-use clocks.
+
+### Structural cost
+
+The [untimed check](../sources/07-build.log) ran on both targets and exercised the warm and first-use variants of the shared worker protocol. Ten active entry identities selected eight pools containing 82 generated functions. That scope includes functions other than the ones selected by the census because native compilation covers every definition in an accepted pool.
+
+| Selected operators | Mid values | Sum of maximum frame words by pool | x86-64 image bytes | AArch64 image bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Previous operators | 39,656 | 577 | 599,936 | 615,712 |
+| Add comparisons | 40,269 | 577 | 599,936 | 615,712 |
+| Add both | 41,176 | 615 | 599,936 | 615,712 |
+
+The Mid count increased by 1,520 values across the pools and the scratch arrays grew by a total of 38 words, or 304 bytes. The observed linked file size did not change on either target. File size alone cannot establish equal machine instruction counts or equal instruction-cache behavior. See the [x86-64](../sources/07-compile-x64.txt) and [AArch64](../sources/07-compile-arm64.txt) shape probes.
+
+### Reproduction
+
+Use a separate worktree or unlink the earlier timing recipe before this run. The startup recipe imports the shared Gate definitions and selects the first-use driver. Run long commands in tmux. The script arguments below use a fresh output label.
+
+```sh
+here=ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path
+route=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet
+npm run -s gate -- link "$here/startup/79-compiler.ts"
+"$route/gate" test --base 23216db --suites cl/operation-compiler --no-supersede
+PATH="$(pwd)/$route:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" \
+  OUT="$(pwd)/$here/sources" tools/bench/uu.sh clperf09-startup-repeat
+python3 -B "$here/scripts/08-startup-summary.py" "$here/sources/clperf09-startup-repeat.jsonl"
+python3 -B "$here/scripts/08-startup-summary.py" "$here/sources/clperf09-startup-repeat.jsonl" --pairs
+npm run -s gate -- unlink 79-compiler.local.ts
+```
+
+### First-use results and decision
+
+Gate timing [r11224](../sources/clperf09-startup.log) ran the first-use protocol from `97aeac6` on uu. The [host state](../sources/clperf09-startup.state.txt) shows CPU 11 in its reserved group with no more than 0.3% activity on any other sibling during the run. Other Gate work was active outside that group, unlike the warm study. The [raw records](../sources/clperf09-startup.jsonl), [16 worker measurements](../sources/08-workers.tsv) and [paired comparisons](../sources/08-paired.tsv) preserve the inputs, pool identities and time intervals.
+
+Each row below gives the median of four fresh processes in the corresponding treatment, with one appearance in each order position. The component columns are independently aggregated. Their medians need not sum to the median of the encompassing interval.
+
+| Configuration | First report ms | Native backend ms | Of which nativeWindow ms | Lowering and binding ms |
+| --- | ---: | ---: | ---: | ---: |
+| VM | 79.799 | 0 | 0 | 0 |
+| Previous operators | 5,272.446 | 5,199.289 | 3,025.864 | 2,173.425 |
+| Add comparisons | 5,258.690 | 5,185.761 | 3,035.551 | 2,161.088 |
+| Add both | 5,698.751 | 5,630.585 | 3,352.298 | 2,278.287 |
+
+Compared with the previous operators, both additions together made the first report slower in all four rotations. The paired median increase was 238.602 ms, with changes from +135.073 to +717.536 ms. Backend time increased by a paired median of 242.480 ms. The nested target generation and link callback accounted for a paired increase of 149.737 ms. The residual lowering and binding time rose by a paired median of 92.743 ms. Comparisons alone changed the first report in both directions across the four rotations. Do not infer an independent first-use improvement for comparisons from the configuration medians.
+
+An approximate lifetime calculation can help a caller choose between **two already native** policies. Let `F` be the paired first-report penalty, `W` the observed warm saving per additional report and `n` the number of reports after the first one. The estimated elapsed difference is `F − n × W`. Here `F = 238.602 ms` and `W = 1.502 ms`. The point estimate reaches zero at about 159 additional reports. This is an extrapolation. The first-use and warm experiments ran in separate processes and on different reserved CPUs. The first interval excludes response transport, and the warm interval includes it. The timing ranges are large enough that a deployment should validate the estimate on its own request mix.
+
+There is no corresponding positive crossover relative to the VM in these measurements. The wider native configuration was slower on both the first report and the sustained block. The main remaining costs are visible in the compilation scope and service counts. Compiling eight whole pools for ten active identities generated 82 functions. Even after the guarded operations, the worker invoked native code 2,901 times per report. These observations support experiments with selective compilation and continuation retention. They do not by themselves identify the speedup of either change.
+
+### Recheck the evidence from a checkout
+
+Run `python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/09-evidence.py` from the repository root. This command reads the checked-in records without running Lisp. It verifies the warm and first-use cohorts, reproduces the four summary tables, reconciles the observer and ordinary diagnostic counts on both architectures, and prints the configuration medians. The [audit output](../sources/09-review.txt) records the result. The command requires the PERF-07 and PERF-08 ticket scripts in this checkout.
+
+[Checkpoint r11190](../sources/06-checkpoint.log) ran the reached Common Lisp workspace and operation study. Both architectures passed 935 tests with checks disabled and 935 with checks enabled. The [subsequent harness probe](../sources/07-build.log) validated the first-use wrapper, shared admission predicate and original report controls on both targets. Timing used x86-64 only. Integrated qualification remains a separate responsibility.
+
+### Scope to carry forward
+
+- **Selection.** Retain the ordinary call-selection callback for admissible operators. Do not infer a default policy from total call frequency.
+- **Mutable data.** A projection cannot survive a service. Any future retained-stack implementation needs a refresh from valid roots before reusing evidence. A selected projected read currently excludes that root from the packed path, even if a particular input never takes the read branch.
+- **Generalization.** The arithmetic-derived index remains an ordinary call. Reconsider more general source analysis only when its measured coverage and transfer costs justify it.
+- **Compilation.** The eight pools' file sizes remained equal within each architecture. First-use time still increased. Recording only artifact size would miss the cost of analysis, generation and linking.

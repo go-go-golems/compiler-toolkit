@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 77-reads.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/77-reads.ts, 78-operations.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/78-operations.ts, 79-compiler.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/startup/79-compiler.ts, 90-events.ts (3 .local: this worktree's own)
+timing timing/clperf09-startup for ctk-perf09-reads on tree 2565f347eb66feb9 (HEAD 97aeac6 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 2565f347eb66feb9 in 9.0 s
+submitted r11224: timing timing/clperf09-startup: 1 items, expected about 4 min (measured times)
+[1:02] r11224: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[2:00] r11224: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+PASS  timing timing/clperf09-startup (r11224) on tree 2565f347eb66feb9 after 2:24: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 965e943c3e67; this checkout is tree 57b213b86d58b974)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11225: at its start 0 cores of other work (j11206 bench/timed; j11210 bench/timed), load 5.34 6.41 4.60
+timed job j11225: at its end 4 cores of other work (j11206 bench/timed; j11227 bench/timed; j11229 test/apps/common-lisp; j11231 test/apps/workbench), load 7.73 6.46 4.84
+results: /tmp/ctk-perf09-reads/ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-startup.jsonl, clperf09-startup.state.txt

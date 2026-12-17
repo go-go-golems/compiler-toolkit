@@ -1,0 +1,11 @@
+r11211 cl/operation-compiler @arm64 (job j11215 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11215/log, its last 9 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/operation-compiler: bash -ec TK_CHECKS=1 "$@" ctk python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/07-drive.py /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc check
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11215/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T02:44:55.773Z
+    | #gate enforced: 571 of the tree's 11131 files (its declared inputs), traced
+    | COMPILER {"rotation":0,"position":0,"choice":"vm","links":0,"functions":0,"peak_words":0,"image_bytes":0,"peak_rss_mib":274.609375,"mid_values":0}
+    | COMPILER {"rotation":0,"position":1,"choice":"base","links":8,"functions":82,"peak_words":577,"image_bytes":615712,"peak_rss_mib":486.359375,"mid_values":39656}
+    | COMPILER {"rotation":0,"position":2,"choice":"all","links":8,"functions":82,"peak_words":615,"image_bytes":615712,"peak_rss_mib":500.62890625,"mid_values":41176}
+    | COMPILER {"rotation":0,"position":3,"choice":"chars","links":8,"functions":82,"peak_words":577,"image_bytes":615712,"peak_rss_mib":490.0625,"mid_values":40269}

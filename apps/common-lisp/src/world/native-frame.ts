@@ -5,13 +5,15 @@ import type { Word } from './heap.ts';
 import type { Kernel } from './kernel.ts';
 import type { LoopPlan } from './native-loop.ts';
 import { header, type FrameLayout, type FunctionSites, type NativeFunction } from './native-abi.ts';
+import { packReads, read, storage } from './native-reads.ts';
 import type { Inputs } from './native-transfer.ts';
 import type { World } from './world.ts';
 
 /** Depth counts packets, not values. Only constructors executed inside the
  * region require static storage for secondary values. Calls can return any
  * number of values because an untouched packet stays on the activation. */
-export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel, loop?: LoopPlan): FrameLayout {
+export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel, loop?: LoopPlan,
+    calls?: ReadonlyMap<number, string>): FrameLayout {
   let words: number = header.size;
   const args = new Map<number, number>(), functions = new Map<Word, number>();
   function pair<T>(map: Map<T, number>, key: T) {
@@ -55,7 +57,13 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel, loo
     words += 1 + capacity;
     return { offset, capacity };
   });
-  return { words, args, locals, functions, targets, packets };
+  let reads: Map<number, number> | undefined;
+  if (calls) for (const [pc, operator] of calls) {
+    if (!storage(operator)) continue;
+    (reads ??= new Map()).set(pc, words);
+    words += read.width;
+  }
+  return { words, args, locals, functions, targets, packets, reads };
 }
 
 export function pack(world: World, linkage: Linkage, layout: FrameLayout, inputs: Inputs,
@@ -90,6 +98,7 @@ export function pack(world: World, linkage: Linkage, layout: FrameLayout, inputs
     data[offset] = stack[d][0] ?? world.nil;
     if (stack[d].length) words++;
   }
+  if (layout.reads) words += packReads(world.heap, layout.reads, inputs.reads!, data);
   return words;
 }
 

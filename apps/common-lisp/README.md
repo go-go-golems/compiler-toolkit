@@ -1246,6 +1246,18 @@ try {
   stops at unconditional services. The machine retains the full activation for GC and debugging.
   A failed kernel guard enters the ordinary generated body. A failed call guard invokes
   the already evaluated callable with the original operands.
+- Case-sensitive character predicates compare Unicode scalar values in ordinary generated code,
+  restartable loops and packed calls. The [guard](src/world/native-arithmetic.ts) checks every
+  argument, even after a false relation. Case folding and all-pairs `CHAR/=` with three or
+  more operands use the ordinary primitive.
+- On ordinary entry, `SCHAR` and `SVREF` can use a [checked element](src/world/native-reads.ts)
+  copied from a simple string or general vector. The transfer plan follows straight-line
+  arguments, lexical values, literals and incoming primary values. It can use a vector
+  element as the receiver of another read. Each invocation rechecks storage and the
+  fixnum index. The generated guard compares both operands at the actual call. Unsupported
+  storage, unpredicted branches, changed function cells and invalid indices retain the
+  ordinary call. Inspect `g.get('sites').functions[i].layout.reads` for the map of PCs
+  to frame offsets. A root with projected reads stays on the ordinary frame protocol.
 - `specialize` receives a `Specialization` once per candidate at build time. A `'call'`
   describes the original operator at a single PC. A `'kernel'` has an interval
   proof. A `'loop'` describes a complete [private loop](src/world/native-loop.ts)

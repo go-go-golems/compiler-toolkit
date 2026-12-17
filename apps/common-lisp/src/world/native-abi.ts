@@ -64,6 +64,9 @@ export interface FrameLayout {
   readonly functions: ReadonlyMap<Word, number>;
   /** Guard these names against exact Lisp closures. Other lanes guard primitives. */
   readonly targets?: ReadonlyMap<Word, Word>;
+  /** Selected indexed reads by call PC. Each uses a valid flag, actual
+   * receiver, tagged index and one checked element in the ordinary frame. */
+  readonly reads?: ReadonlyMap<number, number>;
   /** Each packet stores its count followed by capacity words. An incoming
    * untouched packet has count -1, with its primary or NIL in the first word.
    * The rest of that packet, if any, remains owned by the machine. */

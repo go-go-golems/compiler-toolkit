@@ -157,3 +157,269 @@ Read the new profile table and selected-design subsection. Compare the four host
 ### Technical details
 
 All census totals in the design are for two complete reports in `r11137`. Timings still come solely from the archived PERF-07 runs.
+
+## Step 3: Lower ordered character comparisons through the existing immediate guard
+
+After the coordinator verified the reMarkable upload of the `83deb3a` revision, I merged PERF-08's existing worker and census protocol. The shared comparison code now emits a relation on encoded Unicode scalars only after independently checking every tag. This applies to ordinary calls, private loops and nested native calls.
+
+### Prompt Context
+
+**User prompt** — Step 1, implementation after publication.
+
+**Assistant interpretation** — Keep the new operation in the existing builder policy and require real machine evidence for valid and invalid operands.
+
+**Inferred user intent** — Extend the shared compiler mechanism with tests that expose incorrect shortcuts in the fast path.
+
+**Commits** — `83deb3a` revised the guide with the measured selection. `fe43a3a` merged the PERF-08 harness at `dff0225` without rewriting either guide.
+
+### What I did
+
+- Ran `npm ci --offline --ignore-scripts --no-audit --no-fund`. It installed 40 packages in the isolated worktree.
+- Reused `comparison` from `text-forms.ts` to select case-sensitive relations and the established Mid operations for exact comparisons. Checked earlier unsigned i64 comparisons in `native-stack-mid.ts` and the window whitelist.
+- Added paired native and WebAssembly tests for Unicode order, equality, mixed tags, a late type error, distinctness, folded predicates, a restartable loop and a packed recursive caller.
+- Linked the ticket-only suite with `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/77-reads.ts`. Its scope is the workspace type check followed by this test file with checks enabled.
+
+### Why
+
+A tagged character is a monotonically increasing encoding of the Unicode scalar. An arithmetic tag test based on the bitwise OR of all operands cannot establish that every tag equals 11. A trailing fixnum zero leaves the OR unchanged.
+
+### What worked
+
+The elevated plan selected precisely one job on each native architecture. Gate `r11146` passed both, running two tests per engine in the paired test definitions. See [the receipt](../sources/01-char.log). No local tests or timings ran.
+
+### What didn't work
+
+```text
+$ rg -n 'character.*(error|α)|handler-case.*type-error|CHAR<=' apps/common-lisp/test/strings.test.ts | head -10
+rg: apps/common-lisp/test/strings.test.ts: IO error for operation on apps/common-lisp/test/strings.test.ts: No such file or directory (os error 2)
+$ npm run -s gate -- plan test --base 23216db --suites cl/guarded-reads | tail -14
+gate: Command failed: git -C /tmp/ctk-perf09-reads add -A
+error: unable to create temporary file: Read-only file system
+error: apps/common-lisp/src/world/native-arithmetic.ts: failed to insert into database
+error: unable to index file 'apps/common-lisp/src/world/native-arithmetic.ts'
+fatal: updating files failed
+```
+
+Repository search located `world-strings.test.ts`. The Git object database is shared and read-only to a sandboxed Gate client. Repeating the plan with reviewed access produced the expected two jobs.
+
+### What I learned
+
+A declined ordinary call and a loop or peer optimization have independent selection. The matched comparison will use the same entry set with and without the ordinary operators.
+
+### What was tricky to build
+
+A false comparison does not exempt later operands from type checks. The test checks the datum supplied by the Lisp type condition and that exactly one original call was requested.
+
+### What warrants a second pair of eyes
+
+Check that the parser recognizes only exact character relations here and does not accidentally accept folded string calls. General distinctness needs all-pairs checking, so the primitive retains higher arities.
+
+### What should be done in the future
+
+Add checked indexed reads and a service ablation that separately shows the effect of admission, comparisons and reads.
+
+### Code review instructions
+
+Review the small changes in `native-arithmetic.ts`. Follow the negative cases in `native-reads.test.ts` and check the two architecture lines in the receipt.
+
+### Technical details
+
+```sh
+tmux new-session -d -s ctk09-01-char -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/guarded-reads --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/01-char.log 2>&1'
+```
+
+## Step 4: Prepare checked array elements and preserve a call's original operands
+
+I added an indexed read to the ordinary activation path. The packer resolves potential receivers and indices from values already demanded by the current transfer plan. It copies a single checked field. The generated call must still establish primitive identity, valid evidence and equality of the actual receiver and index. No guest address is derived from a Lisp handle.
+
+### Prompt Context
+
+**User prompt** — Step 1, implement the selected design and revise it using evidence.
+
+**Assistant interpretation** — Keep the initial optimization applicable to measured library functions while protecting nested results, observation, conditions and collection.
+
+**Inferred user intent** — Use the shared IR and verifier to make a consequential new operation safe. Show what happens on invalid inputs and changing heap state.
+
+**Commit (code)** — `4325d31` is the preceding character-relation change.
+
+### What I did
+
+- Introduced `native-reads.ts` for straight-line source recovery, the four-field evidence layout and sampling. A source uses an already populated input lane or the program's literal word. The ordinary transfer plan owns the source list.
+- Extended the ordinary site recognizer, frame verification, demand integration and Mid guard. Explicitly excluded frame-only reads from packed entry. The continuation owner knows about `layout.reads`. Peers and independent loops still recognize only operations on immediate operands.
+- Added native and WebAssembly fixtures for nested `SCHAR` on an `SVREF` result, incoming packets, collection after mutation, invalid indices and shapes, trace and redefinition, declined operators and a graph with a forged offset. Added separate checks for a replacement during argument evaluation and symbols in another package.
+- Extracted the distribution of existing direct calls from PERF-08's archived profile with `python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/01-site-summary.py`. [This table](../sources/01-site-summary.tsv) is an analysis of recorded observations. It did not run the compiler.
+
+### Why
+
+The leading two closure bodies execute 378 direct `SCHAR` calls in two reports. No direct `SVREF` or character comparison occurs in those functions. Testing only those leaders would say nothing about the other operations, so a second cohort admits every function that had a direct candidate in the checked VM census.
+
+### What worked
+
+Gate `r11149` passed the initial read cases and type check on both architectures. [Receipt](../sources/02-reads.log). A nested projection uses the first checked result as a new receiver and verifies the second storage kind independently. After a miss it writes a non-object word into that result lane before sampling any dependent projection.
+
+### What didn't work
+
+The initial controller submission for the integration probe was interrupted before execution by a review timeout.
+
+```text
+$ tmux new-session -d -s ctk09-03-service -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/operation-service --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/03-service.log 2>&1'
+exec_command failed: CreateProcess { message: "Rejected(\"The automatic permission approval review did not finish before its deadline. Do not assume the action is unsafe based on the timeout alone. You may retry once, or ask the user for guidance or explicit approval.\")" }
+```
+
+The single authorized retry included the added guard cases. It successfully submitted `r11158`.
+
+### What I learned
+
+The current array implementation classifies direct `string` and `vector` storage as simple rank-one arrays. A descriptor can represent other valid shapes. Leaving descriptors with the ordinary primitive provides the original array checks and conditions and avoids speculative work on displacement chains.
+
+### What was tricky to build
+
+A copy of a previously valid handle can become stale after an update and collection. Every entry invalidates its projection flags before sampling. Any nested consumer must read either a currently prepared field or the non-object word installed on its producer's miss. The raw i64 contents of an unprepared result never count as a live root.
+
+### What warrants a second pair of eyes
+
+Check the lifetime of the projection with PERF-10. Observe the number of extra input words and the effect of excluding packed root admission. Inspect the final cost to functions containing several indexed calls where one branch never executes.
+
+### What should be done in the future
+
+Run the verified service ablations and compare the marginal cost. Keep the default entry policy independent.
+
+### Code review instructions
+
+Read `native-reads.ts` beside `native-transfer.ts` and the offsets in `native-frame.ts`. Follow the validity conjunction to `native-mid.ts`. Inspect each miss case in `native-reads.test.ts` before interpreting timing.
+
+### Technical details
+
+```sh
+tmux new-session -d -s ctk09-02-reads -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/guarded-reads --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/02-reads.log 2>&1'
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/78-operations.ts
+tmux new-session -d -s ctk09-03-service -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/guarded-reads,cl/operation-service --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/03-service.log 2>&1'
+```
+
+Gate `r11158` subsequently passed all four items with the additional cell-replacement checks and service verification. [The x64 work log](../sources/03-work-x64.txt) and [the arm64 work log](../sources/03-work-arm64.txt) both show the same two-report reduction of 378 `SCHAR` host calls for the two leaders. With all ten active function identities selected, the candidate treatments avoided 1,346 of 1,348 direct target calls. Read the follow-up step for the transfer costs and paired timing study.
+
+## Step 5: Isolate missed guards and ablate the measured service
+
+The first complete comparison accounted for every removed host call. Its two unresolved `SCHAR` calls warranted a targeted diagnostic before timing could inform adoption. I added an observer to the diagnostic flavor only and recorded the actual resumption slice. The timed process installs no ledger and uses no observer.
+
+### Prompt Context
+
+**User prompt** — See Step 1, measure and revise the design based on new facts.
+
+**Assistant interpretation** — Show successes and failures in a complete service and avoid a change designed specifically for the remaining isolated call.
+
+**Inferred user intent** — Keep compiler design decisions attributable to reproducible measurements and the actual language semantics.
+
+**Commits** — `a56a0ee` implemented guarded indexed reads. `a307794` recorded the worker selection, differential protocol and verified controls used for the clean timing experiment.
+
+### What I did
+
+- Added `scripts/02-service.mjs`, `scripts/02-drive.py`, `scripts/03-summary.py` and `gate/78-operations.ts`. Reused PERF-07's service consumer and PERF-08's program attribution. The ticket-specific parts select operations from the observed admission set, reconcile the guard and request deltas, and schedule two controlled comparisons.
+- Submitted `r11172` with `tools/bench/uu.sh`. The only worktree addition at submission was the log being written under `sources`, so the receipt records `a307794 + changes`.
+- Added a diagnostic observer recording only the call location, verified instruction names and heap kinds for rejected guards. Checked scalar boundary pairs and stale evidence across entry paths.
+- Recorded the implementation path and diagnostic totals in section 7 of the guide. Checked the narrowed milestone plan against `23216db`.
+
+### Why
+
+The complete application uses more than one kind of value-producing operation. The largest two closures can test the marginal value of string reads. They never evaluate the other candidates. Additional members selected by actual dispatch are required to attribute the other guards.
+
+### What worked
+
+Both targets passed `r11181`, including 36 scalar pairs across all six ordinary predicates, a repeated projection after a service and branch, and the seven diagnostic treatment workers. [x64 evidence](../sources/04-miss-x64.txt) and [arm64 evidence](../sources/04-miss-arm64.txt) agree on the exact missed site and original argument kinds.
+
+### What didn't work
+
+The straight-line plan cannot predict the index computed by `1-` in `scanner.lisp` at the only missed PC. This costs one outstanding `SCHAR` request per report. No command failed in this step.
+
+### What I learned
+
+A selected site and correct runtime operand types do not prove availability at entry. The index is only computed at PC 153, the same location where the activation resumes. The call at PC 155 must still check the index. Predicting arithmetic in the packer for this sole call would add another implementation of part of the operator grammar.
+
+### What was tricky to build
+
+Some services already avoid a generated invocation because the next instruction requires immediate work. Counting one saved invocation per removed host call would overstate the benefit. Use the actual invocation counter.
+
+### What warrants a second pair of eyes
+
+Compare the original and later diagnostic work counts, especially the two `SCHAR` misses, with the observer enabled only in the second diagnostic. Check link and dispatch counts within each paired comparison. Absolute dispatch totals vary between independent image builds.
+
+### What should be done in the future
+
+Assess the clean timing distributions and scope any adoption claim to the measured treatment. Refresh the article evidence after integration if other ticket changes alter admission.
+
+### Code review instructions
+
+Begin with the release-independent `01-site-summary.tsv`. Trace the matching predicate in `02-service.mjs`. Inspect the checks in `02-drive.py` and verify the single selected call sequence in the recorded logs.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11158 cl/operation-service@x64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/03-work-x64.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11158 cl/operation-service@arm64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/03-work-arm64.txt
+tmux new-session -d -s ctk09-clperf09-ops -c /tmp/ctk-perf09-reads '( PATH="$(pwd)/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$(pwd)/ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources" tools/bench/uu.sh clperf09-ops ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-ops.log 2>&1'
+tmux new-session -d -s ctk09-04-guard-path -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/guarded-reads,cl/operation-service --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/04-guard-path.log 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11181 cl/operation-service@x64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/04-miss-x64.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11181 cl/operation-service@arm64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/04-miss-arm64.txt
+npm run -s gate -- plan checkpoint --base 23216db --suites test/apps/common-lisp,cl/operation-service
+```
+
+## Step 6: Compare warm workers and check the Common Lisp workspace
+
+I compared the complete service on uu's isolated timing CPU. The two operation families each shortened every paired report block. The wider library cohort still took longer and reached a higher peak resident size than the same run's VM. This distinction determines the deployment recommendation.
+
+### Prompt Context
+
+**User prompt** — Step 1, implement the performance roadmap and document the actual result.
+
+**Assistant interpretation** — Quantify the effect of the implementation with an unchanged admission set and state which costs remain.
+
+**Inferred user intent** — Support decisions about moving ordinary work to generated code with application evidence, including negative conclusions.
+
+**Commit (code)** — `d67287e` added the Unicode boundary comparison, stale projection regression, missed-call diagnostic and implementation walkthrough. The warm timing input was `a307794`.
+
+### What I did
+
+- Recorded the [timing receipt](../sources/clperf09-ops.log), [CPU isolation state](../sources/clperf09-ops.state.txt) and [original JSONL](../sources/clperf09-ops.jsonl) from `r11172`. The copied CPU state file had one trailing blank on its group activity line. I stripped that trailing blank for the repository whitespace check. The JSONL is unmodified.
+- Ran the audit twice, once for individual worker rows and once for paired differences. It checked all reply hashes, input identity, fresh worker protocol, selected function identities, rotation order, closed image counts and absence of diagnostic ledgers.
+- Requested the reached Common Lisp workspace and operation study via the narrowed checkpoint. The [r11190 receipt](../sources/06-checkpoint.log) records the final result.
+
+### Why
+
+An opportunity count cannot capture the cost of additional guards, projection packing, changed transfer demand or fewer native invocations. The control and treatments ran in distinct private processes and shared the same source and producer image.
+
+### What worked
+
+- Two leaders reduced the median elapsed block from 10.959 to 10.693 seconds for 1,000 checked reports. Both orders improved.
+- In the broader selection, the previous operators took 13.239 seconds, comparisons took 12.580 seconds and both additions took 11.704 seconds. The paired change for the combined treatment was −1,502 ms, ranging from −1,729 to −729 ms across four rotations.
+- Gate `r11190` passed all 386 listed items, 384 executed and two already proven. There were 935 tests per check mode on each of x86-64 and AArch64. The complete-service study passed on both.
+
+### What didn't work
+
+The wider native selection was slower than VM in every rotation. Its median block was 21.4% longer and its paired lifetime peak resident memory increase was 107.53 MiB. The leader-only p95 was worse in both rotations despite the lower total time. No command failed during the analysis.
+
+### What I learned
+
+For the same wider native selection there were 673 fewer host calls and 454 fewer invocations per report, at a net increase of 595 Lisp words transferred. The number of Lisp allocations and collections stayed identical. Compare this mechanism against the remaining 3,938 services per report.
+
+### What was tricky to build
+
+The median of paired differences can differ from the difference of the medians. Use one row per independent process and match within a rotation. Keep the two-leader orders separate from the wider crossover.
+
+### What warrants a second pair of eyes
+
+The operator treatments hold the entry predicate fixed. The VM comparison includes that predicate's cost together with the cost of invoking generated code. The historical SBCL timings came from a different run and are not a paired reference.
+
+### What should be done in the future
+
+The measured service excludes first-use linking. Measure the same eight pools on a fresh, restored application. Keep startup costs and sustained requests in separate tables.
+
+### Code review instructions
+
+Read `scripts/03-summary.py` before `sources/05-paired.tsv`. Check the `all/base` and `all/vm` rows for elapsed block time, resident memory, input and output words, native invocations and call requests. See section 8 in the design for interpretation.
+
+### Technical details
+
+```sh
+set -e
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-ops.jsonl > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/05-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-ops.jsonl --pairs > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/05-paired.tsv
+tmux new-session -d -s ctk09-06-checkpoint -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 23216db --suites test/apps/common-lisp,cl/operation-service --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/06-checkpoint.log 2>&1'
+```

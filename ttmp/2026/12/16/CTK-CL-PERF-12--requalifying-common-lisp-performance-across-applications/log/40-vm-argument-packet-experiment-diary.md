@@ -80,3 +80,71 @@ Start with the [design](../reference/40-copying-vm-call-arguments-in-a-single-pa
 ### Technical details
 
 The input `apps/common-lisp/src/world/machine.ts` has SHA-256 `9f14e96f49d61776c9994594b33fa4669e286fe21c4d490cae678021e741f530`. The prior census used Node v24.18.0. Timing records must identify their actual Node version.
+
+## Step 2: Materialize four checked distributions and isolate the worker
+
+The study now composes the PERF-07 offline installer, the PERF-08 per-instruction observer and the original event worker. The packaging change is a short typed helper, inserted only into fresh staged trees. Nothing is loaded into a long-running developer service. I submitted the paired architecture checks through Gate before any timing request.
+
+### Prompt Context
+
+**User prompt** — See Step 1.
+
+**Assistant interpretation** — Exercise the complete application, poke at unusual packet shapes and measure repeated execution without attaching the observer.
+
+**Inferred user intent** — Keep the experimental setup auditable and small enough to reproduce.
+
+**Commit (design)** — `61f1daf`, “docs(cl): design a controlled VM argument copy experiment for PERF-12”.
+
+### What I did
+
+- [40-drive.py](../scripts/40-drive.py) verifies the machine source digest, materializes the four policies and checks that their staged manifests differ in exactly `machine.ts`. The original VM builds one core per run. Each consumer gets a private copy. The script compares the image and event input hashes before and after each process.
+- [40-probe.mjs](../scripts/40-probe.mjs) resolves the installed Lisp workspace by real path. It tests direct VM calls, multiple values, a nonlocal exit, collection and nested Lisp reentry. A synthetic caller covers zero, one and two packets with four shapes each. It mutates the fresh argument vector and checks the packets are unchanged before dispatch returns.
+- [89-vm.ts](../gate/40-packets/89-vm.ts) imports the original CL-017 pins and CL-018 source list. The slot number is 89 because `bench/timed` is declared at 50 and must exist before the replacement. Both check and checkpoint use `TK_CHECKS=1` on x64 and arm64.
+- [40-read.py](../scripts/40-read.py) reuses the prior service metrics and paired summaries. It separately verifies the checked installations against timing manifests, all reply hashes, operation counts and build identities.
+
+### Why
+
+Counter collection belongs in check workers. The timing worker is the unmodified `50-ctk.mjs` copied into each release. The synthetic frame exercises the actual `Machine.step` through the same method access as the earlier observer. A standalone implementation of flattening would test the wrong code.
+
+### What worked
+
+`npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/40-packets/89-vm.ts` installed a worktree-local recipe. Planning showed exactly two demands, one per architecture. The client submitted `r11382` with the original design commit and the overlay changes.
+
+### What didn't work
+
+- `cat ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/../CTK-CL-PERF-09*/scripts/03-drive.py | head -130` returned `zsh:1: no matches found: ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/../CTK-CL-PERF-09*/scripts/03-drive.py`. The correct driver is `02-drive.py` and the summary is `03-summary.py`.
+- `npm run -s gate -- plan test --base e4389bd --suites cl/vm-packets | tail -23` reported `gate: Command failed: git -C /tmp/ctk-perf12-40-vm add -A` followed by `error: unable to create temporary file: Read-only file system`. Planning writes a temporary Git tree. I reran the exact plan with workspace Git write access, without the output filter. No test ran locally.
+
+### What I learned
+
+The previous release installer can test an in-memory replacement of one file while retaining all dependency links and release checks. No JavaScript loader hook or class-wide monkey patch is needed.
+
+### What was tricky to build
+
+The service worker must import from the selected release at its own path while its current directory is the application's private input directory. The probe resolves that import and the test compares the actual source to the declared SHA-256.
+
+### What warrants a second pair of eyes
+
+The interpreter accepts packets wider than one element, including a packet with no values. The direct copy still visits every present index. Verify that a callback which mutates its argument vector cannot change the operand stack.
+
+### What should be done in the future
+
+Check the Gate outcomes and retain the receipt before timing.
+
+### Code review instructions
+
+Inspect `overlay`, `stage`, `verify` and `execute` in that order. The last function stages one producer and four consumer policies. In check mode it attaches the observer. In timing mode it loads the original worker.
+
+### Technical details
+
+```sh
+tmux new-session -d -s ctk12-40-probe -c /tmp/ctk-perf12-40-vm '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e4389bd --suites cl/vm-packets --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-probe.log 2>&1'
+```
+
+**First receipt.** [x64 j11383](../sources/40-check-x64.txt) passed. Every policy executed 42 frame checks and two real nested calls with forced collections. Across two REPORTs, every policy recorded 50,720 instructions, 5,938 ordinary calls, two multiple-value calls, 7,308 total invocations and 438 Lisp allocations. PING changed none of these counters. The earlier diagnostic measured 5,893 ordinary calls on a different image. Accordingly the offline review compares exact counters for each policy within a single image and verifies the negative-control direction separately in each check run.
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11382 cl/vm-packets@x64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-check-x64.txt
+```
+
+**Receipt formatting.** `git diff --cached --check` identified `trailing whitespace.` on lines 9, 13, 17 and 21 of `sources/40-check-x64.txt`. Gate renders blank payloads with a space after the separator. I retained the original receipt SHA-256 `f6f720ad29ea25ea7e5af95856fd64abdc94c3ec85766db0d3683905248de17b` here and removed that space with `sed -i 's/^    | $/    |/'`. This leaves all nonempty output intact.

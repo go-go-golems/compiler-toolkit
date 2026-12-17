@@ -1,0 +1,5 @@
+PASS after 22.9 min  timing timing/clperf12-region-once on 2c8858d03b708706 (r11532)
+  1 items run
+  (judged by the expectations it was submitted with, config 5887294cf0d3; this checkout is tree c30642b979c4b47f)
+  from HEAD 476da28 (+changes) on ctk/cl-perf-12-region, worktree /tmp/ctk-perf12-region
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

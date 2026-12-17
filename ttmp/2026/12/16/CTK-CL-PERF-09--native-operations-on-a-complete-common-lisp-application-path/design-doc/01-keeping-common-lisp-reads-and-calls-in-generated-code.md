@@ -9,8 +9,12 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/native-arithmetic.ts
+      Note: Case-sensitive character guards in ordinary, loop and packed paths
     - Path: repo://apps/common-lisp/src/world/native-mid.ts
       Note: Generate guarded paths and preserve the original request
+    - Path: repo://apps/common-lisp/src/world/native-reads.ts
+      Note: Inputs, evidence lanes, shape checks and nested projections
     - Path: repo://apps/common-lisp/src/world/native-sites.ts
       Note: Recognize and verify specialized operations
     - Path: repo://apps/common-lisp/src/world/native-stack-mid.ts
@@ -19,13 +23,21 @@ RelatedFiles:
       Note: Determine the state demanded before a service
     - Path: repo://apps/common-lisp/src/world/primitives.ts
       Note: Reference semantics of list operations
+    - Path: repo://apps/common-lisp/test/native-reads.test.ts
+      Note: Native and WebAssembly behavior, diagnostics and negative cases
     - Path: repo://packages/run/src/native/window-image.ts
       Note: Enforce bounded memory access by generated code
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/02-drive.py
+      Note: Matched crossover and operation counts
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/03-summary.py
+      Note: Audit and summarize paired workers
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/05-paired.tsv
+      Note: Slowdown against VM and reduction over the prior operator set
 ExternalSources: []
-Summary: "Design and validate guarded native operations against the sustained Common Lisp report workload."
+Summary: Design and validate guarded native operations against the sustained Common Lisp report workload.
 LastUpdated: 2026-12-16T15:13:51.467643747-05:00
-WhatFor: "Connect a measured primitive call to verified bytecode, generated Mid, packed suspension and application performance."
-WhenToUse: "Read before selecting, implementing or reviewing an operation family in CTK-CL-PERF-09."
+WhatFor: Connect a measured primitive call to verified bytecode, generated Mid, packed suspension and application performance.
+WhenToUse: Read before selecting, implementing or reviewing an operation family in CTK-CL-PERF-09.
 ---
 
 # Keeping common Lisp reads and calls in generated code
@@ -408,7 +420,8 @@ Use the following protocol in a separate worktree. Its driver reuses the PERF-07
 npm ci --offline --ignore-scripts --no-audit --no-fund
 here=ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path
 route=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet
-npm run -s gate -- link "$here/gate"
+npm run -s gate -- link "$here/gate/77-reads.ts"
+npm run -s gate -- link "$here/gate/78-operations.ts"
 "$route/gate" plan test --base 23216db
 "$route/gate" test --base 23216db --suites cl/guarded-reads,cl/operation-service --no-supersede
 PATH="$(pwd)/$route:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" \
@@ -539,3 +552,56 @@ resume 153    1-        compute a fixnum from the preceding operand
 The operand types at PC 155 are valid, but the index is the result of a previous guarded call in the same generated region. It was unavailable to the straight-line copy analysis when the activation entered. Supplying the original index would be unsound. Predicting an arithmetic result and validating it on use is possible, but duplicates work in the packer and targets only one call per report in this profile. Retain the ordinary dispatch here. No code in the compiler identifies the scanner.
 
 The same Gate request checked all ordered pairs of six scalar boundaries, including both sides of the surrogate gap and the transition from BMP to supplementary scalars. At each of the 36 pairs, the suite compares the six generated predicates with the ordinary machine. A separate test prepares a valid read, mutates the same vector at the same index, collects, and re-enters through a branch without prepared evidence. It observes the new value. This distinguishes an actual lifetime check from an identity-only test.
+
+## 8. Measuring the net effect
+
+### A complete report in a warm process
+
+The first timing request [r11172](../sources/clperf09-ops.log) used tree `7f362eed71a27735` from `a307794` and the linked ticket configuration. The [machine-state log](../sources/clperf09-ops.state.txt) records CPU 15 on uu, the shared-cache group activity, start and finish clock readings and the host load. The [raw rows](../sources/clperf09-ops.jsonl), [audited workers](../sources/05-workers.tsv) and [paired deltas](../sources/05-paired.tsv) preserve the experiment.
+
+The producer built one checked image. A separate VM census selected the treatment groups by source span and function identity. Each timed worker used its own restored copy. It completed the initial report before timing and then performed 1,000 `REPORT` exchanges and 1,000 `PING` exchanges, alternating the order of the two blocks by position. `PING` returns the cached reply through the same request protocol. Every response was verified. No per-operation ledger, region observer or diagnostic graph walk ran in those measured workers.
+
+The two-leader treatment uses both orders of the two choices. The wider comparison rotates four choices through four positions using PERF-08's order. This yields four workers in the focused comparison and sixteen in the wider one. Process medians, ranges and order effects are the relevant observations. The reports within a worker reuse the same image, scanner and heap.
+
+```text
+checked image ──→ VM census ──→ freeze both entry sets
+                                   │
+                    ┌──────────────┴─────────────────────┐
+               two leaders                        wider selection
+        previous  ↔  include reads          VM / previous / +chars / +both
+             2 orders × 2 modes                 4 orders × 4 modes
+                    └──────────────┬─────────────────────┘
+                      validate each complete reply
+                      compare within each rotation
+```
+
+The table shows medians across workers. A latency percentile is computed within a worker before taking the median across workers. `s/1k` includes the response exchange, while the CPU column records the worker process's user and system time over the report block. Peak RSS covers the worker's entire lifetime.
+
+| Configuration | s/1k | CPU s/1k | Median ms | p95 ms | p99 ms | Reports/s | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Two leaders, previous operators | 10.959 | 10.926 | 9.441 | 16.195 | 40.563 | 91.25 | 429.27 |
+| Two leaders, new operators | 10.693 | 10.662 | 9.178 | 16.400 | 38.727 | 93.52 | 430.15 |
+| Wider comparison, VM | 9.639 | 9.606 | 8.292 | 15.030 | 35.356 | 103.75 | 393.13 |
+| Wider set, previous operators | 13.239 | 13.197 | 11.964 | 18.276 | 39.991 | 75.54 | 501.25 |
+| Wider set, add comparisons | 12.580 | 12.543 | 11.335 | 17.654 | 39.503 | 79.49 | 498.61 |
+| Wider set, add both | 11.704 | 11.667 | 10.453 | 17.145 | 38.744 | 85.44 | 500.71 |
+
+For a paired comparison, first subtract the control worker's block time from the treatment worker's block time in the same rotation. Then take the median of those differences. The median of differences can differ from the difference of medians. It is also unsafe to add separate median treatment effects as if they came from one rotation.
+
+| Treatment relative to control | Paired median ms/1k | Smallest to largest change | Faster rotations |
+| --- | ---: | ---: | ---: |
+| Two leaders with new operators relative to previous | −266 | −310 to −222 | 2 / 2 |
+| Wider set with comparisons relative to previous | −638 | −1,179 to −333 | 4 / 4 |
+| Wider set with both relative to comparisons | −654 | −999 to −367 | 4 / 4 |
+| Wider set with both relative to previous | −1,502 | −1,729 to −729 | 4 / 4 |
+| Wider set with both relative to the VM | +2,065 | +2,019 to +2,372 | 0 / 4 |
+
+### Interpretation
+
+Using the wider selection, the median block fell 11.6% relative to the previous generated operator set. Every paired block was shorter. The CPU change tracked elapsed time, with a paired difference of −1,496 ms per 1,000 reports. Each report saved 673 service requests and 454 native invocations while transferring 1,784 more input words and 1,189 fewer output words. Each treatment recorded exactly 209,076 Lisp allocations and 11 Lisp collections per 1,000 reports. The improvement therefore occurred without an observed decrease in allocation count or collection count.
+
+The tail observations have different strengths. The wider selection improved p99 in all four rotations. Its p95 improved in three of four. The two-leader selection increased p95 by a paired median of 205 µs. Its p99 moved in opposite directions in the two orders. Work outside this service or a claim of predictable tail latency would require additional evidence. A single peak memory improvement is also unsupported. Wider-set peak RSS relative to previous operators ranged from −4.08 to +22.70 MiB across the four rotations.
+
+The wider generated selection still took 21.4% more time per block than the VM, despite executing roughly 80% fewer VM instructions. The median paired increase in lifetime peak RSS over the VM was 107.53 MiB. There were still 2,901 native invocations and 3,938 service requests per report. Membership, selection overhead and continuing runtime services matter. The VM control contains none of the selected library policy's work, so that comparison includes the entire cost of deploying the policy.
+
+**Adoption decision.** Retain the guarded operations for eligible native code. Keep ordinary Lisp entry policy under the caller's control. The evidence does not justify selecting the wider library set by default. The SBCL measurement in section 1 is a historical reference on another tree. There was no paired SBCL worker in this intervention, so these deltas do not support a new claim about the relative speed of the two implementations.

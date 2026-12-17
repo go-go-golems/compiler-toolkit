@@ -360,3 +360,66 @@ tmux new-session -d -s ctk09-04-guard-path -c /tmp/ctk-perf09-reads '( ttmp/2026
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11181 cl/operation-service@x64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/04-miss-x64.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11181 cl/operation-service@arm64 > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/04-miss-arm64.txt
 npm run -s gate -- plan checkpoint --base 23216db --suites test/apps/common-lisp,cl/operation-service
 ```
+
+## Step 6: Compare warm workers and check the Common Lisp workspace
+
+I compared the complete service on uu's isolated timing CPU. The two operation families each shortened every paired report block. The wider library cohort still took longer and reached a higher peak resident size than the same run's VM. This distinction determines the deployment recommendation.
+
+### Prompt Context
+
+**User prompt** — Step 1, implement the performance roadmap and document the actual result.
+
+**Assistant interpretation** — Quantify the effect of the implementation with an unchanged admission set and state which costs remain.
+
+**Inferred user intent** — Support decisions about moving ordinary work to generated code with application evidence, including negative conclusions.
+
+**Commit (code)** — `d67287e` added the Unicode boundary comparison, stale projection regression, missed-call diagnostic and implementation walkthrough. The warm timing input was `a307794`.
+
+### What I did
+
+- Recorded the [timing receipt](../sources/clperf09-ops.log), [CPU isolation state](../sources/clperf09-ops.state.txt) and [original JSONL](../sources/clperf09-ops.jsonl) from `r11172`. The copied CPU state file had one trailing blank on its group activity line. I stripped that trailing blank for the repository whitespace check. The JSONL is unmodified.
+- Ran the audit twice, once for individual worker rows and once for paired differences. It checked all reply hashes, input identity, fresh worker protocol, selected function identities, rotation order, closed image counts and absence of diagnostic ledgers.
+- Requested the reached Common Lisp workspace and operation study via the narrowed checkpoint. The [r11190 receipt](../sources/06-checkpoint.log) records the final result.
+
+### Why
+
+An opportunity count cannot capture the cost of additional guards, projection packing, changed transfer demand or fewer native invocations. The control and treatments ran in distinct private processes and shared the same source and producer image.
+
+### What worked
+
+- Two leaders reduced the median elapsed block from 10.959 to 10.693 seconds for 1,000 checked reports. Both orders improved.
+- In the broader selection, the previous operators took 13.239 seconds, comparisons took 12.580 seconds and both additions took 11.704 seconds. The paired change for the combined treatment was −1,502 ms, ranging from −1,729 to −729 ms across four rotations.
+- Gate `r11190` passed all 386 listed items, 384 executed and two already proven. There were 935 tests per check mode on each of x86-64 and AArch64. The complete-service study passed on both.
+
+### What didn't work
+
+The wider native selection was slower than VM in every rotation. Its median block was 21.4% longer and its paired lifetime peak resident memory increase was 107.53 MiB. The leader-only p95 was worse in both rotations despite the lower total time. No command failed during the analysis.
+
+### What I learned
+
+For the same wider native selection there were 673 fewer host calls and 454 fewer invocations per report, at a net increase of 595 Lisp words transferred. The number of Lisp allocations and collections stayed identical. Compare this mechanism against the remaining 3,938 services per report.
+
+### What was tricky to build
+
+The median of paired differences can differ from the difference of the medians. Use one row per independent process and match within a rotation. Keep the two-leader orders separate from the wider crossover.
+
+### What warrants a second pair of eyes
+
+The operator treatments hold the entry predicate fixed. The VM comparison includes that predicate's cost together with the cost of invoking generated code. The historical SBCL timings came from a different run and are not a paired reference.
+
+### What should be done in the future
+
+The measured service excludes first-use linking. Measure the same eight pools on a fresh, restored application. Keep startup costs and sustained requests in separate tables.
+
+### Code review instructions
+
+Read `scripts/03-summary.py` before `sources/05-paired.tsv`. Check the `all/base` and `all/vm` rows for elapsed block time, resident memory, input and output words, native invocations and call requests. See section 8 in the design for interpretation.
+
+### Technical details
+
+```sh
+set -e
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-ops.jsonl > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/05-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/clperf09-ops.jsonl --pairs > ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/05-paired.tsv
+tmux new-session -d -s ctk09-06-checkpoint -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 23216db --suites test/apps/common-lisp,cl/operation-service --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/06-checkpoint.log 2>&1'
+```

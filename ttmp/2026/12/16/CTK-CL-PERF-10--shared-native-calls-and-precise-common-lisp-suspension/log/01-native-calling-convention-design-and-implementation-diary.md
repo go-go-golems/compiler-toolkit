@@ -249,3 +249,71 @@ git diff --check
 ```
 
 The failure extract had the terminal's trailing padding removed. Gate reported a scheduler source revision different from this worktree and accepted both jobs. Neither request was a full checkpoint.
+
+## Step 4: Protect deployment ownership and force real pressure through compact frames
+
+Implementation commit `7da8a3c` introduced the first working path. The next step was to make both kinds of suspension fail visibly when a condition, a changed definition or an exhausted resource needs a real machine frame.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Validate independently linked calls, actual closures and safepoint publication across deployment paths. Use the same pressure and debugger mechanisms applications already use.
+
+**Inferred user intent**
+
+Make the runtime preserve effects and function ownership for real programs even when optimization cannot continue.
+
+### What I did
+
+- Marked units installed without a deployment as bytecode-only. A planned deployment, including one not selected yet, can own a separate entry. The initial lookup cannot silently copy a future peer.
+- Added restored group, cyclic lease, empty packet, wide result, deferred activation, observer, retained closure, bound cell, mutable capture, debugger and dynamic restart cases. Both adapters run each engine-sensitive case.
+- Triggered an actual collection at the second pair operation with the first pair live only in the packed caller. Tested the storage refusal at the same boundary as `storage-pressure.test.ts`, using that fixture's existing capacity and reservation helpers.
+
+### Why
+
+At image installation the machine knows all symbol definitions before the first linker has finished. The absence of an executable can represent a future group member. A pending selector may require an actual call before deciding whether to compile.
+
+### What worked
+
+[Gate r11174](../sources/04-pressure.txt) passed 50 tests in both modes and on both hosts. A peer that forces collection retained the caller's pair and executed exactly two pair operations total. The pressure case made one service attempt, recorded one original fault and recovered the original storage condition after one cleanup. The traced alias delivered the two expected events, and releasing the last old reference allowed code retirement.
+
+### What didn't work
+
+The new runtime tests passed on their first submission. In preparatory inspection, `cat ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/24-timed.sh` reported `No such file or directory`. The script is `24-timing.sh`. `rg -n '(BATCH|batch|functions|case)' ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/41-sbcl* ttmp/2026/12/15/CTK-CL-015*/scripts/47-sbcl*` failed to expand the first glob. The CL-016 measurement driver reuses `47-sbcl.lisp` from CL-015.
+
+### What I learned
+
+The service collector can be triggered exactly when a generated value exists in a packed parent. Merely calling `heap.collect()` between independent requests cannot establish that property.
+
+### What was tricky to build
+
+Permitting only bytecode-only peers to be copied resolves both lazy installation and forward references during grouped restoration. A plan that eventually declines selection remains conservative. The associated capability is one Boolean. No execution policy or compiler object is retained in an otherwise cold bytecode unit.
+
+### What warrants a second pair of eyes
+
+Check how the first activation is rebuilt with `f.locals` excluding its captures and compare the two result-width cases. When merging with PERF-11, preserve the bytecode-only fact on registration and the deployment policy's pool ordinal.
+
+### What should be done in the future
+
+Merge the existing research helpers at `dff0225`, profile the actual restored application and perform the paired leaf and cross-unit experiment. Record code size, compiler work, fallback and collection costs. The annotated controls still apply.
+
+### Code review instructions
+
+Start in `native-stack.test.ts` with the two tests outside the adapter loop. Compare the bounded pressure test to its sibling fixture. Review Machine.register and Linkage.resolve for the conservative status bit.
+
+### Technical details
+
+```sh
+tmux new-session -d -s perf10-04-pressure -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/04-pressure.txt 2>&1'
+set -e
+docmgr task check --ticket CTK-CL-PERF-10 --id vwms,rpep,6ko1
+docmgr changelog update --ticket CTK-CL-PERF-10 --entry 'Protect restored and deferred ownership from copying. Gate r11174 passed 50 tests per mode and host including finalizers, storage refusal and nonlocal control.'
+git diff --check
+```
+
+I changed the changelog term “finalizers” to “code retirement” for precision. An independent status for extra coverage is recorded in the task list. Release qualification is still the coordinator's responsibility.

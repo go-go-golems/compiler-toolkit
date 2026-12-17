@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { mid } from '@go-go-golems/ctk-mid';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
-import { native, printer, Session, type NativeLink, type Specialization } from '../src/index.ts';
+import { Heap, native, onEntry, onInstall, printer, restore, Session, World, type NativeLink, type Specialization, type Word } from '../src/index.ts';
 import { web } from './native-web.ts';
 
 // One wasm page for the private stack. Each test checks the generated path
@@ -230,4 +230,176 @@ for (const [name, link] of [['native', nativeWindow], ['WebAssembly', web]] as c
     assert.equal(result.stackPublished - before.stackPublished, 4);
     s.world.heap.verify();
   });
+
+  test(name + ' returns an empty packet and hands an over-width completed child to the machine', t => {
+    const { install, run, stats } = fixture(t, link);
+    install(`(defun many (x) (values (car x) 20 30))
+             (defun empty-result () (values))
+             (defun forward (f x) (funcall f x))
+             (defun forwarded-none () (empty-result))`);
+    let before = stats();
+    run("(forward #'many '(10))", '10', '20', '30');
+    const wide = stats();
+    assert.equal(wide.stackPeers - before.stackPeers, 1);
+    assert.equal(wide.stackServices - before.stackServices, 1);
+    assert.equal(wide.stackPublished - before.stackPublished, 2);
+    before = stats();
+    run('(forwarded-none)');
+    const zero = run('(list (forwarded-none))', '(NIL)');
+    assert.equal(zero.stackPeers - before.stackPeers, 2);
+    assert.equal(zero.stackPublished - before.stackPublished, 2);
+  });
+
+  test(name + ' calls the retained closure after rebinding and respects tracing and retirement', t => {
+    const { s, install, run, stats } = fixture(t, link);
+    install('(defun peer (x) (car x))');
+    s.evaluate("(defparameter *saved* #'peer)");
+    install(`(defun caller (x) (peer x))
+             (defun caller-value (f x) (funcall f x))`);
+    const before = stats();
+    run("(caller '(7 . 9))", '7');
+    install('(defun peer (x) (cdr x))');
+    run("(caller '(7 . 9))", '9');
+    s.world.heap.collect();
+    run("(caller-value *saved* '(7 . 9))", '7');
+    assert.equal(stats().stackPeers - before.stackPeers, 3);
+    let text = '';
+    s.output(x => { text += x; });
+    s.evaluate("(setf (symbol-function 'peer-alias) #'peer) (trace peer-alias)");
+    const trace = stats();
+    assert.equal(run("(caller '(7 . 9))", '9').stackPeers, trace.stackPeers);
+    assert.deepEqual(text.trim().split('\n'), ['Enter PEER-ALIAS ((7 . 9))', 'Return PEER-ALIAS (9)']);
+    s.evaluate('(untrace peer-alias) (setf *saved* nil)');
+    s.world.heap.collect();
+    assert(run("(caller '(7 . 9))", '9').released > trace.released);
+    s.world.heap.verify();
+  });
+
+  test(name + ' leaves deferred compilation and region observers in control of the call', t => {
+    const { s, install, target, run } = fixture(t, link);
+    const offered: number[] = [];
+    s.use(onEntry(target).when(e => { offered.push(e.id); return e.id !== 0; }))
+      .evaluate('(defun deferred (x) (car x))');
+    install('(defun through (x) (deferred x))');
+    assert.deepEqual(offered, [0]);
+    assert.equal(run("(through '(12))", '12').stackPeers, 0);
+    assert.deepEqual(offered, [0, 1]);
+    assert.equal(run("(through '(15))", '15').stackPeers, 1);
+    let observed = 0;
+    target.observe(e => { if (e.entry === 0 && e.id) observed++; });
+    install('(defun deferred (x) (cdr x))');
+    assert.equal(run("(through '(16 . 17))", '17').stackPeers, 1);
+    assert.equal(observed, 1);
+  });
+
+  test(name + ' resumes a captured closure without losing bindings after lexical scope exit', t => {
+    const { install, run, s, stats } = fixture(t, link);
+    install(`(defun make-peek (value)
+               (lambda (x) (let ((a (cons x value))) (list a)) value))
+             (defun make-count (value)
+               (lambda (x) (setq value (+ x value))))
+             (defun through (f x) (funcall f x))`);
+    s.evaluate('(defparameter *peek* (make-peek :retained)) (defparameter *count* (make-count 2))');
+    const before = stats();
+    run('(through *peek* 1)', ':RETAINED');
+    run('(through *count* 3)', '5');
+    s.world.heap.collect();
+    const result = run('(through *count* 4)', '9');
+    assert.equal(result.stackPeers - before.stackPeers, 3);
+    assert.equal(result.stackPublished - before.stackPublished, 6);
+    s.world.heap.verify();
+  });
+
+  test(name + ' bounds borrowing across recursive links without overwriting an older invocation', t => {
+    const { install, run } = fixture(t, link);
+    install(`(defun even-peer (n) (if (zerop n) t (odd-peer (1- n))))
+             (defun odd-peer (n) (if (zerop n) nil (even-peer (1- n))))`);
+    const result = run('(even-peer 5)', 'NIL');
+    assert(result.stackFull > 0);
+    assert(result.stackPeers > 0);
+    assert(result.stackPeak <= 2);
+  });
+
+  test(name + ' restores the faulting peer before the debugger, cleanup and a nonlocal restart', t => {
+    const { s, install, run, stats } = fixture(t, link);
+    s.evaluate('(defparameter *effects* 0)');
+    install(`(defun head (x) (car x))
+             (defun outer-head (n x)
+                (if (zerop n) (head x) (+ n (outer-head (1- n) x))))`);
+    let visits = 0;
+    s.debug(stop => {
+      visits++;
+      assert.equal(stop.describe().type, 'TYPE-ERROR');
+      const frames = stop.frames().describe();
+      assert.equal(frames.filter(f => f.name === 'OUTER-HEAD').length, 3);
+      const head = frames.find(f => f.name === 'HEAD');
+      assert(head?.args.some(a => a.name === 'X' && a.value === '43'));
+      const [packet] = stop.evaluate("(outer-head 0 '(1))");
+      s.world.heap.collect();
+      stop.restarts().get('0').invoke(packet);
+    });
+    const before = stats();
+    const result = run(`(restart-case (unwind-protect (outer-head 2 43) (incf *effects*))
+                        (accept (x) (values x *effects*)))`, '1', '1');
+    assert.equal(visits, 1);
+    assert.equal(result.stackFaults - before.stackFaults, 1);
+    assert.equal(result.stackPeers - before.stackPeers, 2);
+    assert.equal(result.stackPublished - before.stackPublished, 5);
+  });
 }
+
+test('the collector sees a private caller-only pair while the peer allocates exactly once', t => {
+  // Arm after source loading. Collect at the second CONS so the first
+  // returned pair is live only in the suspended caller's generated data.
+  class CollectInPeer extends Heap {
+    armed = false;
+    calls = 0;
+    override cons(a: Word, d: Word) {
+      if (this.armed && ++this.calls === 2) this.collect();
+      return super.cons(a, d);
+    }
+  }
+  const heap = new CollectInPeer({ verify: true }), w = new World(heap);
+  const s = new Session(w);
+  t.after(() => s.close());
+  s.use(native(nativeWindow).stack(page))
+    .evaluate(`(defun child (x) (cons nil x))
+               (defun parent (x)
+                 (let ((saved (cons x nil)))
+                   (values saved (child x))))`);
+  s.use();
+  const fn = w.intern('PARENT');
+  heap.collect();
+  heap.armed = true;
+  const [saved, child] = s.call(fn, w.t);
+  heap.armed = false;
+  assert.deepEqual([heap.get(saved, 0), heap.get(saved, 1), heap.get(child, 0), heap.get(child, 1)],
+    [w.t, w.nil, w.nil, w.t]);
+  assert.equal(heap.calls, 2);
+  const stats = s.describe().native;
+  assert.equal(stats.stackPeers, 1);
+  assert.equal(stats.stackServices, 2);
+  assert.equal(stats.stackPublished, 2);
+  assert(stats.stackScans >= 1);
+  heap.verify();
+});
+
+test('restored programs in one link group keep independent owners and actual cross-unit entries', t => {
+  const s = new Session();
+  t.after(() => s.close());
+  s.evaluate(`(defun a-child (x) (values x x))
+              (defun a-parent (x)
+                (multiple-value-bind (a b) (a-child x) (+ a b)))`, 'owners.lisp');
+  const image = s.image().entry('COMMON-LISP-USER', 'A-PARENT').save();
+  const policy = onInstall(native(nativeWindow).stack(page))
+    .when(source => source.file === 'owners.lisp').groupBy(source => source.file);
+  const after = restore(image, receiver => receiver.use(policy));
+  t.after(() => after.close());
+  const before = after.describe().native;
+  const h = after.world.heap;
+  assert.equal(before.linked, 1);
+  assert.deepEqual(after.start(h.integer(9n)), [h.integer(18n)]);
+  assert.equal(after.describe().native.stackPeers - before.stackPeers, 1);
+  h.collect();
+  h.verify();
+});

@@ -100,6 +100,7 @@ function* names(program: Bytecode): Iterable<Word> {
 }
 
 type Unit = {
+  bytecodeOnly: boolean;
   core: CoreProgram;
   program: Bytecode;
   pending?: ReturnType<EntryPlan['pending']>;
@@ -660,7 +661,8 @@ export class Machine {
       const target = this.world.symbol(name).function.reference;
       if (target === undefined || this.world.heap.kind(target) !== 'closure') return;
       const def = this.definition(target);
-      if (def) return { target, id: def.id, core: def.unit.core, program: def.unit.program };
+      if (def) return { target, id: def.id, core: def.unit.core, program: def.unit.program,
+        bytecodeOnly: def.unit.bytecodeOnly };
     },
     service: target => this.leaves.get(target),
     entry: target => {
@@ -731,7 +733,7 @@ export class Machine {
     const program = graph.get('bytecode'), { heap } = this.world;
     if (heap.kind(pool) !== 'vector' || heap.length(pool) !== program.literals.length)
       throw Error('invalid program pool');
-    const unit: Unit = { program, core: graph.get('core') };
+    const unit: Unit = { program, core: graph.get('core'), bytecodeOnly: !backend };
     heap.attach(pool, () => names(program));
     this.programs.set(pool, unit);
     if (backend instanceof EntryPlan) unit.pending = backend.pending();

@@ -83,7 +83,7 @@ function planStack(root: Bytecode, fn: FunctionSites, world: World, linkage: Lin
     const def = linkage.resolve(op.name);
     // A linked definition owns its own body and entry protocol. Only an
     // uncompiled, capture-free peer can be copied into the local call set.
-    if (def && !linkage.entry?.(def.target) && eligible(def.program.functions[def.id])
+    if (def?.bytecodeOnly && eligible(def.program.functions[def.id])
         && !def.program.functions[def.id].captures.length)
       definitions.push({ name: op.name, id: def.id, program: def.program, expected: def.target });
   }

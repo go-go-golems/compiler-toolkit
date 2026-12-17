@@ -28,7 +28,8 @@ export interface Executable {
 /** Machine-owned facts for one synchronous installation. A backend may
  * borrow the current definition to derive a proof, never to root its pool. */
 export interface Linkage {
-  resolve(name: Word): { target: Word; id: number; core: CoreProgram; program: Bytecode } | undefined;
+  /** Only a unit installed without a deployment is known to stay in bytecode. */
+  resolve(name: Word): { target: Word; id: number; core: CoreProgram; program: Bytecode; bytecodeOnly: boolean } | undefined;
   /** Test a known Lisp closure, or the installed primitive when omitted. */
   matches(name: Word, current: Word, expected?: Word): boolean;
   /** Runtime capabilities. An offline compilation has no authority to run a service or borrow an entry. */

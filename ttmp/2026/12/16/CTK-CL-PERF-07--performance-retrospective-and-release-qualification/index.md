@@ -1,7 +1,7 @@
 ---
 Title: Performance retrospective and release qualification
 Ticket: CTK-CL-PERF-07
-Status: active
+Status: complete
 Topics:
     - testing
     - tooling
@@ -15,7 +15,7 @@ RelatedFiles:
       Note: Project roadmap
 ExternalSources: []
 Summary: Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
-LastUpdated: 2026-12-16T10:25:11.55336258-05:00
+LastUpdated: 2026-12-16T21:41:31.041402554-05:00
 WhatFor: Performance retrospective and release qualification
 WhenToUse: Use before changing defaults or making a performance claim.
 ---
@@ -48,3 +48,9 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-07--performance-retr
 ## Reader copy
 
 `CTK-CL-PERF-07 Architecture review and qualification.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
+
+## Project report
+
+[Where a compiled Common Lisp program spends its time](reference/41-where-a-compiled-common-lisp-program-spends-its-time.md) is available in full in go-go-parc at `db5de83` under `Projects/2026/12/16/PROJECT REPORT - CTK-CL-PERF-07 - Where a compiled Common Lisp program spends its time.md`.
+
+The production candidate e544e74 passed the integrated checkpoint and upstream systems. The inventory retains ten known failures and two omissions. Measurements support keeping automatic native compilation opt-in and show where the next experiments should focus.

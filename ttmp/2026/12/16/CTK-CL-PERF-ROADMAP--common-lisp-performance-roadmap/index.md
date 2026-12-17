@@ -57,7 +57,8 @@ The project reports describe the measurements and the scope of each decision. Ea
 | CTK-CL-PERF-04 | [Compiling recursive Lisp calls with precise runtime reentry](../CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/reference/01-compiling-recursive-lisp-calls-with-precise-runtime-reentry.md) | `51548b9` | [Delivered](sources/implementation-4.txt) |
 | CTK-CL-PERF-05 | [Stable identities and compact storage in the Common Lisp heap](../CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/reference/02-stable-identities-and-compact-storage-in-the-common-lisp-heap.md) | `f9d0d23` | [Delivered](sources/implementation-5.txt) |
 | CTK-CL-PERF-06 | [Reusing native code across fresh Lisp processes](../CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/reference/02-reusing-native-code-across-fresh-lisp-processes.md) | `88eb82f` | [Delivered](sources/implementation-6.txt) |
-| CTK-CL-PERF-07 | [Where a compiled Common Lisp program spends its time](../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/reference/41-where-a-compiled-common-lisp-program-spends-its-time.md) | `db5de83` |
+| CTK-CL-PERF-07 | [Where a compiled Common Lisp program spends its time](../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/reference/41-where-a-compiled-common-lisp-program-spends-its-time.md) | `db5de83` | [Delivered](sources/implementation-7.txt) |
+| CTK-CL-PERF-08 | [Why compiling the busiest Lisp code slowed a service down](../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/reference/01-why-compiling-the-busiest-lisp-code-slowed-a-service-down.md) | `a7db86b` | [Delivered](sources/implementation-8.txt) |
 
 ## Working records
 

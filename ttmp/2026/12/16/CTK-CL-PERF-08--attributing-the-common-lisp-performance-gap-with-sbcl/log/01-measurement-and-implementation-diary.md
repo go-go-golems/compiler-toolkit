@@ -220,3 +220,67 @@ tmux new-session -d -s 'clperf08-samples' -c '/home/manuel/code/wesen/go-go-gole
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/04-read.py ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/clperf08-samples.jsonl > ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/clperf08-samples.tsv
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/03-audit.py > ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/03-replay.tsv
 ```
+
+## Step 4: Publish the two studies and identify the next experiments
+
+I reconciled the exact census, deployment comparisons and profile campaign. The resulting article covers the intervention, the cost of the measurement itself and the limits on interpreting a sampling profile.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Explain the measured SBCL gap by following actual work in the restored Lisp application.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Consolidated the evidence from `da31673` in section 6 of the guide. Replayed `03-audit.py` after the new service client merged.
+- Wrote the technical chapter, published it to go-go-parc main at `a7db86b` and closed this workstream in `d304283`. Uploaded the guide and chapter under a new implementation name.
+
+### Why
+
+The evidence needs to distinguish file ranking from a valid performance policy. The following implementation owners used the exact functions rather than relying on a naming heuristic.
+
+### What worked
+
+All 53 internal link checks passed. The vault article contains 3,496 words by the publication script's count. The upload receipt confirms `CTK-CL-PERF-08 Measuring the application gap - Implementation.pdf`.
+
+### What didn't work
+
+An inspection command `grep '^selected' clperf08-samples.tsv|grep -E 'window_ms|sample_count|\sleaf .*#resume|\sfile [[:(]]'|cut -f1-3|head -7` emitted `grep: Unmatched [, [^, [:, [., or [=` and `grep: write error: Broken pipe`. I repeated the display with an awk predicate on the second tab-separated field. It confirmed the unlabelled share of 4.83%.
+
+### What I learned
+
+The simultaneous PERF-11 random-state control in `r11243` reproduced the same nonrandom work on both architectures. The image digest remains necessary for reusing an observation.
+
+### What was tricky to build
+
+Publisher and guide links refer to two different locations. The implementation bundle renders the visible cross-reference text and the vault uses its own article links.
+
+### What warrants a second pair of eyes
+
+Inspect the separation between exact observed steps, sample shares and total elapsed time in the three tables. The campaigns use different images.
+
+### What should be done in the future
+
+Recheck on the integrated release with fixed random-state input. Retain the main application and independent graph controls.
+
+### Code review instructions
+
+Follow the [guide](../design-doc/01-finding-time-and-work-in-compiled-lisp-services-before-choosing-an-optimization.md) from the saved image boundary to the raw receipts.
+
+### Technical details
+
+```sh
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/03-audit.py | cmp - ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/03-replay.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/scripts/01-reader.py ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/design-doc/01-finding-time-and-work-in-compiled-lisp-services-before-choosing-an-optimization.md ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/reference/01-why-compiling-the-busiest-lisp-code-slowed-a-service-down.md 'CTK-CL-PERF-08 Measuring the application gap'
+docmgr task check --ticket CTK-CL-PERF-08 --id wf70
+docmgr doctor --ticket CTK-CL-PERF-08 --stale-after 30
+```

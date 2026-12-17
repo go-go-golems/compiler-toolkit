@@ -299,3 +299,43 @@ npm run -s gate -- unlink 76-attribution.local.ts
 - Generalize feedback persistence in PERF-11, after the identity and selection boundary is tested.
 - Measure interactions with genuine program replacement and new code pools during integrated qualification.
 - Investigate asynchronous host and concurrent workloads separately because their ownership and time accounting differ.
+
+## 6. Results, reproducible commands and downstream revisions
+
+`779148f` records the initial guide, and `dff0225` introduces the first census. `64eb543` contains the receipt replay. `da31673` adds sampling. These runs precede integrating PERF-09 through PERF-11 into this branch. The two relevant machine boundaries were probed on x64 and arm64 in `r11134`. Classification by the presence of a native executable separated 12 VM steps for the ordinary form from four VM steps and four services in the native deployment. The host observer saw one actual call to CAR in each.
+
+### Exact work
+
+[The per-session observer](../scripts/01-ledger.mjs) maintains a weak set of frames, counts the individual steps and actual host callbacks, and resolves the installed program on the first observation of a code object. [The driver](../scripts/01-drive.py) decodes the counts against independently reported machine totals, preserves the image and checks every response. [The reader](../scripts/02-read.py) recovers the compressed diagnostic ledger, repeats the checks, and computes rank and paired changes.
+
+[The x64 census](../sources/01-census-x64.work.txt) saw 50,388 VM steps across 43 active functions in two reports. [The arm64 census](../sources/01-census-arm64.work.txt) saw 50,494. Both led to the same two anonymous functions in `/cl-ppcre/repetition-closures.lisp` with 18,936 steps from 132 entries. The busiest entry by count alone, `convert.lisp` program 1467, function 3, had 354 entries and 2,832 steps. Record the source span and the exact image alongside a program number. This guide uses those numbers for reconstruction only.
+
+### Matched intervention
+
+Use [the audit](../scripts/03-audit.py) to replay `r11142` and `r11144`. On these images, choosing the file removed 9,468 VM instructions and 702 runtime calls per report but added 1,416 invocations, 1,848 services, 4,128 input words and 1,968 output words. The paired [summary](../sources/03-replay.tsv) includes every sign. Across eight pairs, the 1,000-report block took an additional median 1,331 ms, with a range of 450 to 1,776 ms. Each pair was slower. The same file added cost to an application-entry policy in all pairs. Do not use dispatch count as a profitability rule.
+
+### CPU sampling as a second observation
+
+I chose a statistical leaf profile over wrapping each individual step in clocks. This leaves the machine's timing-sensitive inner calls alone. An x64 probe (`r11199`) verified synchronous completion of the minimal local inspector commands on Node v24.18.0. [The sampler](../scripts/04-sample.mjs) starts and stops on the two REPORT boundaries, retaining exactly one leaf per observation. It groups by source file and by nearest machine method separately. A sample may contribute to each view. Never add their percentages. The first snapshot begins earlier than the first measured request and the last ends after the last request. This limits interpretation of a sampling interval to a nearby block.
+
+`r11209` uses four matched orders, independent worlds and plain controls with identical counters. [The reader](../scripts/04-read.py) checks the sample totals and derives [the diagnostic results](../sources/clperf08-samples.tsv). The paired median sampling cost was about 585 ms for VM and 523 ms for the selected deployment. VM self samples attributed 44.55% to `machine.ts` and 28.99% to `heap.ts`. Ordinary word classification, field access and bounds lookups account for substantial shares. The labelled host GC row was 1.82%. Under file selection 8.25% was attributed to `native-frame.ts`. 4.83% had no usable label. Preserve that unknown share. Lisp tracing itself appears in application code, including callbacks outside the heap module.
+
+The alternative of a deterministic timer tree remains useful for a particular isolated operation. For this comparison it would run tens of thousands of times per request. A matched control is essential even for statistical sampling.
+
+### Consequences for the next implementation
+
+- PERF-09 should exercise SCHAR, SVREF and the observed character predicates inside the same selected functions. Count declined reads, extra argument words and the cost of generating projections. A smaller service count must be compared with both the old generated code and the VM.
+- PERF-10 should exercise a live captured function and a separately owned peer. Count resume and publication independently, including failed admission. Probe debugger visibility after interaction with a service.
+- PERF-11 should keep training identity separate from implementation policy. Compare ranking by offers, ranking by work and selection by observed operations. A fresh installation needs its own digest-qualified program identity and current guards.
+- PERF-12 should repeat the whole comparison using changed application inputs and an independent algorithm. It should not promote a policy on the basis of an application already used for its design.
+
+### Replaying the original evidence
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl
+python3 -B "$ticket/scripts/03-audit.py" | cmp - "$ticket/sources/03-replay.tsv"
+python3 -B "$ticket/scripts/02-read.py" --work "$ticket/sources/01-census-x64.txt"
+python3 -B "$ticket/scripts/04-read.py" "$ticket/sources/clperf08-samples.jsonl"
+```
+
+To run a new study, first link [76-attribution.ts](../gate/76-attribution.ts) in an isolated worktree and request `cl/attribution-probe`, `cl/attribution` and `cl/service` through Gate. Use `tools/bench/uu.sh` with a unique label for the two plain campaigns. Add [89-profile.ts](../gate/89-profile.ts) after the first configuration to replace only the timing driver. Reserve a third label for the diagnostic. The [diary](../log/01-measurement-and-implementation-diary.md) gives the exact historical commands and the worker setup. The new controls require no public runtime API.

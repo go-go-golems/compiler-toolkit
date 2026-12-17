@@ -1,0 +1,662 @@
+SUMMARY vm v24.18.0 2 7c60e277b6e1133127baf36c0d461cd1ab381fa73008cae548adfca7976a4859 vm 49546 services 0 host calls 5894 frames 1256 programs 1629 active functions 43 unowned 0
+LIBRARY vm /cl-ppcre/repetition-closures.lisp 18936
+LIBRARY vm /cl-ppcre/closures.lisp 12924
+LIBRARY vm /cl-ppcre/convert.lisp 6366
+LIBRARY vm /cl-ppcre/scanner.lisp 2800
+LIBRARY vm /cl-alexandria/alexandria-1/numbers.lisp 1778
+LIBRARY vm /cl-ppcre/api.lisp 1758
+LIBRARY vm lib/random.lisp 868
+LIBRARY vm /cl-ppcre/util.lisp 720
+LIBRARY vm /cl-alexandria/alexandria-1/hash-tables.lisp 208
+LIBRARY vm /cl-alexandria/alexandria-1/sequences.lisp 102
+OPS vm vm/read 10694
+OPS vm vm/function 5964
+OPS vm vm/call 5792
+OPS vm vm/one 4578
+OPS vm vm/bind 3842
+OPS vm vm/branch 2594
+OPS vm vm/literal 2268
+OPS vm vm/drop 2154
+OPS vm vm/leave 1972
+OPS vm vm/scope 1702
+OPS vm vm/argument 1622
+OPS vm vm/global 1458
+OPS vm vm/jump 1332
+OPS vm vm/done 1256
+OPS vm vm/set 740
+OPS vm vm/go 588
+OPS vm vm/block 466
+OPS vm vm/tagbody 252
+OPS vm vm/return 114
+OPS vm vm/closure 76
+OPS vm vm/mvBind 28
+OPS vm vm/values 26
+OPS vm vm/reserve 20
+OPS vm vm/protect 2
+OPS vm vm/cleanup 2
+OPS vm vm/resume 2
+OPS vm vm/mvCall 2
+DIRECT vm FUNCALL 1226
+DIRECT vm >= 712
+DIRECT vm SCHAR 620
+DIRECT vm + 570
+DIRECT vm 1+ 394
+DIRECT vm CHAR<= 354
+DIRECT vm CHAR= 230
+DIRECT vm < 220
+DIRECT vm SVREF 144
+DIRECT vm ENDP 98
+DIRECT vm NOT 98
+DIRECT vm * 94
+DIRECT vm - 90
+DIRECT vm CAR 84
+DIRECT vm AREF 78
+DIRECT vm STRUCTURE-REF 52
+DIRECT vm = 46
+DIRECT vm MAKE-ARRAY 44
+DIRECT vm PLUSP 42
+DIRECT vm <= 36
+DIRECT vm LENGTH 32
+DIRECT vm CDR 30
+DIRECT vm 1- 30
+DIRECT vm PARSE-INTEGER 24
+DIRECT vm *STRING*= 24
+DIRECT vm ASH 22
+DIRECT vm CONS 20
+DIRECT vm /= 20
+DIRECT vm GETHASH 18
+DIRECT vm READ-LINE 16
+DIRECT vm LOGAND 16
+DIRECT vm PARSE-REQUEST 14
+DIRECT vm SCAN-TO-STRINGS 14
+DIRECT vm SCAN 14
+DIRECT vm SIMPLE-STRING-P 14
+DIRECT vm MINUSP 14
+DIRECT vm SEARCH 14
+DIRECT vm TYPEP 14
+DIRECT vm REQUEST-SERVICE 12
+DIRECT vm COUNT-IF 12
+DIRECT vm LIST 12
+DIRECT vm MAKE-REQUEST 12
+DIRECT vm MAP 12
+DIRECT vm MAKE-STRUCTURE 12
+DIRECT vm REQUEST-STATUS 12
+DIRECT vm LOGXOR 12
+DIRECT vm REDUCE 8
+DIRECT vm MAPCAR 6
+DIRECT vm MEAN 6
+DIRECT vm MEDIAN 6
+DIRECT vm / 6
+DIRECT vm COPY-SEQUENCE 6
+DIRECT vm ODDP 6
+DIRECT vm COERCE 6
+DIRECT vm RPLACD 4
+DIRECT vm RANDOM 4
+DIRECT vm INTEGERP 4
+DIRECT vm DRAW-BELOW 4
+DIRECT vm INTEGER-LENGTH 4
+DIRECT vm NEXT-WORD 4
+DIRECT vm RNG-COUNTER 4
+DIRECT vm STRUCTURE-SET 4
+DIRECT vm OPEN 2
+DIRECT vm SUMMARIZE 2
+DIRECT vm CLOSE 2
+DIRECT vm MAKE-HASH-TABLE 2
+DIRECT vm HASH-TABLE-KEYS 2
+DIRECT vm SORT 2
+DIRECT vm NREVERSE 2
+DIRECT vm > 2
+DIRECT vm MAPHASH-KEYS 2
+DIRECT vm MAPHASH 2
+HOST vm FUNCALL 1226
+HOST vm >= 712
+HOST vm SCHAR 620
+HOST vm + 576
+HOST vm 1+ 394
+HOST vm CHAR<= 354
+HOST vm CHAR= 256
+HOST vm < 220
+HOST vm SVREF 144
+HOST vm (SETF SVREF) 108
+HOST vm ENDP 98
+HOST vm NOT 98
+HOST vm * 94
+HOST vm - 90
+HOST vm CAR 84
+HOST vm AREF 78
+HOST vm STRUCTURE-REF 52
+HOST vm SUBSEQ 48
+HOST vm = 46
+HOST vm MAKE-ARRAY 44
+HOST vm PLUSP 42
+HOST vm <= 36
+HOST vm LENGTH 32
+HOST vm CDR 30
+HOST vm 1- 30
+HOST vm PARSE-INTEGER 24
+HOST vm (SETF AREF) 24
+HOST vm ASH 22
+HOST vm CONS 20
+HOST vm /= 20
+HOST vm GETHASH 18
+HOST vm (host 568) 16
+HOST vm READ-LINE 16
+HOST vm LOGAND 16
+HOST vm LIST 14
+HOST vm SIMPLE-STRING-P 14
+HOST vm MINUSP 14
+HOST vm SEARCH 14
+HOST vm TYPEP 14
+HOST vm (SETF GETHASH) 12
+HOST vm COUNT-IF 12
+HOST vm MAP 12
+HOST vm IDENTITY 12
+HOST vm MAKE-STRUCTURE 12
+HOST vm LOGXOR 12
+HOST vm REDUCE 8
+HOST vm MAPCAR 6
+HOST vm / 6
+HOST vm ODDP 6
+HOST vm COERCE 6
+HOST vm STRING< 4
+HOST vm RPLACD 4
+HOST vm INTEGERP 4
+HOST vm INTEGER-LENGTH 4
+HOST vm STRUCTURE-SET 4
+HOST vm OPEN 2
+HOST vm MAKE-HASH-TABLE 2
+HOST vm SORT 2
+HOST vm NREVERSE 2
+HOST vm > 2
+HOST vm MAPHASH 2
+FUNCTION vm 1561 8 /cl-ppcre/repetition-closures.lisp 32487 - 84 11256 0 1380
+FUNCTION vm 1553 13 /cl-ppcre/repetition-closures.lisp 7582 - 48 7680 0 912
+FUNCTION vm 1531 1 /cl-ppcre/closures.lisp 1663 *STRING*= 24 3672 0 336
+FUNCTION vm 1467 7 /cl-ppcre/convert.lisp 6133 - 66 2946 0 270
+FUNCTION vm 1467 3 /cl-ppcre/convert.lisp 3986 - 354 2832 0 354
+FUNCTION vm 1540 8 /cl-ppcre/closures.lisp 9974 - 96 2688 0 480
+FUNCTION vm 1570 14 /cl-ppcre/scanner.lisp 17076 - 14 2492 0 210
+FUNCTION vm 1535 5 /cl-ppcre/closures.lisp 5421 - 36 1872 0 216
+FUNCTION vm 1535 4 /cl-ppcre/closures.lisp 4621 STORE-END-OF-REG 36 1692 0 216
+FUNCTION vm 1627 1 /event-report/summary.lisp 29 SUMMARIZE 2 1570 0 156
+FUNCTION vm 1539 4 /cl-ppcre/closures.lisp 8890 - 48 1344 0 240
+FUNCTION vm 1269 3 /cl-alexandria/alexandria-1/numbers.lisp 4182 PARTITION 8 1052 0 122
+FUNCTION vm 1540 10 /cl-ppcre/closures.lisp 9974 - 24 768 0 72
+FUNCTION vm 1578 1 /cl-ppcre/api.lisp 15133 SCAN-TO-STRINGS 14 736 0 64
+FUNCTION vm 1300 2 /cl-ppcre/util.lisp 8115 - 72 720 0 144
+FUNCTION vm 1626 1 /event-report/parser.lisp 247 PARSE-REQUEST 14 642 0 72
+FUNCTION vm 1467 2 /cl-ppcre/convert.lisp 3986 - 84 588 0 84
+FUNCTION vm 1269 1 /cl-alexandria/alexandria-1/numbers.lisp 3769 MEDIAN 6 546 0 50
+FUNCTION vm 1575 1 /cl-ppcre/api.lisp 12487 - 14 518 0 28
+FUNCTION vm 1578 2 /cl-ppcre/api.lisp 16109 - 36 504 0 72
+FUNCTION vm 1540 5 /cl-ppcre/closures.lisp 9974 - 12 396 0 48
+FUNCTION vm 28 1 lib/random.lisp 861 NEXT-WORD 4 320 0 52
+FUNCTION vm 1565 2 /cl-ppcre/scanner.lisp 3481 - 14 308 0 68
+FUNCTION vm 1544 8 /cl-ppcre/closures.lisp 16035 - 12 252 0 36
+FUNCTION vm 29 1 lib/random.lisp 1385 DRAW-BELOW 4 248 0 28
+FUNCTION vm 1544 6 /cl-ppcre/closures.lisp 16035 - 12 240 0 24
+FUNCTION vm 30 1 lib/random.lisp 1787 RANDOM 4 208 0 12
+FUNCTION vm 1615 5 /event-report/parser.lisp 29 - 12 204 0 12
+FUNCTION vm 1616 1 /event-report/parser.lisp 29 REQUEST-SERVICE 12 120 0 12
+FUNCTION vm 1620 1 /event-report/parser.lisp 29 REQUEST-DURATION 12 120 0 12
+FUNCTION vm 1627 2 /event-report/summary.lisp 914 - 12 120 0 12
+FUNCTION vm 1618 1 /event-report/parser.lisp 29 REQUEST-STATUS 12 120 0 12
+FUNCTION vm 1622 1 /event-report/parser.lisp 29 REQUEST-SLOW 12 120 0 12
+FUNCTION vm 1220 2 /cl-alexandria/alexandria-1/hash-tables.lisp 2259 - 6 102 0 6
+FUNCTION vm 1250 1 /cl-alexandria/alexandria-1/sequences.lisp 9748 COPY-SEQUENCE 6 102 0 12
+FUNCTION vm 1268 1 /cl-alexandria/alexandria-1/numbers.lisp 3634 MEAN 6 96 0 24
+FUNCTION vm 1269 2 /cl-alexandria/alexandria-1/numbers.lisp 3995 RANDINT-IN-RANGE 4 84 0 12
+FUNCTION vm 1628 1 /event-report/perf-report.lisp 22 PERF-REPORT 2 70 0 6
+FUNCTION vm 1218 2 /cl-alexandria/alexandria-1/hash-tables.lisp 1791 - 6 54 0 6
+FUNCTION vm 24 1 lib/random.lisp 174 (SETF RNG-COUNTER) 4 52 0 4
+FUNCTION vm 23 1 lib/random.lisp 174 RNG-COUNTER 4 40 0 4
+FUNCTION vm 1220 1 /cl-alexandria/alexandria-1/hash-tables.lisp 2098 HASH-TABLE-KEYS 2 30 0 0
+FUNCTION vm 1218 1 /cl-alexandria/alexandria-1/hash-tables.lisp 1606 MAPHASH-KEYS 2 22 0 2
+SUMMARY entry v24.18.0 2 7c60e277b6e1133127baf36c0d461cd1ab381fa73008cae548adfca7976a4859 vm 46460 services 854 host calls 5856 frames 1256 programs 1629 active functions 43 unowned 0
+LIBRARY entry /cl-ppcre/repetition-closures.lisp 18936
+LIBRARY entry /cl-ppcre/closures.lisp 12924
+LIBRARY entry /cl-ppcre/convert.lisp 6366
+LIBRARY entry /cl-ppcre/scanner.lisp 2800
+LIBRARY entry /cl-alexandria/alexandria-1/numbers.lisp 1778
+LIBRARY entry /cl-ppcre/api.lisp 1758
+LIBRARY entry lib/random.lisp 868
+LIBRARY entry /cl-ppcre/util.lisp 720
+LIBRARY entry /cl-alexandria/alexandria-1/hash-tables.lisp 208
+LIBRARY entry /cl-alexandria/alexandria-1/sequences.lisp 102
+OPS entry vm/read 10164
+OPS entry vm/function 5568
+OPS entry vm/call 5424
+OPS entry vm/one 4328
+OPS entry vm/bind 3610
+OPS entry vm/branch 2518
+OPS entry vm/drop 2028
+OPS entry vm/literal 1950
+OPS entry vm/leave 1788
+OPS entry vm/scope 1592
+OPS entry vm/argument 1498
+OPS entry vm/global 1444
+OPS entry vm/jump 1274
+OPS entry vm/done 1166
+OPS entry vm/set 658
+OPS entry vm/go 564
+OPS entry vm/block 396
+OPS entry service/call 330
+OPS entry vm/tagbody 248
+OPS entry service/leave 184
+OPS entry vm/return 114
+OPS entry service/scope 110
+OPS entry service/done 90
+OPS entry service/block 70
+OPS entry vm/closure 70
+OPS entry service/go 24
+OPS entry vm/values 24
+OPS entry vm/reserve 20
+OPS entry service/global 14
+OPS entry service/mvBind 14
+OPS entry vm/mvBind 14
+OPS entry service/closure 6
+OPS entry service/tagbody 4
+OPS entry service/protect 2
+OPS entry service/cleanup 2
+OPS entry service/resume 2
+OPS entry service/mvCall 2
+DIRECT entry FUNCALL 1226
+DIRECT entry >= 688
+DIRECT entry SCHAR 620
+DIRECT entry + 556
+DIRECT entry 1+ 394
+DIRECT entry CHAR<= 354
+DIRECT entry CHAR= 230
+DIRECT entry < 220
+DIRECT entry SVREF 144
+DIRECT entry ENDP 98
+DIRECT entry NOT 98
+DIRECT entry * 94
+DIRECT entry - 90
+DIRECT entry CAR 84
+DIRECT entry AREF 78
+DIRECT entry STRUCTURE-REF 52
+DIRECT entry = 46
+DIRECT entry MAKE-ARRAY 44
+DIRECT entry PLUSP 42
+DIRECT entry <= 36
+DIRECT entry LENGTH 32
+DIRECT entry CDR 30
+DIRECT entry 1- 30
+DIRECT entry PARSE-INTEGER 24
+DIRECT entry *STRING*= 24
+DIRECT entry ASH 22
+DIRECT entry CONS 20
+DIRECT entry /= 20
+DIRECT entry GETHASH 18
+DIRECT entry READ-LINE 16
+DIRECT entry LOGAND 16
+DIRECT entry PARSE-REQUEST 14
+DIRECT entry SCAN-TO-STRINGS 14
+DIRECT entry SCAN 14
+DIRECT entry SIMPLE-STRING-P 14
+DIRECT entry MINUSP 14
+DIRECT entry SEARCH 14
+DIRECT entry TYPEP 14
+DIRECT entry REQUEST-SERVICE 12
+DIRECT entry COUNT-IF 12
+DIRECT entry LIST 12
+DIRECT entry MAKE-REQUEST 12
+DIRECT entry MAP 12
+DIRECT entry MAKE-STRUCTURE 12
+DIRECT entry REQUEST-STATUS 12
+DIRECT entry LOGXOR 12
+DIRECT entry REDUCE 8
+DIRECT entry MAPCAR 6
+DIRECT entry MEAN 6
+DIRECT entry MEDIAN 6
+DIRECT entry / 6
+DIRECT entry COPY-SEQUENCE 6
+DIRECT entry ODDP 6
+DIRECT entry COERCE 6
+DIRECT entry RPLACD 4
+DIRECT entry RANDOM 4
+DIRECT entry INTEGERP 4
+DIRECT entry DRAW-BELOW 4
+DIRECT entry INTEGER-LENGTH 4
+DIRECT entry NEXT-WORD 4
+DIRECT entry RNG-COUNTER 4
+DIRECT entry STRUCTURE-SET 4
+DIRECT entry OPEN 2
+DIRECT entry SUMMARIZE 2
+DIRECT entry CLOSE 2
+DIRECT entry MAKE-HASH-TABLE 2
+DIRECT entry HASH-TABLE-KEYS 2
+DIRECT entry SORT 2
+DIRECT entry NREVERSE 2
+DIRECT entry > 2
+DIRECT entry MAPHASH-KEYS 2
+DIRECT entry MAPHASH 2
+HOST entry FUNCALL 1226
+HOST entry >= 688
+HOST entry SCHAR 620
+HOST entry + 562
+HOST entry 1+ 394
+HOST entry CHAR<= 354
+HOST entry CHAR= 256
+HOST entry < 220
+HOST entry SVREF 144
+HOST entry (SETF SVREF) 108
+HOST entry ENDP 98
+HOST entry NOT 98
+HOST entry * 94
+HOST entry - 90
+HOST entry CAR 84
+HOST entry AREF 78
+HOST entry STRUCTURE-REF 52
+HOST entry SUBSEQ 48
+HOST entry = 46
+HOST entry MAKE-ARRAY 44
+HOST entry PLUSP 42
+HOST entry <= 36
+HOST entry LENGTH 32
+HOST entry CDR 30
+HOST entry 1- 30
+HOST entry PARSE-INTEGER 24
+HOST entry (SETF AREF) 24
+HOST entry ASH 22
+HOST entry CONS 20
+HOST entry /= 20
+HOST entry GETHASH 18
+HOST entry (host 568) 16
+HOST entry READ-LINE 16
+HOST entry LOGAND 16
+HOST entry LIST 14
+HOST entry SIMPLE-STRING-P 14
+HOST entry MINUSP 14
+HOST entry SEARCH 14
+HOST entry TYPEP 14
+HOST entry (SETF GETHASH) 12
+HOST entry COUNT-IF 12
+HOST entry MAP 12
+HOST entry IDENTITY 12
+HOST entry MAKE-STRUCTURE 12
+HOST entry LOGXOR 12
+HOST entry REDUCE 8
+HOST entry MAPCAR 6
+HOST entry / 6
+HOST entry ODDP 6
+HOST entry COERCE 6
+HOST entry STRING< 4
+HOST entry RPLACD 4
+HOST entry INTEGERP 4
+HOST entry INTEGER-LENGTH 4
+HOST entry STRUCTURE-SET 4
+HOST entry OPEN 2
+HOST entry MAKE-HASH-TABLE 2
+HOST entry SORT 2
+HOST entry NREVERSE 2
+HOST entry > 2
+HOST entry MAPHASH 2
+FUNCTION entry 1561 8 /cl-ppcre/repetition-closures.lisp 32487 - 84 11256 0 1380
+FUNCTION entry 1553 13 /cl-ppcre/repetition-closures.lisp 7582 - 48 7680 0 912
+FUNCTION entry 1531 1 /cl-ppcre/closures.lisp 1663 *STRING*= 24 3672 0 336
+FUNCTION entry 1467 7 /cl-ppcre/convert.lisp 6133 - 66 2946 0 270
+FUNCTION entry 1467 3 /cl-ppcre/convert.lisp 3986 - 354 2832 0 354
+FUNCTION entry 1540 8 /cl-ppcre/closures.lisp 9974 - 96 2688 0 480
+FUNCTION entry 1570 14 /cl-ppcre/scanner.lisp 17076 - 14 2492 0 210
+FUNCTION entry 1535 5 /cl-ppcre/closures.lisp 5421 - 36 1872 0 216
+FUNCTION entry 1535 4 /cl-ppcre/closures.lisp 4621 STORE-END-OF-REG 36 1692 0 216
+FUNCTION entry 1539 4 /cl-ppcre/closures.lisp 8890 - 48 1344 0 240
+FUNCTION entry 1269 3 /cl-alexandria/alexandria-1/numbers.lisp 4182 PARTITION 8 1052 0 122
+FUNCTION entry 1540 10 /cl-ppcre/closures.lisp 9974 - 24 768 0 72
+FUNCTION entry 1578 1 /cl-ppcre/api.lisp 15133 SCAN-TO-STRINGS 14 736 0 64
+FUNCTION entry 1300 2 /cl-ppcre/util.lisp 8115 - 72 720 0 144
+FUNCTION entry 1467 2 /cl-ppcre/convert.lisp 3986 - 84 588 0 84
+FUNCTION entry 1269 1 /cl-alexandria/alexandria-1/numbers.lisp 3769 MEDIAN 6 546 0 50
+FUNCTION entry 1575 1 /cl-ppcre/api.lisp 12487 - 14 518 0 28
+FUNCTION entry 1578 2 /cl-ppcre/api.lisp 16109 - 36 504 0 72
+FUNCTION entry 1540 5 /cl-ppcre/closures.lisp 9974 - 12 396 0 48
+FUNCTION entry 1627 1 /event-report/summary.lisp 29 SUMMARIZE 2 0 378 142
+FUNCTION entry 28 1 lib/random.lisp 861 NEXT-WORD 4 320 0 52
+FUNCTION entry 1565 2 /cl-ppcre/scanner.lisp 3481 - 14 308 0 68
+FUNCTION entry 1544 8 /cl-ppcre/closures.lisp 16035 - 12 252 0 36
+FUNCTION entry 29 1 lib/random.lisp 1385 DRAW-BELOW 4 248 0 28
+FUNCTION entry 1544 6 /cl-ppcre/closures.lisp 16035 - 12 240 0 24
+FUNCTION entry 1626 1 /event-report/parser.lisp 247 PARSE-REQUEST 14 0 208 60
+FUNCTION entry 30 1 lib/random.lisp 1787 RANDOM 4 208 0 12
+FUNCTION entry 1220 2 /cl-alexandria/alexandria-1/hash-tables.lisp 2259 - 6 102 0 6
+FUNCTION entry 1250 1 /cl-alexandria/alexandria-1/sequences.lisp 9748 COPY-SEQUENCE 6 102 0 12
+FUNCTION entry 1268 1 /cl-alexandria/alexandria-1/numbers.lisp 3634 MEAN 6 96 0 24
+FUNCTION entry 1269 2 /cl-alexandria/alexandria-1/numbers.lisp 3995 RANDINT-IN-RANGE 4 84 0 12
+FUNCTION entry 1218 2 /cl-alexandria/alexandria-1/hash-tables.lisp 1791 - 6 54 0 6
+FUNCTION entry 24 1 lib/random.lisp 174 (SETF RNG-COUNTER) 4 52 0 4
+FUNCTION entry 1616 1 /event-report/parser.lisp 29 REQUEST-SERVICE 12 0 48 12
+FUNCTION entry 1620 1 /event-report/parser.lisp 29 REQUEST-DURATION 12 0 48 12
+FUNCTION entry 1618 1 /event-report/parser.lisp 29 REQUEST-STATUS 12 0 48 12
+FUNCTION entry 1622 1 /event-report/parser.lisp 29 REQUEST-SLOW 12 0 48 12
+FUNCTION entry 23 1 lib/random.lisp 174 RNG-COUNTER 4 40 0 4
+FUNCTION entry 1220 1 /cl-alexandria/alexandria-1/hash-tables.lisp 2098 HASH-TABLE-KEYS 2 30 0 0
+FUNCTION entry 1628 1 /event-report/perf-report.lisp 22 PERF-REPORT 2 0 28 6
+FUNCTION entry 1615 5 /event-report/parser.lisp 29 - 12 0 24 12
+FUNCTION entry 1627 2 /event-report/summary.lisp 914 - 12 0 24 0
+FUNCTION entry 1218 1 /cl-alexandria/alexandria-1/hash-tables.lisp 1606 MAPHASH-KEYS 2 22 0 2
+SUMMARY group v24.18.0 2 7c60e277b6e1133127baf36c0d461cd1ab381fa73008cae548adfca7976a4859 vm 46460 services 854 host calls 5856 frames 1256 programs 1629 active functions 43 unowned 0
+LIBRARY group /cl-ppcre/repetition-closures.lisp 18936
+LIBRARY group /cl-ppcre/closures.lisp 12924
+LIBRARY group /cl-ppcre/convert.lisp 6366
+LIBRARY group /cl-ppcre/scanner.lisp 2800
+LIBRARY group /cl-alexandria/alexandria-1/numbers.lisp 1778
+LIBRARY group /cl-ppcre/api.lisp 1758
+LIBRARY group lib/random.lisp 868
+LIBRARY group /cl-ppcre/util.lisp 720
+LIBRARY group /cl-alexandria/alexandria-1/hash-tables.lisp 208
+LIBRARY group /cl-alexandria/alexandria-1/sequences.lisp 102
+OPS group vm/read 10164
+OPS group vm/function 5568
+OPS group vm/call 5424
+OPS group vm/one 4328
+OPS group vm/bind 3610
+OPS group vm/branch 2518
+OPS group vm/drop 2028
+OPS group vm/literal 1950
+OPS group vm/leave 1788
+OPS group vm/scope 1592
+OPS group vm/argument 1498
+OPS group vm/global 1444
+OPS group vm/jump 1274
+OPS group vm/done 1166
+OPS group vm/set 658
+OPS group vm/go 564
+OPS group vm/block 396
+OPS group service/call 330
+OPS group vm/tagbody 248
+OPS group service/leave 184
+OPS group vm/return 114
+OPS group service/scope 110
+OPS group service/done 90
+OPS group service/block 70
+OPS group vm/closure 70
+OPS group service/go 24
+OPS group vm/values 24
+OPS group vm/reserve 20
+OPS group service/global 14
+OPS group service/mvBind 14
+OPS group vm/mvBind 14
+OPS group service/closure 6
+OPS group service/tagbody 4
+OPS group service/protect 2
+OPS group service/cleanup 2
+OPS group service/resume 2
+OPS group service/mvCall 2
+DIRECT group FUNCALL 1226
+DIRECT group >= 688
+DIRECT group SCHAR 620
+DIRECT group + 556
+DIRECT group 1+ 394
+DIRECT group CHAR<= 354
+DIRECT group CHAR= 230
+DIRECT group < 220
+DIRECT group SVREF 144
+DIRECT group ENDP 98
+DIRECT group NOT 98
+DIRECT group * 94
+DIRECT group - 90
+DIRECT group CAR 84
+DIRECT group AREF 78
+DIRECT group STRUCTURE-REF 52
+DIRECT group = 46
+DIRECT group MAKE-ARRAY 44
+DIRECT group PLUSP 42
+DIRECT group <= 36
+DIRECT group LENGTH 32
+DIRECT group CDR 30
+DIRECT group 1- 30
+DIRECT group PARSE-INTEGER 24
+DIRECT group *STRING*= 24
+DIRECT group ASH 22
+DIRECT group CONS 20
+DIRECT group /= 20
+DIRECT group GETHASH 18
+DIRECT group READ-LINE 16
+DIRECT group LOGAND 16
+DIRECT group PARSE-REQUEST 14
+DIRECT group SCAN-TO-STRINGS 14
+DIRECT group SCAN 14
+DIRECT group SIMPLE-STRING-P 14
+DIRECT group MINUSP 14
+DIRECT group SEARCH 14
+DIRECT group TYPEP 14
+DIRECT group REQUEST-SERVICE 12
+DIRECT group COUNT-IF 12
+DIRECT group LIST 12
+DIRECT group MAKE-REQUEST 12
+DIRECT group MAP 12
+DIRECT group MAKE-STRUCTURE 12
+DIRECT group REQUEST-STATUS 12
+DIRECT group LOGXOR 12
+DIRECT group REDUCE 8
+DIRECT group MAPCAR 6
+DIRECT group MEAN 6
+DIRECT group MEDIAN 6
+DIRECT group / 6
+DIRECT group COPY-SEQUENCE 6
+DIRECT group ODDP 6
+DIRECT group COERCE 6
+DIRECT group RPLACD 4
+DIRECT group RANDOM 4
+DIRECT group INTEGERP 4
+DIRECT group DRAW-BELOW 4
+DIRECT group INTEGER-LENGTH 4
+DIRECT group NEXT-WORD 4
+DIRECT group RNG-COUNTER 4
+DIRECT group STRUCTURE-SET 4
+DIRECT group OPEN 2
+DIRECT group SUMMARIZE 2
+DIRECT group CLOSE 2
+DIRECT group MAKE-HASH-TABLE 2
+DIRECT group HASH-TABLE-KEYS 2
+DIRECT group SORT 2
+DIRECT group NREVERSE 2
+DIRECT group > 2
+DIRECT group MAPHASH-KEYS 2
+DIRECT group MAPHASH 2
+HOST group FUNCALL 1226
+HOST group >= 688
+HOST group SCHAR 620
+HOST group + 562
+HOST group 1+ 394
+HOST group CHAR<= 354
+HOST group CHAR= 256
+HOST group < 220
+HOST group SVREF 144
+HOST group (SETF SVREF) 108
+HOST group ENDP 98
+HOST group NOT 98
+HOST group * 94
+HOST group - 90
+HOST group CAR 84
+HOST group AREF 78
+HOST group STRUCTURE-REF 52
+HOST group SUBSEQ 48
+HOST group = 46
+HOST group MAKE-ARRAY 44
+HOST group PLUSP 42
+HOST group <= 36
+HOST group LENGTH 32
+HOST group CDR 30
+HOST group 1- 30
+HOST group PARSE-INTEGER 24
+HOST group (SETF AREF) 24
+HOST group ASH 22
+HOST group CONS 20
+HOST group /= 20
+HOST group GETHASH 18
+HOST group (host 568) 16
+HOST group READ-LINE 16
+HOST group LOGAND 16
+HOST group LIST 14
+HOST group SIMPLE-STRING-P 14
+HOST group MINUSP 14
+HOST group SEARCH 14
+HOST group TYPEP 14
+HOST group (SETF GETHASH) 12
+HOST group COUNT-IF 12
+HOST group MAP 12
+HOST group IDENTITY 12
+HOST group MAKE-STRUCTURE 12
+HOST group LOGXOR 12
+HOST group REDUCE 8
+HOST group MAPCAR 6
+HOST group / 6
+HOST group ODDP 6
+HOST group COERCE 6
+HOST group STRING< 4
+HOST group RPLACD 4
+HOST group INTEGERP 4
+HOST group INTEGER-LENGTH 4
+HOST group STRUCTURE-SET 4
+HOST group OPEN 2
+HOST group MAKE-HASH-TABLE 2
+HOST group SORT 2
+HOST group NREVERSE 2
+HOST group > 2
+HOST group MAPHASH 2
+FUNCTION group 1561 8 /cl-ppcre/repetition-closures.lisp 32487 - 84 11256 0 1380
+FUNCTION group 1553 13 /cl-ppcre/repetition-closures.lisp 7582 - 48 7680 0 912
+FUNCTION group 1531 1 /cl-ppcre/closures.lisp 1663 *STRING*= 24 3672 0 336
+FUNCTION group 1467 7 /cl-ppcre/convert.lisp 6133 - 66 2946 0 270
+FUNCTION group 1467 3 /cl-ppcre/convert.lisp 3986 - 354 2832 0 354
+FUNCTION group 1540 8 /cl-ppcre/closures.lisp 9974 - 96 2688 0 480
+FUNCTION group 1570 14 /cl-ppcre/scanner.lisp 17076 - 14 2492 0 210
+FUNCTION group 1535 5 /cl-ppcre/closures.lisp 5421 - 36 1872 0 216
+FUNCTION group 1535 4 /cl-ppcre/closures.lisp 4621 STORE-END-OF-REG 36 1692 0 216
+FUNCTION group 1539 4 /cl-ppcre/closures.lisp 8890 - 48 1344 0 240
+FUNCTION group 1269 3 /cl-alexandria/alexandria-1/numbers.lisp 4182 PARTITION 8 1052 0 122
+FUNCTION group 1540 10 /cl-ppcre/closures.lisp 9974 - 24 768 0 72
+FUNCTION group 1578 1 /cl-ppcre/api.lisp 15133 SCAN-TO-STRINGS 14 736 0 64
+FUNCTION group 1300 2 /cl-ppcre/util.lisp 8115 - 72 720 0 144
+FUNCTION group 1467 2 /cl-ppcre/convert.lisp 3986 - 84 588 0 84
+FUNCTION group 1269 1 /cl-alexandria/alexandria-1/numbers.lisp 3769 MEDIAN 6 546 0 50
+FUNCTION group 1575 1 /cl-ppcre/api.lisp 12487 - 14 518 0 28
+FUNCTION group 1578 2 /cl-ppcre/api.lisp 16109 - 36 504 0 72
+FUNCTION group 1540 5 /cl-ppcre/closures.lisp 9974 - 12 396 0 48
+FUNCTION group 1627 1 /event-report/summary.lisp 29 SUMMARIZE 2 0 378 142
+FUNCTION group 28 1 lib/random.lisp 861 NEXT-WORD 4 320 0 52
+FUNCTION group 1565 2 /cl-ppcre/scanner.lisp 3481 - 14 308 0 68
+FUNCTION group 1544 8 /cl-ppcre/closures.lisp 16035 - 12 252 0 36
+FUNCTION group 29 1 lib/random.lisp 1385 DRAW-BELOW 4 248 0 28
+FUNCTION group 1544 6 /cl-ppcre/closures.lisp 16035 - 12 240 0 24
+FUNCTION group 1626 1 /event-report/parser.lisp 247 PARSE-REQUEST 14 0 208 60
+FUNCTION group 30 1 lib/random.lisp 1787 RANDOM 4 208 0 12
+FUNCTION group 1220 2 /cl-alexandria/alexandria-1/hash-tables.lisp 2259 - 6 102 0 6
+FUNCTION group 1250 1 /cl-alexandria/alexandria-1/sequences.lisp 9748 COPY-SEQUENCE 6 102 0 12
+FUNCTION group 1268 1 /cl-alexandria/alexandria-1/numbers.lisp 3634 MEAN 6 96 0 24
+FUNCTION group 1269 2 /cl-alexandria/alexandria-1/numbers.lisp 3995 RANDINT-IN-RANGE 4 84 0 12
+FUNCTION group 1218 2 /cl-alexandria/alexandria-1/hash-tables.lisp 1791 - 6 54 0 6
+FUNCTION group 24 1 lib/random.lisp 174 (SETF RNG-COUNTER) 4 52 0 4
+FUNCTION group 1616 1 /event-report/parser.lisp 29 REQUEST-SERVICE 12 0 48 12
+FUNCTION group 1620 1 /event-report/parser.lisp 29 REQUEST-DURATION 12 0 48 12
+FUNCTION group 1618 1 /event-report/parser.lisp 29 REQUEST-STATUS 12 0 48 12
+FUNCTION group 1622 1 /event-report/parser.lisp 29 REQUEST-SLOW 12 0 48 12
+FUNCTION group 23 1 lib/random.lisp 174 RNG-COUNTER 4 40 0 4
+FUNCTION group 1220 1 /cl-alexandria/alexandria-1/hash-tables.lisp 2098 HASH-TABLE-KEYS 2 30 0 0
+FUNCTION group 1628 1 /event-report/perf-report.lisp 22 PERF-REPORT 2 0 28 6
+FUNCTION group 1615 5 /event-report/parser.lisp 29 - 12 0 24 12
+FUNCTION group 1627 2 /event-report/summary.lisp 914 - 12 0 24 0
+FUNCTION group 1218 1 /cl-alexandria/alexandria-1/hash-tables.lisp 1606 MAPHASH-KEYS 2 22 0 2

@@ -1,0 +1,6 @@
+r11134 cl/attribution-probe @arm64 (job j11136 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11136/log, its last 4 lines:
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11136/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T20:29:02.576Z
+    | #gate enforced: 553 of the tree's 11154 files (its declared inputs), traced
+    | PROBE {"engine":"vm","names":[[0,null,"<string>",0,15],[1,"HEAD-OF","<string>",0,29]],"dispatch":12,"services":0,"calls":1}
+    | PROBE {"engine":"native","names":[[0,null,"<string>",0,15],[1,"HEAD-OF","<string>",0,29]],"dispatch":4,"services":4,"calls":1}

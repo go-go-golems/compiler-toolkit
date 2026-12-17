@@ -1,0 +1,159 @@
+---
+Title: Cross application qualification diary
+Ticket: CTK-CL-PERF-12
+Status: active
+Topics:
+    - testing
+    - tooling
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: Implementation evidence and decisions for CTK-CL-PERF-12
+LastUpdated: 2026-12-16T15:14:27.537859581-05:00
+WhatFor: Record the work and its validation
+WhenToUse: Before resuming implementation or interpreting the measurements
+---
+
+# Implementation diary
+
+## Step 1: Freeze an independent application before integration
+
+I chose a build-impact analysis over the Common Lisp compiler's own TypeScript modules as the second application. This input exercises graph traversal, arrays, ordinary calls, result construction and repeated computation without the regular expression service. The shape is grounded in the earlier release, before any tuning on this workload.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, create the tickets, for each Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> Adjust when and if needed and update the design docs accordingly.
+>
+> Then work on them, in parallel if appropriate, and after each big milestone,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation**
+
+Requalify the new paths on a separate workload and review the toolkit before changing any defaults.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Created the docmgr workspace and guide, then inspected existing dependency extraction and pinned the source tree at `e544e74`.
+- Captured the sorted file names and directed dependency relation in `sources/00-modules.json`. Inspected local declarations before writing the extractor. Built a separate qualification design which compares all affected and mutually reachable sets.
+- Cross-linked the earlier measured scope of stack planning. Verified `docmgr doctor` and 33 relative links before adding the final index and README pointers. Uploaded the guide.
+
+### Why
+
+The event reporter is now development data. Choosing hot library programs in that application and using the same application for the only qualification result would overstate generalization.
+
+### What worked
+
+`python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/00-input.py` reported `e544e74901ab2017a9bd5227f1cbe05d695703b6 149 files 1021 declarations 985 distinct edges 3d9bc51395d507aeb0cc66df11da02a5bf0d97c41b5e5a9ba96d29e72aaa847f`. The cloud returned `OK: uploaded CTK-CL-PERF-12 Cross application qualification.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`.
+
+### What didn't work
+
+The command `rg -n 'createSourceFile|preProcessFile|dependenc(y|ies).*(source|import)|imports\\(' scripts/ tools/ .gate.d/ -g'*.{mjs,ts,py}'` printed `rg: scripts/: No such file or directory (os error 2)`. The bundling code is in `packages/toolkit/scripts/quickjs-check.mjs`. A search limited to semicolon-terminated imports undercounted declarations. The input extractor admits the observed optional terminator and verifies each target against the same pinned tree.
+
+### What I learned
+
+A name-only inventory of edge endpoints misses isolated files. A full list from `git ls-tree` establishes the actual vertex population. Include the diagonal in the reference closure so an edited file always affects itself.
+
+### What was tricky to build
+
+Our input is a declared, syntactic dependency relation, including type-only imports and re-exports. It is suitable for the application study without a general TypeScript parser. The bundler rewrites code and drops type imports, so it would answer a different question.
+
+### What warrants a second pair of eyes
+
+Review that the active source tree cannot leak into graph extraction. The second review point is the distinction between solving a single query repeatedly, doing all module queries and timing a previously computed answer.
+
+### What should be done in the future
+
+Implement the independent oracle and application, measure the controls and revisit qualification when the three implementation branches exist. Preserve the original held-out measurement before adapting any deployment policy.
+
+### Code review instructions
+
+Read the guide sections on relation direction and independence. Compare the digest in the guide with the output of the generator. Check the pinned tree and membership of isolated vertices.
+
+### Technical details
+
+```sh
+docmgr ticket create --ticket CTK-CL-PERF-12 --topics testing,tooling --title 'Requalifying Common Lisp performance across applications' && docmgr doc add --ticket CTK-CL-PERF-12 --doc-type design-doc --title 'Checking the compiler against SBCL on a second application and reviewing the toolkit' && docmgr doc add --ticket CTK-CL-PERF-12 --doc-type log --title 'Cross application qualification diary'
+docmgr task add --ticket CTK-CL-PERF-12 --text 'Freeze a second application, its answers, the comparison policy and a release manifest' && docmgr task add --ticket CTK-CL-PERF-12 --text 'Exercise all combined optional paths and repeat semantic and installed checks' && docmgr task add --ticket CTK-CL-PERF-12 --text 'Measure both applications across fresh processes with SBCL and the earlier toolkit as controls' && docmgr task add --ticket CTK-CL-PERF-12 --text 'Review shared APIs, choose defaults and publish the final engineering decisions'
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/00-input.py
+docmgr doctor --ticket CTK-CL-PERF-12 --stale-after 30
+remarquee upload bundle ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/design-doc/01-checking-the-compiler-against-sbcl-on-a-second-application-and-reviewing-the-toolkit.md --name "CTK-CL-PERF-12 Cross application qualification" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```
+
+## Step 2: Freeze every graph answer and measure the cost of a request
+
+I built the second service before integrating any new compiler implementation. Its source and the independent answer are complete. The first pilot exposed a communication effect large enough to change how to measure SBCL.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Requalify the new paths on a separate workload and review the toolkit before changing any defaults.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Implemented graph indexing, bounded marking, complete sorted sets and a checked numeric projection in `scripts/02-impact.lisp`. Added an independent bitset transitive closure and checked the five-node hand example in `02-answer.py`.
+- Exercised the same generated source via `Session` and `restore` on both hosts and SBCL compile-file on uu. Built one image per installation, rechecked every vertex and measured a sweep and a cached reply for each engine.
+- Kept the complete relation, all answers and live counters including the path through the generated code.
+
+### Why
+
+Every module identity matters. The graph deliberately exercises vector reads and writes with changing values, worklists and back edges without inheriting the earlier scanner workload. An executable path with zero VM steps can still cross the native boundary repeatedly.
+
+### What worked
+
+`r11169` proved image argument passing, vector construction, a native link with 158 invocations and a valid SBCL comparison on x64. `r11177` passed all three items. All modules agreed exactly, with 12,280 affected memberships, 66 distinct components and a largest component of 79 modules. The reserved CPU pilot `r11186` measured 2.110 s for 149 VM requests and 5.296 s on entry. Both native policies executed 2,376,500 invocations and 2,852,659 services while VM dispatches fell from 10,511,806 to zero.
+
+### What didn't work
+
+The probe reported `SBCL absent` on bling. That is why the independent SBCL check is required on uu while both toolkit targets stay required. The pilot measured 1.608 ms for 149 SBCL cached responses compared with 2.477 ms for actual computations. Subtracting two protocol timings would be a fragile estimate of the algorithm cost.
+
+### What I learned
+
+One language-level sweep can retain full validation at each vertex in correctness mode and reduce the request channel to one exchange in timing mode. This is a protocol adjustment determined by the control. No compiler choice used the graph outcomes for tuning.
+
+### What was tricky to build
+
+The number of live Lisp integer results differs from the number of host operations. The worker must close the session and compare released, linked and live bytes even when the entire warm sequence used no interpreted instruction.
+
+### What warrants a second pair of eyes
+
+Check that the source from `02-answer.py` is the same byte string offered to both compilers, and that each engine visits all vertices in increasing order. A single total alone cannot prove correctness.
+
+### What should be done in the future
+
+Use a complete in-language sweep in the final timing protocol and retain the client-per-vertex measurement as its pilot. Stage both releases in a shared request as in PERF-07.
+
+### Code review instructions
+
+Read `02-answers.json` with `02-ctk-x64.txt`, `02-ctk-arm64.txt` and `02-sbcl-x64.txt`. Verify the FULL digest, then the REPORT digest, and inspect both sides of the timing interval in the raw pilot.
+
+### Technical details
+
+```sh
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/02-answer.py > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/02-answers.json
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/88-impact.ts
+tmux new-session -d -s 'ctk-p12-01-probe' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 0dc91bf --no-supersede --also cl/impact-probe --suites cl/impact-probe ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/01-probe.log 2>&1'
+tmux new-session -d -s 'ctk-p12-02-check' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 0dc91bf --no-supersede --also cl/impact-ctk,cl/impact-sbcl --suites cl/impact-ctk,cl/impact-sbcl ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/02-check.log 2>&1'
+tmux new-session -d -s 'clperf12-pilot' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$PWD/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh clperf12-pilot ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-pilot.log 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11186
+```
+
+The first `git diff --cached --check -- ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/sources/reader-next-12.txt` reported `ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/01-probe-arm64.txt:4: trailing whitespace.` and `ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/01-probe-x64.txt:4: trailing whitespace.` in the printed shell command. I trimmed only the trailing whitespace with `sed -i 's/[[:blank:]]*$//' ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/01-probe-*.txt` and repeated the check.

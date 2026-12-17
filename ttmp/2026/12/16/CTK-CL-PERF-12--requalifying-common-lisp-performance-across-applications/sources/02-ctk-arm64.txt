@@ -1,0 +1,12 @@
+r11177 cl/impact-ctk @arm64 (job j11179 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11179/log, its last 10 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/impact-ctk: bash -ec TK_CHECKS=1 "$@" impact python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/02-drive.py check ctk
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11179/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T02:35:12.008Z
+    | #gate enforced: 562 of the tree's 11237 files (its declared inputs), traced
+    | IMPACT control vm v26.8.1 347704 {'op': 'FULL', 'count': 5, 'sha256': 'c001719e5a03ae4aeb357616471488f3e6c3eb0f130cc9ca6e23ef582d583b6c'} 831bd8eb62e10ec5546afb4138fb5e3c3e96f7f60e75b82ecd65d7ac4d1381ff {'linked': 0, 'released': 0, 'liveBytes': 0}
+    | IMPACT control entry v26.8.1 347704 {'op': 'FULL', 'count': 5, 'sha256': 'c001719e5a03ae4aeb357616471488f3e6c3eb0f130cc9ca6e23ef582d583b6c'} 831bd8eb62e10ec5546afb4138fb5e3c3e96f7f60e75b82ecd65d7ac4d1381ff {'linked': 4, 'released': 4, 'liveBytes': 0}
+    | IMPACT control group v26.8.1 347704 {'op': 'FULL', 'count': 5, 'sha256': 'c001719e5a03ae4aeb357616471488f3e6c3eb0f130cc9ca6e23ef582d583b6c'} 831bd8eb62e10ec5546afb4138fb5e3c3e96f7f60e75b82ecd65d7ac4d1381ff {'linked': 1, 'released': 1, 'liveBytes': 0}
+    | IMPACT modules vm v26.8.1 455498 {'op': 'FULL', 'count': 149, 'sha256': 'f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383'} ed2792e4002c2d1091e9d5e2ae1168905d8e94bb54c4a554361890f9024c9329 {'linked': 0, 'released': 0, 'liveBytes': 0}
+    | IMPACT modules entry v26.8.1 455498 {'op': 'FULL', 'count': 149, 'sha256': 'f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383'} ed2792e4002c2d1091e9d5e2ae1168905d8e94bb54c4a554361890f9024c9329 {'linked': 4, 'released': 4, 'liveBytes': 0}
+    | IMPACT modules group v26.8.1 455498 {'op': 'FULL', 'count': 149, 'sha256': 'f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383'} ed2792e4002c2d1091e9d5e2ae1168905d8e94bb54c4a554361890f9024c9329 {'linked': 1, 'released': 1, 'liveBytes': 0}

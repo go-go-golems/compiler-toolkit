@@ -1,0 +1,303 @@
+---
+Title: Checking the compiler against SBCL on a second application and reviewing the toolkit
+Ticket: CTK-CL-PERF-12
+Status: active
+Topics:
+    - testing
+    - tooling
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/machine.ts
+      Note: Execution, roots and controls
+    - Path: repo://apps/common-lisp/src/world/native-stack.ts
+      Note: Earlier stack planning and publication
+    - Path: repo://packages/toolkit/docs/api-design.md
+      Note: Public component principles
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/02-compare.py
+      Note: Historical registry joins
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/21-combined.mjs
+      Note: Application and deployment interactions
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/00-input.py
+      Note: Pin module names and relative import declarations
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/00-modules.json
+      Note: Independent workload input
+ExternalSources: []
+Summary: Requalify the new paths on a separate workload and review the toolkit before changing any defaults.
+LastUpdated: 2026-12-16T15:14:23.76774175-05:00
+WhatFor: Requalifying Common Lisp performance across applications
+WhenToUse: Use when the individual implementations are ready for combined review.
+---
+
+# Checking the compiler against SBCL on a second application and reviewing the toolkit
+
+**CTK-CL-PERF-12** · Milestone H · [Roadmap](../../CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/index.md) · [First integrated study](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/index.md)
+
+## 1. The decision this release must support
+
+A compiler can win on the program that motivated a change while adding overhead to every other program. The event reporting service was useful for discovering the importance of ordinary reads and closure calls. It is now calibration data. This review keeps that workload and adds a separate application whose inputs were frozen before any of the new optimizations were integrated.
+
+The question has three parts.
+
+1. Does changing where an operation runs preserve the entire observable behavior, including when a user redefines a function or inspects a paused computation?
+2. Does the new path actually execute and reduce the cost paid by an application user after preparation, linking, execution and retirement are charged?
+3. Would another compiler benefit from a shared component under the same representation and ownership rules?
+
+A recommendation must identify a deployment and a workload. A compiler user deciding whether to ship an image has different costs from an interactive developer who repeatedly changes one definition. A library-wide default would affect both.
+
+### Supported input and execution domain
+
+This review covers the existing Common Lisp subset supported by the integrated toolkit. It uses checked, single-process worlds with synchronous execution, the pinned dependency set of CL-017 where needed and trusted, locally generated deployment products. It compares a fixed earlier revision and a fixed integrated revision. The semantic hosts are uu on x64 and bling on arm64. Timed comparisons run on the isolated Gate timing resource of uu. The reference is the installed SBCL with its recorded compiler and launch settings. Record a missing host capability as a limitation of that experiment.
+
+The independent application uses a finite directed graph with dense vertex numbers. For this study the graph is an immutable projection of a fixed source checkout. Every query names a vertex in that graph. The project is intentionally about build impact under a **syntactic dependency relation**. It includes type imports and re-exports. It does not claim to determine whether an incremental builder would have to emit a changed binary. Existing bounded reads, package installation rules and validation at image and product boundaries continue to apply.
+
+### Reading sequence for a new engineer
+
+1. Run through the [measurement guide](../../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/design-doc/01-finding-time-and-work-in-compiled-lisp-services-before-choosing-an-optimization.md). Distinguish a VM dispatch, a native invocation, a service and a resolved call.
+2. Follow an individual instruction through [native.ts](../../../../../../apps/common-lisp/src/world/native.ts) and [machine.ts](../../../../../../apps/common-lisp/src/world/machine.ts). Read the linked code before changing any counters.
+3. Use sections 3 and 4 of this guide to understand the independent input and answer. Verify that both compilers perform the work being attributed to them.
+4. Read the coverage and deployment sections before interpreting any timing table. A requested optimization and a reached optimization are different observations.
+
+## 2. What we are integrating
+
+The verified program is a collection of functions with literal references, instruction sequences and lexical bindings. The language machine provides data representation, live function bindings, control transfer, condition handling and observable debugger frames. The backend can replace parts of execution after verifying the translated program. It uses Mid for its generated computation and Run to link and invoke the executable.
+
+```text
+source ──> expanded Core ──> verified program ──> restored pool
+                              |                      |
+                              |                      +──> VM
+                              v
+            effects, operators, eligibility, profile
+                              |
+                         checked layout
+                              |
+                    generated computation
+                              |
+          reusable executable with independent ownership
+                              |
+           value packet / service request / continuation
+                              |
+              language state, roots and observations
+```
+
+**PERF-09** tests guarded primitive operations. A guard is a predicate checked before using an implementation that depends on a specific definition, type or range. Verify that all heap-derived facts expire when the language machine can change their meaning. A test must reach a positive case, a changed binding and an operand that takes the ordinary condition path.
+
+**PERF-10** tests execution across separately compiled units and the cost of suspension. A suspended caller retains its live words, continuation and any control obligations. Check publication before any effect that can inspect this state. A nonlocal exit or debugger stop can require materializing the callers. The ordinary return path must preserve zero, one and several returned values.
+
+**PERF-11** tests a selection based on a previous observation of the installed program. A profile suggests where to compile. It cannot prove that a later call still reaches the recorded callee. Bind observations to the correct image, maintain ordinary guards, and distinguish cached native products from live execution state. Opening, evicting or replacing a product must not invalidate code still owned by another live session.
+
+These mechanisms interact. An apparently successful profile may select the wrong program if an image is rebuilt. A valid cache hit can skip a compiler callback the test incorrectly expects at every restore. A service needed to resolve a condition can invalidate an earlier projection of a string. The qualification unit is a complete invocation in a named deployment.
+
+## 3. A second application with an independent answer
+
+### 3.1 What is frozen
+
+The [manifest generator](../scripts/00-input.py) reads the historical source tree at `e544e74901ab2017a9bd5227f1cbe05d695703b6`, before the feedback-directed changes. Its [output](../sources/00-modules.json) contains **149** TypeScript files, **1,021** matching declarations and **985** distinct directed edges. The file's SHA-256 digest is `3d9bc51395d507aeb0cc66df11da02a5bf0d97c41b5e5a9ba96d29e72aaa847f`. The probe used the pinned tree's one-line local imports and re-exports, validated every matched path and collapsed repeated declarations of the same relation. The extraction rule is specific to these files.
+
+This input uses the compiler's own data. A build engineer can ask which modules could be affected by editing one module and which form a mutually dependent component. Recompute the dependency analysis in Lisp. The data is fixed without embedding the answer in generated code.
+
+A source module `u` with a local import of `v` contributes `u → v`. If `v` changes, the possible consumers of its declarations lie on paths ending at `v`. Therefore an impact search moves against the dependency edges. A module is always affected by its own edit.
+
+```text
+example dependency graph                 reverse traversal from B
+A ──> B <──> C                            B ──> A
+      ^                                   B ──> C ──> B
+      |                                   B ──> D
+      D           E                       E is unaffected
+```
+
+In this example, B and C belong to one strongly connected component because each reaches the other. The impact of B contains A, B, C and D. Editing A affects A alone. The isolate E must remain present in the answer even though it has no outgoing or incoming connection. A graph built only from the observed edges would accidentally omit it.
+
+### 3.2 The Lisp computation
+
+Build forward and reverse adjacency lists once during setup. A module has a stable integer id between zero and the number of files minus one. Store lists or vectors using the existing Lisp representation. Use explicit worklists and mark a vertex when enqueuing it. An iterative traversal bounds the work buffer by the number of vertices because no vertex can be added twice in one search.
+
+```text
+reach(graph, start)
+    mark all vertices unseen
+    enqueue start and mark start seen
+    until work is empty
+        u = remove one pending vertex
+        for v in graph[u]
+            unless seen[v]
+                mark v and enqueue v
+    return seen
+
+impact(v)
+    reverse = reach(consumers, v)
+    forward = reach(imports, v)
+    affected = all indices set in reverse
+    component = all indices set in both forward and reverse
+    return affected and component in increasing module order
+```
+
+A combined sweep answers one query for every source. Two searches per source cost `O(V × (V + E))` time and linear scratch space when reused. The straightforward implementation is appropriate for the measured graph. Computing the SCC condensation once could reduce repeated work on a larger graph. It would change the algorithm under test. Keep the algorithm and source identical across engines.
+
+Design a request whose answer includes identities, not just an affected count. Two unrelated mistakes can preserve a count. In correctness mode emit the complete affected and component sets and compare them for every vertex. In the timed path charge a fixed observable reduction over all selected results. Compare the reduction to the independent oracle on every request. The reduction is a compact service response. It cannot replace the exhaustive comparisons.
+
+### 3.3 Deriving the reference independently
+
+Use an independent relation closure in the Python harness. Start with one row per vertex, set the diagonal, set every declared outgoing edge and add paths through successive intermediate vertices. This dynamic program and the Lisp worklist have different update rules. For a vertex `v` take all row indices whose closure contains `v`. The subset also present in row `v` is its component. Compare complete sorted results. Validate the four cases illustrated above as separate focused controls, including a shared dependency, a cycle, a leaf and an isolate.
+
+```text
+for k in module order
+    for each row i containing k
+        row[i] = row[i] union row[k]
+```
+
+After processing `k`, each row describes all paths whose intermediate vertices have been admitted. The base relation allows zero edges and single edges. A path using the next intermediate vertex splits into two admitted paths, justifying the union. This proof also shows why reachability is reflexive. Removing the diagonal would lose an isolated edited module.
+
+An SBCL run provides an independent Lisp implementation, while the Python closure provides the mathematical answer. Relying on only one of them could let a mistake in the shared Lisp source or its formatting pass undetected.
+
+## 4. Run a whole application
+
+### 4.1 Program and installation
+
+Keep the application source in the ticket's `scripts/` directory and the historical graph in `sources/`. Generate the same data declarations for both engines. Use separate Lisp definitions for loading adjacency, searching, combining the answers and exporting the report. Give functions ordinary names and source paths so an observation can distinguish them. Include anonymous closures where they are natural in the implementation. Do not introduce a callback solely to make one compiler option look useful.
+
+The existing portable path is a good starting point. The following sketch shows how to create and run one installed world. The named helper `forms` denotes the list of application forms and source names read by the harness.
+
+```js
+const producer = new Session()
+let image
+try {
+  for (const [source, filename] of forms)
+    producer.evaluate(source, filename)
+  image = producer.image().entry('CL-USER', 'BUILD-REPORT').save()
+} finally {
+  producer.close()
+}
+
+const s = restore(image)
+try {
+  const result = printer(s.world).print(s.start()[0])
+  checkAgainstIndependentAnswer(result)
+} finally {
+  s.close()
+}
+```
+
+The producer owns the world being saved. A saved object contains the information needed to restore that world, not permission to keep using its native mappings. A consumer creates new bindings. The image entry identifies a Lisp name resolved at invocation. When measuring repeated requests keep the image constant and restore it anew for each worker.
+
+[Session and restore](../../../../../../apps/common-lisp/src/world/session.ts) show the exact order of configuration, image validation and condition preparation. Read [image construction](../../../../../../apps/common-lisp/src/world/image.ts) for the distinction between persistent and immediate roots. The qualification harness must also exercise the installed artifact outside the monorepo through the [staging procedure](../../../../../../apps/common-lisp/docs/install.md).
+
+### 4.2 Vary the deployment while keeping the workload fixed
+
+Start with the existing controls. Implement new callers against the APIs actually delivered in the preceding tickets. The following existing types illustrate the point at which a policy acts.
+
+```ts
+const application = (unit: { file: string }) =>
+  unit.file.startsWith('/build-impact/')
+
+const byUse = onEntry(native(nativeWindow))
+  .when(e => e.id !== 0 && application(e))
+
+const byFile = onInstall(native(nativeWindow))
+  .when(application)
+  .groupBy(e => e.file)
+  .doc(({ params }) => ({
+    summary: params.grouped ? 'One unit per selected file' : 'Separate units'
+  }))
+
+const declared = byFile.describe()
+const help = byFile.help()
+const imageSession = restore(image, s => s.use(byFile))
+```
+
+`byUse` delays activation until a caller chooses an eligible function. `byFile` groups units selected while installing a world. The selection and grouping lambdas run when their corresponding decisions are needed. Inspection must leave installation counts unchanged. Installers should have descriptive documents that can be read by tooling. Demonstrate the simplest caller, an extension and inspection for every new public component. Closing the consumer remains necessary even if the application never compiles a single unit.
+
+The first controls do not require feedback. A learned deployment can train only on the allowed calibration path. Preserve exactly which inputs trained a selector. A digest for one world cannot be applied to another. A deployment intended for a new world can use a predeclared rule, collect its own explicitly charged training prefix, or use its ordinary fallback. A new calibration run on the independent corpus cannot be used as evidence of an unseen-input result. Record it separately.
+
+### 4.3 Hold an independent test back
+
+Freeze the input graph and general workload algorithm before evaluating integrated changes. Use application-independent unit tests and the event service for development. Generate complete graph correctness answers independently. If the new application exposes a semantic bug, fix it and repeat the affected work. If the data suggests a performance change, preserve the first result, document the change and identify any subsequent improvement as tuning on the formerly independent workload.
+
+## 5. Test interactions that isolated studies can miss
+
+Use the acceptance tests of the underlying features, then add combined cases where lifetimes overlap. A deployment whose counters show no admissions can verify the default behavior, but cannot qualify a new execution path.
+
+| Scenario | Required observation | Why it discriminates |
+|---|---|---|
+| Change a primitive cell after compilation | The new function runs once and its effect remains visible | Compiled code may keep the name without checking the current value. |
+| Change the underlying string or vector in a real service | A later read sees the current element | A precomputed receiver projection may have expired. |
+| Change a function definition with an old closure still reachable | The old closure uses its original captures. A new call resolves the new function. | A name alone cannot establish identity across installations. |
+| Active native child allocates at a collection boundary | Caller, input, captures and suspended values remain live, including repeated aliases | Deferred frames must supply precise roots to collection. |
+| Return zero or multiple values through a linked peer | Consumer sees the complete packet in the expected context | A scalar-only transfer may accidentally pass a simple arithmetic test. |
+| Enter a handler or debugger in the child and invoke a restart | Visible lexical variables, cleanups and the final value agree | A change in frame representation is observable here. |
+| Cold product, later hit and live eviction | The hit is verified, the old mapping survives active references, final release removes all live bytes | Compilation policy and mapping lifetime are different ownership questions. |
+| Apply a saved observation to a different image | The code is selected only for matching program identities | Source position can be identical for different literal vectors. |
+
+The [existing native stack tests](../../../../../../apps/common-lisp/test/native-stack.test.ts), [heap tests](../../../../../../apps/common-lisp/test/heap.test.ts), [entry tests](../../../../../../apps/common-lisp/test/entry.test.ts) and the [combined program experiment](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/21-combined.mjs) establish the existing contracts. Extend real tests and reuse their assertions. A separate implementation of the interpreter would introduce a second source of bugs without strengthening the application comparison.
+
+### 5.1 Language-level evidence
+
+The earlier complete inventory registered 21,830 names. Each of its ordinary profiles executed 21,828, returned 21,818 successes and ten failures, and omitted two pathname cases. Use the scripts and immutable historical inputs from [PERF-07](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/02-compare.py), CL-023 and CL-018. Join by exact case name and compare the raw diagnostic text for a failing case. Check user-visible conditions, values and side effects. Preserve an improvement as carefully as a regression. Never invent extra cases to keep a count stable.
+
+The first release's optional stack exercise is particularly important. A census of 2,894 cases generated 32,925 functions and selected only nine plans. Five planned functions were never entered. The remaining four accounted for four entries and 28 continuations. No chain was returned. A positive recursive control did enter the path. See [the detailed comparison](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/19-dispatch.txt). This is why selectors, entries, actual invocations, admissions, services and complete fallback behavior require separate counters in the new release.
+
+Use ordinary and instrumented runs according to the path affected. A measurement with no exercised cases is a scope limit. Forcing every existing deployment to enable an unqualified optimization would change what the baseline means. A dedicated opt-in run can cover the additional semantics while preserving ordinary results.
+
+### 5.2 Applications and lifecycle
+
+Repeat the source and preload CL-PPCRE fixtures, Alexandria, event-report, real source edits, saved-image restoration, memory pressure and native teardown. Test both architectures. Pin system files with [CL-017's manifest](../../../15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/01-systems.json). Use the selected path's expected matching, capture and report answers. The independent graph study supplements this matrix. It cannot replace the upstream systems.
+
+## 6. A fair performance comparison
+
+Charge cold preparation separately from the first answer and repeated execution. Measure elapsed time at the client. Request process CPU, peak memory, allocations, live and released executable bytes, image size, product bytes where supported, timing conditions and input digests. Preserve admissions and deoptimizations alongside the observed elapsed time. Distinguish a build or compilation cost from execution in the resulting program.
+
+| Phase | Start and stop | Necessary control |
+|---|---|---|
+| Cold source | Fresh process to the completed construction of a checked program | Same source manifest and comparable requested result. Record load and compile actions separately when the engine exposes them. |
+| Restore and first | Fresh worker to first independently checked reply | Distinguish portable image, cold native product and validated hit. |
+| Steady | Complete, checked request block after primer | Same commands and order. Keep communication control separate. |
+| Training and replacement | Start of profile collection through publication and consumption | Include the cost of observing code and any abandoned compilation. |
+| Retained state | After requests, after collection, after releasing owners, at process close | Compare live closures, mappings and actual process residence separately. |
+
+Use the [service worker](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-ctk.mjs) and its [client](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-drive.py) for the original program. The independent graph service has no filesystem operation per search. Retain its real input and output contract. Probe its cost before selecting an iteration count. A complete pass over the vertices is one meaningful unit. Use a measured batch size that resolves timer granularity and protocol overhead at the fastest engine. Do not print a tail percentile for a sample without enough observations to estimate it.
+
+```text
+for each independent campaign
+    build checked implementations
+    for each balanced worker order
+        restore or launch in a new process
+        check initial reply and an ordinary repeated answer
+        collect the same sequence of checked requests
+        capture all observable phase counters
+        close and verify ownership
+    pair each comparison within that campaign and order
+    retain the median, spread, direction and every contradictory pair
+```
+
+If a deployment costs an extra `B` seconds to prepare and saves `d` seconds per identical request, the first integer number of requests recovering the extra cost is `ceil(B / d)` when both are positive. A nonpositive saving gives no finite repayment under that model. Calculate with matched observations. Report total service cost at the observed request count as well. A deployment that improves one regular expression might have no gain on the second workload.
+
+## 7. Reviewing the toolkit
+
+Use [the project API principles](../../../../../../packages/toolkit/docs/api-design.md) for every shared operation. Each capability needs an actual owner. Common Lisp owns dynamic function cells, trace semantics, live binding lifetime, Lisp conditions and decisions about which lexical environments may be observed. A generic executable store owns artifact validation and mapping lifetime under its existing trust boundary. The stage graph owns dependency evaluation. The optimizer owns the order and applicability of its steps.
+
+Test the second client of any shared change. PERF-07 used a [pattern compiler with two decision strategies](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/20-match.mjs) to test actual executable sharing. Its functions use independent result encodings and permit exhaustive checks on all input combinations. Such a test can qualify the common link interface. It cannot qualify Lisp suspension through a live debugger. If no independent compiler needs a new concept, implement it where its semantics are defined.
+
+### Delivery sequence
+
+- Record the input and revision manifest. Keep an updated list of feature branches and the committed integration tree, including any resolution of differing layout assumptions.
+- Adapt the qualification harness to the actual APIs and update this guide before running the combined experiments.
+- Read the Gate [user guide](../../../../../../tools/gate/docs/user-guide.md) and [test playbook](../../../../../../tools/gate/docs/playbook-feature-tests.md). Keep ticket-only probes in a numbered local configuration. Use Gate test during development, checkpoint at a milestone, and `tools/bench/uu.sh` for timed workers.
+- Account for every receipt by scope. An earlier component check, an integrated checkpoint and a full PR verdict are different pieces of evidence. Keep both completed and outstanding results visible until the latter are resolved.
+- Publish the decision for each mechanism, update application guidance and the roadmap, and produce a separate retrospective with the measured results and the next highest-priority costs.
+
+### Later
+
+- A second timing host needs the same scheduling and CPU accounting protocol before publishing cross-architecture speed ratios.
+- Demand-driven graph maintenance is a separate algorithmic optimization for the application, outside this compiler experiment.
+- Revisit a different production collector through CTK-CL-GC-01 if pause data justifies the additional representation and barrier work.
+- Generalize the profile contract to another compiler only after that client demonstrates the same identity and invalidation requirements.
+
+## 8. First probe and protocol revision
+
+The first [image probe](../scripts/01-probe.mjs) (`r11169`) established that the complete source, a vector containing adjacency lists and a callable accepting an integer round trip through image restore. Each architecture linked one function under entry compilation and made 158 invocations. SBCL 2.1.11.debian is available on uu. The same probe reported no SBCL on bling.
+
+[The mathematical oracle](../scripts/02-answer.py) produced [every affected set and every component](../sources/02-answers.json). The real graph has 66 components, 79 modules in its largest component and 12,280 total memberships in the affected sets. [The Lisp worklist](../scripts/02-impact.lisp) and both service wrappers passed all full identities in `r11177`, including the five-node control. The identical module-level full output has SHA-256 `f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383`.
+
+The [pilot](../sources/clperf12-pilot.jsonl) in `r11186` charged one exchange per vertex. For 149 commands SBCL took 2.477 ms on REPORT and 1.608 ms on PING. This control is approximately 65 percent of the elapsed block. In contrast, one VM worker took 2,110 ms and one application-entry worker took 5,296 ms. The native path had 2,376,500 invocations and 2,852,659 services during this sweep. No interpretation of these isolated pilot values should assume the same cost of the channel on all runtimes.
+
+For the release comparison, put the whole sweep in Lisp and reply once. Keep the complete per-index comparison in correctness mode. Reducing 149 exchanges to one gives a measurable unit of application work on the fastest system without subtracting PING time. Check the remaining fraction against the observed sweep and keep it visible. Charge preparation and the first invocation separately. Compare a fresh worker in each applicable position, including the prior production tree. This adjustment preserves the traversal, data and oracle and changes only how many answers cross the pipe at once.

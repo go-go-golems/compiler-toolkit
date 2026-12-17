@@ -194,6 +194,19 @@ Both schedules enter the same exported function. The code leaves `begin` at the 
 
 No new public API or dependency is proposed. Mid owns control flow and the optimization plan. Run owns the checked synchronous invocation and code lifetime. This experiment owns the graph layout, packing and command protocol. The release decision remains with the language implementation and the complete cross-application study.
 
+## 5. Implementation map
+
+The [masked loop probe](../scripts/60-probe.mjs) compiled an integer reduction through `mid.standard` and the verified native window. [Gate r11431](../sources/60-probe.txt) passed on uu and bling. Four loaded lanes produced 15. Replacing the second lane with `2^35` and shortening the dynamic range to two lanes produced `2^35 + 1` with the same handle. The probe also verified that calling a released window fails. Those results established the required operations before writing the larger emitter.
+
+| Source | Main routines and ownership |
+|---|---|
+| [`60-region.mjs`](../scripts/60-region.mjs) | `layout` assigns disjoint extents. `pack` writes both sparse row indexes. `emitRange` emits two queue traversals and the weighted reduction. `compile` verifies and links the finished program. |
+| [`60-service.mjs`](../scripts/60-service.mjs) | One process owns the frame, mapped code and running invocation count. `invoke` writes the current endpoint and calls the same export for both schedules. `run` clears the total once per request. The command loop formats the response. |
+| [`60-drive.py`](../scripts/60-drive.py) | `changed` repacks inputs without relinking. `execute` reuses the original client's `serve` call. `verify` checks exact membership and scalar digests, measured phase boundaries, physical transfers and release evidence. |
+| [`66-region.ts`](../gate/66-region.ts) | Isolate these requests from the installed comparison. Keep a small shape probe, the two-architecture workload and the standard timing runner. |
+
+The ordinary service implementation has a Lisp instruction count. For this control it is zero because no interpreter is present. The independent transfer audit starts from the actual call counter after the first response. Each `FULL` and `REPORT` reply advances it once. A cached `PING` advances it zero times. A complete measured sweep advances it exactly once or exactly 149 times according to the mode. The live byte count describes the image opened by the control and is cleared after `close` returns. The post-close invocation test supplies a distinct observation of release in correctness mode.
+
 ## Later
 
 - Design a compiler proof for a region that can change Lisp representation only after establishing the relevant type, effect and alias facts.

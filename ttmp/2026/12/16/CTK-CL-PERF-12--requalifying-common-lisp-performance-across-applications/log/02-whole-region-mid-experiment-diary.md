@@ -97,3 +97,69 @@ for f in ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-ac
 done
 wc -w ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/design-doc/02-measuring-whole-region-execution-of-the-dependency-sweep-in-mid.md ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/log/02-whole-region-mid-experiment-diary.md
 ```
+
+## Step 2: Probe a masked loop and implement a reusable range export
+
+The pre-implementation design commit is `959d311`. A minimal check precedes the full emitter because the native verifier checks address form again after target selection.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Implement the sparse representation in existing Mid and Run APIs and verify the control paths through the repository scheduler.
+
+**Inferred user intent**
+
+Obtain a real hand-lowered program with the same data and traversal, preserving the ability to identify limitations of its comparison with Lisp.
+
+### What I did
+
+Added the [loop probe](../scripts/60-probe.mjs) and [ticket Gate file](../gate/66-region.ts). After `r11431` passed, added [the Mid emitter](../scripts/60-region.mjs), [service](../scripts/60-service.mjs) and [fresh-process driver](../scripts/60-drive.py). The service constructor times loading, hashing, parsing, converting, lowering, optimizing and linking independently. Every invocation shares the same checked frame. The control client swaps in changed relations without relinking.
+
+### Why
+
+Coupling the interval and seed in three header words lets both schedules execute the same code. Reusing `02-drive.py` keeps the original first response, full sets, scalar checks, cached PING and process accounting. `05-time.sh` already accepts a study and appends the label and revision. No new launcher is necessary.
+
+### What worked
+
+The [probe receipt](../sources/60-probe.txt) passed on Linux x86-64 and Arm64 with checks enabled. Reusing a handle with a changed range and a value above 32 bits worked. `gate plan test` selected only the two requested items. The complete `r11529` check was submitted with supersession disabled. The planner showed both items at rank one behind live jobs. The final checkpoint will include the additional explicit row-order assertion and timing argument order.
+
+### What didn't work
+
+`npm run -s gate -- plan test --base c98f1c9 --suites cl/region-probe --no-supersede` printed `gate: unknown argument --no-supersede`. Planning does not submit requests. I removed that flag on the plan alone. The first sandboxed `npm run -s gate -- plan test --base c98f1c9 --suites cl/region-probe` then failed at `git -C /tmp/ctk-perf12-region add -A` with `error: unable to create temporary file: Read-only file system` and `fatal: adding files failed`. The same preview with git metadata write permission succeeded. The real request retained `--no-supersede`.
+
+### What I learned
+
+The structure of the sparse index is sufficient to express the queue through typed block parameters. The visited marks and queued words can stay inside a single verified frame. The request protocol still dominates a very small synthetic arithmetic probe, so the probe has no timing interpretation.
+
+### What was tricky to build
+
+Forcing the scalar reduction to overwrite the forward mask with the intersection makes the exact data available without a second reference algorithm. The previous backward FIFO contents remain available before the next request. In check mode a prepend implementation also compares the positions of every encoded row in both directions.
+
+### What warrants a second pair of eyes
+
+Review the index and address type conversions, especially the dynamic width of sums, the cursor after the final edge and the arity of each loop block. The only host work between queries is endpoint advancement and counted entry.
+
+### What should be done in the future
+
+Run the isolated measurement, inspect both host verdicts, archive the raw observations and check the final configuration. No timing is a correctness criterion.
+
+### Code review instructions
+
+Start at `60-drive.py:changed` and compare the three explicit traces. Follow `run` in the service process, then `emitRange` and its nested emitter. Locate the invocation count check in `verify` and the identity check in `02-drive.py:sweep`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/66-region.ts
+npm run -s gate -- plan test --base c98f1c9 --suites cl/region-probe --no-supersede
+npm run -s gate -- plan test --base c98f1c9 --suites cl/region-probe
+tmux new-session -d -s perf12-region-60-probe -c /tmp/ctk-perf12-region 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base c98f1c9 --suites cl/region-probe --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-probe.txt 2>&1'
+tmux new-session -d -s perf12-region-60-graph -c /tmp/ctk-perf12-region 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base c98f1c9 --suites cl/region --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-graph.txt 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r11529
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts
+```

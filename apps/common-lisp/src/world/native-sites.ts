@@ -1,10 +1,21 @@
+import type { Word } from './heap.ts';
 import type { Kernel, Lookup } from './kernel.ts';
 import type { FrameLayout, NativeFlow, NativeSites, Specialize } from './native-abi.ts';
 import { verifyNativeFlow } from './native-flow.ts';
 import { frameLayout } from './native-frame.ts';
 import { inlineOperator } from './native-arithmetic.ts';
+import { storage } from './native-reads.ts';
 import { planLoop, type LoopPlan } from './native-loop.ts';
 import type { World } from './world.ts';
+
+// Only ordinary entries prepare indexed reads. Private loops and packed
+// peers independently recognize operations based on immediate words.
+function callOperator(world: World, name: Word, count: number) {
+  const op = inlineOperator(world, name, count);
+  if (op || count !== 2) return op;
+  const symbol = world.symbol(name).name;
+  if (storage(symbol) && world.cl(symbol) === name) return symbol;
+}
 
 export function nativeSites(flow: NativeFlow, world: World, proof: Kernel | undefined, select: Specialize, lookup: Lookup): NativeSites {
   const { program } = flow;
@@ -19,12 +30,12 @@ export function nativeSites(flow: NativeFlow, world: World, proof: Kernel | unde
     for (const pc of fn.points.keys()) {
       const op = code.instructions[pc];
       if (op.op !== 'call' || op.direct === undefined) continue;
-      const operator = inlineOperator(world, op.direct, op.count);
+      const operator = callOperator(world, op.direct, op.count);
       if (operator && select({ kind: 'call', id, pc, name: op.direct, arity: op.count, operator })) calls.set(pc, operator);
     }
     const candidate = !kernel && planLoop(program, fn, world, lookup);
     const plan = candidate && select({ kind: 'loop', id, ...candidate.summary }) ? candidate : undefined;
-    const layout = frameLayout(code, fn, kernel, plan);
+    const layout = frameLayout(code, fn, kernel, plan, calls);
     return { ...fn, layout, calls, kernel, loop: plan?.summary };
   });
   return { program, functions };
@@ -39,7 +50,7 @@ function matches<K, V>(actual: ReadonlyMap<K, V> | undefined, expected: Readonly
 
 function compatible(a: FrameLayout, b: FrameLayout) {
   return a.words === b.words && matches(a.locals, b.locals) && matches(a.args, b.args) && matches(a.functions, b.functions)
-    && matches(a.targets, b.targets)
+    && matches(a.targets, b.targets) && matches(a.reads, b.reads)
     && a.packets.length === b.packets.length && b.packets.every(({ offset, capacity }, i) =>
       a.packets[i]?.offset === offset && a.packets[i].capacity === capacity);
 }
@@ -59,12 +70,12 @@ export function verifySites(sites: NativeSites, world: World, proof: Kernel | un
         throw Error('invalid native loop proof');
       loops.set(fn.id, plan);
     }
-    if (!compatible(fn.layout, frameLayout(code, fn, fn.kernel, loops.get(fn.id))))
+    if (!compatible(fn.layout, frameLayout(code, fn, fn.kernel, loops.get(fn.id), fn.calls)))
       throw Error('inconsistent native frame layout');
     for (const [pc, operator] of fn.calls) {
       const op = code.instructions[pc];
       if (!fn.points.has(pc) || op.op !== 'call' || op.direct === undefined ||
-          inlineOperator(world, op.direct, op.count) !== operator) throw Error('invalid native call guard');
+          callOperator(world, op.direct, op.count) !== operator) throw Error('invalid native call guard');
     }
   }
   return loops;

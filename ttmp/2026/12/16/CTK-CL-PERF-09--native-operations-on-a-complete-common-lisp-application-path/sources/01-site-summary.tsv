@@ -1,0 +1,11 @@
+file	program	function	offset	instructions	SCHAR	SVREF	CHAR<=	CHAR=	CHAR<	CHAR>	CHAR>=	CHAR/=
+/cl-ppcre/repetition-closures.lisp	1561	8	32487	11256	192	0	0	0	0	0	0	0
+/cl-ppcre/repetition-closures.lisp	1553	13	7582	7680	186	0	0	0	0	0	0	0
+/cl-ppcre/closures.lisp	1531	1	1663	3672	96	0	0	48	0	0	0	0
+/cl-ppcre/convert.lisp	1467	3	3986	2832	0	0	354	0	0	0	0	0
+/cl-ppcre/closures.lisp	1540	8	9974	2688	96	0	0	96	0	0	0	0
+/cl-ppcre/scanner.lisp	1570	14	17076	2492	2	0	0	2	0	0	0	0
+/cl-ppcre/closures.lisp	1535	5	5421	1872	0	108	0	0	0	0	0	0
+/cl-ppcre/closures.lisp	1535	4	4621	1692	0	36	0	0	0	0	0	0
+/cl-ppcre/closures.lisp	1539	4	8890	1344	48	0	0	0	0	0	0	0
+/cl-ppcre/convert.lisp	1467	2	3986	588	0	0	0	84	0	0	0	0

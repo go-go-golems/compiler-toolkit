@@ -4,6 +4,7 @@ import type { Bytecode } from './bytecode.ts';
 import { emitLoop, type LoopPlan } from './native-loop.ts';
 import { emitStack } from './native-stack-mid.ts';
 import type { StackPlan } from './native-stack.ts';
+import { read } from './native-reads.ts';
 import { inline } from './native-arithmetic.ts';
 import { emitKernel, type Kernel } from './kernel.ts';
 import { header, needsService, type FunctionSites, type NativeSites } from './native-abi.ts';
@@ -57,6 +58,14 @@ export function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites
     const same = b['i64.eq'](load(offset), primary(index));
     const valid = b['i32.and'](same, b['i64.eq'](load(offset + 1), one));
     const args = Array.from({ length: op.count }, (_, i) => primary(index + 1 + i));
+    const offsetRead = layout.reads?.get(pc);
+    if (offsetRead !== undefined) {
+      const prepared = b['i64.eq'](load(offsetRead + read.valid), one);
+      const receiver = b['i64.eq'](load(offsetRead + read.receiver), args[0]);
+      const index = b['i64.eq'](load(offsetRead + read.index), args[1]);
+      const matched = b['i32.and'](prepared, b['i32.and'](receiver, index));
+      return { valid: b['i32.and'](valid, matched), value: load(offsetRead + read.value) };
+    }
     return typeof operator === 'string' ? inline(b, operator, args, truth, nil, valid)
       : arithmetic(operator, args, valid);
   }

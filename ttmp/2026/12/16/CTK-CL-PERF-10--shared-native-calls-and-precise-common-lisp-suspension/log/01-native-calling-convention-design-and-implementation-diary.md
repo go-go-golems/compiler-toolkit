@@ -527,3 +527,101 @@ Compare the two new tests with the existing debugger, fault and pressure cases. 
 ```sh
 tmux new-session -d -s perf10-11-exits -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/11-exits.txt 2>&1'
 ```
+
+## Step 8: Measure the integrated calling convention and the cost of installation
+
+The focused experiments in Step 7 landed in `fd03448`. The measured compiler is `5041306`, before that documentation and test addition. Both measured campaigns ran on uu through the repository timing queue. The two exact Gate trees differ because the capture files are in the ticket.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Repeat the controlled and restored experiments with both PERF-09 and PERF-10 present, including the cost of preparing a compiled program.
+
+**Inferred user intent**
+
+Find the workloads for which waiting callers matter, distinguish those from a broad claim about throughput and preserve the evidence needed to make a later policy decision.
+
+### What I did
+
+- Submitted paired timing `r11257` ([log](../sources/clperf10-returns-integrated.log), [measurements](../sources/clperf10-returns-integrated.jsonl), [table](../sources/clperf10-returns-integrated.tsv)) and application timing `r11259` ([log](../sources/clperf10-app-integrated.log), [measurements](../sources/clperf10-app-integrated.jsonl), [table](../sources/clperf10-app-integrated.tsv)).
+- Probed the archived measurement keys with Python’s `json.loads` before calculating additional quantities. The controlled rows separated startup, load, steady, retained and process observations. The restored report blocks included per-request latencies and exact indices of collection-spanning replies.
+- Reused the PERF-04 audit and the PERF-07 worker summary in [the report generator](../scripts/07-report.py). Added the same installation crossover calculation that the PERF-04 command-line printer computes. That printer expects its own workload object, so this script supplies the seven current cases to the existing audit and computes only the arithmetic after it returns.
+- Regenerated tables for all four historical and integrated campaigns. Kept every JSONL unchanged. Removed layout whitespace at the ends of the new timing state lines for the Git whitespace check.
+- Revised [the implementation guide](../design-doc/01-a-calling-convention-for-compiled-lisp-modules-and-precise-suspension.md) with the live projection contract, return modes, call sequence, result tables, reversal and limitations. Checked task `trf2` after the analysis.
+
+### Why
+
+The historical first-read increment was 79.17 µs at depth sixteen. A useful measured outcome must establish whether the implementation changes how this cost scales, while also exposing any regressions in installation and real applications.
+
+### What worked
+
+The admitted read published one record and used two generated invocations at every depth. At sixteen it took 7.06 µs with an increment of 2.22 µs above the constant. At sixty-four the paired increment was 2.46 µs. A separate two-value peer took 12.17 µs and the captured closure through two peers took 16.66 µs at depth sixteen. The restored service completed thirty compact returns per report. The median paired wall difference was −0.244 ms across the four 1,000-report rotations. The linked image grew by one 4 KiB page.
+
+The offline audit independently reconstructed every TSV and the pre-change contrast table. `docmgr doctor` passed and all local Markdown targets resolved.
+
+### What didn't work
+
+A single scan of the runtime contracts initially looked for a wrong filename. The command `rg -n "(function checked|function typeFault|function fault|type-error|typeError)" apps/common-lisp/src/world/fault.ts apps/common-lisp/src/world/primitives.ts |head -16` printed `rg: apps/common-lisp/src/world/fault.ts: No such file or directory (os error 2)`. `rg -n 'function typeFault|function fault|function integerValue' apps/common-lisp/src/world/` found `faults.ts` and `bounds.ts`.
+
+The saved service was slower by +0.125 ms in one order. Its dynamic closure redirection counter stayed zero. Large throughput claims from either experiment would be unjustified. Installation rose from 579.42 ms for ordinary native to 943.59 ms for the stack configuration on the controlled file. Median process peak RSS rose from 228.81 to 328.93 MiB. The depth-sixteen comparison with SBCL, 0.0931 µs, still leaves a factor of about 76.
+
+### What I learned
+
+The first read has a nearly fixed continuation cost. A control that requires publication still costs 215.67 µs and materializes 65 frames at depth 64. VM work in the restored application is unchanged. Among eight measured workers, 11 reports per 1,000 spanned a Lisp collection and accounted for 4.39% to 4.89% of cumulative reply latency. The fraction includes the ordinary work of those replies.
+
+### What was tricky to build
+
+The paired increase subtracts wall times inside one rotation before taking a median. A median of two independently computed summaries is a different statistic. For the loaded controlled file the installation estimate spans 2,811 to 4,242 first-read calls versus ordinary native and 9,137 to 11,732 versus bytecode. It pays back no installation cost against SBCL on this input.
+
+### What warrants a second pair of eyes
+
+Confirm every result against the raw event order and the checks in `05-paired.py` and `06-app.py`. Review the stack policy against both setup expense and the observed mix of requests. The reported crossover excludes worker startup and the first response.
+
+### What should be done in the future
+
+Keep the policy opt-in. Complete the milestone checkpoint. The coordinator owns the release-level comparison and updated guide delivery.
+
+### Code review instructions
+
+Read section 8 and then the paired differences at the end of each summary. Inspect the per-worker metrics for `stackResumes` and `stackPublished`. Compare the genuine control at `LENGTH` with the active path at `CAR`. Check the count of four separate rotations before interpreting any averages.
+
+### Technical details
+
+```sh
+tmux new-session -d -s clperf10-returns-integrated -c /tmp/ctk-perf10-conventions 'PATH="/tmp/ctk-perf10-conventions/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf10-conventions/ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources tools/bench/uu.sh clperf10-returns-integrated > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-returns-integrated.log 2>&1'
+tmux new-session -d -s clperf10-app-integrated -c /tmp/ctk-perf10-conventions 'PATH="/tmp/ctk-perf10-conventions/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf10-conventions/ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources tools/bench/uu.sh clperf10-app-integrated > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-app-integrated.log 2>&1'
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/scripts/07-report.py ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-app-integrated.jsonl > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-app-integrated.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/scripts/07-report.py ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-returns-integrated.jsonl > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-returns-integrated.tsv
+sed -i 's/[ \t]*$//' ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-*.state.txt
+set -e
+ticket=ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension
+for name in clperf10-returns clperf10-app clperf10-returns-integrated clperf10-app-integrated; do
+  python3 -B "$ticket"/scripts/07-report.py "$ticket"/sources/"$name".jsonl > "$ticket"/sources/"$name".tsv
+done
+set -e
+ticket=ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension
+for name in clperf10-returns clperf10-app clperf10-returns-integrated clperf10-app-integrated; do
+  python3 -B "$ticket"/scripts/07-report.py "$ticket"/sources/"$name".jsonl | cmp "$ticket"/sources/"$name".tsv -
+  wc -l "$ticket"/sources/"$name".jsonl "$ticket"/sources/"$name".tsv
+done
+git diff --check 23216db..HEAD -- apps/common-lisp "$ticket"
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/design-doc/01-a-calling-convention-for-compiled-lisp-modules-and-precise-suspension.md --file-note "apps/common-lisp/src/world/structures.ts:Declare the allocation contract of the original structure reader" --file-note "apps/common-lisp/test/storage-pressure.test.ts:Test exact failure and cleanup under a reservation limit" --file-note "ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/scripts/07-report.py:Audit paired worker measurements and request replies" --file-note "ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-returns-integrated.tsv:Compare compiler setup and seven leaf programs across four engines" --file-note "ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-app-integrated.tsv:Compare restored request workers in balanced rotations"
+set -e
+docmgr task check --ticket CTK-CL-PERF-10 --id trf2
+docmgr changelog update --ticket CTK-CL-PERF-10 --entry 'Add verified packet and restored service comparisons on uu. Fold PERF-09 into the planner, keep actual lexical closures eligible, publish exact root scans and update the guide with Gate r11257, r11259 and r11264.'
+set -e
+docmgr doctor --ticket CTK-CL-PERF-10 --stale-after 30
+ticket=ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension
+for f in "$ticket"/{index,README}.md "$ticket"/{design-doc,log}/*.md; do
+  rg -o --no-filename --replace '$1' '\]\(([^)# ]+)\)' "$f" | while read -r link; do
+    test -f "$(dirname "$f")/$link" || { echo "missing $f $link"; exit 1; }
+  done
+done
+python3 -B "$ticket"/scripts/01-depth.py | cmp "$ticket"/sources/01-depth.tsv -
+wc -w "$ticket"/design-doc/*.md
+```

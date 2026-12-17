@@ -15,3 +15,7 @@ Implement packed continuations, linked peers and actual captured closures. Gate 
 ## 2026-12-16
 
 Protect restored and deferred ownership from copying. Gate r11174 passed 50 tests per mode and host including code retirement, storage refusal and nonlocal control.
+
+## 2026-12-16
+
+Add verified packet and restored service comparisons on uu. Fold PERF-09 into the planner, keep actual lexical closures eligible, publish exact root scans and update the guide with Gate r11257, r11259 and r11264.

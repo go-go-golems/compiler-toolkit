@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-calls.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/76-calls.ts, 77-returns.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/77-returns.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/clperf10-returns-integrated for ctk-perf10-conventions on tree 277d0ef238cb1066 (HEAD 5041306 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 277d0ef238cb1066 in 9.8 s
+submitted r11257: timing timing/clperf10-returns-integrated: 1 items, expected about 6 min (measured times)
+[1:02] r11257: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[2:02] r11257: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[3:02] r11257: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[4:01] r11257: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[5:02] r11257: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[6:02] r11257: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/clperf10-returns-integrated (r11257) on tree 277d0ef238cb1066 after 6:53: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 029fc59e6046; this checkout is tree 10a877c711ff8e1d)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11258: at its start 2 cores of other work (j11227 bench/timed; j11229 test/apps/common-lisp; j11256 bench/timed), load 5.61 7.44 6.06
+timed job j11258: at its end 4 cores of other work (j11227 bench/timed; j11268 bench/timed; j11270 test/apps/common-lisp; j11272 test/apps/workbench), load 4.89 5.10 5.48
+results: /tmp/ctk-perf10-conventions/ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-returns-integrated.jsonl, clperf10-returns-integrated.state.txt

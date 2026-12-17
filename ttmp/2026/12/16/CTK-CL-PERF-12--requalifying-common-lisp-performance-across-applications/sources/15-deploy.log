@@ -1,0 +1,276 @@
+
+added 40 packages in 2s
+e4389bd3d0ff966c28036df71f8a319fbb949745
+.gate.d/61-application.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/61-application.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 61-application.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/61-application.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree 236e4d9986eb against e544e74: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 49 demands, 49 items, about 136 core-minutes; expected about 15 min on idle hosts (configured times)
+    why: Transfer CTK Lisp file bytes across hosts and compare file phases with SBCL (g.join in 61-application.local.ts)
+    required    cl/file-sbcl                            x64        1 item    1.0 min on 1  3efaa576f655888d?
+    required    cl/file-receive                         x64        1 item    1.0 min on 1  937165d2a570cf8c?
+    required    cl/file-receive                         arm64      1 item    1.0 min on 1  5848bf4851b81480?
+    why: Restore a live ASDF system and invalidate same-date source and ASD edits (g.join in 61-application.local.ts)
+    required    cl/asdf-resume                          x64        1 item    2.0 min on 1  31e52dd9664b045d?
+    required    cl/asdf-resume                          arm64      1 item    2.0 min on 1  5e2f2c0c9a9dc67b?
+    why: Compare ASDF graph invalidation to direct expansion-provider reuse (g.join in 61-application.local.ts)
+    required    cl/asdf-edges                           x64        1 item    2.0 min on 1  118efc6e59eb22c4?
+    required    cl/asdf-edges                           arm64      1 item    2.0 min on 1  fcdc91fd86266072?
+    why: Exercise ASDF discovery, compilation, repeated loads and content-sensitive edits (g.join in 61-application.local.ts)
+    required    cl/asdf-sample                          x64        1 item    2.0 min on 1  c51326f679ef07aa?
+    required    cl/asdf-sample                          arm64      1 item    2.0 min on 1  a9663cea7ad7cf09?
+    why: Compile Alexandria and run upstream RT in both test modes (g.join in 61-application.local.ts)
+    required    cl/asdf-alexandria                      x64        1 item    2.0 min on 1  bb2ad0dcc8771473?
+    required    cl/asdf-alexandria                      arm64      1 item    2.0 min on 1  4803a5b4b98df692?
+    why: Compile CL-PPCRE and check the scanner and capture packets (g.join in 61-application.local.ts)
+    required    cl/asdf-cl-ppcre                        x64        1 item    2.0 min on 1  19b3c1bd75261698?
+    required    cl/asdf-cl-ppcre                        arm64      1 item    2.0 min on 1  477d9297b280cd63?
+    why: Compile Alexandria and its RT suite to native (g.join in 61-application.local.ts)
+    required    cl/asdf-native-alexandria               x64        1 item    6.0 min on 1  b4e968329756eff4?
+    required    cl/asdf-native-alexandria               arm64      1 item    6.0 min on 1  c92894c8b700af43?
+    why: Compile CL-PPCRE and its scanner to native (g.join in 61-application.local.ts)
+    required    cl/asdf-native-cl-ppcre                 x64        1 item    6.0 min on 1  a50af4da6aec10a4?
+    required    cl/asdf-native-cl-ppcre                 arm64      1 item    6.0 min on 1  bcb22bedc91a78c6?
+    why: Rebuild the service latency report after a macro edit and restore it (g.join in 61-application.local.ts)
+    required    cl/asdf-events                          x64        1 item    2.0 min on 1  11aa1eb014fdb0cc?
+    required    cl/asdf-events                          arm64      1 item    2.0 min on 1  ec00dbc91936dfc1?
+    why: Compile and run the latency report natively, then restore its session (g.join in 61-application.local.ts)
+    required    cl/asdf-native-events                   x64        1 item   16.0 min on 1  f6a0bfb284c7e538?
+    required    cl/asdf-native-events                   arm64      1 item   16.0 min on 1  9d15f443856043ea?
+    why: Compare both reports to a forced SBCL rebuild (g.join in 61-application.local.ts)
+    required    cl/asdf-events-reference                x64        1 item    2.0 min on 1  57497f5fd0c52c8c?
+    why: Compare ASDF pathnames and both upstream test operations on SBCL (g.join in 61-application.local.ts)
+    required    cl/asdf-reference                       x64        1 item    2.0 min on 1  8d73020d4b9d3b5b?
+    why: Verify static C signature check (g.join in 61-application.local.ts)
+    required    cl/ffi-drift                            x64        1 item    1.0 min on 1  7cf10dd8a8ddce50?
+    why: Exercise foreign operations through real C code (g.join in 61-application.local.ts)
+    required    cl/ffi                                  x64        1 item    1.0 min on 1  3df1d92b88064621?
+    required    cl/ffi                                  arm64      1 item    1.0 min on 1  046fdf958af2c85a?
+    why: Exercise SQLite callbacks and saved images (g.join in 61-application.local.ts)
+    required    cl/sqlite                               x64        1 item    3.0 min on 1  b04b756039e33cbe?
+    required    cl/sqlite                               arm64      1 item    3.0 min on 1  05a4b21e32dc5eff?
+    why: Inspect callback heap lifetimes after nested SQLite exits (g.join in 61-application.local.ts)
+    required    cl/ffi-release                          x64        1 item    3.0 min on 1  d610ba325e2ec92a?
+    why: Reopen live CTK images across processes, architectures and backends (process) (g.join in 61-application.local.ts)
+    required    cl/image-process                        x64        1 item    1.0 min on 1  41f9ff17112dbfa4?
+    required    cl/image-process                        arm64      1 item    1.0 min on 1  f387a5b68b72d1a3?
+    why: Reopen live CTK images across processes, architectures and backends (stress) (g.join in 61-application.local.ts)
+    required    cl/image-stress                         x64        1 item    1.0 min on 1  72a8e47f551df6e5?
+    required    cl/image-stress                         arm64      1 item    1.0 min on 1  4fb63bde1b7e7bca?
+    why: Reopen live CTK images across processes, architectures and backends (receive) (g.join in 61-application.local.ts)
+    required    cl/image-receive                        x64        1 item    1.0 min on 1  e94bd0cc47e595fb?
+    required    cl/image-receive                        arm64      1 item    1.0 min on 1  80ffb85fd18d74d1?
+    why: Reopen live CTK images across processes, architectures and backends (system) (g.join in 61-application.local.ts)
+    required    cl/image-system                         x64        1 item    1.0 min on 1  e9e08f89d13063fa?
+    required    cl/image-system                         arm64      1 item    1.0 min on 1  e2aafd2ad09f4c6e?
+    why: Run a saved database client before and after recompiling its provider (g.join in 61-application.local.ts)
+    required    cl/restored-query                       x64        1 item    6.0 min on 1  9682d615c2118010?
+    required    cl/restored-query                       arm64      1 item    6.0 min on 1  abe2cbcce75d7b1f?
+    why: Compare 77 original system construction programs and 10 file date programs with RT and SBCL (g.join in 61-application.local.ts)
+    required    cl/ansi-construction                    x64        1 item    2.0 min on 1  d05b6d53894efc6a?
+    why: Stage the private compiler twice and check isolated imports, CLI, native calls and negative controls (g.join in 61-application.local.ts)
+    required    cl/install-clean                        x64        1 item    1.0 min on 1  8962d238ce5a9bce?
+    required    cl/install-clean                        arm64      1 item    1.0 min on 1  123bbfebd8ff7a74?
+    why: Check source execution on Node 22 (g.join in 61-application.local.ts)
+    required    cl/install-node22                       x64        1 item    1.0 min on 1  087a250c1578f398?
+    why: Transfer Lisp compiled files and images between isolated consumers and resume the original installation (g.join in 61-application.local.ts)
+    required    cl/install-artifacts                    x64        1 item    1.0 min on 1  e2a26702bc6c3932?
+    required    cl/install-artifacts                    arm64      1 item    1.0 min on 1  da4fcbbc41f0ec9e?
+    why: Test three real compiled-file and image pairs against the installed Lisp reader (g.join in 61-application.local.ts)
+    required    cl/install-upgrade                      x64        1 item    1.0 min on 1  1323c2ec8a793569?
+    required    cl/install-upgrade                      arm64      1 item    1.0 min on 1  6a75a61d74db9327?
+    why: Load dependent ASDF systems and qualify incremental builds on an installed compiler (g.join in 61-application.local.ts)
+    required    cl/install-systems                      x64        1 item    4.0 min on 1  c762c5107ce694b0?
+    required    cl/install-systems                      arm64      1 item    4.0 min on 1  b2eb04930dafd98f?
+  --also cl/asdf-sample: test takes it already
+  --also cl/asdf-resume: test takes it already
+  --also cl/asdf-edges: test takes it already
+  --also cl/asdf-alexandria: test takes it already
+  --also cl/asdf-native-alexandria: test takes it already
+  --also cl/asdf-cl-ppcre: test takes it already
+  --also cl/asdf-native-cl-ppcre: test takes it already
+  --also cl/asdf-events: test takes it already
+  --also cl/asdf-native-events: test takes it already
+  --also cl/asdf-events-reference: test takes it already
+  --also cl/asdf-reference: test takes it already
+  --also cl/file-sbcl: test takes it already
+  --also cl/file-receive: test takes it already
+  --also cl/ffi: test takes it already
+  --also cl/ffi-drift: test takes it already
+  --also cl/sqlite: test takes it already
+  --also cl/ffi-release: test takes it already
+  --also cl/restored-query: test takes it already
+  --also cl/ansi-construction: test takes it already
+  --also cl/image-process: test takes it already
+  --also cl/image-stress: test takes it already
+  --also cl/image-receive: test takes it already
+  --also cl/image-system: test takes it already
+  --also cl/install-clean: test takes it already
+  --also cl/install-node22: test takes it already
+  --also cl/install-artifacts: test takes it already
+  --also cl/install-upgrade: test takes it already
+  --also cl/install-systems: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 61-application.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/61-application.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test worktree for ctk-perf12-15-deploy on tree 236e4d9986ebb5c1 (HEAD e4389bd): 49 demands, 49 items before listing
+  required    cl/file-sbcl                        x64
+  required    cl/file-receive                     x64
+  required    cl/file-receive                     arm64
+  required    cl/asdf-resume                      x64
+  required    cl/asdf-resume                      arm64
+  required    cl/asdf-edges                       x64
+  required    cl/asdf-edges                       arm64
+  required    cl/asdf-sample                      x64
+  required    cl/asdf-sample                      arm64
+  required    cl/asdf-alexandria                  x64
+  required    cl/asdf-alexandria                  arm64
+  required    cl/asdf-cl-ppcre                    x64
+  required    cl/asdf-cl-ppcre                    arm64
+  required    cl/asdf-native-alexandria           x64
+  required    cl/asdf-native-alexandria           arm64
+  required    cl/asdf-native-cl-ppcre             x64
+  required    cl/asdf-native-cl-ppcre             arm64
+  required    cl/asdf-events                      x64
+  required    cl/asdf-events                      arm64
+  required    cl/asdf-native-events               x64
+  required    cl/asdf-native-events               arm64
+  required    cl/asdf-events-reference            x64
+  required    cl/asdf-reference                   x64
+  required    cl/ffi-drift                        x64
+  required    cl/ffi                              x64
+  required    cl/ffi                              arm64
+  required    cl/sqlite                           x64
+  required    cl/sqlite                           arm64
+  required    cl/ffi-release                      x64
+  required    cl/image-process                    x64
+  required    cl/image-process                    arm64
+  required    cl/image-stress                     x64
+  required    cl/image-stress                     arm64
+  required    cl/image-receive                    x64
+  required    cl/image-receive                    arm64
+  required    cl/image-system                     x64
+  required    cl/image-system                     arm64
+  required    cl/restored-query                   x64
+  required    cl/restored-query                   arm64
+  required    cl/ansi-construction                x64
+  required    cl/install-clean                    x64
+  required    cl/install-clean                    arm64
+  required    cl/install-node22                   x64
+  required    cl/install-artifacts                x64
+  required    cl/install-artifacts                arm64
+  required    cl/install-upgrade                  x64
+  required    cl/install-upgrade                  arm64
+  required    cl/install-systems                  x64
+  required    cl/install-systems                  arm64
+  --also cl/asdf-sample: test takes it already
+  --also cl/asdf-resume: test takes it already
+  --also cl/asdf-edges: test takes it already
+  --also cl/asdf-alexandria: test takes it already
+  --also cl/asdf-native-alexandria: test takes it already
+  --also cl/asdf-cl-ppcre: test takes it already
+  --also cl/asdf-native-cl-ppcre: test takes it already
+  --also cl/asdf-events: test takes it already
+  --also cl/asdf-native-events: test takes it already
+  --also cl/asdf-events-reference: test takes it already
+  --also cl/asdf-reference: test takes it already
+  --also cl/file-sbcl: test takes it already
+  --also cl/file-receive: test takes it already
+  --also cl/ffi: test takes it already
+  --also cl/ffi-drift: test takes it already
+  --also cl/sqlite: test takes it already
+  --also cl/ffi-release: test takes it already
+  --also cl/restored-query: test takes it already
+  --also cl/ansi-construction: test takes it already
+  --also cl/image-process: test takes it already
+  --also cl/image-stress: test takes it already
+  --also cl/image-receive: test takes it already
+  --also cl/image-system: test takes it already
+  --also cl/install-clean: test takes it already
+  --also cl/install-node22: test takes it already
+  --also cl/install-artifacts: test takes it already
+  --also cl/install-upgrade: test takes it already
+  --also cl/install-systems: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: tree 236e4d9986ebb5c1 is there
+bling: tree 236e4d9986ebb5c1 is there
+submitted r11326: test worktree: 49 items, expected about 20 min (measured times)
+  cl/ansi-construction: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:03] r11326: 0 of 49 items have an outcome; 0 jobs running, 49 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[2:00] r11326: 1 of 49 items have an outcome; 1 job running, 47 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[3:02] r11326: 4 of 49 items have an outcome; 0 jobs running, 45 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[4:05] r11326: 4 of 49 items have an outcome; 0 jobs running, 45 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[5:07] r11326: 4 of 49 items have an outcome; 3 jobs running, 42 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[6:00] r11326: 4 of 49 items have an outcome; 7 jobs running, 38 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[7:01] r11326: 5 of 49 items have an outcome; 10 jobs running, 34 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[8:04] r11326: 6 of 49 items have an outcome; 9 jobs running, 34 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[9:05] r11326: 7 of 49 items have an outcome; 9 jobs running, 33 queued, 0 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[10:02] r11326: 9 of 49 items have an outcome; 12 jobs running, 28 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[11:04] r11326: 12 of 49 items have an outcome; 9 jobs running, 28 queued, 0 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[12:04] r11326: 30 of 49 items have an outcome; 3 jobs running, 16 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[13:04] r11326: 30 of 49 items have an outcome; 3 jobs running, 16 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[14:02] r11326: 30 of 49 items have an outcome; 3 jobs running, 16 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[15:02] r11326: 31 of 49 items have an outcome; 2 jobs running, 16 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[16:00] r11326: 32 of 49 items have an outcome; 1 job running, 16 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[17:03] r11326: 32 of 49 items have an outcome; 1 job running, 16 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[18:00] r11326: 32 of 49 items have an outcome; 3 jobs running, 14 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[19:02] r11326: 32 of 49 items have an outcome; 3 jobs running, 14 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[20:04] r11326: 34 of 49 items have an outcome; 3 jobs running, 12 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[21:01] r11326: 35 of 49 items have an outcome; 3 jobs running, 11 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[22:02] r11326: 36 of 49 items have an outcome; 3 jobs running, 10 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[23:03] r11326: 37 of 49 items have an outcome; 3 jobs running, 9 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[24:03] r11326: 39 of 49 items have an outcome; 3 jobs running, 7 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[25:03] r11326: 46 of 49 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test worktree (r11326) on tree 236e4d9986ebb5c1 after 26:02: 49 items, 49 run, 0 shared, 0 already proven
+  narrowed to --suites cl/asdf-sample,cl/asdf-resume,cl/asdf-edges,cl/asdf-alexandria,cl/asdf-native-alexandria,cl/asdf-cl-ppcre,cl/asdf-native-cl-ppcre,cl/asdf-events,cl/asdf-native-events,cl/asdf-events-reference,cl/asdf-reference,cl/file-sbcl,cl/file-receive,cl/ffi,cl/ffi-drift,cl/sqlite,cl/ffi-release,cl/restored-query,cl/ansi-construction,cl/image-process,cl/image-stress,cl/image-receive,cl/image-system,cl/install-clean,cl/install-node22,cl/install-artifacts,cl/install-upgrade,cl/install-systems: part of test's plan
+pass  cl/file-sbcl @x64                    uu        ok 1
+pass  cl/file-receive @x64                 uu        ok 1
+pass  cl/file-receive @arm64               bling     ok 1
+pass  cl/asdf-resume @x64                  uu        ok 1
+pass  cl/asdf-resume @arm64                bling     ok 1
+pass  cl/asdf-edges @x64                   uu        ok 1
+pass  cl/asdf-edges @arm64                 bling     ok 1
+pass  cl/asdf-sample @x64                  uu        ok 1
+pass  cl/asdf-sample @arm64                bling     ok 1
+pass  cl/asdf-alexandria @x64              uu        ok 1
+pass  cl/asdf-alexandria @arm64            bling     ok 1
+pass  cl/asdf-cl-ppcre @x64                uu        ok 1
+pass  cl/asdf-cl-ppcre @arm64              bling     ok 1
+pass  cl/asdf-native-alexandria @x64       uu        ok 1
+pass  cl/asdf-native-alexandria @arm64     bling     ok 1
+pass  cl/asdf-native-cl-ppcre @x64         uu        ok 1
+pass  cl/asdf-native-cl-ppcre @arm64       bling     ok 1
+pass  cl/asdf-events @x64                  uu        ok 1
+pass  cl/asdf-events @arm64                bling     ok 1
+pass  cl/asdf-native-events @x64           uu        ok 1
+pass  cl/asdf-native-events @arm64         bling     ok 1
+pass  cl/asdf-events-reference @x64        uu        ok 1
+pass  cl/asdf-reference @x64               uu        ok 1
+pass  cl/ffi-drift @x64                    uu        ok 1
+pass  cl/ffi @x64                          uu        ok 1
+pass  cl/ffi @arm64                        bling     ok 1
+pass  cl/sqlite @x64                       uu        ok 1
+pass  cl/sqlite @arm64                     bling     ok 1
+pass  cl/ffi-release @x64                  uu        ok 1
+pass  cl/image-process @x64                uu        ok 1
+pass  cl/image-process @arm64              bling     ok 1
+pass  cl/image-stress @x64                 uu        ok 1
+pass  cl/image-stress @arm64               bling     ok 1
+pass  cl/image-receive @x64                uu        ok 1
+pass  cl/image-receive @arm64              bling     ok 1
+pass  cl/image-system @x64                 uu        ok 1
+pass  cl/image-system @arm64               bling     ok 1
+pass  cl/restored-query @x64               uu        ok 1
+pass  cl/restored-query @arm64             bling     ok 1
+pass  cl/ansi-construction @x64            uu        ok 1
+pass  cl/install-clean @x64                uu        ok 1
+pass  cl/install-clean @arm64              bling     ok 1
+pass  cl/install-node22 @x64               uu        ok 1
+pass  cl/install-artifacts @x64            uu        ok 1
+pass  cl/install-artifacts @arm64          bling     ok 1
+pass  cl/install-upgrade @x64              uu        ok 1
+pass  cl/install-upgrade @arm64            bling     ok 1
+pass  cl/install-systems @x64              uu        ok 1
+pass  cl/install-systems @arm64            bling     ok 1
+removed .gate.d/61-application.local.ts

@@ -1,0 +1,45 @@
+r11326 cl/install-systems @x64 (job j11374 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11374/log, its last 43 lines:
+    | #gate node_modules ready
+    | cached input ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc/cl-asdf/make-asdf.sh
+    | #gate cl/install-systems: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/84-systems.mjs /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11374/work /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11374/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-17T03:14:22.715Z
+    | #gate enforced: 603 of the tree's 11312 files (its declared inputs), traced
+    | tools linux x64 v24.18.0 11.16.0 cc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0 GNU ld (GNU Binutils for Ubuntu) 2.38
+    | production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+    | inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+    | built node 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4 349 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | built npm 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4 349 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | A unchecked cold
+    | installed v24.18.0 x64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4"}
+    | cold compiled ["macros","logic"] loaded ["macros","logic"]
+    | call 41 native entries 4
+    | call 42 native entries 4
+    | same session compiled [] loaded []
+    | call 43 native entries 4
+    | call 44 native entries 4
+    | saved 4515898 9bcfca593808f317b7d8c64af9874af11853b7cb7b14fe28e1af0ffbcfcce9b3
+    | B checked restore
+    | installed v24.18.0 x64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4"}
+    | restored 9bcfca593808f317b7d8c64af9874af11853b7cb7b14fe28e1af0ffbcfcce9b3
+    | start 45 native entries 4
+    | resumed load compiled [] loaded []
+    | call 46 native entries 4
+    | call 47 native entries 4
+    | B checked warm, provider edit, repair
+    | installed v24.18.0 x64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4"}
+    | new session compiled [] loaded ["macros","logic"]
+    | call 41 native entries 4
+    | call 42 native entries 4
+    | provider edit compiled ["macros","logic"] loaded ["macros","logic"]
+    | call 42 native entries 4
+    | call 44 native entries 4
+    | dependent inputs [["/sample/provider.asd","dd7f2f0721e24ba9b41abdb45be6c910c613f1ed48eeeb74533287f7f279d822"],["/sample/macros.lisp","1867138a33fc5389d3ac2b31823be480af3d78ea8da5ba7853cad5250c4a1fee"],["/cache/sample/macros.ctkfasl","b968d00d080dfbb944bedd78f2d788984803ab94ec9ebc7c76d331c8852127e9"],["/sample/client.asd","9ecdc210c48032fc57e0f6a1527a4ba29694b2530c6dd4028b26f0d21714a8c7"],["/sample/logic.lisp","e0361b0a815363f2ef62c720fb309a8a05ab9a425807c02a7cf2db40e5df8729"]]
+    | repair client compiled ["logic"] loaded ["logic"]
+    | call 42 native entries 4
+    | call 44 native entries 4
+    | A unchecked clean build of edited provider
+    | installed v24.18.0 x64 ASDF 3.3.7.3 {"bootstrap":"/cl-asdf/","sources":["/sample/"],"artifacts":"/cache/","revision":"2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4"}
+    | clean rebuild compiled ["macros","logic"] loaded ["macros","logic"]
+    | call 42 native entries 4
+    | call 44 native entries 4

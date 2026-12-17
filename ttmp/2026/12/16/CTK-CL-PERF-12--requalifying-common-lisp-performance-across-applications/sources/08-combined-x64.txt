@@ -1,0 +1,36 @@
+r11410 cl/qualified-composition @x64 (job j11411 on uu): 1 item did not pass
+  cl/qualified-composition: fail: cl/qualified-composition on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11411/log / cl/qualified-composition/ok on uu: 0 passed, expected at least 1; 1 failed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11411/log, its last 33 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/qualified-composition: bash -ec "$@"; TK_CHECKS=1 "$@" composed python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-check.py node --conditions=ctk-source --stack-size=4000
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11411/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23; whole; 2026-12-17T03:44:34.452Z
+    | #gate enforced: 559 of the tree's 11476 files (its declared inputs), traced
+    | node:internal/modules/run_main:107
+    |     triggerUncaughtException(
+    |     ^
+    |
+    | AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    |
+    | 1156 !== 2
+    |
+    |     at exercise (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11411/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-composed.mjs:113:12)
+    |     at consume (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11411/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-composed.mjs:200:14)
+    |     at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j11411/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-composed.mjs:228:6
+    |     at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    |     at async node:internal/modules/esm/loader:643:26
+    |     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+    |   generatedMessage: true,
+    |   code: 'ERR_ASSERTION',
+    |   actual: 1156,
+    |   expected: 2,
+    |   operator: 'strictEqual',
+    |   diff: 'simple'
+    | }
+    |
+    | Node.js v24.18.0
+    | Traceback (most recent call last):
+    |   File "/home/manuel/ctk-uu/gated/jobs/0cfb9f-j11411/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-check.py", line 11, in <module>
+    |     run([*sys.argv[1:],worker,work,phase],check=True)
+    |   File "/usr/lib/python3.10/subprocess.py", line 526, in run
+    |     raise CalledProcessError(retcode, process.args,
+    | subprocess.CalledProcessError: Command '['node', '--conditions=ctk-source', '--stack-size=4000', PosixPath('/home/manuel/ctk-uu/gated/jobs/0cfb9f-j11411/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-composed.mjs'), '/home/manuel/ctk-uu/gated/jobs/0cfb9f-j11411/tmp/composed-lisp-95szsf8o', 'train']' returned non-zero exit status 1.

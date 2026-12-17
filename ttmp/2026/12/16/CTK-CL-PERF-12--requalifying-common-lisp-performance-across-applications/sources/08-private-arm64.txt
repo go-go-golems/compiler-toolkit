@@ -1,0 +1,18 @@
+r11416 cl/qualified-composition @arm64 (job j11418 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11418/log, its last 16 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/qualified-composition: bash -ec "$@"; TK_CHECKS=1 "$@" composed python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-check.py node --conditions=ctk-source --stack-size=4000
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11418/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T03:47:02.702Z
+    | #gate enforced: 559 of the tree's 11489 files (its declared inputs), traced
+    | COMPOSED {"phase":"train","arch":"arm64","programs":11,"selected":0,"offered":0,"stackRuns":0,"stackPeers":0,"stackServices":0,"stackFaults":0,"stackResumes":0,"stackScans":0,"fast":0,"misses":0}
+    | COMPOSED {"phase":"size","arch":"arm64","programs":11,"selected":11,"offered":12,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}
+    | COMPOSED {"phase":"publish","arch":"arm64","programs":11,"hits":0,"selected":11,"offered":12,"capacity":205520,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}
+    | COMPOSED {"phase":"hit","arch":"arm64","programs":11,"hits":3,"selected":11,"offered":12,"capacity":205520,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}
+    | COMPOSED {"phase":"evict","arch":"arm64","programs":11,"hits":3,"selected":11,"offered":12,"capacity":205520,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}
+    | COMPOSED {"phase":"rebuild","arch":"arm64","programs":11,"hits":0,"selected":11,"offered":12,"capacity":205520,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}
+    | COMPOSED {"phase":"train","arch":"arm64","programs":11,"selected":0,"offered":0,"stackRuns":0,"stackPeers":0,"stackServices":0,"stackFaults":0,"stackResumes":0,"stackScans":0,"fast":0,"misses":0}
+    | COMPOSED {"phase":"size","arch":"arm64","programs":11,"selected":11,"offered":12,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}
+    | COMPOSED {"phase":"publish","arch":"arm64","programs":11,"hits":0,"selected":11,"offered":12,"capacity":205520,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}
+    | COMPOSED {"phase":"hit","arch":"arm64","programs":11,"hits":3,"selected":11,"offered":12,"capacity":205520,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}
+    | COMPOSED {"phase":"evict","arch":"arm64","programs":11,"hits":3,"selected":11,"offered":12,"capacity":205520,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}
+    | COMPOSED {"phase":"rebuild","arch":"arm64","programs":11,"hits":0,"selected":11,"offered":12,"capacity":205520,"stackRuns":12,"stackPeers":8,"stackServices":7,"stackFaults":1,"stackResumes":10,"stackScans":1,"fast":18,"misses":2}

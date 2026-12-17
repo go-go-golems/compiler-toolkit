@@ -1,0 +1,6 @@
+PASS after 26.0 min  test worktree on 236e4d9986ebb5c1 (r11326)
+  49 items run
+  narrowed to --suites cl/asdf-sample,cl/asdf-resume,cl/asdf-edges,cl/asdf-alexandria,cl/asdf-native-alexandria,cl/asdf-cl-ppcre,cl/asdf-native-cl-ppcre,cl/asdf-events,cl/asdf-native-events,cl/asdf-events-reference,cl/asdf-reference,cl/file-sbcl,cl/file-receive,cl/ffi,cl/ffi-drift,cl/sqlite,cl/ffi-release,cl/restored-query,cl/ansi-construction,cl/image-process,cl/image-stress,cl/image-receive,cl/image-system,cl/install-clean,cl/install-node22,cl/install-artifacts,cl/install-upgrade,cl/install-systems: part of test's plan
+  (judged by the expectations it was submitted with, config ab9b65c2bdd2; this checkout is tree b564125e1ee53936)
+  from HEAD e4389bd on a detached HEAD, worktree /tmp/ctk-perf12-15-deploy
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

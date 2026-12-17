@@ -368,3 +368,56 @@ The six policies are original VM, integrated VM, original first-entry, integrate
 The client charges through the first validated service readiness boundary and records 1,000 verified REPORT and PING replies per measured worker. The training, sizing, cold publication, changed-data verification and build invalidation workers use the short correctness protocol. Their process durations are separately recorded in the timing request. Charge the relevant preparation costs explicitly when considering a new installation. The full deployment policy is an experiment. The earlier matched trials preclude claiming a benefit from profile eligibility alone.
 
 [The Gate configuration](../gate/86-services.ts) uses CL-017's verified sources, CL-018's staging inputs and the same pinned system definitions as the original trial. Use it instead of the graph configuration for this timing request. Data on the test workers and on the dedicated timing CPU are different evidence.
+
+## 11. Verifying the combined execution contract
+
+A successful test of the application service proves the reported answers and the exercised paths on that input. It does not force a collection at a precise instruction or stop the debugger inside a native call. The [combined fixture](../scripts/08-composed.mjs) introduces those observations on purpose. The [driver](../scripts/08-check.py) runs a new process for each phase. The [Gate suite](../gate/84-composed.ts) repeats the entire process family with toolkit checks off and on for each architecture.
+
+### Follow the ownership graph
+
+```text
+a Lisp image with three source files and a separate data initializer
+  │
+  ├── training VM → record 11 programs → reject the record on an edited image
+  │
+  └── verify identity → choose 11 of 12 offered programs by key
+                           │
+                           ├── size three groups without a store
+                           ├── publish three native products
+                           ├── load all three in a fresh worker
+                           ├── load all three, evict files, execute using live mappings
+                           └── change build id and republish after explicit eviction
+```
+
+The first consumer runs the same semantic checks on bytecode as subsequent consumers run with native code. Collection triggered before the child allocates uses the ordinary scanner for the first three native consumers and the native scanner in the last two. A malformed assumption about heap internals would be costly here. The test subclass keeps its hook in true JavaScript private fields. The runtime's TypeScript `private count` is an ordinary property at execution time.
+
+There are two distinct checks of product admission. The algebra of capacity for a store containing exactly the requested products is
+
+```text
+capacity = sum of payload sizes + number of products × 32 SHA-256 bytes
+```
+
+An already full store in [the event experiment](../scripts/07-event.py) must miss every product after a build revision. It refuses to publish the replacements while the prior records still consume the entire capacity. Verify zero hits, five misses, five skipped publications and unchanged file hashes. [The store implementation](../../../../../../packages/run/src/native/window-store.ts) makes eviction explicit. In the composed fixture the store removes the files **after** opening working executable mappings. Every operation must remain correct and close must account for every release. A later process has free space and can publish the new build. This separates invalidation, storage admission and executable lifetime.
+
+### Force an actual suspended root
+
+Construct a fresh Lisp pair `token`. The host retains it during the test. A parent allocates a new pair containing the token and calls an independently compiled child which also allocates. The retained token has no reference back to the first new pair. That first pair is reachable only from the waiting parent's private storage.
+
+```text
+retain-pair(token)
+    saved = CONS(token, NIL)
+    child = reverse-pair(token)
+        immediately before CONS(NIL, token), collect
+        during root enumeration change *VISIBLE* from T to NIL
+    return three values (saved, child, *VISIBLE*)
+```
+
+After returning, check both pairs’ fields by identity, the exact number of watched allocations and the fresh dynamic value. Retaining the token cannot protect a pair that refers to it. A correct result together with a positive scan counter demonstrates that the private stack supplied the missing edge. The test also checks the debugger's reconstructed frames during a failed `CAR`, collects during reentry, supplies a value through a nonlocal restart and requires exactly one cleanup.
+
+Exercise direct and dynamic calls with empty, single and over-width returns. Change a vector element to a string containing a supplementary Unicode character and collect. Replace the `SVREF` procedure with Lisp that increments a visible counter. Require the new result exactly once and verify the original again after restoring the binding. Recompile a factory at the same filename. Its earlier closure must still read its saved value even while new closures return a different one. Finally, execute an untrained function at that same file without installing any extra unit.
+
+### Observe the path
+
+[Gate r11416](../sources/08-private.log) passed the fresh-process matrix on [x64](../sources/08-private-x64.txt) and [arm64](../sources/08-private-arm64.txt). In each compiled process the workload recorded 12 private runs, eight peer entries, seven host services, ten resumptions, one private root scan, one completed fault, 18 fast operations and two guard misses. Both configured scanners produced the same observations. The three-product capacities were 51,256 bytes and 205,520 bytes respectively. Different product sizes are expected. The checks concern answers, observation, measured admission and ownership.
+
+The first two attempts exposed an instrumentation mistake. The JavaScript subclass used `count` and therefore changed the heap's object count. Both [the first failure](../sources/08-combined-x64.txt) and [the attempted filter](../sources/08-identity-x64.txt) are preserved. The latter made it clear that filtering by argument identity was insufficient without private storage for the test counter. The corrected method is `CollectInChild.watch`.

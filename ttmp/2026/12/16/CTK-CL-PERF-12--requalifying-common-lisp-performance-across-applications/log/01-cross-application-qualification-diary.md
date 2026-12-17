@@ -369,3 +369,69 @@ set -e; python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-perf
 ### Evidence formatting
 
 `git diff --cached --check` reported `clperf12-package-graph-builds.tsv:4: trailing whitespace.` and the analogous trailing empty fields in all six SBCL worker lines. The table writer now prints `NA` for measurements the runtime does not supply. I regenerated both tables and the paired contrasts from the unmodified JSON lines.
+
+## Step 6: Force a scan, a debugger stop and explicit eviction in a feedback deployment
+
+I added a second, deterministic consumer specifically for cases the application workload cannot reliably exercise. It shares the public training, installation, debugger, native and heap interfaces. It does not depend on a time threshold or a special production entry point.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Requalify the new paths on a separate workload and review the toolkit before changing any defaults.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+After `42798df` I added `08-composed.mjs`, `08-check.py` and `84-composed.ts` to the ticket. The VM trains on the checked scenario, leaving one same-file program unseen. Consumers group the selected programs by file and execute the same assertions with ordinary and native scanning. The fixture first measures how many bytes the checked products need, then exercises admission, hits, deletion while live and rebuilding. Section 11 of the guide describes the exact evidence.
+
+### Why
+
+The release needs actual positive evidence of the new execution path even if an existing conformance suite never selects its plans. A collection triggered by a child can expose an unrooted parent value even when ordinary answer checks pass.
+
+### What worked
+
+The final request `r11416` passed on x64 and arm64 in both checks modes. Each compiled worker recorded eight peer entries, ten resumptions, a fault in an approved service, one private scan and two missed guards. Every process closed every mapping. `r11295` also passed all 2,698 checkpoint items, of which 435 ran and 2,263 reused evidence. The Common Lisp tests reported 969 per architecture and mode. `r11326` passed all 49 deployment items and `r11302` all 23 pressure items. The full edit cohorts recorded 4,129 edits and 26,534 packets.
+
+### What didn't work
+
+In `r11410` the VM reported `1156 !== 2` on x64 and `1157 !== 2` on arm64 at `08-composed.mjs:113:12`. I first suspected unrelated allocations and narrowed the hook to a fresh token. The next run, `r11413`, still failed with `Error: peer.lisp:123: Expected values to be strictly equal:` and `1157 !== 2`. The fixture inherited an existing `private count` property from `Heap`. A TypeScript field declared private is still addressable by ordinary JavaScript. The test had changed it. I isolated both fields with `#token` and `#calls` and kept the precise token predicate. These failed runs provide no production correctness evidence.
+
+### What I learned
+
+The existing two release versions differ in 19 package inputs. The shared toolkit packages did not change between `e544e74` and `e4389bd`. The appropriate place for the new composition check is the Lisp ticket, using the shared scheduler, scanner interface and window store as they stand.
+
+### What was tricky to build
+
+The test must retain the token without retaining the pair that the parent constructs from it. A root from the token back to that pair would accidentally make an incorrect private scan pass. The callback modifies a resident binding so continuing with an out-of-date cached projection would also fail.
+
+### What warrants a second pair of eyes
+
+Inspect the hook's two private fields and the exact count assertions. Check that changing a function cell increments the replacement counter exactly once and that the subsequent report uses the original definition. The controlled full-store revision and the explicit eviction exercise different behaviors.
+
+### What should be done in the future
+
+Complete the four timed release comparisons, gather final upstream evidence and reconcile the full regression inventory. Summarize the separate packet-copy experiment without admitting an optimization that changes an observable argument.
+
+### Code review instructions
+
+Read `scripts/08-composed.mjs` from `exercise` to `consume`. The logs `08-private-x64.txt` and `08-private-arm64.txt` contain two complete sets of worker results each. Cross-check them with the independent evidence from the broader deploy and pressure requests.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/84-composed.ts
+tmux new-session -d -s 'ctk-p12-08-combined' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --no-supersede --also cl/qualified-composition --suites cl/qualified-composition ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/08-combined.log 2>&1'
+tmux new-session -d -s 'ctk-p12-08-identity' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --no-supersede --also cl/qualified-composition --suites cl/qualified-composition ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/08-identity.log 2>&1'
+tmux new-session -d -s 'ctk-p12-08-private' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --no-supersede --also cl/qualified-composition --suites cl/qualified-composition ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/08-private.log 2>&1'
+tmux new-session -d -s 'ctk-capture-r11302' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -eo pipefail; ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11302 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/16-pressure.status.txt && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/14-receipts.sh ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate r11302 pressure ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources && echo SAVED-r11302 ) >/tmp/ctk-clperf07-staging.xYipaT7w/capture-r11302.log 2>&1'
+tmux new-session -d -s 'ctk-capture-r11326' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -eo pipefail; ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11326 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/15-deploy.status.txt && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/14-receipts.sh ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate r11326 deploy ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources && echo SAVED-r11326 ) >/tmp/ctk-clperf07-staging.xYipaT7w/capture-r11326.log 2>&1'
+tmux new-session -d -s 'ctk-capture-r11295' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -eo pipefail; ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11295 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/12-integrated.status.txt && true && echo SAVED-r11295 ) >/tmp/ctk-clperf07-staging.xYipaT7w/capture-r11295.log 2>&1'
+```

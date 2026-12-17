@@ -1,0 +1,10 @@
+r11188 cl/library-profile @x64 (job j11189 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11189/log, its last 8 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/library-profile: bash -ec TK_CHECKS=1 "$@" ctk python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/05-study.py /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc probe
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11189/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-17T02:39:01.940Z
+    | #gate enforced: 576 of the tree's 11118 files (its declared inputs), traced
+    | PROFILE f591e504b68f7affd8cd854e649de0882ede2b676b1d0df52c97cc149b81234c calls 1268 programs 31 eligible {'total_eligible': 2300, 'total_direct': 5504, 'library_programs': 23} operator >=
+    | LEADERS {'frequency': [1467], 'work': [1561], 'second': [1553], 'pair': [1561, 1553], 'dense': [1531, 1540, 1553, 1561]}
+    | PRODUCTS linked 2 bytes 215696 capacity 215760 hits 2 new build misses 2 new site misses 2

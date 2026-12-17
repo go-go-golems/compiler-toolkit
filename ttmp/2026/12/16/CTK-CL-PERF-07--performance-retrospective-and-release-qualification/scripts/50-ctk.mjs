@@ -16,12 +16,12 @@ export function deploy(session, mode, selected, select = application) {
     .groupBy(e => { selected.push(e.file); return e.file; }));
 }
 
-export async function serve(mode, trial, configure = deploy) {
+export async function serve(mode, trial, configure = deploy, open = restore) {
   let observe;
   assert(['vm','entry','group'].includes(mode));
   const files = nodeFiles(process.cwd());
   const selected = [];
-  const s = restore(readFileSync('app.core'), session => {
+  const s = open(readFileSync('app.core'), session => {
     const app = systems(session.readEval(), files).sources('/cl-alexandria', '/cl-ppcre', '/event-report')
       .artifacts('/cache/', 'ctk-cl-017');
     observe = configure(session, mode, selected);

@@ -15,3 +15,7 @@ Guide 9e44fce delivered to reMarkable by the coordinator. Merge the shared PERF-
 ## 2026-12-16
 
 Implement image-bound training and replay at f2be626. Resolve accepted targets on each deployment plan and preserve backend ownership across equal group labels. Focused checks r11152 and r11166 passed on both hosts.
+
+## 2026-12-16
+
+Implement per-program backend choice at b9de4d1. Match public entry records to independent VM and proof workers. Fresh-process, held-out answer and product checks passed in r11188 on uu and r11201 on uu and bling with a separate SBCL reference.

@@ -267,3 +267,66 @@ Read `InstallPlan.install` and `Machine.activate` beside the dynamic tests in `i
 ### Technical details
 
 The working clock jumped by several hours between the earlier Gate receipt and staging the implementation commit. The execution times above come from Gate receipts. They do not include that gap.
+
+## Step 5: Derive a library cohort and prove reuse between independent processes
+
+**Previous implementation commit:** `b9de4d1` — `feat(cl): choose per-program backends and partition compatible install groups`.
+
+The service now has three independent sources of evidence. A census counts dispatched operations, public feedback counts function entries and a proof-only backend describes eligible operator sites. The application imports none of the study scripts. The study itself requests normal compiler stages instead of copying the native operator eligibility rules into Python.
+
+### Prompt Context
+
+**User prompt:** Same request as Step 1. The coordinator requested comparison of real cohorts, including visible negative decisions, and authorized two additions to the existing PERF-07 protocol.
+
+**Assistant interpretation:** Validate both the public API and the chosen deployment on real workloads before the controlled study. Keep fresh processes and compare application output to SBCL independently.
+
+**Inferred user intent:** Avoid a new optimization that saves instructions on paper but costs more time in deployment.
+
+### What I did
+
+- Extended `50-ctk.mjs` with an image-opening callback and `50-drive.py` with an explicit expected response, a reusable block checker and a timed launch-to-ready measurement. Preserved the existing service interface for the earlier studies.
+- Added [the driver](../scripts/05-study.py), [Node worker](../scripts/05-worker.mjs), [policy calibration](../scripts/05-policy.py), [independent changed input](../scripts/05-heldout.txt) and [result reader](../scripts/06-read.py). The initial selector screens the library cohort using both aggregate fraction and absolute count relative to the observed library population.
+- Ran `tmux new-session -d -s ctk11-proof -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/library-profile --arch x64 --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/05-proof.log 2>&1"`. Captured the result via `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11188 cl/library-profile --tail 20`.
+- Extended the suite from a fresh-process proof to all scheduling and guard variants, with a separate SBCL command. Ran `tmux new-session -d -s ctk11-service -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/library-profile,cl/library-reference --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/05-service.log 2>&1"`. Captured both the reference and service jobs using `gate log r11201 cl/library-reference --tail 12` and `gate log r11201 cl/library-profile --tail 29` through the same client.
+- Removed mutable fields and update methods from the public observation handles. A private counter can change through the recording owner while callers hold a frozen view. Ran `tmux new-session -d -s ctk11-views -c /tmp/ctk-perf11-library "ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dff0225 --suites cl/feedback --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/sources/05-views.log 2>&1"` for the new JavaScript immutability check.
+
+### Why
+
+A standalone consumer test which shares a JavaScript object with the producer can accidentally measure already-open code. Here each process exits before the next starts. Only the exact image, bounded profile, external selection data and owner-only products cross the process boundary.
+
+### What worked
+
+- [r11188](../sources/05-proof.log) passed the initial x86-64 probe. Its candidate operators included 2,300 of 5,504 direct library calls. Two products totaling 215,696 bytes were stored, hit with a different input and independently invalidated by a build or site change.
+- [r11201](../sources/05-service.log) passed on both architectures. The [job records](../sources/05-service.txt) identify two groups from 4 programs on each host. The [SBCL job](../sources/05-reference.txt) confirmed both training and held-out replies. The latter includes two rejected input lines, a new service name, and status and latency values at the decision boundaries.
+- [r11221](../sources/05-views.log) confirmed that JavaScript cannot overwrite a view while its counts continue to advance. Both architecture checks passed.
+- The corpus ranks maximum entry count and maximum dispatch count differently. On both hosts the four-program candidate removed 13,230 VM instructions per training report, yet omitting a comparison left this metric unchanged. Generated work must be measured separately.
+
+### What didn't work
+
+`ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --help |grep -E 'arch|host|request' |head -8` reported `gate: unknown argument --help`. The Gate user guide section 4.4 documents `--arch x64` and focused suite selection. Early `gate log r11188` queries while the job was active had no completed items. The final log was available once the request finished.
+
+### What I learned
+
+Each producer's digest and a few VM counts differed. The cohort remained the same on the checked hosts. Matching exact bytes within each study permits this variation without assuming identical generated code or transferring arbitrary ordinals between unrelated images.
+
+### What was tricky to build
+
+The count of direct calls with a supported operator can overestimate specialization. Multiple PCs within one function can share a name. The study's intersection therefore screens candidates by name, then uses the existing site proofs and guards. A worker requesting the verified graph returns no executable after inspecting it, so its diagnostic result is separate from the deployment timings.
+
+### What warrants a second pair of eyes
+
+The selection test is conservative. It requires reductions in both request-block time and launch plus block in every paired training rotation. A candidate may still be useful for a different deployment horizon. Review the individual paired differences and the independent changed-input results before interpreting a rejection.
+
+### What should be done in the future
+
+Run the controlled timing request and the final checkpoint, validate the returned rows against this exact revision, and update the guide with the empirical decision.
+
+### Code review instructions
+
+The path from `gate/78-library.ts` to `05-study.py` starts the same service driver with a pinned image, separate directories, fresh processes and independent controls. Review the opportunity ranking in `05-policy.py` and the producer and consumer product assertions before considering timing.
+
+### Technical details
+
+The timing enrollment uses the prior 275 s for 16 measured workers and 142 s for the checked nine-worker setup. The timeout also allows 18.26 s per block, the slowest PERF-07 report throughput expressed as block time, and uses the checked launch cost for all 77 processes. The estimate and timeout are expressed directly in the ticket's Gate configuration.
+
+**Handle hardening commit:** `c7e3010` — `fix(cl): expose read-only live feedback handles to JavaScript`.

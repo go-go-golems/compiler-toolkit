@@ -1,0 +1,27 @@
+r11385 cl/qual-events-check @arm64 (job j11387 on bling): 1 item did not pass
+  cl/qual-events-check: fail: cl/qual-events-check on bling: exited 1; log /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11387/log / cl/qual-events-check/ok on bling: 0 passed, expected at least 1; 1 failed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11387/log, its last 24 lines:
+    |
+    | added 6 packages in 557ms
+    | BUILD original c13fa9448d57309f5603c12c4530219bf0c2d15d8fe88c32396869e07f2265c5 ccd0a03f8e5be72b35d93018ce353187924a3c44ddc53b6b4c9bd1048fbff18a
+    | BUILD integrated 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4 f30b0d7dcc70472e05209464c40f8420bd09d16be6ec8f5bf7dd56b042f30053
+    | VERIFY integrated-train original d3b6fb02914b6e8ef2d2226afdd08c7556873d778d7e6497a6432240a2b2a3a9 {'linked': 0, 'released': 0, 'liveBytes': 0} {'fast': 0, 'invocations': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | VERIFY integrated-size original d3b6fb02914b6e8ef2d2226afdd08c7556873d778d7e6497a6432240a2b2a3a9 {'linked': 5, 'released': 5, 'liveBytes': 0} {'fast': 2272, 'invocations': 4138, 'stackRuns': 62, 'stackPeers': 12, 'stackResumes': 60, 'stackPublished': 62} None
+    | VERIFY integrated-publish original d3b6fb02914b6e8ef2d2226afdd08c7556873d778d7e6497a6432240a2b2a3a9 {'linked': 5, 'released': 5, 'liveBytes': 0} {'fast': 2272, 'invocations': 4138, 'stackRuns': 62, 'stackPeers': 12, 'stackResumes': 60, 'stackPublished': 62} {'build': '2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4', 'capacity': 410984, 'hits': 0, 'absent': 5, 'invalid': 0, 'published': 5, 'skipped': 0}
+    | VERIFY integrated-hit changed d3b6fb02914b6e8ef2d2226afdd08c7556873d778d7e6497a6432240a2b2a3a9 {'linked': 5, 'released': 5, 'liveBytes': 0} {'fast': 1886, 'invocations': 3358, 'stackRuns': 54, 'stackPeers': 10, 'stackResumes': 50, 'stackPublished': 54} {'build': '2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4', 'capacity': 410984, 'hits': 5, 'absent': 0, 'invalid': 0, 'published': 0, 'skipped': 0}
+    | VERIFY original-vm original None {'linked': 0, 'released': 0, 'liveBytes': 0} {'fast': 0, 'invocations': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | VERIFY integrated-vm original None {'linked': 0, 'released': 0, 'liveBytes': 0} {'fast': 0, 'invocations': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | VERIFY original-entry original None {'linked': 11, 'released': 11, 'liveBytes': 0} {'fast': 1442, 'invocations': 4544, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | VERIFY integrated-hit original d3b6fb02914b6e8ef2d2226afdd08c7556873d778d7e6497a6432240a2b2a3a9 {'linked': 5, 'released': 5, 'liveBytes': 0} {'fast': 2272, 'invocations': 4138, 'stackRuns': 62, 'stackPeers': 12, 'stackResumes': 60, 'stackPublished': 62} {'build': '2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4', 'capacity': 410984, 'hits': 5, 'absent': 0, 'invalid': 0, 'published': 0, 'skipped': 0}
+    | VERIFY integrated-entry original None {'linked': 11, 'released': 11, 'liveBytes': 0} {'fast': 2258, 'invocations': 4166, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | Traceback (most recent call last):
+    |   File "/home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11387/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/07-event.py", line 181, in <module>
+    |     execute(Path(sys.argv[1]),*sys.argv[2:])
+    |   File "/home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11387/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/07-event.py", line 175, in execute
+    |     one('integrated-replace')
+    |   File "/home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11387/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/07-event.py", line 155, in one
+    |     check(row)
+    |   File "/home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11387/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/07-event.py", line 57, in check
+    |     assert store['published']==end['linked']
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    | AssertionError

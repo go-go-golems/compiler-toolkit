@@ -1,0 +1,28 @@
+e5b69cda57fa7d510beded757650f3dc07fdd323
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 86-services.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/86-services.ts, 90-events.ts (1 .local: this worktree's own)
+test worktree for ctk-perf12-event on tree ac7f1170ae81d0bb (HEAD e5b69cd + changes): 3 demands, 3 items before listing
+  required    cl/qual-events-check                x64
+  required    cl/qual-events-check                arm64
+  required    cl/qual-events-reference            x64
+  --also cl/qual-events-check: test takes it already
+  --also cl/qual-events-reference: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree ac7f1170ae81d0bb in 2.6 s
+uu: copied tree ac7f1170ae81d0bb in 9.9 s
+submitted r11389: test worktree: 3 items, expected about 20 min (measured, and configured for 1 of 3 demands not measured yet)
+  ctk-perf12-event has 1 other active test (r11385 worktree: 1 items to go): each runs to its own end
+[1:02] r11389: 0 of 3 items have an outcome; 1 job running, 2 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 1 of 3 demands not measured yet)
+[2:00] r11389: 1 of 3 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[3:00] r11389: 1 of 3 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times; some of its jobs have run past their estimates)
+[4:00] r11389: 2 of 3 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[5:00] r11389: 2 of 3 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[6:00] r11389: 2 of 3 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[7:00] r11389: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[8:00] r11389: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test worktree (r11389) on tree ac7f1170ae81d0bb after 8:39: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/qual-events-check,cl/qual-events-reference: part of test's plan
+pass  cl/qual-events-check @x64            uu        ok 1
+pass  cl/qual-events-check @arm64          bling     ok 1
+pass  cl/qual-events-reference @x64        uu        ok 1

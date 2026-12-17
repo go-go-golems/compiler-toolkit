@@ -299,3 +299,73 @@ tmux new-session -d -s 'ctk-perf12-wait-r11283' -c '/tmp/ctk-perf12-10-ordinary'
 tmux new-session -d -s 'ctk-perf12-wait-r11280' -c '/tmp/ctk-perf12-11-stack' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r11280 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/11-stack.watch.txt 2>&1'
 tmux new-session -d -s 'ctk-perf12-wait-r11295' -c '/tmp/ctk-perf12-12-integrated' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r11295 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/12-integrated.watch.txt 2>&1'
 ```
+
+## Step 5: Run both applications in independent installations and correct the full-store expectation
+
+The production code stays fixed at `e4389bd` while the ticket develops the evidence. `e1fd170` contains the first request plans and graph checks. Both versions now execute from isolated npm installs in each experiment.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Requalify the new paths on a separate workload and review the toolkit before changing any defaults.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+The preparation code in `c7dab68` uses PERF-07's deployment projection and staging. It emits a 19-path manifest and an ephemeral overlay. Graph workers verify code identity, closure answers and the complete sweep. In `22c4276` I added the event comparison with the same program selector across releases and a separate combined policy. I specified that training occurs only inside the two report requests and that it uses the exact original image. The worker checks both event inputs against the SBCL answers. In `e5b69cd` I corrected the revision control and made it compare the complete store contents.
+
+### Why
+
+The earlier package has no feedback entry point. Selecting the new mechanism only in the new release makes it possible to compare the two ordinary policies faithfully. An image profile, a compilation unit and an executable product have different identity rules. A change in the declared build tests the final rule while the profile and the source remain fixed.
+
+### What worked
+
+Gate `r11377` passed on both machines. The package manifests match across hosts and differ between releases. The sweep produced the expected value on every path. Gate `r11389` passed on both hosts with a separate SBCL reference on uu. Each training run counted 1,273 calls in 31 programs. Both machines hit all five products across the changed input. When only the deployment build changed, every lookup missed. Executing the new code with a full store skipped all five publications, accounted for all five releases, and left the directory contents unchanged.
+
+### What didn't work
+
+The first `r11385` run failed on both architectures. Both worker logs ended in `assert store['published']==end['linked']` followed by `AssertionError` at `07-event.py:57`. The complete command and traceback are in the technical details and `sources/07-service-{x64,arm64}.txt`. I had assumed automatic eviction. `packages/run/src/native/window-store.ts` refuses a publication that would exceed the directory budget. The deployment can explicitly call `evict()`. I changed the experimental assertion and verified all counters. There was no production bug here.
+
+### What I learned
+
+The initial timing `r11380` produced 36 independently launched graph workers. The integrated first-entry policy removed 237,356 physical invocations per sweep, but still made 2,140,194 for 597 entries. No toolkit Lisp allocation or collection occurred in the timed interval. A first sweep had linked four functions and the subsequent full-set check reached the fifth. The worker reader permits this extra link before the timed block and requires zero new links during it.
+
+### What was tricky to build
+
+A full store after five admissions is a stronger invalidation control than an empty second directory. The new build must not receive any of the previously published executable products. A correct result, five misses, five skips and unchanged files demonstrate the actual behavior. The two storage limits differ by architecture because they are computed from real products.
+
+### What warrants a second pair of eyes
+
+Inspect the five cache counters together, the source identities behind each worker, and the training interval. The initial application study records one setup sequence per campaign. It does not perform those preparatory steps separately in every trial.
+
+### What should be done in the future
+
+Repeat with reversed producer order. Complete the combined mutation, collection and debugger exercise separately from wall-clock measurements. Archive exact case identities, including the existing failures.
+
+### Code review instructions
+
+Review `scripts/05-prepare.py`, `05-stage.py`, `06-impact.py`, `07-service.mjs` and `07-event.py`. The isolated release is valid only after a successful `cmp` of the projection with `sources/05-projection.tsv` and a successful installation manifest check on the actual Gate host.
+
+### Technical details
+
+```sh
+tmux new-session -d -s 'ctk-12-06-packages' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -eo pipefail; git worktree add -q --detach /tmp/ctk-perf12-graph c7dab68 && cd /tmp/ctk-perf12-graph && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/05-prepare.py --materialize |cmp - ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/05-projection.tsv && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/89-packages.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --no-supersede --also cl/impact-packages --suites cl/impact-packages ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/06-packages.log 2>&1'
+tmux new-session -d -s 'ctk-12-07-packages' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -eo pipefail; git worktree add -q --detach /tmp/ctk-perf12-event 22c4276 && cd /tmp/ctk-perf12-event && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/05-prepare.py --materialize |cmp - ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/05-projection.tsv && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/86-services.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --no-supersede --also cl/qual-events-check,cl/qual-events-reference --suites cl/qual-events-check,cl/qual-events-reference ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/07-packages.log 2>&1'
+git -C /tmp/ctk-perf12-event merge --ff-only e5b69cd && tmux new-session -d -s 'ctk-12-07-cache-control' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -eo pipefail; cd /tmp/ctk-perf12-event && git rev-parse HEAD && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --no-supersede --also cl/qual-events-check,cl/qual-events-reference --suites cl/qual-events-check,cl/qual-events-reference ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/07-cache-control.log 2>&1'
+tmux new-session -d -s 'clperf12-package-graph' -c '/tmp/ctk-perf12-graph' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh clperf12-package-graph forward ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-graph.log 2>&1'
+tmux new-session -d -s 'clperf12-package-events' -c '/tmp/ctk-perf12-event' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh clperf12-package-events forward ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-events.log 2>&1'
+tmux new-session -d -s 'clperf12-package-graph-reverse' -c '/tmp/ctk-perf12-graph' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh clperf12-package-graph-reverse reverse ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-graph-reverse.log 2>&1'
+set -e; python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/06-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-graph.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-graph.tsv; python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/06-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-graph.jsonl pairs > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-graph-pairs.tsv; python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/06-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-graph.jsonl builds > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-graph-builds.tsv
+```
+
+### Evidence formatting
+
+`git diff --cached --check` reported `clperf12-package-graph-builds.tsv:4: trailing whitespace.` and the analogous trailing empty fields in all six SBCL worker lines. The table writer now prints `NA` for measurements the runtime does not supply. I regenerated both tables and the paired contrasts from the unmodified JSON lines.

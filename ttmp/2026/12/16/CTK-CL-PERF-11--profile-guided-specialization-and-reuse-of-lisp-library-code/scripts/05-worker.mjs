@@ -11,11 +11,13 @@ const [mode, trial, action] = process.argv.slice(2);
 const timed = trial === 'measure';
 const info = { accepted: [] };
 let image, request, store, enabled = false;
-const now = () => timed ? process.hrtime.bigint() : 0n;
+const clocks = timed || trial === 'setup';
+const now = () => clocks ? process.hrtime.bigint() : 0n;
 function open(bytes, configure) {
   const start = now();
   if (action !== 'raw') {
-    image = feedback(bytes, action === 'train' ? undefined : readFileSync('app.feedback'));
+    const fresh = action === 'train' || action === 'digest';
+    image = feedback(bytes, fresh ? undefined : readFileSync('app.feedback'));
     info.profile = image.describe();
     if (action === 'deploy') {
       request = JSON.parse(readFileSync('request.json', 'utf8'));
@@ -24,7 +26,7 @@ function open(bytes, configure) {
   }
   const prepared = now();
   const session = image ? image.restore(configure) : restore(bytes, configure);
-  if (timed) {
+  if (clocks) {
     info.prepare_ns = Number(prepared - start);
     info.restore_ns = Number(now() - prepared);
   }
@@ -32,7 +34,7 @@ function open(bytes, configure) {
 }
 
 function configure(session, engine, selected) {
-  if (action === 'raw') return;
+  if (action === 'raw' || action === 'digest' || action === 'read') return;
   if (action === 'train') {
     assert(!timed);
     session.use(onEntry(native(nativeWindow)).when(entry => {

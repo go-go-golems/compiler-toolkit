@@ -18,8 +18,6 @@ def audit(records):
     decision, = (r for r in records if r.get('kind') == 'decision')
     assert len(records) == len(rows)+2 and first['kind'] == 'calibration'
     study['events']['verify_row'](first['build'])
-    service['verify'](first['training'])
-    service['verify'](first['proof'])
     study['census']['check_counts'](first['trace'])
     candidates = policy['rank'](first['trace'], first['training']['info'], first['proof']['info'])
     assert candidates == first['policy']
@@ -32,20 +30,28 @@ def audit(records):
     assert publish['info']['store']['published'] == hit['info']['store']['hits'] == links
     assert revision['info']['store']['absent'] == links and sites['info']['store']['absent'] > 0
     assert 0 < links < len(lazy['info']['accepted']) == lazy['closed']['linked']
-    for row in rows:
+
+    def verify_worker(row, changed):
         for field in ['image', 'commit', 'label']:
             assert row[field] == first['build'][field]
-        changed = row['study'] == 'deployment'
         names = dict(first['build']['inputs'])
         if changed:
             names['events.txt'] = sha256(study['heldout']).hexdigest()
         assert row['inputs'] == names
         assert row['source'] == sha256(json.dumps(names, sort_keys=True).encode()).hexdigest()
-        assert row['trial'] == 'measure' and row['launch_to_ready_ns'] > 0
-        assert all('profile' not in b[k] for b in row['blocks'] for k in ('before','after'))
         assert [b['command'] for b in row['blocks']] == list(service['blocks'](row['position']))
         service['verify_blocks'](row, study['answer'] if changed else service['answer'])
         assert row['closed']['linked'] == row['closed']['released'] and row['closed']['liveBytes'] == 0
+        assert row['ready']['installed'] == (0 if row is lazy else row['closed']['linked'])
+        if 'info' in row and row['arm'] != 'vm':
+            assert row['info']['profile'] == first['training']['info']['profile']
+
+    for row in [first['trace'], first['training'], first['proof'], *first['products']]:
+        verify_worker(row, row is hit)
+    for row in rows:
+        verify_worker(row, row['study'] == 'deployment')
+        assert row['trial'] == 'measure' and row['launch_to_ready_ns'] > 0
+        assert all('profile' not in b[k] for b in row['blocks'] for k in ('before','after'))
         label = decision['choice'] if row['arm'] == 'frozen' else row['arm']
         spec = policy['request'](candidates, label)
         assert sorted(row['info']['accepted']) == sorted(spec['members'])

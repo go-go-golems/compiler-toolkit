@@ -41,14 +41,22 @@ export default (g: GateConfig) => {
     inputs: { ...inputs, paths: [...inputs.paths, scripts + '07-*'] },
   });
   g.join('test', { suites: [drift], when: 'reached', strength: 'required', why: reason });
+  const setup = 'cl/library-preparation', setupWhy = 'Isolate image identity, receipt reading, training and proof stages';
+  const setupInputs = { ...inputs, paths: [...inputs.paths, scripts + '08-*'] };
+  g.suite({
+    name: setup, what: setupWhy, cwd: '.', report: 'exit', arch: ['x64', 'arm64'],
+    jobs: 1, minutes: 1, timeout: 5, tiers: ALL, workspaces, fetch: [data],
+    argv: ['python3', '-B', scripts + '08-cost.py', source, 'check'], expect: { ok: at(1) }, inputs: setupInputs,
+  });
+  g.join('test', { suites: [setup], when: 'reached', strength: 'required', why: setupWhy });
   g.timing.replace('bench/timed', t => ({
-    ...t, arch: ['x64'], list: undefined, build: undefined, workspaces, inputs,
+    ...t, arch: ['x64'], list: undefined, build: undefined, workspaces, inputs: setupInputs,
     // Prior 16-worker r11142 took 275 s, the 9-worker r11188 calibration 142 s.
     // Timeout budgets those checked launches for all 77 processes including
     // both references and the slowest prior r11054 block (18.26 s) per arm.
     minutes: Math.ceil((66*275/16 + 142)/60), timeout: Math.ceil((77*142/9 + 66*18.26)/60),
     needs: ['timing', 'data:' + data],
-    argv: ['bash', services + '52-time.sh', '{label}', '{commit}', source, driver],
+    argv: ['bash', scripts + '08-time.sh', '{label}', '{commit}', source, '{args}'],
     results: { dir: 'ctk-uu/results', files: ['{label}.jsonl', '{label}.state.txt'],
       to: scripts.slice(0, -'scripts/'.length) + 'sources' },
   }));

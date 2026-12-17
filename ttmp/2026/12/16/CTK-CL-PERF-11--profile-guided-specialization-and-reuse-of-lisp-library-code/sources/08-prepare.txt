@@ -1,0 +1,24 @@
+r11261 cl/library-preparation @x64 (job j11262 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11262/log, its last 10 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/library-preparation: python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/08-cost.py /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc check
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11262/enforce on CPUs 0,16,1,17,2,18,3,19; whole; 2026-12-17T03:00:03.710Z
+    | #gate enforced: 578 of the tree's 11134 files (its declared inputs), traced
+    | ARM raw profile None
+    | ARM digest profile {'image': '5bc9073a8afdcf857dcf58584217f40291e95acaab227694d84e8afa57b4e02d', 'calls': 0, 'programs': 0}
+    | ARM read profile {'image': '5bc9073a8afdcf857dcf58584217f40291e95acaab227694d84e8afa57b4e02d', 'calls': 1274, 'programs': 31}
+    | ARM train profile {'image': '5bc9073a8afdcf857dcf58584217f40291e95acaab227694d84e8afa57b4e02d', 'calls': 1274, 'programs': 31}
+    | ARM proof profile {'image': '5bc9073a8afdcf857dcf58584217f40291e95acaab227694d84e8afa57b4e02d', 'calls': 1274, 'programs': 31}
+r11261 cl/library-preparation @arm64 (job j11263 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11263/log, its last 10 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/library-preparation: python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/08-cost.py /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc check
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11263/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T03:00:03.534Z
+    | #gate enforced: 578 of the tree's 11134 files (its declared inputs), traced
+    | ARM raw profile None
+    | ARM digest profile {'image': 'b2aa25efe63f55017a7755c34f36f0672019aed9dc5a28caab132ed00550448e', 'calls': 0, 'programs': 0}
+    | ARM read profile {'image': 'b2aa25efe63f55017a7755c34f36f0672019aed9dc5a28caab132ed00550448e', 'calls': 1271, 'programs': 31}
+    | ARM train profile {'image': 'b2aa25efe63f55017a7755c34f36f0672019aed9dc5a28caab132ed00550448e', 'calls': 1271, 'programs': 31}
+    | ARM proof profile {'image': 'b2aa25efe63f55017a7755c34f36f0672019aed9dc5a28caab132ed00550448e', 'calls': 1271, 'programs': 31}

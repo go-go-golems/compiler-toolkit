@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Replay one of the six isolated correctness requests. Run from the repository
-# root in a tmux session. The caller supplies a NEW worktree path and log area.
+# root in a tmux session. A group of six profiles shares one new log area.
+# Pass the exact argument-copy commit as the fourth argument for the rerun.
 # With detached requests use the printed ID with the same tailnet gate wait.
 set -euo pipefail
+set -o noclobber
 worktree=${2:?absolute path to a new detached worktree}
 evidence=${3:?absolute path to a new evidence directory}
 case "$worktree:$evidence" in /*:/*) ;; *) echo "use absolute paths" >&2; exit 1 ;; esac
-mkdir "$evidence"
-git worktree add -q --detach "$worktree" e4389bd3d0ff966c28036df71f8a319fbb949745
+mkdir -p "$evidence"
+git worktree add -q --detach "$worktree" "${4:-e4389bd3d0ff966c28036df71f8a319fbb949745}"
 cd "$worktree"
 npm ci --offline --ignore-scripts --no-audit --no-fund
 git rev-parse HEAD

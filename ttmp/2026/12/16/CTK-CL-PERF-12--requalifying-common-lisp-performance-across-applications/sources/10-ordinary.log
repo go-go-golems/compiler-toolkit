@@ -1,0 +1,34 @@
+
+added 40 packages in 3s
+e4389bd3d0ff966c28036df71f8a319fbb949745
+.gate.d/52-observe.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-observe.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree 236e4d9986eb against e544e74: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 4 demands, 4 items, about 692 core-minutes; expected about 3 h 30 min on idle hosts (configured times)
+    why: Collect an upstream RT verdict for every active case in order, vm (g.join in 52-observe.local.ts)
+    required    cl/rt-vm                                x64        1 item   134.0 min on 1  1e00c57bb681bb47?
+    required    cl/rt-vm                                arm64      1 item   134.0 min on 1  08bbf45f614402ab?
+    why: Collect an upstream RT verdict for every active case in order, native (g.join in 52-observe.local.ts)
+    required    cl/rt-native                            x64        1 item   212.0 min on 1  2d1910bc7ed5ccdd?
+    required    cl/rt-native                            arm64      1 item   212.0 min on 1  ea1e4542acc582d0?
+  --also cl/rt-vm: test takes it already
+  --also cl/rt-native: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-observe.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test worktree for ctk-perf12-10-ordinary on tree 236e4d9986ebb5c1 (HEAD e4389bd): 4 demands, 4 items before listing
+  required    cl/rt-vm                            x64
+  required    cl/rt-vm                            arm64
+  required    cl/rt-native                        x64
+  required    cl/rt-native                        arm64
+  --also cl/rt-vm: test takes it already
+  --also cl/rt-native: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 236e4d9986ebb5c1 in 3.0 s
+uu: copied tree 236e4d9986ebb5c1 in 11.9 s
+submitted r11283: test worktree: 4 items, expected about 2 h 45 min (measured times)
+  cl/rt-vm, cl/rt-native: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+r11283
+npm run gate -- wait r11283   (explain ID: why one waits)

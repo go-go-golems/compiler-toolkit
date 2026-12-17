@@ -435,3 +435,61 @@ tmux new-session -d -s 'ctk-capture-r11302' -c '/home/manuel/code/wesen/go-go-go
 tmux new-session -d -s 'ctk-capture-r11326' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -eo pipefail; ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11326 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/15-deploy.status.txt && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/14-receipts.sh ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate r11326 deploy ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources && echo SAVED-r11326 ) >/tmp/ctk-clperf07-staging.xYipaT7w/capture-r11326.log 2>&1'
 tmux new-session -d -s 'ctk-capture-r11295' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -eo pipefail; ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11295 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/12-integrated.status.txt && true && echo SAVED-r11295 ) >/tmp/ctk-clperf07-staging.xYipaT7w/capture-r11295.log 2>&1'
 ```
+
+## Step 7: Qualify the argument copy and prepare the performance PR
+
+The two sets of six Gate requests finished. The last production change is `465f855`. The request at hand is “create a PR for the performance branch, then stop”.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Requalify the new paths on a separate workload and review the toolkit before changing any defaults.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+I recorded the argument-copy design in `f2b67fd`, kept the operand reference snapshot in `465f855` and archived the preceding application comparison in `8d191ea`. I integrated the ticket-only Mid experiment at `934e7e4` via `b25425f`. Both qualification campaigns have their original Gate verdicts in `sources/` and `sources/calls/` respectively.
+
+### Why
+
+A callback can mutate a later slot on the suspended caller’s stack. Capturing all packet references before indexing a packet preserves the order visible to that callback.
+
+### What worked
+
+The earlier implementation with the new tests passed r11422. The new implementation passed r11426, with 23 call cases per test mode on each host and both composed checks. Checkpoint r11441 ran 406 items and reused 2,292. The Common Lisp suite passed 972 cases per mode on x64 and arm64. Ordinary, stack, combined, deployment and pressure requests r11447, r11452, r11434, r11479 and r11455 all passed their configured expectations.
+
+### What didn't work
+
+A direct walk changed the observed pair from (1,2) to (1,3). See the recorded counterexample in the 40 series. Running `python3 -B scripts/05-prepare.py --calls` from this ticket initially printed only three metadata rows. Git interpreted the paths relative to the ticket. The script now changes to the repository root and checks that the projection names exactly machine.ts for this comparison.
+
+### What I learned
+
+In r11407 the snapshot implementation reduced the median elapsed time for 1,000 reports from 11.977 s to 10.544 s. The four pairs all favored it. The installed distributions in the earlier 144-worker study predate this change.
+
+### What was tricky to build
+
+The whole-region experiment used a separately written Mid program and a dense graph representation. Its steady-state measurements cannot be attributed to the Common Lisp compiler.
+
+### What warrants a second pair of eyes
+
+Review root visibility during getter reentry and the precise order of packet access. Check the scope of the recorded checkpoint separately from the full PR verdict.
+
+### What should be done in the future
+
+The second installed comparison has only a prepared manifest. Independent ledger comparisons and final publications are still open at the requested stop.
+
+### Code review instructions
+
+Start with `git show 465f855`. Compare `sources/calls/12-integrated.watch.txt` to the qualification script and `sources/09-contrasts.tsv` to the earlier two revisions. The graph control has its own diary and r11534 checkpoint.
+
+### Technical details
+
+`git diff --stat 465f855..b25425f -- ':!ttmp'` produced no output. The six reruns used tree `f312552b5eab6184`. `sources/calls/05-projection.tsv` records the single-file input to a future comparison.

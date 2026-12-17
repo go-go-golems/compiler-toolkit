@@ -1,0 +1,100 @@
+
+added 40 packages in 3s
+465f8558c5c266fe452281875a7eb25a3bad2563
+.gate.d/57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts
+.gate.d/50-deployment.local.ts -> ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts
+.gate.d/75-events.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts
+.gate.d/85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts
+.gate.d/91-churn.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts
+.gate.d/92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-deployment.local.ts -> ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 73-jvm.ts, 75-events.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 90-events.ts, 91-churn.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts, 92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts (6 .local: this worktree's own)
+test worktree for ctk-perf12-calls-16-pressure on tree f312552b5eab6184 (HEAD 465f855): 23 demands, 23 items before listing
+  required    cl/deployment                       x64
+  required    cl/deployment                       arm64
+  required    cl/format                           x64
+  required    cl/perf-events                      x64
+  required    cl/perf-events                      arm64
+  required    cl/qual-printing                    x64
+  required    cl/qual-printing                    arm64
+  required    cl/churn-vm-single                  x64
+  required    cl/churn-vm-single                  arm64
+  required    cl/churn-vm-cohort                  x64
+  required    cl/churn-vm-cohort                  arm64
+  required    cl/churn-native-single              x64
+  required    cl/churn-native-single              arm64
+  required    cl/churn-native-cohort              x64
+  required    cl/churn-native-cohort              arm64
+  required    cl/fault-recovery                   x64
+  required    cl/fault-recovery                   arm64
+  required    cl/fault-load                       x64
+  required    cl/fault-load                       arm64
+  required    cl/fault-native                     x64
+  required    cl/fault-native                     arm64
+  required    cl/fault-sqlite                     x64
+  required    cl/fault-sqlite                     arm64
+  --also cl/format: test takes it already
+  --also cl/deployment: test takes it already
+  --also cl/perf-events: test takes it already
+  --also cl/qual-printing: test takes it already
+  --also cl/fault-recovery: test takes it already
+  --also cl/fault-load: test takes it already
+  --also cl/fault-native: test takes it already
+  --also cl/fault-sqlite: test takes it already
+  --also cl/churn-vm-single: test takes it already
+  --also cl/churn-vm-cohort: test takes it already
+  --also cl/churn-native-single: test takes it already
+  --also cl/churn-native-cohort: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: tree f312552b5eab6184 is there
+uu: copied tree f312552b5eab6184 in 18.2 s
+submitted r11455: test worktree: 23 items, expected about 25 min (measured times)
+[1:09] r11455: 2 of 23 items have an outcome; 6 jobs running, 15 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[2:04] r11455: 5 of 23 items have an outcome; 4 jobs running, 14 queued, 0 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[3:03] r11455: 7 of 23 items have an outcome; 6 jobs running, 10 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[4:08] r11455: 8 of 23 items have an outcome; 8 jobs running, 7 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[5:07] r11455: 11 of 23 items have an outcome; 7 jobs running, 5 queued, 0 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[6:02] r11455: 16 of 23 items have an outcome; 6 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[7:02] r11455: 18 of 23 items have an outcome; 4 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[8:02] r11455: 18 of 23 items have an outcome; 4 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[9:00] r11455: 18 of 23 items have an outcome; 4 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[10:01] r11455: 18 of 23 items have an outcome; 4 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[11:02] r11455: 18 of 23 items have an outcome; 4 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[12:02] r11455: 18 of 23 items have an outcome; 4 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[13:06] r11455: 18 of 23 items have an outcome; 4 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[14:05] r11455: 18 of 23 items have an outcome; 4 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[15:05] r11455: 18 of 23 items have an outcome; 4 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times; some of its jobs have run past their estimates)
+[16:00] r11455: 19 of 23 items have an outcome; 3 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times; some of its jobs have run past their estimates)
+[17:05] r11455: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[18:01] r11455: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[19:01] r11455: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[20:01] r11455: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[21:01] r11455: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[22:02] r11455: 21 of 23 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[23:03] r11455: 22 of 23 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+PASS  test worktree (r11455) on tree f312552b5eab6184 after 23:04: 23 items, 23 run, 0 shared, 0 already proven
+  narrowed to --suites cl/format,cl/deployment,cl/perf-events,cl/qual-printing,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite,cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort: part of test's plan
+pass  cl/deployment @x64                   uu        ok 1
+pass  cl/deployment @arm64                 bling     ok 1
+pass  cl/format @x64                       uu        ok 1
+pass  cl/perf-events @x64                  uu        ok 1
+pass  cl/perf-events @arm64                bling     ok 1
+pass  cl/qual-printing @x64                uu        checks-off 63, checks-on 63
+pass  cl/qual-printing @arm64              bling     checks-off 63, checks-on 63
+pass  cl/churn-vm-single @x64              uu        ok 1
+pass  cl/churn-vm-single @arm64            bling     ok 1
+pass  cl/churn-vm-cohort @x64              uu        ok 1
+pass  cl/churn-vm-cohort @arm64            bling     ok 1
+pass  cl/churn-native-single @x64          uu        ok 1
+pass  cl/churn-native-single @arm64        bling     ok 1
+pass  cl/churn-native-cohort @x64          uu        ok 1
+pass  cl/churn-native-cohort @arm64        bling     ok 1
+pass  cl/fault-recovery @x64               uu        ok 1
+pass  cl/fault-recovery @arm64             bling     ok 1
+pass  cl/fault-load @x64                   uu        ok 1
+pass  cl/fault-load @arm64                 bling     ok 1
+pass  cl/fault-native @x64                 uu        ok 1
+pass  cl/fault-native @arm64               bling     ok 1
+pass  cl/fault-sqlite @x64                 uu        ok 1
+pass  cl/fault-sqlite @arm64               bling     ok 1

@@ -336,3 +336,35 @@ for each campaign
 ```
 
 The corresponding [ticket-local Gate configuration](../gate/89-packages.ts) uses the existing CL-018 installer inputs. Use an otherwise unlinked checkout for this study. Keep the generated overlay out of ordinary package and source-control inputs.
+
+## 10. Testing the combined service
+
+[The event driver](../scripts/07-event.py) and [worker](../scripts/07-service.mjs) compare the original release with the production combination of PERF-09, PERF-10 and PERF-11. The original program is installed in its own isolated directory. It does not import the feedback API. A dynamic import in the new service is reached only for image-specific training and replay. The shared [service harness](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-ctk.mjs) retains the same line protocol, collection markers, response checking and close accounting.
+
+### Deployment protocol
+
+The measured predicate selects actual non-top-level entries from the application, both repetition functions and the conversion reader used by PERF-10. Application file membership and the three measured source spans are fixed before timing. The ordinary first-entry controls in both releases use this same predicate.
+
+A new worker with [feedback](../../../../../../apps/common-lisp/src/node-feedback.ts) records the calls during the two measured calibration replies with compilation declined. Its serialized profile contains the image digest. Grouped deployment filters the observed programs for a matching function and passes their program keys to `onInstall`. A single backend instance owns the checked calls and the one-page continuation budget. Grouping by file therefore leaves different files in independently linked images. The [PERF-11 random-state control](../../CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/07-random.mjs) identified the source of variation in the service. Each toolkit worker in this comparison installs a fresh counter of zero before the primer. The SBCL comparison checks the exact printed answers on both application inputs. Its own random-state representation is independent.
+
+```text
+compile source and save images in both installations
+    |
+new image + two calibration replies -> saved observations
+    |
+    +-- measure the size of actually selected code
+    +-- publish programs to a private product directory
+    +-- open with changed application data and check all hits
+    +-- compare the six independent policies on original replies
+    +-- change build identity and require every former product to miss
+```
+
+All new filtered calls are selected from previously observed functions. A filter is permission to compile. The runtime rechecks all assumptions at use. The sizing control determines capacity from actual native bytes plus one SHA-256 field per stored product. Independent workers must release all executable mappings and preserve the content of the image. The qualification requires positive fast-call, stack-entry, peer, service and resume changes during a grouped REPORT interval. An admission count alone fails to establish that a caller returned through the protocol.
+
+### Time accounting and alternatives
+
+The six policies are original VM, integrated VM, original first-entry, integrated first-entry, integrated feedback with checked stack and warm native products, and SBCL. Each appears in every worker position in one complete order set. The old and integrated first-entry cases are alike except for the installed release. The integrated feedback deployment intentionally combines several operations. Its comparison with ordinary entry is a deployment comparison. It cannot attribute the result to one mechanism. Use the single-factor PERF-09, PERF-10 and PERF-11 studies to investigate causes. The simpler approach of adding savings from those studies ignores shared costs and different deployments.
+
+The client charges through the first validated service readiness boundary and records 1,000 verified REPORT and PING replies per measured worker. The training, sizing, cold publication, changed-data verification and build invalidation workers use the short correctness protocol. Their process durations are separately recorded in the timing request. Charge the relevant preparation costs explicitly when considering a new installation. The full deployment policy is an experiment. The earlier matched trials preclude claiming a benefit from profile eligibility alone.
+
+[The Gate configuration](../gate/86-services.ts) uses CL-017's verified sources, CL-018's staging inputs and the same pinned system definitions as the original trial. Use it instead of the graph configuration for this timing request. Data on the test workers and on the dedicated timing CPU are different evidence.

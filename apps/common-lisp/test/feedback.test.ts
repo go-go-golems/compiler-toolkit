@@ -43,6 +43,8 @@ test('train per verified program and lambda, replay only that image and retain l
     const functions = state.functions();
     const bump = functions.get(String(first.id));
     const snapshot = state.describe();
+    assert.equal(Reflect.set(state, 'calls', 999), false);
+    assert.equal(Reflect.set(bump, 'file', 'other.lisp'), false);
     assert.equal(bump.calls, 1);
     assert.deepEqual(trained.start(), [h.integer(1n), h.integer(3n)]);
     assert.deepEqual(trained.call(w.intern('BUMP')), [h.integer(2n)]);

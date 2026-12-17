@@ -21,13 +21,16 @@ class FunctionCount {
   readonly file: string;
   readonly start: number;
   readonly end: number;
-  calls = 0;
+  #calls = 0;
   constructor(id: number, span: Span) {
     this.id = id;
     this.file = span.file;
     this.start = span.start;
     this.end = span.end;
+    Object.freeze(this);
   }
+  get calls() { return this.#calls; }
+  static add(count: FunctionCount, n: number) { count.#calls += n; }
   describe() {
     const { id, file, start, end, calls } = this;
     return { id, file, start, end, calls };
@@ -39,23 +42,28 @@ export type ObservedFunction = Readonly<FunctionCount>;
 class ProgramCount {
   readonly key: string;
   readonly ordinal: number;
-  calls = 0;
-  private readonly counts = new Map<string, FunctionCount>();
-  private readonly view = new Collection<string, ObservedFunction>('unknown lambda', this.counts, f => String(f.id));
-  constructor(key: string, ordinal: number) { this.key = key; this.ordinal = ordinal; }
-  functions() { return this.view; }
-  describe() { return { key: this.key, ordinal: this.ordinal, calls: this.calls, functions: this.view.describe() }; }
+  #calls = 0;
+  #counts = new Map<string, FunctionCount>();
+  #view = new Collection<string, ObservedFunction>('unknown lambda', this.#counts, f => String(f.id));
+  constructor(key: string, ordinal: number) {
+    this.key = key;
+    this.ordinal = ordinal;
+    Object.freeze(this);
+  }
+  get calls() { return this.#calls; }
+  functions() { return this.#view; }
+  describe() { return { key: this.key, ordinal: this.ordinal, calls: this.calls, functions: this.#view.describe() }; }
 
-  add(id: number, span: Span, calls: number) {
+  static add(program: ProgramCount, id: number, span: Span, calls: number) {
     const key = String(id);
-    let count = this.counts.get(key);
-    if (!count) this.counts.set(key, count = new FunctionCount(id, span));
-    count.calls += calls;
-    this.calls += calls;
+    let count = program.#counts.get(key);
+    if (!count) program.#counts.set(key, count = new FunctionCount(id, span));
+    FunctionCount.add(count, calls);
+    program.#calls += calls;
   }
 }
 
-export type ObservedProgram = Readonly<Omit<ProgramCount, 'add'>>;
+export type ObservedProgram = Readonly<ProgramCount>;
 type Description = { image: string; calls: number; programs: number };
 
 class Feedback extends Documented<Description> {
@@ -96,7 +104,7 @@ class Feedback extends Documented<Description> {
   #add(program: ProgramCount, id: number, span: Span, calls: number) {
     if (!Number.isSafeInteger(this.#calls + calls)) throw Error('Lisp feedback count overflow');
     this.#calls += calls;
-    program.add(id, span, calls);
+    ProgramCount.add(program, id, span, calls);
   }
 
   /** One observed offer, independent of the cumulative count on the program. */

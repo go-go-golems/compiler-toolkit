@@ -59,6 +59,7 @@ The project reports describe the measurements and the scope of each decision. Ea
 | CTK-CL-PERF-06 | [Reusing native code across fresh Lisp processes](../CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/reference/02-reusing-native-code-across-fresh-lisp-processes.md) | `88eb82f` | [Delivered](sources/implementation-6.txt) |
 | CTK-CL-PERF-07 | [Where a compiled Common Lisp program spends its time](../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/reference/41-where-a-compiled-common-lisp-program-spends-its-time.md) | `db5de83` | [Delivered](sources/implementation-7.txt) |
 | CTK-CL-PERF-08 | [Why compiling the busiest Lisp code slowed a service down](../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/reference/01-why-compiling-the-busiest-lisp-code-slowed-a-service-down.md) | `a7db86b` | [Delivered](sources/implementation-8.txt) |
+| CTK-CL-PERF-09 | [Guarded character operations in a native Common Lisp compiler](../CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/reference/01-guarded-character-operations-in-a-native-common-lisp-compiler.md) | `4d86c16` | [Delivered](sources/implementation-9.txt) |
 
 ## Working records
 

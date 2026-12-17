@@ -49,7 +49,7 @@ This control asks two smaller questions.
 1. Can the toolkit's existing Mid and native window execute the full worklist algorithm with no intermediate host operation?
 2. Given exactly the same generated body and representation, what additional cost is visible when a sweep makes 149 window calls instead of one?
 
-Here a **region** means the generated body that may run from a checked range of starting modules to completion without a call to the host. This is a hand-lowered implementation of an algorithm. It is independent of the Common Lisp compiler. It uses untagged dense arrays, private scratch storage and an immutable relation while processing a request. The elapsed time will include changes in data representation and dynamic checks relative to Lisp. It is neither an automatic Lisp optimization nor a guaranteed performance bound.
+Here a **region** means the generated body that may run from a checked range of starting modules to completion without a call to the host. This is a hand-lowered implementation of an algorithm. It is independent of the Common Lisp compiler. It uses untagged dense arrays, private scratch storage and an immutable relation while processing a request. The elapsed time includes changes in data representation and dynamic checks relative to Lisp. It is neither an automatic Lisp optimization nor a guaranteed performance bound.
 
 ### Supported domain
 
@@ -133,6 +133,8 @@ for source in [begin, end)
     total += (n * n + 1) * affected + component
 begin = end
 ```
+
+In the five-module example, the edit at module 1 reaches `[0,1,2,3]` in the consumer relation with component `[1,2]`. Its impact weight is `1+2+3+4 = 10` and its component weight is `2+3 = 5`. The score is `26 × 10 + 5 = 265` for this edit. The five edits together produce 800.
 
 The original application reduces all selected positions in order. Using zero or one as the indicator lets the native body multiply by that indicator instead of branching. The reverse mask remains intact. After intersection the forward array holds exactly the component mask. Clearing both arrays on the next query permits reuse without a second copy. The extra write makes the masks available for inspection on the same code path used for the scalar sweep. The ordinary Lisp source builds two ordered lists for `FULL`. This native control materializes their presentation on the host, outside the timed sweep.
 
@@ -247,7 +249,7 @@ The native worker records elapsed nanoseconds around seven preparation phases. I
 
 Within a measured worker the active command and PING exchange identical decimal payloads over the same pipe. The client checks the digest and every answer in both blocks. The ordinary per-command clock includes system calls and formatting. CPU deltas come from process snapshots and include service accounting around the requests. They are especially sensitive to overhead for a block containing one reply. The peak resident set size comes from `wait4` over the process lifetime. It includes preparation and the 298 full-identity and scalar primer requests. The absence of Lisp allocation work in a native control gives no evidence of zero JavaScript allocation.
 
-The arms occupy each launch position twice. The shared client chooses `PING` first at positions zero and two, `SWEEP` first at position one. That gives every arm four workers with a cached reply first and two with active computation first. There are six independent workers per arm in one timed job on one CPU. A block of many commands inside one worker can reveal changes within the process. It does not supply that many independent process observations.
+The arms occupy each launch position twice. The shared client chooses `PING` first at positions zero and two, `SWEEP` first at position one. That gives every arm four workers with a cached reply first and two with active computation first. There are six fresh processes per arm in one timed job on one CPU. A block of many commands inside one worker can reveal changes within the process. It does not supply that many independent process observations.
 
 ## 6. Results
 
@@ -264,6 +266,79 @@ The [initial Gate test](../sources/60-graph.txt) passed both check modes on [x86
 
 The first change isolates the physical insertion order while retaining the same abstract relation. The second changes reachability while leaving the array capacity and machine code unchanged. These two observations, together with direct ordered-row inspection and exact identities, exercise different properties. One matching sweep alone establishes none of them.
 
+### 6.2 Repeated response time depends on how many requests the service handles
+
+Three [timing receipts](../sources/60-jobs.tsv) cover 54 fresh workers on CPU 15 of uu. Each job ran all six permutations using Node v24.18.0 and SBCL 2.1.11.debian. Each service first answered the initial complete sweep and two sets of 149 single-module requests. The following table concerns only the subsequent measured commands.
+
+For each worker divide the elapsed time of its whole block by its command count. Then take the median of those six per-worker values in the same job and arm. Values in the table are **microseconds per checked reply**, including the client channel and its result checks. Each `PING` returns the same digits as `SWEEP`. It has its own measurement.
+
+| Job and block count | Whole sweep | Per query | SBCL | Whole PING | Query PING | SBCL PING |
+|---|---:|---:|---:|---:|---:|---:|
+| [r11532, one](../sources/clperf12-region-once-medians.tsv) | 479.173 | 768.163 | 719.903 | 50.79 | 50.70 | 13.09 |
+| [r11537, 149](../sources/clperf12-region-batch-medians.tsv) | 455.648 | 521.014 | 713.632 | 41.53 | 40.27 | 10.85 |
+| [r11539, one again](../sources/clperf12-region-recheck-medians.tsv) | 472.009 | 775.893 | 720.858 | 53.58 | 51.96 | 13.12 |
+
+In the first job, the median paired difference between per-query execution and SBCL was +48.185 microseconds. One cached response in Node took about 51 microseconds. That proximity motivated a longer observation. The second job used the same command count as a full 149-reply primer, with a complete sweep on every active command and one cached reply on every control command. The job still used exactly six fresh workers per arm. The [first load record](../sources/clperf12-region-once.state.txt) also reported CPU 29 active for 11.7% of that run in the reserved CPU's L3 group. We repeated the original one-command job once, retaining both outcomes. The maximum activity elsewhere in the group was 0.6% during [r11537](../sources/clperf12-region-batch.state.txt) and 0.4% during [r11539](../sources/clperf12-region-recheck.state.txt).
+
+The next table pairs workers from the same launch order. For each pair, subtract the whole-sweep observation from the per-query observation. The median of these differences generally differs from subtracting the two medians in the preceding table.
+
+| Job | Smallest difference (µs) | Median difference (µs) | Largest difference (µs) | Difference ÷ 148 (ns per entry) |
+|---|---:|---:|---:|---:|
+| [r11532](../sources/clperf12-region-once-pairs.tsv) | +126.450 | +286.099 | +298.629 | 1,933 |
+| [r11537](../sources/clperf12-region-batch-pairs.tsv) | +46.426 | +64.155 | +87.928 | 433 |
+| [r11539](../sources/clperf12-region-recheck-pairs.tsv) | +278.899 | +302.500 | +461.108 | 2,044 |
+
+The sign agrees in all 18 paired observations. The size varies considerably. Per-query execution took longer than SBCL in every order of each one-command job and less time in every order of the longer job. The whole-sweep control took less time than SBCL on this repeated request in every observed order. There is no basis here for a claim about Lisp compiler speed or a constant price of a call.
+
+We can check how much of the change is visible **within each process** in the [149-command records](../sources/clperf12-region-batch.tsv). Compare the first active exchange in each measured block with that worker's median of its remaining 148 active exchanges. Aggregate both fields by taking the median across the six workers. The individual exchange timers exclude the digest work between requests, so these numbers differ slightly in scope from the block times.
+
+| Arm | First active exchange (µs) | Median of later exchanges (µs) | First cached exchange (µs) | Median of later cached exchanges (µs) |
+|---|---:|---:|---:|---:|
+| Whole | 468.22 | 419.25 | 46.61 | 30.81 |
+| Per query | 768.64 | 478.12 | 47.60 | 30.96 |
+| SBCL | 722.45 | 710.53 | 11.35 | 10.10 |
+
+Every per-query worker shows a lower median after the first measured exchange. The two schedules share the same verified body and the same layout. The Node wrapper converts a new endpoint to `BigInt` for each invocation. The [native entry](../../../../../../packages/run/src/native/window.c) validates the array, installs the view's data address and length for the duration of the call, dispatches the entry and clears those fields. It borrows the frame in place. The observed change could involve wrapper execution, processor state or scheduling. None of these jobs recorded JavaScript optimization transitions or hardware counters. They cannot identify a specific cause.
+
+### 6.3 Cost of setting up a fresh worker
+
+The small difference between repeated responses occurs after a substantial process and compilation cost. This table uses [the first calibration](../sources/clperf12-region-once.tsv) because it matches the original one-response question.
+
+| Per-worker median | Whole | Per query | SBCL |
+|---|---:|---:|---:|
+| Launch through ready, ms | 699.76 | 702.91 | 9.66 |
+| Launch through first validated sweep, ms | 701.17 | 704.74 | 13.40 |
+| First exchange after ready, ms | 1.642 | 2.049 | 3.732 |
+| Full process lifetime, ms | 753.81 | 757.37 | 25.04 |
+| Full process CPU, ms | 743.13 | 750.72 | 20.93 |
+| Peak RSS, MiB | 114.56 | 114.93 | 29.25 |
+| Repeated active CPU, µs | 559.0 | 824.5 | 738.0 |
+| Cached control CPU, µs | 159.5 | 156.5 | 13.0 |
+
+CPU snapshots span more service bookkeeping than the client block timer. Comparing CPU against wall time for a single command is unreliable. The longer block averages out some fixed accounting work. Its per-reply CPU medians were 447.45, 512.80 and 706.14 microseconds for active computation and 34.28, 33.19 and 5.05 microseconds for the cached control.
+
+The SBCL source includes the generated graph. For r11532 one producer took 27.184 ms including 16.0 ms in `compile-file` and wrote a 15,274-byte FASL. All six SBCL processes loaded that artifact. Each direct Mid service read the frozen graph, converted it and compiled a new 13,688-byte shared object on x86-64. This is a fresh service comparison with different production strategies. Preparing the immutable JSON projection and generating the SBCL source are outside their respective worker clocks.
+
+| Native readiness phase in r11532 | Whole (ms) | Per query (ms) |
+|---|---:|---:|
+| Read input bytes | 0.088 | 0.081 |
+| Hash input | 0.522 | 0.519 |
+| Parse JSON | 0.165 | 0.161 |
+| Allocate and convert graph | 1.202 | 1.184 |
+| Construct Mid program | 8.462 | 8.188 |
+| Verify and optimize | 26.209 | 25.565 |
+| Prepare target, assemble, link and open | 150.254 | 149.440 |
+| All seven phases per worker | 186.731 | 184.975 |
+| Remaining time to readiness | 512.187 | 518.319 |
+
+Each line is an independently computed median. Summing the displayed lines need not reproduce another line. The readiness remainder includes process startup, imports, command preparation and client observation. It is not a direct measurement of one library. The 26,656-byte caller array accounts for only one part of resident memory. The experiment records no evidence that individual native calls allocate this frame or that all remaining resident memory is live program data.
+
+### 6.4 Implications for a real compiler
+
+This experiment establishes that the existing toolkit can express and run the complete ordered sparse traversal, maintain scratch state and reduce all results between two observations by its host. It also demonstrates that where the host observes the loop can measurably change cost. It does not bound a future Lisp compiler. The hand-written program changes data representation, has caller-owned workspace and assumes immutable integer relations throughout each command. The real Lisp implementation must preserve heap identity, binding semantics, error behavior and any applicable collection or suspension obligations.
+
+A useful compiler experiment would first ask which operations in the actual graph loop can be proved private and non-observing. Record the first unsupported effect at each candidate boundary, including the dependency that would invalidate any hoisted test. Compare region coverage, physical entries and preparation cost with the installed compiler on the original source. Include the same membership and score checks. The evidence here supports investigating larger regions with explicit state ownership. It gives no basis for multiplying the effective per-entry numbers above by 2,140,194 or predicting a speedup from eliminating any particular number of Lisp transfers.
+
 ## 7. Reproducing the experiment
 
 Use a worktree with the experiment files, the pinned projection, its reference answers and the repository dependencies. Read [Gate's user guide](../../../../../../tools/gate/docs/user-guide.md) before submitting. Link only the experiment configuration, since the ticket's other configurations replace the same timing definition. The commands below assume a terminal in tmux, the normal Gate route and repository root as the working directory. The [diary](../log/02-whole-region-mid-experiment-diary.md) records the route used for the original experiment.
@@ -278,7 +353,7 @@ prefix="$ticket/sources/$label"
 OUT="$PWD/$ticket/sources" tools/bench/uu.sh "$label" 1 > "$prefix.log" 2>&1
 ```
 
-Choose a fresh label whenever you repeat the command. Inspect the verdict and request identifier in the log. After the timing command finishes, save the corresponding Gate status under the same prefix, replacing `REQUEST` with that identifier. The offline reader does not run either compiler.
+Choose a fresh label whenever you repeat the command. To match the longer job, pass `149` in place of `1` to the timing script. Inspect the verdict and request identifier in the log. After the timing command finishes, save the corresponding Gate status under the same prefix, replacing `REQUEST` with that identifier. The offline reader does not run either compiler.
 
 ```sh
 npm run -s gate -- status REQUEST > "$prefix.receipt.txt"

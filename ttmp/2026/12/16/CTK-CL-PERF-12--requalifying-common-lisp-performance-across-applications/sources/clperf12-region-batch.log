@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 66-region.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/66-region.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/clperf12-region-batch for ctk-perf12-region on tree 25675909fc860a15 (HEAD 51f029a + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 25675909fc860a15 in 11.1 s
+submitted r11537: timing timing/clperf12-region-batch: 1 items, expected about 6 min (measured times)
+PASS  timing timing/clperf12-region-batch (r11537) on tree 25675909fc860a15 after 0:14: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 5887294cf0d3; this checkout is tree 05a590de1a70b9b2)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11538: at its start 11 cores of other work (j11281 cl/rt-native; j11286 cl/rt-native; j11293 cl/asdf-native-ppcre-preload; j11291 cl/asdf-native-ppcre-upstream; j11289 cl/asdf-ppcre-upstream; j11439 cl/asdf-native-ppcre-preload; j11437 cl/asdf-native-ppcre-upstream; j11435 cl/asdf-ppcre-upstream; j11450 cl/rt-native; j11448 cl/rt-vm; j11453 cl/rt-native), load 13.59 16.94 17.45
+timed job j11538: at its end 11 cores of other work (j11281 cl/rt-native; j11286 cl/rt-native; j11293 cl/asdf-native-ppcre-preload; j11291 cl/asdf-native-ppcre-upstream; j11289 cl/asdf-ppcre-upstream; j11439 cl/asdf-native-ppcre-preload; j11437 cl/asdf-native-ppcre-upstream; j11435 cl/asdf-ppcre-upstream; j11450 cl/rt-native; j11448 cl/rt-vm; j11453 cl/rt-native), load 13.42 16.79 17.39
+results: /tmp/ctk-perf12-region/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch.jsonl, clperf12-region-batch.state.txt

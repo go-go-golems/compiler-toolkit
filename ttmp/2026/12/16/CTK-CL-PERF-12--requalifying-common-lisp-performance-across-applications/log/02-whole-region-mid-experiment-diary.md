@@ -230,3 +230,92 @@ npm run -s gate -- plan checkpoint --base c98f1c9
 tmux new-session -d -s perf12-region-60-checkpoint -c /tmp/ctk-perf12-region 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base c98f1c9 --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-checkpoint.txt 2>&1'
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --workload | cmp - ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-work.tsv
 ```
+
+## Step 4: Compare call schedules under two service lifetimes
+
+Commit `51f029a` archived the graph correctness and logical work. Three timing jobs then produced 54 worker records. I kept both single-reply results and a long block, with separate signed contrasts and load reports.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Compare the ability to execute the same lowered graph computation under one or many native transfers. Keep the first response and repeated service behavior distinct.
+
+**Inferred user intent**
+
+Use the current backend to identify a plausible region-design opportunity while retaining the substantial cost of constructing a fresh service.
+
+### What I did
+
+Inspected [r11532](../sources/clperf12-region-once.log). The per-query arm and SBCL differed by roughly the time of one cached response. Submitted [r11537](../sources/clperf12-region-batch.log) with the same 149 replies per block as the number of modules in the primer. The first job's load record showed 11.7% activity on another CPU in the same L3 group. Submitted one independent [r11539](../sources/clperf12-region-recheck.log) using the original scope. Extended the offline reader to expose the first post-primer exchange and median of the others. Added the three tables, phase costs, setup asymmetry and limitations to [the design](../design-doc/02-measuring-whole-region-execution-of-the-dependency-sweep-in-mid.md).
+
+### Why
+
+A one-command measurement can reflect the state of the calling service as much as the generated code. All three jobs kept the original service, endpoint conversion, ordering, FASL producer and client. I checked the actual files against `476da28`. Only analysis and evidence changed since the first timing submission.
+
+### What worked
+
+[The three receipts](../sources/60-jobs.tsv) bind the head, snapshot, CPU, duration, input records and verified TSV. All three jobs passed. Medians for one whole call were 479.173, 455.648 and 472.009 microseconds per checked reply. Corresponding per-query medians were 768.163, 521.014 and 775.893. SBCL medians were 719.903, 713.632 and 720.858. The initial checkpoint report on [x64](../sources/60-checkpoint-x64.txt) passed. The reader reproduced every table in the offline check.
+
+### What didn't work
+
+The hypothesis that one can assign a fixed per-entry cost did not survive the longer block. The paired median per additional entry changed from 1,933 ns to 433 ns and then 2,044 ns. No timed job failed. I kept the original load disturbance visible and its evidence intact. Only trailing horizontal whitespace was removed from the text state files.
+
+### What I learned
+
+The [149-reply workers](../sources/clperf12-region-batch.tsv) directly exhibit the effect. Each per-query worker's first post-primer sweep was slower than its median of the remaining 148 sweeps. A cached reply also changed, though by less. The counters do not identify an optimizer transition or a specific hardware cause.
+
+### What was tricky to build
+
+The service clocks include client bookkeeping around the block but exclude it between each pair of individual exchange timestamps. A worker's first reply after launch, first active reply after priming and median of later replies are three different quantities. Aggregate each across six workers without pooling correlated commands.
+
+### What warrants a second pair of eyes
+
+Audit every row of the signed query versus whole contrasts. Verify the phase clocks, especially the roughly 512 ms outside the seven whole-worker preparation timers. The direct control has no Lisp runtime or exposed Lisp heap. Projecting this timing onto an actual Lisp program would overstate what was tested.
+
+### What should be done in the future
+
+Finish the Arm64 checkpoint. Hand the results and all unsupported assumptions to the coordinator for the application qualification report.
+
+### Code review instructions
+
+Start at `60-jobs.tsv`. Recompute the reader outputs. Read `60-audit.py:describe` and `02-drive.py:sweep` to check the timer scopes. The raw JSONL, receipt, launch and CPU state are retained under each common prefix.
+
+### Technical details
+
+```sh
+tmux new-session -d -s clperf12-region-batch -c /tmp/ctk-perf12-region 'PATH="/tmp/ctk-perf12-region/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf12-region/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources tools/bench/uu.sh clperf12-region-batch 149 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch.log 2>&1'
+tmux new-session -d -s clperf12-region-recheck -c /tmp/ctk-perf12-region 'PATH="/tmp/ctk-perf12-region/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf12-region/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources tools/bench/uu.sh clperf12-region-recheck 1 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck.log 2>&1'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11532 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once.receipt.txt
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11537 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch.receipt.txt
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11539 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck.receipt.txt
+sed -i 's/[ \t]*$//' ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-*.state.txt
+set -e
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --pairs ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once-pairs.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --medians ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once-medians.tsv
+set -e
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --pairs ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch-pairs.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --medians ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch-medians.tsv
+set -e
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --pairs ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck-pairs.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --medians ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck-medians.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --receipts ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once.jsonl ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch.jsonl ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-jobs.tsv
+set -e
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --workload | cmp - ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-work.tsv
+for label in once batch recheck; do
+  stem=ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-$label
+  python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --medians "$stem.jsonl" | cmp - "$stem-medians.tsv"
+  python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --pairs "$stem.jsonl" | cmp - "$stem-pairs.tsv"
+done
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-audit.py --receipts ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-once.jsonl ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-batch.jsonl ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-region-recheck.jsonl | cmp - ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-jobs.tsv
+git diff --quiet 476da28 -- ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/60-{service.mjs,region.mjs,drive.py} ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/66-region.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r11534
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11534 cl/region@x64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/60-checkpoint-x64.txt 2>&1
+```

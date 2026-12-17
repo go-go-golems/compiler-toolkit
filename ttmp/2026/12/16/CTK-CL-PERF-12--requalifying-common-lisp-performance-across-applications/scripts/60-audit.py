@@ -65,6 +65,14 @@ def describe(row):
     if 'native' in row['first']:
         count = (active['after']['native']['invocations'] - active['before']['native']['invocations']) // n
     build = row['build']
+    # Compare the first request after priming with the rest of that block.
+    # Per-response latency excludes the digest and other work between exchanges.
+    timings = {}
+    for block in (active, ping):
+        ns = block['latency_ns']
+        name = block['op'].lower()
+        timings[name+'_initial_us'] = ns[0]/1000
+        timings[name+'_rest_median_us'] = median(ns[1:])/1000 if len(ns) > 1 else None
     return dict(order=row['rotation'], position=row['position'], engine=row['engine'], version=ready['version'],
         repeats=n, invocations=count, sweep_us=active['elapsed_ns']/1000/n,
         ping_us=ping['elapsed_ns']/1000/n, cpu_us=(cpu(active['after'])-cpu(active['before']))/n,
@@ -79,7 +87,7 @@ def describe(row):
         linked_bytes=ready.get('code_bytes'), frame_words=ready.get('words'),
         setup_ms=setup/1e6 if setup else None, other_ready_ms=(row['ready_ns']-setup)/1e6 if setup else None,
         **{k+'_us': phases[k]/1000 if k in phases else None for k in
-           ('read','hash','parse','convert','lower','optimize','link')})
+           ('read','hash','parse','convert','lower','optimize','link')}, **timings)
 
 
 def print_rows(rows):

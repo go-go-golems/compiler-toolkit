@@ -8,12 +8,24 @@ Topics:
 DocType: reference
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/bytecode.ts
+      Note: Verification of stack depth and call instructions
+    - Path: repo://apps/common-lisp/src/world/machine.ts
+      Note: Call packet copy and frame roots
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/40-packets/89-vm.ts
+      Note: Gate recipe for checks and timing
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-drive.py
+      Note: Staged installations and source digests
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-probe.mjs
+      Note: Packet semantics and nested collection probes
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py
+      Note: Paired service summaries and audit
 ExternalSources: []
 Summary: Paired event-service experiment on argument packet copies
 LastUpdated: 2026-12-16T22:13:11.157148759-05:00
-WhatFor: "Review a VM change without modifying the candidate release"
-WhenToUse: "Before evaluating ordinary call packaging or extending the benchmark"
+WhatFor: Review a VM change without modifying the candidate release
+WhenToUse: Before evaluating ordinary call packaging or extending the benchmark
 ---
 
 # Copying VM call arguments in a single pass
@@ -70,3 +82,77 @@ Use the [existing event service](../../CTK-CL-PERF-07--performance-retrospective
 Then run on uu through `tools/bench/uu.sh`. Reuse [PERF-08's four-order design](../../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/01-drive.py). The four variants each occupy every order position once. Each fresh worker executes 1,000 REPORTs and 1,000 cached PINGs in alternating block order. PING controls for the service transport and does no VM work. Four rotations balance position and predecessor without treating requests from a single process as independent installations.
 
 Report per-rotation elapsed and CPU deltas against `base`, plus `ordinary` against `multi`, request quantiles, peak process RSS, Lisp allocations and collection counts. If both `ordinary` and `all` win while `multi` has a similar gain, the evidence for packet copying as the cause remains weak. A change in JS machine code layout can affect timings by itself. Preserve the negative result if the controls do not separate. A positive result calls for separate production tests before adoption. This study cannot measure exact JS allocation or predict speed on the independent application.
+
+## How the experiment is isolated
+
+[40-drive.py](../scripts/40-drive.py) passes one replacement to PERF-07's `stage`. Each source tree is private. The installer regenerates the dependency closure, checks the files against `SHA256SUMS` and links workspaces with offline npm. `stage` also verifies that the replacement is byte-for-byte equal to the declared variant before execution. The digest of all manifest lines excluding `machine.ts` must match across releases. The four complete manifests must differ.
+
+The base installation alone produces an application image. Image and input hashes are checked immediately before and after each worker. The image is identical across policies *within a run*. A new build can change both the image digest and the amount of VM work, so each host supplies its own matched controls.
+
+```text
+PINNED SYSTEMS + event-report             e4389bd source
+             │                                 │
+             │                    stage base, ordinary, multi, all
+             │                                 │
+             └──► checked base image            │
+                         │                      │
+                         └──► private input + selected installation
+                                                │
+                ┌───────────────────────────────┴───────────────────┐
+                ▼                                                   ▼
+    checks on both targets                                 timings on uu
+    40-probe.mjs + PERF-08 ledger                          unchanged 50-ctk.mjs
+    exact opcodes, callbacks and answers                   latency, CPU, RSS, answers
+```
+
+[40-probe.mjs](../scripts/40-probe.mjs) verifies that the package import resolves inside the installation. The synthetic frames use the real `step` method and intercept only `invoke`. For each opcode they cover the empty packet list, each of the four packet shapes alone and every ordered pair of shapes. Thus `2 × (1 + 4 + 4²) = 42` cases compare the delivered vector with the original `flat` semantics, then change that vector and check the caller stack. The four shapes are empty, singleton, wide and sparse. A real Lisp caller also passes a newly allocated pair to a host function that collects, invokes a Lisp closure that allocates and collects again before checking the pair. The probe exercises both calling forms, zero arguments, multiple values and a nonlocal exit. A production change would also require the repository's full application checks.
+
+### The inserted TypeScript
+
+For `all` the packing expression becomes `const args = copyArguments(stack, start + 1)`. The first argument is the caller's complete stack. The second is the index immediately after the function packet. The loop bounds preserve both levels of order and avoid recursion when the program supplies many values.
+
+```ts
+function copyArguments(stack: Packet[], first: number): Word[] {
+  const args: Word[] = [];
+  for (let i = first; i < stack.length; i++) {
+    const packet = stack[i];
+    for (let j = 0, n = packet.length; j < n; j++)
+      if (j in packet) args.push(packet[j]);
+  }
+  return args;
+}
+```
+
+The `ordinary` and `multi` controls put a conditional at this one expression. The untaken branch is the original `stack.slice(start + 1).flat()`. `all` has no opcode test. The possible changes include generic JS array processing, temporary allocation and how the runtime compiler optimizes the loop. The measurement cannot separate those mechanisms.
+
+### Reproduction
+
+From a clean worktree at the experiment revision, install the locked workspaces, link [the ticket Gate configuration](../gate/40-packets/89-vm.ts), and run the one named suite on both targets. The suite requests the existing pinned system dependency and needs no manual downloads.
+
+```sh
+T=ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications
+npm ci --offline --ignore-scripts --no-audit --no-fund
+npm run -s gate -- link "$T/gate/40-packets/89-vm.ts"
+npm run -s gate -- test --base e4389bd --suites cl/vm-packets --no-supersede
+```
+
+Inspect the resulting `gate log` for each architecture before starting timing. Run `tools/bench/uu.sh` in a persistent terminal such as tmux. Use a fresh label for any repeat to avoid overwriting an earlier result. Point `OUT` at the ticket sources directory. The recorded session and transport commands are in the [experiment diary](../log/40-vm-argument-packet-experiment-diary.md).
+
+The [offline reader](../scripts/40-read.py) invokes no compiler or benchmark. `--view workers` reconstructs one line per worker. `--view pairs` computes signed deltas as candidate minus reference within the same rotation, with the median, range and the number of negative deltas. `--view review` compares the checked installations with the timing records. It needs the two captured Gate receipts and the source snapshot used for staging. Unlink the local configuration after the measurement.
+
+```sh
+npm run -s gate -- unlink 89-vm.local.ts
+```
+
+## Checked execution on two architectures
+
+Gate [r11382](../sources/40-probe.log) ran this focused suite in 6 minutes 39 seconds, including queueing. Both hosts exercised all four distributions. Every release passed 42 synthetic packet cases and two reentrant call forms. In each row below, every policy produced the same complete opcode vector, allocation count and answers for two REPORTs. PING dispatched no Lisp instructions.
+
+| Receipt | Node | VM steps | `call` | `mvCall` | Total invocations | Lisp allocations |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [uu, x86-64](../sources/40-check-x64.txt) | 24.18.0 | 50,720 | 5,938 | 2 | 7,308 | 438 |
+| [bling, AArch64](../sources/40-check-arm64.txt) | 26.8.1 | 49,973 | 5,850 | 2 | 7,210 | 420 |
+
+`call` counts occurrences of one bytecode instruction. Invocations include calls entered after host redirection. Neither is a count of JS allocations. On x86-64 the `ordinary` overlay removes one intermediate slice operation from each of 5,938 dispatches, while `multi` removes two. Both policies create a fresh argument vector for every call.
+
+The two hosts used the same staged file manifests and different core images. The service runs Lisp's `RANDOM` as part of its work, as seen in the [earlier census](../../CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/01-census-x64.work.txt). [Session initialization](../../../../../../apps/common-lisp/src/world/session.ts) supplies a new seed and [the library](../../../../../../apps/common-lisp/lib/random.lisp) keeps its state in a Lisp object. Its rejection loop can repeat. This is one reason a fresh image can perform different work. The observed cross-image difference cannot be attributed exclusively to random state, host architecture or Node version. The experiment compares only workers derived from one producer.

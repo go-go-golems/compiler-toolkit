@@ -148,3 +148,63 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 ```
 
 **Receipt formatting.** `git diff --cached --check` identified `trailing whitespace.` on lines 9, 13, 17 and 21 of `sources/40-check-x64.txt`. Gate renders blank payloads with a space after the separator. I retained the original receipt SHA-256 `f6f720ad29ea25ea7e5af95856fd64abdc94c3ec85766db0d3683905248de17b` here and removed that space with `sed -i 's/^    | $/    |/'`. This leaves all nonempty output intact.
+
+## Step 3: Check both machines and submit paired timings
+
+The [Gate receipt](../sources/40-probe.log) records two passes for `r11382` in 6 minutes 39 seconds, including the wait for a free ARM64 core. I checked each release on each host before submitting a timed run. One important result is that independently built images on the two hosts did different amounts of VM work. The two-image check clarifies why all the time comparisons need to share one producer.
+
+### Prompt Context
+
+**User prompt** — See Step 1.
+
+**Assistant interpretation** — Check that packet copying preserves the same application work on each machine and that the intended intervention dominates the negative-control invocation count.
+
+**Inferred user intent** — Make conclusions useful across treatment orders and expose limitations before adoption.
+
+**Commit (code)** — `2896d70`, “test(cl): isolate one-pass VM packet copies across private service installations”.
+
+### What I did
+
+- Retrieved [ARM64 job j11384](../sources/40-check-arm64.txt) after the two checks passed. Its original raw text hash was `20ac0ad04b274918b47da862233e7955e0655147ffbb61d83b370da5020af70d`. Applied the same blank separator cleanup documented in Step 2.
+- Compared the manifest for each policy on both hosts. Examined `apps/common-lisp/lib/random.lisp`, `session.ts`, the PERF-08 census and the original producer. Added the checked results and a caution about separate images to the design.
+- Submitted `r11393` from `2896d70` with the receipt and design additions in this worktree. The experiment scripts and production code were unchanged from the recorded revisions. The timing process uses the repository's uu driver and its request is managed by Gate.
+- Attached file references to the design via `docmgr doc relate --doc` and checked the ticket with `docmgr doctor --ticket CTK-CL-PERF-12 --stale-after 30`.
+
+### Why
+
+Conditional controls help separate the hot operand traversal from changes due to the extra branch. Comparing across different generated images would conflate actual service work with the optimization.
+
+### What worked
+
+The AArch64 run passed all four releases under Node v26.8.1. Both reports together executed 49,973 VM instructions, including 5,850 ordinary calls and two multiple-value calls. The total was 7,210 invocations and 420 Lisp allocations. Each installation matched the corresponding source manifest on uu, where the runtime was Node v24.18.0. The ticket doctor passed.
+
+### What didn't work
+
+No test failures. The Gate client reported different scheduler and executor source identifiers on the server and in this checkout. The receipt identifies both. At the first `gate explain r11393` inspection the timing request was waiting for 12 active cores on uu to fall to at most eight.
+
+### What I learned
+
+The VM's global random state starts from a fresh seed. The census includes calls to `RANDOM`, `DRAW-BELOW` and `NEXT-WORD`. In particular `draw-below` can retry. The observations show cross-image work variation without identifying a unique cause.
+
+### What was tricky to build
+
+The ARM64 run confirms behavior on a second architecture with a different Node version. CPU comparisons need a common deployment target as well as a common image. Only the uu timing result is a performance measurement.
+
+### What warrants a second pair of eyes
+
+Check manifest equality across targets but compare VM step counts only among workers from the same saved image. The probe and timed workers differ in instrumentation.
+
+### What should be done in the future
+
+Audit timed request hashes, VM work, per-process statistics and the intervention against both controls. Keep the release unchanged pending a separate adoption decision.
+
+### Code review instructions
+
+Review the two `40-check-*.txt` receipts, `40-drive.py`'s `verify` and the comparison columns of `40-read.py`.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11382 cl/vm-packets@arm64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-check-arm64.txt
+tmux new-session -d -s ctk12-40-clperf12-packets -c /tmp/ctk-perf12-40-vm '( PATH="$(pwd)/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$(pwd)/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh 40-clperf12-packets ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-packets.log 2>&1'
+```

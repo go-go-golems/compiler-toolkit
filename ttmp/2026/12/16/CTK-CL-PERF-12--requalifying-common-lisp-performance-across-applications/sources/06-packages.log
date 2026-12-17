@@ -1,0 +1,27 @@
+
+added 40 packages in 2s
+c7dab682b7bb677c2fe2231d226e8a02e0d66886
+.gate.d/89-packages.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/89-packages.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 89-packages.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/89-packages.ts, 90-events.ts (1 .local: this worktree's own)
+test worktree for ctk-perf12-graph on tree 124142dd51e92c67 (HEAD c7dab68 + changes): 2 demands, 2 items before listing
+  required    cl/impact-packages                  x64
+  required    cl/impact-packages                  arm64
+  --also cl/impact-packages: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 124142dd51e92c67 in 2.8 s
+uu: copied tree 124142dd51e92c67 in 13.3 s
+submitted r11377: test worktree: 2 items, expected about 9 min (configured times: no run of these suites measured yet)
+[1:04] r11377: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[2:00] r11377: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[3:00] r11377: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[4:00] r11377: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[5:00] r11377: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[6:00] r11377: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[7:04] r11377: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[8:01] r11377: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+PASS  test worktree (r11377) on tree 124142dd51e92c67 after 8:44: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/impact-packages: part of test's plan
+pass  cl/impact-packages @x64              uu        ok 1
+pass  cl/impact-packages @arm64            bling     ok 1

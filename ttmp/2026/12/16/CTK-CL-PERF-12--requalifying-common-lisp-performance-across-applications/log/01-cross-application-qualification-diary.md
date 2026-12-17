@@ -222,3 +222,80 @@ tmux new-session -d -s 'ctk-p12-03-sweep' -c '/home/manuel/code/wesen/go-go-gole
 tmux new-session -d -s 'clperf12-sweep' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$PWD/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh clperf12-sweep ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-sweep.log 2>&1'
 set -e; for study in pilot sweep; do python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/03-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-$study.jsonl > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-$study.tsv; done; python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/03-audit.py > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/03-jobs.tsv
 ```
+
+## Step 4: Freeze the combined compiler and run the release checks
+
+The main question is whether all the optimizations can coexist in a single release. I kept the experiments independently diagnosable while creating one shared production revision. The first release requests run while I build the application comparisons.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Requalify the new paths on a separate workload and review the toolkit before changing any defaults.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+Merged PERF-09 in `fde7ffd`, PERF-11 in `60fd82a` and the checked continuation path in `e4389bd`. The remaining updates to those branches were all documentation, test receipts or analysis. I verified a clean `git diff --stat e4389bd..HEAD -- apps packages`. The sweep protocol and audit are in `399ae4a`.
+
+| Worktree suffix | Gate request | Record |
+|---|---|---|
+| `10-ordinary` | `r11283` | [launch](../sources/10-ordinary.log) |
+| `11-stack` | `r11280` | [launch](../sources/11-stack.log) |
+| `12-integrated` | `r11295` | [launch](../sources/12-integrated.log) |
+| `14-combined` | `r11288` | [launch](../sources/14-combined.log) |
+| `15-deploy` | `r11326` | [launch](../sources/15-deploy.log) |
+| `16-pressure` | `r11302` | [launch](../sources/16-pressure.log) |
+
+### Why
+
+Each Gate configuration changes a different part of the plan. The ordinary Common Lisp regression runner and the instrumented stack version use the same suite name. Separate detached worktrees make it possible to compare both from exactly the same production revision. The checkpoint uses `ab414dc` to include the complete performance roadmap since PR 126. The targeted comparisons start at the first qualified release `e544e74`.
+
+### What worked
+
+Offline installation succeeded in all six worktrees. The two language requests cover the portable VM, ordinary native installation and a stack-enabled installation on both machines. The combined CL-PPCRE request includes source, ordinary and preloaded variants. Gate accepted all six. I retained the plans and added [a replay command](../scripts/04-qualification.sh) parameterized by two new paths to avoid replacing evidence.
+
+### What didn't work
+
+These are long requests. A submitted request and a provisional pass count do not settle any of them. No submission failed.
+
+### What I learned
+
+The same code tree can still mean different suite selections and run parameters. Separate receipts and source-level answer sets are needed even after confirming identical revisions.
+
+### What was tricky to build
+
+The two profiles with the same suite name must keep their own Gate links. The clean checkpoint uses no ticket-specific override. Using `--no-supersede` leaves other pending requests alone.
+
+### What warrants a second pair of eyes
+
+Check the release revision against every job log and keep the comparison of actual outcomes independent of the scheduler’s suite verdict.
+
+### What should be done in the future
+
+Collect the focused workload logs, compare language identities with the preceding qualified release and track actual use of private stack frames. Compare separately installed versions on equivalent service inputs.
+
+### Code review instructions
+
+Start with `scripts/04-qualification.sh`. Inspect the three `*.plan` files, the configuration links and the eventual host-specific logs. The launch commands below are the original record and include absolute paths. For repetition use the script with fresh paths.
+
+### Technical details
+
+```sh
+tmux new-session -d -s 'ctk-perf12-10-ordinary' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e && git worktree add -q --detach /tmp/ctk-perf12-10-ordinary e4389bd && cd /tmp/ctk-perf12-10-ordinary && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && git status --short && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts && npm run -s gate -- plan test --base e544e74 --also cl/rt-vm,cl/rt-native --suites cl/rt-vm,cl/rt-native > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/10-ordinary.plan && cat /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/10-ordinary.plan && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --also cl/rt-vm,cl/rt-native --suites cl/rt-vm,cl/rt-native --no-supersede --detach ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/10-ordinary.log 2>&1'
+tmux new-session -d -s 'ctk-perf12-11-stack' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e && git worktree add -q --detach /tmp/ctk-perf12-11-stack e4389bd && cd /tmp/ctk-perf12-11-stack && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && git status --short && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/stack/73-stack.ts && npm run -s gate -- plan test --base e544e74 --also cl/rt-native --suites cl/rt-native > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/11-stack.plan && cat /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/11-stack.plan && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --also cl/rt-native --suites cl/rt-native --no-supersede --detach ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/11-stack.log 2>&1'
+tmux new-session -d -s 'ctk-perf12-12-integrated' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e && git worktree add -q --detach /tmp/ctk-perf12-12-integrated e4389bd && cd /tmp/ctk-perf12-12-integrated && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && git status --short && npm run -s gate -- plan checkpoint --base ab414dc > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/12-integrated.plan && cat /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/12-integrated.plan && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base ab414dc --no-supersede --detach ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/12-integrated.log 2>&1'
+tmux new-session -d -s 'ctk-perf12-14-combined' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e && git worktree add -q --detach /tmp/ctk-perf12-14-combined e4389bd && cd /tmp/ctk-perf12-14-combined && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh combined e544e74 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/14-combined.log 2>&1'
+tmux new-session -d -s 'ctk-perf12-15-deploy' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e && git worktree add -q --detach /tmp/ctk-perf12-15-deploy e4389bd && cd /tmp/ctk-perf12-15-deploy && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh deploy e544e74 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/15-deploy.log 2>&1'
+tmux new-session -d -s 'ctk-perf12-16-pressure' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e && git worktree add -q --detach /tmp/ctk-perf12-16-pressure e4389bd && cd /tmp/ctk-perf12-16-pressure && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --no-supersede --also cl/format,cl/deployment,cl/perf-events,cl/qual-printing,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite,cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort --suites cl/format,cl/deployment,cl/perf-events,cl/qual-printing,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite,cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/16-pressure.log 2>&1'
+tmux new-session -d -s 'ctk-perf12-wait-r11283' -c '/tmp/ctk-perf12-10-ordinary' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r11283 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/10-ordinary.watch.txt 2>&1'
+tmux new-session -d -s 'ctk-perf12-wait-r11280' -c '/tmp/ctk-perf12-11-stack' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r11280 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/11-stack.watch.txt 2>&1'
+tmux new-session -d -s 'ctk-perf12-wait-r11295' -c '/tmp/ctk-perf12-12-integrated' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r11295 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/12-integrated.watch.txt 2>&1'
+```

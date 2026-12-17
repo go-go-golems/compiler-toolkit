@@ -467,3 +467,63 @@ sed -i 's/[ \t]*$//' ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-pre
 ```
 
 State files have trailing terminal whitespace removed. Worker JSONL records and Git identities are unchanged. Timing was scheduled only by `tools/bench/uu.sh` on uu.
+
+## Step 7: Enter lexical functions and publish captured exits through independent windows
+
+Commit `5041306` completed the live-binding and reachable-site changes in Step 6. Two remaining questions were whether an unrelated global could obstruct a lexical entry and whether a captured exit could bypass a pending native computation safely.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Exercise a named lexical function and a closure transferring multiple values through an enclosing block.
+
+**Inferred user intent**
+
+Use the profile to identify real unsupported shapes and pin down behavior when captured state becomes observable.
+
+### What I did
+
+Added two cases to [the native stack tests](../../../../../../apps/common-lisp/test/native-stack.test.ts) for both the native linker and WebAssembly. Raised the local suite minimum by four, documented live entry, capabilities and counters in the application README, and submitted the focused Gate event.
+
+### Why
+
+The earlier global proof unnecessarily constrained named lexical roots. A copied arithmetic example could pass without testing lexical identity. A nonlocal exit must return the specified packet and bypass a pending addition while protected cleanup still runs.
+
+### What worked
+
+[r11264](../sources/11-exits.txt) passed 75 cases per check mode on both x86-64 and AArch64. The first case called the original reader across global replacement and collection. The second used two compact reads, published the waiting closure and its caller and delivered both values through the captured exit. Cleanup ran once.
+
+### What didn't work
+
+No new failures in this step.
+
+### What I learned
+
+The lexical function can be a direct root and a selected function in another program. The original name is only relevant when proving a local generated push. A nonlocal exit has to use the ordinary control machine even if the inner reads were cheap.
+
+### What was tricky to build
+
+The caller deliberately adds one to the normal result. Returning through the wrong branch changes the answer. Separate counter assertions prevent silent ordinary fallback from satisfying the test.
+
+### What warrants a second pair of eyes
+
+Inspect lexical slot numbering and block restoration in `Machine.adopt`, particularly how a captured exit identity survives while newly entered blocks receive fresh keys.
+
+### What should be done in the future
+
+Finish the two integrated timing audits and the milestone checkpoint.
+
+### Code review instructions
+
+Compare the two new tests with the existing debugger, fault and pressure cases. Look for `choose-x` and `apply-then-add`. Read `stackRedirects` together with `stackPeers`.
+
+### Technical details
+
+```sh
+tmux new-session -d -s perf10-11-exits -c /tmp/ctk-perf10-conventions 'ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/continuations --no-supersede > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/11-exits.txt 2>&1'
+```

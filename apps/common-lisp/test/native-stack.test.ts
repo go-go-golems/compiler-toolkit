@@ -312,6 +312,43 @@ for (const [name, link] of [['native', nativeWindow], ['WebAssembly', web]] as c
     s.world.heap.verify();
   });
 
+  test(name + ' calls a lexical function despite an unrelated global with the same name', t => {
+    const { s, install, run, stats } = fixture(t, link);
+    s.evaluate('(defun choose-x (p) (cdr p))');
+    install(`(defun local-reader ()
+               (flet ((choose-x (p) (car p))) #'choose-x))
+             (defun apply-reader (f p) (funcall f p))`);
+    s.evaluate('(defparameter *reader* (local-reader))');
+    const before = stats();
+    run("(funcall *reader* '(3 . 9))", '3');
+    s.evaluate("(setf (symbol-function 'choose-x) (lambda (p) (cons :new p)))");
+    s.world.heap.collect();
+    const result = run("(apply-reader *reader* '(4 . 8))", '4');
+    assert.equal(result.stackPeers - before.stackPeers, 1);
+    assert.equal(result.stackServices - before.stackServices, 2);
+    assert.equal(result.stackRedirects - before.stackRedirects, 1);
+  });
+
+  test(name + ' restores a captured exit key across a linked closure and runs cleanup once', t => {
+    const { install, s, run, stats } = fixture(t, link);
+    s.evaluate('(defparameter *effects* 0)');
+    install(`(defun apply-then-add (f x) (+ 1 (funcall f x)))
+             (defun landing (item)
+               (block accept
+                 (unwind-protect
+                     (apply-then-add
+                       (lambda (x) (return-from accept (values (car x) (cdr x)))) item)
+                   (incf *effects*))))`);
+    const before = stats();
+    const result = run("(landing '(7 . 11))", '7', '11');
+    run('*effects*', '1');
+    assert.equal(result.stackPeers - before.stackPeers, 1);
+    assert.equal(result.stackServices - before.stackServices, 2);
+    assert.equal(result.stackResumes - before.stackResumes, 2);
+    assert(result.stackPublished - before.stackPublished >= 2);
+    s.world.heap.verify();
+  });
+
   test(name + ' bounds borrowing across recursive links without overwriting an older invocation', t => {
     const { install, run } = fixture(t, link);
     install(`(defun even-peer (n) (if (zerop n) t (odd-peer (1- n))))

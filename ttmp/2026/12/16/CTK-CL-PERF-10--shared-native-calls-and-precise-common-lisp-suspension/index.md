@@ -41,7 +41,7 @@ On the opt-in native stack a call can return from a checked host operation or an
 
 - [Gate r11257](sources/clperf10-returns-integrated.tsv) reports the depth-16 `CAR` in 7.06 µs. The paired increase above the constant was 2.22 µs, compared with the historical 79.17 µs. SBCL needed 0.093 µs on the same controlled input. The native stack policy cost substantially more installation time and peak RSS than ordinary native execution.
 - [Gate r11259](sources/clperf10-app-integrated.tsv) reports four rotations of the restored service. The stack policy won three and lost one. Its paired median advantage was 0.244 ms per report. The initial [deployment attempt](sources/clperf10-app.tsv) lost all four orders. [Site evidence](sources/09-work.txt) separates planned entries from useful work.
-- [Native and WebAssembly tests](sources/11-exits.txt) cover calls, collection, tracing, lexical identity, faults, a captured exit, storage refusal and cleanup. Each check mode passed 75 cases per host. The milestone checkpoint also runs the full application suite and restored service checks.
+- [Native and WebAssembly tests](sources/11-exits.txt) cover calls, collection, tracing, lexical identity, faults, a captured exit, storage refusal and cleanup. Each check mode passed 75 cases per host. The [milestone checkpoint](sources/12-checkpoint.txt) passed all 407 scheduled items. Common Lisp passed 966 tests per mode on each host. Workbench passed 56 per mode on x86-64. The checkpoint also verified the paired workloads, SBCL comparison and restored service.
 - The [analysis script](scripts/07-report.py) verifies the archived measurements. See sections 7 and 8 of the guide for reproduction commands and exact input domains.
 
 ## Scope

@@ -19,3 +19,7 @@ Protect restored and deferred ownership from copying. Gate r11174 passed 50 test
 ## 2026-12-16
 
 Add verified packet and restored service comparisons on uu. Fold PERF-09 into the planner, keep actual lexical closures eligible, publish exact root scans and update the guide with Gate r11257, r11259 and r11264.
+
+## 2026-12-16
+
+Gate r11269 passed the milestone checkpoint with 407 of 407 items. Both hosts passed 966 Common Lisp cases per mode, the controlled workload and the saved service. The SBCL reference passed on uu.

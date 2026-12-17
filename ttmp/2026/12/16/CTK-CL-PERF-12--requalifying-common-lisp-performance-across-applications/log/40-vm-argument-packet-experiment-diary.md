@@ -335,3 +335,64 @@ tmux new-session -d -s ctk12-40-boundary -c /tmp/ctk-perf12-40-vm '( ttmp/2026/1
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11402 cl/vm-packet-boundary@x64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-boundary-x64.txt
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r11402 cl/vm-packet-boundary@arm64 > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-boundary-arm64.txt
 ```
+
+## Step 6: Confirm the common-path effect on a new image
+
+The repeat reproduced the first campaign's difference between the common path and the rare control. I also linked the snapshot check and submitted its separate timing request. The two jobs have distinct worktree snapshots, and each job shares one image among its own sixteen workers.
+
+### Prompt Context
+
+**User prompt** — See Step 1.
+
+**Assistant interpretation** — Preserve the independent repeat and evaluate it before interpreting the additional control.
+
+**Inferred user intent** — Avoid adopting a change based on a single favorable run.
+
+**Commit (boundary probe)** — `cb2854b`, “test(cl): preserve call operand snapshots and reproduce getter ordering through native services”.
+
+### What I did
+
+- Recorded [checkpoint r11409](../sources/40-boundary-checkpoint.log). Both boundary checks were already proved by `r11402`. Submitted separate timing `r11407` from the snapshot worktree.
+- Audited [repeat r11400](../sources/40-clperf12-confirm.log), preserving [its original JSONL](../sources/40-clperf12-confirm.jsonl), [state](../sources/40-clperf12-confirm.state.txt), [workers](../sources/40-confirm-workers.tsv), [paired differences](../sources/40-confirm-pairs.tsv) and [review](../sources/40-confirm-review.txt).
+
+### Why
+
+The first rare-call control had a large outlier. Repeating the entire prespecified comparison on another image checks whether the wide range masks a real position effect.
+
+### What worked
+
+The control-adjusted comparison of `ordinary` against `multi` saved 1.232 seconds per 1,000 reports, within 0.002 seconds of the first run. All four orders favored `ordinary`. The unconditional direct replacement also beat the original in all orders. The 32,000 timed replies and all files passed audit.
+
+### What didn't work
+
+No command failed. The direct candidate still fails the getter comparison by design. The rare-control change was −0.337 seconds paired, so a difference from `base` cannot be attributed solely to the removed intermediate array. I stripped the trailing blank on the generated CPU utilization line, preserving the original raw state SHA-256 `69ec6afdab26f6a66004ade573a55ba4fb053590e6947961eb44b655b35dcf91`. The original JSONL remains SHA-256 `e9b7e29688424e787f0ab188c7d95d398d40194bc00b8972a0e8586dab4faef1`.
+
+### What I learned
+
+Clock time and CPU time moved together. Peak RSS moved in different directions between the first and second campaign. No repeatable memory reduction is established.
+
+### What was tricky to build
+
+The ticket now has two experiment drivers. The stored manifests and within-run checks keep their sources and core images explicit. The additional reader selects the correct checks by the presence of the `snapshot` treatment and verifies the entire four-policy schedule.
+
+### What warrants a second pair of eyes
+
+Check that `r11400` used the committed original comparison before the snapshot driver was added. The raw timing records name `fe68df2+` and the server input tree was `605f36a0b87b7648`.
+
+### What should be done in the future
+
+Compare `snapshot` directly against `all` and `base` in the third run, then decide whether a production follow-up is justified.
+
+### Code review instructions
+
+Compare `ordinary` against `multi` in both sets of paired tables. Do not subtract absolute times between the two deployments.
+
+### Technical details
+
+```sh
+tmux new-session -d -s ctk12-40-boundary-checkpoint -c /tmp/ctk-perf12-40-vm '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base e4389bd --suites cl/vm-packet-boundary --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-boundary-checkpoint.log 2>&1'
+tmux new-session -d -s ctk12-40-clperf12-snapshot -c /tmp/ctk-perf12-40-vm '( PATH="$(pwd)/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$(pwd)/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources" tools/bench/uu.sh 40-clperf12-snapshot ) >ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-snapshot.log 2>&1'
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-confirm.jsonl --view workers > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-confirm-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-confirm.jsonl --view pairs > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-confirm-pairs.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-read.py ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-clperf12-confirm.jsonl --view review > ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/40-confirm-review.txt
+```

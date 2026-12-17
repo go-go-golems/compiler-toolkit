@@ -232,3 +232,16 @@ Gate [r11402](../sources/40-boundary.log) ran the boundary probe on [x86-64](../
 | `all` | inner 1, outer 3 | inner 1, outer 3 | 1, 3 |
 
 The generated caller enters `Machine.step` on a pending host call. An optimization in this switch therefore reaches both the VM and native service exits. Calls executed entirely by generated code and the completed-service path in [native-continuation.ts](../../../../../../apps/common-lisp/src/world/native-continuation.ts) do not use this copy. A production change should preserve the outer `slice` on both VM opcodes and leave the native protocol alone. Native performance would need a separate remeasurement.
+
+## Repeat on an independently built image
+
+[Run r11400](../sources/40-clperf12-confirm.log) used [CPU 15](../sources/40-clperf12-confirm.state.txt) and the same direct comparison as r11393 on CPU 11. Its [16 workers](../sources/40-confirm-workers.tsv) executed 25,100,096 VM instructions, 3,618,610 invocations, 208,641 Lisp allocations and eleven collections per 1,000 REPORTs. The [raw observations](../sources/40-clperf12-confirm.jsonl) passed [the same audit](../sources/40-confirm-review.txt). Compare [paired changes](../sources/40-confirm-pairs.tsv) within that second image.
+
+| Variant | Median REPORT block, s | Paired change from base, s | Range of changes, s | Faster orders |
+| --- | ---: | ---: | ---: | ---: |
+| `base` | 11.978 | — | — | — |
+| `ordinary` | 10.371 | −1.631 | −2.011 to −0.979 | 4/4 |
+| `multi` | 11.656 | −0.337 | −0.675 to −0.011 | 4/4 |
+| `all` | 10.045 | −1.676 | −2.425 to −1.590 | 4/4 |
+
+The most informative comparison is `ordinary` against `multi`. Both insert a conditional in the same position. The earlier and later campaigns respectively saved a paired median 1.234 and 1.232 seconds per 1,000 REPORTs. All eight comparisons favor operating on the common path. Even `multi` moved the timing despite changing around one use per report. These controls support testing the cost of repeated packet processing. They cannot tell how much of that cost comes from generic flattening, allocation or code layout. The getter counterexample still excludes the unsnapshotted implementation.

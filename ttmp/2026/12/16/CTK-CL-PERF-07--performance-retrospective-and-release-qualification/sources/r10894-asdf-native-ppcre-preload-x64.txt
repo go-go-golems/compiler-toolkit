@@ -1,0 +1,202 @@
+r10894 cl/asdf-native-ppcre-preload @x64 (job j10899 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10899/log, its last 200 lines:
+    | ASDF load-op external-format done /cache/flexi-streams/external-format.ctkfasl undefined undefined
+    | ASDF compile-op length done /flexi-streams/length.lisp /cache/flexi-streams/length.ctkfasl no record
+    | ASDF load-op length done /cache/flexi-streams/length.ctkfasl undefined undefined
+    | ASDF compile-op encode done /flexi-streams/encode.lisp /cache/flexi-streams/encode.ctkfasl no record
+    | ASDF load-op encode done /cache/flexi-streams/encode.ctkfasl undefined undefined
+    | ASDF compile-op decode done /flexi-streams/decode.lisp /cache/flexi-streams/decode.ctkfasl no record
+    | ASDF load-op decode done /cache/flexi-streams/decode.ctkfasl undefined undefined
+    | ASDF compile-op in-memory done /flexi-streams/in-memory.lisp /cache/flexi-streams/in-memory.ctkfasl compile-only effects
+    | ASDF load-op in-memory done /cache/flexi-streams/in-memory.ctkfasl undefined undefined
+    | ASDF compile-op stream done /flexi-streams/stream.lisp /cache/flexi-streams/stream.ctkfasl compile-only effects
+    | ASDF load-op stream done /cache/flexi-streams/stream.ctkfasl undefined undefined
+    | ASDF compile-op output done /flexi-streams/output.lisp /cache/flexi-streams/output.ctkfasl no record
+    | ASDF load-op output done /cache/flexi-streams/output.ctkfasl undefined undefined
+    | ASDF compile-op input done /flexi-streams/input.lisp /cache/flexi-streams/input.ctkfasl no record
+    | ASDF load-op input done /cache/flexi-streams/input.ctkfasl undefined undefined
+    | ASDF compile-op io done /flexi-streams/io.lisp /cache/flexi-streams/io.ctkfasl no record
+    | ASDF load-op io done /cache/flexi-streams/io.ctkfasl undefined undefined
+    | ASDF compile-op strings done /flexi-streams/strings.lisp /cache/flexi-streams/strings.ctkfasl no record
+    | ASDF load-op strings done /cache/flexi-streams/strings.ctkfasl undefined undefined
+    | ASDF compile-op packages done /cl-ppcre/test/packages.lisp /cache/cl-ppcre/test/packages.ctkfasl no record
+    | ASDF load-op packages done /cache/cl-ppcre/test/packages.ctkfasl undefined undefined
+    | ASDF compile-op tests done /cl-ppcre/test/tests.lisp /cache/cl-ppcre/test/tests.ctkfasl no record
+    | ASDF load-op tests done /cache/cl-ppcre/test/tests.ctkfasl undefined undefined
+    | ASDF compile-op perl-tests done /cl-ppcre/test/perl-tests.lisp /cache/cl-ppcre/test/perl-tests.ctkfasl no record
+    | ASDF load-op perl-tests done /cache/cl-ppcre/test/perl-tests.ctkfasl undefined undefined
+    | ASDF define-op cl-ppcre stale /cl-ppcre/cl-ppcre.asd undefined installed input changed
+    | ASDF define-op cl-ppcre stale /cl-ppcre/cl-ppcre.asd undefined installed input changed
+    | ASDF define-op cl-ppcre done /cl-ppcre/cl-ppcre.asd undefined installed input changed
+    | ASDF define-op flexi-streams stale /flexi-streams/flexi-streams.asd undefined installed input changed
+    | ASDF define-op flexi-streams stale /flexi-streams/flexi-streams.asd undefined installed input changed
+    | ASDF define-op flexi-streams done /flexi-streams/flexi-streams.asd undefined installed input changed
+    | ASDF define-op trivial-gray-streams stale /trivial-gray-streams/trivial-gray-streams.asd undefined installed input changed
+    | ASDF define-op trivial-gray-streams stale /trivial-gray-streams/trivial-gray-streams.asd undefined installed input changed
+    | ASDF define-op trivial-gray-streams done /trivial-gray-streams/trivial-gray-streams.asd undefined installed input changed
+    | ASDF compile-op packages done /cl-ppcre/packages.lisp /cache/cl-ppcre/packages.ctkfasl inputs changed
+    | ASDF load-op packages done /cache/cl-ppcre/packages.ctkfasl undefined installed input changed
+    | ASDF compile-op specials done /cl-ppcre/specials.lisp /cache/cl-ppcre/specials.ctkfasl inputs changed
+    | ASDF load-op specials done /cache/cl-ppcre/specials.ctkfasl undefined installed input changed
+    | ASDF compile-op util done /cl-ppcre/util.lisp /cache/cl-ppcre/util.ctkfasl inputs changed
+    | ASDF load-op util done /cache/cl-ppcre/util.ctkfasl undefined installed input changed
+    | ASDF compile-op errors done /cl-ppcre/errors.lisp /cache/cl-ppcre/errors.ctkfasl inputs changed
+    | ASDF load-op errors done /cache/cl-ppcre/errors.ctkfasl undefined installed input changed
+    | ASDF compile-op charset done /cl-ppcre/charset.lisp /cache/cl-ppcre/charset.ctkfasl inputs changed
+    | ASDF load-op charset done /cache/cl-ppcre/charset.ctkfasl undefined installed input changed
+    | ASDF compile-op charmap done /cl-ppcre/charmap.lisp /cache/cl-ppcre/charmap.ctkfasl inputs changed
+    | ASDF load-op charmap done /cache/cl-ppcre/charmap.ctkfasl undefined installed input changed
+    | ASDF compile-op chartest done /cl-ppcre/chartest.lisp /cache/cl-ppcre/chartest.ctkfasl inputs changed
+    | ASDF load-op chartest done /cache/cl-ppcre/chartest.ctkfasl undefined installed input changed
+    | ASDF compile-op lexer done /cl-ppcre/lexer.lisp /cache/cl-ppcre/lexer.ctkfasl inputs changed
+    | ASDF load-op lexer done /cache/cl-ppcre/lexer.ctkfasl undefined installed input changed
+    | ASDF compile-op parser done /cl-ppcre/parser.lisp /cache/cl-ppcre/parser.ctkfasl inputs changed
+    | ASDF load-op parser done /cache/cl-ppcre/parser.ctkfasl undefined installed input changed
+    | ASDF compile-op regex-class done /cl-ppcre/regex-class.lisp /cache/cl-ppcre/regex-class.ctkfasl compile-only effects
+    | ASDF load-op regex-class done /cache/cl-ppcre/regex-class.ctkfasl undefined installed input changed
+    | ASDF compile-op regex-class-util done /cl-ppcre/regex-class-util.lisp /cache/cl-ppcre/regex-class-util.ctkfasl inputs changed
+    | ASDF load-op regex-class-util done /cache/cl-ppcre/regex-class-util.ctkfasl undefined installed input changed
+    | ASDF compile-op convert done /cl-ppcre/convert.lisp /cache/cl-ppcre/convert.ctkfasl inputs changed
+    | ASDF load-op convert done /cache/cl-ppcre/convert.ctkfasl undefined installed input changed
+    | ASDF compile-op optimize done /cl-ppcre/optimize.lisp /cache/cl-ppcre/optimize.ctkfasl inputs changed
+    | ASDF load-op optimize done /cache/cl-ppcre/optimize.ctkfasl undefined installed input changed
+    | ASDF compile-op closures done /cl-ppcre/closures.lisp /cache/cl-ppcre/closures.ctkfasl inputs changed
+    | ASDF load-op closures done /cache/cl-ppcre/closures.ctkfasl undefined installed input changed
+    | ASDF compile-op repetition-closures done /cl-ppcre/repetition-closures.lisp /cache/cl-ppcre/repetition-closures.ctkfasl inputs changed
+    | ASDF load-op repetition-closures done /cache/cl-ppcre/repetition-closures.ctkfasl undefined installed input changed
+    | ASDF compile-op scanner done /cl-ppcre/scanner.lisp /cache/cl-ppcre/scanner.ctkfasl inputs changed
+    | ASDF load-op scanner done /cache/cl-ppcre/scanner.ctkfasl undefined installed input changed
+    | ASDF compile-op api done /cl-ppcre/api.lisp /cache/cl-ppcre/api.ctkfasl inputs changed
+    | ASDF load-op api done /cache/cl-ppcre/api.ctkfasl undefined installed input changed
+    | ASDF compile-op package done /trivial-gray-streams/package.lisp /cache/trivial-gray-streams/package.ctkfasl inputs changed
+    | ASDF load-op package done /cache/trivial-gray-streams/package.ctkfasl undefined installed input changed
+    | ASDF compile-op streams done /trivial-gray-streams/streams.lisp /cache/trivial-gray-streams/streams.ctkfasl compile-only effects
+    | ASDF load-op streams done /cache/trivial-gray-streams/streams.ctkfasl undefined installed input changed
+    | ASDF compile-op packages done /flexi-streams/packages.lisp /cache/flexi-streams/packages.ctkfasl inputs changed
+    | ASDF load-op packages done /cache/flexi-streams/packages.ctkfasl undefined installed input changed
+    | ASDF compile-op mapping done /flexi-streams/mapping.lisp /cache/flexi-streams/mapping.ctkfasl inputs changed
+    | ASDF load-op mapping done /cache/flexi-streams/mapping.ctkfasl undefined installed input changed
+    | ASDF compile-op ascii done /flexi-streams/ascii.lisp /cache/flexi-streams/ascii.ctkfasl inputs changed
+    | ASDF load-op ascii done /cache/flexi-streams/ascii.ctkfasl undefined installed input changed
+    | ASDF compile-op koi8-r done /flexi-streams/koi8-r.lisp /cache/flexi-streams/koi8-r.ctkfasl inputs changed
+    | ASDF load-op koi8-r done /cache/flexi-streams/koi8-r.ctkfasl undefined installed input changed
+    | ASDF compile-op mac done /flexi-streams/mac.lisp /cache/flexi-streams/mac.ctkfasl inputs changed
+    | ASDF load-op mac done /cache/flexi-streams/mac.ctkfasl undefined installed input changed
+    | ASDF compile-op iso-8859 done /flexi-streams/iso-8859.lisp /cache/flexi-streams/iso-8859.ctkfasl inputs changed
+    | ASDF load-op iso-8859 done /cache/flexi-streams/iso-8859.ctkfasl undefined installed input changed
+    | ASDF compile-op enc-cn-tbl done /flexi-streams/enc-cn-tbl.lisp /cache/flexi-streams/enc-cn-tbl.ctkfasl inputs changed
+    | ASDF load-op enc-cn-tbl done /cache/flexi-streams/enc-cn-tbl.ctkfasl undefined installed input changed
+    | ASDF compile-op code-pages done /flexi-streams/code-pages.lisp /cache/flexi-streams/code-pages.ctkfasl inputs changed
+    | ASDF load-op code-pages done /cache/flexi-streams/code-pages.ctkfasl undefined installed input changed
+    | ASDF compile-op specials done /flexi-streams/specials.lisp /cache/flexi-streams/specials.ctkfasl inputs changed
+    | ASDF load-op specials done /cache/flexi-streams/specials.ctkfasl undefined installed input changed
+    | ASDF compile-op util done /flexi-streams/util.lisp /cache/flexi-streams/util.ctkfasl undefined
+    | ASDF load-op util done /cache/flexi-streams/util.ctkfasl undefined undefined
+    | ASDF compile-op conditions done /flexi-streams/conditions.lisp /cache/flexi-streams/conditions.ctkfasl undefined
+    | ASDF load-op conditions done /cache/flexi-streams/conditions.ctkfasl undefined undefined
+    | ASDF compile-op external-format done /flexi-streams/external-format.lisp /cache/flexi-streams/external-format.ctkfasl compile-only effects
+    | ASDF load-op external-format done /cache/flexi-streams/external-format.ctkfasl undefined undefined
+    | ASDF compile-op length done /flexi-streams/length.lisp /cache/flexi-streams/length.ctkfasl undefined
+    | ASDF load-op length done /cache/flexi-streams/length.ctkfasl undefined undefined
+    | ASDF compile-op encode done /flexi-streams/encode.lisp /cache/flexi-streams/encode.ctkfasl undefined
+    | ASDF load-op encode done /cache/flexi-streams/encode.ctkfasl undefined installed input changed
+    | ASDF compile-op decode done /flexi-streams/decode.lisp /cache/flexi-streams/decode.ctkfasl inputs changed
+    | ASDF load-op decode done /cache/flexi-streams/decode.ctkfasl undefined installed input changed
+    | ASDF compile-op in-memory done /flexi-streams/in-memory.lisp /cache/flexi-streams/in-memory.ctkfasl compile-only effects
+    | ASDF load-op in-memory done /cache/flexi-streams/in-memory.ctkfasl undefined installed input changed
+    | ASDF compile-op stream done /flexi-streams/stream.lisp /cache/flexi-streams/stream.ctkfasl compile-only effects
+    | ASDF load-op stream done /cache/flexi-streams/stream.ctkfasl undefined undefined
+    | ASDF compile-op output done /flexi-streams/output.lisp /cache/flexi-streams/output.ctkfasl inputs changed
+    | ASDF load-op output done /cache/flexi-streams/output.ctkfasl undefined undefined
+    | ASDF compile-op input done /flexi-streams/input.lisp /cache/flexi-streams/input.ctkfasl inputs changed
+    | ASDF load-op input done /cache/flexi-streams/input.ctkfasl undefined undefined
+    | ASDF compile-op io done /flexi-streams/io.lisp /cache/flexi-streams/io.ctkfasl inputs changed
+    | ASDF load-op io done /cache/flexi-streams/io.ctkfasl undefined undefined
+    | ASDF compile-op strings done /flexi-streams/strings.lisp /cache/flexi-streams/strings.ctkfasl inputs changed
+    | ASDF load-op strings done /cache/flexi-streams/strings.ctkfasl undefined undefined
+    | ASDF compile-op packages done /cl-ppcre/test/packages.lisp /cache/cl-ppcre/test/packages.ctkfasl inputs changed
+    | ASDF load-op packages done /cache/cl-ppcre/test/packages.ctkfasl undefined undefined
+    | ASDF compile-op tests done /cl-ppcre/test/tests.lisp /cache/cl-ppcre/test/tests.ctkfasl inputs changed
+    | ASDF load-op tests done /cache/cl-ppcre/test/tests.ctkfasl undefined undefined
+    | ASDF compile-op perl-tests done /cl-ppcre/test/perl-tests.lisp /cache/cl-ppcre/test/perl-tests.ctkfasl inputs changed
+    | ASDF load-op perl-tests done /cache/cl-ppcre/test/perl-tests.ctkfasl undefined undefined
+    | Test: Running tests in file "perltestdata"
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ..........
+    | ...
+    | Test: Optimized test functions - this might take some time...
+    | Test: Simple tests from file "simple"
+    | ........
+    |
+    | All tests passed.ASDF test-op cl-ppcre/test done undefined undefined undefined
+    | ASDF test-op cl-ppcre done undefined undefined undefined
+    | cl-ppcre (cl-ppcre:scan "(a+)(b)?" "xxaaab!") ["2","6","#(2 5)","#(5 6)"]
+    | cl-ppcre (cl-ppcre:scan-to-strings "(a+)(b)?" "xxaaa!") ["\"aaa\"","#(\"aaa\" NIL)"]
+    | cl-ppcre (let ((scan (cl-ppcre:create-scanner "(a+)(b)?")))
+    |                (list (cl-ppcre:scan scan "a") (cl-ppcre:scan scan "bbaab") (cl-ppcre:scan scan "zzz"))) ["(0 2 NIL)"]
+    | cl-ppcre (with-open-file (input "/cl-ppcre/test/perltestdata" :element-type 'flex:octet)
+    |                  (let ((s (flex:make-flexi-stream input :external-format '(:latin-1 :eol-style :lf))))
+    |                    (integerp (first (read s))))) ["T"]
+    | cl-ppcre cl-ppcre-test::*tests-to-skip* ["(636 638 662 790 1439)"]
+    | Running tests in file "perltestdata" 1629 forms, 5 upstream skips, 1624 checked
+    | Simple tests from file "simple" 80 forms, 0 upstream skips, 80 checked
+    | Post-load native invocations 1126510585
+    | Native execution {
+    |   linked: 4665,
+    |   released: 3858,
+    |   bytes: 79154496,
+    |   liveBytes: 17877576,
+    |   stackRuns: 0,
+    |   stackCalls: 0,
+    |   stackPeak: 0,
+    |   stackFull: 0,
+    |   stackPublished: 0,
+    |   entries: 186717833,
+    |   regions: 1560643378,
+    |   invocations: 1127199422,
+    |   steps: 5564608591,
+    |   fast: 319183606,
+    |   misses: 5560322,
+    |   kernelHits: 0,
+    |   kernelMisses: 0,
+    |   wordsIn: 3082180360,
+    |   wordsOut: 2529752354,
+    |   requests: {
+    |     call: 596058535,
+    |     done: 186709594,
+    |     closure: 13442069,
+    |     set: 576453,
+    |     scope: 205217414,
+    |     block: 110585765,
+    |     leave: 291854034,
+    |     ifBound: 70,
+    |     specialDef: 78,
+    |     global: 2304905,
+    |     tagbody: 23445769,
+    |     mvBind: 41728,
+    |     go: 95847897,
+    |     defun: 302,
+    |     bind: 1568252,
+    |     read: 23485759,
+    |     return: 9475326,
+    |     protect: 4899,
+    |     mvCall: 49,
+    |     reserve: 14682,
+    |     cleanup: 4899,
+    |     resume: 4899
+    |   }
+    | }

@@ -1,0 +1,17 @@
+r11377 cl/impact-packages @x64 (job j11378 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11378/log, its last 15 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/impact-packages: bash -ec TK_CHECKS=1 "$@" graph python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/06-impact.py check forward
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11378/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-17T03:17:00.640Z
+    | #gate enforced: 616 of the tree's 11321 files (its declared inputs), traced
+    | c13fa9448d57309f5603c12c4530219bf0c2d15d8fe88c32396869e07f2265c5  SHA256SUMS
+    |
+    | added 6 packages in 592ms
+    | 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4  SHA256SUMS
+    |
+    | added 6 packages in 390ms
+    | QUALIFY original-vm c13fa9448d57309f5603c12c4530219bf0c2d15d8fe88c32396869e07f2265c5 7f95b6546ba70f9ca8ae5c4f5bd5e0df3c66b4ef35bb6b74555b63fd09fd0fb3 f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383 22037295098 {'linked': 0, 'released': 0, 'liveBytes': 0} {'entries': 0, 'invocations': 0, 'regions': 0, 'fast': 0, 'misses': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0}
+    | QUALIFY integrated-vm 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4 ef2a69cea58ee9500eb73c3ba7ce15292340f09cb5c1e003f3cc1ebd5ed25d10 f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383 22037295098 {'linked': 0, 'released': 0, 'liveBytes': 0} {'entries': 0, 'invocations': 0, 'regions': 0, 'fast': 0, 'misses': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0}
+    | QUALIFY original-entry c13fa9448d57309f5603c12c4530219bf0c2d15d8fe88c32396869e07f2265c5 7f95b6546ba70f9ca8ae5c4f5bd5e0df3c66b4ef35bb6b74555b63fd09fd0fb3 f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383 22037295098 {'linked': 5, 'released': 5, 'liveBytes': 0} {'entries': 597, 'invocations': 2377550, 'regions': 2854164, 'fast': 245591, 'misses': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0}
+    | QUALIFY integrated-stack 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4 ef2a69cea58ee9500eb73c3ba7ce15292340f09cb5c1e003f3cc1ebd5ed25d10 f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383 22037295098 {'linked': 5, 'released': 5, 'liveBytes': 0} {'entries': 597, 'invocations': 2139893, 'regions': 2616356, 'fast': 483246, 'misses': 0, 'stackRuns': 150, 'stackPeers': 0, 'stackResumes': 0}
+    | QUALIFY integrated-entry 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4 ef2a69cea58ee9500eb73c3ba7ce15292340f09cb5c1e003f3cc1ebd5ed25d10 f11334fdeabf3396b0da024ad5e14bee8966511615ebb2d6a97c32d1e5fea383 22037295098 {'linked': 5, 'released': 5, 'liveBytes': 0} {'entries': 597, 'invocations': 2140194, 'regions': 2616808, 'fast': 482947, 'misses': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0}

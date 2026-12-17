@@ -447,3 +447,5 @@ export function hostFunc(type: FuncType, f: HostFn): FuncInst {
 }
 
 export type { ValType };
+
+export { linkWindows, type NativeWindow, type WindowLink } from './window.ts';

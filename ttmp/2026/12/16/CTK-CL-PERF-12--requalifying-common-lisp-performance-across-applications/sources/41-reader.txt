@@ -1,0 +1,4 @@
+Cached tree found; checking for remote changes (a full resync may still be needed).
+Synchronizing cloud tree… 0s | 0 HTTP responses, 0 active requests
+Cloud tree synchronized. 2s | 1 HTTP responses
+OK: uploaded CTK-CL-PERF-12 Argument preparation and release design.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance/Implementation

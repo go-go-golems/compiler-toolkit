@@ -1,0 +1,26 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 86-services.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/86-services.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/clperf12-package-events-reverse for ctk-perf12-event on tree ac7f1170ae81d0bb (HEAD e5b69cd + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: tree ac7f1170ae81d0bb is there
+submitted r11405: timing timing/clperf12-package-events-reverse: 1 items, expected about 10 min (measured times)
+[1:00] r11405: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[2:00] r11405: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[3:00] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[4:00] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[5:00] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[6:00] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[7:00] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[8:02] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[9:02] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[10:02] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[11:02] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[12:02] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[13:02] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[14:02] r11405: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/clperf12-package-events-reverse (r11405) on tree ac7f1170ae81d0bb after 14:13: 1 items, 1 run, 0 shared, 0 already proven
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11406: at its start 6 cores of other work (j11281 cl/rt-native; j11286 cl/rt-native; j11284 cl/rt-vm; j11293 cl/asdf-native-ppcre-preload; j11291 cl/asdf-native-ppcre-upstream; j11289 cl/asdf-ppcre-upstream; j11401 bench/timed), load 10.95 11.16 12.21
+timed job j11406: at its end 6 cores of other work (j11281 cl/rt-native; j11286 cl/rt-native; j11284 cl/rt-vm; j11293 cl/asdf-native-ppcre-preload; j11291 cl/asdf-native-ppcre-upstream; j11289 cl/asdf-ppcre-upstream), load 8.64 9.23 10.67
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-events-reverse.jsonl, clperf12-package-events-reverse.state.txt

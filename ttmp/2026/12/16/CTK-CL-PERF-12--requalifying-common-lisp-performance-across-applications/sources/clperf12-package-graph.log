@@ -1,0 +1,26 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 89-packages.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/89-packages.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/clperf12-package-graph for ctk-perf12-graph on tree 124142dd51e92c67 (HEAD c7dab68 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: tree 124142dd51e92c67 is there
+submitted r11380: timing timing/clperf12-package-graph: 1 items, expected about 10 min (measured times)
+[1:00] r11380: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[2:00] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[3:00] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[4:00] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[5:00] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[6:01] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[7:01] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[8:00] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[9:00] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[10:00] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[11:04] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[12:04] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[13:00] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[14:00] r11380: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/clperf12-package-graph (r11380) on tree 124142dd51e92c67 after 14:25: 1 items, 1 run, 0 shared, 0 already proven
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11381: at its start 12 cores of other work (j11281 cl/rt-native; j11286 cl/rt-native; j11284 cl/rt-vm; j11293 cl/asdf-native-ppcre-preload; j11291 cl/asdf-native-ppcre-upstream; j11289 cl/asdf-ppcre-upstream; j11314 cl/churn-native-single; j11316 cl/churn-native-cohort; j11346 cl/asdf-native-events; j11340 cl/asdf-native-alexandria; j11358 cl/image-stress; j11300 typecheck/apps/common-lisp), load 19.90 19.75 13.93
+timed job j11381: at its end 8 cores of other work (j11281 cl/rt-native; j11286 cl/rt-native; j11284 cl/rt-vm; j11293 cl/asdf-native-ppcre-preload; j11291 cl/asdf-native-ppcre-upstream; j11289 cl/asdf-ppcre-upstream; j11298 test/apps/workbench; j11394 bench/timed), load 12.59 14.46 14.24
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/sources/clperf12-package-graph.jsonl, clperf12-package-graph.state.txt

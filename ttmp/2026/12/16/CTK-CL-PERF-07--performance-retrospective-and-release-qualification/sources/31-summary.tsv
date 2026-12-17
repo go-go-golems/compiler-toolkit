@@ -1,0 +1,17 @@
+arch	checks	engine	transform	answer	closures	closureWords	survivingClosures	allocations	collections	liveBefore	liveAfter	liveWordsBefore	liveWordsAfter	instructions	calls	nativeCalls	nativeSteps	nativeRegions	linked	retainedCode	creation_requests	live_mutable
+x64	off	vm	False	36736	7168	28672	0	11520	10	1180	1180	3514	3514	109350	14595	0	0	0	0	0	0	{"closure":891,"pair":34,"record":177,"vector":49}
+x64	off	vm	True	36736	1792	7168	0	6144	5	1180	1180	3514	3514	102182	14595	0	0	0	0	0	0	{"closure":891,"pair":34,"record":177,"vector":49}
+x64	off	native	False	36736	7168	28672	0	11520	10	1180	1180	3514	3514	0	11265	25352	61718	47632	26	265600	7168	{"closure":891,"pair":34,"record":177,"vector":49}
+x64	off	native	True	36736	1792	7168	0	6144	5	1180	1180	3514	3514	0	11265	23560	59926	42256	26	265600	1792	{"closure":891,"pair":34,"record":177,"vector":49}
+x64	on	vm	False	36736	7168	28672	0	11520	10	1180	1180	3514	3514	109350	14595	0	0	0	0	0	0	{"closure":891,"pair":34,"record":177,"vector":49}
+x64	on	vm	True	36736	1792	7168	0	6144	5	1179	1179	3511	3511	102182	14595	0	0	0	0	0	0	{"closure":891,"pair":34,"record":177,"vector":49}
+x64	on	native	False	36736	7168	28672	0	11520	10	1180	1180	3514	3514	0	11265	25352	61718	47632	26	265600	7168	{"closure":891,"pair":34,"record":177,"vector":49}
+x64	on	native	True	36736	1792	7168	0	6144	5	1180	1180	3514	3514	0	11265	23560	59926	42256	26	265600	1792	{"closure":891,"pair":34,"record":177,"vector":49}
+arm64	off	vm	False	36736	7168	28672	0	11520	10	1180	1180	3514	3514	109350	14595	0	0	0	0	0	0	{"closure":891,"pair":34,"record":177,"vector":49}
+arm64	off	vm	True	36736	1792	7168	0	6144	5	1180	1180	3513	3513	102182	14595	0	0	0	0	0	0	{"closure":891,"pair":34,"record":177,"vector":49}
+arm64	off	native	False	36736	7168	28672	0	11520	10	1180	1180	3513	3513	0	11265	25352	61718	47632	26	1218240	7168	{"closure":891,"pair":34,"record":177,"vector":49}
+arm64	off	native	True	36736	1792	7168	0	6144	5	1180	1180	3513	3513	0	11265	23560	59926	42256	26	1218240	1792	{"closure":891,"pair":34,"record":177,"vector":49}
+arm64	on	vm	False	36736	7168	28672	0	11520	10	1180	1180	3514	3514	109350	14595	0	0	0	0	0	0	{"closure":891,"pair":34,"record":177,"vector":49}
+arm64	on	vm	True	36736	1792	7168	0	6144	5	1179	1179	3511	3511	102182	14595	0	0	0	0	0	0	{"closure":891,"pair":34,"record":177,"vector":49}
+arm64	on	native	False	36736	7168	28672	0	11520	10	1180	1180	3514	3514	0	11265	25352	61718	47632	26	1218240	7168	{"closure":891,"pair":34,"record":177,"vector":49}
+arm64	on	native	True	36736	1792	7168	0	6144	5	1180	1180	3514	3514	0	11265	23560	59926	42256	26	1218240	1792	{"closure":891,"pair":34,"record":177,"vector":49}

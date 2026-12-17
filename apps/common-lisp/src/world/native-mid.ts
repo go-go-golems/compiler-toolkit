@@ -2,12 +2,18 @@ import { tk, type AnyBuilder, type AnyValue as V } from '@go-go-golems/compiler-
 import { mid, MidControl, verifyMid, type Label, type MidPlan, type MidProgram } from '@go-go-golems/ctk-mid';
 import type { Bytecode } from './bytecode.ts';
 import { emitLoop, type LoopPlan } from './native-loop.ts';
+import { emitStack } from './native-stack-mid.ts';
+import type { StackPlan } from './native-stack.ts';
+import { read } from './native-reads.ts';
 import { inline } from './native-arithmetic.ts';
 import { emitKernel, type Kernel } from './kernel.ts';
 import { header, needsService, type FunctionSites, type NativeSites } from './native-abi.ts';
 import type { World } from './world.ts';
 
-function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world: World, loop: LoopPlan | undefined) {
+/** @internal Keep the verified frame protocol independent of how a proved
+ * integer body is emitted. The in-process target requires a call-free body. */
+export function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world: World,
+    { loop, stack, emit = emitKernel }: { loop?: LoopPlan; stack?: StackPlan; emit?: typeof emitKernel }) {
   const c = new MidControl(b);
   const { layout, points, resumes } = fn;
   const { instructions, required } = program.functions[fn.id];
@@ -29,15 +35,39 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
     store(offset + 1, one);
   }
 
-  function guardedCall(pc: number, operator: string, depth: number, primary: (index: number) => V) {
+  // Total integer operations can run tentatively. Neither the entry nor a
+  // helper use publishes an answer until every input and dependency passes.
+  function arithmetic(k: Kernel, args: V[], valid: V) {
+    const require = (check: V) => { valid = b['i32.and'](valid, check); };
+    for (const name of k.dependencies) require(b['i64.eq'](load(layout.functions.get(name)! + 1), one));
+    const bound = k.bound * 2n;
+    for (const arg of args) {
+      require(b['i64.eqz'](b['i64.and'](arg, one)));
+      require(b['i64.ge_s'](arg, word(-bound)));
+      require(b['i64.le_s'](arg, word(bound)));
+    }
+    const raw = emit(b, k, args.map(arg => b['i64.shr_s'](arg, one)));
+    return { valid, value: b['i64.shl'](raw, one) };
+  }
+
+  function guardedCall(pc: number, operator: string | Kernel, depth: number, primary: (index: number) => V) {
     const op = instructions[pc];
     if (op.op !== 'call') throw Error('expected native call');
     const index = depth - op.count - 1;
     const offset = layout.functions.get(op.direct!)!;
     const same = b['i64.eq'](load(offset), primary(index));
-    const original = b['i64.eq'](load(offset + 1), one);
+    const valid = b['i32.and'](same, b['i64.eq'](load(offset + 1), one));
     const args = Array.from({ length: op.count }, (_, i) => primary(index + 1 + i));
-    return inline(b, operator, args, truth, nil, b['i32.and'](same, original));
+    const offsetRead = layout.reads?.get(pc);
+    if (offsetRead !== undefined) {
+      const prepared = b['i64.eq'](load(offsetRead + read.valid), one);
+      const receiver = b['i64.eq'](load(offsetRead + read.receiver), args[0]);
+      const index = b['i64.eq'](load(offsetRead + read.index), args[1]);
+      const matched = b['i32.and'](prepared, b['i32.and'](receiver, index));
+      return { valid: b['i32.and'](valid, matched), value: load(offsetRead + read.value) };
+    }
+    return typeof operator === 'string' ? inline(b, operator, args, truth, nil, valid)
+      : arithmetic(operator, args, valid);
   }
 
   // The only entry into the middle of a straight-line region is an explicit
@@ -80,26 +110,22 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
   // continues at PC zero before any parameters or operands have been written.
   function specialize(k: Kernel) {
     const args = required.map(id => load(layout.args.get(id)!));
-    let valid = b['i32.const'](1);
-    const require = (check: V) => { valid = b['i32.and'](valid, check); };
-    for (const name of k.dependencies) require(b['i64.eq'](load(layout.functions.get(name)! + 1), one));
-    const bound = k.bound * 2n;
-    for (const arg of args) {
-      require(b['i64.eqz'](b['i64.and'](arg, one)));
-      require(b['i64.ge_s'](arg, word(-bound)));
-      require(b['i64.le_s'](arg, word(bound)));
-    }
+    const { valid, value } = arithmetic(k, args, b['i32.const'](1));
     const ordinary = c.label('ordinary');
     c.branchOut(b['i32.eqz'](valid), ordinary);
-    const raw = emitKernel(b, k, args.map(arg => b['i64.shr_s'](arg, one)));
     required.forEach((id, i) => assign(id, args[i]));
-    finishKernel([b['i64.shl'](raw, one)]);
+    finishKernel([value]);
     c.bind(ordinary);
     store(header.kernel, word(-1));
   }
 
   for (const [first, block] of blocks) {
     const [count, fast] = c.bind(block);
+    if (first === 0 && stack) {
+      const ordinary = c.label('ordinaryStack');
+      emitStack(b, c, stack, world, ordinary);
+      c.bind(ordinary);
+    }
     if (first === 0 && fn.kernel) specialize(fn.kernel);
     if (first === 0 && loop) {
       const ordinary = c.label('ordinaryLoop');
@@ -222,19 +248,24 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
   c.ret();
 }
 
-/** Lower the complete linked unit. Only one synchronous frame uses its
- * scratch memory at a time, so the widest function determines the page count. */
-export function lowerNative(sites: NativeSites, world: World, plan: MidPlan, loops: ReadonlyMap<number, LoopPlan>): MidProgram {
-  const words = sites.functions.reduce((n, fn) => Math.max(n, fn.layout.words), 0);
+type Unit = { sites: NativeSites; loops: ReadonlyMap<number, LoopPlan>; stacks?: ReadonlyMap<number, StackPlan> };
+
+/** Lower a linked unit. The widest function determines the page count,
+ * while the export number is dense across all constituent programs. */
+export function lowerNative(units: readonly Unit[], world: World, plan: MidPlan): MidProgram {
+  let words = 0;
+  for (const { sites, stacks } of units)
+    for (const fn of sites.functions) words = Math.max(words, stacks?.get(fn.id)?.layout.words ?? fn.layout.words);
   const pages = Math.ceil(words * 8 / 65536);
   const p = mid.program({
     mems: [{ limits: { min: pages, max: pages } }],
     exports: [{ kind: 'memory', name: 'memory', index: 0 }],
   });
-  for (const fn of sites.functions) {
-    const name = 'fn' + fn.id;
+  let index = 0;
+  for (const { sites, loops, stacks } of units) for (const fn of sites.functions) {
+    const name = 'fn' + index++;
     const id = p.declare(name, [], []);
-    p.define(id, b => emitFunction(b, sites.program, fn, world, loops.get(fn.id)));
+    p.define(id, b => emitFunction(b, sites.program, fn, world, { loop: loops.get(fn.id), stack: stacks?.get(fn.id) }));
     p.exportFunction(name, id);
   }
   const program = p.finish();

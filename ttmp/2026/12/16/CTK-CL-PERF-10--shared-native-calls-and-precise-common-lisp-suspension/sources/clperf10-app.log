@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-calls.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/76-calls.ts, 77-returns.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/77-returns.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/clperf10-app for ctk-perf10-conventions on tree e9b9a3784401abb7 (HEAD 2144ea8 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree e9b9a3784401abb7 in 9.4 s
+submitted r11207: timing timing/clperf10-app: 1 items, expected about 4 min (measured times)
+  ctk-perf10-conventions has 1 other active timing (r11205 timing/clperf10-returns: 1 items to go): each runs to its own end
+[1:00] r11207: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[2:00] r11207: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[3:00] r11207: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+PASS  timing timing/clperf10-app (r11207) on tree e9b9a3784401abb7 after 3:13: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config b591850c4b63; this checkout is tree 5b0055e448e57343)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11208: at its start 1 cores of other work (j11202 cl/library-profile; j11206 bench/timed), load 3.29 6.22 4.06
+timed job j11208: at its end 0 cores of other work (j11206 bench/timed; j11210 bench/timed), load 5.59 6.49 4.61
+results: /tmp/ctk-perf10-conventions/ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/clperf10-app.jsonl, clperf10-app.state.txt

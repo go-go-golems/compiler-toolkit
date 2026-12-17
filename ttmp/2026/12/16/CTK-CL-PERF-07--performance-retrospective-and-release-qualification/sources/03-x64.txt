@@ -1,0 +1,47 @@
+r10774 cl/registry-proof @x64 (job j10775 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10775/log, its last 45 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/registry-proof: python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/04-controls.py
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10775/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T16:44:44.100Z
+    | #gate enforced: 20 of the tree's 10514 files (its declared inputs), traced
+    | original complete
+    | last progress line alone refused
+    | duplicate envelope refused
+    | wrong content digest refused
+    | missing END refused
+    | exchanged complete identities refused
+    | duplicate observation refused
+    | wrong random seed refused
+    | wrong result digest refused
+    | vm-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+    | vm-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+    | native-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+    | native-x64 native_entries before 658050 after 658050 changed 0 min/max change None None
+    | native-x64 native_invocations before 79318786 after 79318786 changed 0 min/max change None None
+    | native-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+    | native-arm64 native_entries before 658050 after 658050 changed 0 min/max change None None
+    | native-arm64 native_invocations before 79581634 after 79581634 changed 0 min/max change None None
+    | MATCH 4 verified profiles
+    | REJECTED different initial generator state
+    | REJECTED same names in a different order
+    | DETECTED [('native-arm64', 'SYMBOL-&ALLOW-OTHER-KEYS', 'cross-profile', 'pass', 'fail'), ('native-arm64', 'SYMBOL-&ALLOW-OTHER-KEYS', 'status', 'pass', 'fail'), ('native-arm64', 'LOOP.1.40', 'cross-profile', 'fail', 'pass'), ('native-arm64', 'LOOP.1.40', 'status', 'fail', 'pass')]
+    | DETECTED [('native-arm64', 'FORMAT.E.26', 'cross-profile', 'fail', 'fail'), ('native-arm64', 'FORMAT.E.26', 'failure report changed', 'fail', 'fail')]
+    | native-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+    | native-arm64 native_entries before 658050 after 658050 changed 0 min/max change None None
+    | native-arm64 native_invocations before 79581634 after 79581635 changed 1 min/max change (1, 'SYMBOL-&ALLOW-OTHER-KEYS') (1, 'SYMBOL-&ALLOW-OTHER-KEYS')
+    | ACCEPTED equivalent results with a different native call count
+    | vm-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+    | vm-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+    | native-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+    | native-x64 native_entries before 658050 after 658050 changed 0 min/max change None None
+    | native-x64 native_invocations before 79318786 after 79306090 changed 97 min/max change (-30004, '=.5') (29352, 'GET-UNIVERSAL-TIME.3')
+    | native-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+    | native-arm64 native_entries before 658050 after 658050 changed 0 min/max change None None
+    | native-arm64 native_invocations before 79581634 after 79806148 changed 97 min/max change (-30004, '=.5') (266562, 'GET-UNIVERSAL-TIME.3')
+    | REJECTED wrong request
+    | REJECTED regular native substituted for stack
+    | native-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'pass'): 1, ('omitted', 'omitted'): 1}
+    | native-x64 native_entries before 658050 after 658050 changed 0 min/max change None None
+    | native-x64 native_invocations before 79318786 after 79306090 changed 97 min/max change (-30004, '=.5') (29352, 'GET-UNIVERSAL-TIME.3')
+    | DETECTED [('native-x64', 'LOAD-PATHNAME.1', 'status', 'omitted', 'pass')]
+    | Verified archived profiles, omission detection and profile separation

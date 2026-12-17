@@ -1,0 +1,25 @@
+.gate.d/30-closures.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/30-closures.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-closures.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/30-closures.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-07-closures for ctk-perf07-closures on tree 0fb7f10012012ba0 (HEAD c2386d3 + changes): 2 demands, 2 items before listing
+  required    cl/closures                         x64
+  required    cl/closures                         arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 0fb7f10012012ba0 in 3.8 s
+uu: copied tree 0fb7f10012012ba0 in 11.6 s
+submitted r10830: test ctk/cl-perf-07-closures: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+FAIL  test ctk/cl-perf-07-closures (r10830) on tree 0fb7f10012012ba0 after 0:04: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/closures: part of test's plan
+  (judged by the expectations it was submitted with, config 1b40b5ac88e3; this checkout is tree 38013757b53f4c82)
+FAIL  cl/closures @x64                     uu        ok 0 (1 failed)
+      cl/closures on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j10831/log
+      cl/closures/ok on uu: 0 passed, expected at least 1; 1 failed
+FAIL  cl/closures @arm64                   bling     ok 0 (1 failed)
+      cl/closures on bling: exited 1; log bling:~/ctk-arm64/gated/jobs/0cfb9f-j10832/log
+      cl/closures/ok on bling: 0 passed, expected at least 1; 1 failed
+ledger: 2 required items: 0 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     cl/closures @x64  cl/closures  [j10831]
+  fail     cl/closures @arm64  cl/closures  [j10832]
+  why they failed: npm run gate -- log r10830 (a job's log: --job J)
+  log: npm run gate -- log r10830 cl/closures@x64
+  log: npm run gate -- log r10830 cl/closures@arm64

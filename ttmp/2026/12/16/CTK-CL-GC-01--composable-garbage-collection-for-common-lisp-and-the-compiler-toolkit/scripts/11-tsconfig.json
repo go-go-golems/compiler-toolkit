@@ -1,0 +1,4 @@
+{
+  "extends": "../../../../../../apps/common-lisp/tsconfig.json",
+  "include": ["11-api.ts"]
+}

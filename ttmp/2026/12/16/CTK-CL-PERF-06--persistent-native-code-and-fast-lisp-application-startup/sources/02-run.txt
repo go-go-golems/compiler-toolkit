@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-probe.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/50-probe.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-06 for ctk-perf06-products on tree d817f9846d9ec348 (HEAD dddf342 + changes): 3 demands, 3 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    typecheck/packages/run              x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree d817f9846d9ec348 in 4.7 s
+uu: copied tree d817f9846d9ec348 in 10.6 s
+submitted r10724: test ctk/cl-perf-06: 21 items, expected under a minute (measured times)
+  listed 1 of 1 suites' items on uu in 0.3 s
+PASS  test ctk/cl-perf-06 (r10724) on tree d817f9846d9ec348 after 0:12: 21 items, 21 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/run,typecheck/packages/run: part of test's plan
+  (judged by the expectations it was submitted with, config f15f22dfa23d; this checkout is tree f364607400710d8f)
+pass  test/packages/run @x64               uu        checks-on 33, checks-off 33
+pass  test/packages/run @arm64             bling     checks-off 33, checks-on 33
+pass  typecheck/packages/run @x64          uu        ok 1

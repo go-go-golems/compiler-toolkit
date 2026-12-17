@@ -1,0 +1,73 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:02] r11441: 2294 of 2698 items have an outcome; 2 jobs running, 1 queued, 6 provisional item reports in running jobs; about 20 min more (measured times)
+[2:04] r11441: 2294 of 2698 items have an outcome; 2 jobs running, 1 queued, 10 provisional item reports in running jobs; about 20 min more (measured times)
+[3:07] r11441: 2294 of 2698 items have an outcome; 2 jobs running, 1 queued, 17 provisional item reports in running jobs; about 15 min more (measured times)
+[4:03] r11441: 2294 of 2698 items have an outcome; 2 jobs running, 1 queued, 22 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[5:01] r11441: 2294 of 2698 items have an outcome; 2 jobs running, 1 queued, 29 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[6:03] r11441: 2294 of 2698 items have an outcome; 2 jobs running, 1 queued, 43 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[7:05] r11441: 2310 of 2698 items have an outcome; 1 job running, 1 queued, 42 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[8:02] r11441: 2310 of 2698 items have an outcome; 1 job running, 1 queued, 54 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[9:05] r11441: 2310 of 2698 items have an outcome; 1 job running, 1 queued, 67 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[10:01] r11441: 2310 of 2698 items have an outcome; 1 job running, 1 queued, 85 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[11:01] r11441: 2310 of 2698 items have an outcome; 1 job running, 1 queued, 117 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[12:04] r11441: 2504 of 2698 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[13:04] r11441: 2504 of 2698 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[14:03] r11441: 2504 of 2698 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[15:02] r11441: 2504 of 2698 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[16:00] r11441: 2504 of 2698 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[17:00] r11441: 2504 of 2698 items have an outcome; 1 job running, 0 queued, 4 provisional item reports in running jobs; about 5 min more (measured times)
+[18:01] r11441: 2504 of 2698 items have an outcome; 1 job running, 0 queued, 14 provisional item reports in running jobs; about 4 min more (measured times)
+[19:01] r11441: 2504 of 2698 items have an outcome; 1 job running, 0 queued, 26 provisional item reports in running jobs; about 3 min more (measured times)
+[20:01] r11441: 2504 of 2698 items have an outcome; 1 job running, 0 queued, 40 provisional item reports in running jobs; about 2 min more (measured times)
+[21:01] r11441: 2504 of 2698 items have an outcome; 1 job running, 0 queued, 61 provisional item reports in running jobs; under a minute more (measured times)
+[22:01] r11441: 2504 of 2698 items have an outcome; 1 job running, 0 queued, 86 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[23:06] r11441: 2504 of 2698 items have an outcome; 1 job running, 0 queued, 159 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  checkpoint worktree (r11441) on tree f312552b5eab6184 after 24:07: 2698 items, 406 run, 0 shared, 2292 already proven
+pass  test/packages/run @x64               uu        checks-off 33, checks-on 33
+pass  test/packages/run @arm64             bling     checks-off 33, checks-on 33
+pass  test/apps/c @x64                     uu        checks-off 228 (1 skipped), checks-on 228 (1 skipped)
+pass  test/apps/common-lisp @x64           uu        checks-off 972, checks-on 972
+pass  test/apps/common-lisp @arm64         bling     checks-on 972, checks-off 972
+pass  test/apps/scheme @x64                uu        checks-on 105, checks-off 105
+pass  test/apps/scheme @arm64              bling     checks-on 105, checks-off 105
+pass  test/apps/elixir @x64                uu        checks-on 28, checks-off 28
+pass  test/apps/elixir @arm64              bling     checks-on 28, checks-off 28
+pass  test/apps/halide @x64                uu        checks-on 18, checks-off 18
+pass  test/apps/halide @arm64              bling     checks-on 18, checks-off 18
+pass  test/apps/wasm @x64                  uu        checks-on 289 (2 skipped), checks-off 289 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-on 291, checks-off 291
+pass  test/apps/js @x64                    uu        checks-on 665 (14 skipped), checks-off 772
+pass  test/apps/js @arm64                  bling     checks-on 663 (16 skipped), checks-off 770 (2 skipped)
+pass  test/apps/qjs @x64                   uu        checks-off 7
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  test/tools/bench @x64                uu        checks-off 6
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 287 (5 skipped)
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/halide @x64           uu        ok 1
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/qjs @x64              uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  bench @x64                           uu        clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench @arm64                         bling     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  realworld/doom/native @x64           uu        doom/native 8, doom/ref 9
+pass  realworld/lua/native @x64            uu        lua/native 8, lua/ref 35
+pass  realworld/sqlite/native @x64         uu        sqlite/native 4, sqlite/ref 5
+pass  realworld/zstd/native @x64           uu        zstd/native 14, zstd/ref 14
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11

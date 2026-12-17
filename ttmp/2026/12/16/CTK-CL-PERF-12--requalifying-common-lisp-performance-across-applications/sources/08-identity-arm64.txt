@@ -1,0 +1,55 @@
+r11413 cl/qualified-composition @arm64 (job j11415 on bling): 1 item did not pass
+  cl/qualified-composition: fail: cl/qualified-composition on bling: exited 1; log /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/log / cl/qualified-composition/ok on bling: 0 passed, expected at least 1; 1 failed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11415/log, its last 52 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/qualified-composition: bash -ec "$@"; TK_CHECKS=1 "$@" composed python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-check.py node --conditions=ctk-source --stack-size=4000
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T03:45:58.338Z
+    | #gate enforced: 559 of the tree's 11481 files (its declared inputs), traced
+    | file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/machine.ts:960
+    |           this.unwind({ error: Error(op.span.file + ':' + op.span.start + ': ' + message, { cause }) });
+    |                                ^
+    |
+    | Error: peer.lisp:123: Expected values to be strictly equal:
+    |
+    | 1157 !== 2
+    |
+    |     at Machine.drive (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/machine.ts:960:32)
+    |     at Machine.call (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/machine.ts:806:19)
+    |     at file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/session.ts:183:34
+    |     at Session.submit (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/session.ts:194:14)
+    |     at Session.call (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/session.ts:182:17)
+    |     at exercise (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-composed.mjs:120:40)
+    |     at consume (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-composed.mjs:210:14)
+    |     at file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-composed.mjs:238:6
+    |     at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+    |     at async node:internal/modules/esm/loader:650:26 {
+    |   [cause]: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    |
+    |   1157 !== 2
+    |
+    |       at CollectInChild.cons (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-composed.mjs:60:16)
+    |       at file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/primitives.ts:92:32
+    |       at file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/primitives.ts:43:34
+    |       at Array.<anonymous> (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/primitives.ts:29:12)
+    |       at Machine.invoke (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/machine.ts:412:43)
+    |       at Machine.step (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/machine.ts:577:29)
+    |       at Machine.drive (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/machine.ts:950:31)
+    |       at Machine.call (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/machine.ts:806:19)
+    |       at file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/session.ts:183:34
+    |       at Session.submit (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/apps/common-lisp/src/world/session.ts:194:14) {
+    |     generatedMessage: true,
+    |     code: 'ERR_ASSERTION',
+    |     actual: 1157,
+    |     expected: 2,
+    |     operator: 'strictEqual',
+    |     diff: 'simple'
+    |   }
+    | }
+    |
+    | Node.js v26.8.1
+    | Traceback (most recent call last):
+    |   File "/home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-check.py", line 11, in <module>
+    |     run([*sys.argv[1:],worker,work,phase],check=True)
+    |   File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    |     raise CalledProcessError(retcode, process.args,
+    | subprocess.CalledProcessError: Command '['node', '--conditions=ctk-source', '--stack-size=4000', PosixPath('/home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/enforce/ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/08-composed.mjs'), '/home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11415/tmp/composed-lisp-2xae93s5', 'train']' returned non-zero exit status 1.

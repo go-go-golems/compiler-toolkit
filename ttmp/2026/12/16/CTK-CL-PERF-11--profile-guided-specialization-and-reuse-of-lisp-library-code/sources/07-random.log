@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 77-feedback.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate/77-feedback.ts, 78-library.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/gate/78-library.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk/cl-perf-11 for ctk-perf11-library on tree 3fbadb6f7c5dfa7e (HEAD d5f54cb + changes): 2 demands, 2 items before listing
+  required    cl/library-state                    x64
+  required    cl/library-state                    arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 3fbadb6f7c5dfa7e in 2.6 s
+uu: copied tree 3fbadb6f7c5dfa7e in 10.1 s
+submitted r11243: test ctk/cl-perf-11: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-11 (r11243) on tree 3fbadb6f7c5dfa7e after 0:59: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/library-state: part of test's plan
+  (judged by the expectations it was submitted with, config 30f7c8e96d42; this checkout is tree 332af3d4605b9f3d)
+pass  cl/library-state @x64                uu        ok 1
+pass  cl/library-state @arm64              bling     ok 1

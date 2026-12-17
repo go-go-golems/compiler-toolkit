@@ -1,0 +1,6 @@
+PASS after 192.7 min  test worktree on 22c6da2f963e6eba (r10894)
+  6 items run
+  narrowed to --suites cl/asdf-ppcre-upstream,cl/asdf-native-ppcre-upstream,cl/asdf-native-ppcre-preload: part of test's plan
+  (judged by the expectations it was submitted with, config ab9b65c2bdd2; this checkout is tree de01b2b1eb14abae)
+  from HEAD e544e74 on a detached HEAD, worktree /tmp/ctk-perf07-14-combined
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

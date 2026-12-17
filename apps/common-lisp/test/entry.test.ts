@@ -24,12 +24,12 @@ test('entry plans are passive, bind their predicate per pool and share the two v
     },
   };
   const plan = onEntry(inspect);
-  assert.deepEqual(plan.describe(), { filtered: false });
+  assert.deepEqual(plan.describe(), { filtered: false, dynamic: false });
   assert.match(plan.help().summary, /first entry/);
   plan.when(entry => { offers.push(entry); return entry.id !== 0; })
     .doc(({ params }) => ({ summary: String(params.filtered) }));
   assert.equal(plan.help().summary, 'true');
-  assert.deepEqual(plan.describe(), { filtered: true });
+  assert.deepEqual(plan.describe(), { filtered: true, dynamic: false });
   assert.equal(offers.length, 0);
   const source = '(defun identity-here (x) x)';
   s.use(plan).evaluate(source, 'active.lisp');
@@ -59,11 +59,23 @@ for (const [engine, link] of [['WebAssembly', web], ['native window', nativeWind
       h.collect();
     });
     s.evaluate('(defparameter *trace* nil) (defparameter *bias* 1)');
-    s.use(onEntry(target).when(entry => {
+    let offered: ProgramEntry | undefined, resolved = 0;
+    const plan = onEntry(entry => {
+      resolved++;
+      assert.equal(entry, offered);
+      assert.equal(entry.calls, 3);
+      h.collect();
+      return target;
+    }).when(entry => {
+      offered = entry;
       offers.push(entry.calls);
       h.collect();
       return entry.calls === 3; // initializer and outer call stay interpreted
-    })).evaluate(`(defun walk (n)
+    });
+    assert.deepEqual(plan.describe(), { filtered: true, dynamic: true });
+    assert.match(plan.help().summary, /Select a backend/);
+    assert.equal(resolved, 0);
+    s.use(plan).evaluate(`(defun walk (n)
       (let ((*bias* (+ *bias* 1)))
         (unwind-protect
             (if (zerop n) (values 1 *bias*)
@@ -79,6 +91,7 @@ for (const [engine, link] of [['WebAssembly', web], ['native window', nativeWind
     assert.deepEqual(run(), ['6', '5', '((3 2) (2 3) (1 4) (0 5))', '1']);
     assert.deepEqual(ids, [1, 1, 1, 1, 1, 1, 1]);
     assert.equal(s.describe().native.linked, 1);
+    assert.equal(resolved, 1);
     h.verify();
   });
 

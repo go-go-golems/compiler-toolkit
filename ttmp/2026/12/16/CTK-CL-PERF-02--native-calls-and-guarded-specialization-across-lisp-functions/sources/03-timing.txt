@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-helpers.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/50-helpers.ts, 51-rotation.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/51-rotation.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/clperf02-helpers for ctk-perf02-live on tree bbfcd9c650cec199 (HEAD de5728f): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree bbfcd9c650cec199 in 10.6 s
+submitted r10573: timing timing/clperf02-helpers: 1 items, expected about 3 min (measured times)
+[1:00] r10573: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[2:04] r10573: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[3:01] r10573: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[4:00] r10573: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[5:00] r10573: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[6:01] r10573: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[7:01] r10573: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/clperf02-helpers (r10573) on tree bbfcd9c650cec199 after 8:01: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 8c566d440af5; this checkout is tree 2f8c4bcbd2115e3e)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j10574: at its start 1 cores of other work (j10547 bench/timed; j10552 bench/timed; j10560 cl/residency-native), load 5.81 3.64 2.06
+timed job j10574: at its end 4 cores of other work (j10547 bench/timed; j10580 test/apps/common-lisp; j10625 test/apps/common-lisp), load 8.52 7.30 4.56
+results: /tmp/ctk-perf02-live/ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/sources/clperf02-helpers.jsonl, clperf02-helpers.state.txt

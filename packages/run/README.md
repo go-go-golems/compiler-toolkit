@@ -95,13 +95,62 @@ Declare further functions on the same builder and pass each required lane count 
 The [window checker](src/native/window-image.ts) validates a private copy before target preparation and again before linking. Inspect the original Mid through `program.ir.fns` before or after compilation. Run a chosen Mid plan before passing the program to Run. The supported subset has the following properties.
 
 - One wasm32 memory, optional memory export, one or more exported `() -> ()` functions and no other runtime state. Each declared prefix fits the initial memory.
-- Each `i64.load` and `i64.store` has a constant `i32` base and fixed nonnegative byte offset. The sum must address a complete aligned lane, with `align: 3`.
+- Each `i64.load` and `i64.store` has a constant `i32` base or an `i32.and` base with a constant mask. The nonnegative byte offset must address a complete aligned lane for every possible base, with `align: 3`. For a variable base, both the mask and offset must be multiples of eight and the unsigned mask plus offset plus eight must fit in the declared prefix. This proves the memory extent. Callers must still implement the logical range checks appropriate to their data.
 - Integer constants, comparisons, arithmetic without traps, shifts, rotations, signed and unsigned high products, overflow predicates, integer conversions and `select` are supported. Control uses typed block arguments, jumps, branches, dense zero-based switches and returns.
-- Calls, imports, traps, global state, data and element segments, tables, tags, memory growth and dynamic addresses are excluded.
+- Calls, imports, traps, global state, data and element segments, tables, tags, memory growth and unrestricted dynamic addresses are excluded.
+
+To link a program with independent lifetimes for different function ranges, pass
+the linker and one list of frame widths per owner. For example, given a program
+with three defined functions, the following owners address functions 0–1
+and 2 respectively.
+
+```ts
+import { linkWindows } from '@go-go-golems/ctk-run';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+const [a, b] = linkWindows(nativeWindow, program, [[1, 2], [3]]);
+a.close();
+try {
+  b.invoke(0, new BigInt64Array(3));
+} finally {
+  b.close();
+}
+```
+
+Each owner uses local indices starting at zero. A range checks an index before
+translating it. The existing window still checks the backing buffer and width.
+An owner cannot use its handle after closing it. The underlying window stays
+open until the last close. Each handle reports the full linked image size in
+`bytes`, so account once per group. The link callback runs once and takes the
+same program and flat width arguments as `nativeWindow`.
 
 Use `tk.instrument` to observe `window.target`, `window.assemble`, the first `window.loader` build in a process, and `window.open` for each acquired image. A failed observer releases a newly opened image before propagating the failure.
 
 The [loader](src/native/window.c) calls the generated ABI array entry without installing guest signal handlers. It clears the borrowed address before returning to JavaScript. Native code runs with the privileges and stack of the Node process. The frontend is responsible for termination and practical stack usage. Use the separate host for programs requiring guest traps or persistent state.
+
+### Reusing a native window between processes
+
+`windowStore` is an opt-in linker for the same checked window subset, with serializable standard Mid and a private Linux deployment directory on a host with procfs. For the one-function `program` above, a first call can publish the verified machine code and a new process can reuse it.
+
+```ts
+import { windowStore } from '@go-go-golems/ctk-run/window';
+
+const store = windowStore(privateDirectory, deploymentBuildId, byteBudget);
+const code = store.link(program, [1]);
+try {
+  const counts = store.describe();
+  code.invoke(0, BigInt64Array.of(41n));
+} finally {
+  code.close();
+}
+```
+
+Pass `store.link` to `linkWindows` for grouped installation. Every link first clones and checks the input. A hit skips target compilation and assembly. It still builds the process loader on first use and opens a private copy with the existing descriptor checks. Each image is independent. The store never owns an invocation frame or requires a shutdown call. Programs with different frame widths, exports, feature flags, instructions, target, loader ABI or deployment revisions use separate products. Two plans producing the same checked target input may reuse a product.
+
+- Supply an **existing, dedicated, absolute directory** owned by the current effective user, with no group or other access. The deployment must control ancestors, mounts, staging and writers. Keep this directory outside the guest filesystem. Every publisher must be trusted to supply executable code. An integrity digest does not grant that trust. Never derive the directory or build ID from an untrusted artifact.
+- Supply a build ID covering the compiler revision, target toolchain, application ABI, layout and runtime conventions. Change it when any of those change. The product format also binds the Run loader and descriptor definitions. Use `nativeWindow` directly if the trust or build identity requirements cannot be met.
+- Supply a positive byte budget for all published records, including each SHA-256 digest. When the product would exceed the budget or a publisher is active, the new link still uses its freshly assembled code. `store.evict()` removes completed products across builds in this directory and returns bytes removed, or `undefined` while a writer is active. Existing handles remain valid. A killed publisher can leave `.window.pending`. With all publishers stopped the owner can remove this staging file. Creation and eviction use one exclusive staging name. Readers never consume a partial generation.
+- `store.describe()` reports settings and per-owner hit, absent, invalid, published and skipped counts without I/O. Use `store.doc(({ params }) => ({ summary: String(params.hits) }))` for custom help. `tk.instrument` exposes `window.key`, `window.lookup` and `window.publish` alongside the existing loader stages. Corrupt records are rebuilt from checked inputs. Published bytes are separate from staging files, temporary compiler files, live linked images and process memory.
 
 ## Building a reviewed Node-API module
 

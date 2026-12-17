@@ -1,0 +1,88 @@
+timing stock 9b1bb29+ v24.18.0 process samples (ms), median, ratio to control
+allocated	271.99	291.459	288.716	288.716	1.0
+compacted	235.836	240.772	253.125	240.772	1.0
+traversed	49.118	50.363	47.904	49.118	1.0
+released	38.346	45.947	42.298	42.298	1.0
+three-peaks	1851.629	1950.341	1912.561	1912.561	1.0
+vm	304.449	327.867	317.314	317.314	1.0
+native	477.289	502.02	484.761	484.761	1.0
+diagnostic r10548 x64 v24.18.0 median MiB, peaks per process
+phase	heapUsed	arrayBuffers	physical	rss	anonymous	pss
+empty	16.66	7.966	31.109	113.301	59.727	68.925
+allocated	54.224	7.966	117.348	210.102	156.465	165.53
+compacted	42.482	7.966	118.348	211.27	157.633	166.698
+traversed	42.482	7.966	117.848	211.348	157.711	166.776
+released	16.748	7.966	84.594	197.344	143.707	152.772
+diagnostic r10548 arm64 v26.8.1 median MiB, peaks per process
+phase	heapUsed	arrayBuffers	physical	rss	anonymous	pss
+empty	16.453	7.966	31.234	117.5	65.703	86.738
+allocated	54.039	7.966	116.738	211.68	159.758	180.842
+compacted	42.308	7.966	116.238	222.59	170.668	191.752
+traversed	42.309	7.966	116.238	222.637	170.715	191.799
+released	16.586	7.966	85.734	203.93	152.008	173.092
+timing columns 9b1bb29+ v24.18.0 process samples (ms), median, ratio to control
+allocated	237.783	244.839	258.063	244.839	0.874
+compacted	216.208	237.69	238.13	237.69	0.941
+traversed	52.17	50.987	52.026	52.026	1.062
+released	35.512	37.546	38.598	37.546	0.913
+three-peaks	1691.147	1787.971	1821.668	1787.971	0.917
+vm	315.239	315.735	355.255	315.735	1.035
+native	491.384	478.786	489.95	489.95	1.011
+diagnostic r10566 x64 v24.18.0 median MiB, peaks per process
+phase	heapUsed	arrayBuffers	physical	rss	anonymous	pss
+empty	16.665	7.966	32.348	114.914	61.34	67.394
+allocated	38.578	12.466	101.598	201.934	148.297	153.751
+compacted	34.664	12.466	101.598	201.887	148.25	153.704
+traversed	34.667	12.466	101.598	201.895	148.258	153.712
+released	16.76	7.966	82.844	187.902	134.266	139.718
+diagnostic r10566 arm64 v26.8.1 median MiB, peaks per process
+phase	heapUsed	arrayBuffers	physical	rss	anonymous	pss
+empty	16.454	7.966	30.734	108.125	56.312	67.677
+allocated	38.388	12.466	100.988	194.008	142.008	153.42
+compacted	34.488	12.466	100.988	197.32	145.32	156.732
+traversed	34.49	12.466	100.988	197.418	145.418	156.83
+released	16.597	7.966	82.234	180.305	128.305	139.71
+timing sparse e88831f+ v24.18.0 process samples (ms), median, ratio to control
+allocated	225.025	244.904	326.296	244.904	0.84
+compacted	175.114	171.945	366.634	175.114	0.743
+traversed	50.254	61.964	76.776	61.964	1.23
+released	2.681	2.929	4.044	2.929	0.07
+three-peaks	1343.464	1464.326	2232.52	1464.326	0.751
+vm	386.489	360.475	362.158	362.158	1.141
+native	535.353	517.74	509.025	517.74	1.05
+diagnostic r10610 x64 v24.18.0 median MiB, peaks per process
+phase	heapUsed	arrayBuffers	physical	rss	anonymous	pss
+empty	16.669	7.966	29.145	112.305	58.633	60.75
+allocated	16.784	16.466	50.555	158.25	104.516	106.946
+compacted	16.798	16.466	52.055	158.539	104.805	107.463
+traversed	16.805	16.466	51.305	158.539	104.805	107.358
+released	16.812	7.966	51.305	145.051	91.316	93.867
+diagnostic r10610 arm64 v26.8.1 median MiB, peaks per process
+phase	heapUsed	arrayBuffers	physical	rss	anonymous	pss
+empty	16.451	7.966	30.484	109.547	57.734	62.752
+allocated	16.586	16.466	50.234	154.148	102.148	107.311
+compacted	16.6	16.466	51.234	156.723	104.723	109.829
+traversed	16.609	16.466	50.984	156.723	104.723	109.792
+released	16.631	7.966	50.984	143.738	91.738	96.808
+timing marks 7bf0bd3+ v24.18.0 process samples (ms), median, ratio to control
+allocated	225.194	249.609	220.765	225.194	0.828
+compacted	81.323	98.426	60.981	81.323	0.345
+traversed	57.335	63.419	57.287	57.335	1.196
+released	0.397	0.41	0.427	0.41	0.01
+three-peaks	1089.81	1223.103	987.477	1089.81	0.589
+vm	422.346	370.861	396.676	396.676	1.25
+native	653.579	575.408	519.833	575.408	1.146
+diagnostic r10621 x64 v24.18.0 median MiB, peaks per process
+phase	heapUsed	arrayBuffers	physical	rss	anonymous	pss
+empty	16.669	8.125	31.602	112.789	59.215	62.568
+allocated	16.805	16.466	34.305	136.824	83.188	86.545
+compacted	16.808	16.466	46.613	149.004	95.367	98.726
+traversed	16.82	16.466	50.305	152.781	99.145	102.502
+released	16.827	7.966	50.305	139.797	86.16	89.519
+diagnostic r10621 arm64 v26.8.1 median MiB, peaks per process
+phase	heapUsed	arrayBuffers	physical	rss	anonymous	pss
+empty	16.462	7.966	31.234	117.363	65.555	86.59
+allocated	16.599	16.466	33.484	143.18	91.184	112.299
+compacted	16.617	16.466	43.234	152.68	100.684	121.799
+traversed	16.63	16.466	49.484	159.094	107.098	128.213
+released	16.636	7.966	49.484	146.105	94.109	115.225

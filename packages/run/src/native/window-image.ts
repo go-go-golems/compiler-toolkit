@@ -52,11 +52,15 @@ function verifyWindow({ module: m, ir }: MidProgram, words: readonly number[]): 
     for (const v of fn.values()) {
       if (v.kind === 'i64.load' || v.kind === 'i64.store') {
         const base = v.args[0], { offset, align } = v.attrs;
-        // Memory32 zero-extends the base. Adding the immediate must not wrap.
-        if (base.kind !== 'i32.const' || !Number.isInteger(offset) || offset < 0 ||
-            align !== 3 || ((base.attrs.value >>> 0) + offset) % WORD ||
-            (base.attrs.value >>> 0) + offset + WORD > width * WORD)
-          throw new Error(fn.name + ': ' + v.kind + ' requires fixed, aligned offsets inside the native window');
+        // Memory32 zero-extends the base. For x & mask every possible
+        // address is at most the unsigned mask, including negative x. A
+        // variable base can also be zero, so the offset must align alone.
+        const bound = base.kind === 'i32.const' ? base :
+          base.kind === 'i32.and' ? base.args.find(a => a.kind === 'i32.const') : undefined;
+        const high = bound && (bound.attrs.value >>> 0);
+        if (high === undefined || !Number.isInteger(offset) || offset < 0 || align !== 3 ||
+            (bound !== base && high % WORD) || (high + offset) % WORD || high + offset + WORD > width * WORD)
+          throw new Error(fn.name + ': ' + v.kind + ' requires fixed or masked aligned offsets inside the native window');
       } else if (!allowed.has(v.kind)) {
         throw new Error(fn.name + ': native window does not support ' + v.kind);
       } else if (v.kind === 'switch' && v.attrs.cases.some((k: unknown, j: number) => k !== j)) {
@@ -78,26 +82,34 @@ function loaded(handle: ReturnType<Load>, bytes: number): NativeWindow {
   return { bytes, invoke: (i, frame) => handle.invoke(i, frame), close: () => handle.close() };
 }
 
+// An internal store writes only a validated hit to the fresh loader path.
+// On a miss, publish only after the loader has checked the descriptor.
+type Lookup = (unit: MidProgram, widths: readonly number[], path: string) =>
+  { hit: true } | { hit: false; publish(): void };
+
 /** Internal lifetime boundary. The opener is valid only during use. Each
  * opened handle owns a reference to the code, independent of its disk file. */
-export function withWindowImage<T>(program: MidProgram, words: readonly number[], use: (open: () => NativeWindow) => T): T {
+export function withWindowImage<T>(program: MidProgram, words: readonly number[], use: (open: () => NativeWindow) => T, lookup?: Lookup): T {
   const widths = Array.from(words);
   const unit = { ...program, ir: program.ir.clone() };
   verifyWindow(unit, widths);
   if (process.platform !== 'linux' || (process.arch !== 'x64' && process.arch !== 'arm64'))
     throw new Error('native window requires Linux x64 or arm64');
-  const { asm } = tk.stage('window.target', () => compileMid(unit.module, unit.ir, {
-    target: hostTarget(), features: unit.features, verify: true, vectorize: false,
-  }));
-  // compileMid mutates its private Mid in target preparation. Recheck the
-  // operations it selected from before assembling or opening the image.
-  verifyWindow(unit, widths);
   const counts = Uint32Array.from(widths);
   const dir = mkdtempSync(join(tmpdir(), 'ctk-window-'));
   try {
     // The loader can still hold an unlinked file. Never reuse its dlopen name.
     const path = join(dir, randomUUID() + '.so');
-    tk.stage('window.assemble', () => assembleSo(asm, path));
+    const product = lookup?.(unit, widths, path);
+    if (!product?.hit) {
+      const { asm } = tk.stage('window.target', () => compileMid(unit.module, unit.ir, {
+        target: hostTarget(), features: unit.features, verify: true, vectorize: false,
+      }));
+      // compileMid mutates its private Mid in target preparation. Recheck
+      // the operations it selected before assembling or opening the image.
+      verifyWindow(unit, widths);
+      tk.stage('window.assemble', () => assembleSo(asm, path));
+    }
     const bytes = statSync(path).size;
     if (!loader) tk.stage('window.loader', () => {
       const addon = buildNodeAddon(join(dir, 'window.node'), [join(NATIVE_SRC, 'window.c'), '-ldl']);
@@ -110,6 +122,7 @@ export function withWindowImage<T>(program: MidProgram, words: readonly number[]
         // The instrument observes the phase, never the private loader handle.
         // If its after-hook throws, nobody else can release this new reference.
         tk.stage('window.open', () => { handle = load(path, counts); });
+        if (product && !product.hit) product.publish();
         return loaded(handle, bytes);
       } catch (cause) {
         handle?.close();

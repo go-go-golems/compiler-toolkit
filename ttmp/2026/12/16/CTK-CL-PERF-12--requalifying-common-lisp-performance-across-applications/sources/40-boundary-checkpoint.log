@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 89-vm-snapshot.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/40-packets/89-vm-snapshot.ts, 90-events.ts (1 .local: this worktree's own)
+checkpoint ctk/cl-perf-12-vm for ctk-perf12-40-vm on tree cb279ea73e09f6ed (HEAD cb2854b + changes): 2 demands, 2 items before listing
+  required    cl/vm-packet-boundary               x64
+  required    cl/vm-packet-boundary               arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree cb279ea73e09f6ed in 2.4 s
+uu: copied tree cb279ea73e09f6ed in 9.9 s
+submitted r11409: checkpoint ctk/cl-perf-12-vm: 2 items
+PASS  checkpoint ctk/cl-perf-12-vm (r11409) on tree cb279ea73e09f6ed after 0:00: 2 items, 0 run, 0 shared, 2 already proven
+  narrowed to --suites cl/vm-packet-boundary: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config b10882aa903b; this checkout is tree c157bc34f436b83d)
+pass  cl/vm-packet-boundary @x64           uu        ok 1
+pass  cl/vm-packet-boundary @arm64         bling     ok 1

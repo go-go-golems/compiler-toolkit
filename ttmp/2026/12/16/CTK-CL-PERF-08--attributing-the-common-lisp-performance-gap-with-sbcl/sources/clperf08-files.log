@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 76-attribution.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/gate/76-attribution.ts, 87-stack-scope.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/87-stack-scope.ts, 90-events.ts (4 .local: this worktree's own)
+timing timing/clperf08-files for compiler-toolkit on tree aafb2f6d685eafa4 (HEAD dff0225 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree aafb2f6d685eafa4 in 12.2 s
+submitted r11142: timing timing/clperf08-files: 1 items, expected about 5 min (measured times)
+[1:00] r11142: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[2:00] r11142: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[3:00] r11142: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[4:00] r11142: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+PASS  timing timing/clperf08-files (r11142) on tree aafb2f6d685eafa4 after 4:35: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 0cf108e44e83; this checkout is tree 33e364e268b5469a)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11143: at its start 3 cores of other work (j10899 cl/asdf-native-ppcre-preload; j10897 cl/asdf-native-ppcre-upstream; j11131 cl/stack-scope), load 3.81 4.03 4.09
+timed job j11143: at its end 2 cores of other work (j10899 cl/asdf-native-ppcre-preload; j10897 cl/asdf-native-ppcre-upstream), load 4.08 4.20 4.17
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/sources/clperf08-files.jsonl, clperf08-files.state.txt

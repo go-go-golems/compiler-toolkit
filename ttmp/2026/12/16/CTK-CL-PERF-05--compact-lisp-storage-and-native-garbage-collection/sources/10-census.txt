@@ -1,0 +1,16 @@
+.gate.d/57-heap-census.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/57-heap-census.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-heap-census.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/57-heap-census.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-05 for ctk-perf05-memory on tree 6039f48147f8493e (HEAD c4d4e2a + changes): 2 demands, 2 items before listing
+  required    cl/heap-census                      x64
+  required    cl/heap-census                      arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 6039f48147f8493e in 4.0 s
+uu: copied tree 6039f48147f8493e in 10.0 s
+submitted r10802: test ctk/cl-perf-05: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-05 (r10802) on tree 6039f48147f8493e after 0:07: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/heap-census: part of test's plan
+  (judged by the expectations it was submitted with, config bbf8af7858db; this checkout is tree f4d13b134d1bbd33)
+pass  cl/heap-census @x64                  uu        ok 1
+pass  cl/heap-census @arm64                bling     ok 1

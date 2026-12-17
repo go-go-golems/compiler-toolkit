@@ -1,0 +1,5 @@
+PASS after 14.5 min  timing timing/clperf12-package-graph-reverse on 124142dd51e92c67 (r11398)
+  1 items run
+  (judged by the expectations it was submitted with, config 5488d6f87c34; this checkout is tree e25af243d8b9bfb7)
+  from HEAD c7dab68 (+changes) on a detached HEAD, worktree /tmp/ctk-perf12-graph
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

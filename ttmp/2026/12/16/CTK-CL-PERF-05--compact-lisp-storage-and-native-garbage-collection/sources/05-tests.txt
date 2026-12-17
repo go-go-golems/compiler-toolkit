@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-heap.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/51-heap.ts, 52-heap-native.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/52-heap-native.ts, 53-heap-timed.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/53-heap-timed.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 96-memory.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-memory.ts (4 .local: this worktree's own)
+test ctk/cl-perf-05 for ctk-perf05-memory on tree 88739b50138c8ab3 (HEAD 16ecaa7 + changes): 5 demands, 5 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/heap-native                      x64
+  required    cl/heap-native                      arm64
+  required    cl/heap-traversal                   x64
+  required    cl/heap-traversal                   arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 88739b50138c8ab3 in 4.7 s
+uu: copied tree 88739b50138c8ab3 in 9.8 s
+submitted r10707: test ctk/cl-perf-05: 5 items, expected under a minute (measured times)
+FAIL  test ctk/cl-perf-05 (r10707) on tree 88739b50138c8ab3 after 0:12: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/common-lisp,cl/heap-native,cl/heap-traversal: part of test's plan
+  (judged by the expectations it was submitted with, config b13bbd928c39; this checkout is tree ec6cff490689a609)
+FAIL  typecheck/apps/common-lisp @x64      uu        ok 0 (1 failed)
+      typecheck/apps/common-lisp on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j10708/log
+      typecheck/apps/common-lisp/ok on uu: 0 passed, expected at least 1; 1 failed
+pass  cl/heap-native @x64                  uu        ok 1
+pass  cl/heap-native @arm64                bling     ok 1
+pass  cl/heap-traversal @x64               uu        ok 1
+pass  cl/heap-traversal @arm64             bling     ok 1
+ledger: 5 required items: 4 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     typecheck/apps/common-lisp @x64  typecheck/apps/common-lisp  [j10708]
+  why they failed: npm run gate -- log r10707 (a job's log: --job J)
+  log: npm run gate -- log r10707 typecheck/apps/common-lisp@x64

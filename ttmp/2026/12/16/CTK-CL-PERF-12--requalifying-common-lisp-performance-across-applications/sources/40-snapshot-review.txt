@@ -1,0 +1,16 @@
+Verified 16 timed workers and both staged-release probes
+x64 boundary base {"call":[12,"outer-3","inner-1","inner-2"],"mvCall":[12,"outer-3","inner-1","inner-2"],"hostReads":1,"backend":[2,4]}
+x64 boundary snapshot {"call":[12,"outer-3","inner-1","inner-2"],"mvCall":[12,"outer-3","inner-1","inner-2"],"hostReads":1,"backend":[2,4]}
+x64 boundary multi {"call":[12,"outer-3","inner-1","inner-2"],"mvCall":[14,"inner-1","outer-3"],"hostReads":1,"backend":[2,4]}
+x64 boundary all {"call":[14,"inner-1","outer-3"],"mvCall":[14,"inner-1","outer-3"],"hostReads":1,"backend":[2,6]}
+x64 observed 42 reentrant 2 resolved apps/common-lisp/src/index.ts dd8cf30544cec4d241eabc51784317a6b10fa6ffe23b11c080136eafbeb96d4b v24.18.0
+x64 work {"PING": {"allocations": 0, "calls": 0, "cells": 0, "instructions": 0, "ops": {}}, "REPORT": {"allocations": 424, "calls": 7261, "cells": 40, "instructions": 50391, "ops": {"vm/argument": 1645, "vm/bind": 3918, "vm/block": 485, "vm/branch": 2613, "vm/call": 5893, "vm/cleanup": 2, "vm/closure": 76, "vm/done": 1269, "vm/drop": 2195, "vm/function": 6072, "vm/global": 1460, "vm/go": 593, "vm/jump": 1338, "vm/leave": 2030, "vm/literal": 2327, "vm/mvBind": 28, "vm/mvCall": 2, "vm/one": 4659, "vm/protect": 2, "vm/read": 10863, "vm/reserve": 20, "vm/resume": 2, "vm/return": 118, "vm/scope": 1743, "vm/set": 750, "vm/tagbody": 262, "vm/values": 26}}}
+arm64 boundary base {"call":[12,"outer-3","inner-1","inner-2"],"mvCall":[12,"outer-3","inner-1","inner-2"],"hostReads":1,"backend":[2,4]}
+arm64 boundary snapshot {"call":[12,"outer-3","inner-1","inner-2"],"mvCall":[12,"outer-3","inner-1","inner-2"],"hostReads":1,"backend":[2,4]}
+arm64 boundary multi {"call":[12,"outer-3","inner-1","inner-2"],"mvCall":[14,"inner-1","outer-3"],"hostReads":1,"backend":[2,4]}
+arm64 boundary all {"call":[14,"inner-1","outer-3"],"mvCall":[14,"inner-1","outer-3"],"hostReads":1,"backend":[2,6]}
+arm64 observed 42 reentrant 2 resolved apps/common-lisp/src/index.ts d579868f1e0e1b805a9fb31ed352e323ffce6a4d73f90f5ff8d73b15849933bb v26.8.1
+arm64 work {"PING": {"allocations": 0, "calls": 0, "cells": 0, "instructions": 0, "ops": {}}, "REPORT": {"allocations": 425, "calls": 7255, "cells": 38, "instructions": 50324, "ops": {"vm/argument": 1646, "vm/bind": 3904, "vm/block": 485, "vm/branch": 2612, "vm/call": 5890, "vm/cleanup": 2, "vm/closure": 76, "vm/done": 1270, "vm/drop": 2189, "vm/function": 6066, "vm/global": 1459, "vm/go": 594, "vm/jump": 1339, "vm/leave": 2018, "vm/literal": 2331, "vm/mvBind": 28, "vm/mvCall": 2, "vm/one": 4658, "vm/protect": 2, "vm/read": 10840, "vm/reserve": 20, "vm/resume": 2, "vm/return": 118, "vm/scope": 1734, "vm/set": 754, "vm/tagbody": 259, "vm/values": 26}}}
+All manifests matched between both architectures and the timing workers
+Requests verified 32000
+Timed image 12f56f39e5c428fccedaffa332ebfc8036c08f7fc135523c69835c36ebb01baa Node v24.18.0 commit cb2854b+

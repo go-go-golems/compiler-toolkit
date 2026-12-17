@@ -1,0 +1,17 @@
+plan checkpoint on tree 134549b8a3d5 against dff0225: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: checkpoint worktree: 9 demands, 9 items, about 27 core-minutes; expected about 6 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/common-lisp                   x64        1 item       18 s on 2  5288073b99b4a877?
+    required    test/apps/common-lisp                   arm64      1 item       18 s on 2  ecb98be9a37f19fd?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/workbench                     x64        1 item    6.0 min on 2  d3f57d9081dc5f3e?
+    required    test/tools/gate                         x64        1 item    1.0 min on 2  714e307b75a83de7?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  c101890117789244?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  c99eaa76fc9517f0?
+    why: Train and deploy a real service image across fresh processes (g.join in 78-library.local.ts)
+    required    cl/library-profile                      x64        1 item    5.0 min on 1  0f535d5fe53ae1c8?
+    required    cl/library-profile                      arm64      1 item    5.0 min on 1  dbba130cc6d43109?
+    why: Check both event input answers with SBCL (g.join in 78-library.local.ts)
+    required    cl/library-reference                    x64        1 item    1.0 min on 1  d49bee881ff2da51?

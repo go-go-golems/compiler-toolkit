@@ -1,0 +1,62 @@
+perf05-native 2c383aa+ d3d8833c735d2a5e16c0387c60b6642c1e8b01252e33f5b70774531d3454970c v24.18.0 x64
+Time in ms, peak in MiB. Ratios are medians of paired samples, not ratios of medians.
+heap	plain	field	median	paired ratio	each position
+heap	plain	setup_us	0.009	1.0	0.009	0.009	0.009
+heap	plain	compile_us	0.015	1.0	0.015	0.015	0.02
+heap	plain	build_us	101.565	1.0	101.093	114.021	101.565
+heap	plain	scan_us	107.843	1.0	106.84	130.922	107.843
+heap	plain	read_us	44.495	1.0	44.495	49.56	43.882
+heap	plain	total_us	253.32	1.0	252.452	294.527	253.32
+heap	plain	peakKiB	148.934	1.0	150.289	148.887	148.934
+heap	scan	field	median	paired ratio	each position
+heap	scan	setup_us	91.136	10182.77	91.136	119.304	85.021
+heap	scan	compile_us	0.014	0.9	0.013	0.015	0.014
+heap	scan	build_us	108.548	1.069	114.034	104.659	108.548
+heap	scan	scan_us	27.279	0.253	31.164	25.073	27.279
+heap	scan	read_us	38.089	0.868	56.277	35.305	38.089
+heap	scan	total_us	284.356	1.022	292.625	284.356	258.951
+heap	scan	peakKiB	127.465	0.856	127.441	128.16	127.465
+heap	batch	field	median	paired ratio	each position
+heap	batch	setup_us	0.009	0.986	0.009	0.009	0.009
+heap	batch	compile_us	190.806	12455.011	190.806	189.067	194.597
+heap	batch	build_us	90.526	0.862	92.217	90.526	87.596
+heap	batch	scan_us	95.628	0.887	111.41	88.606	95.628
+heap	batch	read_us	40.499	0.865	47.637	40.499	37.979
+heap	batch	total_us	415.81	1.641	442.078	408.708	415.81
+heap	batch	peakKiB	152.684	1.024	152.684	152.461	152.863
+vm	plain	field	median	paired ratio	each position
+vm	plain	setup_us	0.009	1.0	0.009	0.009
+vm	plain	bootstrap_us	202.905	1.0	206.785	199.024
+vm	plain	compile_us	6.088	1.0	6.275	5.901
+vm	plain	build_us	197.641	1.0	200.551	194.73
+vm	plain	scan_us	169.832	1.0	176.489	163.174
+vm	plain	read_us	164.894	1.0	169.415	160.373
+vm	plain	total_us	741.368	1.0	759.524	723.212
+vm	plain	peakKiB	144.494	1.0	144.469	144.52
+vm	scan	field	median	paired ratio	each position
+vm	scan	setup_us	88.378	9814.58	88.552	88.205
+vm	scan	bootstrap_us	215.974	1.065	213.474	218.474
+vm	scan	compile_us	10.128	1.664	10.352	9.904
+vm	scan	build_us	253.642	1.283	261.016	246.268
+vm	scan	scan_us	96.381	0.568	96.652	96.111
+vm	scan	read_us	195.143	1.184	198.399	191.887
+vm	scan	total_us	859.646	1.16	868.445	850.848
+vm	scan	peakKiB	146.336	1.013	145.973	146.699
+native	plain	field	median	paired ratio	each position
+native	plain	setup_us	0.009	1.0	0.009	0.009
+native	plain	bootstrap_us	219.872	1.0	223.336	216.408
+native	plain	compile_us	283.549	1.0	282.768	284.33
+native	plain	build_us	307.949	1.0	304.006	311.892
+native	plain	scan_us	172.714	1.0	171.704	173.723
+native	plain	read_us	349.368	1.0	327.466	371.27
+native	plain	total_us	1333.46	1.0	1309.289	1357.632
+native	plain	peakKiB	151.324	1.0	151.949	150.699
+native	scan	field	median	paired ratio	each position
+native	scan	setup_us	84.284	9241.668	84.641	83.927
+native	scan	bootstrap_us	197.899	0.9	201.275	194.524
+native	scan	compile_us	291.283	1.028	316.77	265.797
+native	scan	build_us	279.812	0.909	279.217	280.406
+native	scan	scan_us	93.149	0.539	89.573	96.726
+native	scan	read_us	315.467	0.902	288.467	342.468
+native	scan	total_us	1261.895	0.947	1259.942	1263.848
+native	scan	peakKiB	153.371	1.014	153.934	152.809

@@ -1,0 +1,36 @@
+;; Launch with --script, no user initialization. The shared source is impact.lisp.
+(in-package #:cl-user)
+(defvar *measured* (probe-file "measure"))
+(defvar *collections* 0)
+(push (lambda () (incf *collections*)) sb-ext:*after-gc-hooks*)
+(assert (= internal-time-units-per-second 1000000))
+(setf *print-pretty* nil)
+(if (probe-file "compile")
+    (let ((start (when *measured* (get-internal-real-time))))
+      (multiple-value-bind (path warn fail)
+          (compile-file "impact.lisp" :output-file "impact.fasl" :verbose nil :print nil)
+        (declare (ignore warn))
+        (assert (and path (not fail)))
+        (format t "BUILD ~A ~D~%" (lisp-implementation-version)
+                (if start (- (get-internal-real-time) start) 0))))
+    (progn
+      (load "impact.fasl" :verbose nil :print nil)
+      (format t "READY ~A~%" (lisp-implementation-version))
+      (finish-output)
+      (let ((cached nil))
+        (loop for cmd = (read-line *standard-input* nil nil) while cmd do
+          (cond ((equal cmd "END") (write-line "END {}") (return))
+                ((equal cmd "STATS")
+                 (format t "STATS ~D ~D ~D ~D ~D~%"
+                         *collections* (sb-ext:get-bytes-consed) (sb-kernel:dynamic-usage)
+                         (if *measured* (get-internal-run-time) 0)
+                         (if *measured* sb-ext:*gc-run-time* 0)))
+                (t
+                 (let* ((pos (position #\Space cmd)) (op (subseq cmd 0 pos))
+                        (u (unless (equal op "SWEEP") (parse-integer cmd :start (1+ pos))))
+                        (value (if (equal op "PING") cached
+                                   (prin1-to-string (build-report u (equal op "FULL"))))))
+                   (when (equal op "SWEEP") (setf cached value))
+                   (write-line value))))
+          (finish-output)))))
+(finish-output)

@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-calls.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/76-calls.ts, 77-returns.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/77-returns.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk/cl-perf-10 for ctk-perf10-conventions on tree b7519dc7aad325ea (HEAD 2805361 + changes): 4 demands, 4 items before listing
+  required    cl/continuations                    x64
+  required    cl/continuations                    arm64
+  required    cl/return-app                       x64
+  required    cl/return-app                       arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree b7519dc7aad325ea in 2.6 s
+uu: copied tree b7519dc7aad325ea in 11.0 s
+submitted r11238: test ctk/cl-perf-10: 4 items, expected about 1 min (measured times)
+[1:00] r11238: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test ctk/cl-perf-10 (r11238) on tree b7519dc7aad325ea after 1:15: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/continuations,cl/return-app: part of test's plan
+  (judged by the expectations it was submitted with, config 029fc59e6046; this checkout is tree b1d64bad0cc63827)
+pass  cl/continuations @x64                uu        checks-off 71, checks-on 71
+pass  cl/continuations @arm64              bling     checks-off 71, checks-on 71
+pass  cl/return-app @x64                   uu        ok 1
+pass  cl/return-app @arm64                 bling     ok 1

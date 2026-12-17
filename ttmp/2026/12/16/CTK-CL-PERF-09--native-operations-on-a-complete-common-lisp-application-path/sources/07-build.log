@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 77-reads.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/77-reads.ts, 78-operations.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/78-operations.ts, 79-compiler.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/startup/79-compiler.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk/cl-perf-09 for ctk-perf09-reads on tree 0d5cc3aa9dc3a58c (HEAD d67287e + changes): 4 demands, 4 items before listing
+  required    cl/operation-service                x64
+  required    cl/operation-service                arm64
+  required    cl/operation-compiler               x64
+  required    cl/operation-compiler               arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 0d5cc3aa9dc3a58c in 2.6 s
+uu: copied tree 0d5cc3aa9dc3a58c in 9.6 s
+submitted r11211: test ctk/cl-perf-09: 4 items, expected about 4 min (measured, and configured for 2 of 4 demands not measured yet)
+[1:03] r11211: 0 of 4 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 2 of 4 demands not measured yet)
+PASS  test ctk/cl-perf-09 (r11211) on tree 0d5cc3aa9dc3a58c after 1:42: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/operation-service,cl/operation-compiler: part of test's plan
+  (judged by the expectations it was submitted with, config 965e943c3e67; this checkout is tree 2e416956cc6ac859)
+pass  cl/operation-service @x64            uu        ok 1
+pass  cl/operation-service @arm64          bling     ok 1
+pass  cl/operation-compiler @x64           uu        ok 1
+pass  cl/operation-compiler @arm64         bling     ok 1

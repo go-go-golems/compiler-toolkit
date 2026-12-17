@@ -1,0 +1,8 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-observe.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+[1:00] r10818: 0 of 4 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[2:00] r10818: 0 of 4 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[3:02] r10818: 0 of 4 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[4:02] r10818: 0 of 4 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[5:03] r10818: 0 of 4 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[6:01] r10818: 0 of 4 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+gate: the connection closed

@@ -1,0 +1,6 @@
+PASS after 150.3 min  test worktree on 22c6da2f963e6eba (r10818)
+  4 items run
+  narrowed to --suites cl/rt-vm,cl/rt-native: part of test's plan
+  (judged by the expectations it was submitted with, config 1d14e2bcb5b7; this checkout is tree 6b613fb32a9175f6)
+  from HEAD e544e74 on a detached HEAD, worktree /tmp/ctk-perf07-10-ordinary
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

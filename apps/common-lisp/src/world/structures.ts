@@ -238,7 +238,9 @@ export function installStructures(machine: Machine, macros: MacroRuntime) {
   machine.define('CTK:MAKE-STRUCTURE', [2], ([name, omitted, ...values]) =>
     [layouts.make(layouts.require(name), omitted, values)]);
   machine.define('CTK:STRUCTURE-P', 2, ([name, obj]) => [layouts.accepts(layouts.require(name), obj) ? w.t : w.nil]);
-  machine.define('CTK:STRUCTURE-REF', 3, ([name, i, obj]) => [layouts.access(layouts.require(name), i, obj)]);
+  // A read executes no Lisp code. An invalid ordinal can still allocate
+  // the expected type for the condition, so its operands must be roots.
+  machine.define('CTK:STRUCTURE-REF', 3, ([name, i, obj]) => [layouts.access(layouts.require(name), i, obj)], 'allocate');
   machine.define('CTK:STRUCTURE-SET', 4, ([name, i, obj, value]) => [layouts.access(layouts.require(name), i, obj, value)]);
   machine.define('CTK:STRUCTURE-COPY', 2, ([name, obj]) => {
     const d = layouts.require(name);

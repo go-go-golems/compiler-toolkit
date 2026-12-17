@@ -1,0 +1,43 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 81-boundary.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/81-boundary.ts, 84-age.local.ts -> ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/84-age.ts, 86-pools.local.ts -> ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/86-pools.ts, 87-stack-scope.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/87-stack-scope.ts, 90-events.ts (7 .local: this worktree's own)
+test ctk/common-lisp-performance-roadmap for compiler-toolkit on tree 1c961392fd30aa21 (HEAD b45cc69 + changes): 2 demands, 2 items before listing
+  required    cl/stack-scope                      x64
+  required    cl/stack-scope                      arm64
+  --also cl/stack-scope: test takes it already
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 1c961392fd30aa21 in 5.1 s
+uu: copied tree 1c961392fd30aa21 in 12.7 s
+submitted r11108: test ctk/common-lisp-performance-roadmap: 2 items, expected about 30 min (configured times: no run of these suites measured yet)
+  cl/stack-scope: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 30 min more (configured times: no run of these suites measured yet)
+[2:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 30 min more (configured times: no run of these suites measured yet)
+[3:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 30 min more (configured times: no run of these suites measured yet)
+[4:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[5:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[6:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[7:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[8:01] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[9:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[10:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[11:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[12:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[13:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[14:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[15:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[16:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[17:08] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[18:00] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[19:01] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[20:01] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[21:01] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[22:01] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[23:01] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[24:01] r11108: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[25:01] r11108: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[26:01] r11108: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[27:01] r11108: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-performance-roadmap (r11108) on tree 1c961392fd30aa21 after 27:03: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/stack-scope: part of test's plan
+  (judged by the expectations it was submitted with, config 793e48e40286; this checkout is tree 0e397554b32fe0de)
+pass  cl/stack-scope @x64                  uu        ok 1
+pass  cl/stack-scope @arm64                bling     ok 1

@@ -1,0 +1,169 @@
+r10901 cl/asdf-native-cl-ppcre @arm64 (job j10918 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j10918/log, its last 167 lines:
+    | #gate node_modules ready
+    | /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/asdf-native-cl-ppcre: bash -ec "$@" && TK_CHECKS=1 "$@" two-modes node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/23-libraries.mjs /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc cl-ppcre --native
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10918/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T18:08:47.476Z
+    | #gate enforced: 554 of the tree's 10687 files (its declared inputs), traced
+    | ASDF define-op cl-ppcre done /cl-ppcre/cl-ppcre.asd undefined undefined
+    | ASDF compile-op packages done /cl-ppcre/packages.lisp /cache/cl-ppcre/packages.ctkfasl no record
+    | ASDF load-op packages done /cache/cl-ppcre/packages.ctkfasl undefined undefined
+    | ASDF compile-op specials done /cl-ppcre/specials.lisp /cache/cl-ppcre/specials.ctkfasl no record
+    | ASDF load-op specials done /cache/cl-ppcre/specials.ctkfasl undefined undefined
+    | ASDF compile-op util done /cl-ppcre/util.lisp /cache/cl-ppcre/util.ctkfasl no record
+    | ASDF load-op util done /cache/cl-ppcre/util.ctkfasl undefined undefined
+    | ASDF compile-op errors done /cl-ppcre/errors.lisp /cache/cl-ppcre/errors.ctkfasl no record
+    | ASDF load-op errors done /cache/cl-ppcre/errors.ctkfasl undefined undefined
+    | ASDF compile-op charset done /cl-ppcre/charset.lisp /cache/cl-ppcre/charset.ctkfasl no record
+    | ASDF load-op charset done /cache/cl-ppcre/charset.ctkfasl undefined undefined
+    | ASDF compile-op charmap done /cl-ppcre/charmap.lisp /cache/cl-ppcre/charmap.ctkfasl no record
+    | ASDF load-op charmap done /cache/cl-ppcre/charmap.ctkfasl undefined undefined
+    | ASDF compile-op chartest done /cl-ppcre/chartest.lisp /cache/cl-ppcre/chartest.ctkfasl no record
+    | ASDF load-op chartest done /cache/cl-ppcre/chartest.ctkfasl undefined undefined
+    | ASDF compile-op lexer done /cl-ppcre/lexer.lisp /cache/cl-ppcre/lexer.ctkfasl no record
+    | ASDF load-op lexer done /cache/cl-ppcre/lexer.ctkfasl undefined undefined
+    | ASDF compile-op parser done /cl-ppcre/parser.lisp /cache/cl-ppcre/parser.ctkfasl no record
+    | ASDF load-op parser done /cache/cl-ppcre/parser.ctkfasl undefined undefined
+    | ASDF compile-op regex-class done /cl-ppcre/regex-class.lisp /cache/cl-ppcre/regex-class.ctkfasl compile-only effects
+    | ASDF load-op regex-class done /cache/cl-ppcre/regex-class.ctkfasl undefined undefined
+    | ASDF compile-op regex-class-util done /cl-ppcre/regex-class-util.lisp /cache/cl-ppcre/regex-class-util.ctkfasl no record
+    | ASDF load-op regex-class-util done /cache/cl-ppcre/regex-class-util.ctkfasl undefined undefined
+    | ASDF compile-op convert done /cl-ppcre/convert.lisp /cache/cl-ppcre/convert.ctkfasl no record
+    | ASDF load-op convert done /cache/cl-ppcre/convert.ctkfasl undefined undefined
+    | ASDF compile-op optimize done /cl-ppcre/optimize.lisp /cache/cl-ppcre/optimize.ctkfasl no record
+    | ASDF load-op optimize done /cache/cl-ppcre/optimize.ctkfasl undefined undefined
+    | ASDF compile-op closures done /cl-ppcre/closures.lisp /cache/cl-ppcre/closures.ctkfasl no record
+    | ASDF load-op closures done /cache/cl-ppcre/closures.ctkfasl undefined undefined
+    | ASDF compile-op repetition-closures done /cl-ppcre/repetition-closures.lisp /cache/cl-ppcre/repetition-closures.ctkfasl no record
+    | ASDF load-op repetition-closures done /cache/cl-ppcre/repetition-closures.ctkfasl undefined undefined
+    | ASDF compile-op scanner done /cl-ppcre/scanner.lisp /cache/cl-ppcre/scanner.ctkfasl no record
+    | ASDF load-op scanner done /cache/cl-ppcre/scanner.ctkfasl undefined undefined
+    | ASDF compile-op api done /cl-ppcre/api.lisp /cache/cl-ppcre/api.ctkfasl no record
+    | ASDF load-op api done /cache/cl-ppcre/api.ctkfasl undefined undefined
+    | cl-ppcre (cl-ppcre:scan "(a+)(b)?" "xxaaab!") ["2","6","#(2 5)","#(5 6)"]
+    | cl-ppcre (cl-ppcre:scan-to-strings "(a+)(b)?" "xxaaa!") ["\"aaa\"","#(\"aaa\" NIL)"]
+    | cl-ppcre (let ((scan (cl-ppcre:create-scanner "(a+)(b)?")))
+    |                (list (cl-ppcre:scan scan "a") (cl-ppcre:scan scan "bbaab") (cl-ppcre:scan scan "zzz"))) ["(0 2 NIL)"]
+    | Post-load native invocations 9949
+    | Native execution {
+    |   linked: 992,
+    |   released: 589,
+    |   bytes: 67110376,
+    |   liveBytes: 27376888,
+    |   stackRuns: 0,
+    |   stackCalls: 0,
+    |   stackPeak: 0,
+    |   stackFull: 0,
+    |   stackPublished: 0,
+    |   entries: 9142,
+    |   regions: 69892,
+    |   invocations: 44726,
+    |   steps: 154030,
+    |   fast: 2312,
+    |   misses: 0,
+    |   kernelHits: 0,
+    |   kernelMisses: 0,
+    |   wordsIn: 92182,
+    |   wordsOut: 101100,
+    |   requests: {
+    |     call: 23981,
+    |     done: 9142,
+    |     closure: 2308,
+    |     set: 155,
+    |     scope: 7395,
+    |     block: 8391,
+    |     leave: 14729,
+    |     ifBound: 24,
+    |     specialDef: 24,
+    |     global: 1226,
+    |     tagbody: 611,
+    |     mvBind: 112,
+    |     go: 626,
+    |     defun: 112,
+    |     bind: 335,
+    |     read: 202,
+    |     return: 514,
+    |     reserve: 5
+    |   }
+    | }
+    | ASDF define-op cl-ppcre done /cl-ppcre/cl-ppcre.asd undefined undefined
+    | ASDF compile-op packages done /cl-ppcre/packages.lisp /cache/cl-ppcre/packages.ctkfasl no record
+    | ASDF load-op packages done /cache/cl-ppcre/packages.ctkfasl undefined undefined
+    | ASDF compile-op specials done /cl-ppcre/specials.lisp /cache/cl-ppcre/specials.ctkfasl no record
+    | ASDF load-op specials done /cache/cl-ppcre/specials.ctkfasl undefined undefined
+    | ASDF compile-op util done /cl-ppcre/util.lisp /cache/cl-ppcre/util.ctkfasl no record
+    | ASDF load-op util done /cache/cl-ppcre/util.ctkfasl undefined undefined
+    | ASDF compile-op errors done /cl-ppcre/errors.lisp /cache/cl-ppcre/errors.ctkfasl no record
+    | ASDF load-op errors done /cache/cl-ppcre/errors.ctkfasl undefined undefined
+    | ASDF compile-op charset done /cl-ppcre/charset.lisp /cache/cl-ppcre/charset.ctkfasl no record
+    | ASDF load-op charset done /cache/cl-ppcre/charset.ctkfasl undefined undefined
+    | ASDF compile-op charmap done /cl-ppcre/charmap.lisp /cache/cl-ppcre/charmap.ctkfasl no record
+    | ASDF load-op charmap done /cache/cl-ppcre/charmap.ctkfasl undefined undefined
+    | ASDF compile-op chartest done /cl-ppcre/chartest.lisp /cache/cl-ppcre/chartest.ctkfasl no record
+    | ASDF load-op chartest done /cache/cl-ppcre/chartest.ctkfasl undefined undefined
+    | ASDF compile-op lexer done /cl-ppcre/lexer.lisp /cache/cl-ppcre/lexer.ctkfasl no record
+    | ASDF load-op lexer done /cache/cl-ppcre/lexer.ctkfasl undefined undefined
+    | ASDF compile-op parser done /cl-ppcre/parser.lisp /cache/cl-ppcre/parser.ctkfasl no record
+    | ASDF load-op parser done /cache/cl-ppcre/parser.ctkfasl undefined undefined
+    | ASDF compile-op regex-class done /cl-ppcre/regex-class.lisp /cache/cl-ppcre/regex-class.ctkfasl compile-only effects
+    | ASDF load-op regex-class done /cache/cl-ppcre/regex-class.ctkfasl undefined undefined
+    | ASDF compile-op regex-class-util done /cl-ppcre/regex-class-util.lisp /cache/cl-ppcre/regex-class-util.ctkfasl no record
+    | ASDF load-op regex-class-util done /cache/cl-ppcre/regex-class-util.ctkfasl undefined undefined
+    | ASDF compile-op convert done /cl-ppcre/convert.lisp /cache/cl-ppcre/convert.ctkfasl no record
+    | ASDF load-op convert done /cache/cl-ppcre/convert.ctkfasl undefined undefined
+    | ASDF compile-op optimize done /cl-ppcre/optimize.lisp /cache/cl-ppcre/optimize.ctkfasl no record
+    | ASDF load-op optimize done /cache/cl-ppcre/optimize.ctkfasl undefined undefined
+    | ASDF compile-op closures done /cl-ppcre/closures.lisp /cache/cl-ppcre/closures.ctkfasl no record
+    | ASDF load-op closures done /cache/cl-ppcre/closures.ctkfasl undefined undefined
+    | ASDF compile-op repetition-closures done /cl-ppcre/repetition-closures.lisp /cache/cl-ppcre/repetition-closures.ctkfasl no record
+    | ASDF load-op repetition-closures done /cache/cl-ppcre/repetition-closures.ctkfasl undefined undefined
+    | ASDF compile-op scanner done /cl-ppcre/scanner.lisp /cache/cl-ppcre/scanner.ctkfasl no record
+    | ASDF load-op scanner done /cache/cl-ppcre/scanner.ctkfasl undefined undefined
+    | ASDF compile-op api done /cl-ppcre/api.lisp /cache/cl-ppcre/api.ctkfasl no record
+    | ASDF load-op api done /cache/cl-ppcre/api.ctkfasl undefined undefined
+    | cl-ppcre (cl-ppcre:scan "(a+)(b)?" "xxaaab!") ["2","6","#(2 5)","#(5 6)"]
+    | cl-ppcre (cl-ppcre:scan-to-strings "(a+)(b)?" "xxaaa!") ["\"aaa\"","#(\"aaa\" NIL)"]
+    | cl-ppcre (let ((scan (cl-ppcre:create-scanner "(a+)(b)?")))
+    |                (list (cl-ppcre:scan scan "a") (cl-ppcre:scan scan "bbaab") (cl-ppcre:scan scan "zzz"))) ["(0 2 NIL)"]
+    | Post-load native invocations 9949
+    | Native execution {
+    |   linked: 992,
+    |   released: 589,
+    |   bytes: 67110376,
+    |   liveBytes: 27376888,
+    |   stackRuns: 0,
+    |   stackCalls: 0,
+    |   stackPeak: 0,
+    |   stackFull: 0,
+    |   stackPublished: 0,
+    |   entries: 9142,
+    |   regions: 69892,
+    |   invocations: 44726,
+    |   steps: 154030,
+    |   fast: 2312,
+    |   misses: 0,
+    |   kernelHits: 0,
+    |   kernelMisses: 0,
+    |   wordsIn: 92182,
+    |   wordsOut: 101100,
+    |   requests: {
+    |     call: 23981,
+    |     done: 9142,
+    |     closure: 2308,
+    |     set: 155,
+    |     scope: 7395,
+    |     block: 8391,
+    |     leave: 14729,
+    |     ifBound: 24,
+    |     specialDef: 24,
+    |     global: 1226,
+    |     tagbody: 611,
+    |     mvBind: 112,
+    |     go: 626,
+    |     defun: 112,
+    |     bind: 335,
+    |     read: 202,
+    |     return: 514,
+    |     reserve: 5
+    |   }
+    | }

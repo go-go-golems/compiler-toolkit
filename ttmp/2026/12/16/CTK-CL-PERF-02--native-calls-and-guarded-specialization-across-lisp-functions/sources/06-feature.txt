@@ -1,0 +1,35 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-helpers.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/50-helpers.ts, 51-rotation.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/51-rotation.ts, 52-private.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/52-private.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk/cl-perf-02 for ctk-perf02-live on tree 35927cf52bcd18a5 (HEAD de5728f + changes): 9 demands, 9 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  required    cl/helpers                          x64
+  required    cl/helpers                          arm64
+  required    cl/helper-paired                    x64
+  required    cl/helper-private                   x64
+  required    cl/helper-private                   arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 35927cf52bcd18a5 in 7.4 s
+uu: copied tree 35927cf52bcd18a5 in 14.4 s
+submitted r10624: test ctk/cl-perf-02: 375 items, expected about 8 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.4 s
+[1:00] r10624: 7 of 375 items have an outcome; 2 jobs running, 0 queued, 30 provisional item reports in running jobs; about 7 min more (measured times)
+[2:00] r10624: 7 of 375 items have an outcome; 2 jobs running, 0 queued, 99 provisional item reports in running jobs; about 6 min more (measured times)
+[3:00] r10624: 191 of 375 items have an outcome; 1 job running, 0 queued, 22 provisional item reports in running jobs; about 5 min more (measured times)
+[4:00] r10624: 191 of 375 items have an outcome; 1 job running, 0 queued, 35 provisional item reports in running jobs; about 4 min more (measured times)
+[5:00] r10624: 191 of 375 items have an outcome; 1 job running, 0 queued, 50 provisional item reports in running jobs; about 3 min more (measured times)
+[6:00] r10624: 191 of 375 items have an outcome; 1 job running, 0 queued, 66 provisional item reports in running jobs; about 2 min more (measured times)
+[7:00] r10624: 191 of 375 items have an outcome; 1 job running, 0 queued, 91 provisional item reports in running jobs; about 1 min more (measured times)
+PASS  test ctk/cl-perf-02 (r10624) on tree 35927cf52bcd18a5 after 7:58: 375 items, 375 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 0f9917448294; this checkout is tree c9088b6105028ef5)
+pass  test/apps/common-lisp @x64           uu        checks-off 878, checks-on 878
+pass  test/apps/common-lisp @arm64         bling     checks-off 878, checks-on 878
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  cl/helpers @x64                      uu        checks-off 27, checks-on 27
+pass  cl/helpers @arm64                    bling     checks-off 27, checks-on 27
+pass  cl/helper-paired @x64                uu        ok 1
+pass  cl/helper-private @x64               uu        ok 1
+pass  cl/helper-private @arm64             bling     ok 1

@@ -1,0 +1,16 @@
+.gate.d/52-release.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate/52-release.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-policy.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate/50-policy.ts, 51-measure.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate/51-measure.ts, 52-release.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate/52-release.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk/cl-perf-03 for ctk-perf03-policy on tree 8b7b37f7fa88f97f (HEAD 4622c43 + changes): 2 demands, 2 items before listing
+  required    cl/last-owner                       x64
+  required    cl/last-owner                       arm64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 8b7b37f7fa88f97f in 4.1 s
+uu: copied tree 8b7b37f7fa88f97f in 11.1 s
+submitted r10674: test ctk/cl-perf-03: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-03 (r10674) on tree 8b7b37f7fa88f97f after 0:05: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/last-owner: part of test's plan
+  (judged by the expectations it was submitted with, config e1cd93fb8bc8; this checkout is tree 11d2e5d7412913e4)
+pass  cl/last-owner @x64                   uu        ok 1
+pass  cl/last-owner @arm64                 bling     ok 1

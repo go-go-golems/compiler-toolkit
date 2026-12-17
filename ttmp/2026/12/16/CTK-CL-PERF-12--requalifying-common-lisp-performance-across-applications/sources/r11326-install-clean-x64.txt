@@ -1,0 +1,24 @@
+r11326 cl/install-clean @x64 (job j11367 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11367/log, its last 22 lines:
+    | #gate node_modules ready
+    | #gate cl/install-clean: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-clean.mjs /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11367/work
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11367/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-17T03:16:28.187Z
+    | #gate enforced: 599 of the tree's 11312 files (its declared inputs), traced
+    | tools linux x64 v24.18.0 11.16.0 cc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0 GNU ld (GNU Binutils for Ubuntu) 2.38
+    | production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+    | inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+    | built node 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4 349 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | built npm 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4 349 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+    | imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+    | consumer v24.18.0 x64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+    | REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+    | imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+    | consumer v24.18.0 x64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+    | refusal Error: expected a locked workspace for @go-go-golems/rv32
+    | refusal Error: stale apps/common-lisp/src/world/library-sources.ts, run npm run embed-library -w apps/common-lisp
+    | refusal Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@go-go-golems/compiler-toolkit' imported from /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11367/work/second root/deeper/release/apps/common-lisp/src/index.ts
+    | REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+    | imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+    | consumer v24.18.0 x64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+    | reinstalled after removal

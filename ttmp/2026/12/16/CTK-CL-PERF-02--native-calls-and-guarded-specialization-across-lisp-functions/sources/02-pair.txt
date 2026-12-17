@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-helpers.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/50-helpers.ts, 51-rotation.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/51-rotation.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk/cl-perf-02 for ctk-perf02-live on tree 0976ecf74535bedb (HEAD 65a5dec + changes): 1 demands, 1 items before listing
+  required    cl/helper-paired                    x64
+  --also cl/helper-paired: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 0976ecf74535bedb in 10.7 s
+submitted r10569: test ctk/cl-perf-02: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-02 (r10569) on tree 0976ecf74535bedb after 0:08: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/helper-paired: part of test's plan
+  (judged by the expectations it was submitted with, config 8c566d440af5; this checkout is tree 238dac4c6ce9f729)
+pass  cl/helper-paired @x64                uu        ok 1

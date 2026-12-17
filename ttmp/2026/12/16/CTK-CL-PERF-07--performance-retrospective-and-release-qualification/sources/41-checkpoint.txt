@@ -1,0 +1,65 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-residency.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts, 90-events.ts (1 .local: this worktree's own)
+checkpoint ctk/cl-perf-07-residency for ctk-perf07-residency on tree ed9cbbd331b5373a (HEAD 9cb4172 + changes): 20 demands, 20 items before listing
+  required    cl/rss-probe                        x64
+  required    cl/rss-probe                        arm64
+  required    cl/rss-pages                        x64
+  required    cl/rss-pages                        arm64
+  required    cl/rss-js                           x64
+  required    cl/rss-js                           arm64
+  required    cl/rss-trace                        x64
+  required    cl/rss-trace                        arm64
+  required    cl/rss-pool-js                      x64
+  required    cl/rss-pool-js                      arm64
+  required    cl/rss-pressure                     x64
+  required    cl/rss-pressure                     arm64
+  required    cl/rss-pool                         x64
+  required    cl/rss-pool                         arm64
+  required    cl/rss-bounded                      x64
+  required    cl/rss-bounded                      arm64
+  required    cl/rss-vm                           x64
+  required    cl/rss-vm                           arm64
+  required    cl/rss-native                       x64
+  required    cl/rss-native                       arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree ed9cbbd331b5373a in 4.2 s
+uu: copied tree ed9cbbd331b5373a in 11.7 s
+submitted r11021: checkpoint ctk/cl-perf-07-residency: 20 items, expected about 15 min (measured, and configured for 2 of 20 demands not measured yet)
+[1:04] r11021: 0 of 20 items have an outcome; 3 jobs running, 17 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 20 demands not measured yet)
+[2:02] r11021: 0 of 20 items have an outcome; 3 jobs running, 17 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 20 demands not measured yet)
+[3:00] r11021: 1 of 20 items have an outcome; 3 jobs running, 16 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 1 of 19 demands not measured yet)
+gate: the connection closed
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-residency.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts, 90-events.ts (1 .local: this worktree's own)
+[1:00] r11021: 11 of 20 items have an outcome; 0 jobs running, 9 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[2:01] r11021: 11 of 20 items have an outcome; 1 job running, 8 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[3:01] r11021: 11 of 20 items have an outcome; 2 jobs running, 7 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[4:00] r11021: 11 of 20 items have an outcome; 2 jobs running, 7 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[5:00] r11021: 11 of 20 items have an outcome; 2 jobs running, 7 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[6:00] r11021: 12 of 20 items have an outcome; 2 jobs running, 6 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[7:00] r11021: 12 of 20 items have an outcome; 1 job running, 7 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[8:01] r11021: 13 of 20 items have an outcome; 1 job running, 6 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[9:03] r11021: 19 of 20 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[10:00] r11021: 19 of 20 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  checkpoint ctk/cl-perf-07-residency (r11021) on tree ed9cbbd331b5373a after 19:36: 20 items, 18 run, 2 shared, 0 already proven
+  narrowed to --suites cl/rss-probe,cl/rss-pages,cl/rss-js,cl/rss-trace,cl/rss-pool-js,cl/rss-pressure,cl/rss-pool,cl/rss-bounded,cl/rss-vm,cl/rss-native: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config a5f3421a2326; this checkout is tree 309b64f5b6bc3aa1)
+pass  cl/rss-probe @x64                    uu        ok 1
+pass  cl/rss-probe @arm64                  bling     ok 1
+pass  cl/rss-pages @x64                    uu        ok 1
+pass  cl/rss-pages @arm64                  bling     ok 1
+pass  cl/rss-js @x64                       uu        ok 1
+pass  cl/rss-js @arm64                     bling     ok 1
+pass  cl/rss-trace @x64                    uu        ok 1
+pass  cl/rss-trace @arm64                  bling     ok 1
+pass  cl/rss-pool-js @x64                  uu        ok 1
+pass  cl/rss-pool-js @arm64                bling     ok 1
+pass  cl/rss-pressure @x64                 uu        ok 1
+pass  cl/rss-pressure @arm64               bling     ok 1
+pass  cl/rss-pool @x64                     uu        ok 1
+pass  cl/rss-pool @arm64                   bling     ok 1
+pass  cl/rss-bounded @x64                  uu        ok 1
+pass  cl/rss-bounded @arm64                bling     ok 1
+pass  cl/rss-vm @x64                       uu        ok 1
+pass  cl/rss-vm @arm64                     bling     ok 1
+pass  cl/rss-native @x64                   uu        ok 1
+pass  cl/rss-native @arm64                 bling     ok 1

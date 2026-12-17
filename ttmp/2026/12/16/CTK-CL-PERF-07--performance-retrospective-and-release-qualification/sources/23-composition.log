@@ -1,0 +1,23 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 80-revisions.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/80-revisions.ts, 90-events.ts (4 .local: this worktree's own)
+checkpoint ctk/common-lisp-performance-roadmap for compiler-toolkit on tree 7135313f3c592cb2 (HEAD bbaaf7c + changes): 4 demands, 4 items before listing
+  required    run/match-windows                   x64
+  required    run/match-windows                   arm64
+  required    cl/combined-receivers               x64
+  required    cl/combined-receivers               arm64
+  --also run/match-windows: checkpoint takes it already
+  --also cl/combined-receivers: checkpoint takes it already
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 7135313f3c592cb2 in 4.7 s
+uu: copied tree 7135313f3c592cb2 in 13.6 s
+submitted r11012: checkpoint ctk/common-lisp-performance-roadmap: 4 items, expected about 8 min (measured times)
+[1:07] r11012: 0 of 4 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[2:03] r11012: 0 of 4 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[3:03] r11012: 0 of 4 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[4:01] r11012: 0 of 4 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[5:05] r11012: 0 of 4 items have an outcome; 2 jobs running, 2 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[6:00] r11012: 1 of 4 items have an outcome; 1 job running, 2 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[7:05] r11012: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[8:04] r11012: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[9:04] r11012: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+gate: the connection closed

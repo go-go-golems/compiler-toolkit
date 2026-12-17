@@ -61,6 +61,9 @@ function eligible(code: Code) {
  * all frames. Unknown callees use the exact ordinary call instruction. */
 function planStack(root: Bytecode, fn: FunctionSites, world: World, linkage: Linkage, budget: number): StackPlan | undefined {
   const code = root.functions[fn.id];
+  // A projected element describes one ordinary entry. A packed caller
+  // cannot reuse that evidence on another invocation or after a service.
+  if (fn.layout.reads) return;
   if (!fn.id || code.name === undefined || fn.loop || fn.kernel || !eligible(code)) return;
   const definitions = [{ name: code.name, id: fn.id, program: root, expected: undefined as Word | undefined }];
   const seen = new Set<Word>([code.name]);

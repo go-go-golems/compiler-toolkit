@@ -227,3 +227,73 @@ Review the small changes in `native-arithmetic.ts`. Follow the negative cases in
 ```sh
 tmux new-session -d -s ctk09-01-char -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/guarded-reads --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/01-char.log 2>&1'
 ```
+
+## Step 4: Prepare checked array elements and preserve a call's original operands
+
+I added an indexed read to the ordinary activation path. The packer resolves potential receivers and indices from values already demanded by the current transfer plan. It copies a single checked field. The generated call must still establish primitive identity, valid evidence and equality of the actual receiver and index. No guest address is derived from a Lisp handle.
+
+### Prompt Context
+
+**User prompt** — Step 1, implement the selected design and revise it using evidence.
+
+**Assistant interpretation** — Keep the initial optimization applicable to measured library functions while protecting nested results, observation, conditions and collection.
+
+**Inferred user intent** — Use the shared IR and verifier to make a consequential new operation safe. Show what happens on invalid inputs and changing heap state.
+
+**Commit (code)** — `4325d31` is the preceding character-relation change.
+
+### What I did
+
+- Introduced `native-reads.ts` for straight-line source recovery, the four-field evidence layout and sampling. A source uses an already populated input lane or the program's literal word. The ordinary transfer plan owns the source list.
+- Extended the ordinary site recognizer, frame verification, demand integration and Mid guard. Explicitly excluded frame-only reads from packed entry. The continuation owner knows about `layout.reads`. Peers and independent loops still recognize only operations on immediate operands.
+- Added native and WebAssembly fixtures for nested `SCHAR` on an `SVREF` result, incoming packets, collection after mutation, invalid indices and shapes, trace and redefinition, declined operators and a graph with a forged offset. Added separate checks for a replacement during argument evaluation and symbols in another package.
+- Extracted the distribution of existing direct calls from PERF-08's archived profile with `python3 -B ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/scripts/01-site-summary.py`. [This table](../sources/01-site-summary.tsv) is an analysis of recorded observations. It did not run the compiler.
+
+### Why
+
+The leading two closure bodies execute 378 direct `SCHAR` calls in two reports. No direct `SVREF` or character comparison occurs in those functions. Testing only those leaders would say nothing about the other operations, so a second cohort admits every function that had a direct candidate in the checked VM census.
+
+### What worked
+
+Gate `r11149` passed the initial read cases and type check on both architectures. [Receipt](../sources/02-reads.log). A nested projection uses the first checked result as a new receiver and verifies the second storage kind independently. After a miss it writes a non-object word into that result lane before sampling any dependent projection.
+
+### What didn't work
+
+The initial controller submission for the integration probe was interrupted before execution by a review timeout.
+
+```text
+$ tmux new-session -d -s ctk09-03-service -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/operation-service --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/03-service.log 2>&1'
+exec_command failed: CreateProcess { message: "Rejected(\"The automatic permission approval review did not finish before its deadline. Do not assume the action is unsafe based on the timeout alone. You may retry once, or ask the user for guidance or explicit approval.\")" }
+```
+
+The single authorized retry included the added guard cases. It successfully submitted `r11158`.
+
+### What I learned
+
+The current array implementation classifies direct `string` and `vector` storage as simple rank-one arrays. A descriptor can represent other valid shapes. Leaving descriptors with the ordinary primitive provides the original array checks and conditions and avoids speculative work on displacement chains.
+
+### What was tricky to build
+
+A copy of a previously valid handle can become stale after an update and collection. Every entry invalidates its projection flags before sampling. Any nested consumer must read either a currently prepared field or the non-object word installed on its producer's miss. The raw i64 contents of an unprepared result never count as a live root.
+
+### What warrants a second pair of eyes
+
+Check the lifetime of the projection with PERF-10. Observe the number of extra input words and the effect of excluding packed root admission. Inspect the final cost to functions containing several indexed calls where one branch never executes.
+
+### What should be done in the future
+
+Run the verified service ablations and compare the marginal cost. Keep the default entry policy independent.
+
+### Code review instructions
+
+Read `native-reads.ts` beside `native-transfer.ts` and the offsets in `native-frame.ts`. Follow the validity conjunction to `native-mid.ts`. Inspect each miss case in `native-reads.test.ts` before interpreting timing.
+
+### Technical details
+
+```sh
+tmux new-session -d -s ctk09-02-reads -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/guarded-reads --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/02-reads.log 2>&1'
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/78-operations.ts
+tmux new-session -d -s ctk09-03-service -c /tmp/ctk-perf09-reads '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 23216db --suites cl/guarded-reads,cl/operation-service --no-supersede ) >ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/sources/03-service.log 2>&1'
+```
+
+Gate `r11158` subsequently passed all four items with the additional cell-replacement checks and service verification. [The x64 work log](../sources/03-work-x64.txt) and [the arm64 work log](../sources/03-work-arm64.txt) both show the same two-report reduction of 378 `SCHAR` host calls for the two leaders. With all ten active function identities selected, the candidate treatments avoided 1,346 of 1,348 direct target calls. Read the follow-up step for the transfer costs and paired timing study.

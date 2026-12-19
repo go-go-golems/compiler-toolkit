@@ -12,4 +12,3 @@ depth	stops	frames written	whole stacks would be
 6	127	253	769
 8	511	1021	4097
 10	2047	4093	20481
-timeout 100 node --conditions=ctk-source $T/scripts/05-courier-costs.mjs chec  1.03s user 0.16s system 162% cpu 0.730 total

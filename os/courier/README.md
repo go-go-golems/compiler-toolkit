@@ -41,7 +41,7 @@ p.results;
 
 Calls stay ordinary native calls. Where a program calls an import, it writes the values it still needs and returns. Each caller tests one global after the call, writes its own values and returns too. Every such place, a *site*, also has an entry of its own that continues after the call. The driver enters the innermost one with the reply, then its caller with the result, until nothing waits.
 
-So a program that does not stop pays a load and a branch per call that could. A later stop writes only the frames made since the last one. [plan.ts](src/plan.ts) finds the sites, [lower.ts](src/lower.ts) changes the program and [process.ts](src/process.ts) drives it.
+So a program that does not stop pays a load and a branch per call that could, unless the call is inlined. A recursive Fibonacci, which does little but call, runs about 40% slower on uu, natively and as WebAssembly. Code grows too: `wc` goes from 488 to 1,528 bytes of WebAssembly. A later stop writes only the frames made since the last one. [plan.ts](src/plan.ts) finds the sites, [lower.ts](src/lower.ts) changes the program and [process.ts](src/process.ts) drives it.
 
 The image is JSON: the waiting calls and their values, the request, the changed globals and memory. [image.ts](src/image.ts) checks every part against the program before anything runs.
 
@@ -59,7 +59,7 @@ A home writes each change to its journal, synced, before it answers.
 - **Programs it refuses:** a growing memory, imported memories or globals, a start function, tables that change, and vectors, references or stack pointers kept across a call that can stop. The error names each.
 - **Requests without determinism.** Between requests a program must compute the same thing again from the same image. Compiled Mid does, apart from the bits of a NaN.
 - **Trust.** A node runs the program and is believed about what it asks. The home trusts the channel for the node's name, not the message. An image of a state that never happened is accepted if it is well formed, so keep images where only the home can write them.
-- **The frame area** lies just past the guest's memory. An access there, which should trap, does not.
+- **The frame area** is the 1 MB just past the guest's memory. An access there, which should trap, does not. A stop whose frames do not fit traps: that takes 43,690 waiting calls that keep two values each.
 - **Detecting death.** The command line takes a node's exit for its death. A home in JavaScript is told with `recover`. Being wrong is safe: the old worker is refused.
 
 ## Tests

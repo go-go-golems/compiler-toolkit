@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { Home, native, persistent, planStops, receive, serve, web } from '../src/index.ts';
 import type { Message, NodeOptions, Reply, Send } from '../src/index.ts';
 import { NO_NATIVE } from '@go-go-golems/ctk-run/instance';
-import { tree, wat } from '../examples/programs.ts';
+import { assemble, tree, wat } from '../examples/programs.ts';
 import { LOG } from './guests.ts';
 
 const files = { '/home/ada/log.txt': new TextEncoder().encode(LOG) };
@@ -113,4 +113,14 @@ test('a program that cannot run, and one that traps, end with the reason', async
   assert.match(nonsense.trap!, /JSON/);
   assert.match(deep.trap!, /call stack/i);
   assert.match(entry.trap!, /no export bush/);
+});
+
+test('a path is only a name: what every object has is no file', async () => {
+  const open = (path: string) => `(module (import "os" "open" (func $open (param i32 i32) (result i32))) (memory 1) (data (i32.const 0) "${path}")
+    (func (export "open") (result i32) (call $open (i32.const 0) (i32.const ${path.length}))))`;
+  const home = new Home({ files });
+  for (const path of ['constructor', '__proto__', '/home/ada/log.txt'])
+    home.spawn({ process: path, program: planStops(await assemble(path, open(path))).text, entry: 'open', node: 'alpha' });
+  await start(home, 'alpha');
+  assert.deepEqual(home.describe().map(p => [p.results, p.trap]), [[[-2], null], [[-2], null], [[3], null]]);
 });

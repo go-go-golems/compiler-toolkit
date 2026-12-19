@@ -2,9 +2,10 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Process, native, web } from '../src/index.ts';
+import { Process, native, planStops, web } from '../src/index.ts';
 import type { Open } from '../src/index.ts';
 import { NO_NATIVE } from '@go-go-golems/ctk-run/instance';
+import { assemble } from '../examples/programs.ts';
 import { answer, cases } from './guests.ts';
 
 for (const { name, guest, entry, args, world, expected } of cases) {
@@ -79,4 +80,21 @@ test('a trap ends the process, and its replies must fit the request', () => {
   assert.ok(p.request, 'a refused reply changes nothing');
   // no base case below zero: the recursion never asks, and the engine's stack ends it
   assert.throws(() => Process.start(guest, web, 'tree', [-1]));
+});
+
+test('thousands of calls can wait, and one more than fit is a trap', { skip: NO_NATIVE }, async () => {
+  // down(n) keeps n while down(n - 1) runs: two lanes a frame, 65,536 of them in the area
+  const guest = planStops(await assemble('down', `(module (import "os" "ask" (func $ask (param i32) (result i32)))
+    (func $down (export "down") (param i32) (result i32)
+      (if (result i32) (i32.eqz (local.get 0)) (then (call $ask (i32.const 7)))
+        (else (i32.add (local.get 0) (call $down (i32.sub (local.get 0) (i32.const 1))))))))`)).lower();
+  const n = 5000, image = Process.start(guest, native, 'down', [n]).freeze();
+  const p = Process.thaw(guest, web, image);
+  assert.equal(p.counters.frames, 0);
+  assert.deepEqual(p.reply([1]).results, [1 + n * (n + 1) / 2]);
+  // a request's frame is its site, its argument and nothing kept: two lanes as well
+  const full = Process.start(guest, native, 'down', [65_535]);
+  assert.equal(full.counters.frames, 65_536);
+  full.close();
+  assert.throws(() => Process.start(guest, native, 'down', [65_536]));
 });

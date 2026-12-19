@@ -44,7 +44,7 @@ export function perform({ op, args, data }: Call, handles: Readonly<Record<numbe
     case 'os.putc': return { results: [], print: String.fromCharCode(a & 255) };
     case 'os.open': {
       const path = new TextDecoder().decode(data);
-      if (!(path in files)) return { results: [ERR.ENOENT] };
+      if (!Object.hasOwn(files, path)) return { results: [ERR.ENOENT] };
       let h = 3;
       while (handles[h]) h++;
       return { results: [h], handles: { [h]: { path, at: 0 } } };

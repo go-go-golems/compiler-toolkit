@@ -17,8 +17,9 @@ type V = AnyValue;
 type AnyFn = Fn<any>;
 
 export const PAGE = 65536;
-/** the pages after the guest's memory that frames are written to while it stops */
-export const AREA_PAGES = 1;
+/** the pages after the guest's memory that frames are written to while it stops: 1 MB, so 43,690 callers that keep two
+ * values each can be waiting. One more traps. Only what is written costs anything. */
+export const AREA_PAGES = 16;
 
 /** one value a frame keeps: its place in the program, its type, and the operation that made it */
 export interface Field {

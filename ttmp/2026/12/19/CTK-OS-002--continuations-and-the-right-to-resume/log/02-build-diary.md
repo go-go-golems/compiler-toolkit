@@ -167,7 +167,7 @@ Courier's core works. Compiled programs stop under nested, recursive, indirect a
 ### What worked
 
 - The first complete run of the process tests passed on all six programs.
-- `wc` prints `........\\n12 244\\n` after moving at all of its requests.
+- `wc` prints `........\n12 244\n` after moving at all of its requests.
 
 ### What didn't work
 

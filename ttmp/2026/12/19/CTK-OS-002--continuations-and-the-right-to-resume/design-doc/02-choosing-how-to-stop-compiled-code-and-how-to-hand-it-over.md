@@ -157,9 +157,9 @@ Three operations, each with a test of its own, because rebuilding a finished mod
 
 | Operation | What it does | First users |
 |---|---|---|
-| `appendFunction(program, name, type, body)` | adds a function after the defined ones, so that no index moves | Courier |
-| `continueAt(program, block, keep, name)` | the function that computes what is left from a block on | Courier; a deoptimizer could use it |
-| `removeUnusedImports(program)` | drops function imports nothing names, and renumbers | Courier |
+| `appendFunction(module, ir, name, type, body)` | adds a function after the defined ones, so that no index moves | Courier |
+| `continueAt(module, ir, block, keep, name)` | the function that computes what is left from a block on | Courier; a deoptimizer could use it |
+| `removeUnusedImports(module, ir)` | drops function imports nothing names, and renumbers | Courier |
 
 `repairUses` moves from the collector's file to `ssa.ts` and is exported, now that it has two clients.
 

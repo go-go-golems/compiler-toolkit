@@ -46,3 +46,29 @@ export function removeDeadFunctions(module: WasmModule, ir: ModuleOf<MidIR>): nu
   if (module.codes.length) module.codes = module.codes.filter((_, k) => map.has(n + k));
   return removed;
 }
+
+/**
+ * Remove the function imports nothing names (no call, address, export, table or start function), for a pass that has
+ * replaced their calls. The functions after them are renumbered as above. Returns the number removed.
+ */
+export function removeUnusedImports(module: WasmModule, ir: ModuleOf<MidIR>): number {
+  const meta = ir.meta as ModuleMeta;
+  const n = meta.imports;
+  const named = new Set<number>([
+    ...module.exports.filter(e => e.kind === 'func').map(e => e.index),
+    ...functionConstants(module).map(i => i.x!),
+    ...(module.start !== null ? [module.start] : []),
+  ]);
+  for (const fn of ir.fns) for (const v of fn.values() as Iterable<V>) if (namesFunction(v)) named.add(v.attrs.func);
+  const map = new Map<number, number>();
+  for (let i = 0; i < meta.fnNames.length; i++) if (i >= n || named.has(i)) map.set(i, map.size);
+  const removed = meta.fnNames.length - map.size;
+  if (!removed) return 0;
+  renumberFunctions(module, ir, i => map.get(i));
+  meta.fnNames = meta.fnNames.filter((_, i) => map.has(i));
+  meta.funcTypes = meta.funcTypes.filter((_, i) => map.has(i));
+  meta.imports = n - removed;
+  let k = 0;
+  module.imports = module.imports.filter(i => i.desc.kind !== 'func' || map.has(k++));
+  return removed;
+}

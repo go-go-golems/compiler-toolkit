@@ -128,3 +128,55 @@ Read packages/continuations/test/plan.test.ts, then plan.ts and lower.ts.
 ### Technical details
 
 Run `npm run -s gate -- test --base c22d462 --suites test/packages/continuations,typecheck/packages/continuations,test/os/courier,typecheck/os/courier --detach`. The package checks source separately without host types.
+
+## Step 3: Protect the guest's original address space
+
+The extraction landed in 2ae00cd7f307527a0132dd3b91ee4b586ada4a4b. Added an opt-in Mid pass to keep guest memory semantics intact when a transformation appends storage.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Implement and verify CTK-OS-003, preserve review evidence and publish a full technical article.
+
+**Inferred user intent** Make the modular compiler and kernel useful to the next contributor and explain their behavior from actual measurements.
+
+### What I did
+
+Expanded scalar and SIMD widths through accessWidth. Widened lengths and offsets before addition. Covered both ends of a copy and preflighted the destination of fill. Matched frame and image budgets in both directions.
+
+### Why
+
+The engine now has extra pages for temporary frames. Its physical bound permits an access the original program could never make.
+
+### What worked
+
+`cd packages/mid && node --conditions=ctk-source --test --test-isolation=none test/fixed-bounds.test.ts` passed. `cd os/courier && node --conditions=ctk-source --test --test-isolation=none --test-name-pattern='web |stop twice' test/extent.test.ts` passed both tests. `npm run -w tools/gate plans:update` recorded 19 cases and 176 families.
+
+### What didn't work
+
+No local regression failed. The pass has to run before writing the helpers. Applying it to the generated accesses would trap valid frame writes.
+
+### What I learned
+
+The caller chain can span multiple stops. A bound on the latest scratch write alone cannot constrain it.
+
+### What was tricky to build
+
+Account for each popped frame and all retained callers after thaw. Keep the default of 16 scratch pages as a resource policy shared with the original build, and the existing 64 MiB wire-image limit.
+
+### What warrants a second pair of eyes
+
+Check the limit at byte 65536 with length zero, and address -1 with offset 1.
+
+### What should be done in the future
+
+Qualify all shared Mid consumers at the final checkpoint.
+
+### Code review instructions
+
+Inspect packages/mid/src/legalize.ts and os/courier/test/extent.test.ts. The migration check in process.test.ts now compares logical state on two continuous engines and separately migrates through fresh engines.
+
+### Technical details
+
+Submitted `npm run -s gate -- test --base c22d462 --suites test/packages/continuations,typecheck/packages/continuations,test/os/courier,typecheck/os/courier,test/packages/mid,typecheck/packages/mid --detach` as r11774. The gate fixture changes add the new test and typecheck families.

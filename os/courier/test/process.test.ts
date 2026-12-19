@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Process, native, planStops, web } from '../src/index.ts';
+import { decode, Process, native, planStops, web } from '../src/index.ts';
 import type { Open } from '../src/index.ts';
 import { NO_NATIVE } from '@go-go-golems/ctk-run/instance';
 import { assemble } from '../examples/programs.ts';
@@ -34,18 +34,19 @@ for (const { name, guest, entry, args, world, expected } of cases) {
   test(`${name}: at every request its native image is its WebAssembly image, and it finishes the same alternating`, { skip: NO_NATIVE }, () => {
     const { serve, output } = world();
     const other = world();
-    let here = Process.start(guest, native, entry, args);
+    const here = Process.start(guest, native, entry, args);
     const there = Process.start(guest, web, entry, args);
-    for (let k = 0; here.request; k++) {
-      const image = here.freeze();
-      assert.equal(Buffer.from(image).toString(), Buffer.from(there.image()).toString());
+    while (here.request) {
+      assert.deepEqual(decode(guest, here.image()), decode(guest, there.image()));
       answer(there, other.serve);
-      here = Process.thaw(guest, k % 2 ? native : web, image);
       answer(here, serve);
     }
     assert.deepEqual({ results: here.results, output }, expected);
     assert.equal(there.request, null);
     here.close();
+    there.close();
+    const moved = finish(native, (p, k) => Process.thaw(guest, k % 2 ? native : web, p.freeze()));
+    assert.deepEqual({ results: moved.results, output: moved.output }, expected);
   });
 }
 

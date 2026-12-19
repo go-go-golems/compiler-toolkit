@@ -8,7 +8,7 @@
 // image that passes can be continued safely. It need not be a state the program ever reached: only whoever kept the
 // exact bytes can vouch for that (home.ts).
 
-import { LANE, wordOf } from '@go-go-golems/ctk-continuations';
+import { AREA_PAGES, LANE, wordOf } from '@go-go-golems/ctk-continuations';
 import type { Guest } from '@go-go-golems/ctk-continuations';
 import { PAGE } from './plan.ts';
 import type { Site } from './plan.ts';
@@ -61,8 +61,19 @@ export function changedMemory(guest: Guest, memory: Uint8Array): [number, Uint8A
 
 const spell = (w: Word) => typeof w === 'bigint' ? String(w) : w;
 
+export const IMAGE_LIMIT = 64 * 1024 * 1024;
+
+export function frameBytes(site: Site): number {
+  return LANE * (1 + site.keeps.length + site.sends.length);
+}
+
+export function checkFrames(bytes: number): void {
+  if (bytes > AREA_PAGES * PAGE) throw new ImageError('frames', 'saved calls exceed the frame area');
+}
+
 export function encode(guest: Guest, s: State): Uint8Array {
-  return new TextEncoder().encode(JSON.stringify({
+  checkFrames(s.frames.reduce((n, f) => n + frameBytes(f.site), 0));
+  const bytes = new TextEncoder().encode(JSON.stringify({
     format: FORMAT,
     program: guest.manifest.program,
     entry: s.entry,
@@ -72,6 +83,8 @@ export function encode(guest: Guest, s: State): Uint8Array {
     globals: s.globals.map(spell),
     memory: changedMemory(guest, s.memory).map(([at, bytes]) => [at, Buffer.from(bytes).toString('base64')]),
   }));
+  if (bytes.length > IMAGE_LIMIT) throw new ImageError('size', 'image exceeds the transfer limit');
+  return bytes;
 }
 
 const list = (at: string, x: unknown): unknown[] => {
@@ -93,7 +106,7 @@ function words(at: string, x: unknown, types: readonly NumType[]): Word[] {
 }
 
 /** Read an image of this guest. Throws an ImageError that names the first thing wrong. `limit` bounds its size. */
-export function decode(guest: Guest, bytes: Uint8Array, limit = 64 * 1024 * 1024): State {
+export function decode(guest: Guest, bytes: Uint8Array, limit = IMAGE_LIMIT): State {
   const { manifest } = guest;
   if (bytes.length > limit) throw new ImageError('size', `${bytes.length} bytes, at most ${limit} are read`);
   let x: Record<string, unknown>;
@@ -109,10 +122,13 @@ export function decode(guest: Guest, bytes: Uint8Array, limit = 64 * 1024 * 1024
   if (!entry) throw new ImageError('entry', 'not an export of the program');
   if (!Number.isSafeInteger(x.n) || (x.n as number) < 1) throw new ImageError('n', 'not the number of a request');
 
+  const sites = new Map(manifest.sites.map(site => [site.name, site]));
+  let retained = 0;
   const frames = list('frames', x.frames).map((f, i): Frame => {
     const [name, ...values] = list(`frames[${i}]`, f);
-    const site = manifest.sites.find(s => s.name === name);
+    const site = typeof name === 'string' && sites.get(name);
     if (!site) throw new ImageError(`frames[${i}]`, 'not a site of the program');
+    checkFrames(retained += frameBytes(site));
     return { site, values: words(`frames[${i}] ${site.name}`, values, site.keeps.map(k => k.type)) };
   });
   if (!frames.length) throw new ImageError('frames', 'no unfinished call');

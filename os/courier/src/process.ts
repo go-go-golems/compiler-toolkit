@@ -7,7 +7,7 @@
 import { f32, f32bits, f64, f64bits } from '@go-go-golems/ctk-mid';
 import type { NumType } from '@go-go-golems/ctk-mid';
 import type { Engine, Open } from './engine.ts';
-import { changedMemory, decode, encode } from './image.ts';
+import { changedMemory, checkFrames, decode, encode, frameBytes } from './image.ts';
 import type { Frame, State, Word } from './image.ts';
 import { CHUNK, LANE, wordOf } from '@go-go-golems/ctk-continuations';
 import type { Guest } from '@go-go-golems/ctk-continuations';
@@ -40,6 +40,12 @@ export class Process {
   private frames: Frame[] = [];
   private args: Word[] = [];
   private n = 0;
+  private retained = 0;
+  private pop() {
+    const frame = this.frames.pop();
+    if (frame) this.retained -= frameBytes(frame.site);
+    return frame;
+  }
   /** what it waits for, or null */
   request: Request | null = null;
   /** what its entry returned, or null */
@@ -57,21 +63,32 @@ export class Process {
   /** Run an export of the guest, on a fresh engine, until its first request or its result. */
   static start(guest: Guest, open: Open, entry: string, args: readonly Value[] = []): Process {
     const p = new Process(guest, open, entry);
-    if (args.length !== p.entry.params.length) throw new Error(`${entry} takes ${p.entry.params.length} arguments, not ${args.length}`);
-    p.run(`start:${entry}`, args.map((v, i) => toWord(p.entry.params[i], v)), p.entry.params, p.entry.results);
-    return p;
+    try {
+      if (args.length !== p.entry.params.length) throw new Error(`${entry} takes ${p.entry.params.length} arguments, not ${args.length}`);
+      p.run(`start:${entry}`, args.map((v, i) => toWord(p.entry.params[i], v)), p.entry.params, p.entry.results);
+      return p;
+    } catch (error) {
+      p.close();
+      throw error;
+    }
   }
 
   /** Continue from an image, on a fresh engine. It waits for the same request as the process that was frozen. */
   static thaw(guest: Guest, open: Open, image: Uint8Array): Process {
     const s = decode(guest, image);
     const p = new Process(guest, open, s.entry);
-    Object.assign(p, { n: s.n, args: s.args, frames: s.frames });
-    for (const [at, bytes] of changedMemory(guest, s.memory)) p.write(at, bytes, true);
-    const types = guest.manifest.globals.map(g => wordOf(g.type));
-    if (types.length) p.live().invoke('globals.set', s.globals, { params: types, results: [] });
-    p.ask();
-    return p;
+    try {
+      p.retained = s.frames.reduce((n, f) => n + frameBytes(f.site), 0);
+      Object.assign(p, { n: s.n, args: s.args, frames: s.frames });
+      for (const [at, bytes] of changedMemory(guest, s.memory)) p.write(at, bytes, true);
+      const types = guest.manifest.globals.map(g => wordOf(g.type));
+      if (types.length) p.live().invoke('globals.set', s.globals, { params: types, results: [] });
+      p.ask();
+      return p;
+    } catch (error) {
+      p.close();
+      throw error;
+    }
   }
 
   private live(): Engine {
@@ -92,13 +109,13 @@ export class Process {
       let packet: Word[];
       try {
         packet = engine.invoke(name, args, { params: params.map(wordOf), results: ['i32', ...results.map(wordOf)] }) as Word[];
+        if (packet[0]) return this.collect(packet[0] as number);
       } catch (error) {
         this.close(); // a trap: the guest has no state to continue from
         throw error;
       }
-      const [parked, ...words] = packet;
-      if (parked) return this.collect(parked as number);
-      const caller = this.frames.pop();
+      const words = packet.slice(1);
+      const caller = this.pop();
       if (!caller) {
         this.results = words.map((w, i) => toValue(results[i], w));
         return;
@@ -114,6 +131,8 @@ export class Process {
   /** the frames a stop wrote, innermost first, join the callers that were waiting already */
   private collect(bytes: number): void {
     const { area, manifest } = this.guest;
+    this.retained += bytes;
+    checkFrames(this.retained);
     const view = this.live().snapshot(area, bytes);
     const fresh: Frame[] = [];
     for (let at = 0; at < bytes;) {
@@ -126,7 +145,7 @@ export class Process {
       fresh.push({ site, values: site.keeps.map(k => lane(k.type)) });
       at += LANE;
     }
-    this.frames.push(...fresh.reverse());
+    for (let i = fresh.length - 1; i >= 0; i--) this.frames.push(fresh[i]);
     this.counters.stops++;
     this.counters.frames += fresh.length;
     this.n++;
@@ -139,25 +158,25 @@ export class Process {
     const frame = this.frames[this.frames.length - 1];
     if (results.length !== frame.site.takes.length) throw new Error(`${this.request.op} returns ${frame.site.takes.length} values, not ${results.length}`);
     this.live();
-    this.frames.pop();
+    this.pop();
     this.run(...this.after(frame, results.map((v, i) => toWord(frame.site.takes[i], v))));
     return this;
   }
 
-  private range(at: number, length: number): number {
+  checkRange(at: number, length: number): number {
     const from = at >>> 0;
     if (!Number.isSafeInteger(length) || length < 0 || from + length > this.guest.memory.length) throw new RangeError(`${length} bytes at ${from} are outside the guest's memory`);
     return from;
   }
   /** Copy bytes out of the guest's memory, while it waits. */
   read(at: number, length: number): Uint8Array {
-    const view = this.live().snapshot(this.range(at, length), length);
+    const view = this.live().snapshot(this.checkRange(at, length), length);
     return new Uint8Array(view.buffer, view.byteOffset, length);
   }
   /** Copy bytes into the guest's memory, while it waits. */
   write(at: number, bytes: Uint8Array, thawing = false): void {
     if (!thawing && !this.request) throw new Error('memory can be written only while the process waits');
-    const from = this.range(at, bytes.length);
+    const from = this.checkRange(at, bytes.length);
     const params = ['i32', 'i32', ...Array<'i64'>(CHUNK / LANE).fill('i64')] as const;
     for (let i = 0; i < bytes.length; i += CHUNK) {
       const part = new Uint8Array(CHUNK);

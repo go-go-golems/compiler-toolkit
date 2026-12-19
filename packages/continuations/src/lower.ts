@@ -10,7 +10,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block } from '@go-go-golems/compiler-toolkit';
-import { MidControl, appendFunction, constOf, continueAt, removeDeadFunctions, removeUnusedImports, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import { MidControl, appendFunction, constOf, continueAt, fixedBounds, removeDeadFunctions, removeUnusedImports, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidPlan, MidProgram, ModuleMeta, NumType, WasmModule } from '@go-go-golems/ctk-mid';
 import { AREA_PAGES, PAGE } from './plan.ts';
 import type { Analysis, Manifest } from './plan.ts';
@@ -29,7 +29,7 @@ const ALIGN = { i32: 2, f32: 2, i64: 3, f64: 3 } as const;
 /** the bytes of the module's memory before it runs */
 export function initialMemory(m: WasmModule, pages: number): Uint8Array {
   const out = new Uint8Array(pages * PAGE);
-  for (const d of m.datas) out.set(d.bytes, d.offset![0].value as number);
+  for (const d of m.datas) out.set(d.bytes, (d.offset![0].value as number) >>> 0);
   return out;
 }
 
@@ -57,6 +57,7 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
 
   const area = manifest.pages * PAGE;
   const memory = initialMemory(module, manifest.pages);
+  ir.apply(fixedBounds(area));
   const mem = module.mems[0] ?? (module.mems[0] = { limits: { min: 0 } });
   mem.limits.min = manifest.pages + AREA_PAGES;
   if (mem.limits.max !== undefined) mem.limits.max = Math.max(mem.limits.max, mem.limits.min);

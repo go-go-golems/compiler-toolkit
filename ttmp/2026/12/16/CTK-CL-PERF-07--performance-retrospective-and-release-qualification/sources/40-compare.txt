@@ -1,0 +1,33 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-residency.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-07-residency for ctk-perf07-residency on tree 8f79a23b1fe2fdc5 (HEAD e9ae0c7 + changes): 4 demands, 4 items before listing
+  required    cl/rss-vm                           x64
+  required    cl/rss-vm                           arm64
+  required    cl/rss-native                       x64
+  required    cl/rss-native                       arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 8f79a23b1fe2fdc5 in 4.5 s
+uu: copied tree 8f79a23b1fe2fdc5 in 11.4 s
+submitted r10983: test ctk/cl-perf-07-residency: 4 items, expected about 30 min (configured times: no run of these suites measured yet)
+  ctk-perf07-residency has 1 other active test (r10980 ctk/cl-perf-07-residency: 1 items to go): each runs to its own end
+[1:01] r10983: 0 of 4 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[2:00] r10983: 0 of 4 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[3:02] r10983: 0 of 4 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[4:00] r10983: 0 of 4 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[5:00] r10983: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[6:00] r10983: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[7:01] r10983: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[8:00] r10983: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[9:00] r10983: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[10:01] r10983: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[11:02] r10983: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[12:03] r10983: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[13:00] r10983: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[14:02] r10983: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-07-residency (r10983) on tree 8f79a23b1fe2fdc5 after 14:52: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/rss-vm,cl/rss-native: part of test's plan
+  (judged by the expectations it was submitted with, config e191c6a83aa0; this checkout is tree 3eeb5f77767931d5)
+pass  cl/rss-vm @x64                       uu        ok 1
+pass  cl/rss-vm @arm64                     bling     ok 1
+pass  cl/rss-native @x64                   uu        ok 1
+pass  cl/rss-native @arm64                 bling     ok 1

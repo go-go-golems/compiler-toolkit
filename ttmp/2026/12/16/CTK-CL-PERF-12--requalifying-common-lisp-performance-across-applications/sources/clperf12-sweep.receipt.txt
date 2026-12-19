@@ -1,0 +1,5 @@
+PASS after 61 s  timing timing/clperf12-sweep on c01d09d6e3472851 (r11255)
+  1 items run
+  (judged by the expectations it was submitted with, config 4f15cdd1d015; this checkout is tree 9251589787f8b7e0)
+  from HEAD e5f5254 (+changes) on ctk/common-lisp-performance-roadmap, worktree /home/manuel/code/wesen/go-go-golems/compiler-toolkit
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

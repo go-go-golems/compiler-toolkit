@@ -2,6 +2,11 @@
 
 [Install the private source workspace offline](docs/install.md) for a separate runtime with its own dependency lock and native tools.
 
+New sessions use verified bytecode. For a compiled application, start with
+[choosing an execution policy](#choosing-an-execution-policy). The
+[performance roadmap](../../ttmp/2026/12/16/CTK-CL-PERF-ROADMAP--common-lisp-performance-roadmap/index.md)
+links the benchmarks, implementation guides and deployment decisions.
+
 ## Interactive bytecode
 
 From the repository root, start a persistent session or send it the [counter example](examples/counter.lisp).
@@ -1027,6 +1032,29 @@ nonlocal control use the [machine](src/world/machine.ts). A linked unit keeps it
 chosen policy until its code pool dies or the session closes. Loading a compiled file
 links its functions in the receiving world. Keep one session per live world.
 
+### Choosing an execution policy
+
+Measure the time to the first useful answer separately from steady execution.
+An application can load a large system and call only a few of its functions.
+In the [six-policy ASDF study](../../ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-system.tsv)
+on x86-64, the VM reached the first answer in 1.99 s. Eager native installation
+opened 1,052 libraries and took 58.12 s. Selecting application functions at
+first entry opened one and took 2.11 s. Each measurement includes startup.
+
+| Workload | Where to start | What to measure |
+|---|---|---|
+| Interactive edits or a single request | `new Session()` or `restore(bytes)` | Total time through the answer, including initialization |
+| A few hot functions in a large image | [`onEntry`](#choosing-when-to-compile) with a source predicate | First call, later requests and new links after an edit |
+| A training workload for a saved image | [`feedback`](#training-on-a-saved-image) and a deployment predicate | Work per program, marginal cost and held-out requests |
+| Many related definitions used together | [`onInstall`](#selecting-and-grouping-at-installation) with `groupBy` | Total preparation time and bytes kept alive by old closures |
+| Repeated numeric or recursive work | [Native specialization](#inspecting-a-backend) and optionally [`stack`](#bounded-native-calls) | Calls per invocation, guard misses, published frames and load cost |
+| Frequent restarts of the same trusted build | [`windowStore`](#reusing-compiled-code-across-launches) | Time through first answer including misses, disk budget and peak process memory |
+
+These choices compose at different points. `onEntry` and `onInstall` select
+when to compile a program. `native` selects sites, lowers the program and
+applies the chosen Mid plan. Its linker can reuse machine code. A saved
+Lisp image contains neither policy callbacks nor mapped machine code.
+
 ### Choosing when to compile
 
 The ordinary backend compiles at installation. Use `onEntry(backend)` to delay
@@ -1094,6 +1122,174 @@ original reader or expansion state. Saving an image stores neither compiled
 targets nor callbacks. Restore always validates the saved state and applies
 the receiving session's deployment.
 
+### Training on a saved image
+
+The Node entry point `@go-go-golems/ctk-common-lisp/node-feedback` prepares
+an owned copy of one image. Its `restore` method uses the usual checks and
+adds a `program` key to each restored program's installation and entry
+events. That key combines the SHA-256 of the private bytes with the pool's
+position in the saved image. Two forms with the same file and source span
+remain distinct. Source loads, compiled files and ordinary raw-byte
+`restore` have no such key.
+
+```ts
+import { native, onEntry, onInstall } from '@go-go-golems/ctk-common-lisp';
+import { feedback } from '@go-go-golems/ctk-common-lisp/node-feedback';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+// Train on an image with a no-argument entry point.
+const training = feedback(bytes);
+const observe = onEntry(native(nativeWindow)).when(entry => {
+  training.record(entry);
+  return false; // keep receiving offers and execute this call as bytecode
+});
+const trial = training.restore(s => s.use(observe));
+try { trial.start(); } finally { trial.close(); }
+const samples = training.save();
+
+// A separate process can read these two artifacts.
+const image = feedback(bytes, samples);
+const observed = image.programs();
+console.log(image.describe(), observed.describe());
+const plan = onInstall(native(nativeWindow))
+  .when(unit => unit.program !== undefined && observed.has(unit.program))
+  .groupBy(unit => unit.file);
+const service = image.restore(s => s.use(plan));
+try { service.start(); } finally { service.close(); }
+```
+
+`record` adds one observation for the called lambda and ignores offers
+outside the image. The pool's `entry.calls` is cumulative across lambdas.
+Keep the selector passive and decline each offer to count an entire
+training interval. `programs().get(key).functions().get(String(id))`
+returns a live handle with the call count and body coordinates. A
+collection's `filter` chooses membership immediately. `describe` returns
+detached data. `feedback(bytes, samples, limits)` accepts the existing
+artifact limits and checks the saved digest before using the observations.
+`image.restore(configure, world)` can supply the same services and world
+as ordinary image restoration.
+
+This example compiles every observed program. Measure it against bytecode
+and restrict selection to programs that reduce total time on new inputs.
+An entry count alone cannot establish that benefit. The feedback record
+contains no code, proof, linker or Lisp reference. The compiler still
+checks current bindings and the [native window store](#reusing-compiled-code-across-launches)
+identifies products from the actual lowered program and deployment.
+
+Both plans also accept a function returning a backend. It runs only after
+the admission predicate accepts the program. `onEntry` passes the accepted
+entry to the function once per program. `onInstall` passes the root span
+and optional program key before computing a group label. Both callbacks
+receive the same event as `when`. The `dynamic` field of `describe()`
+reports whether a plan resolves a backend from a function. Inspection does
+not call the resolver.
+
+```ts
+// Supply a cost model or a set of measured decisions from the application.
+const hot = image.programs().filter(program => profitable(program));
+const targets = new Map(hot.map(program => [program.key,
+  native(nativeWindow).specialize(site =>
+    site.kind !== 'call' || program.functions().has(String(site.id)))
+] as const));
+const selected = onEntry(entry => targets.get(entry.program!)!)
+  .when(entry => entry.program !== undefined && targets.has(entry.program));
+const skipped = image.programs().filter(p => !hot.has(p.key)).describe();
+console.log(selected.describe(), skipped);
+```
+
+The example allows guarded call specialization only in observed lambdas of
+each admitted program. The call still needs a proof and the runtime guards
+still apply. Backend objects are deliberately separate because each
+selector closes over a program's local function ids. A policy that treats
+many programs alike can instead return a shared backend.
+
+### Selecting and grouping at installation
+
+A saved application already owns all its checked program pools before linking.
+Select which pools receive native code with `onInstall`. Grouping uses one
+library for each backend instance and key. A pool keeps its own frame layout.
+Resolving two different backends with the same group label produces separate
+libraries, even when their descriptions look identical.
+
+```ts
+import { native, onInstall, restore } from '@go-go-golems/ctk-common-lisp';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+const plan = onInstall(native(nativeWindow))
+  .when(unit => unit.file.startsWith('/application/'))
+  .groupBy(unit => unit.file);
+const options = plan.describe();
+const help = plan.help();
+const app = restore(bytes, s => s.use(plan));
+try {
+  app.start();
+} finally {
+  app.close();
+}
+```
+
+Both callbacks receive a copy of the top-level source span with `file`,
+`start` and `end`. An unfiltered plan accepts every program. A declined
+program stays on bytecode. Without `groupBy`, each selected program is a
+separate preparation. Inspection runs neither callback. Restore captures
+the selectors once, visits programs in saved order and prepares groups in
+order of first accepted member. Keys can be strings or numbers. Source
+compilation and compiled-file loading still install one program at a time,
+checking `when` before compilation and never grouping across initializers.
+
+A `GroupBackend` implements `compileGroup(graphs, world, linkage)` for an
+ordered, nonempty set of checked programs. It returns one independently
+closable executable per graph, each describing the full image's byte size.
+The native implementation checks each program's sites, lowers all selected
+functions together and runs one Mid plan on the resulting module. It
+translates each pool's local entry index into its range of exports. New
+definitions can supersede individual members while saved closures still
+use their original code. `describe().native` counts each linked image and
+its bytes once. Any surviving member keeps the entire library resident.
+Use separate compilation for programs with independent edit lifetimes.
+
+### Reusing compiled code across launches
+
+Supply a [Run window store](../../packages/run/README.md#reusing-a-native-window-between-processes)
+as the linker. This example restores a trusted image with a saved entry and
+application definitions under `/application/`. The example needs no external
+services. A system that uses ASDF must also [reattach its services](#reattaching-asdf-services-to-an-image).
+
+```ts
+import { native, onInstall, restore } from '@go-go-golems/ctk-common-lisp';
+import { windowStore } from '@go-go-golems/ctk-run/window';
+
+function start(bytes: Uint8Array, directory: string, buildId: string, budgetBytes: number) {
+  const products = windowStore(directory, buildId, budgetBytes);
+  const compiler = native(products.link).stack(65536 / BigInt64Array.BYTES_PER_ELEMENT);
+  const policy = onInstall(compiler)
+    .when(unit => unit.file.startsWith('/application/'))
+    .groupBy(unit => unit.file);
+  console.log(policy.describe(), compiler.help(), products.describe());
+  const app = restore(bytes, s => s.use(policy));
+  try {
+    app.start();
+    console.log(app.describe().native, products.describe());
+  } finally {
+    app.close();
+  }
+}
+```
+
+The stack budget here is one 64 KiB Mid memory page in 64-bit words. It is
+independent of the on-disk budget. Calling `describe()` runs no selector and
+opens no native code. A product hit still requires image validation, lowering,
+Mid optimization and linking a private mapping. `app.close()` releases that
+mapping. A later process can reuse the published product.
+
+Use this option on Linux with procfs and a private directory controlled by
+the deployment owner. Every writer must be trusted to publish executable
+code. Keep it outside the Lisp filesystem. The deployment must change
+`buildId` when the compiler, toolchain, calling convention or runtime layout
+changes. Use `nativeWindow` when a private store is unavailable. The
+[combined receiver](../../ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/21-combined.mjs)
+exercises reuse, a changed build, debugging, collection and redefinition.
+
 ### Inspecting a backend
 
 To inspect a compilation without installing a definition, extend the form's graph.
@@ -1134,18 +1330,38 @@ try {
   stops at unconditional services. The machine retains the full activation for GC and debugging.
   A failed kernel guard enters the ordinary generated body. A failed call guard invokes
   the already evaluated callable with the original operands.
+- Case-sensitive character predicates compare Unicode scalar values in ordinary generated code,
+  restartable loops and packed calls. The [guard](src/world/native-arithmetic.ts) checks every
+  argument, even after a false relation. Case folding and all-pairs `CHAR/=` with three or
+  more operands use the ordinary primitive.
+- On ordinary entry, `SCHAR` and `SVREF` can use a [checked element](src/world/native-reads.ts)
+  copied from a simple string or general vector. The transfer plan follows straight-line
+  arguments, lexical values, literals and incoming primary values. It can use a vector
+  element as the receiver of another read. Each invocation rechecks storage and the
+  fixnum index. The generated guard compares both operands at the actual call. Unsupported
+  storage, unpredicted branches, changed function cells and invalid indices retain the
+  ordinary call. Inspect `g.get('sites').functions[i].layout.reads` for the map of PCs
+  to frame offsets. A root with projected reads stays on the ordinary frame protocol.
 - `specialize` receives a `Specialization` once per candidate at build time. A `'call'`
   describes the original operator at a single PC. A `'kernel'` has an interval
   proof. A `'loop'` describes a complete [private loop](src/world/native-loop.ts)
-  by its function index, number of reachable `points`, guarded `calls` and
-  `backEdges`. The decisions are independent. For example,
+  by its function index, number of reachable `points`, guarded `calls`,
+  distinct Lisp `helpers` and `backEdges`. The decisions are independent. For example,
   `native(nativeWindow).specialize(c => c.kind !== 'loop')` retains ordinary
   call specialization while disabling the whole-loop optimization.
   Inspect `g.get('sites').functions[i].loop` to see a selected summary.
 - A selected loop carries direct lexical values and fixed-width result packets
   in Mid until completion. It can implement local `GO` and `RETURN-FROM`,
   including nested loops. It declines heap writes, escaping locals, cleanup
-  and calls outside the checked [primitive set](src/world/native-arithmetic.ts).
+  and calls without a proof. Calls can use the checked [primitive set](src/world/native-arithmetic.ts)
+  or the [integer kernel](src/world/kernel.ts) of an already installed fixed-arity
+  Lisp definition. The latter checks its actual closure, original operators,
+  pending activation, observers and input interval. An eager forward call
+  with no definition stays ordinary. New bindings apply even to old callers.
+  Use `native(nativeWindow).specialize(c => c.kind !== 'loop' || !c.helpers)`
+  to keep local loops while excluding loops that require helper proofs.
+  Pass the current backend's `linkage` as the third argument to `extend`
+  to inspect these candidates. A standalone graph has no live definitions.
   A successful invocation publishes the final locals and result once at `done`.
   Failed callee, tracing, numeric or iteration guards continue with the original
   arguments at PC zero. The speculation budget covers one full character range
@@ -1156,8 +1372,17 @@ try {
   `invoke(index, frame)` and `close()`. It may borrow only the indicated prefix of the
   signed 64-bit array during that call. The [test linker](test/native-web.ts) runs
   the same Mid on WebAssembly for independent comparisons.
-- A trusted [Backend](src/world/backend.ts) returns an executable for the unit or
-  leaves it on the VM. `resume(id, activation)` publishes the changed slots and
+- A trusted [Backend](src/world/backend.ts) implements `compile(graph, world, linkage)`.
+  The third argument is a `Linkage` replacing the earlier primitive-only callback.
+  `linkage.resolve(name)` borrows the currently installed Lisp definition (closure
+  identity, lambda index, verified Core and bytecode) for analysis. It performs no activation.
+  `linkage.matches(name, current)` checks the original primitive and tracing state.
+  Supply an expected closure as the third argument to check that target instead.
+  A pending entry plan, tracing or an executable with observable effects rules out
+  substitution. A backend can set `substitutable: true` only if replacing a call
+  by its proved result preserves all effects. A native request observer prevents
+  this. Image restoration registers all pools before any eager linker runs.
+  The backend returns an executable for the unit or leaves it on the VM. `resume(id, activation)` publishes the changed slots and
   packet prefix, then reports the operation to perform. `observe` runs after publication
   and before that service. Exceptions use the current cleanup stack.
 - `session.describe().instructions` counts VM instructions. `native` counts entries,
@@ -1170,6 +1395,75 @@ try {
   `cl.verify-bytecode`, `cl.verify-sites`, graph stages, Mid passes and link stages.
   Use a separate uninstrumented run for elapsed times.
   See [mixed calls](test/native-machine.test.ts) and [guard tests](test/numeric.test.ts).
+
+### Bounded native calls
+
+The opt-in native stack keeps an activation's live values in a checked word array.
+It supports local recursion, calls to independently linked Lisp closures and
+short runtime operations. A [continuation](src/world/native-continuation.ts) identifies
+the verified successor of a waiting call, the packet that receives its results
+and the caller's live prefix. A packet carries its count, including zero.
+
+```ts
+const page = 65536 / BigInt64Array.BYTES_PER_ELEMENT
+const backend = native(nativeWindow).stack(page)
+const session = new Session().use(backend)
+session.evaluate('(defun head (pair) (car pair))')
+session.evaluate('(defun adjust (f pair) (1+ (funcall f pair)))')
+session.evaluate("(adjust #'head '(41))") // 42
+const counters = session.describe().native
+session.close()
+
+// Select plans with local push capacity. This also excludes single-record peers.
+const localCalls = native(nativeWindow).stack(page)
+  .specialize(site => site.kind !== 'stack' || site.capacity > 1)
+const help = localCalls.help()
+```
+
+`stack(words)` limits the occupied frame space across a chain in 64-bit words.
+The default is zero. Ordinary transfer fields, guards and control metadata take
+additional space. The [planner](src/world/native-stack.ts) offers one `'stack'` site per
+eligible function with the member count, capacity in frames and total window words.
+A function must have required parameters only. A segment root may be anonymous and
+carry captures. Local pushes require a capture-free named member. Loop, kernel
+and projected element plans keep their existing entry protocols. A region observer
+disables the stack.
+
+A local push stays in one invocation. Once the generated program stops at a call,
+the [machine](src/world/machine.ts) supplies three optional capabilities through
+[Linkage](src/world/backend.ts). `binding` reads a resident dynamic or global value
+without forcing a deferred initializer. `entry` resolves the evaluated closure to
+its live unobserved executable. `service` admits a specific installed procedure.
+A direct call or the original `FUNCALL` can enter a separately bound function
+with its actual captures. Each callee borrows its own scratch array. This also
+works for distinct programs in one linked group. A local group may include an
+uncompiled, capture-free callee only when `resolve` proves it is `bytecodeOnly`.
+
+The current trusted services are `CAR`, `CDR`, `NTH`, `CONS` and `CTK:STRUCTURE-REF`.
+An allocating service publishes a lazy root provider for the duration of that call.
+If collection runs, the same walker supplies the exact live words and the machine
+takes over after the call. A failed service delivers its fault once. Unsupported
+operations, exhausted space, unavailable callees, tracing and other failed guards
+also return control to the machine. It restores the complete live chain before
+arbitrary effects or inspection. See the [native and WebAssembly tests](test/native-stack.test.ts)
+and [storage-pressure cases](test/storage-pressure.test.ts).
+
+Read `session.describe().native` before and after a workload. The counters accumulate
+for the lifetime of the session.
+
+- `stackRuns` counts chains and `stackCalls` counts successful Lisp pushes in them.
+  `stackPeers` counts pushes to other bindings and `stackRedirects` counts admitted
+  `FUNCALL` redirections.
+- `stackServices` counts trusted runtime calls attempted, `stackFaults` their faults
+  and `stackResumes` generated reentries after receiving a peer or service result.
+  `invocations` counts all physical window invocations, including these reentries.
+- `stackPeak` measures maximum chain depth. `stackPublished` counts all frames
+  materialized at handoff, including the root. `stackFull` counts capacity, borrow
+  and work-limit exits. `stackScans` counts demands on private root providers.
+
+Measure the result on the intended workload. A service inside deep recursion may
+avoid rebuilding many frames. An immediate handoff can add planning, packing and
+publication costs without eliminating any machine work.
 
 ## Closed Mid compilation
 
@@ -1338,6 +1632,32 @@ compiler graph borrows the reader's occurrence and generated values. Keep its re
 on that form until the last stage is consumed. The next `read()` releases the previous form.
 Construct symbols through `World` and cells through their symbols. See the
 [collector review](../../ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/design-doc/01-reviewing-the-compiler-and-runtime-after-recovery-became-programmable.md) and the [world guide](../../ttmp/2026/12/14/CTK-CL-007--persistent-common-lisp-world-and-definition-cells/design-doc/01-object-identity-and-definition-lookup-in-a-live-lisp-world.md).
+
+Heap handles are stable across compaction. Dense slot numbers and word offsets
+are private to the collector. `w.heap.describe()` reports object counts and
+arena words. Side tables, tracing scratch and native code also occupy memory.
+
+A Node host can opt into the [native field scanner](src/node-heap.ts) when
+it repeatedly collects substantial live data. It builds a Node addon on
+first use with Run's C toolchain. The standard `Heap` stays portable. Both
+collectors use the same metadata callbacks, weak references, compaction and
+recovery protocol. Either can run with the VM or the native executor.
+
+```ts
+import { Session, World } from '@go-go-golems/ctk-common-lisp';
+import { NativeHeap } from '@go-go-golems/ctk-common-lisp/node-heap';
+
+const session = new Session(new World(new NativeHeap()));
+try {
+  session.evaluate('(defparameter *data* (list 10 20 30))');
+  console.log(session.world.heap.collect().objects);
+  console.log(session.world.heap.describe().usedWords);
+} finally { session.close(); }
+```
+
+Include the first-use cost when choosing a collector. See the
+[matched measurements](../../ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/reference/01-storage-experiment-controls-and-adoption-decision.md)
+for the measured tradeoff and scope.
 
 ### Recovering from a bounded Lisp heap
 

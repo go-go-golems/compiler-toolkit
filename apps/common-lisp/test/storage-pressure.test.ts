@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Heap, Session, World, restore, printer, type Word } from '../src/index.ts';
+import { Heap, native, Session, World, restore, printer, type Word } from '../src/index.ts';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
 
 // Replay the actual fixture at the capacity its ordinary execution acquired.
 // The cap includes the world, all loaded code and the protected allowance.
@@ -244,5 +245,32 @@ test('the prepared record outlives a replaced result and collecting host disposa
     assert.equal(visits, 1);
     h.collect();
     assert.equal(h.alive(condition), false);
+  });
+});
+
+test('compact allocation exposes the original call before storage recovery and cleanup', () => {
+  bounded(`(defparameter *effects* 0)
+           (defun tight ()
+             (restart-case
+               (handler-bind ((storage-condition
+                                (lambda (c) (invoke-restart 'limited (type-of c)))))
+                 (unwind-protect (progn (pad 0) (descend 3))
+                   (incf *effects*)))
+               (limited (kind) (values kind *effects*))))`, s => {
+    const page = 65536 / BigInt64Array.BYTES_PER_ELEMENT;
+    s.use(native(nativeWindow).stack(page))
+      .evaluate('(defun descend (n) (if (zerop n) (cons n nil) (+ n (descend (1- n)))))');
+    s.use();
+    const release = padding(s), p = printer(s.world);
+    try {
+      const answer = s.call(s.world.intern('TIGHT'));
+      assert.deepEqual(answer.map(x => p.print(x)), ['STORAGE-CONDITION', '1']);
+      const stats = s.describe().native;
+      assert.equal(stats.stackCalls, 3);
+      assert.equal(stats.stackServices, 1);
+      assert.equal(stats.stackFaults, 1);
+      assert.equal(stats.stackPublished, 4);
+      assert(stats.stackScans >= 1);
+    } finally { release(); }
   });
 });

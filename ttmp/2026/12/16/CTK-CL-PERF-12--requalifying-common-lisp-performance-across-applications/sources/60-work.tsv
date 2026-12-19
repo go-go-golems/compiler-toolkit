@@ -1,0 +1,3 @@
+direction	searches	queue_max	enqueues	edge_visits	already_seen	mask_clears	row_loads	loads	stores
+imports	149	138	12280	80314	68183	22201	24560	197468	46761
+consumers	149	135	12280	73441	61310	22201	24560	183722	46761

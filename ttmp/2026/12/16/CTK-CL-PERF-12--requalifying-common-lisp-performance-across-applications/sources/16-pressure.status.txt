@@ -1,0 +1,6 @@
+PASS after 23.6 min  test worktree on 236e4d9986ebb5c1 (r11302)
+  23 items run
+  narrowed to --suites cl/format,cl/deployment,cl/perf-events,cl/qual-printing,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite,cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort: part of test's plan
+  (judged by the expectations it was submitted with, config 45693165eeaa; this checkout is tree ddc61a6588acd6ce)
+  from HEAD e4389bd on a detached HEAD, worktree /tmp/ctk-perf12-16-pressure
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

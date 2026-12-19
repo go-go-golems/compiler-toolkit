@@ -1,0 +1,26 @@
+r11389 cl/qual-events-check @x64 (job j11390 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11390/log, its last 24 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/qual-events-check: bash -ec TK_CHECKS=1 "$@" service python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/07-event.py /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc check forward
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11390/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-17T03:24:24.305Z
+    | #gate enforced: 617 of the tree's 11354 files (its declared inputs), traced
+    | c13fa9448d57309f5603c12c4530219bf0c2d15d8fe88c32396869e07f2265c5  SHA256SUMS
+    |
+    | added 6 packages in 728ms
+    | 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4  SHA256SUMS
+    |
+    | added 6 packages in 534ms
+    | BUILD original c13fa9448d57309f5603c12c4530219bf0c2d15d8fe88c32396869e07f2265c5 acd24f90ce0a23007c4da23cb687952cae54262a184d264fe7341b0ae29c6558
+    | BUILD integrated 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4 b6ba42083a88be3f440405982cb99189fb36c5a0a64977ad4a9be576a825aca8
+    | VERIFY integrated-train original cd3436636a3301713ef0888b5532b4ac79ff0af04fe086887e2f2aca80afab55 {'linked': 0, 'released': 0, 'liveBytes': 0} {'fast': 0, 'invocations': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | VERIFY integrated-size original cd3436636a3301713ef0888b5532b4ac79ff0af04fe086887e2f2aca80afab55 {'linked': 5, 'released': 5, 'liveBytes': 0} {'fast': 2272, 'invocations': 4138, 'stackRuns': 62, 'stackPeers': 12, 'stackResumes': 60, 'stackPublished': 62} None
+    | VERIFY integrated-publish original cd3436636a3301713ef0888b5532b4ac79ff0af04fe086887e2f2aca80afab55 {'linked': 5, 'released': 5, 'liveBytes': 0} {'fast': 2272, 'invocations': 4138, 'stackRuns': 62, 'stackPeers': 12, 'stackResumes': 60, 'stackPublished': 62} {'build': '2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4', 'capacity': 295208, 'hits': 0, 'absent': 5, 'invalid': 0, 'published': 5, 'skipped': 0}
+    | VERIFY integrated-hit changed cd3436636a3301713ef0888b5532b4ac79ff0af04fe086887e2f2aca80afab55 {'linked': 5, 'released': 5, 'liveBytes': 0} {'fast': 1886, 'invocations': 3358, 'stackRuns': 54, 'stackPeers': 10, 'stackResumes': 50, 'stackPublished': 54} {'build': '2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4', 'capacity': 295208, 'hits': 5, 'absent': 0, 'invalid': 0, 'published': 0, 'skipped': 0}
+    | VERIFY original-vm original None {'linked': 0, 'released': 0, 'liveBytes': 0} {'fast': 0, 'invocations': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | VERIFY integrated-vm original None {'linked': 0, 'released': 0, 'liveBytes': 0} {'fast': 0, 'invocations': 0, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | VERIFY original-entry original None {'linked': 11, 'released': 11, 'liveBytes': 0} {'fast': 1442, 'invocations': 4544, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | VERIFY integrated-hit original cd3436636a3301713ef0888b5532b4ac79ff0af04fe086887e2f2aca80afab55 {'linked': 5, 'released': 5, 'liveBytes': 0} {'fast': 2272, 'invocations': 4138, 'stackRuns': 62, 'stackPeers': 12, 'stackResumes': 60, 'stackPublished': 62} {'build': '2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4', 'capacity': 295208, 'hits': 5, 'absent': 0, 'invalid': 0, 'published': 0, 'skipped': 0}
+    | VERIFY integrated-entry original None {'linked': 11, 'released': 11, 'liveBytes': 0} {'fast': 2258, 'invocations': 4166, 'stackRuns': 0, 'stackPeers': 0, 'stackResumes': 0, 'stackPublished': 0} None
+    | VERIFY integrated-replace original cd3436636a3301713ef0888b5532b4ac79ff0af04fe086887e2f2aca80afab55 {'linked': 5, 'released': 5, 'liveBytes': 0} {'fast': 2272, 'invocations': 4138, 'stackRuns': 62, 'stackPeers': 12, 'stackResumes': 60, 'stackPublished': 62} {'build': '2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4-edit', 'capacity': 295208, 'hits': 0, 'absent': 5, 'invalid': 0, 'published': 0, 'skipped': 5}
+    | PROFILE {'image': 'b6ba42083a88be3f440405982cb99189fb36c5a0a64977ad4a9be576a825aca8', 'calls': 1273, 'programs': 31} 2426 bytes store 5 295208

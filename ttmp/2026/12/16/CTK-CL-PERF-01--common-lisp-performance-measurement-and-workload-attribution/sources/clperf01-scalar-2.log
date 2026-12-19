@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 53-paired.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/clperf01-scalar for ctk-clperf01-scalar on tree 6d15e04c6c28f304 (HEAD 9b64a50): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: tree 6d15e04c6c28f304 is there
+submitted r10551: timing timing/clperf01-scalar: 1 items, expected about 6 min (measured times)
+[1:00] r10551: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[2:00] r10551: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[3:00] r10551: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[4:00] r10551: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[5:00] r10551: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/clperf01-scalar (r10551) on tree 6d15e04c6c28f304 after 5:26: 1 items, 1 run, 0 shared, 0 already proven
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j10552: at its start 0 cores of other work (j10547 bench/timed), load 1.59 0.87 0.92
+timed job j10552: at its end 1 cores of other work (j10547 bench/timed; j10560 cl/residency-native; j10574 bench/timed), load 6.26 4.12 2.31
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-scalar.jsonl, clperf01-scalar.state.txt

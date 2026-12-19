@@ -1,0 +1,29 @@
+r11382 cl/vm-packets @arm64 (job j11384 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11384/log, its last 27 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/vm-packets: bash -ec TK_CHECKS=1 "$@" ctk python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-drive.py /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc check
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11384/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T03:23:49.161Z
+    | #gate enforced: 609 of the tree's 11318 files (its declared inputs), traced
+    | 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4  SHA256SUMS
+    |
+    | added 6 packages in 775ms
+    | PACKETS 42 reentrant 2 resolved apps/common-lisp/src/index.ts
+    | e2bd83efa3fa4c48b0b17446b49dba56f7f825b1050eec31748d3d1c78fb70b2  SHA256SUMS
+    |
+    | added 6 packages in 542ms
+    | PACKETS 42 reentrant 2 resolved apps/common-lisp/src/index.ts
+    | f6128ad42102a60ff7478d36ae74fe81105e765bc6e289ea972f23dc8fd68471  SHA256SUMS
+    |
+    | added 6 packages in 542ms
+    | PACKETS 42 reentrant 2 resolved apps/common-lisp/src/index.ts
+    | 4c7192d36145647bbd6b2da5d4ddb2e119412ae9cf188bf1225d49c02e2013e0  SHA256SUMS
+    |
+    | added 6 packages in 553ms
+    | PACKETS 42 reentrant 2 resolved apps/common-lisp/src/index.ts
+    | CHECK base {"common": "5b9185aa81bfb02f2b93b0e42a61947ca98008d753dbf006dc70fe4d6a868315", "machine": "9f14e96f49d61776c9994594b33fa4669e286fe21c4d490cae678021e741f530", "manifest": "2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4"}
+    | CHECK ordinary {"common": "5b9185aa81bfb02f2b93b0e42a61947ca98008d753dbf006dc70fe4d6a868315", "machine": "8e61039612745cfe486b8e138160a749a0b65aeb148a966923a68fe33d4aba44", "manifest": "e2bd83efa3fa4c48b0b17446b49dba56f7f825b1050eec31748d3d1c78fb70b2"}
+    | CHECK all {"common": "5b9185aa81bfb02f2b93b0e42a61947ca98008d753dbf006dc70fe4d6a868315", "machine": "24697b7edf0f52d517470081ea96bf5150501c67b2c1b037cd7beca43956322e", "manifest": "4c7192d36145647bbd6b2da5d4ddb2e119412ae9cf188bf1225d49c02e2013e0"}
+    | CHECK multi {"common": "5b9185aa81bfb02f2b93b0e42a61947ca98008d753dbf006dc70fe4d6a868315", "machine": "668f67489ac2a5a4b87b7abd4334efd1f75de11f6fc1d00ccf0ca2955fc288cc", "manifest": "f6128ad42102a60ff7478d36ae74fe81105e765bc6e289ea972f23dc8fd68471"}
+    | IMAGE d21ed9ed42d5f04e14b0bdba39977931ab34263419d18fc587cdd2ccdc0b1aa7 v26.8.1
+    | WORK {"PING": {"allocations": 0, "calls": 0, "cells": 0, "instructions": 0, "ops": {}}, "REPORT": {"allocations": 420, "calls": 7210, "cells": 38, "instructions": 49973, "ops": {"vm/argument": 1636, "vm/bind": 3873, "vm/block": 479, "vm/branch": 2604, "vm/call": 5850, "vm/cleanup": 2, "vm/closure": 76, "vm/done": 1265, "vm/drop": 2172, "vm/function": 6023, "vm/global": 1459, "vm/go": 591, "vm/jump": 1331, "vm/leave": 1997, "vm/literal": 2311, "vm/mvBind": 28, "vm/mvCall": 2, "vm/one": 4626, "vm/protect": 2, "vm/read": 10761, "vm/reserve": 20, "vm/resume": 2, "vm/return": 117, "vm/scope": 1717, "vm/set": 745, "vm/tagbody": 258, "vm/values": 26}}}

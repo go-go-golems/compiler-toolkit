@@ -1,0 +1,20 @@
+
+added 40 packages in 2s
+.gate.d/51-products.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/51-products.ts
+e544e74901ab2017a9bd5227f1cbe05d695703b6
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-products.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/51-products.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/clperf07-products for ctk-clperf07-products on tree 22c6da2f963e6eba (HEAD e544e74): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: tree 22c6da2f963e6eba is there
+submitted r11002: timing timing/clperf07-products: 1 items, expected about 15 min (measured times)
+[1:01] r11002: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[2:02] r11002: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[3:00] r11002: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[4:01] r11002: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+PASS  timing timing/clperf07-products (r11002) on tree 22c6da2f963e6eba after 4:30: 1 items, 1 run, 0 shared, 0 already proven
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11003: at its start 11 cores of other work (j10821 cl/rt-native; j10824 cl/rt-native; j10899 cl/asdf-native-ppcre-preload; j10895 cl/asdf-ppcre-upstream; j10897 cl/asdf-native-ppcre-upstream; j10994 cl/event-revisions; j10893 test/apps/js; j11000 cl/rss-pressure), load 17.65 17.42 16.64
+timed job j11003: at its end 11 cores of other work (j10821 cl/rt-native; j10824 cl/rt-native; j10899 cl/asdf-native-ppcre-preload; j10895 cl/asdf-ppcre-upstream; j10897 cl/asdf-native-ppcre-upstream; j10893 test/apps/js; j11000 cl/rss-pressure; j11008 cl/rss-pool), load 15.38 16.60 16.43
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-products.jsonl, clperf07-products.state.txt

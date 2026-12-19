@@ -1,0 +1,41 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-helpers.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/50-helpers.ts, 51-rotation.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/51-rotation.ts, 52-private.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/52-private.ts, 53-memory.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/53-memory.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (4 .local: this worktree's own)
+checkpoint ctk/cl-perf-02 for ctk-perf02-live on tree 244002aacdafbbec (HEAD 0d063e4 + changes): 12 demands, 12 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  required    cl/helpers                          x64
+  required    cl/helpers                          arm64
+  required    cl/helper-paired                    x64
+  required    cl/helper-private                   x64
+  required    cl/helper-private                   arm64
+  required    cl/helper-memory                    x64
+  required    cl/helper-memory                    arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 244002aacdafbbec in 4.2 s
+uu: copied tree 244002aacdafbbec in 10.8 s
+submitted r10663: checkpoint ctk/cl-perf-02: 393 items, expected about 8 min (measured times)
+  listed 2 of 2 suites' items on uu in 0.4 s
+[1:00] r10663: 9 of 393 items have an outcome; 3 jobs running, 0 queued, 30 provisional item reports in running jobs; about 7 min more (measured times)
+[2:02] r10663: 9 of 393 items have an outcome; 3 jobs running, 0 queued, 111 provisional item reports in running jobs; about 6 min more (measured times)
+[3:00] r10663: 193 of 393 items have an outcome; 2 jobs running, 0 queued, 24 provisional item reports in running jobs; about 5 min more (measured times)
+[4:02] r10663: 209 of 393 items have an outcome; 1 job running, 0 queued, 35 provisional item reports in running jobs; about 4 min more (measured times)
+[5:00] r10663: 209 of 393 items have an outcome; 1 job running, 0 queued, 52 provisional item reports in running jobs; about 3 min more (measured times)
+[6:00] r10663: 209 of 393 items have an outcome; 1 job running, 0 queued, 72 provisional item reports in running jobs; about 2 min more (measured times)
+[7:00] r10663: 209 of 393 items have an outcome; 1 job running, 0 queued, 116 provisional item reports in running jobs; under a minute more (measured times)
+PASS  checkpoint ctk/cl-perf-02 (r10663) on tree 244002aacdafbbec after 7:24: 393 items, 391 run, 0 shared, 2 already proven
+  (judged by the expectations it was submitted with, config 83ac747acf9a; this checkout is tree c709a09b237c6d03)
+pass  test/apps/common-lisp @x64           uu        checks-off 878, checks-on 878
+pass  test/apps/common-lisp @arm64         bling     checks-on 878, checks-off 878
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  cl/helpers @x64                      uu        checks-off 27, checks-on 27
+pass  cl/helpers @arm64                    bling     checks-off 27, checks-on 27
+pass  cl/helper-paired @x64                uu        ok 1
+pass  cl/helper-private @x64               uu        ok 1
+pass  cl/helper-private @arm64             bling     ok 1
+pass  cl/helper-memory @x64                uu        ok 1
+pass  cl/helper-memory @arm64              bling     ok 1

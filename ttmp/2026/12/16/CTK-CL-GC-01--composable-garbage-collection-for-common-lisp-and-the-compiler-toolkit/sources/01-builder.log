@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 81-boundary.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/81-boundary.ts, 84-age.local.ts -> ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/84-age.ts, 90-events.ts (5 .local: this worktree's own)
+test ctk/common-lisp-performance-roadmap for compiler-toolkit on tree 1b3c3d848228b76d (HEAD 9374a8e + changes): 2 demands, 2 items before listing
+  required    cl/gc-probe                         x64
+  required    cl/gc-probe                         arm64
+  --also cl/gc-probe: test takes it already
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 1b3c3d848228b76d in 4.5 s
+uu: copied tree 1b3c3d848228b76d in 10.8 s
+submitted r11069: test ctk/common-lisp-performance-roadmap: 2 items, expected under a minute (measured times)
+PASS  test ctk/common-lisp-performance-roadmap (r11069) on tree 1b3c3d848228b76d after 0:04: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/gc-probe: part of test's plan
+  (judged by the expectations it was submitted with, config dfb357082c52; this checkout is tree 3d849175ca94fa96)
+pass  cl/gc-probe @x64                     uu        ok 1
+pass  cl/gc-probe @arm64                   bling     ok 1

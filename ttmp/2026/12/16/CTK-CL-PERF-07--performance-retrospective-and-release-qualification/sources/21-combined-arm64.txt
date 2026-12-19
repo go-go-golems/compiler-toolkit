@@ -1,0 +1,15 @@
+r10890 cl/combined-receivers @arm64 (job j10892 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j10892/log, its last 13 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/combined-receivers: bash -ec "$@"; TK_CHECKS=1 "$@" combined python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/21-combined.py /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10892/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T17:34:01.626Z
+    | #gate enforced: 562 of the tree's 10800 files (its declared inputs), traced
+    | COMBINED {"arch":"arm64","step":"cold","groups":2,"units":19,"hits":0,"published":2,"liveBytes":140312,"stackCalls":503,"stackPublished":27,"visits":1,"collections":3}
+    | COMBINED {"arch":"arm64","step":"warm","groups":2,"units":19,"hits":2,"published":0,"liveBytes":140312,"stackCalls":503,"stackPublished":27,"visits":1,"collections":3}
+    | COMBINED {"arch":"arm64","step":"scanner","groups":2,"units":19,"hits":2,"published":0,"liveBytes":140312,"stackCalls":503,"stackPublished":27,"visits":1,"collections":3}
+    | COMBINED {"arch":"arm64","step":"upgrade","groups":2,"units":19,"hits":0,"published":2,"liveBytes":140312,"stackCalls":503,"stackPublished":27,"visits":1,"collections":3}
+    | COMBINED {"arch":"arm64","step":"cold","groups":2,"units":19,"hits":0,"published":2,"liveBytes":140312,"stackCalls":503,"stackPublished":27,"visits":1,"collections":3}
+    | COMBINED {"arch":"arm64","step":"warm","groups":2,"units":19,"hits":2,"published":0,"liveBytes":140312,"stackCalls":503,"stackPublished":27,"visits":1,"collections":3}
+    | COMBINED {"arch":"arm64","step":"scanner","groups":2,"units":19,"hits":2,"published":0,"liveBytes":140312,"stackCalls":503,"stackPublished":27,"visits":1,"collections":3}
+    | COMBINED {"arch":"arm64","step":"upgrade","groups":2,"units":19,"hits":0,"published":2,"liveBytes":140312,"stackCalls":503,"stackPublished":27,"visits":1,"collections":3}

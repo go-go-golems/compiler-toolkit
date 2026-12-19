@@ -1,0 +1,28 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 76-attribution.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/gate/76-attribution.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 81-boundary.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/81-boundary.ts, 87-stack-scope.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/87-stack-scope.ts, 90-events.ts (6 .local: this worktree's own)
+test ctk/common-lisp-performance-roadmap for compiler-toolkit on tree 4ef8efb91b89bd34 (HEAD 779148f + changes): 4 demands, 4 items before listing
+  required    cl/service                          x64
+  required    cl/service                          arm64
+  required    cl/attribution                      x64
+  required    cl/attribution                      arm64
+  --also cl/attribution: test takes it already
+  --also cl/service: test takes it already
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 4ef8efb91b89bd34 in 4.3 s
+uu: copied tree 4ef8efb91b89bd34 in 11.3 s
+submitted r11137: test ctk/common-lisp-performance-roadmap: 4 items, expected about 5 min (measured, and configured for 2 of 4 demands not measured yet)
+  compiler-toolkit has 2 other active tests (r11130 ctk/common-lisp-performance-roadmap, r11134 ctk/common-lisp-performance-roadmap: 3 items to go): each runs to its own end
+[1:00] r11137: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 1 of 2 demands not measured yet)
+[2:00] r11137: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 1 of 2 demands not measured yet)
+[3:00] r11137: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 1 of 2 demands not measured yet)
+[4:00] r11137: 2 of 4 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 1 of 2 demands not measured yet)
+[5:00] r11137: 2 of 4 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 1 of 2 demands not measured yet)
+[6:00] r11137: 3 of 4 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[7:00] r11137: 3 of 4 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  test ctk/common-lisp-performance-roadmap (r11137) on tree 4ef8efb91b89bd34 after 7:06: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/attribution,cl/service: part of test's plan
+  (judged by the expectations it was submitted with, config 1d22752a2fa9; this checkout is tree 2d3c46760a4e1f5e)
+pass  cl/service @x64                      uu        ok 1
+pass  cl/service @arm64                    bling     ok 1
+pass  cl/attribution @x64                  uu        ok 1
+pass  cl/attribution @arm64                bling     ok 1

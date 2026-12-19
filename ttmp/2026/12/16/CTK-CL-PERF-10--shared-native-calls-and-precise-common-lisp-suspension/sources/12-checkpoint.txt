@@ -1,0 +1,41 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-calls.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/76-calls.ts, 77-returns.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/77-returns.ts, 90-events.ts (2 .local: this worktree's own)
+checkpoint ctk/cl-perf-10 for ctk-perf10-conventions on tree 3454281cb867528d (HEAD fd03448 + changes): 10 demands, 10 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  required    cl/return-check                     x64
+  required    cl/return-check                     arm64
+  required    cl/return-reference                 x64
+  required    cl/return-app                       x64
+  required    cl/return-app                       arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 3454281cb867528d in 2.6 s
+uu: copied tree 3454281cb867528d in 9.3 s
+submitted r11269: checkpoint ctk/cl-perf-10: 407 items, expected about 6 min (measured times)
+  listed 2 of 2 suites' items on uu in 3.1 s
+[1:00] r11269: 6 of 407 items have an outcome; 4 jobs running, 0 queued, 29 provisional item reports in running jobs; about 5 min more (measured times)
+[2:00] r11269: 7 of 407 items have an outcome; 3 jobs running, 0 queued, 70 provisional item reports in running jobs; about 4 min more (measured times)
+[3:04] r11269: 7 of 407 items have an outcome; 3 jobs running, 0 queued, 99 provisional item reports in running jobs; about 3 min more (measured times)
+[4:01] r11269: 7 of 407 items have an outcome; 3 jobs running, 0 queued, 156 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[5:02] r11269: 215 of 407 items have an outcome; 1 job running, 0 queued, 34 provisional item reports in running jobs; about 1 min more (measured times)
+[6:00] r11269: 215 of 407 items have an outcome; 1 job running, 0 queued, 44 provisional item reports in running jobs; under a minute more (measured times)
+[7:02] r11269: 215 of 407 items have an outcome; 1 job running, 0 queued, 55 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[8:02] r11269: 215 of 407 items have an outcome; 1 job running, 0 queued, 64 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[9:04] r11269: 215 of 407 items have an outcome; 1 job running, 0 queued, 77 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[10:07] r11269: 215 of 407 items have an outcome; 1 job running, 0 queued, 95 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[11:00] r11269: 215 of 407 items have an outcome; 1 job running, 0 queued, 123 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  checkpoint ctk/cl-perf-10 (r11269) on tree 3454281cb867528d after 11:49: 407 items, 407 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 5b8301397c55; this checkout is tree 642bdba5633d021a)
+pass  test/apps/common-lisp @x64           uu        checks-off 966, checks-on 966
+pass  test/apps/common-lisp @arm64         bling     checks-on 966, checks-off 966
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  cl/return-check @x64                 uu        ok 1
+pass  cl/return-check @arm64               bling     ok 1
+pass  cl/return-reference @x64             uu        ok 1
+pass  cl/return-app @x64                   uu        ok 1
+pass  cl/return-app @arm64                 bling     ok 1

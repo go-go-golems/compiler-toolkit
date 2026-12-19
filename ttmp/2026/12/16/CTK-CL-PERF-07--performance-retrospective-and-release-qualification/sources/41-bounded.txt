@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-residency.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-07-residency for ctk-perf07-residency on tree d21edf01c548c3f8 (HEAD 9cb4172 + changes): 2 demands, 2 items before listing
+  required    cl/rss-bounded                      x64
+  required    cl/rss-bounded                      arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree d21edf01c548c3f8 in 4.2 s
+uu: copied tree d21edf01c548c3f8 in 13.0 s
+submitted r11018: test ctk/cl-perf-07-residency: 2 items, expected about 15 min (configured times: no run of these suites measured yet)
+[1:03] r11018: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[2:03] r11018: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[3:04] r11018: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[4:00] r11018: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+gate: the connection closed
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-residency.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts, 90-events.ts (1 .local: this worktree's own)
+PASS  test ctk/cl-perf-07-residency (r11018) on tree d21edf01c548c3f8 after 9:03: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/rss-bounded: part of test's plan
+  (judged by the expectations it was submitted with, config a5f3421a2326; this checkout is tree 63614ab0add96944)
+pass  cl/rss-bounded @x64                  uu        ok 1
+pass  cl/rss-bounded @arm64                bling     ok 1

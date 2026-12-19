@@ -1,0 +1,8 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 80-revisions.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/80-revisions.ts, 90-events.ts (4 .local: this worktree's own)
+PASS  checkpoint ctk/common-lisp-performance-roadmap (r11012) on tree 7135313f3c592cb2 after 11:00: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites run/match-windows,cl/combined-receivers: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 39a76b39459f; this checkout is tree 42513cd6ee270b6d)
+pass  run/match-windows @x64               uu        ok 1
+pass  run/match-windows @arm64             bling     ok 1
+pass  cl/combined-receivers @x64           uu        ok 1
+pass  cl/combined-receivers @arm64         bling     ok 1

@@ -1,0 +1,19 @@
+label,revision clperf01-scalar 9b64a50
+case	size	orders	positive	load_only_crossover_calls_by_order	median_if_positive
+inline	1	6	6	54957,59127,67412,60975,56137,58120	58623.5
+inline	16	6	6	4198,4398,4873,4699,4229,4355	4376.5
+inline	256	6	6	270,281,310,297,269,281	281.0
+numeric	256	6	5	4357,2742,5610,8545,never,9688	5610
+triangular	256	6	6	556,552,639,610,551,581	568.5
+simplex	256	6	6	5,5,5,5,5,5	5.0
+raster	256	6	6	215,224,247,235,218,225	224.5
+promote	256	6	0	never,never,never,never,never,never	-
+store	256	6	0	never,never,never,never,never,never	-
+balanced	256	6	6	508,510,586,574,591,546	560.0
+order	inline_saving_us	helper_saving_us	min_inline_share_for_positive_steady_saving
+0	3215.938	199.083	any
+1	3293.995	337.148	any
+2	3204.07	176.506	any
+3	3184.194	110.586	any
+4	3262.693	-290.217	>0.0817
+5	3186.945	92.396	any

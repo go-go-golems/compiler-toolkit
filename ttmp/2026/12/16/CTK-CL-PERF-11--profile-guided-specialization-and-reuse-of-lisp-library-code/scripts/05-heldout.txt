@@ -1,0 +1,7 @@
+2026-12-15T10:01:00Z zeta POST /confirm 499 399ms
+not an event
+2026-12-15T10:01:01Z api GET /jobs 503 400ms
+2026-12-15T10:01:02Z api GET /status 200 12ms
+2026-12-15T10:01:03Z zeta POST /orders 500 401ms
+2026-12-15T10:01:04Z worker GET /missing 200
+2026-12-15T10:01:05Z api POST /jobs 201 800ms

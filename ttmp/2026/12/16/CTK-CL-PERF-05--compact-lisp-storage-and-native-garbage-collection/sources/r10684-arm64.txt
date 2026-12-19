@@ -1,0 +1,46 @@
+r10684 cl/heap-native @arm64 (job j10687 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j10687/log, its last 44 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/heap-native: node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/heap.test.ts apps/common-lisp/test/native-heap.test.ts
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10687/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T16:27:22.125Z
+    | #gate enforced: 580 of the tree's 10464 files (its declared inputs), traced
+    | ✔ moving an overlapping range preserves identity, sharing and a cycle (4.080187ms)
+    | ✔ temporary roots unwind on exceptions, while registered owners publish current values (1.596862ms)
+    | ✔ weak reachability is decided only after all strong paths are traversed (0.504031ms)
+    | ✔ growth under a word budget protects pending arguments and charges empty objects (0.573056ms)
+    | ✔ string and bit-vector stores enforce their element types and scalar indices (0.617648ms)
+    | ✔ signed integer storage crosses fixnum and limb boundaries without losing sign extension (0.97371ms)
+    | ✔ a raw limb identical to a live handle neither marks it nor becomes a tagged field (0.295744ms)
+    | ✔ ratios normalize and retain both bignums through collection and complex construction (1.28979ms)
+    | ✔ complex promotion rounds exact components directly to the common float precision (1.731902ms)
+    | ✔ all directed graphs on three vertices retain exactly the reachable vertices (126.880283ms)
+    | ✔ a deep list spanning the unsigned 16-bit domain is traced iteratively (77.970331ms)
+    | ✔ replacing a byte table with a list under three different collection schedules (27.688268ms)
+    | ℹ defer {"objects":256,"usedWords":768,"capacityWords":1280,"maxWords":1280,"allocations":512,"collections":1,"reclaimedWords":512,"movedWords":768}
+    | ℹ bounded {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":13,"reclaimedWords":512,"movedWords":8690}
+    | ℹ stress {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":513,"reclaimedWords":512,"movedWords":163200}
+    | ✔ verification detects a stale external root and stress exposes an unprotected argument (0.339295ms)
+    | ✔ a VM can prune external code only when the last closure releases its shared vector (0.591711ms)
+    | ✔ a dense live set leaves allocation room after pressure with an explicit ceiling (0.3088ms)
+    | ✔ one pending pair fits the allowance but an additional header crosses the hard limit (0.513263ms)
+    | ✔ ordinary quota collection protects repeated initial values and weak arguments in flight (0.25688ms)
+    | ✔ a selected continuation can allocate before a second independent reservation is armed (0.279503ms)
+    | ✔ a prepared reservation is passive between drives and only its owner can release it (0.36032ms)
+    | ✔ compaction preserves sparse world identities and rejects an alias with equal folded halves (19.070567ms)
+    | ✔ a failed trace cannot contaminate retries, image reachability or weak cleanup (0.895439ms)
+    | ✔ Node scan checks borrowed views, exact headers, slots and bounds before use (159.381185ms)
+    | ✔ Heap observes owners before children and marks each cycle once (1.882014ms)
+    | ✔ Heap generated list and cell construction publishes all valid fields together (262.346348ms)
+    | ✔ NativeHeap observes owners before children and marks each cycle once (0.979535ms)
+    | ✔ NativeHeap generated list and cell construction publishes all valid fields together (31.663223ms)
+    | ✔ unpublished construction guards pressure, malformed output and callback reentry (0.798431ms)
+    | ✔ Node trace preserves a Session with live closures, pending cleanup and callbacks, native=false (150.013757ms)
+    | ✔ Node trace preserves a Session with live closures, pending cleanup and callbacks, native=true (94.205318ms)
+    | ℹ tests 29
+    | ℹ suites 0
+    | ℹ pass 29
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 1746.984821

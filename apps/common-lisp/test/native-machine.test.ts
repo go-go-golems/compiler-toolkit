@@ -85,6 +85,44 @@ test('two captured functions, recursive reentry and opaque packets retain identi
   assert(wordsIn > 0 && wordsOut > 0);
 });
 
+test('a published call snapshots every argument packet before reading the first word', t => {
+  const { s, check, heap } = fixture(t);
+  const capture = s.world.intern('CAPTURE-PAIR');
+  let reads = 0, calls = 0;
+  s.platform().install(capture, 2, args => { calls++; return args; });
+  const target = native(nativeWindow);
+  s.use({
+    compile(graph, world, linkage) {
+      const code = graph.get('bytecode');
+      const unit = target.compile(graph, world, linkage);
+      return {
+        bytes: unit.bytes,
+        close() { unit.close(); },
+        resume(id, frame) {
+          const request = unit.resume(id, frame);
+          const op = code.functions[id].instructions[request.pc];
+          if ((op.op === 'call' && op.direct === capture) || op.op === 'mvCall') {
+            assert.equal(op.count, 2);
+            const stack = frame.stack, first = stack.length - 2;
+            const value = stack[first][0];
+            // A single loop over the live stack would deliver (1, 3).
+            Object.defineProperty(stack[first], 0, { get() {
+              reads++;
+              stack[first + 1] = [heap.integer(3n)];
+              return value;
+            } });
+          }
+          return request;
+        },
+      };
+    },
+  });
+  check('(capture-pair 1 2)', '1', '2');
+  check("(multiple-value-call #'capture-pair (values 1) (values 2))", '1', '2');
+  assert.equal(reads, 2);
+  assert.equal(calls, 2);
+});
+
 test('the evaluated callable survives a change to its cell while the last argument runs', t => {
   const { s, check, heap } = fixture(t);
   const w = s.world;

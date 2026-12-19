@@ -1,0 +1,8 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 73-stack.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/stack/73-stack.ts, 90-events.ts (1 .local: this worktree's own)
+[1:00] r10823: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[2:00] r10823: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[3:03] r10823: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[4:00] r10823: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[5:00] r10823: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+[6:01] r10823: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 h 45 min more (measured times)
+gate: the connection closed

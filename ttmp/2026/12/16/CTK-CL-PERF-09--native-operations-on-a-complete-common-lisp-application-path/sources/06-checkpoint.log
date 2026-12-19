@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 77-reads.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/77-reads.ts, 78-operations.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-09--native-operations-on-a-complete-common-lisp-application-path/gate/78-operations.ts, 90-events.ts (2 .local: this worktree's own)
+checkpoint ctk/cl-perf-09 for ctk-perf09-reads on tree 066323337ac60140 (HEAD a307794 + changes): 4 demands, 4 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    cl/operation-service                x64
+  required    cl/operation-service                arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 066323337ac60140 in 2.6 s
+uu: copied tree 066323337ac60140 in 9.1 s
+submitted r11190: checkpoint ctk/cl-perf-09: 386 items, expected about 7 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.3 s
+[1:07] r11190: 2 of 386 items have an outcome; 2 jobs running, 0 queued, 50 provisional item reports in running jobs; about 6 min more (measured times)
+[2:01] r11190: 2 of 386 items have an outcome; 2 jobs running, 0 queued, 162 provisional item reports in running jobs; about 5 min more (measured times)
+PASS  checkpoint ctk/cl-perf-09 (r11190) on tree 066323337ac60140 after 2:43: 386 items, 384 run, 0 shared, 2 already proven
+  narrowed to --suites test/apps/common-lisp,cl/operation-service: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 266d34b5d531; this checkout is tree 6f8f7560d7a78e06)
+pass  test/apps/common-lisp @x64           uu        checks-off 935, checks-on 935
+pass  test/apps/common-lisp @arm64         bling     checks-off 935, checks-on 935
+pass  cl/operation-service @x64            uu        ok 1
+pass  cl/operation-service @arm64          bling     ok 1

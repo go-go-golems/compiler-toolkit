@@ -1,0 +1,12 @@
+native x64 v24.18.0 symbols,eval-and-compile,data-and-control-flow expected 2894 completed 2894 matched 2894 failed 0 invoked 2875 selected 2883 current None
+native x64 v24.18.0 all expected 21828 completed 21828 matched 21818 failed 10 invoked 21795 selected 21817 current None
+x64 positive control {'units': 1, 'functions': 2, 'top': 1, 'unnamed': 0, 'named': 1, 'specialized': 0, 'capturedOrVariable': 0, 'remaining': 1, 'plans': 1, 'decisions': 1}
+x64 verified {'names': 2894, 'runs': 0, 'calls': 0, 'units': 17778, 'functions': 32925, 'top': 17778, 'unnamed': 13044, 'named': 2103, 'specialized': 5, 'capturedOrVariable': 1438, 'remaining': 660, 'plans': 9, 'decisions': 9} failure payloads 0
+x64 native_invocations 1834070 positive cases 2875 changed 0
+x64 native_entries 47212 positive cases 2883 changed 0
+native arm64 v26.8.1 symbols,eval-and-compile,data-and-control-flow expected 2894 completed 2894 matched 2894 failed 0 invoked 2875 selected 2883 current None
+native arm64 v26.8.1 all expected 21828 completed 21828 matched 21818 failed 10 invoked 21795 selected 21817 current None
+arm64 positive control {'units': 1, 'functions': 2, 'top': 1, 'unnamed': 0, 'named': 1, 'specialized': 0, 'capturedOrVariable': 0, 'remaining': 1, 'plans': 1, 'decisions': 1}
+arm64 verified {'names': 2894, 'runs': 0, 'calls': 0, 'units': 17778, 'functions': 32925, 'top': 17778, 'unnamed': 13044, 'named': 2103, 'specialized': 5, 'capturedOrVariable': 1438, 'remaining': 660, 'plans': 9, 'decisions': 9} failure payloads 0
+arm64 native_invocations 1834070 positive cases 2875 changed 0
+arm64 native_entries 47212 positive cases 2883 changed 0

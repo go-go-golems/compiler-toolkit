@@ -1,0 +1,5 @@
+PASS after 4.2 min  timing timing/clgc01-repeat on 794fc3a880d9b6a1 (r11106)
+  1 items run
+  (judged by the expectations it was submitted with, config 793e48e40286; this checkout is tree 4cae0909bd69b842)
+  from HEAD b45cc69 (+changes) on ctk/common-lisp-performance-roadmap, worktree /home/manuel/code/wesen/go-go-golems/compiler-toolkit
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

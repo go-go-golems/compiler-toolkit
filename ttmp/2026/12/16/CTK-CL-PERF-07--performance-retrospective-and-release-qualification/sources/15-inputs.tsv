@@ -1,0 +1,148 @@
+owner	use	commit	path	object	git_oid
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	LICENSE	blob	48f16ee04b54df544ed027010cc52fd63705c501
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	apps/common-lisp/docs/install.md	blob	082dc87550e84955866b6cae34d1dc0018d68641
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	apps/common-lisp/examples/counter.lisp	blob	07192c9415ec5e9a7b3a09fcfb6563c46dd747eb
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	apps/common-lisp/examples/event-report	tree	e2b702f10425e40b7484e2552b3a21f5e5368bd2
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	apps/common-lisp/lib	tree	7008a1e382aba6ccc40f7145df35e2f3a3429ba8
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	apps/common-lisp/package.json	blob	03ad5413b97d2e4543c48ea0f59090111259668a
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	apps/common-lisp/scripts	tree	77a3dc4c5dd47955fa3089b8e199190f1d0dff1a
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	apps/common-lisp/src	tree	1d1cadf3cad7720ff9e3c00e1a068739cd68c534
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	package-lock.json	blob	8c5226bde3847a3383ccf7987d346bdbac6310ee
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	package.json	blob	9b69c04044f5a8f1fafb8dbcc5f2506a474f8967
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/backend/package.json	blob	b21d8338eb750d2613485903349fd2f219b63fde
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/backend/src	tree	04fc4204beacca921613c54362ff0429500809d4
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/mid/package.json	blob	c3c5bd2c8a04f90846541d0fd3b291a435c3d075
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/mid/src	tree	defb46fcd17644d63ef21e86c5fec29e2f515816
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/run/package.json	blob	dd5b50e57efd129050bb96807304dbc559e97546
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/run/src	tree	da02a11659eaeb889e6c1b681b3829dcbc860d76
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/rv32/package.json	blob	1b574872f094a187b53121a1e74dde3fb8569c83
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/rv32/src	tree	b1c5e8a735dfb95e404b9ab865acfb9f6d8cabc4
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/toolkit/package.json	blob	dc874e14388e57722d572c65bd1e204be24da2ef
+CL	original release source	ab414dc29dd35fdb3b87dec569b4932c26272518	packages/toolkit/src	tree	261b3493e820a5debb542a76bdd7742865725631
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	LICENSE	blob	48f16ee04b54df544ed027010cc52fd63705c501
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	apps/common-lisp/docs/install.md	blob	082dc87550e84955866b6cae34d1dc0018d68641
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	apps/common-lisp/examples/counter.lisp	blob	07192c9415ec5e9a7b3a09fcfb6563c46dd747eb
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	apps/common-lisp/examples/event-report	tree	e2b702f10425e40b7484e2552b3a21f5e5368bd2
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	apps/common-lisp/lib	tree	7008a1e382aba6ccc40f7145df35e2f3a3429ba8
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	apps/common-lisp/package.json	blob	5b752509d75af2cfff59a04d6b1904f4b211dcd2
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	apps/common-lisp/scripts	tree	77a3dc4c5dd47955fa3089b8e199190f1d0dff1a
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	apps/common-lisp/src	tree	720dade3549a3da823c9378aa55621acb4aad8a5
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	package-lock.json	blob	8c5226bde3847a3383ccf7987d346bdbac6310ee
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	package.json	blob	9b69c04044f5a8f1fafb8dbcc5f2506a474f8967
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/backend/package.json	blob	b21d8338eb750d2613485903349fd2f219b63fde
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/backend/src	tree	04fc4204beacca921613c54362ff0429500809d4
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/mid/package.json	blob	c3c5bd2c8a04f90846541d0fd3b291a435c3d075
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/mid/src	tree	defb46fcd17644d63ef21e86c5fec29e2f515816
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/run/package.json	blob	dd5b50e57efd129050bb96807304dbc559e97546
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/run/src	tree	f1b294a25ac3edb307a5f413ba8a100eab7845da
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/rv32/package.json	blob	1b574872f094a187b53121a1e74dde3fb8569c83
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/rv32/src	tree	b1c5e8a735dfb95e404b9ab865acfb9f6d8cabc4
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/toolkit/package.json	blob	dc874e14388e57722d572c65bd1e204be24da2ef
+CL	integrated release source	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/toolkit/src	tree	261b3493e820a5debb542a76bdd7742865725631
+Gate	qualification and measurement	e544e74901ab2017a9bd5227f1cbe05d695703b6	.gate.d	tree	90a40deec142ea5b2f734ae3de5559ebbf9f97e0
+Gate	qualification and measurement	e544e74901ab2017a9bd5227f1cbe05d695703b6	apps/common-lisp/test	tree	fd9a222a57ef1f9dfbc393ef9591e95d0993b11d
+Gate	qualification and measurement	e544e74901ab2017a9bd5227f1cbe05d695703b6	apps/match/src	tree	92585816556012cfd683df99ab7c9f15cadd5791
+Gate	qualification and measurement	e544e74901ab2017a9bd5227f1cbe05d695703b6	packages/run/test	tree	6cd9665b845aad18c69d107cdb1c97759c5a2118
+Gate	qualification and measurement	e544e74901ab2017a9bd5227f1cbe05d695703b6	tools/bench/uu.sh	blob	5e91c84769ee54e8e82d1b4b7237e34fbe607373
+Gate	qualification and measurement	e544e74901ab2017a9bd5227f1cbe05d695703b6	tools/gate	tree	c373b8554d62b4ad072847577f7ea783cb068444
+Gate	qualification and measurement	e544e74901ab2017a9bd5227f1cbe05d695703b6	tools/uu/calib.c	blob	48e8d7c28a760e5b3f8593f0bc916175aa836c41
+Gate	qualification and measurement	e544e74901ab2017a9bd5227f1cbe05d695703b6	tools/uu/timed.sh	blob	0c2bf8c0493a120e11ab796dd40162a421653493
+CL-017	third-party releases	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/01-systems.json	blob	d5ce11e770b6ab32b4f2a750c896cee07351d01c
+CL-014C	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate	tree	58a1a26008cd72d84efed238e1bb35faeb8cfd74
+CL-014C	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts	tree	acb78faeecd8e0d8c7c7f425919269848a82653f
+CL-015	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate	tree	e92b7034890615058e3fa140a88f77a924d674a7
+CL-015	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts	tree	435e22e923072b59ca7618a3d86ccb3bde26940a
+CL-016	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate	tree	723911d6ed7b4ff316d843704f20f0ffb21f6729
+CL-016	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts	tree	fbde6064b2f21f16c1c2b0a1fb0bd0a24163f90f
+CL-017	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate	tree	f855b54e7112f497e1ba07f48880a85524a837df
+CL-017	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts	tree	ca66c97f88fe61635d1d07a495ee2fc2f69ed1b9
+CL-018	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate	tree	c9ceea0fe77c1a52e3e04af382f318b068c102bf
+CL-018	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts	tree	0dd7daf0c6219e92eb987b8690fbfaabaab08aca
+CL-022	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate	tree	ea27d449c60d0c69184addb1157bd613e6171a89
+CL-022	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts	tree	1cabf044a399c0d142aea40e65d1160b6bfa114a
+CL-023	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate	tree	de043dce1a64fc6b1c69a3e97bf4e7521a74ab68
+CL-023	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/scripts	tree	9cd3850b4b99b44ac198293a46a660d257db173c
+RET6	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate	tree	3c50d1f8292c5a0ef63bac14d0de2f82e65c1600
+RET6	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/scripts	tree	8086de089928b9bd6fb6508eb27230137d94dafe
+PERF-01	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate	tree	c8c60e2200c7abe1e018f854e99a257961d47002
+PERF-01	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts	tree	17097d149875e98a80991e587ffbf34d09c8f594
+PERF-02	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate	tree	240e03994d08a88a48abc3182f0f13910b898e6e
+PERF-02	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/scripts	tree	75309a0183616a894ff4fcbd0efc2fcc32535ac9
+PERF-03	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate	tree	0bc8bb99db24af978a50891d4cd44e69845aa0aa
+PERF-03	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/scripts	tree	475c9b3f9add1cbddbc036014cd6bec96bb6ecc6
+PERF-04	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/gate	tree	94bb40e9dd6d0d2879b9e6702e7f4920196037cb
+PERF-04	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/scripts	tree	a2a6e6d5f4c1c5bba836167b4d04ee21b4316325
+PERF-05	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate	tree	191344ab46a9ac00277549fab3c078e5bf5d0bf6
+PERF-05	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/scripts	tree	e01719149254f76be346a13fd140a439c44abf41
+PERF-06	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate	tree	22e68c1398ad1a41f23763faa2c5f456632b68e5
+PERF-06	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/scripts	tree	bc11e90918c22bb0aa5a699ad359f195eaf705e5
+PERF-07	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate	tree	34e5a3e2bd057d99e739a5b8e671485b11edf2d7
+PERF-07	workload and Gate declarations	e544e74901ab2017a9bd5227f1cbe05d695703b6	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts	tree	dfd5d538886fd8d4c74e2ec57e2753d16f8b2417
+PERF-01	reused one-worker answer oracle	bbaaf7c70543d2b4b5656cd83d3fb10094a8fba4	ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts/03-events.py	blob	53db7d7b526639f36909c425ab87a5a53ee8f33f
+PERF-07	composition and release permutations	bbaaf7c70543d2b4b5656cd83d3fb10094a8fba4	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts	blob	bab15c5ceacc4ff29d8023ec6a32c154a2d01fc8
+PERF-07	composition and release permutations	bbaaf7c70543d2b4b5656cd83d3fb10094a8fba4	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/80-revisions.ts	blob	9a5c6eeb0eabfdc58dae05de48fcb29e3cd33b79
+PERF-07	composition and release permutations	bbaaf7c70543d2b4b5656cd83d3fb10094a8fba4	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/20-match.mjs	blob	e395349b16bf87b5692e96a91e34ae8c117d4ef8
+PERF-07	composition and release permutations	bbaaf7c70543d2b4b5656cd83d3fb10094a8fba4	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/21-combined.mjs	blob	3d2a7878e3688b4c28824ffe4c07ca8bfa3c7710
+PERF-07	composition and release permutations	bbaaf7c70543d2b4b5656cd83d3fb10094a8fba4	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/21-combined.py	blob	301f3608a9915fa87e68d9534c432742ca3d3eb0
+PERF-07	composition and release permutations	bbaaf7c70543d2b4b5656cd83d3fb10094a8fba4	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/22-prepare.py	blob	46255b684614e81f73dd0f00ac32673ed7d5a2e1
+PERF-07	composition and release permutations	bbaaf7c70543d2b4b5656cd83d3fb10094a8fba4	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/22-revisions.py	blob	a8efcf294011cb6e9c8dc67113317b7ca3224512
+PERF-07	composition and release permutations	bbaaf7c70543d2b4b5656cd83d3fb10094a8fba4	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/22-timing.sh	blob	eac8e4e1e55f4f5a929e09af860104c0141c3c00
+PERF-07	allocation and suspension	60420fe41bdb293a9aaef77ed653d45273e66f58	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/81-boundary.ts	blob	a40615eb9a45127e1123b1e86aadcce502ad8f70
+PERF-07	allocation and suspension	60420fe41bdb293a9aaef77ed653d45273e66f58	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/24-boundary.lisp	blob	7182684935c3d0363376a38b97984f9d3e4325e7
+PERF-07	allocation and suspension	60420fe41bdb293a9aaef77ed653d45273e66f58	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/24-boundary.py	blob	1d83b35ca379735b4515df5f84f1bad028a23dfd
+PERF-07	allocation and suspension	60420fe41bdb293a9aaef77ed653d45273e66f58	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/24-timing.sh	blob	1079622b1b6a7f2f3f5829834d7e58744c06d56a
+PERF-07	local function visibility	5e213359a15e68ce4cc6d58a61f94b2f31071d27	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/30-closures.ts	blob	74244a184c4b3eebb642db5de9578ee65ffb9eec
+PERF-07	local function visibility	5e213359a15e68ce4cc6d58a61f94b2f31071d27	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/30-elide.mjs	blob	940027338dad1079d008c1a4ffa1aececa7be64c
+PERF-07	local function visibility	5e213359a15e68ce4cc6d58a61f94b2f31071d27	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/30-probe.mjs	blob	998a99ed09b52813c234351c80b58411f00ddb87
+PERF-07	local function visibility	5e213359a15e68ce4cc6d58a61f94b2f31071d27	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/31-controls.lisp	blob	de5b40a20983b4427ed0329ece003f218fee7c95
+PERF-07	local function visibility	5e213359a15e68ce4cc6d58a61f94b2f31071d27	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/31-study.mjs	blob	9b4d62132bf6d2369f0efd50cf0ff78a2f39fd92
+PERF-07	local function visibility	5e213359a15e68ce4cc6d58a61f94b2f31071d27	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/31-summary.py	blob	ce0d1777b6fb278299abb3d826fd30686ba28364
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/79-residency.ts	blob	d5117c98770ab2627000550a1be7222c26c4cfdd
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-churn.mjs	blob	9c4b84358c1e7110bf0aa23d41ba8a942586fb5a
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-history.py	blob	f8f0ed54783be6760a7a82841e160c7748feaefa
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-pages.c	blob	1afb83136618cbeac1205fbcd4660f1bbc4f3a0b
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-pages.mjs	blob	fc2793f27e0084d9919d01ec05e93bc9a6b9fc5c
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-probe.mjs	blob	eb449f7da871a18c7a3e63ab5fbabc86cbf31645
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-read.py	blob	4fca74815648b13c994944b69ae82fb21b449f51
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/40-save.sh	blob	c62fd4e1676485c5f14d8569ac263763e60bfcac
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-js.py	blob	8f68c22e97720aac6f1d3125d89246ce6f85396a
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-pool.mjs	blob	21f8b6e07e1c1bd97cda34563be35a81ffe2eb03
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-pressure.mjs	blob	2c938240de755d21fbc54f500512f034dfa50c14
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-probe.mjs	blob	d8aa024476a31252923dc98ece52eadfecf742b1
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-read.py	blob	d1bf0e5b693d5a3bb02350294db92426483572c7
+PERF-07	residency controls	6c435cd12bc46f49f45ec21e840072fdd4000e6b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/41-trace.mjs	blob	b3bf9ef68d1a756dc61a88435e7532445fc86606
+PERF-07	application service	a02cbd78186d564e396c1fb7ef00a4ff553ff982	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/82-service.ts	blob	41dda4bec00101f8f779884f9f7e8a952de92c41
+PERF-07	application service	a02cbd78186d564e396c1fb7ef00a4ff553ff982	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-ctk.mjs	blob	b472f7a99abeaaed5737fa1ce319008df83031d9
+PERF-07	application service	a02cbd78186d564e396c1fb7ef00a4ff553ff982	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-drive.py	blob	c4dfa1904fb060236c912b1b9a6efab0de969a72
+PERF-07	application service	a02cbd78186d564e396c1fb7ef00a4ff553ff982	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-probe.lisp	blob	fa197246665ddac1510e071dcb3bd3a84d4f6e35
+PERF-07	application service	a02cbd78186d564e396c1fb7ef00a4ff553ff982	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-reference.mjs	blob	c0adc25ad7564a809fc8c79b8db76ec56306c87d
+PERF-07	application service	a02cbd78186d564e396c1fb7ef00a4ff553ff982	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-sbcl.lisp	blob	115aed43f09c37b6f1f2283c2e3601af9c2af104
+PERF-07	application service	a02cbd78186d564e396c1fb7ef00a4ff553ff982	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-time.sh	blob	eacde66963ba487c1924820504bc88be2c201cfa
+PERF-07	scanner and initial capacity	de9cb0bef83cbe9a13192dcc24b2049e23cd0e5b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/83-service-heap.ts	blob	50d9145e14b054363ea704081f65caf24ca66856
+PERF-07	scanner and initial capacity	de9cb0bef83cbe9a13192dcc24b2049e23cd0e5b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-ctk.mjs	blob	60f889f4903574e555e424664260a87d1e912351
+PERF-07	scanner and initial capacity	de9cb0bef83cbe9a13192dcc24b2049e23cd0e5b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-drive.py	blob	ebdf744c336462c650d4bcbbb432d89e10032dcd
+PERF-07	scanner and initial capacity	de9cb0bef83cbe9a13192dcc24b2049e23cd0e5b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-probe.mjs	blob	df89c3db0ca2870415e68f4829a405c4c37d8af3
+PERF-07	scanner and initial capacity	de9cb0bef83cbe9a13192dcc24b2049e23cd0e5b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-time.sh	blob	025f69f5d80644f40019c878a55f4259cea9e05d
+PERF-07	preparation before service	4cd68239778c3728c2840641182809df53bd8bb2	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/83-service-heap.ts	blob	c07b756381eb2cb4d3ffdc8ddd1ed4bee8ed6ecb
+PERF-07	preparation before service	4cd68239778c3728c2840641182809df53bd8bb2	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/85-service-prime.ts	blob	07445d7a1c4557ba7b078646e650f353cd13bf9d
+PERF-07	preparation before service	4cd68239778c3728c2840641182809df53bd8bb2	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-ctk.mjs	blob	8f761f3205de6a1370667fd129de50f827b7925f
+PERF-07	preparation before service	4cd68239778c3728c2840641182809df53bd8bb2	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-drive.py	blob	37527d22d792404c7e8538d43208c93ae028814d
+PERF-07	preparation before service	4cd68239778c3728c2840641182809df53bd8bb2	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-probe.mjs	blob	df89c3db0ca2870415e68f4829a405c4c37d8af3
+PERF-07	preparation before service	4cd68239778c3728c2840641182809df53bd8bb2	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py	blob	853905e0f6fe4dda7a3c43077f17048734bca7eb
+PERF-07	preparation before service	4cd68239778c3728c2840641182809df53bd8bb2	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-time.sh	blob	6e5eb074bfb0b0fed13a44314f67d35ae6ae8856
+PERF-07	preparation before service	4cd68239778c3728c2840641182809df53bd8bb2	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/53-drive.py	blob	6a510f50aa7229585dc37aa0c9b3141491edee0e
+PERF-07	preparation before service	4cd68239778c3728c2840641182809df53bd8bb2	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/53-summary.py	blob	e39e26a31a38bb6ec7d92fcf9947e559d9349d3c
+PERF-07	service worker reused by GC-01	b45cc69a99726ef8664c65a9f7e33dfb64602caf	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/83-service-heap.ts	blob	54d0bea05fd6c6fcfe3d4dcbd588db9bb343b3bb
+PERF-07	service worker reused by GC-01	b45cc69a99726ef8664c65a9f7e33dfb64602caf	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-ctk.mjs	blob	21476b942e07148d6b3b565d221275c2cb009ae5
+PERF-07	service worker reused by GC-01	b45cc69a99726ef8664c65a9f7e33dfb64602caf	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-drive.py	blob	6db3c9bd6a862025bf91f417081665dd4b1cc8b4
+PERF-07	service worker reused by GC-01	b45cc69a99726ef8664c65a9f7e33dfb64602caf	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-probe.mjs	blob	df89c3db0ca2870415e68f4829a405c4c37d8af3
+PERF-07	service worker reused by GC-01	b45cc69a99726ef8664c65a9f7e33dfb64602caf	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py	blob	853905e0f6fe4dda7a3c43077f17048734bca7eb
+PERF-07	service worker reused by GC-01	b45cc69a99726ef8664c65a9f7e33dfb64602caf	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-time.sh	blob	6e5eb074bfb0b0fed13a44314f67d35ae6ae8856
+PERF-07	service worker reused by GC-01	b45cc69a99726ef8664c65a9f7e33dfb64602caf	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-worker.mjs	blob	b2beaff5508e637bc120cfcfc413a61775204d23
+PERF-07	stack selection census	3c0dc125962c7f04ae4cf0a06e64d0f2cdfa71d0	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/87-stack-scope.ts	blob	cbb6dc6a3d76e1e9988933d5c84b2a7541569dc3
+PERF-07	stack selection census	3c0dc125962c7f04ae4cf0a06e64d0f2cdfa71d0	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/18-scope.mjs	blob	75ec8acc79dd32fdd091a680458ae03e4d89bf86
+PERF-07	stack dispatch census	23216db20d1a82c8f5addb2c5ba835be06ae867b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/87-stack-scope.ts	blob	cbb6dc6a3d76e1e9988933d5c84b2a7541569dc3
+PERF-07	stack dispatch census	23216db20d1a82c8f5addb2c5ba835be06ae867b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/18-scope.mjs	blob	e8b9bd1883973458d7d9592791e5ff5fa958d146
+PERF-07	stack dispatch census	23216db20d1a82c8f5addb2c5ba835be06ae867b	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/19-scope.py	blob	825731108eb7fddb1541b2ec33fbd0f6218246d6
+PERF-07	service harness used by PERF-08	dff0225c55f63decddc921f5612ed7d94b7cab58	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-ctk.mjs	blob	4aab3d098ca3ec32be59e4e6fb8b775b8396e8ac
+PERF-07	service harness used by PERF-08	dff0225c55f63decddc921f5612ed7d94b7cab58	ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-drive.py	blob	06541dec4197f441e35bd939e73f27731b810433

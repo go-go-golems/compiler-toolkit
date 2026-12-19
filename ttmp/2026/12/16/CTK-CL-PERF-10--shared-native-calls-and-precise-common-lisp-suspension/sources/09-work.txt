@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-calls.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/76-calls.ts, 77-returns.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/77-returns.ts, 90-events.ts (2 .local: this worktree's own)
+r11238 cl/return-app @x64 (job j11241 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11241/log, its last 10 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/return-app: bash -ec TK_CHECKS=1 "$@" ctk python3 -B ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/scripts/06-app.py /home/manuel/ctk-uu/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc check
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11241/enforce on CPUs 0,16,1,17,2,18,3,19,8,24,9,25,10,26,11,27; whole; 2026-12-17T02:51:59.678Z
+    | #gate enforced: 565 of the tree's 11153 files (its declared inputs), traced
+    | PATH ordinary 11 code 351920 0 plans 0 words {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'stackRuns': 0, 'stackCalls': 0, 'stackPeak': 0, 'stackFull': 0, 'stackPublished': 0, 'stackServices': 0, 'stackPeers': 0, 'stackRedirects': 0, 'stackScans': 0, 'stackResumes': 0, 'stackFaults': 0, 'entries': 726, 'regions': 5450, 'invocations': 4166, 'steps': 22938, 'fast': 2258, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 14012, 'wordsOut': 6924}
+    | PATH stack 11 code 356016 16 plans 890 words {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'stackRuns': 62, 'stackCalls': 12, 'stackPeak': 0, 'stackFull': 0, 'stackPublished': 62, 'stackServices': 48, 'stackPeers': 12, 'stackRedirects': 0, 'stackScans': 0, 'stackResumes': 60, 'stackFaults': 0, 'entries': 714, 'regions': 5240, 'invocations': 4138, 'steps': 23148, 'fast': 2272, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 14078, 'wordsOut': 7052}
+    | STOP /event-report/parser.lisp 247 1 SCAN-TO-STRINGS {'visits': 14, 'calls': 0, 'services': 0, 'peers': 0}
+    | STOP /event-report/parser.lisp 29 1 done {'visits': 36, 'calls': 0, 'services': 36, 'peers': 0}
+    | STOP /event-report/summary.lisp 914 2 done {'visits': 12, 'calls': 12, 'services': 12, 'peers': 12}

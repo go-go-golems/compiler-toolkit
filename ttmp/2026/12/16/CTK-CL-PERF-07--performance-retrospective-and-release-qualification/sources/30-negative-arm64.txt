@@ -1,0 +1,33 @@
+r10830 cl/closures @arm64 (job j10832 on bling): 1 item did not pass
+  cl/closures: fail: cl/closures on bling: exited 1; log /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10832/log / cl/closures/ok on bling: 0 passed, expected at least 1; 1 failed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j10832/log, its last 30 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/closures: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/30-probe.mjs control
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10832/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T16:57:37.445Z
+    | #gate enforced: 546 of the tree's 10498 files (its declared inputs), traced
+    | [
+    |   'closure defun done',
+    |   'block scope closure bind literal leave leave done',
+    |   'block literal leave done'
+    | ]
+    | node:internal/modules/run_main:107
+    |     triggerUncaughtException(
+    |     ^
+    |
+    | AssertionError [ERR_ASSERTION]: intentional answer fault
+    |
+    | 42n !== 41n
+    |
+    |     at file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10832/enforce/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/30-probe.mjs:22:45
+    |     at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+    |     at async node:internal/modules/esm/loader:650:26
+    |     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+    |   generatedMessage: false,
+    |   code: 'ERR_ASSERTION',
+    |   actual: 42n,
+    |   expected: 41n,
+    |   operator: 'strictEqual',
+    |   diff: 'simple'
+    | }
+    |
+    | Node.js v26.8.1

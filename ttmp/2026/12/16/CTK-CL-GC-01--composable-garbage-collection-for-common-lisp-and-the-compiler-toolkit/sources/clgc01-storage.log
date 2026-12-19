@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 81-boundary.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/81-boundary.ts, 84-age.local.ts -> ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/84-age.ts, 87-stack-scope.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/87-stack-scope.ts, 88-storage.local.ts -> ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/88-storage.ts, 90-events.ts (7 .local: this worktree's own)
+timing timing/clgc01-storage for compiler-toolkit on tree 35e5f442ca126c92 (HEAD 9200097 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 35e5f442ca126c92 in 10.8 s
+submitted r11122: timing timing/clgc01-storage: 1 items, expected about 6 min (measured times)
+[1:00] r11122: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[2:00] r11122: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[3:00] r11122: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+PASS  timing timing/clgc01-storage (r11122) on tree 35e5f442ca126c92 after 3:59: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 014b75b4a2a6; this checkout is tree 23cf5a3948609660)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11123: at its start 4 cores of other work (j10899 cl/asdf-native-ppcre-preload; j10895 cl/asdf-ppcre-upstream; j10897 cl/asdf-native-ppcre-upstream; j11109 cl/stack-scope), load 5.79 5.69 5.86
+timed job j11123: at its end 3 cores of other work (j10899 cl/asdf-native-ppcre-preload; j10897 cl/asdf-native-ppcre-upstream; j11109 cl/stack-scope), load 6.11 6.14 6.02
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-storage.jsonl, clgc01-storage.state.txt

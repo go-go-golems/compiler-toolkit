@@ -1,0 +1,10 @@
+CONTROL r8844 CANDIDATE r10231
+vm-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+vm-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+native-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+native-x64 native_entries before 658050 after 658050 changed 0 min/max change None None
+native-x64 native_invocations before 79318786 after 79306090 changed 97 min/max change (-30004, '=.5') (29352, 'GET-UNIVERSAL-TIME.3')
+native-arm64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'omitted'): 2}
+native-arm64 native_entries before 658050 after 658050 changed 0 min/max change None None
+native-arm64 native_invocations before 79581634 after 79806148 changed 97 min/max change (-30004, '=.5') (266562, 'GET-UNIVERSAL-TIME.3')
+IDENTITY OR DIAGNOSTIC CHANGES 0

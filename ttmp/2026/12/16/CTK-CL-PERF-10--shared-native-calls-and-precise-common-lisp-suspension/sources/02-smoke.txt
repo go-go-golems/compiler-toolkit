@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-calls.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/gate/76-calls.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-10 for ctk-perf10-conventions on tree 3d2dfbe089a69559 (HEAD 96eed08 + changes): 2 demands, 2 items before listing
+  required    cl/continuations                    x64
+  required    cl/continuations                    arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 3d2dfbe089a69559 in 2.9 s
+uu: copied tree 3d2dfbe089a69559 in 9.9 s
+submitted r11155: test ctk/cl-perf-10: 2 items, expected about 2 min (configured times: no run of these suites measured yet)
+FAIL  test ctk/cl-perf-10 (r11155) on tree 3d2dfbe089a69559 after 0:07: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/continuations: part of test's plan
+  (judged by the expectations it was submitted with, config 12224ee83558; this checkout is tree 8ee27dccbf99bc07)
+FAIL  cl/continuations @x64                uu        checks-off 20 (6 failed)
+      cl/continuations on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j11156/log
+      cl/continuations/checks-off on uu: 20 passed, expected at least 26; 6 failed
+      cl/continuations/checks-on on uu: no record with key "checks-on" (expected at least 26 passed); the records have keys: checks-off
+FAIL  cl/continuations @arm64              bling     checks-off 20 (6 failed)
+      cl/continuations on bling: exited 1; log bling:~/ctk-arm64/gated/jobs/0cfb9f-j11157/log
+      cl/continuations/checks-off on bling: 20 passed, expected at least 26; 6 failed
+      cl/continuations/checks-on on bling: no record with key "checks-on" (expected at least 26 passed); the records have keys: checks-off
+ledger: 2 required items: 0 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     cl/continuations @x64  cl/continuations  [j11156]
+  fail     cl/continuations @arm64  cl/continuations  [j11157]
+  why they failed: npm run gate -- log r11155 (a job's log: --job J)
+  log: npm run gate -- log r11155 cl/continuations@x64
+  log: npm run gate -- log r11155 cl/continuations@arm64

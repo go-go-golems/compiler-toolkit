@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-policy.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate/50-policy.ts, 51-measure.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/gate/51-measure.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/perf03-install for ctk-perf03-policy on tree edc77da1c6bc8a37 (HEAD 4622c43 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree edc77da1c6bc8a37 in 10.9 s
+submitted r10652: timing timing/perf03-install: 1 items, expected about 4 min (measured times)
+[1:00] r10652: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+PASS  timing timing/perf03-install (r10652) on tree edc77da1c6bc8a37 after 1:35: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config fc3543e46627; this checkout is tree be05f4e4942fca60)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j10653: at its start 6 cores of other work (j10547 bench/timed; j10625 test/apps/common-lisp; j10648 cl/residency-repeat-native; j10637 test/apps/common-lisp; j10646 cl/residency-native), load 9.96 8.43 5.42
+timed job j10653: at its end 7 cores of other work (j10547 bench/timed; j10625 test/apps/common-lisp; j10648 cl/residency-repeat-native; j10637 test/apps/common-lisp; j10646 cl/residency-native; j10655 cl/helper-memory), load 11.30 9.30 6.04
+results: /tmp/ctk-perf03-policy/ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/sources/perf03-install.jsonl, perf03-install.state.txt

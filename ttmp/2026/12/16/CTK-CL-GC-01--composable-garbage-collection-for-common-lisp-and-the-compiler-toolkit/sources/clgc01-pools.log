@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 81-boundary.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/81-boundary.ts, 84-age.local.ts -> ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/84-age.ts, 86-pools.local.ts -> ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/86-pools.ts, 90-events.ts (6 .local: this worktree's own)
+timing timing/clgc01-pools for compiler-toolkit on tree 21dd79bfdde4b2fe (HEAD b45cc69 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 21dd79bfdde4b2fe in 11.0 s
+submitted r11101: timing timing/clgc01-pools: 1 items, expected about 8 min (measured times)
+[1:00] r11101: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[2:00] r11101: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[3:00] r11101: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+PASS  timing timing/clgc01-pools (r11101) on tree 21dd79bfdde4b2fe after 3:52: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 88a3fc9a69b2; this checkout is tree 60c134d3c97e7da0)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j11102: at its start 3 cores of other work (j10899 cl/asdf-native-ppcre-preload; j10895 cl/asdf-ppcre-upstream; j10897 cl/asdf-native-ppcre-upstream), load 4.88 5.55 6.42
+timed job j11102: at its end 3 cores of other work (j10899 cl/asdf-native-ppcre-preload; j10895 cl/asdf-ppcre-upstream; j10897 cl/asdf-native-ppcre-upstream), load 4.52 4.99 5.99
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-pools.jsonl, clgc01-pools.state.txt

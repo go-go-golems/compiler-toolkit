@@ -1,12 +1,14 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Activation, Request } from './backend.ts';
-import type { Code } from './bytecode.ts';
+import type { Bytecode } from './bytecode.ts';
 import type { Word } from './heap.ts';
+import { readInputs, type ReadInput } from './native-reads.ts';
 import { needsService, type FunctionSites, type NativePoint, type NativeSites } from './native-abi.ts';
 
 /** Pre-resolved source and destination pairs. All other words stay with
  * the machine until the next service, including debugger-visible slots. */
 export interface Inputs {
+  readonly reads?: readonly ReadInput[];
   readonly args: readonly [number, number][];
   readonly locals: readonly [number, number][];
   readonly functions: readonly [Word, number][];
@@ -23,7 +25,8 @@ type Transfer = { readonly point: NativePoint } & (
 // after a service, which is precisely where this demand propagation stops.
 const bit = (lane: number) => 1n << BigInt(lane);
 
-function projection(code: Code, fn: FunctionSites) {
+function projection(program: Bytecode, fn: FunctionSites) {
+  const code = program.functions[fn.id];
   const { layout, points } = fn;
   const packet = (d: number) => bit(layout.packets[d].offset);
   const local = (id: number) => bit(layout.locals.get(id)!);
@@ -80,7 +83,8 @@ function projection(code: Code, fn: FunctionSites) {
     for (const id of point.active) if (need & local(id)) locals.push([id, layout.locals.get(id)!]);
     for (const [name, offset] of layout.functions) if (need & bit(offset)) functions.push([name, offset]);
     for (let d = 0; d < point.depth; d++) if (need & packet(d)) packets.push([d, layout.packets[d].offset + 1]);
-    return { args, locals, functions, packets };
+    const inputs = { args, locals, functions, packets };
+    return layout.reads ? { ...inputs, reads: readInputs(program, fn, point, inputs) } : inputs;
   };
 }
 
@@ -90,7 +94,7 @@ function projection(code: Code, fn: FunctionSites) {
 export function transfers({ program, functions }: NativeSites) {
   return functions.map(fn => {
     const code = program.functions[fn.id];
-    const inputs = projection(code, fn);
+    const inputs = projection(program, fn);
     const entries = new Map<number, Transfer>();
     for (const pc of fn.resumes) {
       const point = fn.points.get(pc)!;

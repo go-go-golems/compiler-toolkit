@@ -1,0 +1,12 @@
+r10790 cl/registry-proof @x64 (job j10791 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10791/log, its last 10 lines:
+    | REJECTED wrong request
+    | REJECTED regular native substituted for stack
+    | native-x64 by identity {('pass', 'pass'): 21818, ('fail', 'fail'): 10, ('omitted', 'pass'): 1, ('omitted', 'omitted'): 1}
+    | native-x64 native_entries before 658050 after 658050 changed 0 min/max change None None
+    | native-x64 native_invocations before 79318786 after 79306090 changed 97 min/max change (-30004, '=.5') (29352, 'GET-UNIVERSAL-TIME.3')
+    | DETECTED [('native-x64', 'LOAD-PATHNAME.1', 'status', 'omitted', 'pass')]
+    | Verified archived profiles, omission detection and profile separation
+    | REJECTED missing stack sample
+    | REJECTED reordered stack sample
+    | REJECTED budget stack sample

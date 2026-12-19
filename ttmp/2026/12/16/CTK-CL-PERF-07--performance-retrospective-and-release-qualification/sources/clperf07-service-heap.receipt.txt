@@ -1,0 +1,5 @@
+PASS after 4.4 min  timing timing/clperf07-service-heap on ca616400dde18175 (r11064)
+  1 items run
+  (judged by the expectations it was submitted with, config fc11f5b2e400; this checkout is tree 97699de67285bcc3)
+  from HEAD de9cb0b (+changes) on ctk/cl-perf-07-service, worktree /tmp/ctk-perf07-closures
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

@@ -1,0 +1,5 @@
+PASS after 215.6 min  checkpoint worktree on 22c6da2f963e6eba (r10833)
+  2640 items run, 50 already proven; about 1.8 min of job time not spent
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 2f39b5c382f11b14)
+  from HEAD e544e74 on a detached HEAD, worktree /tmp/ctk-perf07-12-integrated
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

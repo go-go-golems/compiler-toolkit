@@ -1,0 +1,19 @@
+label,revision cl023-regions 7fdf658+
+case	size	orders	positive	load_only_crossover_calls_by_order	median_if_positive
+inline	1	6	6	43078,46427,49391,43860,45721,48906	46074.0
+inline	16	6	6	4528,4988,4459,4562,4752,5009	4657.0
+inline	256	6	6	272,253,322,280,321,289	284.5
+numeric	256	6	0	never,never,never,never,never,never	-
+triangular	256	6	6	466,552,522,532,395,541	527.0
+simplex	256	6	6	4,4,5,4,4,5	4.0
+raster	256	6	6	176,200,260,244,219,260	231.5
+promote	256	6	0	never,never,never,never,never,never	-
+store	256	6	0	never,never,never,never,never,never	-
+balanced	256	6	6	657,649,1190,852,792,739	765.5
+order	inline_saving_us	helper_saving_us	min_inline_share_for_positive_steady_saving
+0	4382.86	-756.991	>0.1473
+1	5082.731	-1133.795	>0.1824
+2	4007.09	-1844.822	>0.3153
+3	4283.267	-1467.706	>0.2552
+4	3920.496	-748.333	>0.1603
+5	4083.351	-894.013	>0.1796

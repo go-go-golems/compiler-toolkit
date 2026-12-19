@@ -1,0 +1,8 @@
+r11069 cl/gc-probe @arm64 (job j11071 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11071/log, its last 6 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/gc-probe: node --conditions=ctk-source ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/00-probe.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11071/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T19:01:47.978Z
+    | #gate enforced: 554 of the tree's 11002 files (its declared inputs), traced
+    | Verified Collection, help, compact, scan, slot, one marked pair
+    | Verified build snapshot, shared DAG node, contextual docs, cycle, invalidation

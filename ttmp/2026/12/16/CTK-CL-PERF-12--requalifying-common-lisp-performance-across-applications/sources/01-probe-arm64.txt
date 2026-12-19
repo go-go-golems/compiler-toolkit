@@ -1,0 +1,17 @@
+r11169 cl/impact-probe @arm64 (job j11171 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11171/log, its last 15 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/impact-probe: bash -ec
+    |       TK_CHECKS=1 "$@"
+    |       if command -v sbcl >/dev/null; then
+    |         sbcl --version
+    |         sbcl --noinform --no-sysinit --no-userinit --disable-debugger --load ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/01-probe.lisp \
+    |           --eval "(assert (equal (build-report 0) '(1 2)))" --quit
+    |       else
+    |         echo 'SBCL absent'
+    |       fi probe node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/01-probe.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11171/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T02:30:58.074Z
+    | #gate enforced: 554 of the tree's 11227 files (its declared inputs), traced
+    | IMPACT arm64 vm 326576 0 0
+    | IMPACT arm64 entry 326576 1 158
+    | SBCL absent

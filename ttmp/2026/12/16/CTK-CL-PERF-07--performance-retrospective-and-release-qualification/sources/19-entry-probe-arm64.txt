@@ -1,0 +1,5 @@
+r11126 cl/scope-probe @arm64 (job j11128 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11128/log, its last 3 lines:
+    | #gate enforced: 567 of the tree's 11135 files (its declared inputs), traced
+    | ENTRY [{"unit":1,"id":1,"after":0,"name":"DESCEND","members":1,"entries":1,"continuations":0,"chains":1}]
+    | POSITIVE {"units":1,"functions":2,"top":1,"unnamed":0,"named":1,"specialized":0,"capturedOrVariable":0,"remaining":1,"plans":1,"decisions":1}

@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-private.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/gate/52-private.ts, 60-inputs.ts, 73-jvm.ts, 76-stack.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/gate/76-stack.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk/cl-perf-04 for ctk-perf04-frames on tree dc064b61b719e742 (HEAD 9fbb3ea + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/stack                            x64
+  required    cl/stack                            arm64
+  --also typecheck/apps/common-lisp: test takes it already
+  --also cl/stack: test takes it already
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree dc064b61b719e742 in 4.6 s
+uu: copied tree dc064b61b719e742 in 11.8 s
+submitted r10767: test ctk/cl-perf-04: 3 items, expected under a minute (measured times)
+PASS  test ctk/cl-perf-04 (r10767) on tree dc064b61b719e742 after 0:11: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/common-lisp,cl/stack: part of test's plan
+  (judged by the expectations it was submitted with, config 7e1589eda2e8; this checkout is tree e5b8151622127665)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/stack @x64                        uu        checks-off 20, checks-on 20
+pass  cl/stack @arm64                      bling     checks-off 20, checks-on 20

@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 50-probe.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/50-probe.ts, 51-products.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/gate/51-products.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/perf06-products for ctk-perf06-products on tree bc40bf06d792093d (HEAD 3db8eab + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree bc40bf06d792093d in 9.9 s
+submitted r10778: timing timing/perf06-products: 1 items, expected about 2 min (measured times)
+[1:00] r10778: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[2:03] r10778: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+PASS  timing timing/perf06-products (r10778) on tree bc40bf06d792093d after 2:53: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 33b56bb29693; this checkout is tree 08866171067e36d3)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j10779: at its start 5 cores of other work (j10547 bench/timed; j10758 test/apps/common-lisp; j10760 test/apps/workbench; j10772 cl/registry-sample), load 9.71 6.18 5.88
+timed job j10779: at its end 2 cores of other work (j10758 test/apps/common-lisp), load 7.74 6.92 6.21
+results: /tmp/ctk-perf06-products/ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/sources/perf06-products.jsonl, perf06-products.state.txt

@@ -1,0 +1,7 @@
+r11199 cl/profile-probe @x64 (job j11200 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11200/log, its last 5 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/profile-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl/scripts/04-probe.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11200/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-17T02:42:41.796Z
+    | #gate enforced: 508 of the tree's 11248 files (its declared inputs), traced
+    | Local synchronous inspector callbacks and sample vectors supported v24.18.0

@@ -233,6 +233,43 @@ test('INSPECT navigates and updates a live object through the query stream and r
   } finally { s.close(); }
 });
 
+test('multiple-value arguments read the original packet width, skipping missing elements', t => {
+  const s = new Session(), w = s.world, h = w.heap;
+  t.after(() => s.close());
+  let reads = 0;
+  s.platform().install(w.intern('HOST-WORDS'), 0, () => {
+    const words = [h.integer(1n), h.integer(2n), h.integer(3n)];
+    Object.defineProperty(words, 0, { get() {
+      reads++;
+      delete words[1];
+      words.push(h.integer(4n));
+      return h.integer(1n);
+    } });
+    return words;
+  });
+  const packet = s.evaluate("(multiple-value-call #'values (values) (host-words) (values 5 6))");
+  assert.deepEqual(packet, [1n, 3n, 5n, 6n].map(n => h.integer(n)));
+  assert.equal(reads, 1);
+});
+
+test('caller packets remain roots while a host mutates its private arguments and reenters Lisp', t => {
+  const s = new Session(stress()), w = s.world, h = w.heap;
+  t.after(() => s.close());
+  s.platform().install(w.intern('VISIT-PAIR'), 2, (args, call) => {
+    const [fn, pair] = args;
+    args.length = 0;
+    h.collect();
+    const visit = call.callback(fn, () => [pair]);
+    assert.equal(visit(), 0);
+    h.collect();
+    return [h.get(pair, 0)];
+  });
+  const fn = "(lambda (p) (setf (car p) (1+ (car p))) nil)";
+  assert.deepEqual(s.evaluate(`(visit-pair ${fn} (list 41))`), [h.integer(42n)]);
+  assert.deepEqual(s.evaluate(`(multiple-value-call #'visit-pair (values ${fn} (list 42)))`), [h.integer(43n)]);
+  h.verify();
+});
+
 test('a host callback retains a pending multiple-value exit until the suspended call resumes', () => {
   const s = new Session(stress()), w = s.world, h = w.heap;
   const seen: number[] = [];

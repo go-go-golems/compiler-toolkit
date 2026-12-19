@@ -1,0 +1,39 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 66-region.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/66-region.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-12-region for ctk-perf12-region on tree 3a9c54c0e25aed2c (HEAD 959d311 + changes): 2 demands, 2 items before listing
+  required    cl/region                           x64
+  required    cl/region                           arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 3a9c54c0e25aed2c in 2.8 s
+uu: copied tree 3a9c54c0e25aed2c in 15.2 s
+submitted r11529: test ctk/cl-perf-12-region: 2 items, expected about 50 min (configured times: no run of these suites measured yet)
+[1:02] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 50 min more (configured times: no run of these suites measured yet)
+[2:03] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 50 min more (configured times: no run of these suites measured yet)
+[3:00] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 50 min more (configured times: no run of these suites measured yet)
+[4:07] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 50 min more (configured times: no run of these suites measured yet)
+[5:01] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 45 min more (configured times: no run of these suites measured yet)
+[6:00] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 45 min more (configured times: no run of these suites measured yet)
+[7:05] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 45 min more (configured times: no run of these suites measured yet)
+[8:00] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 45 min more (configured times: no run of these suites measured yet)
+[9:04] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 45 min more (configured times: no run of these suites measured yet)
+[10:04] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 40 min more (configured times: no run of these suites measured yet)
+[11:02] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 40 min more (configured times: no run of these suites measured yet)
+[12:01] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 40 min more (configured times: no run of these suites measured yet)
+[13:00] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 40 min more (configured times: no run of these suites measured yet)
+[14:00] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 40 min more (configured times: no run of these suites measured yet)
+[15:01] r11529: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 35 min more (configured times: no run of these suites measured yet)
+[16:03] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[17:02] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[18:03] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[19:02] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[20:01] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[21:04] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[22:07] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[23:05] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[24:01] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[25:07] r11529: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-12-region (r11529) on tree 3a9c54c0e25aed2c after 26:01: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/region: part of test's plan
+  (judged by the expectations it was submitted with, config 03ee3584f519; this checkout is tree 7d543bb1cabeac65)
+pass  cl/region @x64                       uu        ok 1
+pass  cl/region @arm64                     bling     ok 1

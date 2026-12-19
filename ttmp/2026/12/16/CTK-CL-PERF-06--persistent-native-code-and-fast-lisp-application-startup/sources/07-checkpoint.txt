@@ -1,0 +1,19 @@
+removed .gate.d/51-products.local.ts
+removed .gate.d/50-probe.local.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/cl-perf-06 for ctk-perf06-products on tree d397814fa1d09c27 (HEAD 51bc85f + changes): 3 demands, 3 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    typecheck/packages/run              x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree d397814fa1d09c27 in 3.9 s
+uu: copied tree d397814fa1d09c27 in 9.6 s
+submitted r10798: checkpoint ctk/cl-perf-06: 21 items, expected under a minute (measured times)
+  listed 1 of 1 suites' items on uu in 0.3 s
+PASS  checkpoint ctk/cl-perf-06 (r10798) on tree d397814fa1d09c27 after 0:12: 21 items, 21 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/run,typecheck/packages/run: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 6a455bf40b6b6c2e)
+pass  test/packages/run @x64               uu        checks-off 33, checks-on 33
+pass  test/packages/run @arm64             bling     checks-off 33, checks-on 33
+pass  typecheck/packages/run @x64          uu        ok 1

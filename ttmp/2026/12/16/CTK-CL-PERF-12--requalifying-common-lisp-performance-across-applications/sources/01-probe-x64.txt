@@ -1,0 +1,17 @@
+r11169 cl/impact-probe @x64 (job j11170 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11170/log, its last 15 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/impact-probe: bash -ec
+    |       TK_CHECKS=1 "$@"
+    |       if command -v sbcl >/dev/null; then
+    |         sbcl --version
+    |         sbcl --noinform --no-sysinit --no-userinit --disable-debugger --load ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/01-probe.lisp \
+    |           --eval "(assert (equal (build-report 0) '(1 2)))" --quit
+    |       else
+    |         echo 'SBCL absent'
+    |       fi probe node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/01-probe.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11170/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-17T02:30:58.239Z
+    | #gate enforced: 554 of the tree's 11227 files (its declared inputs), traced
+    | IMPACT x64 vm 326581 0 0
+    | IMPACT x64 entry 326581 1 158
+    | SBCL 2.1.11.debian

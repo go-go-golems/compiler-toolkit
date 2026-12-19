@@ -1,0 +1,31 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-stack.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/gate/76-stack.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-04 for ctk-perf04-frames on tree c2f5d774943c4bce (HEAD 1d883cc + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/stack                            x64
+  required    cl/stack                            arm64
+  --also typecheck/apps/common-lisp: test takes it already
+  --also cl/stack: test takes it already
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree c2f5d774943c4bce in 4.0 s
+uu: copied tree c2f5d774943c4bce in 9.8 s
+submitted r10693: test ctk/cl-perf-04: 3 items, expected about 2 min (measured, and configured for 2 of 3 demands not measured yet)
+FAIL  test ctk/cl-perf-04 (r10693) on tree c2f5d774943c4bce after 0:04: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/common-lisp,cl/stack: part of test's plan
+  (judged by the expectations it was submitted with, config 1bd3d494c013; this checkout is tree a612dabf4713da9b)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+FAIL  cl/stack @x64                        uu        checks-off 10 (2 failed)
+      cl/stack on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j10695/log
+      cl/stack/checks-off on uu: 10 passed, expected at least 12; 2 failed
+      cl/stack/checks-on on uu: no record with key "checks-on" (expected at least 12 passed); the records have keys: checks-off
+FAIL  cl/stack @arm64                      bling     checks-off 10 (2 failed)
+      cl/stack on bling: exited 1; log bling:~/ctk-arm64/gated/jobs/0cfb9f-j10696/log
+      cl/stack/checks-off on bling: 10 passed, expected at least 12; 2 failed
+      cl/stack/checks-on on bling: no record with key "checks-on" (expected at least 12 passed); the records have keys: checks-off
+ledger: 3 required items: 1 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     cl/stack @x64  cl/stack  [j10695]
+  fail     cl/stack @arm64  cl/stack  [j10696]
+  why they failed: npm run gate -- log r10693 (a job's log: --job J)
+  log: npm run gate -- log r10693 cl/stack@x64
+  log: npm run gate -- log r10693 cl/stack@arm64

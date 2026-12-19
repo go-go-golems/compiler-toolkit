@@ -1,4 +1,4 @@
-import { EntryPlan, type Backend, type Deployment, type Executable, type FormGraph, type FormStages } from './backend.ts';
+import { EntryPlan, InstallPlan, programKey, type Backend, type Deployment, type Executable, type FormGraph, type FormStages, type Linkage, type Request } from './backend.ts';
 import { fromCore, type Bytecode, type Code, type Instruction } from './bytecode.ts';
 import { effect } from './native-abi.ts';
 import type { Context, CoreProgram } from './core.ts';
@@ -12,6 +12,17 @@ import { parseKeywords } from './keywords.ts';
 import type { World } from './world.ts';
 
 type Packet = Word[];
+
+function flattenArguments(packets: Packet[]): Word[] {
+  const args: Word[] = [];
+  for (let i = 0; i < packets.length; i++) {
+    if (!(i in packets)) continue;
+    const packet = packets[i];
+    for (let j = 0, n = packet.length; j < n; j++)
+      if (j in packet) args.push(packet[j]);
+  }
+  return args;
+}
 type OnReturn = (values: Packet) => void;
 type Call = { fn: Word; args: Word[] };
 type Primitive = (args: Word[]) => Packet | Call;
@@ -100,9 +111,11 @@ function* names(program: Bytecode): Iterable<Word> {
 }
 
 type Unit = {
+  bytecodeOnly: boolean;
   core: CoreProgram;
   program: Bytecode;
   pending?: ReturnType<EntryPlan['pending']>;
+  image?: { owners: number };
   executable?: Executable;
 };
 
@@ -115,9 +128,12 @@ export class Machine {
   private readonly installed = new Map<Word, Word>();
   private readonly native = {
     linked: 0, released: 0, bytes: 0, liveBytes: 0,
+    stackRuns: 0, stackCalls: 0, stackPeak: 0, stackFull: 0, stackPublished: 0,
+    stackServices: 0, stackPeers: 0, stackRedirects: 0, stackScans: 0, stackResumes: 0, stackFaults: 0,
     entries: 0, regions: 0, invocations: 0, steps: 0, fast: 0, misses: 0, kernelHits: 0, kernelMisses: 0,
     wordsIn: 0, wordsOut: 0, requests: {} as Partial<Record<Instruction['op'], number>>,
   };
+  private readonly leaves = new Map<Word, { allocates: boolean; invoke(args: Word[]): Packet }>();
   private readonly host: ((args: Word[], self: Word) => Packet | Call)[] = [];
   // Only explicitly named operations can be reconnected in a saved image.
   private readonly registrations = new Map<string, HostCode>();
@@ -142,8 +158,11 @@ export class Machine {
     this.world = world;
     const install = (name: string, procedure: Primitive) => this.install(name, procedure);
     const builtins = primitives(world, this);
-    for (const [name, procedure] of builtins)
-      this.install(name.startsWith('SETF:') ? world.setter(world.cl(name.slice(5))) : name, procedure);
+    for (const [name, procedure] of builtins) {
+      const leaf = name === 'CONS' ? 'allocate' :
+        name === 'CAR' || name === 'CDR' || name === 'NTH' ? 'read' : undefined;
+      this.registerHost(name.startsWith('SETF:') ? world.setter(world.cl(name.slice(5))) : name, procedure, leaf);
+    }
     install('FUNCALL', ([fn, ...args]) => {
       if (fn === undefined) fault('FUNCALL requires a function');
       return { fn, args };
@@ -173,8 +192,17 @@ export class Machine {
     return value;
   }
 
-  define(name: string, arity: Arity, procedure: (args: Word[]) => Word[]) {
-    return this.install(name, checked(name, arity, procedure));
+  // Only a checked procedure that cannot call Lisp, mutate existing data
+  // or redirect control may opt in. Bind the exact installed identity.
+  private registerHost(name: string | Word, invoke: (args: Word[]) => Packet, leaf?: 'read' | 'allocate') {
+    const target = this.install(name, invoke);
+    if (leaf) this.leaves.set(target, { allocates: leaf === 'allocate', invoke });
+    return target;
+  }
+
+  /** @internal Include allocations on error paths when declaring a leaf. */
+  define(name: string, arity: Arity, procedure: (args: Word[]) => Word[], leaf?: 'read' | 'allocate') {
+    return this.registerHost(name, checked(name, arity, procedure), leaf);
   }
 
   procedure(procedure: Primitive, name?: string) {
@@ -198,13 +226,20 @@ export class Machine {
   /** @internal The returned map is a weak index. A code module keeps its own Lisp roots. */
   hostCode(): ReadonlyMap<string, HostCode> { return this.registrations; }
 
-  /** Borrow a verified function and its shared literal pool while fn is rooted. */
-  functionCode(fn: Word) {
+  private definition(fn: Word) {
     const { heap } = this.world;
     if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
     const id = Number(heap.integerValue(heap.get(fn, 0)));
     if (id < 0) return;
-    const { program } = this.programs.get(heap.get(fn, 1))!;
+    const unit = this.programs.get(heap.get(fn, 1));
+    if (unit) return { id, unit };
+  }
+
+  /** Borrow a verified function and its shared literal pool while fn is rooted. */
+  functionCode(fn: Word) {
+    const definition = this.definition(fn);
+    if (!definition) return;
+    const { id, unit: { program } } = definition;
     return { code: program.functions[id], program };
   }
 
@@ -226,12 +261,14 @@ export class Machine {
     if (this.world.heap.kind(fn) === 'closure') return this.functionCode(fn)?.code.doc;
   }
 
-  private release(key: Word, { executable }: Unit) {
+  private release(key: Word, { executable, image }: Unit) {
     this.programs.delete(key);
     if (!executable) return;
-    this.native.released++;
-    this.native.liveBytes -= executable.bytes;
     executable.close();
+    if (!image || --image.owners === 0) {
+      this.native.released++;
+      this.native.liveBytes -= executable.bytes;
+    }
   }
   private prune() {
     const { heap } = this.world;
@@ -546,7 +583,7 @@ export class Machine {
       case 'call': case 'mvCall': {
         const start = stack.length - op.count - 1;
         const fn = stack[start][0];
-        const args = stack.slice(start + 1).flat();
+        const args = flattenArguments(stack.slice(start + 1));
         // Keep packets in the caller while parameters or primitive results allocate.
         const result = this.invoke(fn, args);
         stack.length = start;
@@ -634,8 +671,38 @@ export class Machine {
     }
   }
 
-  private original = (symbol: Word, current: Word) =>
-    this.installed.get(symbol) === current && !this.observeCall?.(current);
+  private readonly linkage: Linkage = {
+    resolve: name => {
+      // A primitive's lane always means the installed primitive, even if
+      // someone has replaced that name with a Lisp definition.
+      if (this.installed.has(name)) return;
+      const target = this.world.symbol(name).function.reference;
+      if (target === undefined || this.world.heap.kind(target) !== 'closure') return;
+      const def = this.definition(target);
+      if (def) return { target, id: def.id, core: def.unit.core, program: def.unit.program,
+        bytecodeOnly: def.unit.bytecodeOnly };
+    },
+    binding: name => {
+      const dynamic = this.binding(name);
+      // An unbound dynamic shadows a global. A deferred global's getter
+      // can allocate, so only an already resident reference is admissible.
+      return dynamic ? dynamic.value : this.world.symbol(name).value.reference;
+    },
+    service: target => this.leaves.get(target),
+    entry: target => {
+      if (this.world.heap.kind(target) !== 'closure' || this.observeCall?.(target)) return;
+      const def = this.definition(target);
+      if (!def || def.unit.pending || !def.unit.executable?.substitutable) return;
+      return { id: def.id, executable: def.unit.executable };
+    },
+    matches: (name, current, expected) => {
+      if (expected === undefined) return this.installed.get(name) === current && !this.observeCall?.(current);
+      // Compare first. An old target is just a number and may already be dead.
+      if (current !== expected || this.observeCall?.(current)) return false;
+      const unit = this.definition(current)?.unit;
+      return !!unit && !unit.pending && (!unit.executable || !!unit.executable.substitutable);
+    },
+  };
 
   /** @internal A snapshot copies the live program roots and function documentation.
    * The descriptor references the graph's existing Core, never a source reader or a linker. */
@@ -658,15 +725,21 @@ export class Machine {
     const pending = unit.pending!;
     unit.pending = undefined;
     try {
-      const { select, backend } = pending;
-      if (select && !select({ ...unit.core.lambdas[id].body.span, id, calls: ++pending.calls })) {
-        unit.pending = pending;
-        return;
+      const { select, backend, program } = pending;
+      let target: Backend;
+      if (!select && typeof backend !== 'function') target = backend;
+      else {
+        const entry = { ...unit.core.lambdas[id].body.span, program, id, calls: ++pending.calls };
+        if (select && !select(entry)) {
+          unit.pending = pending;
+          return;
+        }
+        target = typeof backend === 'function' ? backend(entry) : backend;
       }
       // Install the already checked inputs. Retaining a source graph would
       // keep the reader and expansion state reachable through a cold pool.
       const graph = fromCore(unit.core).set('core', unit.core).set('bytecode', unit.program);
-      this.link(unit, graph, backend);
+      this.link(unit, graph, target);
     } catch (cause) {
       unit.pending = pending;
       throw cause;
@@ -674,31 +747,49 @@ export class Machine {
   }
 
   private link<N extends FormStages>(unit: Unit, graph: FormGraph<N>, backend: Backend) {
-    const executable = backend.compile(graph, this.world, this.original);
+    const executable = backend.compile(graph, this.world, this.linkage);
     if (!executable) return;
     unit.executable = executable;
-    this.native.linked++;
-    this.native.bytes += executable.bytes;
-    this.native.liveBytes += executable.bytes;
+    this.account(executable.bytes);
   }
 
-  /** @internal The caller must root the pool through installation. The image path
-   * reconnects an existing pool without running its top-level function. */
-  installPool<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Deployment, enter = false) {
+  private account(bytes: number) {
+    this.native.linked++;
+    this.native.bytes += bytes;
+    this.native.liveBytes += bytes;
+  }
+
+  private register<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Deployment, key?: string) {
     const program = graph.get('bytecode'), { heap } = this.world;
     if (heap.kind(pool) !== 'vector' || heap.length(pool) !== program.literals.length)
       throw Error('invalid program pool');
-    const unit: Unit = { program, core: graph.get('core') };
+    const unit: Unit = { program, core: graph.get('core'), bytecodeOnly: !backend };
     heap.attach(pool, () => names(program));
     this.programs.set(pool, unit);
-    // On a fresh load, publish the entry frame before linking. During
-    // restoration the image owns the roots and supplies the existing closures.
-    const delayed = backend instanceof EntryPlan;
-    if (delayed) unit.pending = backend.pending();
-    if (enter) this.invoke(heap.allocate('closure', [0n, pool]), []);
-    if (backend && !delayed) {
-      this.link(unit, graph, backend);
-      if (enter) this.frames[this.frames.length - 1].executable = unit.executable;
+    if (backend instanceof EntryPlan) unit.pending = backend.pending(key);
+    return unit;
+  }
+
+  /** @internal A verified image already owns all roots and closures. Make
+   * forward references visible before linking, without running initializers. */
+  installPools<N extends FormStages>(pools: ReadonlyMap<Word, FormGraph<N>>, backend?: Deployment, identity?: string) {
+    let ordinal = 0;
+    for (const [pool, graph] of pools) {
+      const key = identity !== undefined && backend instanceof EntryPlan ? programKey(identity, ordinal++) : undefined;
+      this.register(pool, graph, backend, key);
+    }
+    if (backend instanceof InstallPlan) {
+      backend.install(pools, this.world, this.linkage, (owners, targets) => {
+        const image = { owners: owners.length };
+        owners.forEach((pool, i) => {
+          const unit = this.programs.get(pool)!;
+          unit.executable = targets[i];
+          unit.image = image;
+        });
+        this.account(targets[0].bytes);
+      }, identity);
+    } else if (backend && !(backend instanceof EntryPlan)) {
+      for (const [pool, graph] of pools) this.link(this.programs.get(pool)!, graph, backend);
     }
   }
 
@@ -707,7 +798,13 @@ export class Machine {
     const { heap } = this.world;
     return this.drive(() => {
       const pool = heap.allocate('vector', program.literals);
-      this.installPool(pool, graph, backend, true);
+      const unit = this.register(pool, graph, backend);
+      // Publish the initializer frame before any user-provided linker runs.
+      this.invoke(heap.allocate('closure', [0n, pool]), []);
+      if (backend && !(backend instanceof EntryPlan)) {
+        this.link(unit, graph, backend);
+        this.frames[this.frames.length - 1].executable = unit.executable;
+      }
       return undefined;
     });
   }
@@ -742,6 +839,62 @@ export class Machine {
     }
   }
 
+  /** Adopt a suspended segment. No call is replayed. All frames become
+   * collector roots before allocating any observable block identities. */
+  private adopt(root: Frame, chain: NonNullable<Request['chain']>) {
+    const { frames, calls, peak, full } = chain;
+    const { heap } = this.world;
+    const base = this.frames.length - 1;
+    const dynamic = this.dynamic.length;
+    let f = root;
+    for (const [i, state] of frames.entries()) {
+      const { target, args, slots, stack, pc } = state;
+      if (i) {
+        const def = target === undefined ? undefined : this.definition(target);
+        if (!def || target === undefined) throw Error('missing native call target');
+        const { id, unit: { program, executable } } = def;
+        const code = program.functions[id];
+        const supplied = new Map(code.required.map((slot, j) => [slot, args[j]]));
+        f = { executable, id, code, program, pool: heap.get(target, 1), pc, stack, args: supplied,
+          slots, locals: [], dynamic, controls: [] };
+        this.frames.push(f);
+      } else {
+        f.stack = stack;
+        f.slots = slots;
+      }
+      f.pc = pc + Number(i + 1 < frames.length);
+      // Capture bindings predate this activation. A lexical LEAVE may
+      // remove local bindings but can never consume a capture.
+      f.locals = [...slots.keys()].slice(f.code.captures.length);
+    }
+    for (const [i, state] of frames.entries()) {
+      const frame = this.frames[base + i];
+      for (const { start, depth, locals } of state.controls) {
+        const op = frame.code.instructions[start];
+        if (op.op === 'scope') frame.controls.push({ kind: 'scope', depth, locals, dynamic });
+        else if (op.op === 'block') {
+          const key = heap.integer(++this.exitSerial);
+          frame.slots.set(op.id, key);
+          frame.controls.push({ kind: 'block', key, depth, locals, dynamic, pc: op.pc, context: op.context });
+        } else throw Error('unexpected native control region');
+      }
+    }
+    this.calls += calls + chain.services + chain.redirects;
+    this.depth = Math.max(this.depth, base + peak);
+    const stats = this.native;
+    stats.stackRuns++;
+    stats.stackCalls += calls;
+    stats.stackServices += chain.services;
+    stats.stackPeers += chain.peers;
+    stats.stackRedirects += chain.redirects;
+    stats.stackResumes += chain.invocations - 1 - chain.peers;
+    stats.stackScans += chain.scans;
+    stats.stackPeak = Math.max(stats.stackPeak, peak);
+    stats.stackFull += Number(full);
+    stats.stackPublished += frames.length;
+    return f;
+  }
+
   private drive(start: () => Packet | undefined): Packet {
     const floor = this.frames.length, dynamic = this.dynamic.length;
     const previous = this.floor, outer = this.running;
@@ -756,13 +909,22 @@ export class Machine {
       catch (cause) { throw this.dispatchFault(cause); }
       if (direct !== undefined) return direct;
       for (;;) {
-        const frame = this.frames[this.frames.length - 1];
+        let frame = this.frames[this.frames.length - 1];
         const { executable } = frame;
         const entry = frame.pc;
         let op = frame.code.instructions[entry];
         try {
           if (executable) {
             const request = executable.resume(frame.id, frame);
+            const completion = request.chain?.completed;
+            if (request.chain) {
+              // A primitive can fail or collect with a result still outside
+              // the operand stack. Adoption may itself allocate block keys.
+              const keep = completion && this.world.heap.roots(() =>
+                'values' in completion ? completion.values : transferRoots(completion.fault));
+              try { frame = this.adopt(frame, request.chain); }
+              finally { keep?.(); }
+            }
             const service = frame.code.instructions[request.pc];
             if (!service || effect(frame.program, service) === 'direct') throw Error('expected native service point');
             op = service;
@@ -770,7 +932,7 @@ export class Machine {
             const stats = this.native;
             if (entry === 0) stats.entries++;
             stats.regions++;
-            if (request.invoked) stats.invocations++;
+            stats.invocations += request.chain?.invocations ?? Number(request.invoked);
             stats.steps += request.steps;
             stats.fast += request.fast;
             stats.misses += request.misses;
@@ -778,6 +940,16 @@ export class Machine {
             stats.wordsOut += request.wordsOut;
             if (request.kernel === 1) stats.kernelHits++;
             if (request.kernel === -1) stats.kernelMisses++;
+            if (completion) {
+              if (op.op !== 'call') throw Error('expected completed native call');
+              if ('fault' in completion) {
+                stats.stackFaults++;
+                throw completion.fault;
+              }
+              frame.stack.length -= op.count + 1;
+              frame.stack.push(completion.values);
+              continue;
+            }
             stats.requests[op.op] = (stats.requests[op.op] ?? 0) + 1;
             // A callback may collect or enter Lisp. The activation and its
             // service PC have already been published and own all live words.

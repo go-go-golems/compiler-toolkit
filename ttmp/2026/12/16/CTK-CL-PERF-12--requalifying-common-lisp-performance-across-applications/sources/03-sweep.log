@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 87-stack-scope.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/87-stack-scope.ts, 88-impact.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/88-impact.ts, 90-events.ts (4 .local: this worktree's own)
+test ctk/common-lisp-performance-roadmap for compiler-toolkit on tree 7b1abacc00008fd4 (HEAD 60fd82a + changes): 3 demands, 3 items before listing
+  required    cl/impact-ctk                       x64
+  required    cl/impact-ctk                       arm64
+  required    cl/impact-sbcl                      x64
+  --also cl/impact-ctk: test takes it already
+  --also cl/impact-sbcl: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 7b1abacc00008fd4 in 2.6 s
+uu: copied tree 7b1abacc00008fd4 in 9.3 s
+submitted r11251: test ctk/common-lisp-performance-roadmap: 3 items, expected under a minute (measured times)
+[1:00] r11251: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  test ctk/common-lisp-performance-roadmap (r11251) on tree 7b1abacc00008fd4 after 1:00: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/impact-ctk,cl/impact-sbcl: part of test's plan
+  (judged by the expectations it was submitted with, config 4f15cdd1d015; this checkout is tree d02effe50ab82244)
+pass  cl/impact-ctk @x64                   uu        ok 1
+pass  cl/impact-ctk @arm64                 bling     ok 1
+pass  cl/impact-sbcl @x64                  uu        ok 1

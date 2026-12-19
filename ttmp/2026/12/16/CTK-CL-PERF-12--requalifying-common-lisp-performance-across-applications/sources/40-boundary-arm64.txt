@@ -1,0 +1,33 @@
+r11402 cl/vm-packet-boundary @arm64 (job j11404 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11404/log, its last 31 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+    | #gate cl/vm-packet-boundary: bash -ec TK_CHECKS=1 "$@" ctk python3 -B ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/scripts/40-snapshot.py /home/manuel/ctk-arm64/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc check
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11404/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-17T03:40:23.651Z
+    | #gate enforced: 610 of the tree's 11332 files (its declared inputs), traced
+    | 2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4  SHA256SUMS
+    |
+    | added 6 packages in 597ms
+    | PACKETS 42 reentrant 2 resolved apps/common-lisp/src/index.ts
+    | ORDER base {"call":[12,"outer-3","inner-1","inner-2"],"mvCall":[12,"outer-3","inner-1","inner-2"],"hostReads":1,"backend":[2,4]}
+    | e45781a07e38631d8583bd33bd850e5796b66d20f9547f9c55aa8453df6fb685  SHA256SUMS
+    |
+    | added 6 packages in 732ms
+    | PACKETS 42 reentrant 2 resolved apps/common-lisp/src/index.ts
+    | ORDER snapshot {"call":[12,"outer-3","inner-1","inner-2"],"mvCall":[12,"outer-3","inner-1","inner-2"],"hostReads":1,"backend":[2,4]}
+    | f6128ad42102a60ff7478d36ae74fe81105e765bc6e289ea972f23dc8fd68471  SHA256SUMS
+    |
+    | added 6 packages in 643ms
+    | PACKETS 42 reentrant 2 resolved apps/common-lisp/src/index.ts
+    | ORDER multi {"call":[12,"outer-3","inner-1","inner-2"],"mvCall":[14,"inner-1","outer-3"],"hostReads":1,"backend":[2,4]}
+    | 4c7192d36145647bbd6b2da5d4ddb2e119412ae9cf188bf1225d49c02e2013e0  SHA256SUMS
+    |
+    | added 6 packages in 533ms
+    | PACKETS 42 reentrant 2 resolved apps/common-lisp/src/index.ts
+    | ORDER all {"call":[14,"inner-1","outer-3"],"mvCall":[14,"inner-1","outer-3"],"hostReads":1,"backend":[2,6]}
+    | CHECK base {"common": "5b9185aa81bfb02f2b93b0e42a61947ca98008d753dbf006dc70fe4d6a868315", "machine": "9f14e96f49d61776c9994594b33fa4669e286fe21c4d490cae678021e741f530", "manifest": "2182ffca1f6de80f592465bf37f681baefbd6e0ca250c5a30c95478e542316a4"}
+    | CHECK snapshot {"common": "5b9185aa81bfb02f2b93b0e42a61947ca98008d753dbf006dc70fe4d6a868315", "machine": "286a69b01499abf70f724ba992dfa8ab8c5bafeaee678c6c507518ee908b2a98", "manifest": "e45781a07e38631d8583bd33bd850e5796b66d20f9547f9c55aa8453df6fb685"}
+    | CHECK all {"common": "5b9185aa81bfb02f2b93b0e42a61947ca98008d753dbf006dc70fe4d6a868315", "machine": "24697b7edf0f52d517470081ea96bf5150501c67b2c1b037cd7beca43956322e", "manifest": "4c7192d36145647bbd6b2da5d4ddb2e119412ae9cf188bf1225d49c02e2013e0"}
+    | CHECK multi {"common": "5b9185aa81bfb02f2b93b0e42a61947ca98008d753dbf006dc70fe4d6a868315", "machine": "668f67489ac2a5a4b87b7abd4334efd1f75de11f6fc1d00ccf0ca2955fc288cc", "manifest": "f6128ad42102a60ff7478d36ae74fe81105e765bc6e289ea972f23dc8fd68471"}
+    | IMAGE d579868f1e0e1b805a9fb31ed352e323ffce6a4d73f90f5ff8d73b15849933bb v26.8.1
+    | WORK {"PING": {"allocations": 0, "calls": 0, "cells": 0, "instructions": 0, "ops": {}}, "REPORT": {"allocations": 425, "calls": 7255, "cells": 38, "instructions": 50324, "ops": {"vm/argument": 1646, "vm/bind": 3904, "vm/block": 485, "vm/branch": 2612, "vm/call": 5890, "vm/cleanup": 2, "vm/closure": 76, "vm/done": 1270, "vm/drop": 2189, "vm/function": 6066, "vm/global": 1459, "vm/go": 594, "vm/jump": 1339, "vm/leave": 2018, "vm/literal": 2331, "vm/mvBind": 28, "vm/mvCall": 2, "vm/one": 4658, "vm/protect": 2, "vm/read": 10840, "vm/reserve": 20, "vm/resume": 2, "vm/return": 118, "vm/scope": 1734, "vm/set": 754, "vm/tagbody": 259, "vm/values": 26}}}

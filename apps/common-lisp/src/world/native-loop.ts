@@ -2,6 +2,8 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { MidControl, SsaBuilder, type Label } from '@go-go-golems/ctk-mid';
 import type { Bytecode, Code, Instruction } from './bytecode.ts';
 import type { Context } from './core.ts';
+import type { Word } from './heap.ts';
+import type { BoundKernel, Kernel, Lookup } from './kernel.ts';
 import type { FrameLayout, LoopSummary, NativeFunction } from './native-abi.ts';
 import { inlineOperator } from './native-arithmetic.ts';
 import type { World } from './world.ts';
@@ -14,13 +16,15 @@ export interface LoopPlan {
   widths: ReadonlyMap<number, readonly number[]>;
   heads: ReadonlySet<number>;
   transfers: ReadonlyMap<number, Destination>;
-  operators: ReadonlyMap<number, string>;
+  operators: ReadonlyMap<number, string | Kernel>;
+  helpers: ReadonlyMap<Word, BoundKernel>;
+  resultWidth: number;
 }
 
 /** Recognize a private, restartable function. The ordinary flow already
  * verifies depth, lexical scope and nonlocal destinations. Here the extra
  * fact is the width of each packet under successful primitive guards. */
-export function planLoop(program: Bytecode, fn: NativeFunction, layout: FrameLayout, world: World): LoopPlan | undefined {
+export function planLoop(program: Bytecode, fn: NativeFunction, world: World, lookup: Lookup): LoopPlan | undefined {
   const code = program.functions[fn.id], ops = code.instructions;
   if (code.captures.length || code.optional.length || code.rest !== undefined || code.keys ||
       !ops.some(op => op.op === 'go')) return;
@@ -37,9 +41,10 @@ export function planLoop(program: Bytecode, fn: NativeFunction, layout: FrameLay
     blocks.set(op.id, op);
   }
   const widths = new Map<number, number[]>([[0, []]]);
-  const heads = new Set([0]), operators = new Map<number, string>();
+  const heads = new Set([0]), operators = new Map<number, string | Kernel>();
+  const helpers = new Map<Word, BoundKernel>();
   const transfers = new Map<number, Destination>();
-  let backEdges = 0, done = false;
+  let backEdges = 0, resultWidth: number | undefined;
   function join(pc: number, incoming: number[]) {
     if (fn.points.get(pc)?.depth !== incoming.length) return false;
     const before = widths.get(pc);
@@ -81,8 +86,13 @@ export function planLoop(program: Bytecode, fn: NativeFunction, layout: FrameLay
       case 'call': {
         if (op.direct === undefined || before.slice(d - op.count - 1).some(n => n !== 1)) return;
         const operator = inlineOperator(world, op.direct, op.count);
-        if (!operator) return;
-        operators.set(pc, operator);
+        if (operator) operators.set(pc, operator);
+        else {
+          const helper = lookup(op.direct);
+          if (!helper || helper.proof.arity !== op.count) return;
+          operators.set(pc, helper.proof);
+          helpers.set(op.direct, helper);
+        }
         shape.length -= op.count;
         break;
       }
@@ -119,16 +129,16 @@ export function planLoop(program: Bytecode, fn: NativeFunction, layout: FrameLay
         continue;
       }
       case 'done':
-        if (pc !== ops.length - 1 || d !== 1 || before[0] > layout.packets[0].capacity ||
-            point.active.some(id => !direct(id))) return;
-        done = true;
+        if (pc !== ops.length - 1 || d !== 1 || point.active.some(id => !direct(id))) return;
+        resultWidth = before[0];
         continue;
       default: return;
     }
     for (const to of point.normal) if (!join(to, shape)) return;
   }
-  if (!backEdges || !done) return;
-  return { widths, heads, transfers, operators, summary: { points: widths.size, calls: operators.size, backEdges } };
+  if (!backEdges || resultWidth === undefined) return;
+  const summary = { points: widths.size, calls: operators.size, helpers: helpers.size, backEdges };
+  return { widths, heads, transfers, operators, helpers, resultWidth, summary };
 }
 
 /** All operations use the outer dispatcher's representation and guards.
@@ -139,14 +149,14 @@ interface LoopEmission {
   word(x: number | bigint): V;
   load(offset: number): V;
   literal(index: number): V;
-  call(pc: number, operator: string, depth: number, primary: (index: number) => V): { valid: V; value: V };
+  call(pc: number, operator: string | Kernel, depth: number, primary: (index: number) => V): { valid: V; value: V };
   ordinary: Label;
   commit(packet: V[], local: (id: number) => V): void;
 }
 
 // Bound one synchronous speculation to one complete code-space scan, the
 // longest linear traversal exercised by the CL-PPCRE workload (CL-022, section 3).
-const attempts = 0x110000;
+export const attempts = 0x110000;
 
 export function emitLoop(b: AnyBuilder, code: Code, layout: FrameLayout, plan: LoopPlan, out: LoopEmission) {
   const c = new MidControl(b);

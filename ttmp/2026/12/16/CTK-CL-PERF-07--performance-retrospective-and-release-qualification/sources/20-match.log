@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 75-events.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts, 78-composition.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/78-composition.ts, 90-events.ts (4 .local: this worktree's own)
+test ctk/common-lisp-performance-roadmap for compiler-toolkit on tree f96a85bc9fac50d2 (HEAD 31ef389 + changes): 2 demands, 2 items before listing
+  required    run/match-windows                   x64
+  required    run/match-windows                   arm64
+  --also run/match-windows: test takes it already
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree f96a85bc9fac50d2 in 4.2 s
+uu: copied tree f96a85bc9fac50d2 in 12.2 s
+submitted r10887: test ctk/common-lisp-performance-roadmap: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-performance-roadmap (r10887) on tree f96a85bc9fac50d2 after 0:06: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites run/match-windows: part of test's plan
+  (judged by the expectations it was submitted with, config e5fa11763a57; this checkout is tree 589da1dd91105a28)
+pass  run/match-windows @x64               uu        ok 1
+pass  run/match-windows @arm64             bling     ok 1

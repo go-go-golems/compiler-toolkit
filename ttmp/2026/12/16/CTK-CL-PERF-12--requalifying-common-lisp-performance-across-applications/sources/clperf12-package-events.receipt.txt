@@ -1,0 +1,5 @@
+PASS after 11.9 min  timing timing/clperf12-package-events on ac7f1170ae81d0bb (r11396)
+  1 items run
+  (judged by the expectations it was submitted with, config d4118829f943; this checkout is tree bb2b239cefdcbeff)
+  from HEAD e5b69cd (+changes) on a detached HEAD, worktree /tmp/ctk-perf12-event
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

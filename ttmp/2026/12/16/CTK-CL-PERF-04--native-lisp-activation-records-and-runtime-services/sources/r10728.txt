@@ -1,0 +1,25 @@
+r10728 cl/helper-private @x64 (job j10730 on uu): 1 item did not pass
+  cl/helper-private: fail: cl/helper-private on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/log / cl/helper-private/ok on uu: 0 passed, expected at least 1; 1 failed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10730/log, its last 22 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/helper-private: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/scripts/05-private.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T16:40:47.704Z
+    | #gate enforced: 549 of the tree's 10491 files (its declared inputs), traced
+    | CODE {"target":"x64","direct":false,"sitesPerCaller":1,"midCalls":0,"instructions":694,"branches":["  call __ctkw_f0","  call __ctkw_f1","  call __ctkw_f2","  call __ctkw_f3"],"functions":[{"name":"fn0","values":19,"slots":0},{"name":"fn1","values":425,"slots":4},{"name":"get","values":5,"slots":0},{"name":"put","values":6,"slots":0}]}
+    | file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/packages/run/src/window.ts:41
+    |     throw Error('window groups must partition the defined functions');
+    |           ^
+    |
+    | Error: window groups must partition the defined functions
+    |     at linkWindows (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/packages/run/src/window.ts:41:11)
+    |     at Candidate.compileGroup (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/apps/common-lisp/src/world/native.ts:114:21)
+    |     at Candidate.compile (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/apps/common-lisp/src/world/native.ts:98:17)
+    |     at Machine.link (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/apps/common-lisp/src/world/machine.ts:704:32)
+    |     at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/apps/common-lisp/src/world/machine.ts:755:14
+    |     at Machine.drive (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/apps/common-lisp/src/world/machine.ts:851:22)
+    |     at Machine.run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/apps/common-lisp/src/world/machine.ts:749:17)
+    |     at run (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/apps/common-lisp/src/world/session.ts:293:35)
+    |     at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/apps/common-lisp/src/world/session.ts:310:24
+    |     at Heap.scope (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10730/enforce/apps/common-lisp/src/world/heap.ts:131:14)
+    |
+    | Node.js v24.18.0

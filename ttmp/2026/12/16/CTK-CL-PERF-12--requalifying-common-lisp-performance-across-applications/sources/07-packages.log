@@ -1,0 +1,41 @@
+
+added 40 packages in 2s
+22c4276460e1b4a6738285e323b7abd6eaf7c995
+.gate.d/86-services.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/86-services.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 86-services.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-12--requalifying-common-lisp-performance-across-applications/gate/86-services.ts, 90-events.ts (1 .local: this worktree's own)
+test worktree for ctk-perf12-event on tree 35361200b51528fb (HEAD 22c4276 + changes): 3 demands, 3 items before listing
+  required    cl/qual-events-check                x64
+  required    cl/qual-events-check                arm64
+  required    cl/qual-events-reference            x64
+  --also cl/qual-events-check: test takes it already
+  --also cl/qual-events-reference: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 35361200b51528fb in 2.5 s
+uu: copied tree 35361200b51528fb in 10.3 s
+submitted r11385: test worktree: 3 items, expected about 20 min (configured times: no run of these suites measured yet)
+[1:00] r11385: 1 of 3 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[2:02] r11385: 1 of 3 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+  r11385 still active. cl/qual-events-check@x64 failed by submitted rules. cl/qual-events-check on uu: exited 1; log uu:gated/jobs/0cfb9f-j11386/log
+  npm run gate -- log r11385 cl/qual-events-check@x64
+[3:00] r11385: 2 of 3 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[4:02] r11385: 2 of 3 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[5:00] r11385: 2 of 3 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[6:01] r11385: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+FAIL  test worktree (r11385) on tree 35361200b51528fb after 6:52: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/qual-events-check,cl/qual-events-reference: part of test's plan
+  (judged by the expectations it was submitted with, config d4118829f943; this checkout is tree ac7f1170ae81d0bb)
+FAIL  cl/qual-events-check @x64            uu        ok 0 (1 failed)
+      cl/qual-events-check on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j11386/log
+      cl/qual-events-check/ok on uu: 0 passed, expected at least 1; 1 failed
+FAIL  cl/qual-events-check @arm64          bling     ok 0 (1 failed)
+      cl/qual-events-check on bling: exited 1; log bling:~/ctk-arm64/gated/jobs/0cfb9f-j11387/log
+      cl/qual-events-check/ok on bling: 0 passed, expected at least 1; 1 failed
+pass  cl/qual-events-reference @x64        uu        ok 1
+ledger: 3 required items: 1 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     cl/qual-events-check @x64  cl/qual-events-check  [j11386]
+  fail     cl/qual-events-check @arm64  cl/qual-events-check  [j11387]
+  why they failed: npm run gate -- log r11385 (a job's log: --job J)
+  log: npm run gate -- log r11385 cl/qual-events-check@x64
+  log: npm run gate -- log r11385 cl/qual-events-check@arm64

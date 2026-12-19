@@ -1,0 +1,154 @@
+{
+  "kind": "decision",
+  "choice": "vm",
+  "alternatives": [
+    {
+      "study": "leaders",
+      "arm": "frequency",
+      "deltas_ns": [
+        2250672794,
+        4795919084,
+        1119319825,
+        1772636567,
+        2038166544
+      ],
+      "total_deltas_ns": [
+        2922963681,
+        5703441088,
+        1865237532,
+        2608378774,
+        2745255743
+      ],
+      "median_fraction": 0.22246417869009205,
+      "faster": 0,
+      "eligible": false,
+      "reason": "inconsistent or slower steady state"
+    },
+    {
+      "study": "leaders",
+      "arm": "work",
+      "deltas_ns": [
+        627132968,
+        4089567434,
+        2984629950,
+        1108364903,
+        1028487296
+      ],
+      "total_deltas_ns": [
+        1464838882,
+        5047512428,
+        3912641974,
+        2004496076,
+        1992383560
+      ],
+      "median_fraction": 0.1730635974576744,
+      "faster": 0,
+      "eligible": false,
+      "reason": "inconsistent or slower steady state"
+    },
+    {
+      "study": "leaders",
+      "arm": "second",
+      "deltas_ns": [
+        1985015203,
+        3537007709,
+        1734089061,
+        1547927558,
+        1177661274
+      ],
+      "total_deltas_ns": [
+        3332763587,
+        5581664330,
+        3628789713,
+        3074502827,
+        2641533610
+      ],
+      "median_fraction": 0.2654455281829198,
+      "faster": 0,
+      "eligible": false,
+      "reason": "inconsistent or slower steady state"
+    },
+    {
+      "study": "leaders",
+      "arm": "pair",
+      "deltas_ns": [
+        3886191989,
+        3193166416,
+        1100689286,
+        1063509460,
+        995844528
+      ],
+      "total_deltas_ns": [
+        6342988397,
+        5794090254,
+        2974155566,
+        3169745443,
+        3001944123
+      ],
+      "median_fraction": 0.2736685573789319,
+      "faster": 0,
+      "eligible": false,
+      "reason": "inconsistent or slower steady state"
+    },
+    {
+      "study": "guards",
+      "arm": "dense",
+      "deltas_ns": [
+        1184253184,
+        1741441136,
+        1427679043,
+        1121868605
+      ],
+      "total_deltas_ns": [
+        3024842508,
+        3742594434,
+        3251433923,
+        2769111416
+      ],
+      "median_fraction": 0.2580732991442193,
+      "faster": 0,
+      "eligible": false,
+      "reason": "inconsistent or slower steady state"
+    },
+    {
+      "study": "guards",
+      "arm": "omit",
+      "deltas_ns": [
+        2194983655,
+        2720841631,
+        2443627029,
+        2258912263
+      ],
+      "total_deltas_ns": [
+        3875613467,
+        4550078041,
+        4203684060,
+        3735020556
+      ],
+      "median_fraction": 0.33222509476088524,
+      "faster": 0,
+      "eligible": false,
+      "reason": "inconsistent or slower steady state"
+    },
+    {
+      "study": "guards",
+      "arm": "observed",
+      "deltas_ns": [
+        1143017341,
+        1384415135,
+        1506796800,
+        1382381080
+      ],
+      "total_deltas_ns": [
+        2277755688,
+        2883999444,
+        2693371251,
+        2589308118
+      ],
+      "median_fraction": 0.2181253194458851,
+      "faster": 0,
+      "eligible": false,
+      "reason": "inconsistent or slower steady state"
+    }
+  ]
+}

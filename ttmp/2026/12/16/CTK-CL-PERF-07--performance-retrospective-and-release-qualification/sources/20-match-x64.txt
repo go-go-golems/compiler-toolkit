@@ -1,0 +1,8 @@
+r10887 run/match-windows @x64 (job j10888 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10888/log, its last 6 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate run/match-windows: bash -ec "$@"; TK_CHECKS=1 "$@" match node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/20-match.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10888/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T17:31:50.494Z
+    | #gate enforced: 292 of the tree's 10795 files (its declared inputs), traced
+    | MATCH {"arch":"x64","report":[{"name":"leftmost","nodes":6,"inputs":4,"tests":8},{"name":"discriminating","nodes":5,"inputs":4,"tests":6}],"evicted":13824}
+    | MATCH {"arch":"x64","report":[{"name":"leftmost","nodes":6,"inputs":4,"tests":8},{"name":"discriminating","nodes":5,"inputs":4,"tests":6}],"evicted":13824}

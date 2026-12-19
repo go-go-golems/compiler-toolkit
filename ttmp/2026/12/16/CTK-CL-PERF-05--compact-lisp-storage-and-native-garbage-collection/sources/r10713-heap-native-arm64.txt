@@ -1,0 +1,54 @@
+r10713 cl/heap-native @arm64 (job j10716 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j10716/log, its last 52 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/heap-native: node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/heap.test.ts apps/common-lisp/test/native-heap.test.ts
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j10716/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T16:37:49.672Z
+    | #gate enforced: 580 of the tree's 10492 files (its declared inputs), traced
+    | ✔ moving an overlapping range preserves identity, sharing and a cycle (6.734632ms)
+    | ✔ temporary roots unwind on exceptions, while registered owners publish current values (0.779951ms)
+    | ✔ weak reachability is decided only after all strong paths are traversed (0.490032ms)
+    | ✔ growth under a word budget protects pending arguments and charges empty objects (0.449119ms)
+    | ✔ string and bit-vector stores enforce their element types and scalar indices (0.518752ms)
+    | ✔ signed integer storage crosses fixnum and limb boundaries without losing sign extension (0.591215ms)
+    | ✔ Heap a raw limb identical to a live handle neither marks it nor becomes a tagged field (0.254975ms)
+    | ✔ NativeHeap a raw limb identical to a live handle neither marks it nor becomes a tagged field (129.23404ms)
+    | ✔ ratios normalize and retain both bignums through collection and complex construction (0.875695ms)
+    | ✔ complex promotion rounds exact components directly to the common float precision (1.971662ms)
+    | ✔ Heap all directed graphs on three vertices retain exactly the reachable vertices (95.837903ms)
+    | ✔ NativeHeap all directed graphs on three vertices retain exactly the reachable vertices (105.735012ms)
+    | ✔ Heap a deep list spanning the unsigned 16-bit domain is traced iteratively (67.962513ms)
+    | ✔ NativeHeap a deep list spanning the unsigned 16-bit domain is traced iteratively (54.172449ms)
+    | ✔ replacing a byte table with a list under three different collection schedules (19.459145ms)
+    | ℹ defer {"objects":256,"usedWords":768,"capacityWords":1280,"maxWords":1280,"allocations":512,"collections":1,"reclaimedWords":512,"movedWords":768}
+    | ℹ bounded {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":13,"reclaimedWords":512,"movedWords":8690}
+    | ℹ stress {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":513,"reclaimedWords":512,"movedWords":163200}
+    | ✔ Heap verification detects a stale external root and stress exposes an unprotected argument (0.389951ms)
+    | ✔ NativeHeap verification detects a stale external root and stress exposes an unprotected argument (0.170832ms)
+    | ✔ a VM can prune external code only when the last closure releases its shared vector (0.277616ms)
+    | ✔ a dense live set leaves allocation room after pressure with an explicit ceiling (0.31296ms)
+    | ✔ one pending pair fits the allowance but an additional header crosses the hard limit (0.44344ms)
+    | ✔ Heap ordinary quota collection protects repeated initial values and weak arguments in flight (0.26792ms)
+    | ✔ NativeHeap ordinary quota collection protects repeated initial values and weak arguments in flight (0.214896ms)
+    | ✔ Heap a selected continuation can allocate before a second independent reservation is armed (0.295871ms)
+    | ✔ NativeHeap a selected continuation can allocate before a second independent reservation is armed (0.144544ms)
+    | ✔ a prepared reservation is passive between drives and only its owner can release it (0.300144ms)
+    | ✔ Heap compaction preserves sparse world identities and rejects an alias with equal folded halves (14.803326ms)
+    | ✔ NativeHeap compaction preserves sparse world identities and rejects an alias with equal folded halves (15.575966ms)
+    | ✔ Heap a failed trace cannot contaminate retries, image reachability or weak cleanup (0.840831ms)
+    | ✔ NativeHeap a failed trace cannot contaminate retries, image reachability or weak cleanup (0.30512ms)
+    | ✔ Node scan checks borrowed views, exact headers, slots and bounds before use (130.627159ms)
+    | ✔ Heap observes owners before children and marks each cycle once (1.866174ms)
+    | ✔ Heap generated list and cell construction publishes all valid fields together (199.281509ms)
+    | ✔ NativeHeap observes owners before children and marks each cycle once (1.029231ms)
+    | ✔ NativeHeap generated list and cell construction publishes all valid fields together (28.726302ms)
+    | ✔ unpublished construction guards pressure, malformed output and callback reentry (0.807183ms)
+    | ✔ Node trace preserves a Session with live closures, pending cleanup and callbacks, native=false (144.309671ms)
+    | ✔ Node trace preserves a Session with live closures, pending cleanup and callbacks, native=true (81.227649ms)
+    | ℹ tests 37
+    | ℹ suites 0
+    | ℹ pass 37
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 1292.112704

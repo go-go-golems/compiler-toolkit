@@ -232,3 +232,57 @@ Trace store.ts through Home.commit, apply, request, waiting and admit. Inspect t
 ### Technical details
 
 Single-writer store, one immutable incarnation per process name and database, generation per admission, revision per offer, one sequence per request. The first insert of an effect includes the reply, console delta and cursor update.
+
+## Step 5: Carry a native checkpoint across two gate jobs
+
+Committed the kernel in 1c3002d738814d2960811395fa3bc8923a3e722b. The checkpoint for that revision is r11788. The source and destination jobs have their own declared inputs and use the same native CLI protocol as a normal launch.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Implement and verify CTK-OS-003, preserve review evidence and publish a full technical article.
+
+**Inferred user intent** Make the modular compiler and kernel useful to the next contributor and explain their behavior from actual measurements.
+
+### What I did
+
+Added scripts/01-transfer.ts and gate/45-transfer.ts. Captured two independent wc runs at request 3 on uu. Sent their compressed committed histories as a named input to bling. In the second run the harness drops the reply to request 4 and kills the native worker after commit.
+
+### Why
+
+The two independent local comparisons could both pass without any data crossing architectures. The input to the destination must be the precise record that the source produced.
+
+### What worked
+
+`npm run -s gate -- test --base c22d462 --suites task/courier-capture --arch x64 --detach` passed as r11893 in 19 s. `npm run -s gate -- test --base c22d462 --suites task/courier-restore --arch arm64 --detach` passed as r11898 in 12 s. Both runs ended with 27 sequential perform records, eight dots and 12 244. The restarted run used generation 3.
+
+### What didn't work
+
+One `npm run -s gate -- status r11788` returned `gate: no forwarded socket from manuel@uu after 15 s: `. Retry reached the scheduler. During inspection `tail -4 /tmp/ctk-os003-{checkpoint,costs}.log` reported `tail: option used in invalid context -- 4`. Using `tail -n 4` corrected it. `sed -n '1,75p' packages/run/src/web.ts` reported `sed: can't read packages/run/src/web.ts: No such file or directory`. The implementation is under src/run/web.ts.
+
+### What I learned
+
+The same program reaches byte-identical 238-byte images in two different incarnations. The authority must keep its identities outside the serialized guest.
+
+### What was tricky to build
+
+No concurrent writer is transferred. The source closes its database first. A replay of its committed rows reconstructs the destination. This measures a staged move, not a live distributed database.
+
+### What warrants a second pair of eyes
+
+Check the content digests, distinct incarnation IDs and the 1..27 assertion. The transfer fixture includes public example data only.
+
+### What should be done in the future
+
+Finish the cost study and final gate, then preserve the report.
+
+### Code review instructions
+
+Read sources/01-uu.txt and sources/02-bling.txt and trace step() in the script. Filter the capture log with `grep -E 'CAPTURE |SIZE |COURIER_BUNDLE |native on x64'` before submitting restoration.
+
+### Technical details
+
+Linked the ticket gate definitions temporarily. Timing r11896 uses the earlier ticket’s actual 05-courier-costs.mjs. The source program snapshot is 8,802 ASCII characters. At the stop the home has committed a read of 32 bytes and putc(46).
+
+The order and size job `npm run -s gate -- test --base c22d462 --suites task/courier-orders --arch x64 --detach` passed as r11901. I fetched its log after completion and saved the relevant lines as sources/03-orders.txt. Both orders returned 495 and 505 respectively with three stops. At depth 10 the tree run wrote 4,093 frames over 2,047 stops. Full stacks would have contained 20,481 frames. The generated wc WebAssembly occupied 1,493 bytes versus 488 for the ordinary version. The earlier study reported 1,528 bytes. The new input-value count is taken before optimization, so the old optimized input count is not directly comparable.

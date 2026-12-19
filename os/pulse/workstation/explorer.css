@@ -1,0 +1,246 @@
+.cx {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  --hair: var(--line);
+  --ink-3: var(--muted);
+  --tok-str: var(--green);
+  --tok-key: var(--violet);
+  --tok-num: var(--rust);
+  --tok-com: var(--muted);
+  --tok-expr: var(--blue);
+  --tok-punc: var(--muted);
+  --paper: var(--bg);
+  --panel: var(--soft);
+}
+.cx-host {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.cx-head {
+  flex: none;
+  background: var(--soft);
+}
+.cx-head b {
+  letter-spacing: -0.03em;
+}
+.cx-head select {
+  max-width: 34%;
+  flex: 1;
+  font: 12px var(--font-code);
+}
+.cx-head button,
+.cx-strip button,
+.cx-links button {
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 4px 8px;
+}
+.cx [role='alert'] {
+  padding: 6px 12px;
+  color: var(--accent);
+}
+.cx .dstrip {
+  background: var(--bg);
+  min-height: 32px;
+}
+.cx .dtabs {
+  border: none;
+}
+.cx .dtab.on {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.cx .dtab .lbl {
+  font-size: 12px;
+}
+.cx .tilebody {
+  background: var(--bg);
+}
+.cx .dock .row {
+  align-items: stretch;
+  flex-wrap: nowrap;
+  padding: 0;
+}
+.cx .dsplit {
+  overflow: hidden;
+}
+.cx .cx-pane {
+  position: relative;
+  overflow: auto;
+  flex: 1;
+  white-space: normal;
+  min-height: 0;
+  min-width: 0;
+  padding-block: 4px;
+  scrollbar-width: thin;
+}
+.cx .cx-row {
+  display: flex;
+  align-items: baseline;
+  text-align: left;
+  gap: 9px;
+  border: none;
+  border-left: 2px solid transparent;
+  background: none;
+  border-radius: 0;
+  font: 12px/1.7 var(--font-code);
+  padding: 1px 9px;
+  white-space: pre;
+  min-width: max-content;
+  width: 100%;
+}
+.cx .cx-row small {
+  font-size: 11px;
+  flex: none;
+  text-align: right;
+  min-width: 3ch;
+}
+.cx .cx-row:disabled {
+  opacity: 1;
+}
+.cx .cx-row:hover:not(:disabled),
+.cx .cx-related {
+  background: var(--soft);
+}
+.cx .cx-byte.cx-selected .cx-row,
+.cx .cx-selected,
+.cx .cx-row.cx-selected:hover {
+  background: color-mix(in srgb, var(--blue) 11%, var(--bg));
+  border-left-color: var(--blue);
+}
+.cx .cx-selected small {
+  color: var(--blue);
+}
+.cx .cx-row strong,
+.cx .cx-row .cx-hot {
+  color: var(--rust);
+}
+.cx .cx-hot {
+  font-weight: 700;
+}
+.cx .cx-byte {
+  display: flex;
+  align-items: center;
+  min-width: max-content;
+}
+.cx .cx-byte .cx-row {
+  flex: 1;
+  width: auto;
+}
+.cx .cx-link {
+  border: none;
+  background: none;
+  color: var(--blue);
+  font: 12px var(--font-code);
+  padding: 3px 8px;
+}
+.cx .cx-link:hover {
+  text-decoration: underline;
+}
+.cx .cx-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg);
+  padding: 3px 8px 6px;
+  position: sticky;
+  top: -4px;
+  left: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.cx .cx-strip small,
+.cx .cx-note {
+  font-size: 11px;
+}
+.cx .cx-note {
+  display: block;
+  padding: 5px 10px;
+  color: var(--muted);
+  background: var(--soft);
+}
+.cx .cx-added {
+  background: color-mix(in srgb, var(--green) 9%, var(--bg));
+}
+.cx .cx-removed {
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg));
+}
+.cx .cx-compiler select {
+  flex: 1;
+  min-width: 9ch;
+  max-width: 100%;
+  font: 12px var(--font-code);
+}
+.cx .cx-module {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.cx .cx-module b {
+  color: var(--green);
+}
+.cx .cx-emitted .cx-origin {
+  color: var(--blue);
+}
+.cx .cx-emitted i,
+.cx .cx-compiler i {
+  flex: 1;
+}
+.cx .cx-graph {
+  width: max-content;
+  min-width: 100%;
+  text-align: center;
+}
+.cx .node {
+  cursor: pointer;
+}
+.cx .cx-graph .node.sel rect {
+  stroke: var(--blue);
+}
+.cx .cx-graph .st.on {
+  fill: var(--blue);
+  font-weight: bold;
+}
+.cx .cx-details {
+  padding: 8px 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.cx .cx-details code,
+.cx .cx-details small {
+  display: block;
+}
+.cx .cx-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  flex-wrap: wrap;
+}
+.cx .cx-links small {
+  min-width: 105px;
+}
+.cx .cx-runtime {
+  font-size: 12px;
+}
+.cx .cx-runtime .cx-row small {
+  min-width: 6ch;
+}
+.cx p {
+  margin: 8px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cx output {
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 10px;
+  border-top: 1px solid var(--line);
+}

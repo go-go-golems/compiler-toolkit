@@ -1,0 +1,94 @@
+You are one of nine writers of *Programmable Operating Systems: modern OS design, built in WebAssembly*, an executable
+textbook that teaches modern operating systems by building small ones that run in WebAssembly in one HTML page.
+You write 3 chapters, in this order, finishing each before starting the next: Chapter 8, "IPC and microkernels"; Chapter 9, "Files, namespaces and asynchronous I/O"; Chapter 10, "Protection and capabilities".
+Other writers are writing the other chapters at the same time; their files are not yours.
+
+First read /home/claude/book/STYLE.md completely and follow it exactly. Then read chapters/00-preface.md and
+chapters/01-virtual.md, which set the house style, and skim lib/machine.js, lib/os0.js, lib/draw.js and
+sketches/01-virtual/stepper.js, which are the models for your code. Chapter 2 (the compiler toolkit, Mid, passes,
+provenance) and Chapter 3 (loading, ABIs, handles) are being written now; STYLE.md §5 lists the terms they define,
+and you may use those terms.
+
+Load the textbook-authoring skill before drafting if your tools allow it (Skill tool, anthropic-skills:textbook-authoring);
+STYLE.md §3 summarises it. No chapter ships before a newcomer reads it; the coordinator runs that review per part and
+will send you its report; then you write review notes and revise.
+
+Table of contents of the whole book, for cross-references with [Chapter N](lab:book?ch=N):
+  P. How to read this book (00-preface)
+  1. What is an operating system when the machine is virtual? (01-virtual)
+  2. The compiler toolkit: IRs, passes, interpreters and provenance (02-bench)
+  3. Loading, linking and the system-call boundary (03-loading)
+  4. Processes and isolation without an MMU (04-processes)
+  5. Control as data: threads, coroutines and continuations (05-continuations)
+  6. Preemption and scheduling (06-scheduling)
+  7. Memory management (07-memory)
+  8. IPC and microkernels (08-ipc)
+  9. Files, namespaces and asynchronous I/O (09-files)
+  10. Protection and capabilities (10-capabilities)
+  11. Extensible kernels (11-extensible)
+  12. Verified in-kernel virtual machines (12-verifiers)
+  13. Language-based operating systems (13-language)
+  14. Components, live update and hot code loading (14-liveupdate)
+  15. Observability, record/replay and determinism (15-replay)
+  16. Distributed operating systems and process migration (16-distributed)
+  17. Mobile processes and mobile code (17-mobile)
+  18. Migrating continuations and closures (18-migration)
+  19. Distributed object capabilities (19-ocap)
+  20. Persistence and the single-level store (20-persistence)
+  21. Multi-tenant edge and serverless runtimes (21-edge)
+  22. Verification-driven OS design (22-verification)
+  23. Open problems (23-frontiers)
+
+=== Chapter 8: IPC and microkernels (slug 08-ipc, Part II) ===
+One line: Synchronous and asynchronous messages, typed channels and the microkernel argument. OS-4.
+Its example operating system or piece of one: OS-4 Postbox, in lib/os4.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Inter-process communication: synchronous messages (send, receive, call and reply) and asynchronous ones (queues, rings), endpoints, copying versus sharing. The microkernel argument: put only address spaces, threads and IPC in the kernel and everything else in processes (Liedtke 1995, on why IPC must be fast; seL4, the verified L4); Singularity's channel contracts (state machines that type each channel, Fähndrich et al. 2006); the multikernel (Barrelfish 2009): a machine as a network of cores that share nothing. Typed IPC on Wasm: the Component Model's canonical ABI lifts and lowers values across a boundary (Chapter 3), and WASI 0.3 adds stream and future. Build OS-4: a microkernel in which the console and a file server are separate instances; clients talk to them only through typed messages that the kernel copies between instances; count crossings and bytes copied per request, and compare a copying channel with a shared ring buffer. Draw message sequences.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/08-ipc.js): inter-process communication (IPC), message, endpoint, synchronous IPC, asynchronous IPC, microkernel, monolithic kernel, server (as a process), channel contract, ring buffer, zero-copy.
+
+Sources to open and cite (record each in refs/08-ipc.js; reuse existing ids where noted): Liedtke, On µ-Kernel Construction (SOSP 1995); Klein et al., seL4: Formal Verification of an OS Kernel (SOSP 2009); Hunt and Larus, Singularity: Rethinking the Software Stack (OSR 2007); Fähndrich et al., Language Support for Fast and Reliable Message-based Communication in Singularity OS (EuroSys 2006); Baumann et al., The Multikernel (SOSP 2009); Tanenbaum–Torvalds debate (1992) as history; the Component Model canonical ABI; WASI 0.3 (stream, future).
+
+Sketch ideas (adapt freely): an OS-4 message sequence stepper; a copy-versus-ring comparison with counters.
+Frontier paragraph: Completion-based async across component boundaries.
+
+Write to chapters/08-ipc.md, figs/08-ipc/, sketches/08-ipc/, checks/08-ipc.js, refs/08-ipc.js,
+glossary/08-ipc.js and your lib/ modules. Use work/08-ipc/ for scratch.
+
+=== Chapter 9: Files, namespaces and asynchronous I/O (slug 09-files, Part II) ===
+One line: A virtual file system, per-process namespaces in the style of Plan 9, and readiness versus completion I/O.
+Its example operating system or piece of one: a namespace and file layer for OS-4 (lib/fs9.js).
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Files and directories as the classic abstraction: a virtual file system (VFS) interface, inodes and directory entries, paths and their resolution; durability and journaling in one section. Plan 9's per-process namespaces: every process composes its own tree with bind and mount, union directories, everything as a file served over 9P; namespaces as a form of capability (what a process cannot name it cannot use, Chapter 3). Wanix brings this to the browser (OPFS as the disk). Asynchronous I/O: readiness (select, poll, epoll: tell me when I can) versus completion (io_uring: do it and tell me when done), and why completion suits a Wasm kernel whose guests suspend (Chapter 5). Build: a VFS with an in-memory store, per-process namespaces with bind and union directories for OS-4's file server, and a completion queue for asynchronous reads; count crossings for readiness- and completion-style programs.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/09-files.js): file system, virtual file system (VFS), inode, directory entry, path resolution, journaling, namespace, bind, union directory, 9P, readiness I/O, completion I/O, completion queue.
+
+Sources to open and cite (record each in refs/09-files.js; reuse existing ids where noted): OSTEP chapters 39–42; Pike et al., Plan 9 from Bell Labs (1995) and The Use of Name Spaces in Plan 9 (1993); Wanix (github.com/tractordev/wanix); Axboe, Efficient IO with io_uring (2019); Linux epoll(7); McKusick et al. on FFS (1984) for one paragraph.
+
+Sketch ideas (adapt freely): a namespace builder (bind and union, with the resulting tree per process); a readiness-versus-completion race with counters.
+Frontier paragraph: Namespaces as capabilities; persistent browser storage as a disk.
+
+Write to chapters/09-files.md, figs/09-files/, sketches/09-files/, checks/09-files.js, refs/09-files.js,
+glossary/09-files.js and your lib/ modules. Use work/09-files/ for scratch.
+
+=== Chapter 10: Protection and capabilities (slug 10-capabilities, Part II) ===
+One line: ACLs and capabilities, the confused deputy, attenuation, membranes and revocation. OS-5.
+Its example operating system or piece of one: OS-5 Keys, in lib/os5.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Protection as the access matrix (Lampson 1971): rows of subjects, columns of objects; stored by column it is an access control list, by row a list of capabilities (Dennis and Van Horn 1966). The confused deputy (Hardy 1988): a compiler service that writes a billing file with its own authority on behalf of a caller; ambient authority (Chapter 3) causes it; capabilities fix it because the caller passes the authority it holds. The principle of least authority; attenuation (deriving a weaker capability), revocation through a caretaker (Redell), membranes; object capabilities (Miller 2006) and the myths (Miller, Yee, Shapiro 2003). Systems: KeyKOS and EROS, CHERI's hardware capabilities, Fuchsia's Zircon handles with rights; on Wasm: unforgeable references (externref) and Component Model resources; PatchOS grants revoked on restart. Build OS-5: unforgeable handles with rights masks, attenuation, a caretaker for revocation; the confused-deputy attack against an ACL version and its failure against the capability version.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/10-capabilities.js): access matrix, access control list (ACL), confused deputy, principle of least authority (POLA), attenuation, revocation, caretaker, membrane, object capability, rights.
+
+Sources to open and cite (record each in refs/10-capabilities.js; reuse existing ids where noted): Lampson, Protection (1971); Dennis and Van Horn, Programming Semantics for Multiprogrammed Computations (CACM 1966); Hardy, The Confused Deputy (1988); Levy, Capability-Based Computer Systems (1984, free online); Shapiro, Smith and Farber, EROS (SOSP 1999); Miller, Robust Composition (PhD thesis, 2006); Miller, Yee and Shapiro, Capability Myths Demolished (2003); Watson et al., CHERI (IEEE S&P 2015); Fuchsia Zircon handles and rights documentation; Redell, Naming and Protection in Extensible Operating Systems (1974) for revocation.
+
+Sketch ideas (adapt freely): a confused-deputy stepper (ACL and capability versions side by side); a capability graph explorer showing attenuation and revocation.
+Frontier paragraph: Capability-native Wasm components; CHERI under Wasm.
+
+Write to chapters/10-capabilities.md, figs/10-capabilities/, sketches/10-capabilities/, checks/10-capabilities.js, refs/10-capabilities.js,
+glossary/10-capabilities.js and your lib/ modules. Use work/10-capabilities/ for scratch.
+
+Work until done means done (STYLE.md §13) for every chapter. Then reply with a short summary per chapter: sections,
+figures, sketches, what the chapter measured or found in a source's code, and anything you could not verify.

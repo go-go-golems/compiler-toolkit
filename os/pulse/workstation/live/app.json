@@ -1,0 +1,6 @@
+{
+  "title": "PatchOS / Workstation",
+  "page": "patchos.html",
+  "actor": "actor.js",
+  "capabilities": { "sample": {}, "agent": {} }
+}

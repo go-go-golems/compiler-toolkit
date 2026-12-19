@@ -1,0 +1,94 @@
+You are one of nine writers of *Programmable Operating Systems: modern OS design, built in WebAssembly*, an executable
+textbook that teaches modern operating systems by building small ones that run in WebAssembly in one HTML page.
+You write 3 chapters, in this order, finishing each before starting the next: Chapter 11, "Extensible kernels"; Chapter 12, "Verified in-kernel virtual machines"; Chapter 13, "Language-based operating systems".
+Other writers are writing the other chapters at the same time; their files are not yours.
+
+First read /home/claude/book/STYLE.md completely and follow it exactly. Then read chapters/00-preface.md and
+chapters/01-virtual.md, which set the house style, and skim lib/machine.js, lib/os0.js, lib/draw.js and
+sketches/01-virtual/stepper.js, which are the models for your code. Chapter 2 (the compiler toolkit, Mid, passes,
+provenance) and Chapter 3 (loading, ABIs, handles) are being written now; STYLE.md §5 lists the terms they define,
+and you may use those terms.
+
+Load the textbook-authoring skill before drafting if your tools allow it (Skill tool, anthropic-skills:textbook-authoring);
+STYLE.md §3 summarises it. No chapter ships before a newcomer reads it; the coordinator runs that review per part and
+will send you its report; then you write review notes and revise.
+
+Table of contents of the whole book, for cross-references with [Chapter N](lab:book?ch=N):
+  P. How to read this book (00-preface)
+  1. What is an operating system when the machine is virtual? (01-virtual)
+  2. The compiler toolkit: IRs, passes, interpreters and provenance (02-bench)
+  3. Loading, linking and the system-call boundary (03-loading)
+  4. Processes and isolation without an MMU (04-processes)
+  5. Control as data: threads, coroutines and continuations (05-continuations)
+  6. Preemption and scheduling (06-scheduling)
+  7. Memory management (07-memory)
+  8. IPC and microkernels (08-ipc)
+  9. Files, namespaces and asynchronous I/O (09-files)
+  10. Protection and capabilities (10-capabilities)
+  11. Extensible kernels (11-extensible)
+  12. Verified in-kernel virtual machines (12-verifiers)
+  13. Language-based operating systems (13-language)
+  14. Components, live update and hot code loading (14-liveupdate)
+  15. Observability, record/replay and determinism (15-replay)
+  16. Distributed operating systems and process migration (16-distributed)
+  17. Mobile processes and mobile code (17-mobile)
+  18. Migrating continuations and closures (18-migration)
+  19. Distributed object capabilities (19-ocap)
+  20. Persistence and the single-level store (20-persistence)
+  21. Multi-tenant edge and serverless runtimes (21-edge)
+  22. Verification-driven OS design (22-verification)
+  23. Open problems (23-frontiers)
+
+=== Chapter 11: Extensible kernels (slug 11-extensible, Part III) ===
+One line: Why kernels accept foreign code, and four ways to make it safe: Synthesis, packet filters, SPIN, the exokernel and proof-carrying code.
+Its example operating system or piece of one: an event filter for OS-4's message bus (lib/filter11.js).
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Why an operating system accepts code from its users at all: to put a computation next to the data it needs (a packet filter in the network path) or to replace a policy the kernel's designers got wrong for some application. Four ways to make that safe: trust (load a module and hope), hardware (run it in its own address space), language (a type-safe language the kernel checks or compiles), and proof (the code carries a proof the kernel checks). Synthesis (runtime code generation, specialising kernel paths to the values at hand), the BSD Packet Filter (a small register VM in the kernel), SPIN (Modula-3 extensions linked into the kernel), the exokernel and DPF (application-level resource management; filters compiled to machine code), proof-carrying code and typed assembly language. Build: a tiny filter language, interpreted and then compiled to Wasm and specialised with constant folding (compiler-toolkit's fold), loaded into OS-4's bus; measure steps per message for the interpreted and the compiled filter.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/11-extensible.js): extensible kernel, extension, packet filter, runtime code generation, partial evaluation (specialisation), exokernel, proof-carrying code (PCC), typed assembly language (TAL).
+
+Sources to open and cite (record each in refs/11-extensible.js; reuse existing ids where noted): Massalin and Pu, Threads and Input/Output in the Synthesis Kernel (SOSP 1989); McCanne and Jacobson, The BSD Packet Filter (USENIX Winter 1993); Bershad et al., Extensibility, Safety and Performance in the SPIN Operating System (SOSP 1995); Engler, Kaashoek and O'Toole, Exokernel (SOSP 1995); Engler and Kaashoek, DPF (SIGCOMM 1996); Necula and Lee, Safe Kernel Extensions Without Run-Time Checking (OSDI 1996); Necula, Proof-Carrying Code (POPL 1997); Morrisett et al., From System F to Typed Assembly Language (POPL 1998); Xkernel (OSDI 2026) as a modern Synthesis.
+
+Sketch ideas (adapt freely): a filter interpreted versus compiled, with steps per message; a specialisation view (the filter before and after folding).
+Frontier paragraph: Specialising running kernels (Xkernel, OSDI 2026).
+
+Write to chapters/11-extensible.md, figs/11-extensible/, sketches/11-extensible/, checks/11-extensible.js, refs/11-extensible.js,
+glossary/11-extensible.js and your lib/ modules. Use work/11-extensible/ for scratch.
+
+=== Chapter 12: Verified in-kernel virtual machines (slug 12-verifiers, Part III) ===
+One line: eBPF and its verifier: abstract interpretation, bounded loops, helpers and maps; a verifier as a compiler pass. OS-6.
+Its example operating system or piece of one: OS-6 Sieve, in lib/os6.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+eBPF as the industrial descendant of Chapter 11: an instruction set (RFC 9669), a loader, a verifier, a JIT, maps for state and helpers or kfuncs as the narrow interface to the kernel; what Linux uses it for (networking with XDP, tracing, security, storage with XRP, scheduling with sched_ext). The verifier as abstract interpretation: a lattice of facts per register (types, value ranges, known bits), transfer functions per instruction, joins at merges, and the cost of exploring paths; bounded loops; soundness (accepts nothing unsafe) and precision (rejects little that is safe). Research on the verifier itself: PREVAIL, State Embedding, Agni, Jitterbug for the JIT; moving safety elsewhere: Rex (safe Rust extensions with runtime enforcement), KFlex, VEP, BeePL, verifier-safe DSLs; bpftime runs the model in user space; compiler-toolkit's apps/scx checks slice bounds before emitting BPF. Build OS-6: a verifier pass over a restricted dialect of the book's Wasm (or Mid) that tracks intervals for every local and stack slot, proves every memory access in bounds and every loop bounded, and admits extensions into OS-4 or OS-3; show one safe program it wrongly rejects and the precision fix.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/12-verifiers.js): eBPF, verifier, abstract interpretation, abstract domain, lattice, join, transfer function, interval analysis, widening, soundness, precision (of a verifier), helper function, map (eBPF), JIT compiler.
+
+Sources to open and cite (record each in refs/12-verifiers.js; reuse existing ids where noted): RFC 9669 (BPF instruction set); Linux BPF verifier documentation (docs.kernel.org/bpf/verifier.html); Gershuni et al., PREVAIL (PLDI 2019); Sun and Su, Validating the eBPF Verifier via State Embedding (OSDI 2024); Vishwanathan et al., Agni (CAV 2023); Nelson et al., Jitterbug (OSDI 2020); Jia et al., Rex (USENIX ATC 2025); KFlex (SOSP 2024); VEP (NSDI 2025); Zheng et al., bpftime (OSDI 2025); Møller and Schwartzbach, Static Program Analysis (free online); Rice, Learning eBPF; compiler-toolkit apps/scx.
+
+Sketch ideas (adapt freely): a verifier stepper (intervals per instruction, the join at a loop head, accept or reject); an extension loader that runs admitted programs.
+Frontier paragraph: Lean-proved JIT operations (Kops, 2026 preprint); verifier-checked code from language models.
+
+Write to chapters/12-verifiers.md, figs/12-verifiers/, sketches/12-verifiers/, checks/12-verifiers.js, refs/12-verifiers.js,
+glossary/12-verifiers.js and your lib/ modules. Use work/12-verifiers/ for scratch.
+
+=== Chapter 13: Language-based operating systems (slug 13-language, Part III) ===
+One line: Software-isolated processes, single address spaces, state spill and framekernels: types as the protection boundary. OS-7.
+Its example operating system or piece of one: OS-7 Monolingual, in lib/os7.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+When the language is the protection boundary: Lisp machines, Smalltalk, Oberon, Inferno's Dis, JX; Singularity's software-isolated processes (verified bytecode, no shared memory, typed channels) and Midori; Rust kernels: Tock, RedLeaf, Theseus (intralingual design; state spill: one component holding state for another, which blocks live update and recovery), Asterinas (the framekernel: unsafe code confined to a small framework). The trusted computing base and how to measure it. Build OS-7: several processes compiled into one Wasm module and one memory, kept apart by the types and checks of the code that produced them, against OS-1's instance per process; measure crossings, steps and the size of the trusted code in both; show the failure mode when the compiler that enforces isolation has a bug.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/13-language.js): language-based operating system, software-isolated process (SIP), single address space operating system, trusted computing base (TCB), state spill, intralingual design, framekernel.
+
+Sources to open and cite (record each in refs/13-language.js; reuse existing ids where noted): Hunt and Larus, Singularity (OSR 2007); Wirth and Gutknecht, Project Oberon; Dorward et al., The Inferno Operating System (1997); Levy et al., Multiprogramming a 64 kB Computer Safely and Efficiently (Tock, SOSP 2017); Narayanan et al., RedLeaf (OSDI 2020); Boos et al., Theseus (OSDI 2020); Peng et al., Asterinas (USENIX ATC 2025); Nebulet (id nebulet exists); Duffy's Midori blog series.
+
+Sketch ideas (adapt freely): one module versus many instances: the same workload in both, with crossings and TCB size; a state-spill demonstration.
+Frontier paragraph: Verified Rust kernels; eBPF inside memory-safe kernels.
+
+Write to chapters/13-language.md, figs/13-language/, sketches/13-language/, checks/13-language.js, refs/13-language.js,
+glossary/13-language.js and your lib/ modules. Use work/13-language/ for scratch.
+
+Work until done means done (STYLE.md §13) for every chapter. Then reply with a short summary per chapter: sections,
+figures, sketches, what the chapter measured or found in a source's code, and anything you could not verify.

@@ -1,0 +1,60 @@
+You are one of nine writers of *Programmable Operating Systems: modern OS design, built in WebAssembly*, an executable
+textbook that teaches modern operating systems by building small ones that run in WebAssembly in one HTML page.
+You write one chapter: Chapter 3, "Loading, linking and the system-call boundary".
+Other writers are writing the other chapters at the same time; their files are not yours.
+
+First read /home/claude/book/STYLE.md completely and follow it exactly. Then read chapters/00-preface.md and
+chapters/01-virtual.md, which set the house style, and skim lib/machine.js, lib/os0.js, lib/draw.js and
+sketches/01-virtual/stepper.js, which are the models for your code. Chapter 2 (the compiler toolkit, Mid, passes,
+provenance) and Chapter 3 (loading, ABIs, handles) are being written now; STYLE.md §5 lists the terms they define,
+and you may use those terms.
+
+Load the textbook-authoring skill before drafting if your tools allow it (Skill tool, anthropic-skills:textbook-authoring);
+STYLE.md §3 summarises it. No chapter ships before a newcomer reads it; the coordinator runs that review per part and
+will send you its report; then you write review notes and revise.
+
+Table of contents of the whole book, for cross-references with [Chapter N](lab:book?ch=N):
+  P. How to read this book (00-preface)
+  1. What is an operating system when the machine is virtual? (01-virtual)
+  2. The compiler toolkit: IRs, passes, interpreters and provenance (02-bench)
+  3. Loading, linking and the system-call boundary (03-loading)
+  4. Processes and isolation without an MMU (04-processes)
+  5. Control as data: threads, coroutines and continuations (05-continuations)
+  6. Preemption and scheduling (06-scheduling)
+  7. Memory management (07-memory)
+  8. IPC and microkernels (08-ipc)
+  9. Files, namespaces and asynchronous I/O (09-files)
+  10. Protection and capabilities (10-capabilities)
+  11. Extensible kernels (11-extensible)
+  12. Verified in-kernel virtual machines (12-verifiers)
+  13. Language-based operating systems (13-language)
+  14. Components, live update and hot code loading (14-liveupdate)
+  15. Observability, record/replay and determinism (15-replay)
+  16. Distributed operating systems and process migration (16-distributed)
+  17. Mobile processes and mobile code (17-mobile)
+  18. Migrating continuations and closures (18-migration)
+  19. Distributed object capabilities (19-ocap)
+  20. Persistence and the single-level store (20-persistence)
+  21. Multi-tenant edge and serverless runtimes (21-edge)
+  22. Verification-driven OS design (22-verification)
+  23. Open problems (23-frontiers)
+
+=== Chapter 3: Loading, linking and the system-call boundary (slug 03-loading, Part I) ===
+One line: Loaders, imports as the whole syscall table, ABIs across the boundary, thin and capability interfaces. OS-1.
+Its example operating system or piece of one: OS-1 Loader, in lib/os1.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+What a loader does on Unix (exec, ELF segments, relocation, dynamic linking with ld.so; Levine) and the phases of instantiating a Wasm module (decode, validate, link imports by (module, name) with their types checked, allocate memory and copy data segments, run the start function); each phase can refuse a program (a missing import is a LinkError at load time, not at call time). Imports are the whole system-call table: authority equals the import list. Designing an application binary interface (ABI) across the boundary: only i32 values cross, so strings and buffers are (pointer, length) pairs in guest memory; the kernel performs copy-in and copy-out and must bounds-check every guest pointer (−14 EFAULT); errors as negative numbers (STYLE §10). Define the third cost unit here, the **byte copied** (STYLE §10), in bold. Two personalities of OS-1 over one in-memory file tree (for example /home/ada/notes.txt, /home/ada/todo.txt, /home/bob/diary.txt, /etc/motd): a POSIX-like one (open(path) → file descriptor, read, write, close; any absolute path: ambient authority) and a handle-based one (handle 0 is a preopened directory, open_at(dir, relative path) refuses '..' and absolute paths, a per-process handle table, so process A's handle 3 is not B's). Run the same 'cat' logic written for each, and a 'snoop' program that tries to read /home/bob/diary.txt: it succeeds under the first and cannot even name the file under the second. Measure steps, crossings and bytes copied; show how the read buffer size trades crossings against bytes per crossing (a computed figure). WASI's history as the same argument: preview 1 (POSIX-like, preopens and rights), 0.2 (Component Model, WIT, resources), 0.3 (native async; ratified June 11, 2026); WALI's thin Linux interface (about 150 functions, 137 implemented, bash and sqlite run; WASI layered above it as an ordinary module; WAZI for Zephyr): the microkernel-versus-compatibility argument previewed for Chapter 8. The Component Model in one section: worlds, interfaces, resources (own and borrow), and the canonical ABI as generated copy-in and copy-out; give a WIT for the handle personality (label it as the book's sketch, not a WASI interface). PatchOS's broker as another point in the space: grants of methods per (owner, from, to), checked per request, revoked when a service restarts (read /home/claude/src/pulse-ir/workbench/os/kernel.ts and quote it condensed). OS-1 runs several programs one after another, each its own instance with its own memory and handle table, and refuses programs at load time.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/03-loading.js): loader, linking, application binary interface (ABI), file descriptor, copy-in, copy-out, byte copied, ambient authority, capability (a first definition; Chapter 10 develops it), handle, preopen, component model, WIT.
+
+Sources to open and cite (record each in refs/03-loading.js; reuse existing ids where noted): Levine, Linkers and Loaders (1999); the System V ABI / ELF specification; Linux man pages open(2) and read(2); MDN WebAssembly.LinkError and WebAssembly.instantiate; WASI releases (wasi.dev/releases, wasi.dev/releases/wasi-p3) and the Bytecode Alliance WASI 0.3 announcement; the Component Model book (component-model.bytecodealliance.org) and its WIT reference; Ramesh et al., WALI (EuroSys 2025; id wali25 exists in refs.js); Hardy, The Confused Deputy (1988); Miller, Yee and Shapiro, Capability Myths Demolished (2003); Lind-Wasm (id lindwasm exists); PatchOS kernel.ts (id patchos exists).
+
+Sketch ideas (adapt freely): an OS-1 stepper (choose personality and program; per crossing: the system call, its arguments, the bytes copied, the handle table, the console and the counters); an authority explorer that shades the files each program can reach under each personality.
+Frontier paragraph: Layering capability APIs over thin kernel interfaces (WALI below WASI); typed boundaries generated from WIT.
+
+Write to chapters/03-loading.md, figs/03-loading/, sketches/03-loading/, checks/03-loading.js, refs/03-loading.js,
+glossary/03-loading.js and your lib/ modules. Use work/03-loading/ for scratch.
+
+Work until done means done (STYLE.md §13) for every chapter. Then reply with a short summary per chapter: sections,
+figures, sketches, what the chapter measured or found in a source's code, and anything you could not verify.

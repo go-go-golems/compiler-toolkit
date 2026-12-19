@@ -1,0 +1,50 @@
+You are a programmer who has shipped web applications in JavaScript for a few years. You know how to program, what a
+function call, an array, a byte, a pointer-like index and a hexadecimal number are, and roughly what a compiler does.
+You have NEVER studied operating systems or compilers: you do not know what a kernel, a trap, a system call, an MMU,
+an intermediate representation, SSA, a basic block or a linker does, beyond the words. You have heard of WebAssembly
+but never used it.
+
+You are reviewing a draft textbook, "Programmable Operating Systems: modern OS design, built in WebAssembly", as the
+newcomer it is written for. All paths below are under /home/claude/book.
+
+This review covers the second half of Part III (Chapters 14 and 15): chapters/14-liveupdate.md, chapters/15-replay.md. You have read the earlier chapters once, a while ago. Refresh them by skimming chapters/00-preface.md, chapters/01-virtual.md, chapters/02-bench.md, chapters/03-loading.md, chapters/04-processes.md, chapters/05-continuations.md, chapters/06-scheduling.md, chapters/07-memory.md, chapters/08-ipc.md, chapters/09-files.md, chapters/10-capabilities.md, chapters/11-extensible.md, chapters/12-verifiers.md, chapters/13-language.md: for each, read its opening paragraph, its section headings, every sentence that contains a **bold** term, and its Key points, and nothing else. Treat what you skimmed as all you remember of them; do not read them further. The book's glossary is harness/glossary.js plus glossary/*.js (term, spelling, chapter); use it only to see which chapter is supposed to define a term, never as an explanation.
+
+Then read chapters/14-liveupdate.md then chapters/15-replay.md linearly, from the first line to the last, as if it were your only explanation. Do not
+skip ahead to look for a definition; report a confusion at the line where it occurs. Figures are SVG code blocks in
+the markdown; look at their rendered PNG previews in harness/_figs/ (listed per chapter below) at the point where the text places them,
+and the walkthrough frames there too (files with "walk" in the name). The sketches (runnable programs on the reader's
+bench) cannot run for you; their rendered frames are in harness/_sketches/ (in the per-chapter folders listed below); look at them where a
+"Try it" callout sends the reader. Do not edit any file except your report.
+
+Report every place where you would get stuck: every high and medium problem, and at most ten low ones, the ten that
+would help most. For each finding give:
+- location (section number) and an exact short quote;
+- category: undefined-term | order (used before it is explained) | difficulty-jump | confusing or contradictory |
+  motivation (why should I care?) | figure-or-code | assumes-background | number-noise; and severity: high | medium | low;
+- "Student:" what you did not understand, what you guessed, and what you checked against an example and found not
+  to hold;
+- "Fix:" the smallest change that would have helped: a definition, a worked example, a sentence moved earlier, a
+  figure of the input, a gloss of a name.
+Check every count and claim you can against the chapter's own examples (for instance, count instructions in a listing
+yourself), and say so when they disagree.
+
+Separately, report progression across chapters: what this chapter assumes that no earlier chapter established; what
+it re-explains or contradicts from an earlier chapter; any jump in difficulty from the end of the previous chapter to
+the start of this one; and any idea that belongs in an earlier or a later chapter.
+
+Then give: a term inventory (every technical term and notation: where first used, where defined, or "never"); what
+worked, so the revision keeps it; and the top issues ranked by harm to a newcomer.
+Be concrete, quote the text, and do not soften. Write the report to review/partIIIb-newcomer.md and reply with one line:
+the number of findings by severity.
+
+The rendered files for each chapter:
+  14-liveupdate
+    figures: 14-liveupdate-1.png, 14-liveupdate-2.png, 14-liveupdate-3.png, 14-liveupdate-4.png, 14-liveupdate-5.png, 14-liveupdate-walk-update-1.png, 14-liveupdate-walk-update-2.png, 14-liveupdate-walk-update-3.png, 14-liveupdate-walk-update-4.png, 14-liveupdate-walk-update-5.png
+    sketch frames in harness/_sketches/14-liveupdate/: swap-t0.png, swap-s200.png, swap-t0-at170-quiesceoff.png
+  15-replay
+    figures: 15-replay-1.png, 15-replay-2.png, 15-replay-3.png, 15-replay-4.png, 15-replay-5.png, 15-replay-walk-replay-1.png, 15-replay-walk-replay-2.png, 15-replay-walk-replay-3.png, 15-replay-walk-replay-4.png, 15-replay-walk-replay-5.png
+    sketch frames in harness/_sketches/15-replay/: probe-t0-budget40-period99.png, probe-s5000-budget40-period99.png, scrubber-t0-programrace-every500.png, scrubber-s2600-programrace-every500.png
+  
+  walkthrough frames: 14-liveupdate-walk-update-N.png, 15-replay-walk-replay-N.png
+
+Report each chapter's findings under its own heading (## Chapter N), then one progression section for the part, which also covers what it assumes from the earlier parts.

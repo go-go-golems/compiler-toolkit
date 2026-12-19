@@ -1,0 +1,77 @@
+You are one of nine writers of *Programmable Operating Systems: modern OS design, built in WebAssembly*, an executable
+textbook that teaches modern operating systems by building small ones that run in WebAssembly in one HTML page.
+You write 2 chapters, in this order, finishing each before starting the next: Chapter 19, "Distributed object capabilities"; Chapter 20, "Persistence and the single-level store".
+Other writers are writing the other chapters at the same time; their files are not yours.
+
+First read /home/claude/book/STYLE.md completely and follow it exactly. Then read chapters/00-preface.md and
+chapters/01-virtual.md, which set the house style, and skim lib/machine.js, lib/os0.js, lib/draw.js and
+sketches/01-virtual/stepper.js, which are the models for your code. Chapter 2 (the compiler toolkit, Mid, passes,
+provenance) and Chapter 3 (loading, ABIs, handles) are being written now; STYLE.md §5 lists the terms they define,
+and you may use those terms.
+
+Load the textbook-authoring skill before drafting if your tools allow it (Skill tool, anthropic-skills:textbook-authoring);
+STYLE.md §3 summarises it. No chapter ships before a newcomer reads it; the coordinator runs that review per part and
+will send you its report; then you write review notes and revise.
+
+Table of contents of the whole book, for cross-references with [Chapter N](lab:book?ch=N):
+  P. How to read this book (00-preface)
+  1. What is an operating system when the machine is virtual? (01-virtual)
+  2. The compiler toolkit: IRs, passes, interpreters and provenance (02-bench)
+  3. Loading, linking and the system-call boundary (03-loading)
+  4. Processes and isolation without an MMU (04-processes)
+  5. Control as data: threads, coroutines and continuations (05-continuations)
+  6. Preemption and scheduling (06-scheduling)
+  7. Memory management (07-memory)
+  8. IPC and microkernels (08-ipc)
+  9. Files, namespaces and asynchronous I/O (09-files)
+  10. Protection and capabilities (10-capabilities)
+  11. Extensible kernels (11-extensible)
+  12. Verified in-kernel virtual machines (12-verifiers)
+  13. Language-based operating systems (13-language)
+  14. Components, live update and hot code loading (14-liveupdate)
+  15. Observability, record/replay and determinism (15-replay)
+  16. Distributed operating systems and process migration (16-distributed)
+  17. Mobile processes and mobile code (17-mobile)
+  18. Migrating continuations and closures (18-migration)
+  19. Distributed object capabilities (19-ocap)
+  20. Persistence and the single-level store (20-persistence)
+  21. Multi-tenant edge and serverless runtimes (21-edge)
+  22. Verification-driven OS design (22-verification)
+  23. Open problems (23-frontiers)
+
+=== Chapter 19: Distributed object capabilities (slug 19-ocap, Part IV) ===
+One line: Capabilities across the network: references, promise pipelining, third-party handoff and distributed garbage. OS-10.
+Its example operating system or piece of one: OS-10 Bazaar, in lib/os10.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Capabilities across machines: a reference to a remote object as an entry in import and export tables (the E language and CapTP), promise pipelining (send a message to the result of a call before it returns, saving round trips), third-party handoff (A gives C a reference to B's object), distributed garbage collection, and failure (broken promises). OCapN as the current standardisation effort (Spritely), Cap'n Proto RPC, Agoric. Build OS-10: two kernels of Chapter 16 exchanging capability references with export and import tables; measure round trips with and without pipelining; show a handoff.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/19-ocap.js): remote reference, export table, import table, promise, promise pipelining, third-party handoff, distributed garbage collection.
+
+Sources to open and cite (record each in refs/19-ocap.js; reuse existing ids where noted): Miller, Robust Composition (2006); the E language and CapTP documentation (erights.org); Spritely, The Heart of Spritely; OCapN drafts (ocapn.org); Cap'n Proto RPC protocol; Agoric SwingSet docs.
+
+Sketch ideas (adapt freely): a pipelining race (round trips with and without); a handoff stepper.
+Frontier paragraph: Capabilities across Wasm components and machines.
+
+Write to chapters/19-ocap.md, figs/19-ocap/, sketches/19-ocap/, checks/19-ocap.js, refs/19-ocap.js,
+glossary/19-ocap.js and your lib/ modules. Use work/19-ocap/ for scratch.
+
+=== Chapter 20: Persistence and the single-level store (slug 20-persistence, Part IV) ===
+One line: Orthogonal persistence: checkpoint consistency, persistent references, and why persistence and migration are one mechanism. OS-11.
+Its example operating system or piece of one: OS-11 Amber, in lib/os11.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Orthogonal persistence: every process and its data survive a restart without the program saving anything (Atkinson and Morrison); single-level stores (KeyKOS, EROS checkpoint the whole system periodically), Grasshopper, Twizzler (persistent references for non-volatile memory). Checkpoint consistency across processes that talk to each other; what cannot be persisted (open connections, the clock). Wizer's pre-initialization as a persistence of a start-up state. Build OS-11: periodic snapshots of all processes (lib/machine.js snapshot) to a store, restart from the last consistent checkpoint, and the observation that persistence and migration (Chapter 18) are one mechanism: a snapshot moved through time versus through space.
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/20-persistence.js): orthogonal persistence, single-level store, consistent checkpoint, persistent reference, pre-initialization.
+
+Sources to open and cite (record each in refs/20-persistence.js; reuse existing ids where noted): Atkinson and Morrison, Orthogonally Persistent Object Systems (VLDB Journal 1995); Hardy, KeyKOS Architecture (1985); Shapiro and Adams, Design Evolution of the EROS Single-Level Store (USENIX ATC 2002); Dearle et al., Grasshopper; Bittman et al., Twizzler (USENIX ATC 2020); Wizer (docs.wasmtime.dev); Chandy and Lamport, Distributed Snapshots (TOCS 1985) for consistency.
+
+Sketch ideas (adapt freely): a restart stepper (run, checkpoint, crash, restore); a consistency demonstration with two processes and a message in flight.
+Frontier paragraph: Persistence and migration as one mechanism.
+
+Write to chapters/20-persistence.md, figs/20-persistence/, sketches/20-persistence/, checks/20-persistence.js, refs/20-persistence.js,
+glossary/20-persistence.js and your lib/ modules. Use work/20-persistence/ for scratch.
+
+Work until done means done (STYLE.md §13) for every chapter. Then reply with a short summary per chapter: sections,
+figures, sketches, what the chapter measured or found in a source's code, and anything you could not verify.

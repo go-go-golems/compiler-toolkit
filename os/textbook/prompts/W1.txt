@@ -1,0 +1,77 @@
+You are one of nine writers of *Programmable Operating Systems: modern OS design, built in WebAssembly*, an executable
+textbook that teaches modern operating systems by building small ones that run in WebAssembly in one HTML page.
+You write 2 chapters, in this order, finishing each before starting the next: Chapter 4, "Processes and isolation without an MMU"; Chapter 5, "Control as data: threads, coroutines and continuations".
+Other writers are writing the other chapters at the same time; their files are not yours.
+
+First read /home/claude/book/STYLE.md completely and follow it exactly. Then read chapters/00-preface.md and
+chapters/01-virtual.md, which set the house style, and skim lib/machine.js, lib/os0.js, lib/draw.js and
+sketches/01-virtual/stepper.js, which are the models for your code. Chapter 2 (the compiler toolkit, Mid, passes,
+provenance) and Chapter 3 (loading, ABIs, handles) are being written now; STYLE.md §5 lists the terms they define,
+and you may use those terms.
+
+Load the textbook-authoring skill before drafting if your tools allow it (Skill tool, anthropic-skills:textbook-authoring);
+STYLE.md §3 summarises it. No chapter ships before a newcomer reads it; the coordinator runs that review per part and
+will send you its report; then you write review notes and revise.
+
+Table of contents of the whole book, for cross-references with [Chapter N](lab:book?ch=N):
+  P. How to read this book (00-preface)
+  1. What is an operating system when the machine is virtual? (01-virtual)
+  2. The compiler toolkit: IRs, passes, interpreters and provenance (02-bench)
+  3. Loading, linking and the system-call boundary (03-loading)
+  4. Processes and isolation without an MMU (04-processes)
+  5. Control as data: threads, coroutines and continuations (05-continuations)
+  6. Preemption and scheduling (06-scheduling)
+  7. Memory management (07-memory)
+  8. IPC and microkernels (08-ipc)
+  9. Files, namespaces and asynchronous I/O (09-files)
+  10. Protection and capabilities (10-capabilities)
+  11. Extensible kernels (11-extensible)
+  12. Verified in-kernel virtual machines (12-verifiers)
+  13. Language-based operating systems (13-language)
+  14. Components, live update and hot code loading (14-liveupdate)
+  15. Observability, record/replay and determinism (15-replay)
+  16. Distributed operating systems and process migration (16-distributed)
+  17. Mobile processes and mobile code (17-mobile)
+  18. Migrating continuations and closures (18-migration)
+  19. Distributed object capabilities (19-ocap)
+  20. Persistence and the single-level store (20-persistence)
+  21. Multi-tenant edge and serverless runtimes (21-edge)
+  22. Verification-driven OS design (22-verification)
+  23. Open problems (23-frontiers)
+
+=== Chapter 4: Processes and isolation without an MMU (slug 04-processes, Part II) ===
+One line: A process as an isolation domain plus a thread of control; software fault isolation; instances and Workers as processes.
+Its example operating system or piece of one: a process layer (lib/proc4.js) that later OSes can copy: spawn, exit, wait, one instance per process.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+A process as an isolation domain plus a thread of control (refining §1.1). Hardware isolation (address spaces, Chapter 1) against software isolation: software fault isolation (Wahbe et al., 1993: rewrite code so every store is masked or checked into its sandbox), Native Client (2009), RLBox (2020) and Wasm's own bounds checks. How engines implement the check: an explicit compare before each access, or a large virtual reservation with guard pages and the processor's fault (compiler-toolkit's x86-64 backend reserves 8 GiB and relies on faults by default; its --checked build inserts mem.check before every access: read /home/claude/src/compiler-toolkit/apps/wasm/README.md). Build the explicit check as a compiler pass at the WAT or Mid level, run it on Part I's programs and measure its cost in steps. Spectre as the caveat that software bounds do not stop speculative reads. Instance per process versus several processes in one module, and Web Workers as a second boundary (a thread of its own, messages only). Spawn, exit and wait as kernel calls; measure what a spawn costs in steps and bytes (memory and data segments), and how many processes fit. Memory safety inside the sandbox as the frontier (MSWasm, Cage).
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/04-processes.js): isolation domain, thread of control, software fault isolation (SFI), sandbox, bounds check, guard page, spawn, Worker (as used here).
+
+Sources to open and cite (record each in refs/04-processes.js; reuse existing ids where noted): Wahbe, Lucco, Anderson and Graham, Efficient Software-Based Fault Isolation (SOSP 1993); Yee et al., Native Client (IEEE S&P 2009); Narayan et al., RLBox (USENIX Security 2020); Jangda et al., Not So Fast (USENIX ATC 2019); Michael et al., MSWasm (POPL 2023); Cage (arXiv 2408.11456); Kocher et al., Spectre (2019); compiler-toolkit apps/wasm README (guard region and --checked); Lunatic (processes as instances); OSTEP chapters 4–6 on processes.
+
+Sketch ideas (adapt freely): a bounds-check pass before/after view with the steps each version takes; a process table stepper for spawn/exit/wait.
+Frontier paragraph: Memory safety inside a sandbox; hardware tagging (Arm MTE) under Wasm.
+
+Write to chapters/04-processes.md, figs/04-processes/, sketches/04-processes/, checks/04-processes.js, refs/04-processes.js,
+glossary/04-processes.js and your lib/ modules. Use work/04-processes/ for scratch.
+
+=== Chapter 5: Control as data: threads, coroutines and continuations (slug 05-continuations, Part II) ===
+One line: Stacks as data, one-shot continuations, Asyncify and stack switching; a kernel where programs wait. OS-2.
+Its example operating system or piece of one: OS-2 Fibers, in lib/os2.js.
+
+Scope (cover in this order of ideas, adapt where the explanation needs it):
+Control as data. A thread is a stack plus a place in the code; switching threads saves one and restores another (context switch). Kernel threads versus green threads; stack ripping (rewriting blocking code into callbacks) and why it hurts. Continuations: the rest of a computation as a value; one-shot versus multi-shot; continuation-passing style (Appel). Draves et al. (1991) used continuations inside Mach to avoid keeping a kernel stack per blocked thread. On the teaching machine a suspended Machine is a one-shot continuation: a host import returns Machine.SUSPEND, the kernel keeps the machine, and resume(value) continues it (STYLE §9). Build OS-2: a cooperative kernel with several processes, the imports yield, sleep(ticks) and a blocking getc, a run queue and a scheduler that picks the next runnable process; programs that wait no longer hold the processor. Then the browser's engine, which cannot suspend a call: Asyncify (Binaryen's transform that unwinds the stack into linear memory and rewinds it, Zakai 2019: try npm package 'binaryen', which includes wasm-opt's asyncify pass, and measure what it adds in bytes and instructions), JSPI, and the stack-switching proposal (WasmFX: cont.new, suspend, resume, switch; phase 3). Effect handlers as a system-call mechanism: perform an effect; the kernel is the handler. The 2026 evaluation of stack switching against Asyncify (crossover at a few frames; label as a preprint).
+
+Terms this chapter defines, in bold, in dependency order (record each in glossary/05-continuations.js): thread, context switch, green thread, stack ripping, continuation, one-shot continuation, continuation-passing style, coroutine, effect handler, Asyncify, run queue, cooperative scheduling.
+
+Sources to open and cite (record each in refs/05-continuations.js; reuse existing ids where noted): Draves, Bershad, Rashid and Dean, Using Continuations to Implement Thread Management and Communication in Operating Systems (SOSP 1991); Appel, Compiling with Continuations (1992); Phipps-Costin et al., Continuing WebAssembly with Effect Handlers (OOPSLA 2023); Zakai, Pause and Resume WebAssembly with Binaryen's Asyncify (2019 blog post at kripken.github.io); the WebAssembly stack-switching proposal repository; Evaluating Stack Switching in WebAssembly (arXiv 2612.03634, 2026 preprint); V8 JSPI documentation; OSTEP chapter 26 on threads; Adya et al., Cooperative Task Management without Manual Stack Management (USENIX ATC 2002).
+
+Sketch ideas (adapt freely): an OS-2 stepper (processes as rows: running, runnable, blocked; the run queue; console in and out); a stack viewer that shows a continuation being captured and resumed.
+Frontier paragraph: Effect-typed kernels where the system-call surface is an effect signature; serializable continuations (Chapter 18).
+
+Write to chapters/05-continuations.md, figs/05-continuations/, sketches/05-continuations/, checks/05-continuations.js, refs/05-continuations.js,
+glossary/05-continuations.js and your lib/ modules. Use work/05-continuations/ for scratch.
+
+Work until done means done (STYLE.md §13) for every chapter. Then reply with a short summary per chapter: sections,
+figures, sketches, what the chapter measured or found in a source's code, and anything you could not verify.

@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": [
+      "node"
+    ],
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "skipLibCheck": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "strictPropertyInitialization": false,
+    "allowJs": true,
+    "checkJs": false,
+    "customConditions": [
+      "ctk-source"
+    ]
+  },
+  "include": [
+    "*.ts",
+    "*.tsx",
+    "os/*.ts",
+    "os/*.tsx",
+    "workstation/**/*.ts",
+    "workstation/**/*.tsx"
+  ]
+}

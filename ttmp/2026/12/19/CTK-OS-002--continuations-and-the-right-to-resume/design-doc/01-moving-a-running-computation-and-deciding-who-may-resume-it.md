@@ -34,6 +34,8 @@ WhenToUse: Before choosing a capture strategy, changing Mid or reviewing an OS m
 
 # Moving a running computation and deciding who may resume it
 
+> **Superseded in part, 2026-12-19.** [Document 02](02-choosing-how-to-stop-compiled-code-and-how-to-hand-it-over.md) studies the alternatives to §6 (how code stops), §7 (the hand-off's states) and §10D (the cross-machine check), and chooses differently in each. Its §1 lists the differences. The text below is unchanged.
+
 Imagine two machines, alpha and beta. Alpha stops a program halfway through a sum. Beta finishes it and prints 495. Then alpha prints 495 too.
 
 Which part failed? A compiler engineer checks the saved loop index. An operating system engineer checks the run queue. A file server sees two appends. All three can be looking at correct arithmetic.

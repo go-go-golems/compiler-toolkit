@@ -201,3 +201,192 @@ Start with `plan.ts`, then the header of `lower.ts`. Run `npm test -w os/courier
 ### Technical details
 
 `wc` grows from 124 to 266 Mid values when it can stop at its ten sites, both counted after optimization.
+
+## Step 4: One owner, and each request once
+
+The home decides who runs a process and performs its requests. The tests run the real `Home` through every order of events in a small hand-off, and cut its journal around every line. Whole programs then run over channels that lose, repeat and delay messages, and through a worker killed at every message it sends.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1
+
+**Assistant interpretation:** Build document 02 §8, and check the code itself where Step 1 checked a model.
+
+**Inferred user intent:** A move that is safe when things fail, not only in the demonstration.
+
+**Commit (code):** 4500211, "feat(os): courier stops compiled programs at their requests and continues them elsewhere" (Step 3)
+
+**Commit (code):** ed519ef, "feat(os): a home that admits one worker and performs each request once"
+
+### What I did
+
+- `home.ts`, `services.ts`, `journal.ts`, `wire.ts`, `node.ts`.
+- `test/home.test.ts`: every schedule with two crashes (2,138 states), one loss and one repetition (3,003), one loss and one crash (3,258), and a live worker given up by mistake (1,278). No state writes twice, and from every state the process can finish.
+- `test/node.test.ts`: two programs on three nodes with seeded faults; a worker killed at each message, once before and once after the home hears it, with and without saved images.
+
+### Why
+
+In Step 1 the model showed document 01's rules stranding processes. Only the real class can show that the code follows the new rules.
+
+### What worked
+
+Recovery by repeating requests needed no code in the node. A recovered process asks as usual and hears recorded answers until it passes the point where the dead worker stopped.
+
+### What didn't work
+
+- `90 !== 0` stuck states with one mistake. The test's model retired a refused worker. The real node goes back to asking for work, and the model now does too.
+- The node tests hung for 115 seconds: `'Promise resolution is still pending but the event loop has already resolved'`. `persistent` left its timer running when `send` rejected, so it went on sending into a broken channel for ever. The timer is now cleared either way, and a test covers it.
+- `19 moves, generation 5`, only with `TK_CHECKS=1`. The home said "move" only in the first answer to a request. When that answer was lost, the repetition omitted it and the move never happened. The output was right, so only the count of moves showed it. Placement is now computed for every answer.
+
+### What I learned
+
+A repeated answer must be the whole answer. Leaving out the part that seemed optional was a silent loss.
+
+### What was tricky to build
+
+**When a late `park` is a repetition.** At first I recognised it by the generation of the stored image. Saving an image while running stores the same generation, so a real `park` after a `save` would have been ignored. The record now has `left`, the last generation that gave the process up.
+
+### What warrants a second pair of eyes
+
+- `Home.apply` is the only place state changes, and `commit` journals first. A failed append throws before anything changes.
+- `offer` can be called by the node that parked the process or the one it waits for.
+
+### What should be done in the future
+
+- One home is one point of failure.
+- The journal only grows.
+
+### Code review instructions
+
+Read the header of `home.ts`, then `request` and `park`. Run `npm test -w os/courier`.
+
+### Technical details
+
+`wc` makes 27 requests: one open, nine reads, eight dots, one close, and eight characters of the last two lines.
+
+## Step 5: A process that moves between uu and bling
+
+`wc` ran natively on uu (x86-64) and bling (AArch64) in turn, with the home on the laptop. With a move at every third request it crossed nine times in 238 to 270 bytes and printed the right counts. With bling's node killed, uu finished the run with the same output.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1
+
+**Assistant interpretation:** Show the claim on two real machines.
+
+**Inferred user intent:** Evidence that the idea in `os/IDEAS.md` works on hardware.
+
+**Commit (code):** 794c2a5, "feat(os): run courier from the command line, with nodes on any machine"
+
+### What I did
+
+- `channel.ts` and `cli.ts`. A node is any command that talks on its standard input and output.
+- `scripts/04-live-move.sh` copies the sources to both machines, runs, and removes the copies. Transcripts: `sources/04-live-move.txt` and `sources/04-live-move-bling-killed.txt`.
+- `test/cli.test.ts`: nodes as processes, one that dies, and a journal cut twice in the middle of a line.
+
+### Why
+
+The gate compares each machine with WebAssembly. A live move also exercises compiling from the program's text on the other machine.
+
+### What worked
+
+The first run between the machines succeeded.
+
+### What didn't work
+
+With `BLING_LIFE=1.3` the run finished before the kill mattered. The kept transcript is from 1.1 seconds, where bling died holding generation 14 and uu continued as generation 15.
+
+### What I learned
+
+Sending the program as Mid text makes its hash enough for two machines to agree on every site. Each compiles for itself.
+
+### What was tricky to build
+
+A node's exit can be noticed before its last message is read. The command line then sends the parked process elsewhere, and the late question gets no work.
+
+### What warrants a second pair of eyes
+
+The command line takes a node's exit for its death. A node that hangs is never given up.
+
+### What should be done in the future
+
+N/A
+
+### Code review instructions
+
+`bash scripts/04-live-move.sh --every 3` from the repository root, with ssh to both machines.
+
+### Technical details
+
+The staged copies were in `~/ctk-uu/courier-demo` and `~/ctk-arm64/courier-demo`. Both are gone.
+
+## Step 6: Costs, the guide and the gate
+
+The generated lowering is measured, the workspace has its guide, and the gate runs its tests on both architectures. Being able to stop cost a program that only calls about 40% of its speed, which the hand-written study had not shown.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1
+
+**Assistant interpretation:** Finish document 02 §11: guide, gate suite, measurement, checkpoint.
+
+**Inferred user intent:** Work that others can use and that stays correct.
+
+**Commit (code):** 8daa9b2, "docs(os): courier's guide, its gate suite on both architectures, and its costs"
+
+**Commit (code):** 0cdfb4d, "fix(os): let thousands of waiting calls stop, and look files up by their own names"
+
+### What I did
+
+- `scripts/05-courier-costs.mjs`: results, code size and frames with `check`, times with `time`. Timing request r11658 passed on uu with no other work there: `sources/os002-courier.tsv`.
+- `os/courier/README.md`, a line in `os/README.md`, `test/os/courier` in `.gate.d/10-suites-packages.ts`, and the planner's fixtures.
+- Read the plan and the lowering again and fixed what I found.
+
+Medians of nine rounds, ns per call:
+
+| Kernel | Engine | No request | Same branch, to a trap | Able to stop |
+|---|---|---:|---:|---:|
+| loop | native | 1.323 | 1.320 | 1.320 |
+| loop | WebAssembly | 1.318 | 1.318 | 1.317 |
+| fib | native | 1.002 | 0.928 | 1.375 |
+| fib | WebAssembly | 1.151 | 1.239 | 1.615 |
+
+### Why
+
+The study measured a lowering written by hand for one loop.
+
+### What worked
+
+Frames written follow document 02's estimate. The tree of depth 10 stops 2,047 times and writes 4,093 frames. Saving the whole stack each time would write 20,481.
+
+### What didn't work
+
+- `npm run plans:update` first removed 8,529 lines from the planner's fixtures. My ticket's `.local` gate script was linked and replaced the timing suite. After `npm run gate -- unlink` the change was 339 added lines.
+- **The loop row does not measure calls.** The optimizer inlined the leaf in every build. It shows that inlining still works. `fib` and the study's kernel, which forbids inlining, measure calls.
+
+### What I learned
+
+The study's "global" kernel cost nothing because one loop's test is perfectly predicted beside a multiplication. `fib` has little else to do.
+
+### What was tricky to build
+
+Two defects that no test had shown:
+
+- The frame area was one page, so a program a few thousand calls deep trapped when it stopped. It is now 1 MB. A test fills it exactly and then asks for one more frame.
+- A guest that opened the path `constructor` found a property every JavaScript object has. The home now looks only at its own files.
+
+### What warrants a second pair of eyes
+
+Whether the 40% matters. It falls on calls that can reach a request and are not inlined.
+
+### What should be done in the future
+
+Measure a real program. Both kernels are small.
+
+### Code review instructions
+
+`node --conditions=ctk-source scripts/05-courier-costs.mjs check` prints sizes and frames. `npm run gate -- timing --label os002-courier`, with the ticket's gate folder linked, repeats the timing.
+
+### Technical details
+
+On uu, a stop with its reply took 8.9 µs on WebAssembly and 172 µs natively, where each step is a message to another process. A move to a fresh WebAssembly instance took 1.9 ms (medians, the tree of depth 7). These are from r11658, before the frame area grew to 1 MB.

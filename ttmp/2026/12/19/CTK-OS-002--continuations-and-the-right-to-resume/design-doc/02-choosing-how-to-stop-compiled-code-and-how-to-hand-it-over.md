@@ -8,12 +8,20 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://os/courier/src/home.ts
+      Note: one admission, numbered requests, recovery
+    - Path: repo://os/courier/src/lower.ts
+      Note: makes a compiled program able to stop and continue
+    - Path: repo://os/courier/src/plan.ts
+      Note: finds the sites and what each keeps
+    - Path: repo://packages/mid/src/opt/continue.ts
+      Note: the rest of a function from any block
 ExternalSources: []
-Summary: "Alternatives for stopping compiled code and for handing a process over, measured and model-checked, and the design built from them."
+Summary: Alternatives for stopping compiled code and for handing a process over, measured and model-checked, and the design built from them.
 LastUpdated: 2026-12-19T17:37:00.964511824-05:00
-WhatFor: "The specification of os/courier and of Mid's continuation operations."
-WhenToUse: "Before changing the lowering, the image, the hand-off protocol or their tests."
+WhatFor: The specification of os/courier and of Mid's continuation operations.
+WhenToUse: Before changing the lowering, the image, the hand-off protocol or their tests.
 ---
 
 # Choosing how to stop compiled code and how to hand it over
@@ -248,3 +256,15 @@ The programs: document 01's sum with several stops; a recursive one; one with `i
 - **Resources that move,** such as a local replica of a file. §8 keeps them at the home.
 - **A replicated home.** One home is one point of failure, and its journal only survives a restart.
 - **Textbook chapters.** Document 01 §10 sketches the demonstration. The material is ready once the observations here exist.
+
+## 13. As built, 2026-12-19
+
+`os/courier` follows this document. Its [guide](../../../../../../os/courier/README.md) describes the result. These points differ or were settled while building.
+
+- **§2, costs.** The hand-written kernel put the price of a call that can stop at nothing. The generated code agrees where calls are inlined. A recursive Fibonacci is about 40% slower: 1.00 to 1.38 ns per call natively, 1.15 to 1.62 ns as WebAssembly ([r11658](../sources/os002-courier.tsv)). The choice stands: the alternatives measured in §2 cost more on every call.
+- **§6, the frame area** is 16 pages. One page held only a few thousand waiting calls.
+- **§7, `decode`** encodes what it has read and compares the bytes. That refuses unknown fields, repeated fields and memory runs that change nothing, without a rule for each.
+- **§8, `admit` is called `work`.** A node asks for any process that waits for it and does not need to know names.
+- **§8, `save`** stores an image of a running process. Recovery then repeats fewer requests, and the home can forget older answers.
+- **§8, a new process has no image.** It starts at its entry, so the home never runs guest code.
+- **§8, a change of node travels with the answer** to a request, and with every repetition of that answer. Sending it once lost moves.

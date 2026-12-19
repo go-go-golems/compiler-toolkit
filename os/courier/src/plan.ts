@@ -169,16 +169,18 @@ export function analyse({ module, ir }: Pick<MidProgram, 'module' | 'ir'>, progr
   return { manifest: { program, entries, sites: found.map(s => s.site), pages: module.mems[0]?.limits.min ?? 0, globals }, stops: found };
 }
 
+/** the name of a program: the hash of its text */
+export const identity = (text: string): string => createHash('sha256').update(text).digest('hex');
+
 /** Where a program can stop, what each stop keeps, and the program made able to. */
 export class StopPlan {
-  private readonly text: string;
+  /** the program, as `writeMid` writes it: what another machine needs to make the same plan */
+  readonly text: string;
   private readonly manifest: Manifest;
-  private readonly features: MidProgram['features'];
 
-  constructor(program: MidProgram) {
-    this.text = writeMid(program.module, program.ir);
-    this.features = program.features;
-    this.manifest = analyse(readMid(this.text), createHash('sha256').update(this.text).digest('hex')).manifest;
+  constructor(text: string) {
+    this.text = text;
+    this.manifest = analyse(readMid(text), identity(text)).manifest;
   }
   /** The sites, their fields and the entries, as data. Nothing is lowered or run. */
   describe(): Manifest {
@@ -192,10 +194,11 @@ export class StopPlan {
   }
   /** Make the program able to stop and continue at its sites, optimized by `optimize` (Mid's standard plan). */
   lower({ optimize = mid.standard }: { optimize?: MidPlan } = {}): Guest {
-    const program = { ...readMid(this.text), features: this.features };
+    const program = { ...readMid(this.text), features: WASM3 };
     return lower(program, analyse(program, this.manifest.program), optimize);
   }
 }
 
-/** Plan the stops of a program whose imports are requests. The program itself is not changed. */
-export const planStops = (program: MidProgram): StopPlan => new StopPlan({ ...program, features: program.features ?? WASM3 });
+/** Plan the stops of a program whose imports are requests, or of its text. The program itself is not changed. */
+export const planStops = (program: Pick<MidProgram, 'module' | 'ir'> | string): StopPlan =>
+  new StopPlan(typeof program === 'string' ? program : writeMid(program.module, program.ir));

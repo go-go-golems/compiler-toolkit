@@ -11,6 +11,8 @@ Use Node 24 and run `npm ci` once at the repository root. Run the following comm
 | [PatchOS service desktop](pulse/os/README.md) | `npm run os -w os/pulse` | `pulse/dist/patchos.html` |
 | [PatchOS workstation](pulse/WORKSTATION.md) | `npm run workstation -w os/pulse` | `pulse/workstation/dist/patchos.html` |
 
+[Courier](courier/README.md) runs from the command line. It stops a compiled program and continues it on another machine: `npm run courier -w os/courier`.
+
 Start with [message passing](textbook/chapters/08-ipc.md) and [capabilities](textbook/chapters/10-capabilities.md). Compare the teaching kernel's [handle tables](textbook/lib/os5.js) with [PatchOS grants](pulse/os/kernel.ts). Try revoking a parent grant while a reply is pending. Then follow [mobile processes](textbook/chapters/17-mobile.md) and [migration](textbook/chapters/18-migration.md) to see which state and authority travel separately.
 
 The browser hosts trusted application code. Use a separate browser profile when trying desktop examples. The offline pages do not provision hosted storage or model services.

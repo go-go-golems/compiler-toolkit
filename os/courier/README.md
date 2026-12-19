@@ -1,6 +1,6 @@
 # Courier
 
-Courier stops a running compiled program, turns what is left of it into a few hundred bytes, and continues it on another machine. The other machine may have another processor. The program is not written for this: any program compiled to [Mid](../../packages/mid/README.md) whose imports are requests to the outside will do.
+Courier stops a running compiled program, turns what is left of it into a few hundred bytes, and continues it on another machine. The other machine may have another processor. The optional [continuation compiler](../../packages/continuations) accepts a subset of [Mid](../../packages/mid/README.md) whose imports are requests to the outside.
 
 ```sh
 npm run courier -w os/courier -- run examples/wc.wat --file /home/ada/log.txt=examples/log.txt
@@ -52,18 +52,24 @@ The *home* keeps one record per process and performs its requests. [home.ts](src
 - **One decision.** A stopped process belongs to nobody until the home admits a worker. Until then its destination can change. From then on every other worker is refused, including an earlier one that still runs.
 - **Numbered requests.** Request 7 is performed once. Whoever asks for it again hears the recorded answer. So a process can move while it waits, and one whose worker died continues from its last image without repeating an effect.
 
-A home writes each change to its journal, synced, before it answers.
+## Running a home
+
+`new Home()` stores decisions in SQLite in memory. `Home.open(path, { files, place, scheduler })` uses a local SQLite database in WAL mode with full synchronization. Each insert records one complete decision. The file format replaces the experimental line journal. Use a fresh file. Keep one home per database and the same immutable file set throughout a run. File descriptors are process-local read handles. The home checks file content identities on restart.
+
+`home.work(node)` discovers an offer. `home.admit(owner, offer)` consumes that revision for one channel lifetime and returns its generation, original image and replay boundary. `attach(home, owner, readable, writable)` binds the channel to a node and worker chosen by the home. The CLI uses one live pipe per node. `home.depart(owner)` retires a failed worker. An operator may also use `home.recover(id, node, generation)`. After restart a running admission is retired before any new admission. Replaying earlier replies never repeats their placement advice. `inspect(guest, web, home.history(id))` follows recorded answers offline from a saved checkpoint.
+
+The console is a durable string. A restarted command displays the accumulated string again. An external terminal or service has no transaction with the home.
 
 ## What it does not do
 
 - **Programs it refuses:** a growing memory, imported memories or globals, a start function, tables that change, and vectors, references or stack pointers kept across a call that can stop. The error names each.
 - **Requests without determinism.** Between requests a program must compute the same thing again from the same image. Compiled Mid does, apart from the bits of a NaN.
 - **Trust.** A node runs the program and is believed about what it asks. The home trusts the channel for the node's name, not the message. An image of a state that never happened is accepted if it is well formed, so keep images where only the home can write them.
-- **The frame area** is the 1 MB just past the guest's memory. An access there, which should trap, does not. A stop whose frames do not fit traps: that takes 43,690 waiting calls that keep two values each.
+- **Storage limits.** Mid checks original accesses against the logical extent before inserting the 1 MiB frame area. Retained frames share that budget across stops. Images have a 64 MiB limit.
 - **Detecting death.** The command line takes a node's exit for its death. A home in JavaScript is told with `recover`. Being wrong is safe: the old worker is refused.
 
 ## Tests
 
-`npm test -w os/courier`. Expected results come from the original programs on Mid's interpreter, which knows nothing of stopping. At every stop the native image must equal the WebAssembly image. The gate runs this on x86-64 and AArch64, which makes their images equal too. The home runs through every schedule of a small hand-off with lost and repeated messages, dead workers and one given up by mistake. The design and its measurements are in ticket CTK-OS-002.
+Use the repository gate with `npm run gate -- test --base <branch-base>`. Expected results come from the original programs on Mid's interpreter, which knows nothing of stopping. Native and WebAssembly producers are compared by decoded state on each architecture. A separate two-host test transfers actual checkpoint bytes. The home runs through every schedule of a small hand-off with lost and repeated messages, dead workers and one given up by mistake. CTK-OS-003 records the design, test procedure and results.
 
 `src/services.ts` has the requests the home performs: files to read and a console. Add one there, and say in `touches` which guest bytes it sends or fills.

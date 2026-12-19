@@ -15,3 +15,7 @@ Confirmed reMarkable cloud delivery. OK: uploaded CTK-OS-003 Building Courier as
 ## 2026-12-19
 
 Extracted host-free continuation analysis and lowering. Focused gate r11766 passed.
+
+## 2026-12-19
+
+Added fixed memory bounds, SQLite decisions, worker ownership, scheduler reconciliation and replay regressions. Focused gates r11774 and r11783 passed.

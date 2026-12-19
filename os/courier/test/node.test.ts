@@ -25,15 +25,15 @@ function rng(seed: number) {
 /** a channel that loses, repeats and delays messages, both ways */
 const faulty = (home: Home, node: string, random: () => number): Send => message => new Promise<Reply>(resolve => {
   const deliver = () => {
-    const reply = receive(home, node, message);
+    const reply = receive(home, { node, worker: node }, message);
     if (random() > 0.15) setTimeout(resolve, random() * 3, reply);
   };
   if (random() > 0.15) setTimeout(deliver, random() * 3);
   if (random() < 0.15) setTimeout(deliver, random() * 12);
 });
 const finished = (home: Home) => home.describe().every(p => p.state === 'done');
-const start = (home: Home, name: string, options: Partial<NodeOptions> = {}, send: Send = async m => receive(home, name, m)) =>
-  serve(persistent(send, 8), { open: web, worker: `${name}-1`, more: () => !finished(home), idle: 1, ...options });
+const start = (home: Home, name: string, options: Partial<NodeOptions> = {}, send: Send = async m => receive(home, { node: name, worker: name }, m)) =>
+  serve(persistent(send, 8), { open: web, more: () => !finished(home), idle: 1, ...options });
 
 test('two processes on three nodes, over channels that lose, repeat and delay: each request happens once', async () => {
   const names = ['alpha', 'beta', 'gamma'];
@@ -62,11 +62,11 @@ for (const saveEvery of [Infinity, 5]) test(`a worker that dies at any message i
     // the k-th message does, or does not, reach the home before alpha's worker dies
     const mortal: Send = async (message: Message) => {
       if (dead || ++messages === k) {
-        if (!dead && heard) receive(home, 'alpha', message);
+        if (!dead && heard) receive(home, { node: 'alpha', worker: 'alpha' }, message);
         dead = true;
         throw new Killed();
       }
-      return receive(home, 'alpha', message);
+      return receive(home, { node: 'alpha', worker: 'alpha' }, message);
     };
     await start(home, 'alpha', { saveEvery }, mortal).catch(e => assert.ok(e instanceof Killed, e));
     if (!dead) {
@@ -74,9 +74,9 @@ for (const saveEvery of [Infinity, 5]) test(`a worker that dies at any message i
       return;
     }
     last = k;
-    const { state } = home.describe()[0];
-    if (state === 'running') home.recover('wc', 'beta');
-    else if (state === 'parked') home.offer('alpha', 'wc', 'beta');
+    const { state, generation, revision } = home.describe()[0];
+    if (state === 'running') home.recover('wc', 'beta', generation);
+    else if (state === 'parked') home.offer('alpha', 'wc', revision, 'beta');
     await start(home, 'beta');
     const [wc] = home.describe();
     assert.deepEqual([wc.state, wc.output, wc.n, wc.trap], ['done', OUTPUT, REQUESTS, null], `killed at message ${k}, ${heard ? 'heard' : 'lost'}`);
@@ -95,22 +95,20 @@ test('a program moves between native code and WebAssembly at every request', { s
 test('a broken channel ends the question, and silence repeats it', async () => {
   let asked = 0;
   const broken = persistent(async () => { asked++; throw new Error('gone'); }, 1);
-  await assert.rejects(broken(['work', 'w']), /gone/);
+  await assert.rejects(broken(['work']), /gone/);
   await new Promise(done => setTimeout(done, 10));
   assert.equal(asked, 1);
   const deaf = persistent(() => ++asked < 4 ? new Promise(() => {}) : Promise.resolve({ ok: null }), 1);
-  assert.equal(await deaf(['work', 'w']), null);
+  assert.equal(await deaf(['work']), null);
   assert.equal(asked, 4);
 });
 
-test('a program that cannot run, and one that traps, end with the reason', async () => {
+test('an unknown entry and a guest trap, end with the reason', async () => {
   const home = new Home();
-  home.spawn({ process: 'nonsense', program: 'not a program', entry: 'main', node: 'alpha' });
   home.spawn({ process: 'deep', program: TREE, entry: 'tree', args: [-1], node: 'alpha' });
   home.spawn({ process: 'entry', program: TREE, entry: 'bush', node: 'alpha' });
   await start(home, 'alpha');
-  const [nonsense, deep, entry] = home.describe();
-  assert.match(nonsense.trap!, /JSON/);
+  const [deep, entry] = home.describe();
   assert.match(deep.trap!, /call stack/i);
   assert.match(entry.trap!, /no export bush/);
 });

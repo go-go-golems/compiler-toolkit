@@ -2,7 +2,8 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -25,7 +26,7 @@ test('two node processes pass a program back and forth', () => {
 
 test('a node that dies is replaced', () => {
   // b takes its first process and is gone before it can ask anything
-  const dies = `${JSON.stringify(process.execPath)} -e "console.log('[1,[\\"work\\",\\"w\\"]]'); setTimeout(() => process.exit(1), 300)"`;
+  const dies = `${JSON.stringify(process.execPath)} -e "console.log(JSON.stringify([1,['work']])); process.stdin.once('data', b => {console.log(JSON.stringify([2,['admit',JSON.parse(b)[1].ok]])); process.stdin.once('data', () => process.exit(1))})"`;
   const r = courier(...wc, '--node', `b=${dies}`, '--node', `a=${web}`, '--every', '0');
   assert.deepEqual([r.code, r.out], [0, OUTPUT], r.err);
   assert.match(r.err, /b is gone: .* goes on at a/);
@@ -37,17 +38,20 @@ test('a run whose home stopped continues from its journal', () => {
     const journal = join(dir, 'journal');
     const run = () => courier(...wc, '--journal', journal, '--node', `a=${web}`, '--node', `b=${web}`);
     assert.equal(run().out, OUTPUT);
-    const lines = readFileSync(journal, 'utf8').split('\n');
-    const requests = (text: string) => text.split('\n').filter(l => l.startsWith('{"t":"perform"')).length;
-    assert.equal(requests(lines.join('\n')), 27);
-    // the home died in the middle of writing a line, once while the program ran and once while it was parked
     for (const last of ['admit', 'park']) {
-      const at = lines.findIndex((l, i) => i > 30 && l.startsWith(`{"t":"${last}"`));
-      writeFileSync(journal, `${lines.slice(0, at + 1).join('\n')}\n${lines[at + 1].slice(0, 20)}`);
+      const db = new DatabaseSync(journal);
+      assert.equal(db.prepare("SELECT count(*) AS n FROM decisions WHERE json_extract(body,'$.t')='perform'").get()!.n, 27);
+      // Restore the exact committed prefix at the first admission or park after request 10.
+      db.prepare(`DELETE FROM decisions WHERE seq > (
+        SELECT min(seq) FROM decisions WHERE json_extract(body,'$.t')=? AND seq >
+        (SELECT seq FROM decisions WHERE json_extract(body,'$.t')='perform' AND json_extract(body,'$.n')=10))`).run(last);
+      db.close();
       const r = run();
       assert.deepEqual([r.code, r.out], [0, OUTPUT], r.err);
-      assert.equal(requests(readFileSync(journal, 'utf8')), 27, 'no request was performed again');
     }
+    const db = new DatabaseSync(journal);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM decisions WHERE json_extract(body,'$.t')='perform'").get()!.n, 27);
+    db.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

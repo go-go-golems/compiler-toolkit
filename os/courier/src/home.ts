@@ -9,14 +9,20 @@
 // the next number once, and repeats the recorded answer of an earlier one. It keeps the answers since the last image:
 // a process whose worker died is continued from that image and hears them again, so nothing happens twice.
 //
-// Every method computes a record, appends it to the journal, and only then changes the state and answers.
+// Every method computes a record, appends it to the store, and only then changes the state and answers.
 
 import type { Handle, Answer, Call, Files } from './services.ts';
-import { perform } from './services.ts';
+import { perform, services } from './services.ts';
 import type { Value } from './process.ts';
-import { identity } from './plan.ts';
-import { openJournal } from './journal.ts';
-import type { Journal } from './journal.ts';
+import { createHash, randomUUID } from 'node:crypto';
+import type { Guest } from '@go-go-golems/ctk-continuations';
+import { Refused, requireOwner } from './authority.ts';
+import type { Worker } from './authority.ts';
+import type { Scheduler } from './scheduler.ts';
+import { decode } from './image.ts';
+import { identity, planStops } from './plan.ts';
+import { openStore } from './store.ts';
+import type { Store } from './store.ts';
 import { pack } from './wire.ts';
 
 export interface Spawn {
@@ -31,8 +37,12 @@ export interface Spawn {
 interface Performed {
   call: Call;
   answer: Answer;
+  move?: string;
 }
 interface Record_ {
+  incarnation: string;
+  revision: number;
+  replayThrough: number;
   program: string;
   entry: string;
   args: Value[];
@@ -46,8 +56,9 @@ interface Record_ {
   generation: number;
   /** null: it has not been moved or saved, and starts at its entry */
   image: Uint8Array | null;
-  /** the last generation that gave the process up */
-  left: number;
+  /** Identity of a retired worker, for late acknowledgements. */
+  left?: Worker & { generation: number };
+  admittedImage: Uint8Array | null;
   /** the last request performed */
   n: number;
   /** the requests performed since the image was made, and the one the image waits for if it was */
@@ -57,10 +68,17 @@ interface Record_ {
   results: Value[] | null;
   trap: string | null;
 }
-export type ProcessInfo = Pick<Record_, 'state' | 'node' | 'worker' | 'generation' | 'n' | 'output' | 'results' | 'trap'> & { process: string; image: number };
+export type ProcessInfo = Pick<Record_, 'incarnation' | 'revision' | 'replayThrough' | 'state' | 'node' | 'worker' | 'generation' | 'n' | 'output' | 'results' | 'trap'> & { process: string; image: number };
 
 /** what a worker receives when it is admitted: an image, or the entry to start at */
+export interface Offer {
+  process: string;
+  incarnation: string;
+  revision: number;
+}
 export interface Admission {
+  replayThrough: number;
+  incarnation: string;
   process: string;
   generation: number;
   /** the name of the program; its text is asked for with `code` */
@@ -69,18 +87,10 @@ export interface Admission {
   args: Value[];
   image: Uint8Array | null;
 }
-/** the caller is not, or no longer, entitled to what it asks */
-export class Refused extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'Refused';
-  }
-}
-
 type Change =
-  | ({ t: 'spawn' } & Required<Spawn>)
+  | ({ t: 'spawn'; incarnation: string; files: string } & Required<Spawn>)
   | { t: 'admit'; process: string; worker: string }
-  | { t: 'perform'; process: string; n: number; call: Call; answer: Answer }
+  | { t: 'perform'; process: string; n: number; call: Call; answer: Answer; move?: string }
   | { t: 'park'; process: string; image: Uint8Array; n: number; to: string }
   | { t: 'save'; process: string; image: Uint8Array; n: number }
   | { t: 'offer'; process: string; to: string }
@@ -89,59 +99,107 @@ type Change =
 
 export interface HomeOptions {
   files?: Files;
-  journal?: Journal;
-  /** the node a process should run on after its request `n`. Asked with every answer, so that a lost one loses no move */
+  store?: Store;
+  scheduler?: Scheduler;
+  /** the node a process should run on after its request `n`. Recorded with the first decision */
   place?: (process: string, n: number) => string | undefined;
 }
 
 export class Home {
   private readonly files: Files;
-  private readonly journal: Journal | null;
+  private readonly store: Store;
+  private readonly scheduler?: Scheduler;
+  private readonly guests = new Map<string, Guest>();
+  private readonly fileIdentity: string;
   private readonly place: NonNullable<HomeOptions['place']>;
   private readonly processes = new Map<string, Record_>();
   private readonly programs = new Map<string, string>();
 
-  constructor({ files = {}, journal, place = () => undefined }: HomeOptions = {}, records: readonly object[] = []) {
-    this.files = files;
-    this.journal = journal ?? null;
+  constructor({ files = {}, store, scheduler, place = () => undefined }: HomeOptions = {}, records: readonly object[] = []) {
+    this.files = Object.fromEntries(Object.keys(files).sort().map(name => [name, Uint8Array.from(files[name])]));
+    this.fileIdentity = identity(pack(Object.entries(this.files).map(([path, bytes]) =>
+      [path, createHash('sha256').update(bytes).digest('hex')])));
+    this.scheduler = scheduler;
+    this.store = store ?? openStore(':memory:').store;
     this.place = place;
     for (const r of records) this.apply(r as Change);
   }
-  /** A home whose decisions survive it: what the journal at `path` says, and from now on more of it. */
-  static open(path: string, options: Omit<HomeOptions, 'journal'> = {}): Home {
-    const { records, journal } = openJournal(path);
-    return new Home({ ...options, journal }, records);
+  /** A home whose decisions survive it: what the store at `path` says, and from now on more of it. */
+  static open(path: string, options: Omit<HomeOptions, 'store'> = {}): Home {
+    const { records, store } = openStore(path);
+    try {
+      const home = new Home({ ...options, store }, records);
+      for (const p of home.describe()) if (p.state === 'running') home.recover(p.process, p.node, p.generation);
+      home.reconcile();
+      return home;
+    } catch (error) {
+      store.close();
+      throw error;
+    }
   }
   close(): void {
-    this.journal?.close();
+    this.store.close();
   }
 
   // ---------------------------------------------------------------- for the operator
   spawn({ process, program, entry, args = [], node }: Spawn): void {
     if (this.processes.has(process)) throw new Error(`there is a process ${process} already`);
-    this.commit({ t: 'spawn', process, program, entry, args, node });
+    planStops(program, services);
+    this.commit({ t: 'spawn', process, program, entry, args, node: this.destination(node), incarnation: randomUUID(), files: this.fileIdentity });
   }
   /** The worker of a running process is gone, or will never be heard again: continue it on `to` from its last image. */
-  recover(process: string, to: string): void {
-    if (this.get(process).state !== 'running') throw new Error(`${process} is not running`);
-    this.commit({ t: 'recover', process, to });
+  recover(process: string, to: string, generation: number): void {
+    const p = this.get(process);
+    if (p.state !== 'running' || generation !== p.generation) return;
+    this.commit({ t: 'recover', process, to: this.destination(to) });
+  }
+  private destination(node: string) { return this.scheduler?.destination(node) ?? node; }
+  arrive(owner: Worker) {
+    if (!this.scheduler) throw new Error('arrival needs a scheduler');
+    this.scheduler.arrive(owner);
+    this.reconcile();
+  }
+  depart(owner: Worker) {
+    const current = this.describe().filter(p => p.state === 'running' && p.node === owner.node && p.worker === owner.worker);
+    if (!this.scheduler) throw new Error('departure needs a scheduler');
+    if (!this.scheduler.depart(owner)) return;
+    for (const p of current) this.recover(p.process, p.node, p.generation);
+    this.reconcile();
+  }
+  private reconcile() {
+    for (const p of this.describe()) if (p.state === 'parked')
+      this.offer(p.node, p.process, p.revision, this.destination(p.node));
   }
   /** what is known of each process; nothing changes */
   describe(): ProcessInfo[] {
-    return [...this.processes].map(([process, { state, node, worker, generation, n, output, results, trap, image }]) =>
-      ({ process, state, node, worker, generation, n, output, results, trap, image: image?.length ?? 0 }));
+    return [...this.processes].map(([process, { incarnation, revision, replayThrough, state, node, worker, generation, n, output, results, trap, image }]) =>
+      ({ process, incarnation, revision, replayThrough, state, node, worker, generation, n, output, results: results?.slice() ?? null, trap, image: image?.length ?? 0 }));
   }
 
   // ---------------------------------------------------------------- for nodes: `node` is who the channel says asks
-  /** A process for this worker: the one it holds, or one that waits for its node. Null when there is none. */
-  work(node: string, worker: string): Admission | null {
-    const all = [...this.processes];
-    const mine = all.find(([, p]) => p.state === 'running' && p.worker === worker && p.node === node);
-    const next = mine ?? all.find(([, p]) => p.state === 'parked' && p.node === node);
-    if (!next) return null;
-    const [process, p] = next;
-    if (!mine) this.commit({ t: 'admit', process, worker });
-    return { process, generation: p.generation, program: p.program, entry: p.entry, args: p.args, image: p.image };
+  /** Passive discovery. An offer can be redirected before anyone is admitted. */
+  work(node: string): Offer | null {
+    if (this.scheduler && !this.scheduler.has(node)) return null;
+    for (const [process, p] of this.processes)
+      if (p.state === 'parked' && p.node === node) return { process, incarnation: p.incarnation, revision: p.revision };
+    return null;
+  }
+  admit({ node, worker }: Worker, { process, incarnation, revision }: Offer): Admission | null {
+    const p = this.get(process);
+    if (this.scheduler && !this.scheduler.accepts({ node, worker })) return null;
+    if (p.node !== node || p.incarnation !== incarnation || p.revision !== revision) return null;
+    if (p.state === 'parked') {
+      if ([...this.processes.values()].some(q => q.node === node && q.worker === worker && q.state === 'running')) return null;
+      this.commit({ t: 'admit', process, worker });
+    }
+    if (p.state !== 'running' || p.worker !== worker) return null;
+    return { process, incarnation, generation: p.generation, replayThrough: p.replayThrough,
+      program: p.program, entry: p.entry, args: p.args.slice(), image: p.admittedImage?.slice() ?? null };
+  }
+  /** A detached checkpoint and its committed answers for an offline inspection. */
+  history(process: string) {
+    const p = this.get(process);
+    return structuredClone({ image: p.image, performed: p.performed, through: p.n });
   }
   /** the text of a program, by its name */
   code(program: string): string {
@@ -150,49 +208,61 @@ export class Home {
     return text;
   }
   /** Perform request `n` of a process, or repeat the answer it got. `move`: continue on that node instead. */
-  request(node: string, process: string, generation: number, n: number, call: Call): { answer: Answer; move?: string } {
-    const p = this.owned(node, process, generation);
+  request(owner: Worker, process: string, generation: number, n: number, call: Call): { answer: Answer; move?: string } {
+    const p = this.owned(owner, process, generation);
     const before = p.performed[n];
     if (!before) {
       if (n !== p.n + 1) throw new Refused(`request ${n} of ${process} is not its next one, ${p.n + 1}`);
-      this.commit({ t: 'perform', process, n, call, answer: perform(call, p.handles, this.files) });
+      const move = this.place(process, n);
+      this.commit({ t: 'perform', process, n, call, answer: perform(call, p.handles, this.files), move });
     } else if (pack(before.call) !== pack(call)) {
       // the same program from the same image asks the same: anything else is not this process
       throw new Refused(`request ${n} of ${process} was ${before.call.op}, and is now ${call.op} or has other arguments`);
     }
-    const to = this.place(process, n);
-    return { answer: p.performed[n].answer, ...(to !== undefined && to !== node ? { move: to } : {}) };
+    const { answer, move } = p.performed[n];
+    return { answer: structuredClone(answer), ...(n > p.replayThrough && move !== undefined && move !== owner.node ? { move } : {}) };
   }
   /** The worker has stopped the process for good here, and hands its image to `to`. */
-  park(node: string, process: string, generation: number, image: Uint8Array, to: string): void {
+  park(owner: Worker, process: string, generation: number, image: Uint8Array, to: string): void {
     const p = this.get(process);
-    if (p.left === generation) return; // said before
-    this.owned(node, process, generation);
-    this.commit({ t: 'park', process, image, n: this.waiting(process, p, image), to });
+    if (p.left?.generation === generation && p.left.node === owner.node && p.left.worker === owner.worker) return; // said before
+    this.owned(owner, process, generation);
+    this.commit({ t: 'park', process, image, n: this.waiting(process, p, image), to: this.destination(to) });
   }
   /** A copy of the running process, to continue from should its worker die. It also ends the need for older answers. */
-  save(node: string, process: string, generation: number, image: Uint8Array): void {
-    const p = this.owned(node, process, generation);
+  save(owner: Worker, process: string, generation: number, image: Uint8Array): void {
+    const p = this.owned(owner, process, generation);
     this.commit({ t: 'save', process, image, n: this.waiting(process, p, image) });
   }
   /** the request an image of this process waits for */
   private waiting(process: string, p: Record_, image: Uint8Array): number {
-    const { program, n } = JSON.parse(new TextDecoder().decode(image));
-    if (program !== p.program) throw new Refused(`the image is of another program than ${process}`);
+    let guest = this.guests.get(p.program);
+    if (!guest) {
+      guest = planStops(this.code(p.program), services).lower();
+      this.guests.set(p.program, guest);
+    }
+    let n: number;
+    try {
+      const state = decode(guest, image);
+      if (state.entry !== p.entry) throw new Refused('the image is of another entry');
+      n = state.n;
+    } catch (error) {
+      throw new Refused((error as Error).message);
+    }
     if (n !== p.n && n !== p.n + 1) throw new Refused(`the image waits for request ${n}, and ${process} has made ${p.n}`);
     return n;
   }
   /** Send a process that nobody has been admitted to somewhere else: back, if it is the node that parked it. */
-  offer(node: string, process: string, to: string): void {
+  offer(node: string, process: string, revision: number, to: string): void {
     const p = this.get(process);
-    if (p.state !== 'parked' || (node !== p.node && node !== p.from)) throw new Refused(`${process} is ${p.state} on ${p.node}`);
+    if (p.revision !== revision || p.state !== 'parked' || (node !== p.node && node !== p.from)) throw new Refused(`${process} is ${p.state} on ${p.node}`);
     if (p.node !== to) this.commit({ t: 'offer', process, to });
   }
   /** The process has returned, or trapped. */
-  finish(node: string, process: string, generation: number, results: Value[] | null, trap: string | null = null): void {
+  finish(owner: Worker, process: string, generation: number, results: Value[] | null, trap: string | null = null): void {
     const p = this.get(process);
-    if (p.state === 'done' && p.generation === generation) return; // said before
-    this.owned(node, process, generation);
+    if (p.state === 'done' && p.generation === generation && p.left?.node === owner.node && p.left.worker === owner.worker) return; // said before
+    this.owned(owner, process, generation);
     this.commit({ t: 'finish', process, results, trap });
   }
 
@@ -203,35 +273,36 @@ export class Home {
     return p;
   }
   /** the process, if this caller is its present owner */
-  private owned(node: string, process: string, generation: number): Record_ {
+  private owned(owner: Worker, process: string, generation: number): Record_ {
     const p = this.get(process);
-    if (p.state !== 'running' || p.generation !== generation || p.node !== node)
-      throw new Refused(`${process} is ${p.state}${p.state === 'done' ? '' : ` ${p.state === 'parked' ? 'for' : 'on'} ${p.node}`} in generation ${p.generation}, not yours (${generation} on ${node})`);
+    requireOwner(process, p, owner, generation);
     return p;
   }
   private commit(change: Change): void {
-    this.journal?.append(change);
-    this.apply(change);
+    const record = structuredClone(change);
+    this.store.append(record);
+    this.apply(record);
   }
-  /** the only place the state changes: what a journal holds is enough to make it again */
+  /** the only place the state changes: what a store holds is enough to make it again */
   private apply(c: Change): void {
     if (c.t === 'spawn') {
+      if (c.files !== this.fileIdentity) throw new Error('the file set changed since spawn');
       const program = identity(c.program);
       this.programs.set(program, c.program);
       this.processes.set(c.process, {
-        program, entry: c.entry, args: c.args, state: 'parked', node: c.node, from: null, worker: null, generation: 0,
-        image: null, left: 0, n: 0, performed: {}, handles: {}, output: '', results: null, trap: null,
+        incarnation: c.incarnation, revision: 1, replayThrough: 0, program, entry: c.entry, args: c.args, state: 'parked', node: c.node, from: null, worker: null, generation: 0,
+        image: null, admittedImage: null, n: 0, performed: {}, handles: {}, output: '', results: null, trap: null,
       });
       return;
     }
     const p = this.get(c.process);
     switch (c.t) {
       case 'admit':
-        Object.assign(p, { state: 'running', worker: c.worker, generation: p.generation + 1 });
+        Object.assign(p, { state: 'running', replayThrough: p.n, admittedImage: p.image, worker: c.worker, generation: p.generation + 1 });
         break;
       case 'perform':
         p.n = c.n;
-        p.performed[c.n] = { call: c.call, answer: c.answer };
+        p.performed[c.n] = { call: c.call, answer: c.answer, move: c.move };
         p.output += c.answer.print ?? '';
         for (const [h, handle] of Object.entries(c.answer.handles ?? {})) if (handle) p.handles[Number(h)] = handle; else delete p.handles[Number(h)];
         break;
@@ -239,16 +310,17 @@ export class Home {
       case 'save':
         for (const n of Object.keys(p.performed)) if (Number(n) < c.n) delete p.performed[Number(n)];
         p.image = c.image;
-        if (c.t === 'park') Object.assign(p, { state: 'parked', from: p.node, node: c.to, worker: null, left: p.generation });
+        if (c.t === 'park') Object.assign(p, { revision: p.revision + 1, state: 'parked', from: p.node, node: c.to, worker: null, admittedImage: null, left: { generation: p.generation, node: p.node, worker: p.worker } });
         break;
       case 'offer':
+        p.revision++;
         p.node = c.to;
         break;
       case 'recover':
-        Object.assign(p, { state: 'parked', from: null, node: c.to, worker: null });
+        Object.assign(p, { revision: p.revision + 1, state: 'parked', admittedImage: null, from: null, node: c.to, worker: null });
         break;
       case 'finish':
-        Object.assign(p, { state: 'done', worker: null, results: c.results, trap: c.trap, image: null, performed: {} });
+        Object.assign(p, { state: 'done', admittedImage: null, left: { node: p.node, worker: p.worker, generation: p.generation }, worker: null, results: c.results, trap: c.trap, image: null, performed: {} });
     }
   }
 }

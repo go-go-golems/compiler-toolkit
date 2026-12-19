@@ -180,3 +180,55 @@ Inspect packages/mid/src/legalize.ts and os/courier/test/extent.test.ts. The mig
 ### Technical details
 
 Submitted `npm run -s gate -- test --base c22d462 --suites test/packages/continuations,typecheck/packages/continuations,test/os/courier,typecheck/os/courier,test/packages/mid,typecheck/packages/mid --detach` as r11774. The gate fixture changes add the new test and typecheck families.
+
+## Step 4: Separate grant, replay and storage
+
+Memory changes landed in 49707478d2041402edfb88c1dc777710523498f6. Gate r11774 passed all 63 items in 2:16. Mid passed 117 cases in each mode, the continuation package four and Courier 80 per mode on each architecture.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Implement and verify CTK-OS-003, preserve review evidence and publish a full technical article.
+
+**Inferred user intent** Make the modular compiler and kernel useful to the next contributor and explain their behavior from actual measurements.
+
+### What I did
+
+Replaced the text journal with a SQLite decision log. Added passive discovery, channel-bound admission and generation checks. Recorded the move with each answer. Pinned the file set and checked read destinations before sending requests. Split guest failures from transport failures. Added offline inspection and placement reconciliation.
+
+### Why
+
+A worker can die after committing D while its image waits for C. Repeating the old placement policy on C strands the process or writes an obsolete checkpoint.
+
+### What worked
+
+`cd os/courier && node --conditions=ctk-source --test --test-isolation=none --test-name-pattern="present owner|recovered process|failed insert" test/home.test.ts` passed all three. The recovery.test.ts edit loop passed six cases. Gate r11783 passed 32 items including the migrated protocol and storage tests before the additional six.
+
+### What didn't work
+
+The injected SQL trigger produced `injected` as expected. The test verifies that aborting the insert leaves no acknowledged output, then reopens after a real commit. No unexpected failure in the focused gate.
+
+### What I learned
+
+SQLite json_extract on an empty object returned null in the local probe. A zlib gzip round trip returned `probe`. Node’s standard library covers both.
+
+### What was tricky to build
+
+A grant retry must see the original admitted image even after a save. Each worker loop remembers the last generation it actually started. Worker identity belongs to the channel.
+
+### What warrants a second pair of eyes
+
+The fault scheduler supplies a recording store to enumerate prefixes without opening a database per simulated state. Production defaults to the same SQLite code path in memory or on disk.
+
+### What should be done in the future
+
+Measure the real cross-host execution. Test the final owner and scheduler changes with the added recovery cases.
+
+### Code review instructions
+
+Trace store.ts through Home.commit, apply, request, waiting and admit. Inspect test/recovery.test.ts and test/home.test.ts.
+
+### Technical details
+
+Single-writer store, one immutable incarnation per process name and database, generation per admission, revision per offer, one sequence per request. The first insert of an effect includes the reply, console delta and cursor update.

@@ -7,3 +7,5 @@ export * from './home.ts';
 export * from './services.ts';
 export * from './node.ts';
 export * from './channel.ts';
+export * from './authority.ts';
+export * from './scheduler.ts';

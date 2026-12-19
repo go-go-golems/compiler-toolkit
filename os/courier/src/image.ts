@@ -8,8 +8,8 @@
 // image that passes can be continued safely. It need not be a state the program ever reached: only whoever kept the
 // exact bytes can vouch for that (home.ts).
 
-import { LANE, wordOf } from './lower.ts';
-import type { Guest } from './lower.ts';
+import { LANE, wordOf } from '@go-go-golems/ctk-continuations';
+import type { Guest } from '@go-go-golems/ctk-continuations';
 import { PAGE } from './plan.ts';
 import type { Site } from './plan.ts';
 import type { NumType } from '@go-go-golems/ctk-mid';

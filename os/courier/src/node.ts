@@ -7,7 +7,7 @@
 import { Refused } from './home.ts';
 import type { Admission, Home } from './home.ts';
 import { identity, planStops } from './plan.ts';
-import type { Guest } from './lower.ts';
+import type { Guest } from '@go-go-golems/ctk-continuations';
 import type { Open } from './engine.ts';
 import { Process } from './process.ts';
 import type { Request, Value } from './process.ts';

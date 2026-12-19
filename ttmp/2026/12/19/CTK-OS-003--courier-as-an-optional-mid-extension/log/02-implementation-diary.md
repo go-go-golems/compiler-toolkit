@@ -76,3 +76,55 @@ Compare this branch against c22d462. Use that revision for gate requests.
 ### Technical details
 
 The original vault has two unrelated untracked files. Only the new project report is in scope.
+
+## Step 2: Give the compiler its own workspace
+
+Committed the request and design in 620c54d. Moved the stop analysis and generated entry points into the optional package.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Implement and verify CTK-OS-003, preserve review evidence and publish a full technical article.
+
+**Inferred user intent** Make the modular compiler and kernel useful to the next contributor and explain their behavior from actual measurements.
+
+### What I did
+
+Kept SHA-256 in Courier. The plan serializes the Mid module, graph, profile and features. The test supplies a typed service list and a graph that counts callback evaluations. Added fresh helper names after the first gate run.
+
+### Why
+
+Each mutating build needs its own module descriptor, instruction graph and metadata. An ordinary backend must be able to consume the original.
+
+### What worked
+
+The four cases in `cd packages/continuations && node --conditions=ctk-source --test --test-isolation=none test/plan.test.ts` passed. Focused gate r11766 passed 28 items in 89 seconds before the name change.
+
+### What didn't work
+
+`npm run -s gate -- plan test --base c22d462` failed with `gate: Command failed: git -C /tmp/ctk-os-003-courier add -A`, `error: unable to create temporary file: Read-only file system`, `error: .gate.d/10-suites-packages.ts: failed to insert into database` and `fatal: updating files failed`. Repeating with Git metadata access worked.
+
+### What I learned
+
+Normalizing memory.size before liveness removes the disappearing definition from the frame.
+
+### What was tricky to build
+
+Generated helper symbols must stay separate from user names even when the external entry name is fixed.
+
+### What warrants a second pair of eyes
+
+Review private snapshot reconstruction and the default identity when no digest function is supplied.
+
+### What should be done in the future
+
+Exercise both ordinary and resumed behaviors under native code and WebAssembly.
+
+### Code review instructions
+
+Read packages/continuations/test/plan.test.ts, then plan.ts and lower.ts.
+
+### Technical details
+
+Run `npm run -s gate -- test --base c22d462 --suites test/packages/continuations,typecheck/packages/continuations,test/os/courier,typecheck/os/courier --detach`. The package checks source separately without host types.

@@ -112,6 +112,7 @@ const TESTS: TestSpec[] = [
   // CTK-WB-002: shared IR listing and origin rendering, two JS capture and import cases and the 20 guided programs.
   { ws: 'packages/workbench', expect: { 'checks-off': at(15), 'checks-on': at(15) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(42), 'checks-on': at(42) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'packages/continuations', expect: { 'checks-off': at(4), 'checks-on': at(4) } },
   // CTK-OS-002: compiled programs stopped, moved between native code and WebAssembly at every request and compared at
   // each stop. Both architectures: each agreeing with WebAssembly is what makes their images agree
   { ws: 'os/courier', expect: { 'checks-off': at(77), 'checks-on': at(77) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },

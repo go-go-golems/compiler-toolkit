@@ -41,7 +41,7 @@ export interface Guest {
   readonly memory: Uint8Array;
   /** where frames are written */
   readonly area: number;
-  /** the program's size in Mid values: given, and able to stop, both as the optimizer leaves them */
+  /** the program's size in Mid values: input and optimized resumable output */
   readonly values: { before: number; after: number };
 }
 
@@ -53,9 +53,7 @@ const callResults = (b: AnyBuilder, call: V, types: readonly NumType[]): V[] =>
 export function lower(program: MidProgram, { manifest, stops }: Analysis, optimize: MidPlan): Guest {
   const { module, ir } = program;
   const meta = ir.meta as ModuleMeta;
-  const reference = ir.clone();
-  optimize.run(reference);
-  const before = size(reference);
+  const before = size(ir);
 
   const area = manifest.pages * PAGE;
   const memory = initialMemory(module, manifest.pages);
@@ -66,13 +64,6 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
   if (meta.globals !== undefined) meta.globals[global] = module.globals[global].type;
   const parked = (b: AnyBuilder): V => b['global.get']({ global, ty: 'i32' });
   const park = (b: AnyBuilder, bytes: V) => b['global.set'](bytes, { global });
-
-  // the guest keeps seeing the memory it declared
-  for (const fn of ir.fns)
-    for (const v of [...fn.values('memory.size')] as V[]) {
-      v.replaceUses((fn.builder(v) as unknown as AnyBuilder)['i32.const'](manifest.pages));
-      v.erase();
-    }
 
   // 1. each call that may stop ends its block; `rest` holds what comes after it, with the results as parameters
   const now = new Map<V, V>();
@@ -130,7 +121,13 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
   });
 
   // 2. a function for the rest of each; then the blocks only those reach leave the original functions
-  const continued = stops.map(({ site, keep }, i) => continueAt(module, ir, rests[i], keep.map(current), `after ${site.name}`));
+  const names = new Set(meta.fnNames);
+  function fresh(name: string) {
+    while (names.has(name)) name += '$';
+    names.add(name);
+    return name;
+  }
+  const continued = stops.map(({ site, keep }, i) => continueAt(module, ir, rests[i], keep.map(current), fresh(`after ${site.name}`)));
   for (const fn of new Set(rests.map(r => r.fn!))) {
     const live = new Set(tk.std.depthFirst(fn).rpo);
     fn.removeBlocks((fn.blocks as Block<any>[]).filter(b => !live.has(b)));
@@ -140,7 +137,7 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
   const index = (fn: string) => meta.fnNames.indexOf(fn);
   const exports: WasmModule['exports'] = [{ name: 'memory', kind: 'memory', index: 0 }];
   const add = (name: string, params: ('i32' | 'i64')[], results: ('i32' | 'i64')[], body: (b: AnyBuilder, args: V[]) => void) => {
-    exports.push({ name, kind: 'func', index: appendFunction(module, ir, name, { params, results }, (b, ...args) => body(b, args)) });
+    exports.push({ name, kind: 'func', index: appendFunction(module, ir, fresh(name), { params, results }, (b, ...args) => body(b, args)) });
   };
   /** an export that runs `func` and returns the status and its results */
   const enter = (name: string, func: number, params: NumType[], results: NumType[]) =>
@@ -152,7 +149,7 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
     });
   for (const e of manifest.entries) enter(`start:${e.name}`, index(e.fn), e.params, e.results);
   stops.forEach(({ site }, i) => {
-    const { params, results } = ir.fn(`after ${site.name}`).meta;
+    const { params, results } = ir.fn(meta.fnNames[continued[i]]).meta;
     enter(`resume:${site.name}`, continued[i], params as NumType[], results as NumType[]);
   });
   if (manifest.globals.length) {

@@ -19,7 +19,8 @@
     "@go-go-golems/ctk-mid": "0.1.0",
     "@go-go-golems/ctk-run": "0.1.0",
     "@go-go-golems/ctk-wasm": "0.1.0",
-    "wabt": "^1.0.39"
+    "wabt": "^1.0.39",
+    "@go-go-golems/ctk-continuations": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

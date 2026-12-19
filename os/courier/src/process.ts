@@ -9,8 +9,8 @@ import type { NumType } from '@go-go-golems/ctk-mid';
 import type { Engine, Open } from './engine.ts';
 import { changedMemory, decode, encode } from './image.ts';
 import type { Frame, State, Word } from './image.ts';
-import { CHUNK, LANE, wordOf } from './lower.ts';
-import type { Guest } from './lower.ts';
+import { CHUNK, LANE, wordOf } from '@go-go-golems/ctk-continuations';
+import type { Guest } from '@go-go-golems/ctk-continuations';
 import { PAGE } from './plan.ts';
 
 /** a number for i32, f32 and f64, a bigint for i64 */

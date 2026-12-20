@@ -93,7 +93,7 @@ export const capture = {
 }
 // Mark the root before dispatch so even a delegated local call stays private.
 broker.redact = (to, method, data: any) =>
-  ['agent', 'llm', 'actor', 'builder'].includes(to) ||
+  ['agent', 'llm', 'actor', 'builder', 'review', 'review-private'].includes(to) ||
   (to === 'launcher' && method === 'tool') ||
   (to === 'registry' &&
     method === 'launch' &&

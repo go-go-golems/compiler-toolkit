@@ -1,3 +1,4 @@
+import './review'
 import {
   modulePlan,
   initializeImages,
@@ -76,7 +77,46 @@ registerNavigation(
   () => {},
   () => {},
 )
+export async function checkReview() {
+  await checkedServices
+  const open = (title: string, rights: string[]) =>
+    connect(title, [{ name: 'review', source: 'builtin:review', rights }])
+  const writer = open('Draft', ['save', 'share', 'revoke', 'readers'])
+  const reader = open('Proof', ['join', 'refresh'])
+  const other = open('Proof', ['join', 'refresh'])
+  const denied = async (call: () => Promise<unknown>, message: string) => {
+    try { await call() } catch (e) {
+      assert(String(e).includes(message), String(e))
+      return
+    }
+    throw Error('Unexpected document access')
+  }
+  try {
+    const { id } = await reader.send('review', 'join', {})
+    await other.send('review', 'join', {})
+    await writer.send('review', 'save', { text: 'old' })
+    await writer.send('review', 'share', { id })
+    await denied(() => other.send('review', 'refresh', { id }), 'No active share')
+    await denied(() => reader.send('review', 'save', { text: 'bad' }), 'Permission denied')
+    assert((await reader.send('review', 'refresh', {})).text === 'old', 'Wrong draft')
+    await writer.send('review', 'save', { text: 'new' })
+    assert((await reader.send('review', 'refresh', {})).revision === 2, 'Stale share')
+    await writer.send('review', 'revoke', {})
+    await denied(() => reader.send('review', 'refresh', {}), 'No active share')
+    await writer.send('review', 'share', { id })
+    writer.close()
+    await denied(() => reader.send('review', 'refresh', {}), 'No active share')
+    reader.close()
+    assert(!broker.grants.some(g => g.owner.id === id), 'Reader retained grants')
+  } finally {
+    writer.close()
+    reader.close()
+    other.close()
+  }
+}
+
 export async function checkExamples(compileHosted) {
+  await checkReview()
   initializeImages('fixture')
   {
     let wait!: () => Promise<void>,
@@ -435,7 +475,7 @@ const api = connect('check', [
 const g = api.grant('echo', 'local')
 const pending = api.send('echo', 'local', 42)
 broker.revoke(g)
-pending.then(
+const checkedServices = pending.then(
   () => {
     throw Error('Revocation failed')
   },

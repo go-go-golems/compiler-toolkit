@@ -118,6 +118,12 @@ const TESTS: TestSpec[] = [
   { ws: 'os/courier', expect: { 'checks-off': at(105), 'checks-on': at(105) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'os/glass', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'],
     inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/keys', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/continuum', expect: { 'checks-off': at(2), 'checks-on': at(2) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/garden', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'] },
+  { ws: 'os/postbox', expect: { 'checks-off': at(6), 'checks-on': at(6) }, arch: ['x64', 'arm64'] },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
   // CTK-JS-008: the JS benchmarks' options and reports, and the JS kernel fib on every build (node 22.23.5's)
   { ws: 'tools/bench-js', expect: { 'checks-off': at(5) }, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },

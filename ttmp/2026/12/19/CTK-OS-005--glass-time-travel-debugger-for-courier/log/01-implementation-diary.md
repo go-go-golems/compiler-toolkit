@@ -125,3 +125,55 @@ Read os/courier/src/replay.ts beside the shorter worker, then store.ts and home.
 ### Technical details
 
 The image test adds one negative example per mode, bringing the expected minimum to 105.
+
+## Step 3: Walk the recording and resume a real image
+
+Added a Glass workspace that imports the replay surface from `a673280`. It partitions the decision stream by process and reconstructs every pre-reply image with compiled code.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Consolidate both Courier branches, submit one PR and build Glass for offline inspection, replay and branching.
+
+**Inferred user intent** Preserve the strongest work in each prototype and give it a concrete OS client.
+
+### What I did
+
+Used the worker to record tree(3) and wc. Added eight tests covering every tree stop, typed fields, file buffers, forks, incomplete runs, changed payloads and finish checks. Registered the workspace on both architectures.
+
+### Why
+
+Saving compact images permits a fresh resume at any visible request. Recorded answers are only usable when the full call matches.
+
+### What worked
+
+`node --conditions=ctk-source test/trace.test.ts` in os/glass passed eight cases. The tree returned 210, then 225 after replacing reply 2 with 25. EOF at read 2 reached a different request 3.
+
+### What didn't work
+
+`npm run -s gate -- test --base 9ef4834 --suites test/os/glass,typecheck/os/glass --detach` submitted r12014, which reported “supersedes r12008”. The complete focused verdict must include Courier again.
+
+### What I learned
+
+The demo records 15 tree and 27 wc requests. A failed comparison must stop before applying any effects.
+
+### What was tricky to build
+
+A parked image waits at the current call. A periodic save can instead wait on the following request. Match their numbers directly.
+
+### What warrants a second pair of eyes
+
+Review the equality check and the loss of recorded authority after a fork.
+
+### What should be done in the future
+
+Build and exercise the offline viewer.
+
+### Code review instructions
+
+Read trace.ts from the constructor to resume, then the EOF test.
+
+### Technical details
+
+The suite count follows the eight behavioral tests. Gate plan fixtures were regenerated with `npm run -w tools/gate plans:update`.

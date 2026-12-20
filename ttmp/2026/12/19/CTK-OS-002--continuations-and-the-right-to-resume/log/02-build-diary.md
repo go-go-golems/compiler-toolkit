@@ -390,3 +390,79 @@ Measure a real program. Both kernels are small.
 ### Technical details
 
 On uu, a stop with its reply took 8.9 µs on WebAssembly and 172 µs natively, where each step is a message to another process. A move to a fresh WebAssembly instance took 1.9 ms (medians, the tree of depth 7). These are from r11658, before the frame area grew to 1 MB.
+
+## Step 7: Correct what a review found
+
+Checkpoint r11660 passed on `0cdfb4d`: 2,964 items on uu and bling. Another agent's review of the same code then showed five defects, four with failing tests. All five were real. They are fixed, and the tests that missed them are stronger.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1. The review was asked of another agent. I found it in the main checkout's copy of this ticket while comparing the two folders: `log/02-courier-implementation-review.md` and `scripts/06-courier-review.test.mjs`.
+
+**Assistant interpretation:** Treat the review as bug reports on my own work, check each one, and fix what is wrong.
+
+**Inferred user intent:** An implementation that holds, not one that passes its author's tests.
+
+**Commit (code):** 71132e0, "fix(os): keep courier's frames out of the guest's reach, and recover while moving"
+
+**Commit (docs):** 7e4fd69, "docs(os): the costs after the frames moved, with a kernel of loads and stores"
+
+### What I did
+
+- Ran the reviewer's file against `c22d462`: 1 passed, 4 failed, as reported. After the fixes all 5 pass.
+- Wrote the new rules into document 02 §14.
+- **Frames below the guest.** `raise` in `lower.ts` adds 1 MB to the constant offset of every access. Eight kinds of access are tested at the end of memory, past it and at addresses that wrap, on both engines.
+- **`memory.size`** becomes a constant before planning.
+- **The home** accepts an image at any request it can still answer. Only lost ownership is `Refused`. `relocate` replaces the single reaction to a node's exit.
+- **The journal** finishes short writes and takes nothing after a failure.
+- `schedules.test.ts` replaces the old exploration. `node.test.ts` restarts a home after every journal record, with moves and saves both on.
+- Timed again (r11921) and repeated both live moves from `7e4fd69`. The script now refuses uncommitted sources.
+
+### Why
+
+The old tests covered moves, recovery and saves separately. The defect in recovery needed two of them together.
+
+### What worked
+
+The new exploration finds the recovery defect. With the old rule and one live worker given up by mistake, 162 of its 2,038 states can never finish. With the new rule none can be stuck.
+
+### What didn't work
+
+- **Two claims in earlier steps were wrong.** Step 3 says the native and WebAssembly images are equal at each stop. The test passed the native process to WebAssembly at every other stop, so half of those comparisons were WebAssembly with itself. Two processes that never move are now compared at every stop, and they do agree. Step 4 says no schedule strands a process. That held for a process that made one request and never moved twice.
+- The first version of the new exploration did not end. A process could be handed back for ever, and each round raised its generation. Hand-backs now have a budget.
+- The first kill run proved nothing: bling died before it was given the process. `BLING_LIFE=1.55` has it die holding generation 10.
+
+### What I learned
+
+- An area the guest should not see needs a test that tries to see it. I had written the defect into the guide as a limitation, when moving the frames removed it.
+- `Refused` meant both "not yours" and "not valid". The worker could act on only one of them.
+
+### What was tricky to build
+
+`memory.fill` and `memory.copy` take addresses without an offset, and adding 1 MB to an address near 4 GB wraps into the frames. Each is preceded by a volatile load of the byte before the address. It traps exactly when the address is past the guest's end, also for a fill of no bytes.
+
+### What warrants a second pair of eyes
+
+- `raise` relies on `accessWidth` to name every operation that reads or writes memory. An operation added to Mid without it would keep its old address.
+- The journal's behavior after a failed `fsync`. The record may be on the disk although nobody was told. Opening the journal again then shows a request that was performed and never answered, and the process hears its answer.
+
+### What should be done in the future
+
+The 6% on WebAssembly is measured and not explained. Frames in a second memory would avoid it, once Mid has one.
+
+### Code review instructions
+
+Read document 02 §14, then `raise` in `lower.ts` and `waiting` and `relocate` in `home.ts`. Run `npm test -w os/courier`.
+
+### Technical details
+
+Medians of nine rounds, ns per step, r11921. uu had ten cores of other work during the run, none on the timing CPUs.
+
+| Kernel | Engine | No request | Able to stop |
+|---|---|---:|---:|
+| loads and stores | native | 2.999 | 2.884 |
+| loads and stores | WebAssembly | 3.099 | 3.284 |
+| fib | native | 1.010 | 1.390 |
+| fib | WebAssembly | 1.172 | 1.616 |
+
+A stop with its reply took 17.6 µs on WebAssembly and 260 µs natively, and a move 3.9 ms. All are higher than in r11658. The load on uu and the larger memory both changed between the runs, so these runs do not say which is the cause.

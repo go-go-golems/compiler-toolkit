@@ -1,25 +1,24 @@
-home: x86_64 f, courier at ed519ef
+home: x86_64 f, courier at 7e4fd69
   native on x64: os/courier/examples/wc.wat: admitted, generation 1, at its entry
-  native on x64: os/courier/examples/wc.wat: request 3 (os.putc), then to bling in 238 bytes
-.  native on arm64: os/courier/examples/wc.wat: admitted, generation 2, from 238 bytes
-  native on arm64: os/courier/examples/wc.wat: request 6 (os.read), then to uu in 244 bytes
+.  native on x64: os/courier/examples/wc.wat: request 3 (os.putc), then to bling in 238 bytes
+  native on arm64: os/courier/examples/wc.wat: admitted, generation 2, from 238 bytes
+.  native on arm64: os/courier/examples/wc.wat: request 6 (os.read), then to uu in 244 bytes
   native on x64: os/courier/examples/wc.wat: admitted, generation 3, from 244 bytes
-...  native on x64: os/courier/examples/wc.wat: request 9 (os.putc), then to bling in 239 bytes
+..  native on x64: os/courier/examples/wc.wat: request 9 (os.putc), then to bling in 239 bytes
   native on arm64: os/courier/examples/wc.wat: admitted, generation 4, from 239 bytes
 .  native on arm64: os/courier/examples/wc.wat: request 12 (os.read), then to uu in 246 bytes
   native on x64: os/courier/examples/wc.wat: admitted, generation 5, from 246 bytes
 ..  native on x64: os/courier/examples/wc.wat: request 15 (os.putc), then to bling in 241 bytes
   native on arm64: os/courier/examples/wc.wat: admitted, generation 6, from 241 bytes
-  native on arm64: os/courier/examples/wc.wat: request 18 (os.read), then to uu in 247 bytes
-.  native on x64: os/courier/examples/wc.wat: admitted, generation 7, from 247 bytes
-  native on x64: os/courier/examples/wc.wat: request 21 (os.putc), then to bling in 270 bytes
-  native on arm64: os/courier/examples/wc.wat: admitted, generation 8, from 270 bytes
+.  native on arm64: os/courier/examples/wc.wat: request 18 (os.read), then to uu in 247 bytes
+  native on x64: os/courier/examples/wc.wat: admitted, generation 7, from 247 bytes
 
-1  native on arm64: os/courier/examples/wc.wat: request 24 (os.putc), then to uu in 266 bytes
-2 2  native on x64: os/courier/examples/wc.wat: admitted, generation 9, from 266 bytes
-  native on x64: os/courier/examples/wc.wat: request 27 (os.putc), then to bling in 253 bytes
+1  native on arm64: os/courier/examples/wc.wat: admitted, generation 8, from 270 bytes
+  native on x64: os/courier/examples/wc.wat: request 21 (os.putc), then to bling in 270 bytes
+2 2  native on arm64: os/courier/examples/wc.wat: request 24 (os.putc), then to uu in 266 bytes
+  native on x64: os/courier/examples/wc.wat: admitted, generation 9, from 266 bytes
 44
+  native on x64: os/courier/examples/wc.wat: request 27 (os.putc), then to bling in 253 bytes
   native on arm64: os/courier/examples/wc.wat: admitted, generation 10, from 253 bytes
-  native on arm64: os/courier/examples/wc.wat: finished
 os/courier/examples/wc.wat: returned nothing after 27 requests and 9 moves
-timeout 110 bash $T/scripts/04-live-move.sh --every 3  1.51s user 0.24s system 35% cpu 4.946 total
+  native on arm64: os/courier/examples/wc.wat: finished

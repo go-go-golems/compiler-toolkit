@@ -19,6 +19,8 @@ WhenToUse: ""
 
 # Consolidate Courier and compare guest memory layouts
 
+[Consolidated PR #129](https://github.com/go-go-golems/compiler-toolkit/pull/129) contains the merge at `9ef4834`. It combines `32798e4` and `b2cb4d8`. Focused verification r11934 passed all 69 items. Shared checkpoint r11942 uses `b09a630` as its base. The PR tracks the verdict separately from this ticket.
+
 ## Decision
 
 CTK-OS-002 at `b2cb4d8` fixed the earlier memory and recovery issues independently of CTK-OS-003 at `32798e4`. This branch merges their histories. The optional compiler in `packages/continuations` owns the transformation. The SQLite home in `os/courier` binds an offer to a worker and stores each answer together with its effect. Keep the revisioned offers, replay boundary, filename and content checks, and offline inspector. Use CTK-OS-002's memory relocation and its expanded fault schedules.
@@ -44,7 +46,7 @@ These results describe the measured loop. The WebAssembly cost is a real tradeof
 
 ## What to review
 
-- [Compiler lowering](../../../../../../packages/continuations/src/lower.ts) and [runtime](../../../../../../os/courier/src/process.ts) must agree on physical zero and guest zero.
-- [Mixed scheduling tests](../../../../../../os/courier/test/schedules.test.ts) branch over saves, crashes, redirection, mistaken recovery and packet loss or duplication. They reconstruct the real home from committed events. Each reachable state must have a path to completion. This is not a fairness proof for infinite schedules.
-- [Node tests](../../../../../../os/courier/test/node.test.ts) reopen after every decision and test a recorded call that diverges during replay. The real worker can report an inconsistent replay without looping on an admission it already started.
+- [Compiler lowering](../../../../../packages/continuations/src/lower.ts) and [runtime](../../../../../os/courier/src/process.ts) must agree on physical zero and guest zero.
+- [Mixed scheduling tests](../../../../../os/courier/test/schedules.test.ts) branch over saves, crashes, redirection, mistaken recovery and packet loss or duplication. They reconstruct the real home from committed events. Each reachable state must have a path to completion. This is not a fairness proof for infinite schedules.
+- [Node tests](../../../../../os/courier/test/node.test.ts) reopen after every decision and test a recorded call that diverges during replay. The real worker can report an inconsistent replay without looping on an admission it already started.
 - [Implementation diary](log/01-implementation-diary.md), [tasks](tasks.md) and [change log](changelog.md).

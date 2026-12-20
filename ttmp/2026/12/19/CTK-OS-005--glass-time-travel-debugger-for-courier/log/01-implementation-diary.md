@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-19T21:04:43.71653435-05:00
+LastUpdated: 2026-12-20T10:57:35.984583-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -333,3 +333,61 @@ Read the test scope from sources/r12029.txt, then inspect the UI smoke script.
 ### Technical details
 
 `npm run -s gate -- plan checkpoint --base add866d` showed changes in os/courier, os/glass and tools/gate. The selected test and typecheck suites address exactly those workspaces.
+
+## Step 7: Stack Glass and the six OS experiments on the repaired Courier branch
+
+The combined PR uses `ctk-os/research` as its head and `ctk-os-004/courier` as its base. The merge includes both recovery fixes from #129. Existing project commits and ticket references retain their identities.
+
+I verified the offline debugger, the two-window document workflow and the guest serial path from the resulting worktree. I kept the scheduler request focused on the operating systems, their dependent textbook and the gate configuration.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> address code review issues on #129, open stacked glass PR and six-project ressearch PR (you can group them in one PR)
+
+**Assistant interpretation** Open one stacked review for CTK-OS-005 through CTK-OS-011 after repairing #129.
+
+**Inferred user intent** Give reviewers a diff containing only the experiments and their supporting changes above Courier.
+
+**Commit (code)** `3ce235b` merges `682e902` into `d8a9aa5`.
+
+### What I did
+
+Confirmed the parent branch head on GitHub, merged it into the research worktree, resolved the expected suite-count conflict and checked the merge base. The diff against the Courier parent has no edits to `packages/` or `apps/`.
+
+### Why
+
+The instruction permits grouping both dependent branches. A single PR preserves the separate implementation commits, avoids duplicating the compiler review and keeps the experiment index together.
+
+### What worked
+
+`npm run -s build -w os/glass` produced a 562813-byte offline page with two recorded processes. `/home/manuel/.pyenv/versions/3.11.3/bin/python3 ttmp/2026/12/19/CTK-OS-005--glass-time-travel-debugger-for-courier/scripts/check-ui.py` replayed 210, forked to 225 and returned to 210. The cursor, changed bytes, EOF divergence and mobile width checks passed. `/home/manuel/.pyenv/versions/3.11.3/bin/python3 ttmp/2026/12/19/CTK-OS-009--patchos-a-capability-driven-desktop-document-workflow/scripts/01-review.py` showed the denied refresh between revisions two and three. `timeout 12 make -s -C os/seed run` printed SEED PASS.
+
+### What didn't work
+
+`git merge --no-ff --no-commit ctk-os-004/courier` reported `CONFLICT (content): Merge conflict in .gate.d/10-suites-packages.ts`. I kept all the new suites and counted the additional cases. `python3 ttmp/2026/12/19/CTK-OS-005--glass-time-travel-debugger-for-courier/scripts/check-ui.py` failed with `ModuleNotFoundError: No module named 'playwright'`. Python 3.13.2 was selected in this worktree. The installed Python 3.11.3 has the browser dependency and ran both scripts unchanged.
+
+### What I learned
+
+The base Courier count of 104 grows by two for the review regressions and by one for the Glass malformed byte encoding case. The stack therefore expects 107 cases per checks mode per host.
+
+### What was tricky to build
+
+Adding OS workspaces changes the npm workspace list. The planner consequently considers dependent suites across the repository. The lockfile diff contains additions only. The focused request includes all changed TypeScript workspaces and the textbook. Seed runs separately in QEMU.
+
+### What warrants a second pair of eyes
+
+Review the request and reply extraction in `os/courier/src/replay.ts` alongside `os/glass/src/trace.ts`. Replaying a saved state must never call a live service. Keep HTML exports private.
+
+### What should be done in the future
+
+Merge #129 before this PR, then verify the base is main and the review diff still contains only the expected work.
+
+### Code review instructions
+
+Run `git diff --stat 682e902...3ce235b`, open `os/README.md` and inspect the seven independent experiment records. The recovery schedules live in the parent.
+
+### Technical details
+
+The parent passed r12055. `npm run -s gate -- plan checkpoint --base 682e902` preceded `npm run -s gate -- checkpoint --base 682e902 --suites test/os/courier,typecheck/os/courier,test/os/glass,typecheck/os/glass,test/os/keys,typecheck/os/keys,test/os/continuum,typecheck/os/continuum,test/os/garden,typecheck/os/garden,test/os/postbox,typecheck/os/postbox,os/pulse,os/textbook,test/tools/gate,typecheck/tools/gate --detach`. The narrowed checkpoint r12059 passed all 96 items, 89 run and seven already proven. Courier passed 107 and Glass nine cases per mode on each host. See [the captured verdict](../sources/r12059.txt).

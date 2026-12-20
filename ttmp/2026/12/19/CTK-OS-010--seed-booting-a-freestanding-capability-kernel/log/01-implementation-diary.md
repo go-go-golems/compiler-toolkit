@@ -1,7 +1,7 @@
 ---
 Title: Implementation diary
 Ticket: CTK-OS-010
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "Boot a kernel under QEMU, execute a capability-checked exchange and observe both delivery and refusal over serial."
-LastUpdated: 2026-12-19T22:09:48.090277803-05:00
+LastUpdated: 2026-12-19T22:48:41.728814-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -134,3 +134,59 @@ Run `make -C os/seed run` and compare with the transcript. Inspect `readelf -SW 
 ### Technical details
 
 GCC reported static frames of 48, 32 and 20 bytes for kernel_main, number and text. The 4096 byte stack covers this call chain and the stub. The wrong-direction call precedes revocation. The channel retains 42 while empty after the rejected 99.
+
+## Step 3: Verify the result and publish the project report
+
+The report traces the kernel from the ELF file offsets to the last attempted send. The initial boot probe and full serial log give two independent observation points.
+
+I checked the article body against the ticket copy before publication. The vault now contains the report with its own project metadata.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Boot a kernel under QEMU, execute a capability-checked exchange and observe both delivery and refusal over serial.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+**Commit (code)** `c6b451b742`, go-go-parc `b350d7b11f`
+
+### What I did
+
+Recorded [the report](../reference/01-seed-project-report.md) in this ticket and published `Projects/2026/12/19/PROJECT REPORT - CTK-OS-010 - Booting a capability dispatcher before the first operating system service.md` in go-go-parc. Related the source files in the ticket index. Kept the boot command explicit in the research index.
+
+### Why
+
+A reproducible boot observation needs both the layout of the input file and evidence from the running machine.
+
+### What worked
+
+The loader probe and the six-turn QEMU execution succeeded. The serial transcript ends in SEED PASS. Seed was verified on the local emulator separately from the scheduled TypeScript suites.
+
+### What didn't work
+
+No publication failure. The vault had unrelated untracked research files. Only the six article paths were staged and committed.
+
+### What I learned
+
+The placement of the header in the file, the address at which instructions execute and the register passed to C answer distinct questions about boot.
+
+### What was tricky to build
+
+The project report needs a stable source revision while the workspace is still being assembled. I used the implementation commit `c6b451b742` as the source reference and checked each named file on disk.
+
+### What warrants a second pair of eyes
+
+Compare the third turn, which fails before revocation, with the fifth, which names an old generation. Check the final channel contents.
+
+### What should be done in the future
+
+Choose the board and boot transport before extending this experiment to physical hardware.
+
+### Code review instructions
+
+Read `git show c6b451b742` alongside [the guide](../design-doc/01-seed-intern-guide.md) and the report. Compare [the serial transcript](../sources/serial.txt) with the terminal state in kernel.c.
+
+### Technical details
+
+`make -C os/seed run` exercised the ELF in QEMU. No physical target was involved. `git push origin main` in go-go-parc succeeded and `git ls-remote origin refs/heads/main` returned `b350d7b11f1cb463d8ca398293951764d6f1454e`.

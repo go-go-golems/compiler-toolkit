@@ -1,7 +1,7 @@
 ---
 Title: Implementation diary
 Ticket: CTK-OS-007
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "Recover a suspended guest and a committed mailbox in a new host process without replaying a payment twice."
-LastUpdated: 2026-12-19T22:08:33.818113787-05:00
+LastUpdated: 2026-12-19T22:48:41.728814-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -132,3 +132,59 @@ Read src/demo.ts, src/cli.ts and Mailbox.advance in order. Check the absence of 
 ### Technical details
 
 SQLite uses FULL synchronous mode. The trace records A=7, B=5, consumed A, forced exit, pending B, final 12, duplicate B.
+
+## Step 3: Verify the result and publish the project report
+
+The report follows the first operand through the 174-byte and 176-byte images. It explains why the second delivery can finish after the host has exited without an intervening commit.
+
+I checked the article body against the ticket copy before publication. The vault now contains the report with its own project metadata.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Recover a suspended guest and a committed mailbox in a new host process without replaying a payment twice.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+**Commit (code)** `b3d301db42`, go-go-parc `b350d7b11f`
+
+### What I did
+
+Recorded [the report](../reference/01-continuum-project-report.md) in this ticket and published `Projects/2026/12/19/PROJECT REPORT - CTK-OS-007 - Restarting a compiled computation halfway through an addition.md` in go-go-parc. Related the source files in the ticket index. Recorded the scoped gate result. The additional workspace registrations and regenerated plan fixture are in `adaba73`.
+
+### Why
+
+A restart claim is easiest to review when the failed process and the recovering process can be identified separately.
+
+### What worked
+
+Two checks in each mode on each host covered recovery and message identities. The separate host-exit experiment established the return value 12.
+
+### What didn't work
+
+No publication failure. The vault had unrelated untracked research files. Only the six article paths were staged and committed.
+
+### What I learned
+
+Once the mailbox and the guest advance under a single transaction, inspecting an older request together with its unconsumed input is meaningful.
+
+### What was tricky to build
+
+The project report needs a stable source revision while the workspace is still being assembled. I used the implementation commit `b3d301db42` as the source reference and checked each named file on disk.
+
+### What warrants a second pair of eyes
+
+Distinguish a process exit from an exception rollback. Read the crash action in the CLI alongside the transaction in the Mailbox.
+
+### What should be done in the future
+
+External effects require a protocol at the receiving service before making a delivery guarantee outside this database.
+
+### Code review instructions
+
+Read `git show b3d301db42` alongside [the guide](../design-doc/01-continuum-intern-guide.md) and the report. See the [scheduled checks](../sources/gate.txt) for this workspace.
+
+### Technical details
+
+`npm run -s gate -- test --base 48f4aa6 --suites test/os/keys,typecheck/os/keys,test/os/continuum,typecheck/os/continuum,test/os/garden,typecheck/os/garden,test/os/postbox,typecheck/os/postbox,os/pulse --detach` submitted r12040. `npm run -s gate -- wait r12040` reported PASS with 22 items on tree 9a609b5646987c59. This was a focused test event. `git push origin main` in go-go-parc succeeded and `git ls-remote origin refs/heads/main` returned `b350d7b11f1cb463d8ca398293951764d6f1454e`.

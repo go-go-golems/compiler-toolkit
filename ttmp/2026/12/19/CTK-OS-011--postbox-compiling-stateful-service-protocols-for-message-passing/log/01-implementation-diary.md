@@ -1,7 +1,7 @@
 ---
 Title: Implementation diary
 Ticket: CTK-OS-011
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "Compile the File service into typed request and reply codecs, client and server state machines, and an inspectable trace."
-LastUpdated: 2026-12-19T22:10:15.907369153-05:00
+LastUpdated: 2026-12-19T22:48:41.728814-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -134,3 +134,59 @@ Read `src/file.ts`, `src/declaration.ts`, `src/wire.ts` and `src/index.ts` in or
 ### Technical details
 
 Wire sizes in request/reply order were 11/8 for write, 12/4 for seek, 8/11 for read and 4/4 for close. Invalid frames did not enter a handler. A passive snapshot uses a symbol to preserve author-chosen method names.
+
+## Step 3: Verify the result and publish the project report
+
+The report accounts for 62 bytes across the four calls and responses. It traces two independently maintained states through a deliberate loss of a write reply.
+
+I checked the article body against the ticket copy before publication. The vault now contains the report with its own project metadata.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Compile the File service into typed request and reply codecs, client and server state machines, and an inspectable trace.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+**Commit (code)** `e0463dfea0`, go-go-parc `b350d7b11f`
+
+### What I did
+
+Recorded [the report](../reference/01-postbox-project-report.md) in this ticket and published `Projects/2026/12/19/PROJECT REPORT - CTK-OS-011 - Compiling a file service into two communicating state machines.md` in go-go-parc. Related the source files in the ticket index. Recorded the scoped gate result. The additional workspace registrations and regenerated plan fixture are in `adaba73`.
+
+### Why
+
+Accounting for every field makes the relation between types, frames and state transitions inspectable.
+
+### What worked
+
+Six checks in both modes on each host passed, including the simultaneous calls and lost-reply case. The generated File program exercised the existing grant broker.
+
+### What didn't work
+
+No publication failure. The vault had unrelated untracked research files. Only the six article paths were staged and committed.
+
+### What I learned
+
+A complete operation trace and an authorization trace answer different questions. The generated protocol has no authority to route a request by itself.
+
+### What was tricky to build
+
+The project report needs a stable source revision while the workspace is still being assembled. I used the implementation commit `e0463dfea0` as the source reference and checked each named file on disk.
+
+### What warrants a second pair of eyes
+
+Check that speculative parsing never invokes the handler and that the client becomes Waiting before calling the transport.
+
+### What should be done in the future
+
+A future wire revision should define how peers agree on their method tags before exchanging requests.
+
+### Code review instructions
+
+Read `git show e0463dfea0` alongside [the guide](../design-doc/01-postbox-intern-guide.md) and the report. See the [scheduled checks](../sources/gate.txt) for this workspace.
+
+### Technical details
+
+`npm run -s gate -- test --base 48f4aa6 --suites test/os/keys,typecheck/os/keys,test/os/continuum,typecheck/os/continuum,test/os/garden,typecheck/os/garden,test/os/postbox,typecheck/os/postbox,os/pulse --detach` submitted r12040. `npm run -s gate -- wait r12040` reported PASS with 22 items on tree 9a609b5646987c59. This was a focused test event. `git push origin main` in go-go-parc succeeded and `git ls-remote origin refs/heads/main` returned `b350d7b11f1cb463d8ca398293951764d6f1454e`.

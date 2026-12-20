@@ -1,7 +1,7 @@
 ---
 Title: Implementation diary
 Ticket: CTK-OS-006
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "Deliver a delegated read handle to an isolated receiver, freeze it, and compare both orders of revocation and use."
-LastUpdated: 2026-12-19T22:08:09.196055278-05:00
+LastUpdated: 2026-12-19T22:48:41.728814-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -132,3 +132,59 @@ Inspect os/keys/src/index.ts and compare the queued revocation case to the first
 The two guests share only a broker accounting owner. Guest state and kernel authority have separate lifetime rules.
 
 Guide revision `6418619`. `remarquee upload bundle ttmp/2026/12/19/CTK-OS-006--keys-delegating-and-revoking-authority-between-compiled-processes/design-doc/01-keys-intern-guide.md --name "CTK-OS-006 Keys Intern Guide" --remote-dir /ai/2026/12/19/CTK-OS-006 --toc-depth 2 --non-interactive` returned `OK: uploaded CTK-OS-006 Keys Intern Guide.pdf -> /ai/2026/12/19/CTK-OS-006`. This confirms cloud delivery.
+
+## Step 3: Verify the result and publish the project report
+
+The same 179-byte process image format can lead to a value or a denial. The report follows the two meanings of slot one, from the sender's mailbox to the receiver's read authority.
+
+I checked the article body against the ticket copy before publication. The vault now contains the report with its own project metadata.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Deliver a delegated read handle to an isolated receiver, freeze it, and compare both orders of revocation and use.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+**Commit (code)** `1d229abe43`, go-go-parc `b350d7b11f`
+
+### What I did
+
+Recorded [the report](../reference/01-keys-project-report.md) in this ticket and published `Projects/2026/12/19/PROJECT REPORT - CTK-OS-006 - What survives revocation when a compiled process moves.md` in go-go-parc. Related the source files in the ticket index. Recorded the scoped gate result. The additional workspace registrations and regenerated plan fixture are in `adaba73`.
+
+### Why
+
+The two runs differ at one point in time, which makes them useful for teaching revocation.
+
+### What worked
+
+Three scenarios in each mode on each host covered grant delivery, attempted amplification and cancellation at the queue.
+
+### What didn't work
+
+No publication failure. The vault had unrelated untracked research files. Only the six article paths were staged and committed.
+
+### What I learned
+
+An image alone cannot identify which host table its slots name. Keeping the broker outside the computation is essential to observing a later revocation.
+
+### What was tricky to build
+
+The project report needs a stable source revision while the workspace is still being assembled. I used the implementation commit `1d229abe43` as the source reference and checked each named file on disk.
+
+### What warrants a second pair of eyes
+
+Follow the difference between a copied number and a delegated read right. Inspect the two Handle tables at the suspension point.
+
+### What should be done in the future
+
+Decide how a remote host would resolve table ownership if the receiver moves away from this broker.
+
+### Code review instructions
+
+Read `git show 1d229abe43` alongside [the guide](../design-doc/01-keys-intern-guide.md) and the report. See the [scheduled checks](../sources/gate.txt) for this workspace.
+
+### Technical details
+
+`npm run -s gate -- test --base 48f4aa6 --suites test/os/keys,typecheck/os/keys,test/os/continuum,typecheck/os/continuum,test/os/garden,typecheck/os/garden,test/os/postbox,typecheck/os/postbox,os/pulse --detach` submitted r12040. `npm run -s gate -- wait r12040` reported PASS with 22 items on tree 9a609b5646987c59. This was a focused test event. `git push origin main` in go-go-parc succeeded and `git ls-remote origin refs/heads/main` returned `b350d7b11f1cb463d8ca398293951764d6f1454e`.

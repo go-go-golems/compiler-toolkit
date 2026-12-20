@@ -1,7 +1,7 @@
 ---
 Title: Implementation diary
 Ticket: CTK-OS-009
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "Run two desktop applications through scoped document access and demonstrate revocation while the applications stay open."
-LastUpdated: 2026-12-19T22:09:24.95328051-05:00
+LastUpdated: 2026-12-19T22:48:41.728814-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -132,3 +132,59 @@ From the root run `python3 ttmp/2026/12/19/CTK-OS-009--patchos-a-capability-driv
 ### Technical details
 
 The browser fixture drags the two real windows apart in an offline profile. The final check selects a share button specifically.
+
+## Step 3: Verify the result and publish the project report
+
+The report reconstructs the user-visible sequence of revisions in Draft and Proof. A read follows a saved document until the writer revokes the grant. A fresh assignment permits another refresh.
+
+I checked the article body against the ticket copy before publication. The vault now contains the report with its own project metadata.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Run two desktop applications through scoped document access and demonstrate revocation while the applications stay open.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+**Commit (code)** `20e340d11b`, go-go-parc `b350d7b11f`
+
+### What I did
+
+Recorded [the report](../reference/01-patchos-project-report.md) in this ticket and published `Projects/2026/12/19/PROJECT REPORT - CTK-OS-009 - Who can read the next revision in PatchOS.md` in go-go-parc. Related the source files in the ticket index. Recorded the scoped gate result. The additional workspace registrations and regenerated plan fixture are in `adaba73`.
+
+### Why
+
+An interactive reader exposes the limits of revocation more directly than a broker call alone.
+
+### What worked
+
+The existing os/pulse suite passed on uu and bling. The separate offline browser run checked two words, three words, a rejected refresh and four words after sharing again.
+
+### What didn't work
+
+No publication failure. The vault had unrelated untracked research files. Only the six article paths were staged and committed.
+
+### What I learned
+
+A window can keep a delivered copy even after the broker refuses later reads. This changes the meaning of the status shown to the reader.
+
+### What was tricky to build
+
+The project report needs a stable source revision while the workspace is still being assembled. I used the implementation commit `20e340d11b` as the source reference and checked each named file on disk.
+
+### What warrants a second pair of eyes
+
+Inspect disposal on process exit in addition to the explicit Revoke all control. Follow the broker's grant identity through the private read.
+
+### What should be done in the future
+
+Treat adding persistent documents as a separate ownership and lifetime decision.
+
+### Code review instructions
+
+Read `git show 20e340d11b` alongside [the guide](../design-doc/01-patchos-intern-guide.md) and the report. See the [scheduled checks](../sources/gate.txt) for this workspace.
+
+### Technical details
+
+`npm run -s gate -- test --base 48f4aa6 --suites test/os/keys,typecheck/os/keys,test/os/continuum,typecheck/os/continuum,test/os/garden,typecheck/os/garden,test/os/postbox,typecheck/os/postbox,os/pulse --detach` submitted r12040. `npm run -s gate -- wait r12040` reported PASS with 22 items on tree 9a609b5646987c59. This was a focused test event. `git push origin main` in go-go-parc succeeded and `git ls-remote origin refs/heads/main` returned `b350d7b11f1cb463d8ca398293951764d6f1454e`.

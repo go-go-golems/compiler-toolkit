@@ -1,7 +1,7 @@
 ---
 Title: Implementation diary
 Ticket: CTK-OS-008
-Status: active
+Status: complete
 Topics:
     - frontend
     - backend
@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: "Replace an admission policy on a live endpoint and show which version made each decision."
-LastUpdated: 2026-12-19T22:09:00.755838392-05:00
+LastUpdated: 2026-12-19T22:48:41.728814-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -132,3 +132,59 @@ Start with compilePolicy, follow operation through the actual broker and compare
 ### Technical details
 
 Three sample modules measured 62 bytes each. The broker's policy.work and policy.wire limits are reused.
+
+## Step 3: Verify the result and publish the project report
+
+The report uses the equality case to separate two compiled versions of the quota policy. It also records a proposed overspend accepted by the predicate and vetoed by the service.
+
+I checked the article body against the ticket copy before publication. The vault now contains the report with its own project metadata.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Replace an admission policy on a live endpoint and show which version made each decision.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+**Commit (code)** `a3542c7ba6`, go-go-parc `b350d7b11f`
+
+### What I did
+
+Recorded [the report](../reference/01-garden-project-report.md) in this ticket and published `Projects/2026/12/19/PROJECT REPORT - CTK-OS-008 - Installing a policy while its service keeps running.md` in go-go-parc. Related the source files in the ticket index. Recorded the scoped gate result. The additional workspace registrations and regenerated plan fixture are in `adaba73`.
+
+### Why
+
+Comparing the same request before and after installation isolates the change in compiled code.
+
+### What worked
+
+Three checks in both modes on each host cover replacement, the scope of the install grant and the unsigned predicate language.
+
+### What didn't work
+
+No publication failure. The vault had unrelated untracked research files. Only the six article paths were staged and committed.
+
+### What I learned
+
+A compiled policy can refine a resource decision while the host retains the final bound. Decisions and actual spending must remain distinguishable.
+
+### What was tricky to build
+
+The project report needs a stable source revision while the workspace is still being assembled. I used the implementation commit `a3542c7ba6` as the source reference and checked each named file on disk.
+
+### What warrants a second pair of eyes
+
+Review the construction of the new function before publication and the separate host decision against the live balance.
+
+### What should be done in the future
+
+Investigate what a second service would need before factoring out the policy compiler.
+
+### Code review instructions
+
+Read `git show a3542c7ba6` alongside [the guide](../design-doc/01-garden-intern-guide.md) and the report. See the [scheduled checks](../sources/gate.txt) for this workspace.
+
+### Technical details
+
+`npm run -s gate -- test --base 48f4aa6 --suites test/os/keys,typecheck/os/keys,test/os/continuum,typecheck/os/continuum,test/os/garden,typecheck/os/garden,test/os/postbox,typecheck/os/postbox,os/pulse --detach` submitted r12040. `npm run -s gate -- wait r12040` reported PASS with 22 items on tree 9a609b5646987c59. This was a focused test event. `git push origin main` in go-go-parc succeeded and `git ls-remote origin refs/heads/main` returned `b350d7b11f1cb463d8ca398293951764d6f1454e`.

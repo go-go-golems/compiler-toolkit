@@ -78,3 +78,57 @@ Begin with [the guide](../design-doc/01-continuum-intern-guide.md) and compare i
 ### Technical details
 
 Initial workspace command `npm install --offline --ignore-scripts --no-audit --no-fund` linked 119 packages. The user prefers scoped research experiments over unrelated checkpoints.
+
+Guide revision `6418619`. `remarquee upload bundle ttmp/2026/12/19/CTK-OS-007--continuum-restarting-a-compiled-process-at-a-pending-message/design-doc/01-continuum-intern-guide.md --name "CTK-OS-007 Continuum Intern Guide" --remote-dir /ai/2026/12/19/CTK-OS-007 --toc-depth 2 --non-interactive` returned `OK: uploaded CTK-OS-007 Continuum Intern Guide.pdf -> /ai/2026/12/19/CTK-OS-007`. This confirms cloud delivery.
+
+## Step 2: Implement and observe Continuum
+
+The system now carries an i32 operand across an actual process exit. A second experiment forces an exit after both SQL writes but before the transaction commits.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Recover a suspended guest and a committed mailbox in a new host process without replaying a payment twice.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+### What I did
+
+Implemented Mailbox and the sum guest in os/continuum/src/index.ts. Added a one-command CLI and a driver that runs each command in a new Node process.
+
+### Why
+
+The two pieces of database state share a commit boundary. The child writes a synchronous marker at the fault point so an arbitrary startup failure cannot pass as a crash.
+
+### What worked
+
+`npm run -s demo -w os/continuum` recovered the exact visible decision after interruption and returned 12. `node --conditions=ctk-source test/mail.test.ts` in os/continuum passed both cases.
+
+### What didn't work
+
+The in-sandbox probe `node --input-type=module -e "import {spawnSync} from 'node:child_process';const c=spawnSync(process.execPath,['-e','console.log(7)'],{encoding:'utf8'});console.log(c.status,c.stdout)"` returned 0 with empty stdout. Repeating it outside the sandbox printed 0 7. The experiment used that same permitted context.
+
+### What I learned
+
+The initial and second images measured 174 and 176 bytes. The consumed message's identity must survive even after the result exists.
+
+### What was tricky to build
+
+Selecting the message and the image must happen after reserving the write transaction. Inspection uses Courier's own decoder.
+
+### What warrants a second pair of eyes
+
+Review the failure interval and the case of two values sharing a message identity.
+
+### What should be done in the future
+
+A larger design needs durable routing between several independent mailboxes.
+
+### Code review instructions
+
+Read src/demo.ts, src/cli.ts and Mailbox.advance in order. Check the absence of external effects inside advance.
+
+### Technical details
+
+SQLite uses FULL synchronous mode. The trace records A=7, B=5, consumed A, forced exit, pending B, final 12, duplicate B.

@@ -41,7 +41,7 @@ p.results;
 
 Calls stay ordinary native calls. Where a program calls an import, it writes the values it still needs to a place the guest cannot reach, and returns. Each caller tests one global after the call, writes its own values and returns too. Every such place, a *site*, also has an entry of its own that continues after the call. The driver enters the innermost one with the reply, then its caller with the result, until nothing waits.
 
-So a program that does not stop pays a load and a branch per call that could, unless the call is inlined. A recursive Fibonacci, which does little but call, runs about 40% slower on uu, natively and as WebAssembly. Code grows too: `wc` goes from 488 to 1,528 bytes of WebAssembly. A later stop writes only the frames made since the last one. [plan.ts](src/plan.ts) finds the sites, [lower.ts](src/lower.ts) changes the program and [process.ts](src/process.ts) drives it.
+So a program that does not stop pays a load and a branch per call that could, unless the call is inlined. A recursive Fibonacci, which does little but call, runs about 40% slower on uu, natively and as WebAssembly. A loop of loads and stores is no slower natively and 6% slower as WebAssembly. Code grows too: `wc` goes from 488 to 1,424 bytes of WebAssembly. A later stop writes only the frames made since the last one. [plan.ts](src/plan.ts) finds the sites, [lower.ts](src/lower.ts) changes the program and [process.ts](src/process.ts) drives it.
 
 The image is JSON: the waiting calls and their values, the request, the changed globals and memory. [image.ts](src/image.ts) checks every part against the program before anything runs.
 

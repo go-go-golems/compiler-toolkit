@@ -2,6 +2,7 @@ both kernels compute the reference, three ways, on native code and WebAssembly
 
 program	values	able to stop	wasm bytes	able to stop
 loop	34	103	192	517
+memory	28	78	193	498
 fib	34	132	176	599
 tree	24	88	143	550
 wc	124	268	488	1424

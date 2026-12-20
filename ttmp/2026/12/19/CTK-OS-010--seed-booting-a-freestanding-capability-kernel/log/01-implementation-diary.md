@@ -78,3 +78,59 @@ Begin with [the guide](../design-doc/01-seed-intern-guide.md) and compare its so
 ### Technical details
 
 Initial workspace command `npm install --offline --ignore-scripts --no-audit --no-fund` linked 119 packages. The user prefers scoped research experiments over unrelated checkpoints.
+
+Guide revision `6418619`. `remarquee upload bundle ttmp/2026/12/19/CTK-OS-010--seed-booting-a-freestanding-capability-kernel/design-doc/01-seed-intern-guide.md --name "CTK-OS-010 Seed Intern Guide" --remote-dir /ai/2026/12/19/CTK-OS-010 --toc-depth 2 --non-interactive` returned `OK: uploaded CTK-OS-010 Seed Intern Guide.pdf -> /ai/2026/12/19/CTK-OS-010`. This confirms cloud delivery.
+
+## Step 2: Implement and observe Seed
+
+The guest now starts at `_start` and enters the scheduler on a reserved stack. Serial output covers a delivery and three separate reasons to refuse a later operation.
+
+All native code belongs to the kernel. The guest tasks have only operations on local slots. The current target is the x86 QEMU system machine with TCG.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Boot a kernel under QEMU, execute a capability-checked exchange and observe both delivery and refusal over serial.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+### What I did
+
+Built the loader probe, linker script, C dispatcher, UART writer and make target. Recorded the final trace in `sources/serial.txt`.
+
+### Why
+
+An ELF that boots through a real machine loader exercises initialization and dispatch without a host language runtime. The installed emulator supports the i386 entry path.
+
+### What worked
+
+`sh ttmp/2026/12/19/CTK-OS-010--seed-booting-a-freestanding-capability-kernel/scripts/01-boot-probe.sh` reached the exit device. `timeout 10 make -s -C os/seed run` printed six operations, `steps=6 generation=1 full=0` and `SEED PASS`. `grub-file --is-x86-multiboot os/seed/dist/seed.elf` returned zero.
+
+### What didn't work
+
+No implementation failures in this step.
+
+### What I learned
+
+The ELF header is at file offset 0x1000 while its load address is 0x100000. `nm -u os/seed/dist/seed.elf` listed no unresolved symbols.
+
+### What was tricky to build
+
+QEMU maps a guest exit value of zero to shell status 1. The probe accepted that status. The full run writes 16 so make recognizes 33 and rejects a generic emulator failure.
+
+### What warrants a second pair of eyes
+
+Check the alignment adjustment before the C call and the generation check before any channel update. The release step invalidates both ends.
+
+### What should be done in the future
+
+Specify hardware isolation and a physical boot target separately. The immutable instruction language cannot execute arbitrary native guests.
+
+### Code review instructions
+
+Run `make -C os/seed run` and compare with the transcript. Inspect `readelf -SW os/seed/dist/seed.elf` and `cat os/seed/dist/kernel.su`.
+
+### Technical details
+
+GCC reported static frames of 48, 32 and 20 bytes for kernel_main, number and text. The 4096 byte stack covers this call chain and the stub. The wrong-direction call precedes revocation. The channel retains 42 while empty after the rejected 99.

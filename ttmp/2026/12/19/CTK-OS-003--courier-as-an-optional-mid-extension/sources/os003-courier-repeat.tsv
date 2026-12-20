@@ -1,0 +1,16 @@
+kernel	built	engine	median_ns	min	max
+loop	plain	native	1.332	1.322	1.350
+loop	plain	wasm	1.320	1.318	2.415
+loop	tested	native	1.325	1.322	1.374
+loop	tested	wasm	1.320	1.318	2.630
+loop	courier	native	1.323	1.322	1.361
+loop	courier	wasm	1.319	1.318	1.323
+fib	plain	native	1.006	0.980	1.107
+fib	plain	wasm	1.192	1.146	1.475
+fib	tested	native	0.947	0.901	1.057
+fib	tested	wasm	1.266	1.194	1.330
+fib	courier	native	1.396	1.376	1.435
+fib	courier	wasm	1.622	1.613	1.866
+tree(7)	a stop and its reply	wasm	15612.235	11659.541	70094.800
+tree(7)	a stop and its reply	native	218362.733	190407.949	253069.780
+tree(7)	a move to a fresh engine	wasm	3561086.200	3160601.204	4735266.765

@@ -286,3 +286,107 @@ Read sources/01-uu.txt and sources/02-bling.txt and trace step() in the script. 
 Linked the ticket gate definitions temporarily. Timing r11896 uses the earlier ticket’s actual 05-courier-costs.mjs. The source program snapshot is 8,802 ASCII characters. At the stop the home has committed a read of 32 bytes and putc(46).
 
 The order and size job `npm run -s gate -- test --base c22d462 --suites task/courier-orders --arch x64 --detach` passed as r11901. I fetched its log after completion and saved the relevant lines as sources/03-orders.txt. Both orders returned 495 and 505 respectively with three stops. At depth 10 the tree run wrote 4,093 frames over 2,047 stops. Full stacks would have contained 20,481 frames. The generated wc WebAssembly occupied 1,493 bytes versus 488 for the ordinary version. The earlier study reported 1,528 bytes. The new input-value count is taken before optimization, so the old optimized input count is not directly comparable.
+
+## Step 6: Write and check the project report
+
+The transfer evidence and gate definitions landed in 08629b2. I added the full project report as a reference document and prepared the vault frontmatter separately.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Implement and verify CTK-OS-003, preserve review evidence and publish a full technical article.
+
+**Inferred user intent** Make the modular compiler and kernel useful to the next contributor and explain their behavior from actual measurements.
+
+### What I did
+
+Traced the first block of wc and the two sum frames. Derived the total request count and the recursive frame counts. Wrote a small cross-check for the captured image, input program, receiver records and four build orders.
+
+### Why
+
+A number in a report needs an observable source. The gate receipts make it possible to compare the actual JSON in the article with the captured bytes.
+
+### What worked
+
+`python3 $t/scripts/03-check-report.py` printed `Both transfers, the image, four build orders, and the Markdown fences agree.` A PyYAML probe parsed a sample project field. No unrelated vault files were selected.
+
+### What didn't work
+
+`docmgr doctor --ticket CTK-OS-003 --stale-after 30` first reported `frontmatter delimiters '---' not found` for scripts/README.md. Adding metadata exposed `missing_numeric_prefix — file without numeric prefix`. Moved it to reference/02-reproducing-the-courier-experiments.md and updated references. Doctor then reported `All checks passed`. Early shell globs produced `zsh:1: no matches found: os/courier/bench*` and `zsh:1: no matches found: ttmp/*/*/*/CTK-OS-002*/gate/*courier*`. The study and configuration are in the previous ticket's scripts/05-courier-costs.mjs and gate/75-lowering-costs.ts.
+
+### What I learned
+
+The implementation input counter records a different stage than the older script. The report separates these counts and uses emitted Wasm for directly comparable sizes.
+
+### What was tricky to build
+
+`npm run -s gate -- test --base c22d462 --detach` also submitted r11903. The test plan was redundant with the in-progress checkpoint's TEST_TAKES. I canceled only that extra request with `npm run -s gate -- cancel r11903`. It is not evidence of a pass.
+
+### What warrants a second pair of eyes
+
+Check the distinction between the 238-byte image and the full bundle. Two different incarnations reached the same digest.
+
+### What should be done in the future
+
+Add completed measurements and the gate outcome to both copies of the report.
+
+### Code review instructions
+
+Use the ticket source files and the reproducibility reference. Check the example's read offset, count and saved arguments against the decoded bundle.
+
+### Technical details
+
+The receiving job uses the original CLI worker over pipes. Its SQLite store is rebuilt after the original store closes. There is no concurrent cross-machine home.
+
+## Step 7: Repeat the baseline when the timings disagree
+
+I used the exact earlier Courier workload for both builds. A large apparent cost increase warranted another comparison under similar scheduling conditions.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Implement and verify CTK-OS-003, preserve review evidence and publish a full technical article.
+
+**Inferred user intent** Make the modular compiler and kernel useful to the next contributor and explain their behavior from actual measurements.
+
+### What I did
+
+Ran `npm run -s gate -- timing --label os003-courier-1c3002d` on uu as r11896. Created a temporary detached worktree for c22d462, linked its own ticket configuration and ran `npm run -s gate -- timing --label os002-courier-compare` as r11910. Repeated the new run with `npm run -s gate -- timing --label os003-courier-repeat` as r11912. All ran through tmux.
+
+### Why
+
+The first historical comparison mixed revisions with very different machine loads. Rerunning the baseline tests whether the earlier observation repeats.
+
+### What worked
+
+All three timing jobs passed. Each used nine rounds. The native loop medians of plain and resumable code were 1.331 and 1.323 ns per iteration on r11896. Native Fibonacci grew from 1.004 to 1.381 ns per logical call.
+
+### What didn't work
+
+The original prototype’s 1.853 ms fresh-engine median did not repeat. It measured 3.995 ms on the loaded host. CTK-OS-003 measured 3.517 and 3.561 ms. The new ranges overlap. The data do not isolate a speedup or slowdown caused by the change.
+
+### What I learned
+
+An isolated timing CPU does not guarantee identical whole-host conditions. The recorded one-minute loads at the beginning of the earlier and repeated prototype measurements were 0.65 and 22.83.
+
+### What was tricky to build
+
+The old ticket chooses the workload by label. Keep the os002-courier prefix to run the generated compiler path in that worktree.
+
+### What warrants a second pair of eyes
+
+The native runner uses a separate process. Its stop measurement includes that interface. Numbers are diagnostic, never a correctness gate.
+
+### What should be done in the future
+
+An interleaved study on a quiet machine could estimate smaller differences. The observed data suffice for the project report.
+
+### Code review instructions
+
+Compare sources/*.tsv with the older ticket’s sources/os002-courier.tsv. Each timing includes its host state. Cleaned trailing spaces in the state files for Git.
+
+### Technical details
+
+Verified both baseline files with cmp before removing the disposable detached worktree. Both experiment configurations are unlinked. The colleague's worktree remains untouched.

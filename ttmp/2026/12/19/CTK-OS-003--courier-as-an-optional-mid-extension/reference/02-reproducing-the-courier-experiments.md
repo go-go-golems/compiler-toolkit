@@ -1,3 +1,30 @@
+---
+Title: Reproducing the Courier experiments
+Ticket: CTK-OS-003
+Status: active
+Topics:
+    - frontend
+    - backend
+    - testing
+DocType: reference
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/19/CTK-OS-003--courier-as-an-optional-mid-extension/scripts/01-transfer.ts
+      Note: Two-host experiment
+    - Path: repo://ttmp/2026/12/19/CTK-OS-003--courier-as-an-optional-mid-extension/sources/01-uu.txt
+      Note: Source checkpoint
+    - Path: repo://ttmp/2026/12/19/CTK-OS-003--courier-as-an-optional-mid-extension/sources/02-bling.txt
+      Note: Receiving worker receipts
+    - Path: repo://ttmp/2026/12/19/CTK-OS-003--courier-as-an-optional-mid-extension/sources/03-orders.txt
+      Note: Build order, frame counts and size study
+ExternalSources: []
+Summary: Gate commands for the x86-64 and AArch64 study.
+LastUpdated: 2026-12-19T18:43:58.115474419-05:00
+WhatFor: Schedule and review the native transfer and cost experiments.
+WhenToUse: When reviewing the compiler, home, recovery tests or measurements.
+---
+
 # Reproducing the Courier experiments
 
 The measured compiler and OS revision is `1c3002d738814d2960811395fa3bc8923a3e722b` above `c22d462`. Use the implementation branch including this ticket. If repeating on another implementation, set the revision in `gate/45-transfer.ts` to the actual compiler commit. It labels the program under test. The gate records each complete input tree separately.

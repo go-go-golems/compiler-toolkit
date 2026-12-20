@@ -50,6 +50,7 @@ const wrong: [string, (x: Image) => unknown, RegExp][] = [
   ['a callee its caller does not call', x => void x.frames.splice(1, 0, x.frames[0]), /frames\[1\]: f5#\d cannot run inside f5#\d/],
   ['too few arguments', x => void (x.args = []), /args: 0 values, the program has 1/],
   ['a global too many', x => void x.globals.push(0), /globals: 1 values, the program has 0/],
+  ['malformed byte encoding', x => void x.memory.push([0, '***']), /invalid base64/],
   ['memory beyond the end', x => void (x.memory[0][0] = 65536), /memory\[0\]: outside the memory/],
   ['memory off its words', x => void (x.memory[0][0] = 3), /memory\[0\]: not an aligned offset/],
   ['memory that did not change', x => void x.memory.push([65528, 'AAAAAAAAAAA=']), /text: not written the way an image is/],

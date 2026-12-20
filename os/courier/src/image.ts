@@ -8,10 +8,9 @@
 // image that passes can be continued safely. It need not be a state the program ever reached: only whoever kept the
 // exact bytes can vouch for that (home.ts).
 
-import { AREA_PAGES, LANE, wordOf } from '@go-go-golems/ctk-continuations';
-import type { Guest } from '@go-go-golems/ctk-continuations';
-import { PAGE } from './plan.ts';
-import type { Site } from './plan.ts';
+import { AREA_PAGES, LANE, PAGE, wordOf } from '@go-go-golems/ctk-continuations';
+import type { Guest, Site } from '@go-go-golems/ctk-continuations';
+import { base64, unbase64 } from './wire.ts';
 import type { NumType } from '@go-go-golems/ctk-mid';
 
 export const FORMAT = 'courier/1';
@@ -81,7 +80,7 @@ export function encode(guest: Guest, s: State): Uint8Array {
     args: s.args.map(spell),
     frames: s.frames.map(f => [f.site.name, ...f.values.map(spell)]),
     globals: s.globals.map(spell),
-    memory: changedMemory(guest, s.memory).map(([at, bytes]) => [at, Buffer.from(bytes).toString('base64')]),
+    memory: changedMemory(guest, s.memory).map(([at, bytes]) => [at, base64(bytes)]),
   }));
   if (bytes.length > IMAGE_LIMIT) throw new ImageError('size', 'image exceeds the transfer limit');
   return bytes;
@@ -146,7 +145,8 @@ export function decode(guest: Guest, bytes: Uint8Array, limit = IMAGE_LIMIT): St
     const at = `memory[${i}]`;
     const [offset, text, ...more] = list(at, run);
     if (more.length || typeof offset !== 'number' || typeof text !== 'string' || offset % LANE || offset < 0) throw new ImageError(at, 'not an aligned offset and its bytes');
-    const data = Buffer.from(text, 'base64');
+    let data: Uint8Array;
+    try { data = unbase64(text); } catch { throw new ImageError(at, 'invalid base64'); }
     if (!data.length || data.length % LANE || offset + data.length > manifest.pages * PAGE) throw new ImageError(at, 'outside the memory');
     memory.set(data, offset);
   }
@@ -158,6 +158,7 @@ export function decode(guest: Guest, bytes: Uint8Array, limit = IMAGE_LIMIT): St
     globals: words('globals', x.globals, manifest.globals.map(g => g.type)),
     memory,
   };
-  if (!Buffer.from(encode(guest, state)).equals(bytes)) throw new ImageError('text', 'not written the way an image is');
+  const canonical = encode(guest, state);
+  if (canonical.length !== bytes.length || canonical.some((byte, i) => byte !== bytes[i])) throw new ImageError('text', 'not written the way an image is');
   return state;
 }

@@ -87,7 +87,7 @@ export interface Admission {
   args: Value[];
   image: Uint8Array | null;
 }
-type Change =
+export type Decision =
   | ({ t: 'spawn'; incarnation: string; files: string } & Required<Spawn>)
   | { t: 'admit'; process: string; worker: string }
   | { t: 'perform'; process: string; n: number; call: Call; answer: Answer; move?: string }
@@ -122,7 +122,7 @@ export class Home {
     this.scheduler = scheduler;
     this.store = store ?? openStore(':memory:').store;
     this.place = place;
-    for (const r of records) this.apply(r as Change);
+    for (const r of records) this.apply(r as Decision);
   }
   /** A home whose decisions survive it: what the store at `path` says, and from now on more of it. */
   static open(path: string, options: Omit<HomeOptions, 'store'> = {}): Home {
@@ -281,13 +281,13 @@ export class Home {
     requireOwner(process, p, owner, generation);
     return p;
   }
-  private commit(change: Change): void {
+  private commit(change: Decision): void {
     const record = structuredClone(change);
     this.store.append(record);
     this.apply(record);
   }
   /** the only place the state changes: what a store holds is enough to make it again */
-  private apply(c: Change): void {
+  private apply(c: Decision): void {
     if (c.t === 'spawn') {
       if (c.files !== this.fileIdentity) throw new Error('the file set changed since spawn');
       const program = identity(c.program);

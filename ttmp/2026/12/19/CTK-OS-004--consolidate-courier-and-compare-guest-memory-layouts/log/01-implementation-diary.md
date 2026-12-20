@@ -125,3 +125,55 @@ Read the comparison table in index.md, then the frame tests and the extended sch
 ### Technical details
 
 The timing helper stays unlinked in normal operation. Host states and both measurement tables are tracked. packages/mid now matches the colleague’s corrected branch.
+
+## Step 3: Publish one integrated pull request
+
+The merge commit is `9ef483470ab983ab1fb69f5301af02f60c251a78`. [PR #129](https://github.com/go-go-golems/compiler-toolkit/pull/129) targets main.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Consolidate both Courier branches, submit one PR and build Glass for offline inspection, replay and branching.
+
+**Inferred user intent** Preserve the strongest work in each prototype and give it a concrete OS client.
+
+### What I did
+
+Pushed ctk-os-004/courier, opened the draft and requested the shared checkpoint. Started the Glass worktree at the tested merge.
+
+### Why
+
+Reviewers can evaluate the compiler, relocation measurements and authority rules without the UI changes.
+
+### What worked
+
+The PR returned number 129 and the expected head. `docmgr doctor --ticket CTK-OS-004 --stale-after 30` passed.
+
+### What didn't work
+
+A local Python Markdown target check using `assert (p.parent/href).exists(), href` failed with `AssertionError: ../../../../../../packages/continuations/src/lower.ts`. The ticket index is five directories below the root. Corrected all three links and reran the check successfully.
+
+### What I learned
+
+The docmgr frontmatter checks and relative Markdown checks cover different failure modes.
+
+### What was tricky to build
+
+A complete change against main includes Mid, even though the final integration mostly changes the separate extension.
+
+### What warrants a second pair of eyes
+
+Review the scope of the shared pass exports and the posted verdict before integration.
+
+### What should be done in the future
+
+Use the PR for the final verdict. Glass changes are tracked in CTK-OS-005.
+
+### Code review instructions
+
+Compare `git diff b09a630 9ef4834 -- packages/mid packages/continuations os/courier` and review the two raw measurements.
+
+### Technical details
+
+The gate request was `npm run -s gate -- checkpoint --base b09a630 --detach`, r11942. The ticket follow-up changes only documentation.

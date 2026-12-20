@@ -229,3 +229,55 @@ Build from the root with `npm run build -w os/glass`. Run `python3 "$t/scripts/c
 ### Technical details
 
 The original home.sqlite file hashed to `ac1a1abcb4d846a5dac220c447f6db8dabc2a28cbc890456f3665807358f76a9` both before and after export. SQLite may create WAL sidecars on read. The combined intermediate request r12020 replaced r12014.
+
+## Step 5: Document the two experiments and scope the checks
+
+The Glass product commit is `d928eec`. It is stacked on Courier’s merged compiler and runtime.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Consolidate both Courier branches, submit one PR and build Glass for offline inspection, replay and branching.
+
+**Inferred user intent** Preserve the strongest work in each prototype and give it a concrete OS client.
+
+### What I did
+
+Added the operating guide and example API, related five files to this ticket and verified the project links. Documented private journal handling, the guest trust boundary, the request axis and fork behavior.
+
+### Why
+
+The 94-demand default plan follows the workspace catalog update to unrelated targets. The stacked changes directly reach os/courier, os/glass and tools/gate. The separate parent checkpoint still covers shared compiler code.
+
+### What worked
+
+The Markdown target check and `docmgr doctor --ticket CTK-OS-005 --stale-after 30` passed. The full offline interaction script passed after image verification was added.
+
+### What didn't work
+
+The initial Python relative-link assertion failed in the companion ticket with `AssertionError: ../../../../../../packages/continuations/src/lower.ts`. Corrected the same directory count in the Glass index.
+
+### What I learned
+
+The plan includes every workspace when a new package is registered. Selecting the six test and typecheck suites covers eight demands including the two OS workspaces on both architectures.
+
+### What was tricky to build
+
+An agent test request replaces earlier ones. The final request includes all three workspaces at once.
+
+### What warrants a second pair of eyes
+
+Check how the gate counts cross-workspace test inputs such as the CLI log and WAT program.
+
+### What should be done in the future
+
+Record the final receipts.
+
+### Code review instructions
+
+Review os/glass/README.md and compare the file and memory examples in test/trace.test.ts.
+
+### Technical details
+
+Focused r12029 replaces r12020. Companion commit `add866d` only changes CTK-OS-004 ticket files.

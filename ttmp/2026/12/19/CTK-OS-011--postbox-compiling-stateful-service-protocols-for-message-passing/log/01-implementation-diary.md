@@ -78,3 +78,59 @@ Begin with [the guide](../design-doc/01-postbox-intern-guide.md) and compare its
 ### Technical details
 
 Initial workspace command `npm install --offline --ignore-scripts --no-audit --no-fund` linked 119 packages. The user prefers scoped research experiments over unrelated checkpoints.
+
+Guide revision `6418619`. `remarquee upload bundle ttmp/2026/12/19/CTK-OS-011--postbox-compiling-stateful-service-protocols-for-message-passing/design-doc/01-postbox-intern-guide.md --name "CTK-OS-011 Postbox Intern Guide" --remote-dir /ai/2026/12/19/CTK-OS-011 --toc-depth 2 --non-interactive` returned `OK: uploaded CTK-OS-011 Postbox Intern Guide.pdf -> /ai/2026/12/19/CTK-OS-011`. This confirms cloud delivery.
+
+## Step 2: Implement and observe Postbox
+
+I compiled a service declaration into a method table shared by the two endpoints, then ran the generated participants over the existing kernel. The client sees the authority to exchange frames through one local handle.
+
+The experiment distinguishes a syntactically valid request, a legal sequence of calls, a well-formed reply and a grant that remains live.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Compile the File service into typed request and reply codecs, client and server state machines, and an inspectable trace.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+### What I did
+
+Implemented parsing, field codecs, static sequence checking, single-request session transitions, descriptors, a diagram, bounded traces and the File example. Wrote negative cases for the two peers.
+
+### Why
+
+The teaching book supplies the protocol idea, while the existing broker already checks grants and dispatches endpoints. Postbox adds a standalone declaration compiler and paired executable endpoints.
+
+### What worked
+
+`npm run -s demo -w os/postbox` printed “cat” and four request/reply sizes. `cd os/postbox && node --conditions=ctk-source test/postbox.test.ts` passed 6 of 6. The offset 9007199254740993n survived the generated exchange.
+
+### What didn't work
+
+No implementation failures in this step.
+
+### What I learned
+
+A caller can stop while a server remains Open after a lost response. One invocation occurred and no automatic retry followed. Closing and revoking are distinct observations.
+
+### What was tricky to build
+
+The client must enter Waiting before calling a possibly synchronous transport. The server validates complete consumption before doing any work. A view into a Node Buffer needs an explicit copy to separate handler storage.
+
+### What warrants a second pair of eyes
+
+Review the four truncation and framing cases in `test/postbox.test.ts` and the interval between checking a call and changing the state in `src/index.ts`.
+
+### What should be done in the future
+
+Define schema negotiation if peers are compiled independently. Multiplexed calls and capability-bearing payloads need contracts beyond this value protocol.
+
+### Code review instructions
+
+Read `src/file.ts`, `src/declaration.ts`, `src/wire.ts` and `src/index.ts` in order. Compare `src/demo.ts` with `sources/exchange.txt`.
+
+### Technical details
+
+Wire sizes in request/reply order were 11/8 for write, 12/4 for seek, 8/11 for read and 4/4 for close. Invalid frames did not enter a handler. A passive snapshot uses a symbol to preserve author-chosen method names.

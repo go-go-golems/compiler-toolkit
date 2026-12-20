@@ -78,3 +78,57 @@ Begin with [the guide](../design-doc/01-keys-intern-guide.md) and compare its so
 ### Technical details
 
 Initial workspace command `npm install --offline --ignore-scripts --no-audit --no-fund` linked 119 packages. The user prefers scoped research experiments over unrelated checkpoints.
+
+## Step 2: Implement and observe Keys
+
+The sender and receiver now execute separate compiled exports and transfer a derived read right. The receiver freezes at the call and uses a fresh WebAssembly instance after thaw.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Deliver a delegated read handle to an isolated receiver, freeze it, and compare both orders of revocation and use.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+### What I did
+
+Exposed the existing Pulse kernel as a private package subpath. Added Handles, pair and exchange, the example driver and three regression cases.
+
+### Why
+
+The broker already owns scheduling and revocation. A process-local slot table handles the integer ABI without copying a host grant.
+
+### What worked
+
+`npm run -s demo -w os/keys` gave 42 after dispatch and zero service reads with earlier revocation. In os/keys, `node --conditions=ctk-source test/keys.test.ts` passed all three cases.
+
+### What didn't work
+
+No implementation failures in this step.
+
+### What I learned
+
+Both histories used handle 1 and a 179-byte image. The pending argument alone does not decide authority.
+
+### What was tricky to build
+
+A broker payload is cloned. Keep the grant in a private slot until the receiving endpoint installs it.
+
+### What warrants a second pair of eyes
+
+Check send and receive use disjoint tables, including when slots coincide.
+
+### What should be done in the future
+
+A remote broker would need a name for the surviving receiver table.
+
+### Code review instructions
+
+Inspect os/keys/src/index.ts and compare the queued revocation case to the first two traces.
+
+### Technical details
+
+The two guests share only a broker accounting owner. Guest state and kernel authority have separate lifetime rules.
+
+Guide revision `6418619`. `remarquee upload bundle ttmp/2026/12/19/CTK-OS-006--keys-delegating-and-revoking-authority-between-compiled-processes/design-doc/01-keys-intern-guide.md --name "CTK-OS-006 Keys Intern Guide" --remote-dir /ai/2026/12/19/CTK-OS-006 --toc-depth 2 --non-interactive` returned `OK: uploaded CTK-OS-006 Keys Intern Guide.pdf -> /ai/2026/12/19/CTK-OS-006`. This confirms cloud delivery.

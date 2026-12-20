@@ -466,3 +466,13 @@ Medians of nine rounds, ns per step, r11921. uu had ten cores of other work duri
 | fib | WebAssembly | 1.172 | 1.616 |
 
 A stop with its reply took 17.6 µs on WebAssembly and 260 µs natively, and a move 3.9 ms. All are higher than in r11658. The load on uu and the larger memory both changed between the runs, so these runs do not say which is the cause.
+
+## Step 8: The checkpoint on the corrected code
+
+Checkpoint r11923 passed on `9a57d9f`, on uu and bling. It has 2,968 items, of which 59 ran and 2,909 were proven by earlier runs on the same inputs. Courier's 99 tests passed in both checks modes on both architectures.
+
+- **Prompt:** see Step 1.
+- **Evidence:** `sources/r11923-checkpoint.txt`. The first checkpoint, on `0cdfb4d`, is `sources/r11660-checkpoint.txt`.
+- **Delivery:** the study and the guide went to the reMarkable before the review, as "CTK-OS-002 Courier - Stopping and Handing Over Compiled Code". The corrected version goes there under its own name.
+- **Not done:** nothing is pushed, there is no pull request, and GitHub's CI has not run. No large program has been measured.
+- **Review first:** document 02 §14, then `os/courier/src/home.ts` and `lower.ts`.

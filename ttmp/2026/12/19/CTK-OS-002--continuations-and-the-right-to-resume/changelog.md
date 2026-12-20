@@ -19,3 +19,11 @@ Built os/courier: compiled programs stop at their requests, move between native 
 ### Related Files
 
 - /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/courier/os/courier/README.md — the guide
+
+## 2026-12-19
+
+Fixed five defects found by a review of c22d462 (document 02 §14) and strengthened the tests that missed them. Checkpoint r11923 passes on uu and bling.
+
+### Related Files
+
+- /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/courier/os/courier/test/schedules.test.ts — every schedule with moves, saves, recovery and lost nodes

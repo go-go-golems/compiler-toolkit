@@ -7,7 +7,7 @@
 
 import { createHash } from 'node:crypto';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyValue, Fn } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Fn } from '@go-go-golems/compiler-toolkit';
 import { WASM3, mid, readMid, remade, writeMid } from '@go-go-golems/ctk-mid';
 import type { FuncType, MidPlan, MidProgram, ModuleMeta, NumType, WasmModule } from '@go-go-golems/ctk-mid';
 import { lower } from './lower.ts';
@@ -17,7 +17,7 @@ type V = AnyValue;
 type AnyFn = Fn<any>;
 
 export const PAGE = 65536;
-/** the pages after the guest's memory that frames are written to while it stops: 1 MB, so 43,690 callers that keep two
+/** the pages below the guest's memory that frames are written to while it stops: 1 MB, so 43,690 callers that keep two
  * values each can be waiting. One more traps. Only what is written costs anything. */
 export const AREA_PAGES = 16;
 
@@ -83,6 +83,7 @@ const REFUSED = new Map<string, string>([
   ['memory.grow', 'the memory must keep its size'],
   ...['table.set', 'table.grow', 'table.fill', 'table.copy', 'table.init', 'elem.drop'].map(k => [k, 'tables must not change'] as const),
   ...['memory.init', 'data.drop'].map(k => [k, 'passive data segments are not supported'] as const),
+  ...['mem.check', 'mem.checks', 'mem.inbounds'].map(k => [k, 'the program has been legalized for a target: plan its stops before that'] as const),
   ...['exn.new', 'exn.pending', 'exn.raise', 'exn.clear', 'exn.match', 'exn.payload', 'exn.propagate'].map(k => [k, 'exceptions are not supported (a Wasm front end: translate with importsThrow: false)'] as const),
 ]);
 const tail = (v: V) => v.kind === 'tail.call' || v.kind === 'tail.call_indirect';
@@ -96,6 +97,7 @@ function moduleProblems(m: WasmModule): string[] {
   for (const i of m.imports) if (i.desc.kind !== 'func') out.push(`import ${i.module}.${i.name}: only functions can be imported`);
   if (m.start !== null) out.push('a start function is not supported: export it and start there');
   if (m.mems.length > 1) out.push('more than one memory');
+  if ((m.mems[0]?.limits.min ?? 0) + AREA_PAGES >= 65536) out.push('a memory of nearly 4 GB leaves no room for frames');
   if (m.datas.some(d => d.mode === 'passive') || m.elems.some(e => e.mode === 'passive')) out.push('passive segments are not supported');
   if (m.datas.some(d => d.offset!.length !== 1 || d.offset![0].op !== 'i32.const')) out.push('a data segment whose offset is not a constant');
   m.globals.forEach((g, i) => g.type.mutable && !NUM.has(g.type.type as string) && out.push(`global ${i} is a mutable ${String(g.type.type)}`));
@@ -173,6 +175,17 @@ export function analyse({ module, ir }: Pick<MidProgram, 'module' | 'ir'>, progr
 /** the name of a program: the hash of its text */
 export const identity = (text: string): string => createHash('sha256').update(text).digest('hex');
 
+/** The program a text describes, with its memory's size, which cannot change, as a constant. */
+function read(text: string): Pick<MidProgram, 'module' | 'ir'> {
+  const program = readMid(text);
+  for (const fn of program.ir.fns as AnyFn[])
+    for (const v of [...fn.values('memory.size')] as V[]) {
+      v.replaceUses((fn.builder(v) as unknown as AnyBuilder)['i32.const'](program.module.mems[0].limits.min));
+      v.erase();
+    }
+  return program;
+}
+
 /** Where a program can stop, what each stop keeps, and the program made able to. */
 export class StopPlan {
   /** the program, as `writeMid` writes it: what another machine needs to make the same plan */
@@ -181,7 +194,7 @@ export class StopPlan {
 
   constructor(text: string) {
     this.text = text;
-    this.manifest = analyse(readMid(text), identity(text)).manifest;
+    this.manifest = analyse(read(text), identity(text)).manifest;
   }
   /** The sites, their fields and the entries, as data. Nothing is lowered or run. */
   describe(): Manifest {
@@ -195,7 +208,7 @@ export class StopPlan {
   }
   /** Make the program able to stop and continue at its sites, optimized by `optimize` (Mid's standard plan). */
   lower({ optimize = mid.standard }: { optimize?: MidPlan } = {}): Guest {
-    const program = { ...readMid(this.text), features: WASM3 };
+    const program = { ...read(this.text), features: WASM3 };
     return lower(program, analyse(program, this.manifest.program), optimize);
   }
 }

@@ -73,17 +73,13 @@ async function run(args: string[]): Promise<number> {
     attach(home, node, child.stdout, child.stdin);
     child.on('exit', () => {
       alive.delete(node);
-      const { state, node: at } = info();
-      if (state === 'done' || at !== node) return;
-      const [next] = alive;
-      console.error(`${node} is gone${next ? `: ${id} goes on at ${next}` : ', and no node is left'}`);
-      if (next && state === 'running') home.recover(id, next);
-      else if (next) home.offer(node, id, next);
+      if (info().state !== 'done') console.error(`${node} is gone${alive.size ? '' : ', and no node is left'}`);
     });
     return child;
   });
   while (info().state !== 'done' && alive.size) {
     await new Promise(done => setTimeout(done, 20));
+    for (const lost of home.relocate([...alive])) console.error(`${lost} goes on at ${info().node}`);
     show();
   }
   show();

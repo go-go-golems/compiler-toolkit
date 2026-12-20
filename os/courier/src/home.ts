@@ -69,7 +69,8 @@ export interface Admission {
   args: Value[];
   image: Uint8Array | null;
 }
-/** the caller is not, or no longer, entitled to what it asks */
+/** The process is not, or no longer, the caller's: it should leave it and ask for work. Any other error is about the
+ * request itself, and asking again would not help. */
 export class Refused extends Error {
   constructor(message: string) {
     super(message);
@@ -126,6 +127,14 @@ export class Home {
     if (this.get(process).state !== 'running') throw new Error(`${process} is not running`);
     this.commit({ t: 'recover', process, to });
   }
+  /** Only these nodes are left: what runs on another, or waits for it, goes to the first of them. Returns what moved. Ask
+   * again from time to time: a process can be on its way to a node that has just gone. */
+  relocate(alive: readonly string[]): string[] {
+    const lost = [...this.processes].filter(([, p]) => p.state !== 'done' && !alive.includes(p.node));
+    if (!alive.length) return [];
+    for (const [process, p] of lost) this.commit({ t: p.state === 'running' ? 'recover' : 'offer', process, to: alive[0] });
+    return lost.map(([process]) => process);
+  }
   /** what is known of each process; nothing changes */
   describe(): ProcessInfo[] {
     return [...this.processes].map(([process, { state, node, worker, generation, n, output, results, trap, image }]) =>
@@ -146,7 +155,7 @@ export class Home {
   /** the text of a program, by its name */
   code(program: string): string {
     const text = this.programs.get(program);
-    if (text === undefined) throw new Refused(`no program ${program}`);
+    if (text === undefined) throw new Error(`no program ${program}`);
     return text;
   }
   /** Perform request `n` of a process, or repeat the answer it got. `move`: continue on that node instead. */
@@ -154,11 +163,11 @@ export class Home {
     const p = this.owned(node, process, generation);
     const before = p.performed[n];
     if (!before) {
-      if (n !== p.n + 1) throw new Refused(`request ${n} of ${process} is not its next one, ${p.n + 1}`);
+      if (n !== p.n + 1) throw new Error(`request ${n} of ${process} is not its next one, ${p.n + 1}`);
       this.commit({ t: 'perform', process, n, call, answer: perform(call, p.handles, this.files) });
     } else if (pack(before.call) !== pack(call)) {
       // the same program from the same image asks the same: anything else is not this process
-      throw new Refused(`request ${n} of ${process} was ${before.call.op}, and is now ${call.op} or has other arguments`);
+      throw new Error(`request ${n} of ${process} was ${before.call.op}, and is now ${call.op} or has other arguments`);
     }
     const to = this.place(process, n);
     return { answer: p.performed[n].answer, ...(to !== undefined && to !== node ? { move: to } : {}) };
@@ -175,11 +184,12 @@ export class Home {
     const p = this.owned(node, process, generation);
     this.commit({ t: 'save', process, image, n: this.waiting(process, p, image) });
   }
-  /** the request an image of this process waits for */
+  /** The request an image of this process waits for: the next, or one whose answer is still here, which a recovered
+   * process that is catching up may be at. */
   private waiting(process: string, p: Record_, image: Uint8Array): number {
     const { program, n } = JSON.parse(new TextDecoder().decode(image));
-    if (program !== p.program) throw new Refused(`the image is of another program than ${process}`);
-    if (n !== p.n && n !== p.n + 1) throw new Refused(`the image waits for request ${n}, and ${process} has made ${p.n}`);
+    if (program !== p.program) throw new Error(`the image is of another program than ${process}`);
+    if (n !== p.n + 1 && !p.performed[n]) throw new Error(`the image waits for request ${n}, and ${process} has made ${p.n}`);
     return n;
   }
   /** Send a process that nobody has been admitted to somewhere else: back, if it is the node that parked it. */

@@ -1,16 +1,20 @@
 // lower.ts — a program made able to stop in the middle of its calls and continue from there.
 //
-// Calls stay calls. A request writes its frame after the guest's memory, sets the global `parked` to the bytes
+// Calls stay calls. A request writes its frame below the guest's memory, sets the global `parked` to the bytes
 // written, and returns. After each call that may have stopped, the caller tests `parked`: if it is set, the caller adds
 // its own frame and returns too. So a stop leaves every unfinished call as a frame, innermost first, and no native
 // stack. For each site one more function continues the caller from after the call (Mid's continueAt); the driver
 // (process.ts) enters the innermost frame's, and each caller's with the results when its callee has returned.
 //
 // A frame is a row of 8-byte lanes: the site's number, a request's arguments, the kept values.
+//
+// Frames have the lowest pages of memory, and the guest starts above them, at `base`: each of its accesses has that much
+// added to its constant offset. The engine adds address and offset without wrapping, so the guest cannot reach below
+// its own address 0, and past its end it traps as it did.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block } from '@go-go-golems/compiler-toolkit';
-import { MidControl, appendFunction, constOf, continueAt, removeDeadFunctions, removeUnusedImports, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import { MidControl, accessWidth, appendFunction, constOf, continueAt, removeDeadFunctions, removeUnusedImports, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidPlan, MidProgram, ModuleMeta, NumType, WasmModule } from '@go-go-golems/ctk-mid';
 import { AREA_PAGES, PAGE } from './plan.ts';
 import type { Analysis, Manifest } from './plan.ts';
@@ -39,10 +43,30 @@ export interface Guest {
   readonly manifest: Manifest;
   /** the guest's memory before it runs */
   readonly memory: Uint8Array;
-  /** where frames are written */
-  readonly area: number;
+  /** where the guest's address 0 is in the program's memory; frames are written from 0 up to here */
+  readonly base: number;
   /** the program's size in Mid values: given, and able to stop, both as the optimizer leaves them */
   readonly values: { before: number; after: number };
+}
+
+/** Move the guest's memory up by `base` bytes: what it did at address a, it does at base + a, and traps as before. */
+function raise({ module, ir }: MidProgram, base: number): void {
+  for (const d of module.datas) d.offset = [{ op: 'i32.const', value: (d.offset![0].value as number) + base }];
+  for (const fn of ir.fns)
+    for (const v of fn.values() as V[]) {
+      if (accessWidth(v) !== undefined) {
+        // an offset past 4 GB is past the end of any memory: the largest one traps as well
+        v.setAttr('offset', Math.min(v.attrs.offset + base, 2 ** 32 - 1));
+      } else if (v.kind === 'memory.fill' || v.kind === 'memory.copy') {
+        const b = fn.builder(v) as unknown as AnyBuilder;
+        for (const i of v.kind === 'memory.copy' ? [0, 1] : [0]) {
+          const at = v.args[i] as V;
+          // base + at must not wrap. The byte before it exists exactly when `at` is in the guest's memory or at its end
+          b['i32.load8_u'](at, { offset: base - 1, align: 0, volatile: true });
+          v.setArg(i, b['i32.add'](at, b['i32.const'](base)));
+        }
+      }
+    }
 }
 
 const size = (ir: MidProgram['ir']) => ir.fns.reduce((n, f) => n + f.values().length, 0);
@@ -57,22 +81,15 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
   optimize.run(reference);
   const before = size(reference);
 
-  const area = manifest.pages * PAGE;
+  const base = AREA_PAGES * PAGE;
   const memory = initialMemory(module, manifest.pages);
-  const mem = module.mems[0] ?? (module.mems[0] = { limits: { min: 0 } });
-  mem.limits.min = manifest.pages + AREA_PAGES;
-  if (mem.limits.max !== undefined) mem.limits.max = Math.max(mem.limits.max, mem.limits.min);
+  raise(program, base);
+  const pages = manifest.pages + AREA_PAGES;
+  module.mems[0] = { limits: { min: pages, max: pages } };
   const global = module.globals.push({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: 0 }] }) - 1;
   if (meta.globals !== undefined) meta.globals[global] = module.globals[global].type;
   const parked = (b: AnyBuilder): V => b['global.get']({ global, ty: 'i32' });
   const park = (b: AnyBuilder, bytes: V) => b['global.set'](bytes, { global });
-
-  // the guest keeps seeing the memory it declared
-  for (const fn of ir.fns)
-    for (const v of [...fn.values('memory.size')] as V[]) {
-      v.replaceUses((fn.builder(v) as unknown as AnyBuilder)['i32.const'](manifest.pages));
-      v.erase();
-    }
 
   // 1. each call that may stop ends its block; `rest` holds what comes after it, with the results as parameters
   const now = new Map<V, V>();
@@ -98,13 +115,13 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
     const results = fn.meta.results as NumType[];
     const fields = [...(site.kind === 'request' ? call.args as V[] : []), ...keep];
     const bytes = LANE * (1 + fields.length);
-    if (bytes > AREA_PAGES * PAGE) throw new Error(`${site.name}: a frame of ${fields.length} values`);
+    if (bytes > base) throw new Error(`${site.name}: a frame of ${fields.length} values`);
     /** writes the frame at byte `top` of the area and returns to the caller; what it returns is not read */
     const leave = (top: V) => {
-      b['i32.store'](top, b['i32.const'](number), { offset: area, align: 2 });
+      b['i32.store'](top, b['i32.const'](number), { offset: 0, align: 2 });
       fields.forEach((v, i) => {
         const x = current(v);
-        b[`${x.type}.store`](top, x, { offset: area + LANE * (i + 1), align: ALIGN[x.type as NumType] });
+        b[`${x.type}.store`](top, x, { offset: LANE * (i + 1), align: ALIGN[x.type as NumType] });
       });
       park(b, b['i32.add'](top, b['i32.const'](bytes)));
       b.ret(...results.map(t => constOf(b, t)));
@@ -119,7 +136,7 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
         b.br(parked(b), unwind.block.to(), rest.to(...callResults(b, call, site.takes)));
         c.bind(unwind);
         const top = parked(b);
-        c.branch(b['i32.gt_u'](top, b['i32.const'](AREA_PAGES * PAGE - bytes)), full, fits);
+        c.branch(b['i32.gt_u'](top, b['i32.const'](base - bytes)), full, fits);
         c.bind(full);
         b.unreachable();
         c.bind(fits);
@@ -163,11 +180,11 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
       b.ret();
     });
   }
-  // (to, bytes, eight words): through the frame area, which is free while the guest waits
+  // (to, bytes, eight words): bytes of the guest's memory, by way of the frames', which are free while it waits
   if (manifest.pages) add('memory.set', ['i32', 'i32', ...Array<'i64'>(CHUNK / LANE).fill('i64')], [], (b, [to, bytes, ...words]) => {
-    const at = b['i32.const'](area);
+    const at = b['i32.const'](0);
     words.forEach((w, i) => b['i64.store'](at, w, { offset: LANE * i, align: 3 }));
-    b['memory.copy'](to, at, bytes);
+    b['memory.copy'](b['i32.add'](to, b['i32.const'](base)), at, bytes);
     b.ret();
   });
   module.exports = exports;
@@ -178,5 +195,5 @@ export function lower(program: MidProgram, { manifest, stops }: Analysis, optimi
   optimize.run(ir);
   removeDeadFunctions(module, ir);
   ir.apply(valid);
-  return { program, manifest, memory, area, values: { before, after: size(ir) } };
+  return { program, manifest, memory, base, values: { before, after: size(ir) } };
 }

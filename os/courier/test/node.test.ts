@@ -83,6 +83,37 @@ for (const saveEvery of [Infinity, 5]) test(`a worker that dies at any message i
   }
 });
 
+test('a home that stops after any decision continues from its journal, while the program moves and is saved', async () => {
+  const names = ['alpha', 'beta'], place = (_: string, n: number) => n % 3 === 0 ? names[(n / 3) % 2] : undefined;
+  const nodes = (home: Home) => Promise.all(names.map(name => start(home, name, { saveEvery: 2 })));
+  const records: object[] = [];
+  const first = new Home({ files, place, journal: { append: r => void records.push(r), close() {} } });
+  first.spawn({ process: 'wc', program: WC, entry: '_start', node: 'alpha' });
+  await nodes(first);
+  const kinds = new Set(records.map(r => (r as { t: string }).t));
+  assert.deepEqual([...kinds].sort(), ['admit', 'finish', 'park', 'perform', 'save', 'spawn']);
+  for (let cut = 1; cut < records.length; cut++) for (const to of names) {
+    const home = new Home({ files, place }, records.slice(0, cut));
+    if (home.describe()[0].state === 'running') home.recover('wc', to);
+    await nodes(home);
+    const [wc] = home.describe();
+    assert.deepEqual([wc.output, wc.n, wc.results, wc.trap], [OUTPUT, REQUESTS, [], null], `after ${cut} records, on ${to}`);
+  }
+});
+
+test('a process that does not repeat itself is ended, with the difference', async () => {
+  const records: any[] = [];
+  const first = new Home({ files, journal: { append: r => void records.push(r), close() {} } });
+  first.spawn({ process: 'wc', program: WC, entry: '_start', node: 'alpha' });
+  await start(first, 'alpha');
+  const cut = structuredClone(records.slice(0, 6));
+  cut[3].call.args = [1, 2, 3];
+  const home = new Home({ files }, cut);
+  home.recover('wc', 'alpha');
+  await start(home, 'alpha');
+  assert.match(home.describe()[0].trap!, /request 2 of wc was os.read, and is now os.read or has other arguments/);
+});
+
 test('a program moves between native code and WebAssembly at every request', { skip: NO_NATIVE }, async () => {
   const home = new Home({ files, place: (_, n) => n % 2 ? 'web' : 'native' });
   home.spawn({ process: 'wc', program: WC, entry: '_start', node: 'native' });

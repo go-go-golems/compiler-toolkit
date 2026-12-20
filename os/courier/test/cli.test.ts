@@ -28,7 +28,7 @@ test('a node that dies is replaced', () => {
   const dies = `${JSON.stringify(process.execPath)} -e "console.log('[1,[\\"work\\",\\"w\\"]]'); setTimeout(() => process.exit(1), 300)"`;
   const r = courier(...wc, '--node', `b=${dies}`, '--node', `a=${web}`, '--every', '0');
   assert.deepEqual([r.code, r.out], [0, OUTPUT], r.err);
-  assert.match(r.err, /b is gone: .* goes on at a/);
+  assert.match(r.err, /b is gone\n.*wc.wat goes on at a/);
 });
 
 test('a run whose home stopped continues from its journal', () => {

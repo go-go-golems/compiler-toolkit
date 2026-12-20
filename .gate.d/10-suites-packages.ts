@@ -37,7 +37,7 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
   { ws: 'packages/run', expect: { 'checks-off': at(5), 'checks-on': at(5) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
-  { ws: 'packages/mid', expect: { 'checks-off': at(117), 'checks-on': at(117) } },
+  { ws: 'packages/mid', expect: { 'checks-off': at(116), 'checks-on': at(116) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-021: the backends of mid, out of apps/wasm; their tests that need no Wasm front end came with them
   // (rv32-riscv.test.ts's 6, a64.test.ts's 4 immediate tests)
@@ -114,8 +114,8 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/workbench', expect: { 'checks-off': at(42), 'checks-on': at(42) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'packages/continuations', expect: { 'checks-off': at(4), 'checks-on': at(4) } },
   // CTK-OS-002: compiled programs stopped, moved between native code and WebAssembly at every request and compared at
-  // each stop. Both architectures: each agreeing with WebAssembly is what makes their images agree
-  { ws: 'os/courier', expect: { 'checks-off': at(86), 'checks-on': at(86) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
+  // each stop. Check both architectures. The two-host ticket experiment also moves the actual image.
+  { ws: 'os/courier', expect: { 'checks-off': at(104), 'checks-on': at(104) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
   // CTK-JS-008: the JS benchmarks' options and reports, and the JS kernel fib on every build (node 22.23.5's)
   { ws: 'tools/bench-js', expect: { 'checks-off': at(5) }, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },

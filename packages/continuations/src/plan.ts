@@ -16,7 +16,7 @@ type V = AnyValue;
 type AnyFn = Fn<any>;
 
 export const PAGE = 65536;
-/** the pages after the guest's memory that frames are written to while it stops: 1 MB, so 43,690 callers that keep two
+/** the pages before the guest's memory that frames are written to while it stops: 1 MB, so 43,690 callers that keep two
  * values each can be waiting. One more traps. Only what is written costs anything. */
 export const AREA_PAGES = 16;
 
@@ -82,6 +82,7 @@ export interface Analysis {
 const NUM: ReadonlySet<string> = new Set<NumType>(['i32', 'i64', 'f32', 'f64']);
 /** instructions that change state an image does not carry, or that this version cannot continue */
 const REFUSED = new Map<string, string>([
+  ...['mem.check', 'mem.checks', 'mem.inbounds'].map(k => [k, 'plan stops before target memory legalization'] as const),
   ['memory.grow', 'the memory must keep its size'],
   ...['table.set', 'table.grow', 'table.fill', 'table.copy', 'table.init', 'elem.drop'].map(k => [k, 'tables must not change'] as const),
   ...['memory.init', 'data.drop'].map(k => [k, 'passive data segments are not supported'] as const),
@@ -120,7 +121,7 @@ function analyse({ module, ir }: Pick<MidProgram, 'module' | 'ir'>, program: str
   });
   const ops = requests.map(i => `${i.module}.${i.name}`);
   const problems = moduleProblems(module);
-  if (pages + AREA_PAGES > 2 ** 32 / PAGE) problems.push('the guest and saved frames exceed wasm32 memory');
+  if (pages + AREA_PAGES >= 2 ** 32 / PAGE) problems.push('the guest and frames must leave a representable one-past-end address');
   const all = (f: AnyFn) => f.values() as V[];
 
   // the functions whose address is taken: what an indirect call can reach

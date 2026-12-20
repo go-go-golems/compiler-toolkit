@@ -43,6 +43,7 @@ for (const { name, guest, entry, args, world, expected } of cases) {
     }
     assert.deepEqual({ results: here.results, output }, expected);
     assert.equal(there.request, null);
+    assert.deepEqual({ results: there.results, output: other.output }, expected);
     here.close();
     there.close();
     const moved = finish(native, (p, k) => Process.thaw(guest, k % 2 ? native : web, p.freeze()));
@@ -98,4 +99,49 @@ test('thousands of calls can wait, and one more than fit is a trap', { skip: NO_
   assert.equal(full.counters.frames, 65_536);
   full.close();
   assert.throws(() => Process.start(guest, native, 'down', [65_536]));
+});
+
+test('the size of the memory can be kept across a request', async () => {
+  const plan = planStops(await assemble('size', `(module (import "os" "suspend" (func $stop)) (memory 3)
+    (func (export "size") (result i32) (memory.size) (call $stop)))`));
+  assert.deepEqual(plan.describe().sites[0].keeps, [], 'it is a constant');
+  assert.deepEqual(Process.start(plan.lower(), web, 'size').reply().results, [3]);
+});
+
+// The frames are in the same memory as the guest. It must not be able to tell: not at its end, not below its start, and
+// not with an address that wraps.
+const END = 65536;
+const access: [string, (at: number) => string, string, number][] = [
+  ['i32.load', at => `(i32.load (i32.const ${at}))`, '', 4],
+  ['i32.load8_u with an offset', at => `(i32.load8_u offset=100 (i32.const ${at}))`, '', 101],
+  ['i64.store', at => `(i64.store (i32.const ${at}) (i64.const -1))`, '(i32.const 0)', 8],
+  ['v128.load', at => `(i32x4.extract_lane 0 (v128.load (i32.const ${at})))`, '', 16],
+  ['memory.fill', at => `(memory.fill (i32.const ${at}) (i32.const 1) (i32.const 10))`, '(i32.const 0)', 10],
+  ['memory.copy to', at => `(memory.copy (i32.const ${at}) (i32.const 0) (i32.const 10))`, '(i32.const 0)', 10],
+  ['memory.copy from', at => `(memory.copy (i32.const 0) (i32.const ${at}) (i32.const 10))`, '(i32.const 0)', 10],
+  ['memory.fill of nothing', at => `(memory.fill (i32.const ${at}) (i32.const 1) (i32.const 0))`, '(i32.const 0)', 0],
+];
+for (const [what, at, result, bytes] of access) test(`after a stop, ${what} works up to the end of the guest's memory and traps past it`, async () => {
+  const guest = async (address: number) => planStops(await assemble('edge', `(module (import "os" "suspend" (func $stop)) (memory 1)
+    (func (export "edge") (result i32) (call $stop) ${at(address)} ${result}))`)).lower();
+  for (const open of NO_NATIVE ? [web] : [web, native]) {
+    const inside = Process.start(await guest(END - bytes), open, 'edge');
+    assert.equal(inside.reply().results!.length, 1);
+    inside.close();
+    for (const outside of [END - bytes + 1, END + 1, -1, -bytes - 1, -(16 * 65536), -(16 * 65536) + 8]) {
+      const p = Process.start(await guest(outside), open, 'edge');
+      assert.throws(() => p.reply(), `${what} at ${outside}`);
+    }
+  }
+});
+
+test('the last byte of memory belongs to the guest, and is in its image', async () => {
+  const guest = planStops(await assemble('last', `(module (import "os" "suspend" (func $stop)) (memory 1) (data (i32.const 65535) "a")
+    (func (export "last") (result i32) (i32.store8 (i32.const 65535) (i32.add (i32.load8_u (i32.const 65535)) (i32.const 1)))
+      (call $stop) (i32.load8_u (i32.const 65535))))`)).lower();
+  const p = Process.start(guest, web, 'last');
+  assert.deepEqual([...p.read(65535, 1)], [98]);
+  assert.throws(() => p.read(65535, 2), RangeError);
+  p.write(65535, Uint8Array.of(99));
+  assert.deepEqual(Process.thaw(guest, web, p.freeze()).reply().results, [99]);
 });

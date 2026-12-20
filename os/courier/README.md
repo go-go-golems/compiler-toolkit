@@ -65,11 +65,11 @@ The console is a durable string. A restarted command displays the accumulated st
 - **Programs it refuses:** a growing memory, imported memories or globals, a start function, tables that change, and vectors, references or stack pointers kept across a call that can stop. The error names each.
 - **Requests without determinism.** Between requests a program must compute the same thing again from the same image. Compiled Mid does, apart from the bits of a NaN.
 - **Trust.** A node runs the program and is believed about what it asks. The home trusts the channel for the node's name, not the message. An image of a state that never happened is accepted if it is well formed, so keep images where only the home can write them.
-- **Storage limits.** Mid checks original accesses against the logical extent before inserting the 1 MiB frame area. Retained frames share that budget across stops. Images have a 64 MiB limit.
+- **Storage limits.** The first 1 MiB holds frames. The continuation compiler relocates guest memory above them. The memory exposed by `Process` still begins at logical address zero. Retained frames share that budget across stops. Images have a 64 MiB limit.
 - **Detecting death.** The command line takes a node's exit for its death. A home in JavaScript is told with `recover`. Being wrong is safe: the old worker is refused.
 
 ## Tests
 
-Use the repository gate with `npm run gate -- test --base <branch-base>`. Expected results come from the original programs on Mid's interpreter, which knows nothing of stopping. Native and WebAssembly producers are compared by decoded state on each architecture. A separate two-host test transfers actual checkpoint bytes. The home runs through every schedule of a small hand-off with lost and repeated messages, dead workers and one given up by mistake. CTK-OS-003 records the design, test procedure and results.
+Use the repository gate with `npm run gate -- test --base <branch-base>`. Expected results come from the original programs on Mid's interpreter, which knows nothing of stopping. Native and WebAssembly producers are compared by decoded state on each architecture. A separate two-host test transfers actual checkpoint bytes. The home runs through every schedule of a small hand-off with lost and repeated messages, dead workers and one given up by mistake. CTK-OS-003 records the original design. [CTK-OS-004](../../ttmp/2026/12/19/CTK-OS-004--consolidate-courier-and-compare-guest-memory-layouts/index.md) compares the two layouts and documents the integrated version.
 
 `src/services.ts` has the requests the home performs: files to read and a console. Add one there, and say in `touches` which guest bytes it sends or fills.

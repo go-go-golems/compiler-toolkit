@@ -262,9 +262,20 @@ The programs: document 01's sum with several stops; a recursive one; one with `i
 `os/courier` follows this document. Its [guide](../../../../../../os/courier/README.md) describes the result. These points differ or were settled while building.
 
 - **§2, costs.** The hand-written kernel put the price of a call that can stop at nothing. The generated code agrees where calls are inlined. A recursive Fibonacci is about 40% slower: 1.00 to 1.38 ns per call natively, 1.15 to 1.62 ns as WebAssembly ([r11658](../sources/os002-courier.tsv)). The choice stands: the alternatives measured in §2 cost more on every call.
-- **§6, the frame area** is 16 pages. One page held only a few thousand waiting calls.
+- **§6, the frame area** is 16 pages, and it lies *below* the guest's memory. §14 says why.
 - **§7, `decode`** encodes what it has read and compares the bytes. That refuses unknown fields, repeated fields and memory runs that change nothing, without a rule for each.
 - **§8, `admit` is called `work`.** A node asks for any process that waits for it and does not need to know names.
 - **§8, `save`** stores an image of a running process. Recovery then repeats fewer requests, and the home can forget older answers.
 - **§8, a new process has no image.** It starts at its entry, so the home never runs guest code.
 - **§8, a change of node travels with the answer** to a request, and with every repetition of that answer. Sending it once lost moves.
+
+## 14. Corrections after review, 2026-12-19
+
+Another agent reviewed `c22d462` and found five defects (`02-courier-implementation-review.md` and `06-courier-review.test.mjs`, in the copy of this ticket in the main checkout). The checkpoint had passed with all of them. Each changed a rule of this design.
+
+- **Frames go below the guest.** In pages after the guest's memory they were in its reach: an access just past the end, which must trap, read a frame. Now the frames have the lowest megabyte and the guest starts above it. Every load and store has its constant offset raised by that much. An address is unsigned and the sum does not wrap, so no guest access can reach below its own address 0, and the end of the guest's memory is the end of memory again. On WebAssembly and x86-64 that changes a constant and adds no instruction. AArch64 may need one, because a constant this large does not fit in its loads. A loop of nothing but loads and stores ran no slower natively on uu and 6% slower as WebAssembly ([r11921](../sources/os002-courier-2.tsv)). `memory.fill` and `memory.copy` have no offset, so each address they use is first probed by a load of the byte before it, which traps exactly when the operation should. Checking every access against the old layout would have cost a comparison each time. A second memory would be cleaner, but Mid has one.
+- **`memory.size` is a constant before the plan is made,** since a guest's memory keeps its size. Replacing it later left a plan that kept an erased value.
+- **An image may wait for any request the home can still answer, or for the next.** Demanding the newest one refused a recovered process that was repeating old requests when it was told to move or save. Forgetting the answers before an image is still safe, because images only move forward.
+- **Only losing ownership is `Refused`.** A worker that hears it drops the process and asks for work. Any other error from the home ends the process with its reason. Before, a worker that still owned its process dropped it, got it back and repeated the same mistake for ever.
+- **A record is written whole or the journal is finished.** A short write is continued. After a failed write or sync the journal accepts nothing more, because what its end holds is unknown.
+- **`relocate(alive)` can be asked at any time.** A node can die after the home has named it as a destination and before the process gets there. Reacting once to its exit missed that.

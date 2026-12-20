@@ -1,6 +1,7 @@
 // Ticket study: what a program pays for being able to stop, with the lowering os/courier generates (02 wrote it by hand).
 //
-// Two kernels that can stop and do not: `loop` calls a leaf n times, `fib` is all calls with values kept across them.
+// Three kernels that can stop and do not: `loop` calls a leaf n times (the optimizer inlines it), `fib` is all calls with
+// values kept across them, `memory` is all loads and stores, at addresses it computes.
 // Each is built three ways and optimized by mid.standard:
 //   plain     no request in it
 //   tested    the branch to the request is there and leads to a trap: the price of the kernel's own test
@@ -37,6 +38,21 @@ const kernels = {
     });
     m.exportFunction('run', run); return m.finish();
   },
+  memory(kind) { // for (i = acc = 0; i < n; i++) { at = 8 * (acc & 1023); acc = m[at] * K + i; m[at + 4] = acc; m[at] += acc }
+    const m = mid.program({ mems: [{ limits: { min: 1 } }], exports: [{ name: 'memory', kind: 'memory', index: 0 }] }), ask = kind === 'courier' ? m.importFunction('os', 'suspend', [], []) : -1;
+    const run = m.declare('run', [I], [I]), at = offset => ({ offset, align: 2 });
+    m.define(run, (b, n) => {
+      const c = new MidControl(b); gate(b, c, kind, ask, n);
+      const head = c.label('head', [I, I]), go = c.label('go'), out = c.label('out');
+      // every run starts from the same memory
+      b['memory.fill'](k(b, 0), k(b, 0), k(b, 8192));
+      c.goto(head, k(b, 0), k(b, 0)); const [i, acc] = c.bind(head); c.branch(b['i32.lt_s'](i, n), go, out);
+      c.bind(go); const p = b['i32.shl'](b['i32.and'](acc, k(b, 1023)), k(b, 3)), old = b['i32.load'](p, at(0));
+      const next = b['i32.add'](b['i32.mul'](old, k(b, 0x9e3779b1 | 0)), i); b['i32.store'](p, next, at(4)); b['i32.store'](p, b['i32.add'](b['i32.load'](p, at(0)), next), at(0));
+      c.goto(head, b['i32.add'](i, k(b, 1)), next); c.bind(out); c.ret(acc);
+    });
+    m.exportFunction('run', run); return m.finish();
+  },
   fib(kind) {
     const m = mid.program(), ask = kind === 'courier' ? m.importFunction('os', 'suspend', [], []) : -1, fib = m.declare('fib', [I], [I]);
     m.define(fib, (b, n) => {
@@ -50,9 +66,10 @@ const kernels = {
 };
 const want = {
   loop: n => { let a = 1; for (let i = 0; i < n; i++) a = Math.imul(a + i | 0, 0x9e3779b1 | 0) ^ (a >>> 7); return a | 0; },
+  memory: n => { const m = new Int32Array(1024); let a = 0; for (let i = 0; i < n; i++) { const p = a & 1023; a = Math.imul(m[p], 0x9e3779b1 | 0) + i | 0; m[p] += a; } return a; },
   fib: n => { let a = 0, b = 1; while (n--) [a, b] = [b, a + b]; return a; },
 };
-const calls = { loop: n => n, fib: n => 2 * want.fib(n + 1) - 1 };
+const calls = { loop: n => n, memory: n => n, fib: n => 2 * want.fib(n + 1) - 1 };
 const make = (kernel, kind) => {
   const p = kernels[kernel](kind);
   if (kind === 'courier') return { program: planStops(p).lower().program, entry: 'start:run' };
@@ -72,7 +89,7 @@ if (mode === 'check') {
   for (const v of all) { const vm = start(v.engine, make(v.kernel, v.kind)); for (const n of [0, 1, 7, 20]) if (vm.run(n) !== want[v.kernel](n)) throw Error(`${v.kernel} ${v.kind} ${v.engine}: run(${n}) = ${vm.run(n)}`); vm.close(); }
   console.log('both kernels compute the reference, three ways, on native code and WebAssembly\n');
   console.log(['program', 'values', 'able to stop', 'wasm bytes', 'able to stop'].join('\t'));
-  for (const [name, p] of Object.entries({ loop: kernels.loop('courier'), fib: kernels.fib('courier'), tree: tree(), wc: await wat('wc.wat') })) {
+  for (const [name, p] of Object.entries({ loop: kernels.loop('courier'), memory: kernels.memory('courier'), fib: kernels.fib('courier'), tree: tree(), wc: await wat('wc.wat') })) {
     const g = planStops(p).lower(), { values } = g; mid.standard.run(p.ir);
     console.log([name, values.before, values.after, wasmBinary(p).length, wasmBinary(g.program).length].join('\t'));
   }
@@ -84,7 +101,7 @@ if (mode === 'check') {
     console.log([d, p.counters.stops, p.counters.frames, whole].join('\t'));
   }
 } else if (mode === 'time') {
-  const N = { loop: 20_000_000, fib: 32 }, answer = Object.fromEntries(Object.entries(N).map(([q, n]) => [q, want[q](n)])), rows = [];
+  const N = { loop: 20_000_000, memory: 10_000_000, fib: 32 }, answer = Object.fromEntries(Object.entries(N).map(([q, n]) => [q, want[q](n)])), rows = [];
   const ns = f => { const t = process.hrtime.bigint(); f(); return Number(process.hrtime.bigint() - t); }, middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
   const vms = all.map(v => ({ ...v, vm: start(v.engine, make(v.kernel, v.kind)), t: [] })); for (const v of vms) v.vm.run(v.kernel === 'fib' ? 22 : 100_000);
   const guest = planStops(tree()).lower(), stops = [['a stop and its reply', web, 'wasm', false, 1], ['a stop and its reply', native, 'native', false, 1], ['a move to a fresh engine', web, 'wasm', true, 1]].map(([name, open, engine, move]) => ({ name, open, engine, move, t: [] }));

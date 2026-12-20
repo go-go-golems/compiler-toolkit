@@ -44,33 +44,6 @@ export const boundsChecks = tk
     }
   });
 
-/** Keep original wasm32 accesses inside a fixed prefix before a transform adds private memory. */
-export const fixedBounds = (length: number) => tk
-  .pass('fixed-bounds')
-  .doc({ summary: `trap when an original access crosses byte ${length} of memory` })
-  .run(fn => {
-    for (const v of [...fn.values()] as AnyValue[]) {
-      const width = accessWidth(v);
-      const copy = v.kind === 'memory.copy';
-      if (width === undefined && !copy && v.kind !== 'memory.fill') continue;
-
-      // Split before the access, so a bad copy cannot modify even its in-range prefix.
-      const block = v.block!;
-      const rest = fn.addBlock(`bounds.ok.${v.id}`, { after: block });
-      const bad = fn.addBlock(`bounds.trap.${v.id}`, { after: rest });
-      const values = block.values() as AnyValue[];
-      for (const op of values.slice(values.indexOf(v))) op.moveTo(rest);
-      const b = fn.builder(block) as unknown as AnyBuilder;
-      const widen = (arg: AnyValue) => b['i64.extend_i32_u'](arg);
-      const size = width === undefined ? widen(v.args[2]) : b['i64.const'](BigInt(v.attrs.offset >>> 0) + BigInt(width));
-      const limit = b['i64.const'](BigInt(length));
-      const outside = (arg: AnyValue) => b['i64.gt_u'](b['i64.add'](widen(arg), size), limit);
-      const dst = outside(v.args[0]);
-      b.br(copy ? b['i32.or'](dst, outside(v.args[1])) : dst, bad.to(), rest.to());
-      (fn.builder(bad) as unknown as AnyBuilder).unreachable();
-    }
-  });
-
 /** the shadow stack keeps 16-byte alignment (the wasm32 C ABI) */
 const STACK_ALIGN = 16;
 const alignUp = (n: number, a: number): number => Math.ceil(n / a) * a;

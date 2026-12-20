@@ -5,23 +5,16 @@ import { test } from 'node:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Home, Process, Refused, identity, planStops, receive, web } from '../src/index.ts';
+import { Home, Refused, receive } from '../src/index.ts';
 import type { Message, Reply } from '../src/index.ts';
 import { pack } from '../src/wire.ts';
 
 import { DatabaseSync } from 'node:sqlite';
-import { assemble } from '../examples/programs.ts';
+import { TEXT, image, putc } from './messages.ts';
 
 const alpha = { node: 'alpha', worker: 'a' };
 const beta = { node: 'beta', worker: 'b' };
 const next = { node: 'alpha', worker: 'a2' };
-const plan = planStops(await assemble('print', `(module (import "os" "putc" (func $out (param i32)))
-  (func (export "main") (loop $again i32.const 120 call $out br $again)))`));
-const TEXT = plan.text;
-const initial = JSON.parse(new TextDecoder().decode(Process.start(plan.lower(), web, 'main').freeze()));
-const image = (n: number, program = identity(TEXT)) => new TextEncoder().encode(JSON.stringify({ ...initial, program, n }));
-const putc = (c: string) => ({ op: 'os.putc', args: [c.charCodeAt(0)], data: new Uint8Array(0) });
-
 /** a home whose process 'p' was run by alpha's worker `a`, has made request 1, and is parked for beta */
 function parked(records: object[] = []) {
   const home = new Home({ store: { append: r => void records.push(r), close() {} } }, records.slice());

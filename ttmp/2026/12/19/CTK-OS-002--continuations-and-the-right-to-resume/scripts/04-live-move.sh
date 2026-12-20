@@ -13,6 +13,7 @@ stage() { # what a node needs: the sources, the workspace links, and wabt, which
 }
 cleanup() { ssh -o BatchMode=yes $uu "rm -rf ~/$uu_dir" & ssh -o BatchMode=yes $bling "rm -rf ~/$bling_dir" & wait; }
 trap cleanup EXIT
+[ -z "$(git status --porcelain -- package.json packages apps/wasm os/courier)" ] || { echo "uncommitted sources: the transcript would name a commit that did not run" >&2; exit 1; }
 ssh -o BatchMode=yes $uu "mkdir -p ~/$uu_dir" & ssh -o BatchMode=yes $bling "mkdir -p ~/$bling_dir" & wait
 stage $uu $uu_dir & stage $bling $bling_dir & wait
 node='node --conditions=ctk-source os/courier/src/cli.ts node --engine native'

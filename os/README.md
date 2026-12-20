@@ -6,6 +6,7 @@ Use Node 24 and run `npm ci` once at the repository root. Run the following comm
 
 | Project | Build | Open under os/ |
 | --- | --- | --- |
+| [Courier](courier/README.md) | `npm run -s courier -w os/courier -- run examples/wc.wat --file /home/ada/log.txt=examples/log.txt` | Terminal, native and WebAssembly workers |
 | [Programmable Operating Systems](textbook/README.md) | `npm run build -w os/textbook` | `textbook/dist/index.html` |
 | [Pulse DSP workbench](pulse/README.md) | `npm run build -w os/pulse` | `pulse/dist/pulse.html` |
 | [PatchOS service desktop](pulse/os/README.md) | `npm run os -w os/pulse` | `pulse/dist/patchos.html` |

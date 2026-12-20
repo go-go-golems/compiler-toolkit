@@ -217,7 +217,10 @@ export class Home {
       this.commit({ t: 'perform', process, n, call, answer: perform(call, p.handles, this.files), move });
     } else if (pack(before.call) !== pack(call)) {
       // the same program from the same image asks the same: anything else is not this process
-      throw new Refused(`request ${n} of ${process} was ${before.call.op}, and is now ${call.op} or has other arguments`);
+      const reason = `request ${n} of ${process} was ${before.call.op}, and is now ${call.op} or has other arguments`;
+      // While catching up, a different call means this computation cannot replay its committed history.
+      if (n <= p.replayThrough) this.finish(owner, process, generation, null, reason);
+      throw new Refused(reason);
     }
     const { answer, move } = p.performed[n];
     return { answer: structuredClone(answer), ...(n > p.replayThrough && move !== undefined && move !== owner.node ? { move } : {}) };

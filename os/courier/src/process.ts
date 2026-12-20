@@ -130,10 +130,10 @@ export class Process {
 
   /** the frames a stop wrote, innermost first, join the callers that were waiting already */
   private collect(bytes: number): void {
-    const { area, manifest } = this.guest;
+    const { manifest } = this.guest;
     this.retained += bytes;
     checkFrames(this.retained);
-    const view = this.live().snapshot(area, bytes);
+    const view = this.live().snapshot(0, bytes);
     const fresh: Frame[] = [];
     for (let at = 0; at < bytes;) {
       const site = manifest.sites[view.getInt32(at, true)];
@@ -170,7 +170,7 @@ export class Process {
   }
   /** Copy bytes out of the guest's memory, while it waits. */
   read(at: number, length: number): Uint8Array {
-    const view = this.live().snapshot(this.checkRange(at, length), length);
+    const view = this.live().snapshot(this.guest.base + this.checkRange(at, length), length);
     return new Uint8Array(view.buffer, view.byteOffset, length);
   }
   /** Copy bytes into the guest's memory, while it waits. */

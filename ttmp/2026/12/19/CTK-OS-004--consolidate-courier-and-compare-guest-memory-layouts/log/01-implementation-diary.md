@@ -12,7 +12,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-19T20:52:42.967697426-05:00
+LastUpdated: 2026-12-20T10:53:52.880666-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -177,3 +177,61 @@ Compare `git diff b09a630 9ef4834 -- packages/mid packages/continuations os/cour
 ### Technical details
 
 The gate request was `npm run -s gate -- checkpoint --base b09a630 --detach`, r11942. The ticket follow-up changes only documentation.
+
+## Step 4: Recover through delayed saves and overlapping channel lifetimes
+
+The two review threads on [#129](https://github.com/go-go-golems/compiler-toolkit/pull/129) each described a different way to strand a running process. I reproduced both against `add866d` using the existing five-letter WebAssembly guest.
+
+The home now keeps the request awaited by the most advanced checkpoint. Membership reconciliation also retires an activation as soon as its worker loses ownership of the node. Neither change adds a field to the wire or the decision format.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> address code review issues on #129, open stacked glass PR and six-project ressearch PR (you can group them in one PR)
+
+**Assistant interpretation** Fix both recovery cases on the original Courier branch before publishing the work based on it.
+
+**Inferred user intent** Keep the base independently reviewable and demonstrate recovery through a real guest whose output exposes duplicate effects.
+
+**Commit (code)** `97b8e71`
+
+### What I did
+
+Added two schedules to `os/courier/test/recovery.test.ts`, fixed the home, updated the operating assumptions and raised the Courier minimum from 104 to 106 per checks mode. The two new schedules account for the increase.
+
+### Why
+
+When B has printed, the last effect is 2, but the checkpoint can already wait for 3. Returning to image 2 now requires an answer the home has just discarded. Separately, a replacement on alpha makes the old channel obsolete even if its departure is still in flight.
+
+### What worked
+
+`cd os/courier && node --conditions=ctk-source test/recovery.test.ts` passed all eight cases after the changes. Both new runs finished with ABCDE. Repeating either the older or current save appended no decision. A deliberately injected older decision in the journal could not regress the recovered request. The replacement received generation 2 even after a late departure.
+
+### What didn't work
+
+Before the fix, `cd os/courier && node --conditions=ctk-source test/recovery.test.ts` returned six passes and two failures. Inspection raised `Error: recorded request differs`. The reconnect case failed at `assert.ok(h.work(fresh.node))` with `actual: null`.
+
+### What I learned
+
+The latest performed request and the request awaited by the saved state advance separately. Likewise, a scheduled node and the particular channel authorized to run its work have different lifetimes.
+
+### What was tricky to build
+
+Checking incoming saves alone misses a journal that already contains a delayed duplicate. Applying a park or save now derives the checkpoint from its existing request number and only advances it. A stale park cannot hand an older image to another node.
+
+### What warrants a second pair of eyes
+
+Verify that the previous owner cannot request another effect after a reconnect, that a repeated arrival for the same channel leaves it running, and that the old departure leaves the new membership intact.
+
+### What should be done in the future
+
+Keep the stack based on the repaired Courier branch and use the PR description to record the finished verdict.
+
+### Code review instructions
+
+Inspect `git show 97b8e71`. Follow `Home.waiting`, `Home.save` and `Home.apply`, then compare the scheduler's existing `accepts` rule with `Home.reconcile`.
+
+### Technical details
+
+Submitted `npm run -s gate -- test --base add866d --suites test/os/courier,typecheck/os/courier --detach` as r12055. Its 37 items cover the two architectures, both checks modes and the workspace type check. The shared compiler was unchanged by this revision.

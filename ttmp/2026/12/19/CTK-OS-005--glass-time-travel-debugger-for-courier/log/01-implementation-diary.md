@@ -281,3 +281,55 @@ Review os/glass/README.md and compare the file and memory examples in test/trace
 ### Technical details
 
 Focused r12029 replaces r12020. Companion commit `add866d` only changes CTK-OS-004 ticket files.
+
+## Step 6: Record cross-architecture verification
+
+Commit `e37d7dd` documents the debugger. Merge `cba836c` brings the four CTK-OS-004 ticket updates onto Glass without changing any runtime files.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Consolidate both Courier branches, submit one PR and build Glass for offline inspection, replay and branching.
+
+**Inferred user intent** Preserve the strongest work in each prototype and give it a concrete OS client.
+
+### What I did
+
+Reviewed the diff against add866d, compared local guide links and recorded the [focused verdict](../sources/r12029.txt).
+
+### Why
+
+Worker and replay code share behavioral tests. A type check in isolation would miss decisions made before their reply and transferred bytes.
+
+### What worked
+
+r12029 passed 72 items. Each mode passed 105 Courier and nine Glass cases on uu and bling. The gate suite passed 287 cases with five skips. All three type checks passed.
+
+### What didn't work
+
+No new failures in r12029. The five gate skips remain skips.
+
+### What I learned
+
+Of the 72 items, 34 ran, 36 shared jobs and two were already proven.
+
+### What was tricky to build
+
+The default plan still reaches 94 demands on the catalog edit. The final narrowed checkpoint uses the pushed parent as base.
+
+### What warrants a second pair of eyes
+
+The broader compiler checkpoint r11942 is distinct from the scoped Glass verification.
+
+### What should be done in the future
+
+Look at PR #129 for the shared compiler verdict.
+
+### Code review instructions
+
+Read the test scope from sources/r12029.txt, then inspect the UI smoke script.
+
+### Technical details
+
+`npm run -s gate -- plan checkpoint --base add866d` showed changes in os/courier, os/glass and tools/gate. The selected test and typecheck suites address exactly those workspaces.

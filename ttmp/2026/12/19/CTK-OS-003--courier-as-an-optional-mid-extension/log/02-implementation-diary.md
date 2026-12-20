@@ -321,7 +321,7 @@ The implementation input counter records a different stage than the older script
 
 ### What was tricky to build
 
-`npm run -s gate -- test --base c22d462 --detach` also submitted r11903. The test plan was redundant with the in-progress checkpoint's TEST_TAKES. I canceled only that extra request with `npm run -s gate -- cancel r11903`. It is not evidence of a pass.
+`npm run -s gate -- test --base c22d462 --detach` also submitted r11903. I initially read TEST_TAKES as the entire test plan. That missed two event-specific joins in .gate.d/46-js-front-end.ts. See the correction below. I canceled only that extra request with `npm run -s gate -- cancel r11903`. It is not evidence of a pass.
 
 ### What warrants a second pair of eyes
 
@@ -390,3 +390,55 @@ Compare sources/*.tsv with the older ticket’s sources/os002-courier.tsv. Each 
 ### Technical details
 
 Verified both baseline files with cmp before removing the disposable detached worktree. Both experiment configurations are unlinked. The colleague's worktree remains untouched.
+
+## Step 8: Publish and distinguish the outstanding gate requests
+
+Measurements were committed in 9748a31. The user asked “do we need to run the checkpoint, really?” and “did we modify mid? is the checkpiont too eager?” I checked the actual Mid diff, the event joins and the remaining ledger before publishing.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Implement and verify CTK-OS-003, preserve review evidence and publish a full technical article.
+
+**Inferred user intent** Make the modular compiler and kernel useful to the next contributor and explain their behavior from actual measurements.
+
+### What I did
+
+I wrote the same complete article to the ticket and the dated Projects folder of go-go-parc. Checked the YAML and compared the bodies, then staged only the new file. Pushed `d76b2a6fe60007d6aef093868e935d8d402fb2dc` and verified the remote main ref with `git ls-remote origin refs/heads/main`.
+
+### Why
+
+The report can describe the measured implementation while clearly separating pending downstream qualification. The workspace rules for a formal milestone still apply.
+
+### What worked
+
+The remaining ledger of r11788 at publication was 2,760 passed and 217 pending, all x86-64 JavaScript. The Courier, continuations and Mid suite demands were satisfied. The report checker and docmgr doctor passed. No other vault files were staged.
+
+### What didn't work
+
+`npm run -s gate -- status r11788 --verbose` returned `gate: status: unknown option --verbose (status takes --all, --head)`. I used `npm run -s gate -- ledger r11788`. I corrected my earlier assertion about the extra test event. The script .gate.d/46-js-front-end.ts adds front/js and test262/js specifically to test. I issued `npm run -s gate -- test --base c22d462 --suites front/js,test262/js --detach` as r11915 to cover both separately. It remains in progress.
+
+### What I learned
+
+The only production use of fixedBounds is packages/continuations/src/lower.ts. The Mid diff adds 27 lines in legalize.ts, 19 test lines and four documentation lines. The gate follows the shared workspace as a whole.
+
+### What was tricky to build
+
+A green application suite is distinct from a complete checkpoint. Neither request has a final verdict in this publication snapshot. The later commits concern ticket evidence and the report.
+
+### What warrants a second pair of eyes
+
+Review the gate ledger and the exact checkout before integration. No compiler branch push or PR was requested.
+
+### What should be done in the future
+
+Final downstream qualification is tracked separately in task lci7. The original workspace and the colleague’s branch stay unchanged.
+
+### Code review instructions
+
+Compare the vault commit with the ticket reference, then review the separate native transfer and cost receipts.
+
+### Technical details
+
+Go-go-parc path `Projects/2026/12/19/PROJECT REPORT - CTK-OS-003 - Moving compiled processes between machines with Courier - A Technical Deep Dive.md`. The branch is ctk-os-003/modular-courier. Gate monitors run in tmux as ctk-os003-checkpoint and ctk-os003-front.

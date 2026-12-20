@@ -78,3 +78,57 @@ Begin with [the guide](../design-doc/01-garden-intern-guide.md) and compare its 
 ### Technical details
 
 Initial workspace command `npm install --offline --ignore-scripts --no-audit --no-fund` linked 119 packages. The user prefers scoped research experiments over unrelated checkpoints.
+
+Guide revision `6418619`. `remarquee upload bundle ttmp/2026/12/19/CTK-OS-008--garden-installing-compiled-policies-in-a-running-service/design-doc/01-garden-intern-guide.md --name "CTK-OS-008 Garden Intern Guide" --remote-dir /ai/2026/12/19/CTK-OS-008 --toc-depth 2 --non-interactive` returned `OK: uploaded CTK-OS-008 Garden Intern Guide.pdf -> /ai/2026/12/19/CTK-OS-008`. This confirms cloud delivery.
+
+## Step 2: Implement and observe Garden
+
+The live quota service now accepts a bounded expression as source and executes a closed WebAssembly function at each dispatch.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Replace an admission policy on a live endpoint and show which version made each decision.
+
+**Inferred user intent** Make the research claim reproducible and teach its implementation to a new contributor.
+
+### What I did
+
+Added a typed postfix stack, Mid lowering, capability-scoped installation and a snapshot of recorded decisions.
+
+### Why
+
+A fixed threshold would demonstrate configuration. Compiling two independent comparisons and combining them exercises program verification and execution.
+
+### What worked
+
+`npm run -s demo -w os/garden` changed only the equality decision for costs 4, 5 and 6 with five units left. `node --conditions=ctk-source test/policy.test.ts` in os/garden passed all three tests.
+
+### What didn't work
+
+No implementation failures in this step.
+
+### What I learned
+
+An unconstrained yes from the program is insufficient to authorize a six-unit debit. The independent service check denied it.
+
+### What was tricky to build
+
+Use distinct types for words and truth values even though both lower to i32. Publish only after the function is instantiated.
+
+### What warrants a second pair of eyes
+
+Inspect upper-bound comparisons, unsupported operations, budget checks and failed publication.
+
+### What should be done in the future
+
+Examine longer policies before applying this approach to latency-sensitive scheduling.
+
+### Code review instructions
+
+Start with compilePolicy, follow operation through the actual broker and compare inspect().history.
+
+### Technical details
+
+Three sample modules measured 62 bytes each. The broker's policy.work and policy.wire limits are reused.

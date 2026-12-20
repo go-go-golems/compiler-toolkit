@@ -56,6 +56,8 @@ interface Record_ {
   generation: number;
   /** null: it has not been moved or saved, and starts at its entry */
   image: Uint8Array | null;
+  /** Request awaited by image. Answers before it have been discarded. */
+  checkpoint: number;
   /** Identity of a retired worker, for late acknowledgements. */
   left?: Worker & { generation: number };
   admittedImage: Uint8Array | null;
@@ -160,15 +162,18 @@ export class Home {
     this.reconcile();
   }
   depart(owner: Worker) {
-    const current = this.describe().filter(p => p.state === 'running' && p.node === owner.node && p.worker === owner.worker);
     if (!this.scheduler) throw new Error('departure needs a scheduler');
-    if (!this.scheduler.depart(owner)) return;
-    for (const p of current) this.recover(p.process, p.node, p.generation);
-    this.reconcile();
+    if (this.scheduler.depart(owner)) this.reconcile();
   }
   private reconcile() {
-    for (const p of this.describe()) if (p.state === 'parked')
-      this.offer(p.node, p.process, p.revision, this.destination(p.node));
+    if (!this.scheduler) return;
+    for (const p of this.describe()) {
+      // A replacement may arrive before the old channel reports its departure.
+      if (p.state === 'running' && p.worker !== null && !this.scheduler.accepts({ node: p.node, worker: p.worker }))
+        this.recover(p.process, p.node, p.generation);
+      else if (p.state === 'parked')
+        this.offer(p.node, p.process, p.revision, this.destination(p.node));
+    }
   }
   /** what is known of each process; nothing changes */
   describe(): ProcessInfo[] {
@@ -230,12 +235,16 @@ export class Home {
     const p = this.get(process);
     if (p.left?.generation === generation && p.left.node === owner.node && p.left.worker === owner.worker) return; // said before
     this.owned(owner, process, generation);
-    this.commit({ t: 'park', process, image, n: this.waiting(process, p, image), to: this.destination(to) });
+    const n = this.waiting(process, p, image);
+    if (n < p.checkpoint) throw new Refused(`the image precedes checkpoint ${p.checkpoint} of ${process}`);
+    this.commit({ t: 'park', process, image, n, to: this.destination(to) });
   }
   /** A copy of the running process, to continue from should its worker die. It also ends the need for older answers. */
   save(owner: Worker, process: string, generation: number, image: Uint8Array): void {
     const p = this.owned(owner, process, generation);
-    this.commit({ t: 'save', process, image, n: this.waiting(process, p, image) });
+    const n = this.waiting(process, p, image);
+    if (n <= p.checkpoint) return;
+    this.commit({ t: 'save', process, image, n });
   }
   /** the request an image of this process waits for */
   private waiting(process: string, p: Record_, image: Uint8Array): number {
@@ -252,7 +261,8 @@ export class Home {
     } catch (error) {
       throw new Refused((error as Error).message);
     }
-    if (n !== p.n && n !== p.n + 1) throw new Refused(`the image waits for request ${n}, and ${process} has made ${p.n}`);
+    // A late duplicate save can be older than the last request. It needs no new record.
+    if (n > p.checkpoint && n !== p.n && n !== p.n + 1) throw new Refused(`the image waits for request ${n}, and ${process} has made ${p.n}`);
     return n;
   }
   /** Send a process that nobody has been admitted to somewhere else: back, if it is the node that parked it. */
@@ -294,7 +304,7 @@ export class Home {
       this.programs.set(program, c.program);
       this.processes.set(c.process, {
         incarnation: c.incarnation, revision: 1, replayThrough: 0, program, entry: c.entry, args: c.args, state: 'parked', node: c.node, from: null, worker: null, generation: 0,
-        image: null, admittedImage: null, n: 0, performed: {}, handles: {}, output: '', results: null, trap: null,
+        image: null, checkpoint: 0, admittedImage: null, n: 0, performed: {}, handles: {}, output: '', results: null, trap: null,
       });
       return;
     }
@@ -311,8 +321,12 @@ export class Home {
         break;
       case 'park':
       case 'save':
-        for (const n of Object.keys(p.performed)) if (Number(n) < c.n) delete p.performed[Number(n)];
-        p.image = c.image;
+        // Rebuilding a journal must also preserve the furthest checkpoint.
+        if (c.n > p.checkpoint) {
+          for (const n of Object.keys(p.performed)) if (Number(n) < c.n) delete p.performed[Number(n)];
+          p.image = c.image;
+          p.checkpoint = c.n;
+        }
         if (c.t === 'park') Object.assign(p, { revision: p.revision + 1, state: 'parked', from: p.node, node: c.to, worker: null, admittedImage: null, left: { generation: p.generation, node: p.node, worker: p.worker } });
         break;
       case 'offer':

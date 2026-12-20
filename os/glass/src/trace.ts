@@ -27,15 +27,18 @@ export interface Run {
 /** The owner at the original decision, independent of which worker replayed it later. */
 function index({ start, events }: Recording) {
   const replies = new Map<number, { row: Perform; owner: Owner }>();
-  const saved = new Map<number, 'park' | 'save'>();
+  const saved = new Map<number, Extract<Event, { t: 'park' | 'save' }>[]>();
   let node = start.node, generation = 0, worker = '';
   let finish: Extract<Event, { t: 'finish' }> | undefined;
   for (const row of events) {
     switch (row.t) {
       case 'admit': worker = row.worker; generation++; break;
       case 'perform': replies.set(row.n, { row, owner: { node, worker, generation } }); break;
-      case 'park': saved.set(row.n, row.t); node = row.to; break;
-      case 'save': saved.set(row.n, row.t); break;
+      case 'park': case 'save':
+        if (row.t === 'park') node = row.to;
+        if (!saved.has(row.n)) saved.set(row.n, []);
+        saved.get(row.n)!.push(row);
+        break;
       case 'offer': case 'recover': node = row.to; break;
       case 'finish': finish = row; break;
     }
@@ -80,13 +83,18 @@ export class Trace {
         const request = p.request, { n } = request;
         const stop: Stop = { n, image: p.image(), call: outgoing(p, request) };
         stops.push(stop);
+        // An image is canonical logical data. Check every saved copy, including a
+        // save immediately followed by a migration at the same pending call.
+        if (!fork) for (const saved of this.log.saved.get(n) ?? []) {
+          if (saved.image.length !== stop.image.length || saved.image.some((b, i) => b !== stop.image[i]))
+            return halt(`Saved state differs at request ${n}`);
+          stop.saved = saved.t;
+          stop.image = saved.image;
+        }
         const entry = this.log.replies.get(n);
         if (!entry) return halt(`No recorded reply for request ${n}`);
         if (pack(entry.row.call) !== pack(stop.call)) return halt(`Request ${n} differs from the recording`);
-        if (!fork) {
-          stop.owner = entry.owner;
-          stop.saved = this.log.saved.get(n);
-        }
+        if (!fork) stop.owner = entry.owner;
         stop.answer = override ?? entry.row.answer;
         override = undefined;
         deliver(p, request, stop.answer);

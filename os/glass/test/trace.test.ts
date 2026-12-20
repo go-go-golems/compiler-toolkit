@@ -77,3 +77,16 @@ test('a bad final result is distinct from successful replay', () => {
   changed.events.find(row => row.t === 'finish')!.results = [0];
   assert.match(new Trace(changed).original.reason!, /Result differs/);
 });
+
+test('a different saved frame stops replay even if the next call still matches', () => {
+  const changed: typeof tree = unpack(pack(tree));
+  const parked = changed.events.find(row => row.t === 'park')!;
+  const image = JSON.parse(new TextDecoder().decode(parked.image));
+  image.frames[0][1] += 1;
+  parked.image = new TextEncoder().encode(JSON.stringify(image));
+  const run = new Trace(changed).original;
+  assert.match(run.reason!, /Saved state differs at request 4/);
+  assert.equal(run.stops.length, 4);
+  assert.equal(run.stops[3].answer, undefined);
+  assert.deepEqual(recursive.resume(4).results, [210]);
+});

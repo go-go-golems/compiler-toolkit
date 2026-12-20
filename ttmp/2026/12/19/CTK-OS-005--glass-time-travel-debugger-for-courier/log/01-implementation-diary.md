@@ -177,3 +177,55 @@ Read trace.ts from the constructor to resume, then the EOF test.
 ### Technical details
 
 The suite count follows the eight behavioral tests. Gate plan fixtures were regenerated with `npm run -w tools/gate plans:update`.
+
+## Step 4: Build a standalone inspector and compare saved images
+
+The browser app on `9aa5980` displays logical frames, saved words, memory changes, file handles, console output and the original owner. Replay and a single changed reply run entirely inside a local WebAssembly instance.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Consolidate both Courier branches, submit one PR and build Glass for offline inspection, replay and branching.
+
+**Inferred user intent** Preserve the strongest work in each prototype and give it a concrete OS client.
+
+### What I did
+
+Built a React and Redux viewer with an esbuild entry, embedded journal data and restrictive content policy. Added the ninth regression test. It changes a saved word without changing the next call.
+
+### Why
+
+An unchanged request cannot establish that the rest of the saved state agrees. Compare the canonical logical image at every park and save before using it.
+
+### What worked
+
+Nine single-file tests passed. Chrome 138 with networking disabled passed the ticket script twice. A CLI run moved six times in 27 requests and produced 12 244. Request 4 in the separate export showed a verified 244-byte parked image.
+
+### What didn't work
+
+The sandboxed `python3 -c` Playwright launch with `p.chromium.launch(args=["--no-sandbox"])` failed to return. The system Chrome probe in a temporary profile worked. `npm run -s courier -w os/courier -- run examples/wc.wat --file /home/ada/log.txt=examples/log.txt --every 4 --journal "$d/home.sqlite"` in the sandbox printed `native is gone: examples/wc.wat goes on at web`, `web is gone, and no node is left` and `examples/wc.wat: unfinished after 0 requests and -1 moves`. It ran successfully outside the sandbox.
+
+### What I learned
+
+The browser build with two sample histories occupies 562,813 bytes. A one-process CLI export with the same viewer occupies 552,652 bytes.
+
+### What was tricky to build
+
+The before-reply view must withhold the last handle and console updates. At the fork the worker identity disappears. The original remains available.
+
+### What warrants a second pair of eyes
+
+Check the trust model for exported files and the stopped status at an unexpected request.
+
+### What should be done in the future
+
+Record the final gate receipts after the queue drains.
+
+### Code review instructions
+
+Build from the root with `npm run build -w os/glass`. Run `python3 "$t/scripts/check-ui.py"` with Chrome installed. Select tree request two, enter 25 and fork.
+
+### Technical details
+
+The original home.sqlite file hashed to `ac1a1abcb4d846a5dac220c447f6db8dabc2a28cbc890456f3665807358f76a9` both before and after export. SQLite may create WAL sidecars on read. The combined intermediate request r12020 replaced r12014.

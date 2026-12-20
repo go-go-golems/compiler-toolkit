@@ -116,7 +116,7 @@ const TESTS: TestSpec[] = [
   // CTK-OS-002: compiled programs stopped, moved between native code and WebAssembly at every request and compared at
   // each stop. Check both architectures. The two-host ticket experiment also moves the actual image.
   { ws: 'os/courier', expect: { 'checks-off': at(105), 'checks-on': at(105) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
-  { ws: 'os/glass', expect: { 'checks-off': at(8), 'checks-on': at(8) }, arch: ['x64', 'arm64'],
+  { ws: 'os/glass', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'],
     inputs: { paths: ['os/courier/examples/**'] } },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
   // CTK-JS-008: the JS benchmarks' options and reports, and the JS kernel fib on every build (node 22.23.5's)

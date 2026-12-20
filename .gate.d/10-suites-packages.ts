@@ -115,7 +115,7 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/continuations', expect: { 'checks-off': at(4), 'checks-on': at(4) } },
   // CTK-OS-002: compiled programs stopped, moved between native code and WebAssembly at every request and compared at
   // each stop. Check both architectures. The two-host ticket experiment also moves the actual image.
-  { ws: 'os/courier', expect: { 'checks-off': at(105), 'checks-on': at(105) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'os/courier', expect: { 'checks-off': at(107), 'checks-on': at(107) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'os/glass', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'],
     inputs: { paths: ['os/courier/examples/**'] } },
   { ws: 'os/keys', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'],

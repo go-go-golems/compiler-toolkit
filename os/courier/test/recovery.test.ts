@@ -55,6 +55,55 @@ test('commit D, lose its acknowledgement, replay C and D across restart and chec
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('a delayed save cannot roll back the image after its answers have been discarded', async () => {
+  const records: object[] = [];
+  const h = new Home({ store: { append: r => void records.push(r), close() {} } });
+  spawn(h);
+  let first: Uint8Array | undefined;
+  await assert.rejects(run(h, a, 1, m => {
+    if (m[0] !== 'save') return;
+    if (!first) { first = m[3]; return; }
+    // Save 2, print B, save 3, then redeliver the save for 2.
+    const count = records.length;
+    h.save(a, 'p', 1, first);
+    h.save(a, 'p', 1, m[3]);
+    assert.equal(records.length, count);
+    assert.throws(() => h.park(a, 'p', 1, first!, b.node), Refused);
+    assert.equal(inspect(letters.lower(), web, h.history('p')).request?.n, 3);
+    throw new Error('disconnect');
+  }), /disconnect/);
+  h.close();
+  // A previously written journal can already contain the late duplicate.
+  const restart = new Home({}, [...records, { t: 'save', process: 'p', image: first, n: 2 }]);
+  try {
+    assert.equal(inspect(letters.lower(), web, restart.history('p')).request?.n, 3);
+    restart.recover('p', b.node, 1);
+    await run(restart, b);
+    assert.equal(restart.describe()[0].output, 'ABCDE');
+  } finally { restart.close(); }
+});
+
+test('a worker can reconnect before its predecessor departs', async () => {
+  const h = new Home({ scheduler: new Scheduler([]) });
+  const fresh = { node: a.node, worker: 'new' };
+  try {
+    h.arrive(a);
+    spawn(h);
+    h.admit(a, h.work(a.node)!);
+    h.request(a, 'p', 1, 1, putc(1));
+    h.arrive(a);
+    assert.equal(h.describe()[0].state, 'running');
+    h.arrive(fresh);
+    assert.ok(h.work(fresh.node));
+    assert.throws(() => h.request(a, 'p', 1, 2, putc(2)), Refused);
+    h.depart(a);
+    assert.ok(h.work(fresh.node));
+    await run(h, fresh);
+    const [p] = h.describe();
+    assert.deepEqual([p.generation, p.output, p.state], [2, 'ABCDE', 'done']);
+  } finally { h.close(); }
+});
+
 test('a departure between recommendation and park cannot strand the owner', async () => {
   const h = new Home({ ...policy, scheduler: new Scheduler(['alpha', 'beta']) });
   spawn(h);

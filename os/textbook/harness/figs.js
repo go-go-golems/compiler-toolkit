@@ -4,7 +4,7 @@
 //   node harness/figs.js chapters/01-virtual.md
 require('./book-require.js');
 const fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = process.env.BOOK_ROOT || path.resolve(__dirname, '..');   // another book may share this harness
 for (const file of process.argv.slice(2)) {
   let md = fs.readFileSync(file, 'utf8'), n = 0;
   md = md.replace(/^<!--\s*fig:([\w/-]+)\s*-->\n(?:\n*```svg\n(?:[\s\S]*?\n)??```\n)?/gm, (all, id) => {

@@ -1,6 +1,6 @@
 // harness/book-require.js — lets node resolve require('book:lib/x') and require('book:<sketch id>') as the reader does.
 const Module = require('module'), path = require('path'), fs = require('fs');
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = process.env.BOOK_ROOT || path.resolve(__dirname, '..');   // another book may share this harness
 const orig = Module._resolveFilename;
 Module._resolveFilename = function (req, ...rest) {
   if (req.startsWith('book:')) {

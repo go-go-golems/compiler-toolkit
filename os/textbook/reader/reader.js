@@ -6,7 +6,7 @@ const MD = window.KilnMD;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = MD.esc;
-const store = { get(k) { try { return localStorage.getItem('os:' + k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('os:' + k) : localStorage.setItem('os:' + k, v); } catch (e) {} } };
+const store = { get(k) { try { return localStorage.getItem((BOOK.id || 'os') + ':' + k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem((BOOK.id || 'os') + ':' + k) : localStorage.setItem((BOOK.id || 'os') + ':' + k, v); } catch (e) {} } };
 const chapterBy = (n) => BOOK.chapters.find((c) => String(c.n) === String(n));
 const label = (c) => (c.n === 0 ? 'Preface' : /^[A-Z]$/.test(String(c.n)) ? `Appendix ${c.n}` : `Chapter ${c.n}`);
 

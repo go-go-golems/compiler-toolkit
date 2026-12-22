@@ -4,12 +4,12 @@
 //   node harness/check.js [chapters/NN-slug.md …] [--figs]     (no files: every chapter in plan.js, in order)
 require('./book-require.js');
 const fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = process.env.BOOK_ROOT || path.resolve(__dirname, '..');   // another book may share this harness
 const MD = require(path.join(ROOT, 'reader/renderer.js'));
 const katex = require('katex');
 const plan = require(path.join(ROOT, 'plan.js'));
 const REFS = require(path.join(ROOT, 'refs.js'));
-const GLOSSARY = require('./glossary.js');
+const GLOSSARY = require(process.env.BOOK_ROOT ? path.join(ROOT, 'glossary.js') : './glossary.js');
 const args = process.argv.slice(2), figs = args.includes('--figs');
 const files = args.filter((a) => !a.startsWith('--'));
 const order = plan.chapters.map((c) => ({ ...c, file: path.join(ROOT, 'chapters', c.slug + '.md') })).filter((c) => fs.existsSync(c.file));

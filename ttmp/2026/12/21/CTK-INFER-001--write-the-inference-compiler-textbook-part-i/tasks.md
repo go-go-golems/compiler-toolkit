@@ -1,0 +1,28 @@
+---
+Title: Tasks
+Ticket: CTK-INFER-001
+Status: active
+Topics:
+    - js
+    - testing
+DocType: tasks
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-21T20:45:13-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Tasks
+
+- [x] Train and export the running example; measure PyTorch, ONNX Runtime and the book's own code
+- [x] Scaffold the book on the shared reader and harness
+- [ ] Preface and Chapter 1: draft, check, update the artifact
+- [ ] Chapter 2: draft, check, update the artifact
+- [ ] Chapter 3: draft, check, update the artifact
+- [ ] Newcomer review of structure and progression
+- [ ] One revision of all chapters, with review notes
+- [ ] Search, index and printed edition

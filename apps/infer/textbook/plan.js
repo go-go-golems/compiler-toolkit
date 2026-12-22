@@ -1,0 +1,50 @@
+// plan.js: the book's parts and chapters, and for each written chapter the terms it needs and defines.
+// Running this file asserts that every term is defined once, before any chapter needs it.
+const assert = require('assert');
+const ch = (n, slug, part, title, about, needs = [], defines = []) => ({ n, slug, part, title, about, needs, defines });
+const plan = {
+  id: 'infer',
+  title: 'Building an Inference Compiler',
+  subtitle: 'from an ONNX file to generated kernels',
+  search: 'An executable textbook that builds an inference compiler like TensorRT from the ground up. Part I measures where a request spends its time, reads an ONNX file, writes an engine file and runtime, and builds an intermediate representation with shape inference, a verifier, a reference interpreter and random differential tests. Runnable sketches sit on a bench beside the text.',
+  parts: [
+    { id: 'I', title: 'A correct engine on the CPU' },
+    { id: 'II', title: 'Fast kernels on the GPU' },
+    { id: 'III', title: 'Choosing by measurement' },
+    { id: 'IV', title: 'The runtime' },
+    { id: 'V', title: 'Real models' },
+  ],
+  chapters: [
+    ch(0, '00-preface', 'I', 'How to read this book', 'What the book builds, how to use the bench, and the conventions every chapter shares.', [], ['bench', 'sketch']),
+    ch(1, '01-overhead', 'I', 'What an inference compiler does', 'Where one request spends its time, how to measure it, and what is known before the first request arrives.', ['bench', 'sketch'],
+      ['tensor', 'shape', 'inference', 'operator', 'weight', 'FLOP', 'framework', 'kernel', 'eager execution', 'latency', 'warm-up', 'percentile', 'tail latency', 'batch', 'throughput', 'overhead', 'compute-bound', 'memory-bound', 'arithmetic intensity', 'build phase', 'run phase', 'engine', 'inference compiler', 'fusion']),
+    ch(2, '02-engine', 'I', 'The smallest complete engine', 'Read an ONNX file, order its nodes, write an engine file, and run it with a runtime that knows nothing about ONNX.',
+      ['tensor', 'shape', 'operator', 'weight', 'kernel', 'build phase', 'run phase', 'engine', 'fusion', 'overhead'],
+      ['ONNX', 'serialization', 'varint', 'node', 'initializer', 'opset', 'topological order', 'execution plan', 'buffer', 'engine file', 'alignment', 'runtime', 'tolerance']),
+    ch(3, '03-ir', 'I', 'An IR that can be checked', 'Values, types, shape inference, a verifier, a reference interpreter and random tests that catch wrong compilers.',
+      ['node', 'initializer', 'execution plan', 'kernel', 'shape', 'tolerance', 'topological order'],
+      ['intermediate representation', 'value', 'static single assignment', 'use–def chain', 'tensor type', 'shape inference', 'broadcasting', 'invariant', 'verifier', 'reference interpreter', 'semantic equivalence', 'absolute tolerance', 'relative tolerance', 'differential testing', 'shrinking']),
+    ch(4, '04-rewrite', 'I', 'Rewriting the graph', 'Pattern rules that simplify a graph and keep its meaning.'),
+    ch(5, '05-gpu', 'II', 'The GPU as a compile target', 'Threads, memories and launch cost.'),
+    ch(6, '06-loops', 'II', 'Generating kernels from loops', 'From index notation to scheduled code.'),
+    ch(7, '07-fusion', 'II', 'Fusion', 'Merging operators into one kernel without creating a cycle.'),
+    ch(8, '08-matmul', 'II', 'Matrix multiplication and Tensor Cores', 'Tiling, memory layout and fixed-function units.'),
+    ch(9, '09-conv', 'II', 'Convolution: one operator, several algorithms', 'Direct, matrix-product and Winograd kernels.'),
+    ch(10, '10-tactics', 'III', 'Tactics and the auto-tuner', 'Generate candidates, time them, keep the fastest.'),
+    ch(11, '11-graph', 'III', 'Choosing for the whole graph', 'When the fastest kernel for each operator is not the fastest engine.'),
+    ch(12, '12-quant', 'III', 'Reduced precision and quantization', 'Sixteen-bit and eight-bit arithmetic and its error.'),
+    ch(13, '13-qdq', 'III', 'Compiling quantized graphs', 'Moving quantization through a graph.'),
+    ch(14, '14-memory', 'IV', 'Planning memory', 'Lifetimes, offsets and one arena.'),
+    ch(15, '15-file', 'IV', 'The engine file and the runtime', 'Versions, compatibility and trust.'),
+    ch(16, '16-streams', 'IV', 'Streams, captured graphs and batching', 'Overlapping work and serving many requests.'),
+    ch(17, '17-dynamic', 'IV', 'Dynamic shapes', 'Shapes that are known only at run time.'),
+    ch(18, '18-partition', 'V', 'Models the compiler does not fully support', 'Splitting a graph between the compiler and the framework.'),
+    ch(19, '19-transformers', 'V', 'Transformers and generation', 'Attention, a key–value cache and a loop.'),
+    ch(20, '20-validate', 'V', 'Validating and measuring the finished engine', 'What to report, and against what.'),
+  ],
+};
+const definedIn = new Map();
+for (const c of plan.chapters) for (const t of c.defines) { assert(!definedIn.has(t), `${t} is defined in two chapters`); definedIn.set(t, c.n); }
+for (const c of plan.chapters) for (const t of c.needs) { assert(definedIn.has(t), `${c.slug} needs ${t}, which no chapter defines`); assert(definedIn.get(t) < c.n, `${c.slug} needs ${t} from a later chapter`); }
+module.exports = plan;
+if (require.main === module) console.log(`plan.js: ${plan.chapters.length - 1} chapters, ${definedIn.size} terms, in order`);

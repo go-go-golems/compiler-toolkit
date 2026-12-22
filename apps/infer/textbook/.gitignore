@@ -1,0 +1,5 @@
+/lib/ctk.bundle.js
+_render/
+/work/*
+!/work/status.json
+!/work/pdf.json

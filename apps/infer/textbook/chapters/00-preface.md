@@ -21,7 +21,7 @@ You will have both commands at the end of Chapter 2. They will be correct and sl
 | IV. The runtime | the *runtime* is the program that answers requests; this part makes it use less memory and serve many requests at once | 14–17 |
 | V. Real models | networks the compiler was not designed around | 18–20 |
 
-Chapters 1 to 9 are written. The others are planned, and the text names them where a topic is left for later.
+Chapters 1 to 10 are written. The others are planned, and the text names them where a topic is left for later.
 
 You need to be able to read JavaScript, which the compiler is written in, and to remember school algebra. You do not need to have studied machine learning, compilers or processors. Each term is defined before it is used, and printed in **bold** where it is defined. Python appears only where a measurement or a file came from a Python program.
 

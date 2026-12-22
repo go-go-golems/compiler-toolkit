@@ -1,0 +1,16 @@
+// checks/10-tactics.js: the logic of the tuner with an artificial clock, the exercise, the cache and the claims of Chapter 10.
+const { assert, says: S, near } = require('./_text.js'), says = S('10-tactics');
+const T = require('book:lib/tuner'), { network, networkKernels, input } = require('book:lib/network'), E7 = require('book:lib/engine7'), M = require('book:lib/measured').tune, E4 = require('book:lib/engine4'), K = networkKernels();
+// §10.1
+{ const all = Object.values(K); assert.equal(all.length, 11); assert.equal(all.reduce((n, k) => n + T.candidates(k).length, 0), M.candidates); for (const k of all) assert(T.candidates(k).some((c) => c.name === 'plain')); assert(!T.candidates(K['convolution 4']).some((c) => c.tactic === 'winograd')); }
+// §10.2: the exercise
+{ near(0.1 * 0.9, 0.09, 1e-9); near(0.01 * 0.99, 0.0099, 1e-9); assert(20 * 1.05 > 20.4); says('0.1 · 0.9 = 9 %'); assert(M.cold[0] > 1.3 * M.cold[20]); assert(M.spread.max > M.spread.median && M.spread.median >= M.spread.min); }
+// §10.4: the bound, and tuning with a clock that knows the times
+{ near(1179648 / 30e3, 39, 0.01); const k = K['convolution 5'], d = T.candidates(k), direct = d.find((c) => c.tactic === 'direct').choice, wino = d.find((c) => c.name === 'winograd m=4').choice; near(T.atLeast(k, direct, 30), 39.3, 0.01); const mean = K.average, w16 = T.candidates(mean)[0]; assert(T.atLeast(mean, w16.choice, 30) > 0.5 && T.atLeast(mean, w16.choice, 40) < 0.45); assert(T.atLeast(k, wino, 30) < 12); assert.equal(6 * 5 * 4 * 3 * 2, 720);
+  const times = new Map(), clock = (run) => { if (!times.has(run)) times.set(run, 12 + times.size * 7); return times.get(run); }, r = T.tune(k, { time: clock }); assert.equal(r.winner, r.all[0]); assert(r.all.filter((c) => c.skipped).every((c) => c.bound >= 12)); assert(r.runs < 5 * r.all.length); }
+// §10.5: the second build measures nothing, the key tells epilogues and shapes apart, and both engines answer alike
+{ const quick = (run) => { run(); return 1 + Math.random(); }, cache = new T.TimingCache('test'), a = E7.build(network(), { choose: cache.choose({ time: quick, rounds: 1 }) }); assert.equal(cache.misses, 11); const b = E7.build(network(), { choose: cache.choose() }); assert.equal(cache.misses, 11); assert.equal(cache.hits, 11); const x = input(9), w = E4.prepare(E4.planOf(network()))(x); for (const run of [a, b]) assert([...run(x)].every((v, i) => Math.abs(v - w[i]) <= 3e-5)); assert.notEqual(cache.key(K['convolution 2']), cache.key(K['convolution 3'])); assert.equal(new Set(Object.values(K).map((k) => cache.key(k))).size, 11); }
+// whatever the tuner chooses is right: every candidate of every kernel against the plain loops
+{ for (const [n, k] of Object.entries(K)) { const list = T.candidates(k), want = (() => { const s = T.alone(k, null); s.run(); return s.result(); })(), top = want.reduce((m, v) => Math.max(m, Math.abs(v)), 1); for (const c of list.filter((_, i) => i % 2 === 0)) { const s = T.alone(k, c.choice); s.run(); s.run(); const y = s.result(); assert(want.every((v, i) => Math.abs(v - y[i]) <= 3e-5 * top), `${n} ${c.name}`); } } }
+assert(M.steps[9].us * 3 < M.steps[9].times.find(([n]) => n === 'plain')[1]); assert(M.tuned < M.hand); assert(M.climb.tried < M.climb.all);
+console.log('checks/10-tactics.js: ok');

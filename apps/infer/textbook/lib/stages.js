@@ -2,8 +2,7 @@
 // and the command minirt time.
 const P = require('book:lib/pictures'), { readModel } = require('book:lib/onnx4'), E4 = require('book:lib/engine4'), R = require('book:lib/rewrite'), E6 = require('book:lib/engine6'), E7 = require('book:lib/engine7'), F = require('book:lib/fuse'), C = require('book:lib/conv'), { template } = require('book:lib/matmul'), T = require('book:lib/tuner'), H = require('book:lib/choose'), Q = require('book:lib/quant'), QT = require('book:lib/quanttest'), X = require('book:lib/qdq'), X8 = require('book:lib/int8'), PR = require('book:lib/program'), ME = require('book:lib/memory'), FI = require('book:lib/file'), RT = require('book:lib/runtime');
 const fresh = () => E4.importGraph(readModel(P.onnx()).graph), clean = () => { const f = fresh(); f.apply(R.optimize); return f; };
-// what Chapters 8 and 9 end with: packed products, and Winograd's method wherever it applies
-const byRule = (k) => (k.heavy?.is('conv') ? C.winograd(4)(k) ?? C.channelsLast()(k) : null) ?? (k.heavy?.is('matmul') && k.shapes.y.length > 2 ? template({ R: 2, C: 16, packed: true })(k) : null) ?? E7.byHand(k), packed = (k) => (k.heavy?.is('conv') ? E7.byHand(k) : byRule(k));
+const { byRule, packed } = require('book:lib/rule');
 const whole = (fn, kernels, o) => { const p = H.problemOf(kernels, o), s = H.solve(p); return H.build(p, s.chosen, { param: fn.params[0], result: kernels.result, types: kernels.types }); };
 const rounded = (fold) => { const n = clean(); return Q.quantized(n, { bits: 8, seen: QT.seenFor(n), fold }); };
 /** each: chapter, name, make({ tune }) → { run, kernels, between in bytes } ; tune: (kernel, options) → { winner }, as in lib/tuner.js */

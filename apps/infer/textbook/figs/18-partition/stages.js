@@ -1,0 +1,3 @@
+// Figure 18.3: the same network, divided with more and more operators known to the compiler.
+const S = require('../_svg.js'), T = require('./_strip.js');
+module.exports = () => { let s = '', y = 26, end = 0; for (const [t, more] of [['four operators unknown', []], ['hardswish taken apart', ['hardswish']], ['a plugin for maxpool', ['hardswish', 'maxpool']], ['a formula for largest', ['hardswish', 'maxpool', 'largest']]]) { const p = T.partsOf(more), n = new Set(p).size, r = T.row(y, 68, p, { gap: 6 }); s += S.text(14, y - 8, `${n} parts`, 'b') + S.text(72, y - 8, t, 'mut') + r.s; end = Math.max(end, r.end); y += 102; } return S.svg(end + 14, y - 28, s); };

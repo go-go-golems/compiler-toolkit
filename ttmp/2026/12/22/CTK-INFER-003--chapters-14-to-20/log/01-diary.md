@@ -226,3 +226,55 @@ makes each kernel for the largest length and then replaces the ends of loops. Th
 
 ### Technical details
 - File of 431,296 bytes; arena 384 KB; 1.52 ms for 128 characters, 13 µs for one.
+
+## Step 5: Chapter 18, a network with operators the compiler does not have
+
+A fourth network was trained for this chapter. It has four operators that our compiler does not know. The chapter runs it with a library of
+plain kernels, divides the graph between library and compiler, and then removes the slow parts one by one: 7.7 ms, 1.04 ms, 0.14 ms.
+The last section captures graphs from programs.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** Fallback, partitioning, plugins and capture, on something small enough to look at whole.
+**Inferred user intent:** The reader can decide what to do with an unsupported operator, and knows where graphs come from.
+**Commit (code):** the commit that contains this entry
+
+### What I did
+- `measure/train-mine.py`, `tools/make-mine.py` → `lib/mine.js` (8,882 weights, 352 of 360 noisy pictures).
+- `lib/library.js`, `lib/partition.js`, `lib/plugin.js`, `lib/decompose.js`, `lib/brought.js`, `lib/median.js`, `lib/capture.js`, `lib/flip.js`,
+  `lib/rule.js` (moved out of `lib/stages.js`), `measure/parts.js`; playgrounds `parts` and `capture`; two sketches; chapter, figures, check.
+
+### Why
+- Levels (even: library, odd: compiler) instead of joining parts and testing for cycles. The proof that nothing is better fits into the text.
+- The k largest channels as a formula (count the larger ones), because a sort cannot be written in index notation.
+
+### What worked
+- The engine of Chapter 7 compiles a part with several inputs and outputs after one change: every parameter gets a place.
+- Fusion puts the decomposed hardswish into the kernel of the plugin for max-pooling without any further work.
+
+### What didn't work
+- `AssertionError [ERR_ASSERTION]: fewest parts`: on random graphs, levels that begin at 0 sometimes give one part too many. It happens if
+  the longest chain begins with the compiler and another one with the library. `divide` now tries both beginnings and keeps the better one.
+- `TypeError: Cannot read properties of undefined (reading '0')` in the hand-written kernels: `loop` of `lib/emit.js` takes carried values
+  as `{ v, type }`, not as plain values.
+- A plugin's tactic without a line of index notation broke the tuner's lower bound (`N.parse(undefined)`). It now passes the kernel's text.
+- First measured, the formula for the largest channels brought nothing (1063 µs instead of 1020), because the rule of Chapter 9 left it to
+  the plain loops. Kernels with a plugin operator are tuned now.
+
+### What I learned
+- Going from ten to four parts saved 10 percent; two slow functions were responsible for the rest. The chapter says so.
+
+### What was tricky to build
+- A question asked during capture needs a graph of its own. `upTo` runs the function again and throws at the i-th question.
+
+### What warrants a second pair of eyes
+- `apart()` in `lib/capture.js` takes a last argument without `data` for attributes.
+
+### What should be done in the future
+- Parts on different devices. Graph breaks that keep what was computed.
+
+### Code review instructions
+- `node tools/book.js claims 18`; then `lib/partition.js`, regions `levels`, `parts`, `divide`.
+
+### Technical details
+- 300 random graphs: number of parts equals the longest chain of changes, plus one if chains of that length begin on both sides.

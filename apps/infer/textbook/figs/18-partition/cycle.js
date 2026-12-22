@@ -1,0 +1,7 @@
+// Figure 18.2: connected operations as one part wait for each other in a circle.
+const { S, OPS, box, edge } = require('./_small.js');
+module.exports = () => {
+  const at = [[56, 84], [156, 44], [156, 124], [256, 84], [356, 44], [456, 84]]; let s = `<path d="M14,60 H96 L118,100 H210 L222,60 H298 V110 L250,150 H110 L14,112 z" class="f-fill" stroke="none"/><path d="M416,60 H498 V110 H416 z" class="f-fill" stroke="none"/>`;
+  s = `<path d="M14,62 H92 V102 H214 V62 H298 V106 H430 V62 H498 V148 H14 z" class="f-fill" stroke="none"/>`; OPS.forEach((o, i) => { for (const a of o.args) s += edge(at[a], at[i]); }); OPS.forEach((o, i) => { s += box(...at[i], o); }); s += S.text(22, 142, 'one part', 'mut');
+  const X = 590; s += S.rect(X - 48, 62, 96, 44, 'f-fill2') + S.text(X, 80, 'a c d f', 'b', 'middle') + S.text(X, 95, 'compiler', 'mut', 'middle', 'font-size="10"') + `<rect x="${X + 90}" y="62" width="70" height="44" class="f-paper"/><rect x="${X + 90}" y="62" width="70" height="44" fill="none" class="acc" stroke-width="1.8"/>` + S.text(X + 125, 80, 'b e', 'b acc', 'middle') + S.text(X + 125, 95, 'library', 'mut', 'middle', 'font-size="10"') + S.path(`M${X + 48},74 C${X + 60},60 ${X + 74},60 ${X + 84},72`, 'acc', 1.6) + S.arrow(X + 82, 70, X + 88, 76, 'acc', 1.6) + S.path(`M${X + 90},94 C${X + 78},108 ${X + 64},108 ${X + 54},96`, 'acc', 1.6) + S.arrow(X + 56, 98, X + 50, 92, 'acc', 1.6) + S.text(X + 56, 136, 'each waits for the other', 'acc', 'middle'); return S.svg(770, 164, s);
+};

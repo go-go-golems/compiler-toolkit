@@ -128,3 +128,51 @@ The runtime is one file with 5 KB that requires nothing. The compiler behind it 
 
 ### Technical details
 - 55,936 bytes: header 2,090, 27 kernels with 16,438, weights 36,464. Prepared weights would make it 122,944; without weights 19,136.
+
+## Step 3: Waiting for orders and waiting for each other, Chapter 16
+
+The plan puts streams, captured graphs and batching into one chapter. What joins them is waiting: a device waits for its host, and
+requests wait for each other. There is no GPU here, so the first half works on paper with the cost model of §7.6, and with a small
+machine that tries random orders. The second half is a queue, computed and also run with the real engine.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** One chapter with a stream scheduler and a load generator.
+**Inferred user intent:** The reader understands what a server does to an engine.
+**Commit (code):** the commit that contains this entry
+
+### What I did
+- `lib/streams.js` (assign, before, events, timeline, clash, tryOrder), `lib/serve.js` (arrivals, serve, highest), `lib/branches.js`,
+  `measure/serve.js`, three sketches, `play/serve.js` with a rule that the reader writes, chapter, figures, check.
+
+### Why
+- `tryOrder` replaces a race on a real device by all orders that are allowed, at random. A test must not depend on timing.
+
+### What worked
+- The check removes each event and shows that something is then unordered, on 300 random graphs. So the events are enough and none is
+  superfluous.
+- The mean latency of the simulation agrees with the known formula for a queue with fixed service times within 3 percent.
+
+### What didn't work
+- The real engine under load. At 80 percent, p99 was 60 ms, then 150, then 220; the model says 1.8 ms. Its service time is the best one,
+  from a quiet moment; typical requests here need a third more, and then the load is above 100 percent. My first assertion (at 50
+  percent) held in one run and failed in the next. The text now compares at 80 percent and explains which time is the right one for what.
+- `serve.empty`, the cost of an empty kernel call, came out as 0.5 ns: V8 inlines the call. The text says "a few nanoseconds".
+
+### What I learned
+- A batching window makes every client wait longer at every rate. What it buys is free time on the machine. The table shows both.
+
+### What was tricky to build
+- `stream.lastIndexOf(s, -1)` searches from the end, not from nowhere. `previous()` slices first.
+
+### What warrants a second pair of eyes
+- The GPU rows rest on two published numbers and a model. The chapter says "on paper" each time.
+
+### What should be done in the future
+- Real captured graphs and streams on a device.
+
+### Code review instructions
+- `node tools/book.js claims 16`; then the regions of `lib/streams.js` in the order of the chapter.
+
+### Technical details
+- Three branches: 50, 38, 25 µs and 44, 80, 112 KB on one, two, three streams; the longest chain is 22 µs.

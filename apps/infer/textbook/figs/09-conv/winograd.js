@@ -1,0 +1,8 @@
+// Figure 9.2: the steps of Winograd's method.
+const S = require('../_svg.js');
+module.exports = () => {
+  let s = ''; const grid = (X, Y, n, c, cls) => { let r = ''; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) r += `<rect x="${X + j * c}" y="${Y + i * c}" width="${c - 1}" height="${c - 1}" class="${cls(i, j)}"/>`; return r; };
+  s += S.text(14, 18, 'a tile of 6 × 6 pixels', 'b') + grid(14, 30, 6, 17, () => 'f-fill2') + S.arrow(122, 80, 170, 80) + S.text(146, 72, 'B', 'b', 'middle') + S.text(146, 98, 'add', 'mut', 'middle', 'font-size="9.5"'); s += S.text(178, 18, '36 places', 'b') + grid(178, 30, 6, 17, (i, j) => (i === 2 && j === 3 ? 'f-acc' : 'f-fill2')) + S.arrow(286, 80, 334, 80, 'acc', 1.4) + S.text(310, 72, 'weights', 'acc', 'middle', 'font-size="10"') + S.text(310, 98, 'multiply', 'acc', 'middle', 'font-size="9.5"');
+  s += S.text(342, 18, '36 places', 'b') + grid(342, 30, 6, 17, (i, j) => (i === 2 && j === 3 ? 'f-acc' : 'f-fill2')) + S.arrow(450, 80, 498, 80) + S.text(474, 72, 'A', 'b', 'middle') + S.text(474, 98, 'add', 'mut', 'middle', 'font-size="9.5"') + S.text(506, 18, '4 × 4 results', 'b') + grid(506, 47, 4, 17, () => 'f-fill2');
+  s += S.text(178, 160, 'One place, for all channels and tiles, is a matrix product:', 'acc') + S.rect(178, 170, 60, 34, 'f-fill2') + S.text(208, 191, 'D × C', '', 'middle') + S.text(248, 191, '·', 'b', 'middle') + S.rect(258, 170, 110, 34, 'f-fill2') + S.text(313, 191, 'C × tiles', '', 'middle') + S.text(384, 191, '=', '', 'middle') + S.rect(398, 170, 110, 34, 'f-fill2') + S.text(453, 191, 'D × tiles', '', 'middle'); return S.svg(680, 214, s);
+};

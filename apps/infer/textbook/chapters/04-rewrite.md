@@ -87,7 +87,7 @@ Go through it with a request in mind, and four things look odd.
 | what stands there | why it was written | what is wrong with it |
 |---|---|---|
 | `%76 = exp weight` | training works better on the logarithm of a factor | it gives the same number for every request |
-| `transpose`, `relu`, `transpose` | two layers were written for channels last, the rest for channels first | the numbers are moved and moved back |
+| `transpose`, `relu`, `transpose` | two layers were written for channels at the end, the rest for channels first | the numbers are moved and moved back |
 | `transpose`, `relu`, `mean` | the same | the mean does not care about the order |
 | `add`, then `mul` by one number | the model was easier to read this way | the factor could be part of the weights |
 

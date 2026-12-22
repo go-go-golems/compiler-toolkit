@@ -16,7 +16,7 @@ function flat(index, shape) {
 //#endregion
 // how many values each variable has: from the result, and from indices that are a single variable
 function extents(d, shapes) {
-  const n = {}; d.vars.forEach((v, i) => { n[v] = shapes[d.out][i]; }); for (const e of [...N.reads(d.value), ...(d.sum ? N.reads(d.sum.x) : [])]) { const s = shapes[e.buf]; if (!s) throw new Error(`no shape for ${e.buf}`); if (s.length !== e.index.length) throw new Error(`${e.buf} has ${s.length} dimensions, not ${e.index.length}`); e.index.forEach((x, i) => { const t = Object.entries(x.t); if (t.length === 1 && t[0][1] === 1 && x.k === 0 && !L.ATOMS.has(t[0][0])) { const v = t[0][0]; if (n[v] === undefined) n[v] = s[i]; else if (n[v] > s[i]) throw new Error(`${v} runs to ${n[v]}, but ${e.buf} ends at ${s[i]}`); } }); }
+  const n = {}; d.vars.forEach((v, i) => { n[v] = shapes[d.out][i]; }); for (const e of [...N.reads(d.value), ...(d.sum ? N.reads(d.sum.x) : [])]) { const s = shapes[e.buf]; if (!s) throw new Error(`no shape for ${e.buf}`); if (s.length !== e.index.length) throw new Error(`${e.buf} has ${s.length} dimensions, not ${e.index.length}`); e.index.forEach((x, i) => { const t = Object.entries(x.t); if (t.length === 1 && t[0][1] === 1 && x.k === 0 && !L.ATOMS.has(t[0][0])) { const v = t[0][0]; if (n[v] === undefined) n[v] = s[i]; } }); }
   for (const [v, k] of Object.entries(d.sum?.range ?? {})) n[v] = k;
   for (const v of d.sum?.over ?? []) if (n[v] === undefined) throw new Error(`how far does ${v} run?`); return n;
 }
@@ -27,7 +27,9 @@ function words(schedule, d) {
   items.forEach((q, i) => { if (q.tile) { const at = items.findIndex((r) => r.v === q.of); if (at < i) throw new Error(`${q.v} has to come before ${q.of}`); } if (q.mark && !['vector', 'unroll', 'thread'].includes(q.mark)) throw new Error(`"${q.mark}" is no mark; use vector, unroll or thread`); }); return items;
 }
 const plain = (d) => [...d.vars, ...(d.sum?.over ?? [])].join(' ');
-function nest(source, shapes, schedule = null) {
+// literals: small constant arrays { shape, data } whose numbers are written into the code; terms with a factor 0 disappear
+function nest(source, shapes, schedule = null, { literals = {} } = {}) {
+  shapes = { ...shapes, ...Object.fromEntries(Object.entries(literals).map(([n, l]) => [n, l.shape])) };
   const d = typeof source === 'string' ? N.parse(source) : source, n = extents(d, shapes), items = words(schedule || plain(d), d), over = d.sum?.over ?? [], isSum = (q) => over.includes(q.of);
   // conditions x >= 0 that indices must meet and that the extents do not guarantee
   const guards = [], env0 = Object.fromEntries(Object.entries(n).map(([v, k]) => [v, [0, k - 1]])); for (const e of d.sum ? N.reads(d.sum.x) : N.reads(d.value)) e.index.forEach((x, i) => { const size = shapes[e.buf][i], [lo, hi] = range(x, env0); if (lo < 0) guards.push(x); if (hi >= size) guards.push(plus(num(size - 1), x, -1)); }); if (d.sum) for (const e of N.reads(d.value)) e.index.forEach((x, i) => { const [lo, hi] = range(x, env0); if (lo < 0 || hi >= shapes[e.buf][i]) throw new Error(`${e.buf} is read outside its shape`); }); const uniq = [...new Map(guards.map((g) => [L.text(g), g])).values()];
@@ -41,11 +43,12 @@ function nest(source, shapes, schedule = null) {
     // in a packed layout four neighbours of j may still be neighbours in memory; their positions tell
     const ats = Array.from({ length: LANES }, (_, q) => subst(at, { ...sub, [lane]: plus(sub[lane], num(q)) }, env)), apart = ats.map((p) => plus(p, ats[0], -1)); if (apart.every((p, q) => isConst(p) && p.k === q)) return { op: 'load', w: LANES, buf: x.buf, at: ats[0] }; return { op: 'gather', w: LANES, buf: x.buf, ats };
   });
+  const folded = (e) => { const c = { ...e }; if (e.a) c.a = folded(e.a); if (e.b) c.b = folded(e.b); const { a, b } = c, is = (x, v) => x?.op === 'num' && x.v === v; if (e.op === 'load' && literals[e.buf]) { if (!isConst(e.at)) throw new Error(`${e.buf} is a literal; unroll the loops over its indices`); return { op: 'num', v: literals[e.buf].data[e.at.k] }; } if (e.op === 'splat' && a.op === 'num') return { ...a, w: LANES }; if (e.op === 'mul') { if (is(a, 0) || is(b, 0)) return { op: 'num', v: 0, w: a.w || b.w }; if (is(a, 1)) return b; if (is(b, 1)) return a; if (is(a, -1)) return { op: 'neg', a: b }; if (is(b, -1)) return { op: 'neg', a }; } if (e.op === 'add') { if (is(a, 0)) return b; if (is(b, 0)) return a; } return c; }, lit = Object.keys(literals).length ? folded : (e) => e;
   // one combination of the unrolled loops: what to do for it
   function leaf(sub, env, cons, lane, mode) {
     const at = outAt(sub, env), w = lane ? LANES : undefined; let stmt;
     if (mode.phase === 'zero') stmt = { s: 'store', buf: d.out, at, value: { op: 'num', v: 0, w }, w }; else if (mode.phase === 'post') stmt = { s: 'store', buf: d.out, at, w, value: put(value(d.value, sub, env, lane), { op: 'load', buf: d.out, at, w }) };
-    else if (!d.sum) stmt = { s: 'store', buf: d.out, at, w, value: value(d.value, sub, env, lane) }; else { const x = value(d.sum.x, sub, env, lane); if (mode.accs) { const key = `${L.text(at)}|${w || 1}`; if (!mode.accs.has(key)) mode.accs.set(key, { name: `s${count++}`, at, w, post: whole ? value(d.value, sub, env, lane) : null }); stmt = { s: 'acc', name: mode.accs.get(key).name, value: x, w }; } else stmt = { s: 'store', buf: d.out, at, w, value: { op: 'add', a: { op: 'load', buf: d.out, at, w }, b: x, w } }; }
+    else if (!d.sum) stmt = { s: 'store', buf: d.out, at, w, value: value(d.value, sub, env, lane) }; else { const x = lit(value(d.sum.x, sub, env, lane)); if (mode.accs) { const key = `${L.text(at)}|${w || 1}`; if (!mode.accs.has(key)) mode.accs.set(key, { name: `s${count++}`, at, w, post: whole ? value(d.value, sub, env, lane) : null }); if (x.op === 'num' && x.v === 0) return []; stmt = { s: 'acc', name: mode.accs.get(key).name, value: x, w }; } else stmt = { s: 'store', buf: d.out, at, w, value: { op: 'add', a: { op: 'load', buf: d.out, at, w }, b: x, w } }; }
     const open = cons.map((c) => subst(c, sub, env)).filter((c) => range(c, env)[0] < 0); if (open.some((c) => range(c, env)[1] < 0)) return []; if (open.length && lane) throw new Error('four at once would read outside; tile that loop'); return open.length ? [{ s: 'if', all: open, body: [stmt] }] : [stmt];
   }
   const put = (e, x) => N.map(e, (q) => (q.op === 'local' && q.name === '$sum' ? x : null));
@@ -81,7 +84,7 @@ function nest(source, shapes, schedule = null) {
   }
   const start = Object.entries(n).flatMap(([v, k]) => [name(v), plus(num(k - 1), name(v), -1)]), run = (list, phase, more = []) => { const vs = new Set(list.map((q) => q.of)); return go(0, list, env0, {}, [...start.filter((c) => [...vars(c)].every((v) => vs.has(v))), ...more], null, { phase, scalar: new Set(items.filter((q) => q.mark === 'vector' && !items.some((r) => r.tile && r.of === q.of) && phase === 'main' && uniq.some((c) => vars(c).has(q.of))).map((q) => q.of)) }); };
   const outs = d.vars.map((v) => ({ v, of: v })), flatOuts = d.vars.length ? [...outs.slice(0, -1), { v: d.vars.at(-1).repeat(2), of: d.vars.at(-1), tile: 8 }, { v: d.vars.at(-1), of: d.vars.at(-1), mark: items.some((q) => q.mark === 'vector') ? 'vector' : undefined }] : [], simple = items.some((q) => q.mark === 'vector') ? flatOuts : outs;
-  const body = whole ? run(items, 'main', uniq) : [...run(simple, 'zero'), ...run(items, 'main', uniq), ...(d.value.op === 'sum' ? [] : run(simple, 'post'))];
+  const body = !d.sum && uniq.length ? [...run(simple, 'zero'), ...run(items, 'main', uniq)] : whole ? run(items, 'main', uniq) : [...run(simple, 'zero'), ...run(items, 'main', uniq), ...(d.value.op === 'sum' ? [] : run(simple, 'post'))];
   return { desc: d, shapes, schedule: schedule || plain(d), body: share(body), extents: n };
 }
 // a value that is computed twice between two loops is computed once: equal loads and splats of a run of simple statements

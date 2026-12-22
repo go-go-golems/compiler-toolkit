@@ -488,6 +488,9 @@ The guides are tests as well: `guide.test.ts` runs every example of both.
 | the rule `clamp-clamp` in the toolkit's guide | **wrong** | |
 | Mid's passes on 3,000 random functions | 17,966 of 18,000 comparisons right, 34 open, none wrong | 2 to 20 ms each |
 
+A test in `apps/typed` keeps [its rules proven](../../../apps/typed/test/meanings.test.ts). It also shows what it
+takes for an IR that existed before: about ten lines of meanings.
+
 `clamp-clamp` is an example in section 7 of the toolkit's guide, and one of the toolkit's tests uses it. It is wrong
 whenever the inner range lies above the outer one. With limits from a small list, that is 330 of 2,025 choices. The
 rule that is right is in section 6 of the user guide.

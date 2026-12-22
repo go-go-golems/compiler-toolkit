@@ -380,3 +380,63 @@ programs, and lists what is missing compared with TensorRT.
 
 ### Technical details
 - torch 2.16.0, onnxruntime 1.29.0, one thread; ONNX Runtime refuses the network of Chapter 18 because of `my.lab:MedianFilter`.
+
+## Step 8: The student's review and one revision
+
+A fresh reader went through Chapters 14 to 20 and wrote 39 findings (`review/05-chapters-14-to-20.md`: 4 high, 25 medium, 10 low). All were
+answered in a single revision. `review/06-notes.md` says for each what changed. The largest changes are attention by hand (§17.2), an open
+number of pictures (§17.7), attention as 13 lines of JavaScript (§19.3), and a server that uses the engine file, contexts and queue together
+(§20.9).
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** One review with a focus on structure and progression, one revision, and one more update online.
+**Inferred user intent:** Chapters that a newcomer can follow in order, not only correct ones.
+**Commit (code):** 66e6da54 — "Revise Chapters 14 to 19 after the student review", and the two after it
+
+### What I did
+- Sections reordered in Chapters 14 to 19 with `work/renumber.py`, which also repairs the references in the book.
+- `lib/openpictures.js`, `lib/server.js`, `threads` in `lib/serve.js`, `newRow` in `lib/attend.js`, `place` in `lib/cached.js`;
+  `measure/openpictures.js`, `measure/server.js`; sketches *Three places* and *A server and its pauses*.
+- The map (`figs/_map.js`) shows clients, queue, contexts, library and persistent memory from Chapter 16 on.
+- Exercises: the reason is folded behind *Why?*. Two new exercises in Chapter 19.
+- PDF of all 20 chapters: 359 pages.
+
+### Why
+- The reader could name each stage of the compiler but had never seen them work together. A server with one number answers that.
+- The reader wanted the pictures before the text in Chapter 17. I kept the text first, because §17.3 to §17.6 use it as their example, and
+  announced the pictures in the opening instead.
+
+### What worked
+- The rule table for named dimensions needed two more lines for the picture network. For 1 to 16 pictures the scores agree with PyTorch's.
+- The answers of the server with two threads were equal to those of a single engine in every run.
+
+### What didn't work
+- `node tools/book.js pdf` failed in `pdf.mjs:21`, because `CHROMIUM` was not set in that shell. With the variable it works.
+- The first measurement of the server gave 1,500 and 5,000 requests per second, the second 1,000 and 5,000, the third 1,500 and 4,000. The
+  second ran beside other programs. The text gives the third and says that the values move by 1,000.
+- `MaxListenersExceededWarning` in the first server: each wait left an error listener behind.
+- A check seemed to hang. It was only slow: Chapter 20 needs 67 s, and two runs did not fit into the limit of 120 s.
+- `15-file/damage` wrote *off by Infinity* for one damaged bit. It says *infinite* now.
+
+### What I learned
+- With a limit for the slowest percent, a second context brings more than twice as much, on paper (4,400 and 11,000) and measured.
+
+### What was tricky to build
+- Times in the book are for the slower machine of the earlier chapters. For a queue it is not enough to multiply the latencies by 1.37. The
+  requests must also come faster by the same factor, or the load is wrong.
+- Shared memory needs a bit in every kernel. `sharing` sets it in a copy of the file, so the checksum is not looked at there.
+
+### What warrants a second pair of eyes
+- The clock in `lib/server.js`. Each thread has its own `timeOrigin`. The first version took it modulo 10⁷ ms, and threads that start on two
+  sides of such a boundary would have waited for hours. Now all count from the start of the main thread.
+
+### What should be done in the future
+- One compiler instead of four builders (§20.12, project 1).
+- A run on a machine with an NVIDIA GPU, with TensorRT in the report.
+
+### Code review instructions
+- `node tools/book.js claims`; `python3 tools/shoot.py`; `python3 tools/play-test.py`; then `lib/server.js` and `lib/openpictures.js`.
+
+### Technical details
+- 2,775 sketch settings, 20 playgrounds, 20 check scripts and all pages without a problem. The page has 5.4 MB.

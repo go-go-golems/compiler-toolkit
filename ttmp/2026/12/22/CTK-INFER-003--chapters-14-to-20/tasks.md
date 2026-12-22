@@ -26,5 +26,5 @@ WhenToUse: ""
 - [x] Chapter 18 (partial support)
 - [x] Chapter 19 (transformers and generation)
 - [x] Chapter 20 (validation and the final report)
-- [ ] Student review of Chapters 14 to 20 and one revision
-- [ ] Search, index, PDF and final update
+- [x] Student review of Chapters 14 to 20 and one revision
+- [x] Search, index, PDF and final update

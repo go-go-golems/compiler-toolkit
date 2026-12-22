@@ -1,0 +1,10 @@
+// Walkthrough 5.1: the sum of 16 numbers by 16 threads in two groups of 8, without barriers, first group first.
+const S = require('../_svg.js');
+module.exports = () => {
+  const x = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3], p = new Array(16).fill(null), frames = []; let pcA = 0, pcB = 0;
+  const draw = (hot, from, note) => { let s = S.text(14, 18, 'memory of the workgroup', 'lbl mut'); p.forEach((v, i) => { const X = 90 + i * 36 + (i > 7 ? 8 : 0); s += S.rect(X, 28, 34, 26, hot.includes(i) ? 'f-sel' : 'f-paper') + S.text(X + 17, 45, v === null ? '' : Number.isNaN(v) ? 'NaN' : v, hot.includes(i) ? 'b acc' : '', 'middle', Number.isNaN(v) ? 'font-size="9.5"' : ''); s += S.text(X + 17, 66, i, 'mut', 'middle', 'font-size="8.5"'); }); from.forEach(([a, b]) => { const xa = 107 + a * 36 + (a > 7 ? 8 : 0), xb = 107 + b * 36 + (b > 7 ? 8 : 0); s += S.path(`M${xa},70 C${xa},104 ${xb},104 ${xb},70`, 'acc', 1.1); }); s += S.text(14, 112, 'group 0', pcA ? 'b' : 'mut') + S.text(90, 112, ['nothing yet', 'has loaded', 'has added once: threads 0–7 took what threads 8–15 should have loaded', 'has added twice more'][pcA], '') + S.text(14, 128, 'group 1', pcB ? 'b' : 'mut') + S.text(90, 128, ['nothing yet', 'has loaded'][pcB]); frames.push({ svg: S.svg(680, 138, s), caption: note }); };
+  draw([], [], 'Thread t is responsible for place t. Nothing has been loaded. Without barriers, either group may run as far as it likes.');
+  for (let i = 0; i < 8; i++) p[i] = x[i]; pcA = 1; draw([0, 1, 2, 3, 4, 5, 6, 7], [], 'Group 0 loads its eight numbers. Group 1 has not been given a turn.');
+  for (let i = 0; i < 8; i++) p[i] = NaN; pcA = 2; draw([0, 1, 2, 3, 4, 5, 6, 7], [[8, 0], [11, 3], [15, 7]], 'Group 0 goes on to the first round: place t gets place t plus place t + 8. Those places are empty, so all eight sums are ruined.');
+  for (let i = 8; i < 16; i++) p[i] = x[i]; pcB = 1; draw([8, 9, 10, 11, 12, 13, 14, 15], [], 'Now group 1 loads its numbers, too late. Had it gone first, the sum would have been right, and the mistake would have gone unnoticed.'); return { title: 'A sum without barriers', frames };
+};

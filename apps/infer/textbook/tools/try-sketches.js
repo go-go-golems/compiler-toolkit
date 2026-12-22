@@ -9,7 +9,7 @@ for (const dir of fs.readdirSync(root)) for (const f of fs.readdirSync(path.join
   for (const [k, s] of Object.entries(spec)) for (const v of s.options || (typeof s.value === 'boolean' ? [true, false] : [s.min, s.max, (s.min + s.max) / 2])) cases.push({ [k]: s.step === 1 ? Math.round(v) : v });
   for (let i = 0; i < 25; i++) cases.push(Object.fromEntries(Object.entries(spec).map(([k, s]) => { const o = s.options || (typeof s.value === 'boolean' ? [true, false] : null); const v = o ? o[Math.floor(seed() * o.length)] : s.min + Math.round(seed() * (s.max - s.min) / (s.step || 1)) * (s.step || 1); return [k, v]; })));
   const cv = createCanvas(w, h), real = cv.getContext('2d'), odd = new Set();
-  const ctx = new Proxy(real, { get: (t, k) => { const v = t[k]; if (typeof v !== 'function') return v; return (...a) => { if (['fillRect', 'strokeRect', 'moveTo', 'lineTo', 'arc', 'fillText'].includes(k) && a.some((x) => typeof x === 'number' && !Number.isFinite(x))) odd.add(k); if (k === 'fillText' && /NaN|undefined|Infinity/.test(a[0])) odd.add(`text "${a[0]}"`); return v.apply(t, a); }; }, set: (t, k, v) => { t[k] = v; return true; } });
+  const ctx = new Proxy(real, { get: (t, k) => { const v = t[k]; if (typeof v !== 'function') return v; return (...a) => { if (['fillRect', 'strokeRect', 'moveTo', 'lineTo', 'arc', 'fillText'].includes(k) && a.some((x) => typeof x === 'number' && !Number.isFinite(x))) odd.add(k); if (k === 'fillText' && /NaN|undefined|Infinity/.test(a[0]) && !m.meta.nan) odd.add(`text "${a[0]}"`); return v.apply(t, a); }; }, set: (t, k, v) => { t[k] = v; return true; } });
   for (const c of cases) {
     const params = { ...base, ...c }, mouse = { x: -1e4, y: -1e4, down: false };
     try {

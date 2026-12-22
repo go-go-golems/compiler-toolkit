@@ -134,17 +134,17 @@ All variants differ in four numbers. A function from these to a schedule, and to
 // k at a time; packed: read the weights from tiles
 function template({ R = 2, C = 16, block = 0, packed = false }) {
   return (kernel) => {
-    const { d, heavy } = kernel, [row, col] = d.vars.slice(-2);
+    const { d } = kernel, [row, col] = d.vars.slice(-2);
     const outer = d.vars.slice(0, -2), k = d.sum.over[0];
     const inner = [`${row}${row}:${R}`, k, `${row}:unroll`,
       `${col}:vector`];
     const schedule = [...(block ? [`${k}${k}:${block}`] : []),
       `${col}${col}:${C}`, ...outer, ...inner].join(' ');
     if (!packed) return schedule;
-    const b = heavy.arg(1).value;           // constant weights
-    const read = (e) => (kernel.ins[e.buf] !== heavy.arg(1) ? e
+    const w = weightsOf(kernel);            // they are constant
+    const read = (e) => (kernel.ins[e.buf] !== w ? e
       : { ...e, buf: 'packed', index: tiled(e.index, C) });
-    return { consts: { packed: pack(b, C) },
+    return { consts: { packed: pack(w.value, C) },
       parts: [{ d: mapReads(d, read), schedule }] };
   };
 }

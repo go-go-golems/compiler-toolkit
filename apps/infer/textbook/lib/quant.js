@@ -26,11 +26,13 @@ const scaleType = ([x, s], { axis }) => { if (size(s) !== (axis === null ? 1 : x
 // what the elements of a value are: whole numbers after quantize,
 // real ones otherwise
 I.ELEMENT.quantize = (v) => `i${v.bits}`;
-for (const kind of ['transpose', 'reshape'])            // move numbers
+I.ELEMENT.weight = (v) =>
+  (v.value.data instanceof Int8Array ? 'i8' : 'f32');
+for (const kind of ['transpose', 'reshape', 'relu'])    // keep them
   I.ELEMENT[kind] = (v) => I.elementOf(v.arg(0));
 function verifyElements(fn) {
   for (const v of fn.values()) {
-    if (v.is('ret') || ['transpose', 'reshape'].includes(v.kind)) continue;
+    if (['ret', 'transpose', 'reshape', 'relu'].includes(v.kind)) continue;
     v.args.forEach((a, i) => {
       const e = I.elementOf(a), whole = v.is('dequantize') && i === 0;
       if (whole !== e.startsWith('i'))
@@ -149,15 +151,15 @@ const attrsOf = (v) => (Object.keys(v.attrs).length ? [v.attrs] : []), axisOf = 
 function bitsFor(ops, { bits, weightBits, skip, each }) {
   return ops.map((v, i) => { const e = each ? each[i] : skip.includes(i) ? null : [bits, weightBits], [x, w] = Array.isArray(e) ? e : [e, e]; return { x: x && x < 32 ? x : null, w: w && w < 32 ? w : null }; });
 }
-/** options: { bits, weightBits, method: 'max' | 'percentile' | 'mse', perChannel, skip: [index of heavy operation], seen: observe(…), each } */
-function quantized(fn, { bits = 8, weightBits = bits, method = 'mse', perChannel = true, skip = [], seen, each = null }) {
+/** options: { bits, weightBits, method: 'max' | 'percentile' | 'mse', perChannel, skip: [index of heavy operation], seen: observe(…), each, fold: also round the weights now } */
+function quantized(fn, { bits = 8, weightBits = bits, method = 'mse', perChannel = true, skip = [], seen, each = null, fold = true }) {
   const ops = fn.values().filter(heavy), of = bitsFor(ops, { bits, weightBits, skip, each }), scales = new Map();
   ops.forEach((v, i) => {
     const x = v.arg(0).is('transpose') || v.arg(0).is('reshape') ? v.arg(0).arg(0) : v.arg(0), n = of[i].x;
     if (n && !fn.params.includes(x) && !(scales.get(x)?.bits >= n)) scales.set(x, { scale: CALIBRATE[method](seen.get(x), n) / limit(n), bits: n });
   });
   const out = insert(fn, scales, (v) => { const n = of[ops.indexOf(v)].w; return n && { bits: n, axis: axisOf(v, perChannel) }; });
-  out.apply(R.fold); out.apply(I.tk.std.dce); return Object.assign(out, { scales });
+  if (fold) out.apply(R.fold); out.apply(I.tk.std.dce); return Object.assign(out, { scales });
 }
 // how many pictures of a list [{ x, label }] get the right digit; scores: also return them
 function accuracy(run, list, scores = null) { let right = 0; for (const { x, label } of list) { const y = run(x); let m = 0; for (let i = 1; i < y.length; i++) if (y[i] > y[m]) m = i; if (m === label) right++; if (scores) scores.push(Float32Array.from(y)); } return right; }

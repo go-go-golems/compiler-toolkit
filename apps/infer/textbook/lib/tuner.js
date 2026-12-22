@@ -1,5 +1,5 @@
 // lib/tuner.js: try every way to compute a kernel, time them, keep the fastest.
-const C = require('book:lib/conv'), { template } = require('book:lib/matmul'), { prepare, link, byHand } = require('book:lib/engine7'), { KernelCache, memoryFor } = require('book:lib/engine6'), { size } = require('book:lib/tensor'), { extents } = require('book:lib/loops'), N = require('book:lib/notation'), { percentile } = require('book:lib/bench');
+const C = require('book:lib/conv'), { template } = require('book:lib/matmul'), { prepare, link, byHand, ARRAY } = require('book:lib/engine7'), { WIDTH } = require('book:lib/emit'), { KernelCache, memoryFor } = require('book:lib/engine6'), { size } = require('book:lib/tensor'), { extents } = require('book:lib/loops'), N = require('book:lib/notation'), { percentile } = require('book:lib/bench');
 //#region tactics
 // a tactic: a name, the sizes to try, and a function from sizes to
 // (kernel) → schedule or recipe, or null if it does not apply
@@ -39,7 +39,8 @@ function candidates(kernel, tactics = TACTICS) {
 //#endregion
 // a kernel alone, with room for its inputs: weights as they are, everything else filled with numbers between -1 and 1
 function alone(kernel, choice, cache = new KernelCache()) {
-  let at = 64; const fill = [], spot = (n) => { const p = at; at += Math.ceil(4 * n / 64) * 64; return p; }, named = {}; for (const [n, v] of Object.entries(kernel.ins)) { const len = size(kernel.shapes[n]); named[n] = spot(len); fill.push([named[n], v.is?.('weight') ? v.value.data : Float32Array.from({ length: len }, (_, i) => Math.sin(i * 12.9898))]); } named.y = spot(size(kernel.shapes.y)); const s = prepare(kernel, choice, named, spot, fill), memory = memoryFor(at), F = new Float32Array(memory.buffer); for (const [p, d] of fill) F.set(d, p / 4); link(s, memory, cache); s.memory = memory; s.result = () => F.slice(named.y / 4, named.y / 4 + size(kernel.shapes.y)); s.bytes = at; return s;
+  const typeOf = (n) => kernel.types?.[n] ?? 'f32', whole = (n) => typeOf(n) !== 'f32', noise = (n, i) => Math.sin(i * 12.9898) * (whole(n) ? 127 : 1);   // elements of 8 bits: whole numbers up to 127
+  let at = 64; const fill = [], spot = (n, type = 'f32') => { const p = at; at += Math.ceil(WIDTH[type] * n / 64) * 64; return p; }, named = {}; for (const [n, v] of Object.entries(kernel.ins)) { const len = size(kernel.shapes[n]); named[n] = spot(len, typeOf(n)); fill.push([named[n], v.is?.('weight') ? v.value.data : ARRAY[typeOf(n)].from({ length: len }, (_, i) => noise(n, i))]); } const y = size(kernel.shapes.y); named.y = spot(y, typeOf('y')); const s = prepare(kernel, choice, named, spot, fill, { ...kernel.types }), memory = memoryFor(at); for (const [p, d] of fill) new d.constructor(memory.buffer, p, d.length).set(d); link(s, memory, cache); s.memory = memory; s.result = () => new (ARRAY[typeOf('y')])(memory.buffer, named.y, y).slice(); s.bytes = at; return s;
 }
 //#region clock
 // one sample: repeat until the clock has moved far enough; µs per run

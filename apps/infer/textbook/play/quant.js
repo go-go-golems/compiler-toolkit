@@ -1,5 +1,5 @@
 // The quantization playground: bits for the inputs and the weights of every layer, tested on 1,800 pictures in the page.
-const T = require('book:lib/quanttest'), Q = require('book:lib/quant'), { network } = require('book:lib/network'), I = require('book:lib/ir4');
+const T = require('book:lib/quanttest'), Q = require('book:lib/quant'), { network } = require('book:lib/network'), X = require('book:lib/qdq'), E7 = require('book:lib/engine7'), { sample } = require('book:lib/tuner');
 exports.meta = {
   title: 'Quantize the network', chapters: [12, 13], about: 'Choose the bits for the inputs and the weights of every layer of the second network. It is quantized with these bits, compiled, and tested on 1,800 pictures. Every attempt becomes a point in the chart: its size, and how many pictures it reads.',
   short: 'Bits for every layer of the network, and what they do to its answers.',
@@ -9,12 +9,12 @@ const BITS = [32, 8, 7, 6, 5, 4, 3, 2], OPS = network().values().filter(Q.heavy)
 const START = { 'eight bits everywhere': [8, 8], 'four bits everywhere': [4, 4], 'inputs 8, weights 4': [8, 4], 'inputs 4, weights 8': [4, 8], '32 bits everywhere': [32, 32] };
 exports.mount = (el, api) => {
   const { h, svg } = api; let each = api.load('each') || OPS.map(() => [4, 4]), method = 'mse', per = true, id = 0, tried = api.load('tried') || [], last = null;
-  const verdict = h('p.pg-verdict'), rows = h('div'), chart = h('div'), changed = h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' }), say = (t, bad) => { verdict.className = 'pg-verdict' + (bad ? ' bad' : ''); verdict.textContent = t; };
+  const verdict = h('p.pg-verdict'), rows = h('div'), chart = h('div'), changed = h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' }), speed = h('div', {}, h('p', {}, 'Nothing timed yet.')), say = (t, bad) => { verdict.className = 'pg-verdict' + (bad ? ' bad' : ''); verdict.textContent = t; };
   const cell = (i, k) => h('select', { 'aria-label': `${T.NAMES[i]}, ${k ? 'weights' : 'inputs'}`, onchange: (e) => { each[i][k] = +e.target.value; go(); } }, BITS.map((b) => h('option', { value: String(b), selected: b === each[i][k] ? true : null }, String(b))));
   const layers = () => api.put(rows, api.table(['layer', 'weights', 'bits of inputs', 'bits of weights'], OPS.map((v, i) => [T.NAMES[i], COUNT[i].toLocaleString('en'), cell(i, 0), cell(i, 1)])));
   const start = api.select('start from', [['', 'my own choice'], ...Object.keys(START).map((k) => [k, k])], '', (k) => { if (k) { each = OPS.map(() => [...START[k]]); layers(); go(); } });
   const meth = api.select('range of the inputs', [['mse', 'least error'], ['percentile', '99.99 percent'], ['max', 'largest number']], method, (v) => { method = v; go(); }), perBox = api.check('one scale per output channel', per, (v) => { per = v; go(); });
-  api.add(el, h('div.pg-cols', {}, h('div', {}, h('div.pg-row', {}, start, meth), h('div.pg-row', {}, perBox), rows), h('div', {}, verdict, api.panel('Your attempts', chart, h('p', {}, 'Across: the size of the weights. Up: pictures read. The line is the network with 32 bits. The last attempt is red. ', api.button('forget them', () => { tried = last ? [last] : []; api.save('tried', tried); draw(); }))), api.panel('Pictures that are read differently now', changed))));
+  api.add(el, h('div.pg-cols', {}, h('div', {}, h('div.pg-row', {}, start, meth), h('div.pg-row', {}, perBox), rows), h('div', {}, verdict, api.panel('Your attempts', chart, h('p', {}, 'Across: the size of the weights. Up: pictures read. The line is the network with 32 bits. The last attempt is red. ', api.button('forget them', () => { tried = last ? [last] : []; api.save('tried', tried); draw(); }))), api.panel('Time of one request', speed, h('p', {}, api.button('Compile and time it', () => time()), ' Kernels on whole numbers with dot, for the layers that have 8 bits or fewer on both sides (Chapter 13).')), api.panel('Pictures that are read differently now', changed))));
   function draw() {
     const W = 520, H = 220, X = (v) => 44 + Math.min(1, v / 10) * (W - 60), lo = 1500, Y = (r) => 14 + (1800 - Math.max(lo, r)) / (1800 - lo) * (H - 44); let s = '';
     for (const r of [1500, 1600, 1700, 1800]) s += `<line x1="44" x2="${W - 16}" y1="${Y(r)}" y2="${Y(r)}" stroke="currentColor" opacity=".18"/><text x="38" y="${Y(r) + 4}" text-anchor="end" font-size="10.5" fill="currentColor">${r === lo ? '≤ ' : ''}${r.toLocaleString('en')}</text>`;
@@ -31,6 +31,15 @@ exports.mount = (el, api) => {
         if (my !== id || !api.alive.on) return; const until = performance.now() + 25; while (i < list.length && performance.now() < until) { const y = run(list[i].x), e = exact[i], mean = e.reduce((a, b) => a + b, 0) / 10, a = pick(y), b = pick(e); if (a === list[i].label) right++; if (a !== b) other.push({ i, a, b }); for (let j = 0; j < 10; j++) { d += (y[j] - e[j]) ** 2; m += (e[j] - mean) ** 2; } i++; }
         if (i < list.length) { say(`${right} of ${i} right so far …`); setTimeout(step, 0); return; } done({ ...set, right, error: Math.sqrt(d / m), kb: kb(now) }, other, performance.now() - t0);
       }; step();
+    }, 30);
+  }
+  let plain = null; const bestOf = (run) => { const x = T.pictures()[3].x, f = () => run(x); sample(f, { atLeast: 30 }); let us = Infinity; for (let i = 0; i < 8; i++) us = Math.min(us, sample(f, { atLeast: 3 })); return us; };
+  function time() {
+    api.put(speed, h('p', {}, 'Compiling and timing …')); setTimeout(() => {
+      if (!api.alive.on) return; try {
+        const fn = network(), q = X.lower(Q.quantized(fn, { each: each.map((e) => [...e]), method, perChannel: per, seen: T.seenFor(fn), fold: false })), kernels = X.integerKernels(q), run = E7.build(q, { kernels, choose: X.byHand }); plain ||= (() => { const r = E7.build(network()); return { us: bestOf(r), between: r.between }; })(); const us = bestOf(run), whole = run.steps.filter((s) => s.calls.length > 1).length;
+        api.put(speed, api.bars([{ label: '32 bits, plain loops', value: plain.us, text: api.us(plain.us * 1000), pale: true }, { label: 'this network', value: us, text: api.us(us * 1000), hot: true }]), h('p', {}, `${whole} of 9 sums are computed with dot. Between the kernels, ${Math.round(run.between / 1024)} KB are written instead of ${Math.round(plain.between / 1024)}.`));
+      } catch (e) { api.put(speed, h('p.bad', {}, e.message)); }
     }, 30);
   }
   const KEY = (t) => JSON.stringify([t.each, t.method, t.per]);

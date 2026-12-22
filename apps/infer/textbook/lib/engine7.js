@@ -1,7 +1,9 @@
 // lib/engine7.js: an engine from merged kernels. choose(kernel) returns a schedule, or a recipe: several small kernels that
 // together do the work of one, with buffers between them and constants that are prepared when the engine is built.
 //   { parts: [{ text, args: ['t','a'], schedule }], temps: { t: shape }, consts: { w: { shape, data } } }
-const { fuse, POLICY, canonical, kernelsOf, fuseAll } = require('book:lib/fuse'), { nest } = require('book:lib/loops'), N = require('book:lib/notation'), P = require('book:lib/printers'), E = require('book:lib/emit'), { KernelCache, keyOf, memoryFor } = require('book:lib/engine6'), { size } = require('book:lib/tensor');
+const { fuse, POLICY, canonical, kernelsOf, fuseAll } = require('book:lib/fuse'), { nest } = require('book:lib/loops'), N = require('book:lib/notation'), P = require('book:lib/printers'), E = require('book:lib/emit'), { KernelCache, keyOf, memoryFor } = require('book:lib/engine6'), { size } = require('book:lib/tensor'), I = require('book:lib/ir4');
+// whole numbers with up to 8 bits take a byte
+const elementOf = (v) => { const t = I.elementOf(v); return /^i[2-7]$/.test(t) ? 'i8' : t; };
 //#region schedule
 // the rules of Chapter 6, by the form of the description
 function byHand(k) {
@@ -14,29 +16,30 @@ function byHand(k) {
     .join(' ');
 }
 //#endregion
-const up = (n) => Math.ceil(n / 64) * 64;
-// one step, first without a memory: what it runs and which buffers it needs. spot(n) finds room for n numbers
-function prepare(c, chosen, named, spot, fill) {
+const up = (n) => Math.ceil(n / 64) * 64, ARRAY = { f32: Float32Array, i32: Int32Array, i16: Int16Array, i8: Int8Array }, typeOfData = (a) => Object.keys(ARRAY).find((t) => a instanceof ARRAY[t]);
+// one step, first without a memory: what it runs and which buffers it needs. spot(n, type) finds room for n numbers. types: the
+// elements of the buffers that are not f32
+function prepare(c, chosen, named, spot, fill, types = {}) {
   const recipe = chosen && typeof chosen === 'object' ? chosen : { parts: [{ d: c.d, text: c.text, schedule: chosen, args: null }] }, shapes = { ...c.shapes };
-  for (const [n, s] of Object.entries(recipe.temps ?? {})) { named[n] = spot(size(s)); shapes[n] = s; } for (const [n, w] of Object.entries(recipe.consts ?? {})) { named[n] = spot(w.data.length); shapes[n] = w.shape; fill.push([named[n], w.data]); } return { c, recipe, shapes, named };
+  for (const [n, s] of Object.entries(recipe.temps ?? {})) { const type = s.type ?? 'f32', shape = s.shape ?? s; named[n] = spot(size(shape), type); shapes[n] = shape; if (type !== 'f32') types[n] = type; } for (const [n, w] of Object.entries(recipe.consts ?? {})) { const type = typeOfData(w.data); named[n] = spot(w.data.length, type); shapes[n] = w.shape; fill.push([named[n], w.data]); if (type !== 'f32') types[n] = type; } return { c, recipe, shapes, named, types };
 }
 // then with it: the kernels are made, or taken from the cache, and tied to the positions of their buffers
 function link(s, memory, cache) {
   s.calls = s.recipe.parts.map((part) => {
     if (part.wasm) { const bytes = cache.get(part.key, part.wasm), f = E.instantiate(bytes, memory), a = part.args.map((n) => (typeof n === 'number' ? n : s.named[n])); return { run: () => f(...a), text: part.text ?? part.key, schedule: part.schedule ?? 'by hand', bytes: bytes.length }; }
-    const d = part.d ?? N.parse(part.text), text = part.text ?? N.print(d), bufs = [...new Set([d.out, ...allNames(d)])].filter((n) => !part.literals?.[n]), shapes = Object.fromEntries(bufs.map((n) => [n, part.shapes?.[n] ?? s.shapes[n]])), made = cache.get(keyOf(text, { ...shapes, ...part.literals }, part.schedule, 'wasm'), () => { const t = nest(d, shapes, part.schedule, { literals: part.literals }); return { bytes: E.wasm(t), order: P.buffers(t) }; });
+    const d = part.d ?? N.parse(part.text), text = part.text ?? N.print(d), bufs = [...new Set([d.out, ...allNames(d)])].filter((n) => !part.literals?.[n]), shapes = Object.fromEntries(bufs.map((n) => [n, part.shapes?.[n] ?? s.shapes[n]])), types = Object.fromEntries(bufs.filter((n) => s.types[n]).map((n) => [n, s.types[n]])), made = cache.get(keyOf(text, { ...shapes, ...part.literals, ...types }, part.schedule, 'wasm'), () => { const t = nest(d, shapes, part.schedule, { literals: part.literals }); return { bytes: E.wasm(t, 'kernel', types), order: P.buffers(t) }; });
     const f = E.instantiate(made.bytes, memory), a = made.order.map((n) => s.named[n]), [p, q, r, z] = a; return { run: a.length === 2 ? () => f(p, q) : a.length === 3 ? () => f(p, q, r) : a.length === 4 ? () => f(p, q, r, z) : () => f(...a), text, schedule: part.schedule, bytes: made.bytes.length };
   });
   s.run = s.calls.length === 1 ? s.calls[0].run : () => { for (const c of s.calls) c.run(); }; return s;
 }
 function build(fn, { policy = 'once', choose = byHand, cache = new KernelCache(), kernels = null } = {}) {
-  const base = kernels ?? (policy === 'all' ? fuseAll(kernelsOf(fn)) : fuse(kernelsOf(fn), POLICY[policy])), place = new Map(); let at = 64; const spot = (n) => { const p = at; at += up(4 * n); return p; }; const fill = [], param = fn.params[0]; place.set(param, spot(size(base.types.get(param))));
+  const base = kernels ?? (policy === 'all' ? fuseAll(kernelsOf(fn)) : fuse(kernelsOf(fn), POLICY[policy])), place = new Map(); let at = 64; const spot = (n, type = 'f32') => { const p = at; at += up(E.WIDTH[type] * n); return p; }; const fill = [], param = fn.params[0]; place.set(param, spot(size(base.types.get(param))));
   // positions first, then the memory, then the kernels that use both
-  const steps = base.map((k) => { const c = canonical(k), named = { y: null }; for (const [n, v] of Object.entries(c.ins)) { if (!place.has(v)) { if (!v.is('weight')) throw new Error(`${v.ref} is read before it is computed`); place.set(v, spot(v.value.data.length)); fill.push([place.get(v), v.value.data]); } named[n] = place.get(v); } place.set(k.out, spot(size(c.shapes.y))); named.y = place.get(k.out); return prepare(c, choose(c), named, spot, fill); });
-  const memory = memoryFor(at), F = new Float32Array(memory.buffer); for (const [p, data] of fill) F.set(data, p / 4); for (const s of steps) link(s, memory, cache); const list = steps.map((s) => s.run);
+  const steps = base.map((k) => { const c = canonical(k), named = { y: null }, types = {}, typed = (n, v) => { const t = elementOf(v); if (t !== 'f32') types[n] = t; return t; }; c.types = types; for (const [n, v] of Object.entries(c.ins)) { if (!place.has(v)) { if (!v.is('weight')) throw new Error(`${v.ref} is read before it is computed`); place.set(v, spot(v.value.data.length, elementOf(v))); fill.push([place.get(v), v.value.data]); } named[n] = place.get(v); typed(n, v); } place.set(k.out, spot(size(c.shapes.y), typed('y', k.out))); named.y = place.get(k.out); return prepare(c, choose(c), named, spot, fill, types); });
+  const memory = memoryFor(at); for (const [p, data] of fill) new (ARRAY[typeOfData(data)])(memory.buffer, p, data.length).set(data); for (const s of steps) link(s, memory, cache); const list = steps.map((s) => s.run);
   const x = new Float32Array(memory.buffer, place.get(param), size(base.types.get(param))), y = new Float32Array(memory.buffer, place.get(base.result), size(base.types.get(base.result)));
-  const between = base.filter((k) => k.out !== base.result).reduce((n, k) => n + 4 * size(k.table[k.d.out]), 0);
+  const between = base.filter((k) => k.out !== base.result).reduce((n, k) => n + E.WIDTH[elementOf(k.out)] * size(k.table[k.d.out]), 0);
   return Object.assign((data) => { x.set(data); for (let i = 0; i < list.length; i++) list[i](); return y; }, { steps, kernels: base, cache, memory, bytes: at, between, place });
 }
 const allNames = (d) => [...(d.sum ? N.reads(d.sum.x) : []), ...N.reads(d.value)].map((e) => e.buf);
-module.exports = { build, byHand, prepare, link };
+module.exports = { build, byHand, prepare, link, ARRAY };

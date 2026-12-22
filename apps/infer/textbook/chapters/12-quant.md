@@ -284,11 +284,13 @@ The type of a value has a new part. So far it said how many numbers a tensor has
 // what the elements of a value are: whole numbers after quantize,
 // real ones otherwise
 I.ELEMENT.quantize = (v) => `i${v.bits}`;
-for (const kind of ['transpose', 'reshape'])            // move numbers
+I.ELEMENT.weight = (v) =>
+  (v.value.data instanceof Int8Array ? 'i8' : 'f32');
+for (const kind of ['transpose', 'reshape', 'relu'])    // keep them
   I.ELEMENT[kind] = (v) => I.elementOf(v.arg(0));
 function verifyElements(fn) {
   for (const v of fn.values()) {
-    if (v.is('ret') || ['transpose', 'reshape'].includes(v.kind)) continue;
+    if (['ret', 'transpose', 'reshape', 'relu'].includes(v.kind)) continue;
     v.args.forEach((a, i) => {
       const e = I.elementOf(a), whole = v.is('dequantize') && i === 0;
       if (whole !== e.startsWith('i'))

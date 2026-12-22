@@ -17,21 +17,22 @@ function pack(b, C) {
 // k at a time; packed: read the weights from tiles
 function template({ R = 2, C = 16, block = 0, packed = false }) {
   return (kernel) => {
-    const { d, heavy } = kernel, [row, col] = d.vars.slice(-2);
+    const { d } = kernel, [row, col] = d.vars.slice(-2);
     const outer = d.vars.slice(0, -2), k = d.sum.over[0];
     const inner = [`${row}${row}:${R}`, k, `${row}:unroll`,
       `${col}:vector`];
     const schedule = [...(block ? [`${k}${k}:${block}`] : []),
       `${col}${col}:${C}`, ...outer, ...inner].join(' ');
     if (!packed) return schedule;
-    const b = heavy.arg(1).value;           // constant weights
-    const read = (e) => (kernel.ins[e.buf] !== heavy.arg(1) ? e
+    const w = weightsOf(kernel);            // they are constant
+    const read = (e) => (kernel.ins[e.buf] !== w ? e
       : { ...e, buf: 'packed', index: tiled(e.index, C) });
-    return { consts: { packed: pack(b, C) },
+    return { consts: { packed: pack(w.value, C) },
       parts: [{ d: mapReads(d, read), schedule }] };
   };
 }
 //#endregion
+const weightsOf = (k) => k.ins[N.reads(k.d.sum.x).find((e) => k.ins[e.buf].is('weight')).buf];
 const tiled = ([k, j], C) => [L.divide('div', j, C, null), k, L.divide('mod', j, C, null)];
 const text = (C) => `y[i,j] = sum(k) a[i,k] * p[j/${C},k,j%${C}]`;
 module.exports = { pack, template, tiled, text };

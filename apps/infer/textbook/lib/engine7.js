@@ -21,7 +21,7 @@ const up = (n) => Math.ceil(n / 64) * 64, ARRAY = { f32: Float32Array, i32: Int3
 // elements of the buffers that are not f32
 function prepare(c, chosen, named, spot, fill, types = {}) {
   const recipe = chosen && typeof chosen === 'object' ? chosen : { parts: [{ d: c.d, text: c.text, schedule: chosen, args: null }] }, shapes = { ...c.shapes };
-  for (const [n, s] of Object.entries(recipe.temps ?? {})) { const type = s.type ?? 'f32', shape = s.shape ?? s; named[n] = spot(size(shape), type, { kind: 'workspace', name: n }); shapes[n] = shape; if (type !== 'f32') types[n] = type; } for (const [n, w] of Object.entries(recipe.consts ?? {})) { const type = typeOfData(w.data); named[n] = spot(w.data.length, type, { kind: 'weight', name: n }); shapes[n] = w.shape; fill.push([named[n], w.data]); if (type !== 'f32') types[n] = type; } return { c, recipe, shapes, named, types };
+  for (const [n, s] of Object.entries(recipe.temps ?? {})) { const type = s.type ?? 'f32', shape = s.shape ?? s; named[n] = spot(size(shape), type, { kind: 'workspace', name: n }); shapes[n] = shape; if (type !== 'f32') types[n] = type; } for (const [n, w] of Object.entries(recipe.consts ?? {})) { const type = typeOfData(w.data); named[n] = spot(w.data.length, type, { kind: 'weight', name: n, kernel: c, recipe }); shapes[n] = w.shape; fill.push([named[n], w.data]); if (type !== 'f32') types[n] = type; } return { c, recipe, shapes, named, types };
 }
 // what each part of it calls: the code of the kernel, from the cache or made now, and its arguments. An argument is { at }, the place of
 // a buffer as spot returned it, or a plain number

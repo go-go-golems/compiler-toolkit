@@ -4,6 +4,8 @@
 //   node bin/minirt.js print digits.onnx            the network in the compiler's own form (Chapter 3)
 //   node bin/minirt.js build digits.onnx -o digits.engine
 //   node bin/minirt.js run digits.engine --image 7
+//   node bin/minirt.js build data/pictures.onnx -o pictures.engine [--strip]     the compiler of Chapter 15; takes some seconds
+//   node bin/minirt.js run pictures.engine --picture 7 [--weights other.onnx]
 //   node bin/minirt.js time data/pictures.onnx --chapter 7      the second network, with the compiler of every chapter so far
 require('../measure/setup.js');
 const fs = require('fs'), { readModel } = require('book:lib/onnx'), E = require('book:lib/engine3'), I = require('book:lib/ir'), D = require('book:lib/digits');
@@ -17,6 +19,14 @@ if (cmd === 'inspect') {
   for (const [k, t] of Object.entries(g.weights)) console.log(`weight  ${k.padEnd(8)} f32${shape(t.shape)}`);
   for (const n of g.nodes) console.log(`node    ${n.op.padEnd(8)} ${n.inputs.join(', ')} -> ${n.outputs.join(', ')}`);
   for (const v of g.outputs) console.log(`output  ${v.name.padEnd(8)} f32${shape(v.shape)}`);
+} else if (cmd === 'build' && require('book:lib/onnx4').readModel(bytes(file)).graph.nodes.some((n) => n.op === 'Conv')) {
+  const t = performance.now(), src = bytes(file), out = require('book:lib/compile').compile(src, { strip: rest.includes('--strip') });
+  fs.writeFileSync(opt('-o'), out); console.log(`${file}: ${src.length} bytes\n${opt('-o')}: ${out.length} bytes, built in ${((performance.now() - t) / 1000).toFixed(1)} s`);
+} else if (cmd === 'run' && Buffer.from(bytes(file).subarray(0, 8)).toString() === 'minirt15') {
+  // only lib/runtime.js is needed for this, unless the weights come from an ONNX file
+  const R = require('book:lib/runtime'), P = require('book:lib/pictures'), i = +opt('--picture') || 0, t = performance.now(); let other = null; if (rest.includes('--weights')) other = require('book:lib/file').weightsOf(bytes(opt('--weights')), require('book:lib/compile').rewritten);
+  const c = R.context(R.open(bytes(file), { weights: other })), t1 = performance.now(), y = c.run(P.picture(i, 0, 0).data);
+  console.log(`picture ${i}, labelled ${P.labels[i]}\nscores ${[...y].map((v) => v.toFixed(2)).join('  ')}\nanswer ${[...y].indexOf(Math.max(...y))}`); console.log(`loaded in ${(t1 - t).toFixed(1)} ms`);
 } else if (cmd === 'build') {
   const src = bytes(file), out = E.build(readModel(src)), plan = E.planOf(E.importGraph(readModel(src).graph));
   fs.writeFileSync(opt('-o'), out);

@@ -20,7 +20,7 @@ WhenToUse: ""
 
 - [x] Third network (text), trained on the book's prose
 - [x] Chapter 14 (memory), packing playground
-- [ ] Chapter 15 (engine file and runtime)
+- [x] Chapter 15 (engine file and runtime)
 - [ ] Chapter 16 (streams, batching)
 - [ ] Chapter 17 (dynamic shapes)
 - [ ] Chapter 18 (partial support)

@@ -137,7 +137,7 @@ const improved = (sizes, life) => improve(sizes, life, { random: require('book:l
 function planOf(program, { method = improved, share = true, start = 64 } = {}) {
   const { blocks } = program, { life, into, pairs } = groups(program, { share }), at = []; let n = start; blocks.forEach((b, i) => { if (b.kind === 'weight') { at[i] = n; n += b.bytes; } }); const weights = n - start, base = n;
   const ids = blocks.map((_, i) => i).filter((i) => blocks[i].kind !== 'weight' && into[i] === i), sizes = ids.map((i) => blocks[i].bytes), lives = ids.map((i) => { const all = into.map((r, b) => (r === i ? life[b] : null)).filter(Boolean); return [Math.min(...all.map((l) => l[0])), Math.max(...all.map((l) => l[1]))]; }), pos = method(sizes, lives); ids.forEach((i, k) => { at[i] = base + pos[k]; }); into.forEach((r, b) => { if (blocks[b].kind !== 'weight') at[b] = at[r]; });
-  return { at, base, arena: total(sizes, pos), weights, needed: needed(sizes, lives), life, pairs, ids, sizes, lives, pos, end: base + total(sizes, pos) };
+  return { at, start, base, arena: total(sizes, pos), weights, needed: needed(sizes, lives), life, pairs, ids, sizes, lives, pos, end: base + total(sizes, pos) };
 }
 //#region poison
 // before every call, fill all bytes that belong to no living block with

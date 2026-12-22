@@ -21,3 +21,4 @@ WhenToUse: ""
 ## 2026-12-22
 
 - Chapter 14, Planning memory: `lib/program.js`, `lib/memory.js`, `lib/order.js`, the packing playground; the gauge scales times to one clock
+- Chapter 15, The engine file and the runtime: `lib/runtime.js`, `lib/file.js`, `lib/compile.js`, `minirt build` and `run` for generated kernels

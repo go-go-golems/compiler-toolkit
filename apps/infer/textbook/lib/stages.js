@@ -1,6 +1,6 @@
 // lib/stages.js: the second network as the compiler of each chapter builds it. For the table at the end of every chapter from 4 on
 // and the command minirt time.
-const P = require('book:lib/pictures'), { readModel } = require('book:lib/onnx4'), E4 = require('book:lib/engine4'), R = require('book:lib/rewrite'), E6 = require('book:lib/engine6'), E7 = require('book:lib/engine7'), F = require('book:lib/fuse'), C = require('book:lib/conv'), { template } = require('book:lib/matmul'), T = require('book:lib/tuner'), H = require('book:lib/choose'), Q = require('book:lib/quant'), QT = require('book:lib/quanttest'), X = require('book:lib/qdq'), X8 = require('book:lib/int8'), PR = require('book:lib/program'), ME = require('book:lib/memory');
+const P = require('book:lib/pictures'), { readModel } = require('book:lib/onnx4'), E4 = require('book:lib/engine4'), R = require('book:lib/rewrite'), E6 = require('book:lib/engine6'), E7 = require('book:lib/engine7'), F = require('book:lib/fuse'), C = require('book:lib/conv'), { template } = require('book:lib/matmul'), T = require('book:lib/tuner'), H = require('book:lib/choose'), Q = require('book:lib/quant'), QT = require('book:lib/quanttest'), X = require('book:lib/qdq'), X8 = require('book:lib/int8'), PR = require('book:lib/program'), ME = require('book:lib/memory'), FI = require('book:lib/file'), RT = require('book:lib/runtime');
 const fresh = () => E4.importGraph(readModel(P.onnx()).graph), clean = () => { const f = fresh(); f.apply(R.optimize); return f; };
 // what Chapters 8 and 9 end with: packed products, and Winograd's method wherever it applies
 const byRule = (k) => (k.heavy?.is('conv') ? C.winograd(4)(k) ?? C.channelsLast()(k) : null) ?? (k.heavy?.is('matmul') && k.shapes.y.length > 2 ? template({ R: 2, C: 16, packed: true })(k) : null) ?? E7.byHand(k), packed = (k) => (k.heavy?.is('conv') ? E7.byHand(k) : byRule(k));
@@ -19,6 +19,7 @@ const STAGES = [
   { chapter: 12, name: 'rounded to 8 bits', make: ({ tune }) => { const f = rounded(true); return of(whole(f, F.fuse(F.kernelsOf(f)), { tune })); } },
   { chapter: 13, name: 'kernels on 8-bit numbers', make: ({ tune }) => { const f = X.lower(rounded(false)); return of(whole(f, X.integerKernels(f), { tune, extra: [X8.DOT] })); } },
   { chapter: 14, name: 'memory planned', make: ({ tune }) => { const p = tuned(tune), plan = ME.planOf(p); return { run: PR.runner(p, plan.at), kernels: 11, between: null, memory: plan.arena }; } },
+  { chapter: 15, name: 'loaded from a file', make: ({ tune }) => { const p = tuned(tune), plan = ME.planOf(p), c = RT.context(RT.open(FI.write(p, plan))); return { run: (x) => c.run(x), kernels: 11, between: null, memory: plan.arena }; } },
 ];
 const tuned = (tune) => { const f = clean(), k = F.fuse(F.kernelsOf(f)), p = H.problemOf(k, { tune }), s = H.solve(p); return PR.programOf(p, s.chosen, { param: f.params[0], result: k.result, types: k.types }); };
 const plain = (f) => { const plan = E4.planOf(f), r = E4.prepare(plan); return { run: r, kernels: plan.steps.length, between: null }; }, of = (r) => ({ run: r, kernels: r.steps.length, between: r.between });

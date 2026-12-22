@@ -1,0 +1,9 @@
+// Figure 15.1: the engine file to scale, and the memory after loading.
+const S = require('../_svg.js'), M = require('book:lib/measured').file.size;
+module.exports = () => {
+  const W = 640, X0 = 24, u = W / M.file; let s = S.text(X0, 18, `pictures.engine, ${M.file.toLocaleString('en')} bytes`, 'b'), x = X0; const kernels = M.kernels + M.count * 30, part = (n, w, cls, t, sub) => { s += S.rect(x, 28, w, 34, cls); if (t) s += S.text(x + w / 2, 49, t, 'b', 'middle'); if (sub) s += S.text(x + w / 2, 76, sub, 'mut', 'middle', 'font-size="10.5"'); x += w; };
+  part('h', (M.header + 20) * u, 'f-acc', '', ''); const xw = x + (M.file - M.weights - M.header - 600) * u; part('k', xw - x, 'f-fill2', 'kernels', `${M.count}, ${(M.kernels / 1024).toFixed(0)} KB of WebAssembly`); part('w', X0 + W - x, 'f-fill', 'original weights', `${(M.weights / 1024).toFixed(0)} KB`); s += S.text(X0, 76, 'header', 'acc', 'start', 'font-size="10.5"');
+  const y = 146, all = M.preparedWeights + 2 * M.arena, v = W / all, xp = X0 + M.preparedWeights * v; s += S.text(X0, y - 12, 'memory after loading, with two contexts', 'b') + S.rect(X0, y, xp - X0, 34, 'f-fill') + S.text((X0 + xp) / 2, y + 21, 'prepared weights', 'b', 'middle') + S.text((X0 + xp) / 2, y + 50, `${Math.round(M.preparedWeights / 1024)} KB, once`, 'mut', 'middle', 'font-size="10.5"');
+  for (const i of [0, 1]) { const a = xp + i * M.arena * v; s += S.rect(a, y, M.arena * v, 34, 'f-paper') + S.text(a + M.arena * v / 2, y + 21, `arena of context ${i + 1}`, 'b', 'middle') + S.text(a + M.arena * v / 2, y + 50, `${M.arena / 1024} KB`, 'mut', 'middle', 'font-size="10.5"'); }
+  s += S.path(`M${xw + 40},66 C${xw + 40},110 ${X0 + 60},86 ${X0 + 60},${y - 4}`, 'acc', 1.4) + S.arrow(X0 + 60.2, y - 12, X0 + 60, y - 2, 'acc', 1.4) + S.text(xw + 52, 104, `${M.prepareCalls} calls prepare them, once`, 'acc'); return S.svg(690, y + 58, s);
+};

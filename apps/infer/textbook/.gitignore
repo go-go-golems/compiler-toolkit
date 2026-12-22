@@ -1,5 +1,10 @@
 /lib/ctk.bundle.js
 _render/
 /work/*
+!/work/renumber.py
+!/work/ship.sh
+!/work/figs-page.py
+!/work/sk.py
 !/work/status.json
 !/work/pdf.json
+__pycache__/

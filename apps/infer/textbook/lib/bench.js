@@ -1,23 +1,31 @@
 // lib/bench.js: the measuring harness. Times are in nanoseconds.
 const now = () => performance.now() * 1e6;
 //#region percentile
-function percentile(sorted, p) {                            // nearest rank: the smallest sample that at least
-  return sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)];   // a fraction p of the samples do not exceed
+// the smallest sample that a fraction p of the samples do not exceed
+function percentile(sorted, p) {
+  return sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)];
 }
 //#endregion
 //#region bench
-function bench(request, { warmup = 500, samples = 2000, inner = 1 } = {}) {
+function bench(request,
+               { warmup = 500, samples = 2000, inner = 1 } = {}) {
   let i = 0;
-  for (let w = 0; w < warmup; w++) request(i++);            // not recorded
+  for (let w = 0; w < warmup; w++) request(i++);   // not recorded
   const times = new Float64Array(samples);
   for (let s = 0; s < samples; s++) {
     const start = now();
-    for (let r = 0; r < inner; r++) request(i++);           // inner > 1 when one request is shorter than the clock's step
+    // inner > 1 when one request is shorter than the clock step
+    for (let r = 0; r < inner; r++) request(i++);
     times[s] = (now() - start) / inner;
   }
   const sorted = times.slice().sort();
-  return { times, median: percentile(sorted, 0.5), p99: percentile(sorted, 0.99), max: sorted[samples - 1],
-    mean: times.reduce((a, b) => a + b, 0) / samples };
+  return {
+    times,
+    median: percentile(sorted, 0.5),
+    p99: percentile(sorted, 0.99),
+    max: sorted[samples - 1],
+    mean: times.reduce((a, b) => a + b, 0) / samples,
+  };
 }
 //#endregion
 //#region clockstep

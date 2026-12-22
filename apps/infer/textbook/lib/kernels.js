@@ -3,17 +3,20 @@
 const f = Math.fround;
 //#region matmul
 function matmul(out, a, b) {
-  const [M, K] = a.shape, N = b.shape[1], x = a.data, w = b.data, y = out.data;
+  const [M, K] = a.shape, N = b.shape[1];
+  const x = a.data, w = b.data, y = out.data;
   for (let i = 0; i < M; i++)
     for (let j = 0; j < N; j++) {
       let sum = 0;
-      for (let k = 0; k < K; k++) sum = f(sum + f(x[i * K + k] * w[k * N + j]));
+      for (let k = 0; k < K; k++)
+        sum = f(sum + f(x[i * K + k] * w[k * N + j]));
       y[i * N + j] = sum;
     }
 }
 //#endregion
 //#region add
-function add(out, a, b) {                      // b has one element per column of a: it is added to every row
+// b has one element per column of a: it is added to every row
+function add(out, a, b) {
   const x = a.data, c = b.data, y = out.data, n = c.length;
   for (let i = 0; i < y.length; i++) y[i] = x[i] + c[i % n];
 }

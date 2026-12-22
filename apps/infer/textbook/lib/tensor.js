@@ -1,7 +1,11 @@
 // lib/tensor.js: the book's tensor, a shape and a flat array of 32-bit floats in row-major order.
 //#region tensor
-const size = (shape) => shape.reduce((a, b) => a * b, 1);          // how many elements: size([1, 64]) is 64
-const tensor = (shape, data = new Float32Array(size(shape)), type = 'f32') => ({ type, shape, data });
+// how many elements: size([1, 64]) is 64
+const size = (shape) => shape.reduce((a, b) => a * b, 1);
+
+function tensor(shape, data = new Float32Array(size(shape))) {
+  return { type: 'f32', shape, data };
+}
 //#endregion
 const zeros = (shape) => tensor(shape);
 const from = (shape, xs) => tensor(shape, Float32Array.from(xs));

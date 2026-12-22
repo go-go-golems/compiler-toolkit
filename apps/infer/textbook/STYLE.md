@@ -36,6 +36,8 @@ Chapter 4 introduces the second one.
 | words | *request*, not query; *operator* in a model, *kernel* for the code, *node* in an ONNX file, *operation* in the IR |
 | commands | `minirt build`, `minirt run` |
 
+Listings: at most 68 characters per line, so that they fit the column at 1440 px without scrolling.
+
 ## Files
 
 `chapters/`, `figs/`, `sketches/`, `checks/`, `glossary/`, `refs/`, `review/` as in `os/textbook`. `measure/` holds the

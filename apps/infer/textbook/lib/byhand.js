@@ -3,17 +3,20 @@ const f = Math.fround;
 //#region byhand
 function specialize({ W1, b1, W2, b2 }) {
   const w1 = W1.data, c1 = b1.data, w2 = W2.data, c2 = b2.data;
-  const h = new Float32Array(32);                          // the only temporary, allocated once
-  return function run(x, y) {                              // x: 64 pixels, y: room for 10 scores
+  const h = new Float32Array(32);   // the only temporary, made once
+  // x: 64 pixels, y: room for 10 scores
+  return function run(x, y) {
     for (let j = 0; j < 32; j++) {
       let sum = 0;
-      for (let k = 0; k < 64; k++) sum = f(sum + f(x[k] * w1[k * 32 + j]));
+      for (let k = 0; k < 64; k++)
+        sum = f(sum + f(x[k] * w1[k * 32 + j]));
       sum = f(sum + c1[j]);
-      h[j] = sum > 0 ? sum : 0;                            // matmul, add and relu in one pass
+      h[j] = sum > 0 ? sum : 0;     // matmul, add, relu in one pass
     }
     for (let j = 0; j < 10; j++) {
       let sum = 0;
-      for (let k = 0; k < 32; k++) sum = f(sum + f(h[k] * w2[k * 10 + j]));
+      for (let k = 0; k < 32; k++)
+        sum = f(sum + f(h[k] * w2[k * 10 + j]));
       y[j] = f(sum + c2[j]);
     }
   };

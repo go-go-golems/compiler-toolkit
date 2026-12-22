@@ -5,7 +5,7 @@
 require('./book-require.js');
 const fs = require('fs'), path = require('path');
 const ROOT = process.env.BOOK_ROOT || path.resolve(__dirname, '..');   // another book may share this harness
-const MD = require(path.join(ROOT, 'reader/renderer.js'));
+const MD = require('../reader/renderer.js');
 const katex = require('katex');
 const plan = require(path.join(ROOT, 'plan.js'));
 const REFS = require(path.join(ROOT, 'refs.js'));

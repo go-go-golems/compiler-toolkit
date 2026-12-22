@@ -35,7 +35,7 @@ function renderChapter(md) {
 }
 const sketchFiles = (slug) => (fs.existsSync(D('sketches', slug)) ? fs.readdirSync(D('sketches', slug)).filter((f) => f.endsWith('.js')).sort() : []);
 
-const PLAYS = ['network', 'compiler', 'kernel', 'draw', 'graph', 'bytes', 'fuzz', 'sums', 'race', 'gpu', 'scratch'];   // play/*.js, in the order of the list
+const PLAYS = ['network', 'compiler', 'kernel', 'draw', 'graph', 'bytes', 'fuzz', 'sums', 'race', 'gpu', 'loops', 'scratch'];   // play/*.js, in the order of the list
 function build() {
   const book = { id: plan.id, title: plan.title, subtitle: plan.subtitle, parts: plan.parts, chapters: [], sketches: {}, plays: {}, libs: {}, refs: REFS };
   for (const f of PLAYS) { const src = read(D('play', f + '.js')); book.plays['play/' + f] = { src, ...require(D('play', f + '.js')).meta }; }
@@ -43,7 +43,7 @@ function build() {
   const status = JSON.parse(read(D('work', 'status.json')));          // { slug: 'draft' | 'reviewed' }: what the reader shows
   for (const c of plan.chapters) {
     if (!(c.slug in status)) continue;
-    const md = read(D('chapters', c.slug + '.md')), { html, toc } = renderChapter(md), sketches = [];
+    const md = require('./tools/fill.js').fill(read(D('chapters', c.slug + '.md'))), { html, toc } = renderChapter(md), sketches = [];
     for (const f of sketchFiles(c.slug)) {
       const id = `${c.slug}/${f.slice(0, -3)}`, meta = require(D('sketches', c.slug, f)).meta || {};
       book.sketches[id] = { src: read(D('sketches', c.slug, f)), title: meta.title || id, about: meta.about || '', chapter: c.n }; sketches.push(id);
@@ -71,6 +71,7 @@ function build() {
 <script type="application/json" id="book">${JSON.stringify(book).replace(/</g, '\\u003c')}</script>
 ${script(read(SHARED, 'reader/renderer.js'))}
 ${fs.existsSync(D('lib', 'ctk.bundle.js')) ? script(read(D('lib', 'ctk.bundle.js'))) : ''}
+${fs.existsSync(D('lib', 'mid.bundle.js')) ? script(read(D('lib', 'mid.bundle.js'))) : ''}
 ${script(read(SHARED, 'reader/reader.js'))}
 ${extra.js ? script(extra.js) : ''}
 ${pdf ? script(read(SHARED, 'exporter/export-button.js')) : ''}

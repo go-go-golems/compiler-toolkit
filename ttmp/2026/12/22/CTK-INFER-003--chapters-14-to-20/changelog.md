@@ -28,3 +28,5 @@ WhenToUse: ""
 - Chapter 18 drafted: library fallback, partitioning by levels, decomposition, plugins, graph capture; playgrounds *Divide a network* and *Capture a function*.
 
 - Chapter 19 drafted: attention as one kernel, key–value cache with two programs, continuous batching, pages, weight-only quantization; playground *Continue a text*.
+
+- Chapter 20 drafted: debugging from the outside, fair comparison, the report, what is missing; `minirt debug`; playground *Find the mistake*.

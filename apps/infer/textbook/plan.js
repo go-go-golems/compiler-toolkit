@@ -72,7 +72,9 @@ const plan = {
     ch(19, '19-transformers', 'V', 'Transformers and generation', 'Attention in one kernel, memory for keys and values, batches that change at every step, and what a compiler can still do.',
       ['transformer', 'attention', 'head', 'arena', 'opaque', 'open index', 'latency limit', 'captured graph'],
       ['temperature', 'key–value cache', 'prefill', 'decode', 'token', 'weight-only quantization', 'continuous batching', 'page']),
-    ch(20, '20-validate', 'V', 'Validating and measuring the finished engine', 'What to report, and against what.'),
+    ch(20, '20-validate', 'V', 'Validating and measuring the finished engine', 'Finding a mistake in a compiler from the outside, comparing engines fairly, and a list of what is missing.',
+      ['tolerance', 'differential testing', 'percentile', 'tactic', 'arena', 'fallback'],
+      ['bisection', 'regression test']),
   ],
 };
 const definedIn = new Map();

@@ -329,3 +329,54 @@ chapter treats large networks on paper: bandwidth, continuous batching, pages, s
 
 ### Technical details
 - Arena 192 KB for reading, 1.5 KB for adding; state 128 KB for a text; 12 to 20 µs for a character.
+
+## Step 7: Chapter 20, finding mistakes and measuring
+
+The last chapter plants three mistakes in the compiler and finds them from the outside: comparison of scores, kernel by kernel, bisection,
+reduction, and many builds for mistakes that depend on the tuner. Then it compares an engine with itself, reports four networks in four
+programs, and lists what is missing compared with TensorRT.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** The plan's final chapter; no GPU, so no TensorRT numbers, and the chapter says so.
+**Inferred user intent:** An honest end: what the compiler can do, how one knows, and what to build next.
+**Commit (code):** the commit that contains this entry
+
+### What I did
+- `lib/debug.js`, `lib/faulty.js`, `minirt debug`, `measure/fair.js`, `measure/report.py`, `measure/report.js`; playground *Find the mistake*;
+  one sketch; chapter, figures, check.
+
+### Why
+- Mistakes that keep the accuracy were chosen on purpose: 351, 352 and 352 of 360 right. The scores differ by 2.8 to 10.8.
+
+### What worked
+- Comparing with right inputs shows that exactly the four kernels with Winograd's method are wrong.
+- `reduce` gets from 33 operations to one in 13 tests, and to four for the wrong rule in 7.
+
+### What didn't work
+- `TypeError: Cannot convert undefined or null to object` and wrong values in `layers`: values that were fused away have no place, and
+  `new Float32Array(buffer, undefined, n)` writes to address 0, over the weights. Only values with a place are set now.
+- The rule of Chapter 4 did not apply to the picture network, because a reshape stands between the addition and the convolution. The planted
+  rule matches through it.
+- The planted memory mistake had no effect on whole runs at first: the engine keeps its own list of functions. `early` returns a new engine.
+- PyTorch on the digit network takes 7.4 µs now and took 6.2 µs when Chapter 1 was written, although the machine is faster. The report uses
+  the numbers of Chapter 1 for that row and says so.
+
+### What I learned
+- An engine compared with itself: 26 to 35 percent of careless comparisons are off by more than 5 percent on this machine, 5 percent with the
+  gauge.
+
+### What was tricky to build
+- Pieces of a graph have several inputs in any order; `cut` keeps the numbers next to the values that they belong to.
+
+### What warrants a second pair of eyes
+- The table in §20.10 about TensorRT is from its documentation and not from use.
+
+### What should be done in the future
+- The report on a machine with an NVIDIA GPU, with TensorRT in it.
+
+### Code review instructions
+- `node tools/book.js claims 20`; then `lib/debug.js`.
+
+### Technical details
+- torch 2.16.0, onnxruntime 1.29.0, one thread; ONNX Runtime refuses the network of Chapter 18 because of `my.lab:MedianFilter`.

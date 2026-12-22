@@ -25,6 +25,6 @@ WhenToUse: ""
 - [x] Chapter 17 (dynamic shapes)
 - [x] Chapter 18 (partial support)
 - [x] Chapter 19 (transformers and generation)
-- [ ] Chapter 20 (validation and the final report)
+- [x] Chapter 20 (validation and the final report)
 - [ ] Student review of Chapters 14 to 20 and one revision
 - [ ] Search, index, PDF and final update

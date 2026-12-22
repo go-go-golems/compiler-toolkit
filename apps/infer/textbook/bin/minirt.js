@@ -6,6 +6,7 @@
 //   node bin/minirt.js run digits.engine --image 7
 //   node bin/minirt.js build data/pictures.onnx -o pictures.engine [--strip]     the compiler of Chapter 15; takes some seconds
 //   node bin/minirt.js run pictures.engine --picture 7 [--weights other.onnx]
+//   node bin/minirt.js debug data/pictures.onnx --picture 3 [--plant kernel|rule|memory]     every kernel against the interpreter (Chapter 20)
 //   node bin/minirt.js time data/pictures.onnx --chapter 7      the second network, with the compiler of every chapter so far
 require('../measure/setup.js');
 const fs = require('fs'), { readModel } = require('book:lib/onnx'), E = require('book:lib/engine3'), I = require('book:lib/ir'), D = require('book:lib/digits');
@@ -32,6 +33,11 @@ if (cmd === 'inspect') {
   fs.writeFileSync(opt('-o'), out);
   console.log(`${file}: ${src.length} bytes, ${plan.steps.length} nodes`);
   console.log(`${opt('-o')}: ${out.length} bytes, ${plan.steps.length} steps, ${plan.buffers.length} buffers`);
+} else if (cmd === 'debug') {
+  // kernel by kernel against the interpreter (Chapter 20); --plant kernel, rule or memory puts a mistake into the compiler first
+  const S = require('book:lib/stages'), E7 = require('book:lib/engine7'), G = require('book:lib/debug'), FA = require('book:lib/faulty'), R = require('book:lib/rewrite'), P = require('book:lib/pictures'), { NAMES } = require('book:lib/final'), plant = rest.includes('--plant') ? opt('--plant') : '', x = P.picture(+opt('--picture') || 0);
+  const table = (own) => { const g = S.fresh(); R.trace(g, Infinity, plant === 'rule' ? FA.sets : undefined); let e = E7.build(g, { choose: plant === 'kernel' ? FA.chooseBad : S.byRule }); if (plant === 'memory') e = FA.early(e, 4, 5); return G.layers(e, g, x, { own }); }, a = table(true), b = table(false), f = (v) => (v ? v.toExponential(1) : '0').padStart(14);
+  console.log('kernel                 own inputs  right inputs'); a.forEach((l, i) => console.log(NAMES[i].padEnd(19) + f(l.far) + f(b[i].far) + (b[i].far > 1e-3 ? '   wrong' : l.far > 1e-3 ? '   spoiled' : '')));
 } else if (cmd === 'print') console.log(I.print(E.importGraph(readModel(bytes(file)).graph)));
 else if (cmd === 'test') {
   const n = +opt('--graphs') || 1000, found = require('book:lib/testing').search({}, { tries: n });

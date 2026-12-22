@@ -28,6 +28,6 @@ WhenToUse: ""
 - [x] Chapter 11 (choosing for the whole graph)
 - [x] Chapter 12 (quantization)
 - [x] Chapter 13 (compiling quantized graphs)
-- [ ] Student review of Chapters 4 to 13 and one revision
-- [ ] Search, index, PDF and final update
+- [x] Student review of Chapters 4 to 13 and one revision
+- [x] Search, index, PDF and final update
 - [ ] Measure again on an idle machine: `node measure/*.js && node tools/make-measured.js && node build.js`

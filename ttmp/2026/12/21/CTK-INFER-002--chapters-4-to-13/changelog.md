@@ -33,3 +33,5 @@ WhenToUse: ""
 - Chapter 11, choosing for the whole graph
 - Chapter 12, reduced precision, with the quantization playground (93b4da59)
 - Chapter 13, compiling quantized graphs (50596990)
+- Student review of Chapters 4 to 13 (67 findings) and the revision (bf3d3f4b)
+- Last measurements, PDF of all chapters, final update

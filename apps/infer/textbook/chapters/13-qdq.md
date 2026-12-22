@@ -225,7 +225,7 @@ The weights are arranged in pairs too, once, when the engine is built. For matri
 
 With dot, the network is {{times(qdq.engines.float.us, qdq.engines.dot.us)}} times as fast as with 32 bits and the same direct method. The results between the kernels take a quarter of the memory, except for one that is not quantized. The weights take a quarter in the file; the kernels with dot keep them as pairs of 16 bits, which is a half. For all 1,800 test pictures, the answers are the same as those of the network that rounds in 32 bits: {{n(qdq.engines.dot.judge.right, 0)}} are right.
 
-Now compare with the best engine of Chapter 11. It takes {{us(qdq.engines.floatBest.us, 0)}}, still with 32 bits. It uses Winograd's method with the channels last, which needs only a quarter of the multiplications and arranges all of its work in vectors. On this machine that is worth more than two products per number of a vector.
+Now compare with the best engine of Chapter 11. It takes {{us(qdq.engines.floatBest.us, 0)}}, still with 32 bits. It uses Winograd's method with the channels last, which needs only a quarter of the multiplications and arranges all of its work in vectors. On this machine that is worth more than an instruction that computes two products where another computes one.
 
 Can we have both? Look again at what the network demands. It says that the inputs and results of a convolution are 8-bit numbers. It does not say how to compute in between. A kernel may read 8-bit numbers, compute the sum with Winograd's method in 32-bit numbers, and round at the end. So all recipes of Part II can be offered to the tuner, next to dot, and the choice of layouts works as before. These are the fastest kernels it finds:
 
@@ -298,7 +298,7 @@ $ minirt time pictures.onnx
 {{stand(13)}}
 ```
 
- The compiler now reads a network, simplifies it, merges its operations into kernels, tries several ways to compute each, chooses a combination for the whole network, and uses as few bits as the network allows. All of it happened with one request at a time, on inputs of one size, in a memory in which every tensor had its own place. The next part looks at what surrounds the kernels: memory, files, many requests at once, and inputs of any size.
+The compiler now reads a network, simplifies it, merges its operations into kernels, tries several ways to compute each, chooses a combination for the whole network, and uses as few bits as the network allows. All of it happened with one request at a time, on inputs of one size, in a memory in which every tensor had its own place. The next part looks at what surrounds the kernels: memory, files, many requests at once, and inputs of any size.
 
 ## Key points
 

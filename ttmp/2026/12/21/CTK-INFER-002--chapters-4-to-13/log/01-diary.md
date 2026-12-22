@@ -499,3 +499,73 @@ a product of two whole numbers.
 
 ### Technical details
 - Largest sum 144 · 127² = 2,322,576, exact in fp32; 133,143 products fit into 32 bits.
+
+## Step 11: A student reads ten chapters, and ten of the findings have one cause
+
+A fresh reader went through Chapters 4 to 13 in order and wrote 67 findings, 13 of them high. The revision followed them once. The
+largest part was not about words. Sums of kernel times were nearly twice the time of the engine they made up, two convolutions of the
+same shape had different winners, and a lower bound was beaten by three engines. All of that came from the clock.
+
+### Prompt Context
+**User prompt (verbatim):** "now do chapters 4 - 13." (with the working style of the earlier request, see Step 1). Later: "yeah don't
+go crazy on the timing measurements. it's clear they're going to be off, we can fill them in later"
+**Assistant interpretation:** One student review of structure and progression, one revision, everything online again. Numbers stay
+placeholders that a script fills.
+**Inferred user intent:** Chapters that a newcomer can follow in order, without rounds of polishing.
+**Commit (code):** bf3d3f4b — "Textbook: revision of Chapters 4 to 13"; the final polish is in the commit after it
+
+### What I did
+- `review/BRIEF-2.md` (the task for the reader), `review/03-chapters-4-to-13.md` (the report), `review/04-notes.md` (what was done
+  with each finding, and what was declined).
+- Structure: the map opens every chapter; `minirt time FILE --chapter N` closes them; new sections *Inside a core* (§8.2), a second
+  picture for convolution (§4.1), Walkthrough 9.2, four shapes against the simple rule (§9.6), *Kernels that disagree* (§11.6), the
+  tuned 8-bit engine (§13.5). Constant folding moved to the front of Chapter 4, `insert` behind the graph it makes in Chapter 12.
+- `measure/quick.js` got a gauge; everything from Chapter 6 on was measured again with it.
+
+### Why
+- The reader stopped trusting the numbers in five chapters. A book about measuring fairly cannot leave that in a footnote.
+
+### What worked
+- The gauge: a fixed loop before and after each sample; samples count only at the machine's full speed. After it, the kernels of an
+  engine add up to the engine within about ten percent, in every table.
+- `minirt time`: one program builds the engine of each chapter. The table at the end of each chapter is its output.
+- `node work/filled.js` prints a chapter with its numbers filled in. Reading that, not the source, showed where a sentence did not fit
+  its table any more.
+
+### What didn't work
+- `node tools/book.js claims 11` stopped after the last measurement:
+  `AssertionError [ERR_ASSERTION]: Expected values to be loosely deep-equal: [0,1,1,1,1,1,1,0,0,0,0]` against
+  `[0,1,1,1,1,1,1,1,0,0,0]`. The first matrix product is equally fast in both layouts, so the choice flips. The text claimed that three
+  rows are "the same engine". Text and check now say what is true in both cases.
+- Our network does not need the solver of Chapter 11: every convolution prefers the channels last. The draft hid this. The chapter now
+  says so at the start and shows a small network with squeezes, where the greedy choice loses.
+- The race playground printed `NaN` when the browser's timer returned 0 for a short run.
+
+### What I learned
+- With 8 bits, the tuned engine (about 205 µs) is still slower than the best one with 32 bits (about 160 µs) on this machine. dot computes
+  two products where a vector lane computed one; Winograd's method saves three of four. What 8 bits bring here is memory.
+- Simple rules look right on the network they were read off from. Four more shapes were enough to break the one of §9.6.
+
+### What was tricky to build
+- The network that disagrees also has an input and a result with layouts of their own. `lib/choose.js` treats both as kernels without
+  code (`input`, `result`), or the first engine would have been handed its picture in the wrong order.
+- Letters: a printed kernel may not call a tensor `c` or `d`, because these are indices. Changing the printer changed listings in seven
+  chapters, all pasted by the tool.
+
+### What warrants a second pair of eyes
+- `measure/quick.js`: the gauge decides by the fastest loop it has seen. On a machine that is slow from start to end it accepts everything.
+- §7.6 and §7.7: the model of a core promises 39 µs that the clock does not show, and the text says why. Is the explanation complete?
+
+### What should be done in the future
+- Measure on an idle machine, and on a second one, and fill the numbers in: `sh work/measure-all.sh && node tools/book.js paste &&
+  node build.js`.
+- Chapters 14 to 20. Chapter 15 has to extend the engine file by kernels and prepared weights, as §6.10 promises.
+- The book plan does not know the final section numbers of Chapters 4 to 13 yet.
+
+### Code review instructions
+- `node tools/book.js check && node tools/book.js claims && node build.js`, then `python3 tools/shoot.py`, `tools/play-test.py`,
+  `tools/gpu-test.py`, `tools/search-test.py` and `node tools/try-sketches.js`.
+- Start with `measure/quick.js`, `lib/stages.js`, `lib/choose.js`.
+
+### Technical details
+- 16 chapters with preface, gallery and index; 57 sketches (2,132 settings tried, no problem); 1,102 links in the index.

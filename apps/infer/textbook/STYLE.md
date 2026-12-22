@@ -55,6 +55,13 @@ Write sentences that stay true when a time changes by a third: *about twice as f
 such sentences (`e.dot.us < 0.65 * e.float.us`), so that a measurement which contradicts the text stops the build. Counts,
 sizes and right answers are exact and may be typed; `checks/NN-*.js` recomputes them.
 
+Every chapter from 4 on opens with the map as Figure N.0 (`figs/NN/map.js`, one line that calls `figs/_map.js`), and ends before
+*Toward a reusable API* with *Where the compiler stands*: a `$ minirt time pictures.onnx --chapter N` block that contains
+`{{stand(N)}}`. `lib/stages.js` builds the engine of each chapter; `measure/progress.js` times them all in one run.
+
+All kernels are timed through `measure/quick.js`. It times a fixed loop before and after each sample and drops the sample if the
+machine was not at its full speed. Never compare a number from it with one that was taken without it.
+
 Listings: at most 68 characters per line, so that they fit the column at 1440 px without scrolling.
 
 ## Files

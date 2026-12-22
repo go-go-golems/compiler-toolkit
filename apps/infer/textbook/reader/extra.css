@@ -25,3 +25,5 @@
 .ixcols .ixt.fn { font-family: var(--code); font-size: var(--fs-s); }
 .ixcols .ixn { color: var(--ink-2); font-size: var(--fs-s); margin-left: 4px; }
 @media (max-width: 760px) { .srch { padding: 0; } .srch-box { border: 0; height: 100%; } .bar .srchbtn { margin-right: 0; } .bar .chapbtn { min-width: 0; } }
+/* the reason behind an exercise, folded away */
+details.why { margin: -0.4em 0 0.6em; } details.why > summary { cursor: pointer; color: var(--ink-2); font-size: var(--fs-s); width: max-content; } details.why > summary:hover { color: var(--acc); } details.why > p { margin: 0.4em 0 0; }

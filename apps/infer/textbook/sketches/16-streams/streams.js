@@ -2,7 +2,7 @@
 const D = require('book:lib/draw'), T = require('book:lib/streams'), B = require('book:lib/branches');
 exports.meta = {
   title: 'Branches on streams', chapter: '16', size: [640, 470],
-  about: 'The graph of §14.7 on one or more streams. Red arrows are waits. Below is the memory plan. The calls are then run in 300 orders that the streams allow, to see whether anybody reads bytes that another call has overwritten.',
+  about: 'The graph of §14.8 on one or more streams. Red arrows are waits. Below is the memory plan. The calls are then run in 300 orders that the streams allow, to see whether anybody reads bytes that another call has overwritten.',
   params: { streams: { value: 2, min: 1, max: 4, step: 1 }, plan: { value: 'made for these streams', options: ['made for these streams', 'made for one stream'] }, wait: { value: 1, min: 0, max: 12, step: 1, label: 'µs for each wait' }, branches: { value: 3, min: 2, max: 3, step: 1 } },
 };
 exports.setup = ({ params: p }) => { const { calls, blocks } = B.calls(p.branches), st = T.assign(calls, p.streams), t = T.timeline(calls, st, { wait: p.wait }), sets = T.before(calls, st), one = T.before(calls, T.assign(calls, 1)), mem = T.arena(blocks, p.plan === 'made for one stream' ? one : sets), r = D.seeded(5); let bad = null, runs = 0, wrong = 0; for (; runs < 300; runs++) { const m = T.tryOrder(calls, sets, blocks, mem.at, r); if (m) { wrong++; bad ??= m; } } return { calls, blocks, st, t, mem, bad, wrong, longest: T.longest(calls), sum: calls.reduce((a, c) => a + c.us, 0) }; };

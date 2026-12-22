@@ -1,4 +1,4 @@
-// lib/order.js: graphs whose calls can run in more than one order, and the memory each order needs. For §14.7.
+// lib/order.js: graphs whose calls can run in more than one order, and the memory each order needs. For §14.8.
 //#region bestOrder
 // nodes: { bytes, reads: [numbers of other nodes] }. What is alive
 // depends only on which nodes are done, not on their order. So of all

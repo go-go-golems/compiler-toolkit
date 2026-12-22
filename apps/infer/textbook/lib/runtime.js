@@ -109,7 +109,7 @@ function context(engine) {
     } };
 }
 //#endregion
-//#region bind
+//#region place
 // 'w128' is byte 128 of the weights, 'a4096' byte 4,096 of the arena
 function place(p, { weights, head }, arena) {
   const n = Number(p.slice(1)), inWeights = p[0] === 'w';
@@ -118,6 +118,8 @@ function place(p, { weights, head }, arena) {
   if (!(n >= 0 && n < end)) refuse(`address ${p} is outside`);
   return (inWeights ? weights : arena) + n;
 }
+//#endregion
+//#region bind
 const bind = (calls, engine, arena) => calls.map(([k, ...args]) => {
   const f = engine.kernels[k];
   const a = args.map((p) =>

@@ -157,7 +157,7 @@ const past = tk.rules('past', Net).rule('add-past-conv')
 
 It looks convincing, and inside the picture it is right. Chapter 4 explains what is wrong with it.
 
-> **Exercise.** An engine has 200 kernels, and one of them is wrong. You have plain, slow kernels that are certainly right. How many builds do you need to find it by bisection, without an interpreter? Eight. In build k, the first part of the kernels is replaced by plain ones. This is useful on a GPU, where reading intermediate results is laborious.
+> **Exercise.** An engine has 200 kernels, and one of them is wrong. You have plain, slow kernels that are certainly right. How many builds do you need to find it by bisection, without an interpreter? You should get 8. *Why?* 2 · 2 · 2 · 2 · 2 · 2 · 2 = 128 is not enough, and one more 2 is. In each build, the first part of the kernels is replaced by plain ones. This is useful on a GPU, where reading intermediate results is laborious.
 
 ## 20.4 The smallest graph that still fails
 
@@ -254,8 +254,8 @@ Over twenty chapters a number of checks have come together. Each finds something
 | verifier | graphs that break a rule of the IR | §3.8 |
 | random networks against the interpreter | mistakes in rules and kernels | §3.7, §4.5 |
 | every candidate of the tuner against the plain kernel | mistakes that a lucky build hides | here |
-| destroying memory that is free | a plan that lets a block die too early | §14.8 |
-| random orders of calls | missing events between streams | §16.5 |
+| destroying memory that is free | a plan that lets a block die too early | §14.7 |
+| random orders of calls | missing events between streams | §16.8 |
 | scores of a real network against another program | mistakes in the import, and misunderstandings of a format | §2.8 |
 | old small graphs | mistakes that come back | here |
 
@@ -288,7 +288,7 @@ The clock is only half of it. The other half is whether the same thing is being 
 - **Do both have the same means?** The same number of threads, the same kind of numbers, the same size of batch.
 - **Was the other one set up as well as your own?** You know all switches of your engine. Of the other you have read the first page of the manual.
 - **Was the first run treated separately?** The first run of our own engine is about {{n(fair.cold, 0)}} times as slow as the later ones. For PyTorch's compiler it takes seconds.
-- **Is one number enough?** §1.3 showed how a median and a p99 differ, and §16.7 that both depend on the load.
+- **Is one number enough?** §1.3 showed how a median and a p99 differ, and §16.1 that both depend on the load.
 - **Could somebody else repeat it?** Machine, versions, programs and inputs belong to the result.
 
 > **Try it.** With [this sketch](lab:sketch?id=20-validate/fair) you can compare two programs on a restless machine. Program B is 3 % faster. How many runs do you need until the comparison says so reliably?
@@ -317,7 +317,7 @@ ONNX Runtime {{report.ort}}, PyTorch {{report.torch.split('+')[0]}}, one thread 
 
 Before you are pleased, apply the questions of the last section.
 
-*The networks are ours.* They are tiny, and we have worked on the second one for ten chapters. In the first row, the arithmetic takes a few hundred nanoseconds. Everything else is overhead, which grows with the number of calls and not with the size of the network. In this discipline a small engine beats a large one easily. torch.compile is even slower than PyTorch itself there, because it checks its guards at every call (§18.8), and there is hardly any work with which it could earn that back.
+*The networks are ours.* They are tiny, and we have worked on the second one for ten chapters. In the first row, the arithmetic takes a few hundred nanoseconds. Everything else is overhead, which grows with the number of calls and not with the size of the network. In this discipline a small engine beats a large one easily. torch.compile is even slower than PyTorch itself there, because it checks its guards at every call (§18.9), and there is hardly any work with which it could earn that back.
 
 *The larger the matrices, the smaller our lead.* For the text network it has gone. torch.compile is faster than we are. And for a product of two matrices with 512 × 512 numbers, PyTorch computes about {{n(report.native.torch512, 0)}} GFLOP/s on this core and our best kernel less than 30.
 

@@ -1,0 +1,6 @@
+// measure/openpictures.js: the picture network with an open number of pictures, against the same kernels for one picture. For §17.7, into data/dynamic.json.
+const { best } = require('./quick.js'), fs = require('fs'), path = require('path'), OP = require('book:lib/openpictures'), P = require('book:lib/pictures'), S = require('book:lib/stages'), E7 = require('book:lib/engine7'), C = require('book:lib/conv'), { template } = require('book:lib/matmul');
+const FILE = path.join(__dirname, '../data/dynamic.json'), MOST = 64, e = OP.build(MOST), run = OP.runner(e), x = new Float32Array(1024 * MOST), us = {}; for (let i = 0; i < MOST; i++) x.set(P.picture(i).data, 1024 * i);
+const twice = (f) => 1000 * Math.min(best(f, 80), best(f, 80)); for (const T of [1, 7, 40, 64]) us[T] = twice(() => run(x.subarray(0, 1024 * T), T)) / T;
+const same = (k) => (k.heavy?.is('conv') ? C.channelsLast()(k) : null) ?? (k.heavy?.is('matmul') && k.shapes.y.length > 2 ? template({ R: 2, C: 16, packed: true })(k) : null) ?? E7.byHand(k), one = E7.build(S.clean(), { choose: same }), p = P.picture(3).data; us.fixed = twice(() => one(p));
+const d = JSON.parse(fs.readFileSync(FILE)); d.pictures = { most: MOST, us, arena: run.plans[0].arena }; fs.writeFileSync(FILE, JSON.stringify(d)); console.log(d.pictures);

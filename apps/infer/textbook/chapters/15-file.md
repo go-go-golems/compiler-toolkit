@@ -2,7 +2,7 @@
 
 It takes about {{n(file.build.tune / 1000, 0)}} seconds to build the engine of Chapter 11, and almost all of that time the tuner is measuring. A program that has to answer requests cannot do this whenever it starts. It should not even contain the compiler. In Chapter 2 we solved this with an engine file. But since the kernels are generated, our engines have existed only inside the program that built them.
 
-This chapter writes them into a file again: kernels, weights and the plan, with everything that a request needs and nothing else. On the other side stands a small program, the runtime. It has to do more than read. It must notice a file that it does not understand, or that is damaged. It must be able to answer several requests at the same time with one copy of the weights. And it should take new weights without a new engine being built.
+This chapter writes them into a file again: kernels, weights and the plan, with everything that a request needs and nothing else. On the other side stands a small program, the runtime. Three questions lead through the chapter. What is in the file, and how do the numbers get to their places? Who may use an engine at the same time? And what can go wrong with a file that is older than the program that reads it, or damaged, or hostile?
 
 <!-- fig:15-file/map -->
 ```svg
@@ -33,7 +33,21 @@ A call begins with the number of a kernel. Then come its arguments, and these ar
 
 The first call is the preparation of the picture. It reads `a0` and writes `a0`: it works in place, as Chapter 14 allowed. And both the input and the output are at `a0`. When the output is written, nobody needs the input any more.
 
-There are {{file.size.count}} kernels, together {{n(file.size.kernels, 0)}} bytes. Some of them are used by more than one call. Convolutions 2 and 3 have the same shapes, so the first four parts of their recipes are the same kernels, with other addresses.
+The 27 calls of the engine need only 19 different pieces of WebAssembly. Convolutions 2 and 3, for example, have the same shapes, so the first four parts of their recipes are the same code with other addresses. In the file there are {{file.size.count}} pieces, together {{n(file.size.kernels, 0)}} bytes. The other 8 prepare the weights, and we come to them in a moment.
+
+When the file is loaded, both parts of an address are put together. This small function does it, and it also refuses an address that lies outside:
+
+<!-- code:lib/runtime.js#place -->
+```js
+// 'w128' is byte 128 of the weights, 'a4096' byte 4,096 of the arena
+function place(p, { weights, head }, arena) {
+  const n = Number(p.slice(1)), inWeights = p[0] === 'w';
+  const end = inWeights ? head.weights
+    : Math.max(head.arena, head.prepare.arena);
+  if (!(n >= 0 && n < end)) refuse(`address ${p} is outside`);
+  return (inWeights ? weights : arena) + n;
+}
+```
 
 <!-- fig:15-file/strip -->
 ```svg
@@ -50,33 +64,20 @@ There are {{file.size.count}} kernels, together {{n(file.size.kernels, 0)}} byte
 
 The kernels do not use the weights as they come from the network. Winograd's method wants its filters transformed, and a filter of 3 × 3 becomes one of 6 × 6. That is four times as many numbers. If the file holds the prepared weights, it has {{n(file.size.prepared, 0)}} bytes, more than twice as many as `pictures.onnx`.
 
-But the prepared weights contain nothing new. They are computed from the original ones, by formulas that can be written in index notation, like everything else in this book:
+But the prepared weights contain nothing new. They are computed from the original ones, by formulas that can be written in index notation, like everything else in this book. w are the original weights, and the names on the left are those in the recipes of Chapters 8 and 9:
 
-<!-- code:lib/weights.js#how -->
-```js
-// by the name that the prepared weights have in the recipe. w: the
-// original ones, shape: that of the result
-const HOW = {
-  // channels last: the same numbers in another order
-  wt: () => [{ text: 'wt[i,j,c,d] = w[d,c,i,j]' }],
-  // a packed matrix product: tiles of C columns
-  packed: ([tiles, rows, C]) =>
-    [{ text: `packed[t,k,j] = w[k,${C}*t+j]` }],
-  // Winograd's method: G along the columns, then along the rows
-  gw: ([t], order) => { const { G } = C.WINOGRAD[t - 2]; return [
-    { text: 'g[r,d,c,j] = sum(i) G[r,i] * w[d,c,i,j]', ...literal(G),
-      schedule: 'd c j r:unroll i:unroll' },
-    { text: `gw[${order}] = sum(j) G[s,j] * g[r,d,c,j]`, ...literal(G),
-      schedule: `r ${order.slice(4).replace(',', ' ')}`
-        + ' s:unroll j:unroll' }]; },
-};
+```text
+wt[i,j,c,d]   = w[d,c,i,j]                      channels last
+packed[t,k,j] = w[k,16*t+j]                     tiles of 16 columns
+g[r,d,c,j]    = sum(i) G[r,i] * w[d,c,i,j]      Winograd's method,
+gw[r,s,d,c]   = sum(j) G[s,j] * g[r,d,c,j]        in two steps
 ```
 
 So they can become kernels too. The file then holds the original weights, {{n(file.size.weights, 0)}} bytes, and {{file.size.prepareCalls}} more calls. The runtime executes these once, when it loads the file. Now the file has {{n(file.size.file, 0)}} bytes.
 
 The original weights are needed only for this short moment. So the runtime puts them into free memory that a request will use later as its arena, lets the kernels work, and forgets them.
 
-> **Exercise.** Which preparation makes the weights larger, and which leaves their number as it is? Winograd's method makes 36 numbers of 9. Another order of the channels changes nothing. Tiles of 16 columns make a matrix larger only if its number of columns is no multiple of 16. The last matrix of our network has 10 columns, so its tiles have 6 columns of zeros.
+> **Exercise.** Which of the three preparations makes the weights larger, and by how much? You should find one that always does, one that never does, and one that sometimes does. *Why?* Winograd's method makes 36 numbers of 9. Another order of the channels changes nothing. Tiles of 16 columns make a matrix larger only if its number of columns is no multiple of 16. The last matrix of our network has 10 columns, so its tiles have 6 columns of zeros.
 
 ## 15.3 The runtime
 
@@ -111,7 +112,7 @@ function reserve(memory, end) {
 }
 ```
 
-`header` and `checkDevice` come first and decide whether this file is for us at all (§15.6). Then the browser, or Node, translates every kernel from WebAssembly to the machine code of the processor. An instance of a kernel is that code, tied to a memory. At last, the weights are put in place.
+`header` and `checkDevice` come first and decide whether this file is for us at all (§15.7). Then the browser, or Node, translates every kernel from WebAssembly to the machine code of the processor. An instance of a kernel is that code, tied to a memory. At last, the weights are put in place.
 
 What happened to all the rest? Nothing of the compiler is needed. The runtime does not know what a convolution is, or a schedule, or a tactic. It has {{n(file.code.runtime / 1024, 0)}} KB of JavaScript, and the compiler, with the toolkit it is built on, about {{n(file.code.compiler / 1024, 0)}} KB.
 
@@ -128,7 +129,51 @@ The first request takes much longer than the later ones. §1.3 has shown the sam
 
 Preparing the weights while loading costs almost nothing. With prepared weights in the file, loading takes {{ms(file.loadPrepared.open, 0)}} as well.
 
-## 15.4 One engine, several contexts
+## 15.4 New weights for an old engine
+
+Networks are trained again. There are new pictures, somebody corrects wrong labels, and a week later there is a new `pictures.onnx` with the same operations and other numbers in it. Do we have to tune for {{n(file.build.tune / 1000, 0)}} seconds again?
+
+The times of our kernels do not depend on the values of the weights. So all choices stay right, and only the weights have to be exchanged. This is called a **refit**. And since the runtime prepares weights itself, there is almost nothing to do. The same function that loads the weights is called with others:
+
+<!-- code:lib/runtime.js#prepare -->
+```js
+// original weights go into free memory for a moment, and the kernels
+// write the prepared ones to the place where they stay
+function prepare(engine, source) {
+  const { head, memory, next } = engine;
+  reserve(memory, next + head.prepare.arena);
+  for (const [from, n, to, name] of head.load) {
+    const data = source([from, n], name);
+    if (data?.length !== n) refuse(`no weights for ${name}`);
+    new Uint8Array(memory.buffer).set(data, place(to, engine, next));
+  }
+  for (const call of bind(head.prepare.calls, engine, next)) call();
+}
+```
+
+One thing has to be considered. The weights in the engine file are not those of the ONNX file. The rules of Chapter 4 have moved the normalization into the filters and have multiplied constants. So the new file must go through the first part of the compiler, reading and rewriting. Tuning and code generation are left out.
+
+<!-- code:lib/file.js#weightsOf -->
+```js
+// the weights of another file of the same network, under the names that
+// the engine file has for them: read, rewritten, but not compiled
+function weightsOf(onnx, rewritten) {
+  const data = new Map(rewritten(onnx).values()
+    .filter((v) => v.is('weight')).map((v) => [v.ref, v.value.data]));
+  return (_, name) => { const a = data.get(name);
+    return a && new Uint8Array(a.buffer, a.byteOffset, a.byteLength); };
+}
+```
+
+I trained the picture network again, from other random numbers. The refit took {{ms(file.refit.ms, 0)}}. After it the engine gave the scores of the new network, which differ from the old ones by up to 18.6. It got {{file.refit.right}} pictures right. That this is the same number as before is chance: 8 of the answers are others.
+
+> **Careful.** A refit is only right if the structure is still the same. Suppose that a compiler removes multiplications by 1, and that the new training sets a factor to exactly 1. Then the rewritten network has one operation less, and the names no longer fit. Here the runtime notices, because a weight is missing. A compiler that uses the values of weights more cleverly, for instance by leaving out filters that are all zero, must say so in the file, or give it up for engines that are to be refitted.
+
+While weights are exchanged, no request may run. A request in the middle would see half of the old network and half of the new. TensorRT warns of the same thing ([NVIDIA](lab:demo?id=trtrefit)).
+
+If the weights can be given later anyway, they need not be in the file at all. `minirt build --strip` leaves them out, and {{n(file.size.stripped, 0)}} bytes remain. That is useful if a program already carries the network in another form, or if it brings several engines for different machines. All of them can take their weights from the same file.
+
+## 15.5 One engine, several contexts
 
 A server has more than one client. Suppose that two requests come at the same time. Could two threads use the same engine?
 
@@ -173,7 +218,7 @@ A context costs {{kb(file.size.arena)}} and a fraction of a millisecond. A progr
 
 Where should the memory come from? A program may have a memory of its own, with pictures in it, and may want the engine to live there. So `open` takes a memory and a position from the caller, if it is given any, and says how much it needs. TensorRT does the same for the arena, which a client can provide itself ([NVIDIA](lab:demo?id=trthow)).
 
-## 15.5 Two threads
+## 15.6 Two threads
 
 In JavaScript, a second thread is a *worker*, a separate program that receives messages. Normally nothing is shared between workers. A special kind of memory, `SharedArrayBuffer`, can be seen by several. A kernel has to be told that its memory is of this kind. That is a single bit in its WebAssembly.
 
@@ -185,13 +230,13 @@ The main thread loads the engine into shared memory. Every worker receives the c
 | two contexts of one engine | {{n(file.rate.two.perSecond, 0)}} | {{kb(file.size.preparedWeights)}} |
 | two engines | {{n(file.rate.engines.perSecond, 0)}} | {{kb(2 * file.size.preparedWeights)}} |
 
-Two threads on two cores answer almost twice as many requests. A single request does not become faster by this. Whether the weights are shared makes no difference for the speed here, since both copies fit into the caches.
+Two threads on two cores answer almost twice as many requests. (One context should manage about {{n(1e6 / progress.rows[7].us, 0)}}, if every request took the best time. These rates were measured over a whole second, with every disturbance of the machine in them.) A single request does not become faster by this. Whether the weights are shared makes no difference for the speed here, since both copies fit into the caches.
 
 The rule for users is simple: one context for each thread, and never two threads in one context. TensorRT has the same rule, and it says that breaking it has undefined results ([NVIDIA](lab:demo?id=trthow)).
 
-> **Exercise.** A third thread could be added, on the same two cores. What would happen to the number of requests per second, and what to the time of a single request? The kernels use the cores fully, so the number stays about the same. Three requests now share two cores, and each takes about half as long again.
+> **Exercise.** A third thread could be added, on the same two cores. What would happen to the number of requests per second, and what to the time of a single request? You should find that one of them stays and the other grows by half. *Why?* The kernels use the cores fully, so the number per second stays about the same. Three requests now share two cores, and each takes about half as long again.
 
-## 15.6 Will it still run next year?
+## 15.7 Will it still run next year?
 
 A file lives longer than the program that wrote it. A year later the runtime may be newer, or the machine another one. Whether an engine file still works under changed circumstances is called its **compatibility**. Nobody can guarantee everything. But the runtime can always find out where it stands, and say so *before* the first request.
 
@@ -226,50 +271,6 @@ A feature is tested with a tiny module that uses it. If the browser accepts the 
 The fourth and the last row are worth a second look. A field that may be ignored must be one that changes nothing about the answers. If a future compiler writes a file that would be misunderstood without the new field, it must raise the version instead. And on another machine the engine gives the right answers, but it was tuned for the old one. If that machine will stay, one should build again.
 
 TensorRT is stricter by default: an engine runs only with the version of TensorRT and on the model of GPU for which it was built. Both rules can be relaxed when it is built, and the engine may then be a little slower ([NVIDIA](lab:demo?id=trtcompat)).
-
-## 15.7 New weights for an old engine
-
-Networks are trained again. There are new pictures, somebody corrects wrong labels, and a week later there is a new `pictures.onnx` with the same operations and other numbers in it. Do we have to tune for {{n(file.build.tune / 1000, 0)}} seconds again?
-
-The times of our kernels do not depend on the values of the weights. So all choices stay right, and only the weights have to be exchanged. This is called a **refit**. And since the runtime prepares weights itself, there is almost nothing to do. The same function that loads the weights is called with others:
-
-<!-- code:lib/runtime.js#prepare -->
-```js
-// original weights go into free memory for a moment, and the kernels
-// write the prepared ones to the place where they stay
-function prepare(engine, source) {
-  const { head, memory, next } = engine;
-  reserve(memory, next + head.prepare.arena);
-  for (const [from, n, to, name] of head.load) {
-    const data = source([from, n], name);
-    if (data?.length !== n) refuse(`no weights for ${name}`);
-    new Uint8Array(memory.buffer).set(data, place(to, engine, next));
-  }
-  for (const call of bind(head.prepare.calls, engine, next)) call();
-}
-```
-
-One thing has to be considered. The weights in the engine file are not those of the ONNX file. The rules of Chapter 4 have moved the normalization into the filters and have multiplied constants. So the new file must go through the first part of the compiler, reading and rewriting. Tuning and code generation are left out.
-
-<!-- code:lib/file.js#weightsOf -->
-```js
-// the weights of another file of the same network, under the names that
-// the engine file has for them: read, rewritten, but not compiled
-function weightsOf(onnx, rewritten) {
-  const data = new Map(rewritten(onnx).values()
-    .filter((v) => v.is('weight')).map((v) => [v.ref, v.value.data]));
-  return (_, name) => { const a = data.get(name);
-    return a && new Uint8Array(a.buffer, a.byteOffset, a.byteLength); };
-}
-```
-
-I trained the picture network again, from other random numbers. The refit took {{ms(file.refit.ms, 0)}}. The engine then gave the scores of the new network, and {{file.refit.right}} right answers.
-
-> **Careful.** A refit is only right if the structure is still the same. Suppose that a compiler removes multiplications by 1, and that the new training sets a factor to exactly 1. Then the rewritten network has one operation less, and the names no longer fit. Here the runtime notices, because a weight is missing. A compiler that uses the values of weights more cleverly, for instance by leaving out filters that are all zero, must say so in the file, or give it up for engines that are to be refitted.
-
-While weights are exchanged, no request may run. A request in the middle would see half of the old network and half of the new. TensorRT warns of the same thing ([NVIDIA](lab:demo?id=trtrefit)).
-
-If the weights can be given later anyway, they need not be in the file at all. `minirt build --strip` leaves them out, and {{n(file.size.stripped, 0)}} bytes remain. That is useful if a program already carries the network in another form, or if it brings several engines for different machines. All of them can take their weights from the same file.
 
 ## 15.8 Damaged, or hostile
 
@@ -313,11 +314,11 @@ An engine file looks like data, and it is a program. Its kernels are executed. I
 
 The kernels of TensorRT are machine code, and nothing holds them back. NVIDIA says it plainly: loading an engine from an untrusted source is the same as running a stranger's program ([NVIDIA](lab:demo?id=trtsecurity)). The line at which data from others becomes something that we act on is called a **trust boundary**. For an engine file it lies at `open`. Behind it, no check can help. A signature can: it tells who wrote the file, and whether anybody has changed it since.
 
-> **Exercise.** `place` refuses addresses outside of weights and arena. Does this protect the arena of context 2 against a kernel that context 1 calls? No. It checks where a kernel begins to read or write, and not how far it goes.
+> **Exercise.** `place` in §15.1 refuses addresses outside of weights and arena. Does this protect the arena of context 2 against a kernel that context 1 calls? You should find that it does not. *Why?* It checks where a kernel begins to read or write, and not how far it goes.
 
 ## 15.9 When a request fails
 
-Even a good file can fail during a request. A kernel that reaches outside of the memory stops with an error, and the calls after it are not made. What is left behind? The arena is full of half-finished work, and that does no harm, because the next request writes everything again. The weights were not touched. So the same context can be used again. If a network has persistent memory, this is not true, and the context must be thrown away.
+Even a good file can fail during a request. A kernel that reaches outside of the memory stops with an error, and the calls after it are not made. What is left behind? The arena is full of half-finished work, and that does no harm, because the next request writes everything again. The weights were not touched. So the same context can be used again. If a network has persistent memory (§14.9), this is not true, and the context must be thrown away.
 
 On a GPU there is one more difficulty. The processor only sends orders, and they are carried out later (§5.7). If a kernel fails, the program that sent it is already somewhere else, perhaps in the middle of another request. The error is reported at the next opportunity, for instance when somebody waits for a result. NVIDIA warns that such an error can show up in another context than the one that caused it, and that some of them only go away when the process is started again ([NVIDIA](lab:demo?id=trthow)).
 

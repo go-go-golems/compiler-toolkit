@@ -2,7 +2,7 @@
 
 Our compiler can read 11 of the operators that ONNX defines. There are over two hundred, and everyone may add their own. So the day will come on which somebody brings a network with an operator that we have never heard of. At the moment the compiler answers with an error message, even if it could have handled all the rest.
 
-This chapter does better, in two ways. First, every network runs, whatever is in it: the compiler takes the parts that it understands, and a slow library that understands everything takes the others. Then we learn how to make the slow parts disappear, one after the other. At the end the network that somebody brought runs {{n(parts.stages[0].us / parts.stages[5].us, 0)}} times as fast as with the library alone. The last section goes back one step further, to the question of where a graph comes from in the first place.
+This chapter does better, in two ways. First, every network runs, whatever is in it: the compiler takes the parts that it understands, and a slow library that understands everything takes the others. Then we learn how to make the slow parts disappear, one after the other. At the end the network that somebody brought runs {{n(parts.stages[0].us / parts.stages[5].us, 0)}} times as fast as with the library alone. With that the story of this network ends, in §18.8. The last section takes up a question that has been open since Chapter 2: where does a graph come from in the first place?
 
 <!-- fig:18-partition/map -->
 ```svg
@@ -180,7 +180,7 @@ For the network of Figure 18.1 the result is ten parts. If hardswish is taken ap
 
 > **Try it.** [This sketch](lab:sketch?id=18-partition/levels) divides random graphs. Let it first join everything that is connected, and look for the cycles. Then use levels.
 
-> **Exercise.** In Walkthrough 18.1, c could also lie in level 3, together with d. What would be better about it? The part with a would hand over one result instead of two. The levels make the number of parts as small as possible, but not the amount of data that crosses the borders. Real partitioners improve both.
+> **Exercise.** In Walkthrough 18.1, c could also lie in level 3, together with d. What would be better about it? You should find that one value less crosses a border. *Why?* The part with a would hand over one result instead of two. The levels make the number of parts as small as possible, but not the amount of data that crosses the borders. Real partitioners improve both.
 
 ## 18.4 The runtime of a divided network
 
@@ -222,6 +222,8 @@ What does it cost if one operator is missing? We can find out with the picture n
 | relu | {{parts.without[3].parts}} | {{n(100 * parts.without[3].share, 1)}} % | {{us(parts.without[3].us, 0)}} |
 | addition | {{parts.without[2].parts}} | {{n(100 * parts.without[2].share, 1)}} % | {{us(parts.without[2].us, 0)}} |
 | convolution | {{parts.without[4].parts}} | {{n(100 * parts.without[4].share, 1)}} % | {{ms(parts.without[4].us / 1000, 0)}} |
+
+(The first row is slower than the {{us(progress.rows[7].us, 0)}} of Chapter 11, because the parts of a divided network are built without common layouts. A tensor that goes to the library must have the usual order. The other rows are built in the same way, so they can be compared.)
 
 Without relu, 99 % of the arithmetic is still compiled. Nevertheless the network takes about twice as long. Every relu now needs a pass over memory of its own, which fusion had saved. The library computes it with a plain loop. And at every border the data is copied, from the memory of the engine to that of the library and back. The share of supported operations says little. What matters is where the others stand.
 
@@ -304,34 +306,7 @@ const MAXPOOL = {
 
 From this line everything else follows. The generator makes a kernel, the tuner tries its tactics, and fusion puts the hardswish before it into the same kernel. The network has only four parts left.
 
-The last entry of the plugin is optional. It is a tactic with a kernel written by hand, for a case in which the generated code is not good enough. A read of every second number does not suit vector instructions. The kernel by hand loads two vectors of neighbors and sorts them with a shuffle:
-
-<!-- code:lib/plugin.js#poolRows -->
-```js
-// two rows, eight pixels at a time: the larger of the two rows, then
-// the even columns against the odd ones
-const place = (v) => ({ v, type: 'i32' });
-const pick = (from) => ({ lanes: Array.from({ length: 16 }, (_, b) =>
-  4 * (2 * (b >> 2) + from) + b % 4) });
-const poolRows = ([N1, C, P, Q]) =>
-  E.module('kernel', ['y', 'a'], (t, y, a) => {
-    const { b, i, add, vec, loop } = t, row = 4 * Q;
-    const load = (p, offset) => b['v128.load'](p, { offset, align: 2 });
-    loop(i(0), i(N1 * C * P / 2), 1, [y, a].map(place), (_, two) => {
-      const [o, f] = loop(i(0), i(Q / 8), 1, two.map(place), (_, [p, q]) => {
-        const left = vec('max', load(q, 0), load(q, row));
-        const right = vec('max', load(q, 16), load(q, row + 16));
-        const even = b['v128.shuffle'](left, right, pick(0));
-        const odd = b['v128.shuffle'](left, right, pick(1));
-        b['v128.store'](p, vec('max', even, odd), { offset: 0, align: 2 });
-        return [add(p, i(16)), add(q, i(32))];
-      }, true);
-      return [o, add(f, i(row))];       // the second row is done too
-    }, true);
-  });
-```
-
-It does not simply replace the generated kernels. It competes with them, like every tactic since Chapter 10, and says itself where it can be used: only if nothing was fused, and only for rows of a multiple of 8. For 16 × 16 × 16 numbers the tuner measures {{us(parts.pool.ways[0].us, 1)}} for it, {{us(parts.pool.ways[1].us, 1)}} for the best generated kernel, and the library needs {{us(parts.pool.library, 1)}}.
+The last entry of the plugin is optional. It is a tactic with a kernel written by hand, for a case in which the generated code is not good enough. (The kernel, `poolRows`, loads eight neighbors at once and compares the even columns with the odd ones. It is in `lib/plugin.js`.) It does not simply replace the generated kernels. It competes with them, like every tactic since Chapter 10, and says itself where it can be used: only if nothing was fused, and only for rows of a multiple of 8. For 16 × 16 × 16 numbers it takes {{us(parts.pool.ways[0].us, 1)}}, the best generated kernel {{us(parts.pool.ways[1].us, 1)}}, and the library {{us(parts.pool.library, 1)}}.
 
 TensorRT's plugins work in the same way. A plugin says how large its results are, which types and layouts it accepts, and offers a function that starts its kernel on the GPU ([NVIDIA](lab:demo?id=trtplugins)). It may offer several variants, and TensorRT times them all and keeps the fastest ([NVIDIA](lab:demo?id=trtplugtactics)). There is one great difference. TensorRT gets a finished kernel, not a line of index notation. It cannot look inside. Such a kernel is called **opaque**: it can be started, timed and given memory, but nothing can be fused into it.
 
@@ -384,11 +359,24 @@ How can one be sure that such a list is right? There are 362,880 orders of nine 
 
 With this function the median takes {{us(parts.median, 0)}} instead of {{us(parts.sums.median, 0)}}. The request is down to {{us(parts.stages[5].us, 0)}}.
 
-There are four ways to deal with an operator that is not supported, then: leave it to the library, take it apart, give it to the compiler as a plugin, or change the network so that it is not needed. The guide of Torch-TensorRT lists the same four, and advises to begin with the first: a few operations of PyTorch inside a large part of TensorRT usually do not matter ([Torch-TensorRT](lab:demo?id=torchtrtops)). Measure first.
+There are five ways to deal with an operator that is not supported, then: leave it to the library, take it apart, give it to the compiler as a plugin, write a faster function for the library, or change the network so that the operator is not needed. The guide of Torch-TensorRT advises to begin with the first: a few operations of PyTorch inside a large part of TensorRT usually do not matter ([Torch-TensorRT](lab:demo?id=torchtrtops)). Measure first.
 
-## 18.8 From a program to a graph
+## 18.8 Where the compiler stands
 
-So far, a network was a file. Somebody made this file from a program. A model in PyTorch is not a graph but a function in Python, which calls a library. Here is one for our library: the digit network of Chapter 1, with an addition. It learned light digits on a dark ground. If a picture is light on the whole, it is probably the other way round, and is inverted first.
+The picture network has not changed. The table shows the other one, which could not be run at all before.
+
+```text
+$ minirt time mine.onnx
+{{standMine()}}
+```
+
+The first step brought most, and it needed no knowledge about the network. The compiler took what it could. The number of parts then went from ten to two. In this network that alone did not help much, since library and compiler share the same memory. The rest was won by looking at the two slowest functions.
+
+## 18.9 From a program to a graph
+
+For us a network has always been a file with a graph in it. In Chapter 2 we read the first one, and did not ask who had written it. Somebody made this file from a program. For a user of a compiler this is often the hardest part, and what goes wrong there cannot be repaired later. So this last section leaves `mine.onnx` and looks at what comes before our compiler begins.
+
+A model in PyTorch is not a graph but a function in Python, which calls a library. Here is one for our library: the digit network of Chapter 1, with an addition. It learned light digits on a dark ground. If a picture is light on the whole, it is probably the other way round, and is inverted first.
 
 <!-- code:lib/flip.js#flip -->
 ```js
@@ -483,18 +471,7 @@ How often does it work? The authors tried 80 models from a collection of real pr
 
 > **Try it.** [Capture a function](lab:play?id=capture) records what you write, in all three ways, and compares the graph with the program on 360 pictures.
 
-> **Exercise.** A function computes `x = lib.mul(x, 1 / x.shape[0])`. It is recorded with a batch of 4. What happens with a batch of 8? The number 1/4 is a weight in the graph. With a guard on the shape, the function is recorded again. Without one the result is wrong by a factor of two. And with a named dimension from Chapter 17, `x.shape[0]` is not a number at all but the letter T, and the graph would contain a division by T.
-
-## 18.9 Where the compiler stands
-
-The picture network has not changed. The table shows the other one, which could not be run at all before.
-
-```text
-$ minirt time mine.onnx
-{{standMine()}}
-```
-
-The first step brought most, and it needed no knowledge about the network. The compiler took what it could. The number of parts then went from ten to two. In this network that alone did not help much, since library and compiler share the same memory. The rest was won by looking at the two slowest functions.
+> **Exercise.** A function computes `x = lib.mul(x, 1 / x.shape[0])`. It is recorded with a batch of 4. What happens with a batch of 8, with a guard on the shape and without? You should get a second version in one case, and a result that is twice as large as it should be in the other. *Why?* The number 1/4 is a weight in the graph. With the guard, the function is recorded again. And with a named dimension from Chapter 17, `x.shape[0]` is not a number at all but the letter T, and the graph would contain a division by T.
 
 ## 18.10 Toward a reusable API
 
@@ -528,6 +505,6 @@ capture(program, build)             // versions with guards
 
 - [PyTorch 2](lab:demo?id=pytorch2) describes graph capture for Python: guards, graph breaks, decompositions, and how often each works.
 - [Torch-TensorRT: Partitioning Phase](lab:demo?id=torchtrtparts) compares two ways to divide a graph, one fast and one that finds the fewest parts.
-- [Torch-TensorRT: Handling Unsupported Operators](lab:demo?id=torchtrtops) is a guide to the four ways, in the order in which to try them.
+- [Torch-TensorRT: Handling Unsupported Operators](lab:demo?id=torchtrtops) is a guide to these ways, in the order in which to try them.
 - [TensorRT: Adding Custom Layers](lab:demo?id=trtplugins) shows what a plugin has to tell, with a complete example.
 - [ONNX Runtime Architecture](lab:demo?id=ortdesign) explains how several compilers share one graph.

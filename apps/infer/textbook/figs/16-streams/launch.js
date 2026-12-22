@@ -1,4 +1,4 @@
-// Figure 16.1: host and GPU while the picture network runs: waiting after each kernel, all orders in a queue, one recorded order.
+// Figure 16.2: host and GPU while the picture network runs: waiting after each kernel, all orders in a queue, one recorded order.
 const S = require('../_svg.js'), G = require('book:lib/measured').serve.gpu;
 module.exports = () => {
   const X0 = 150, u = 11.6, K = 11, h = 3, run = G.s / K; let s = '', y = 20; const row = (t, sub, host, gpu, end) => { s += S.text(14, y + 4, t, 'b') + (sub ? S.text(14, y + 20, sub, 'mut', 'start', 'font-size="10.5"') : '') + S.text(X0 - 8, y + 12, 'host', '', 'end') + S.text(X0 - 8, y + 34, 'GPU', '', 'end') + S.line(X0, y + 19, X0 + 510, y + 19, 'hair') + S.line(X0, y + 41, X0 + 510, y + 41, 'hair'); for (const [a, b, c] of host) s += S.rect(X0 + a * u, y, (b - a) * u - 1, 18, c ?? 'f-fill2'); for (const [a, b] of gpu) s += S.rect(X0 + a * u, y + 22, Math.max(1.6, (b - a) * u), 18, 'f-acc'); s += S.text(X0 + end * u + 6, y + 34, `${+end.toFixed(1)} µs`, 'b'); y += 64; };

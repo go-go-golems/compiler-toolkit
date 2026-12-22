@@ -1,8 +1,8 @@
 # Dynamic shapes
 
-Every shape in our compiler has been a number. The picture has 32 × 32 pixels, a request has one picture, and everything else follows: how far the loops run, how large the arena is, which kernel is the fastest. Two chapters have shown that this is not enough. A server wants to put 1 or 7 or 40 requests into a batch. And a network that reads text gets sentences of any length.
+Every shape in our compiler has been a number. The picture has 32 × 32 pixels, a request has one picture, and everything else follows: how far the loops run, how large the arena is, which kernel is the fastest. Two chapters have shown that this is not enough. A server wants to put 1 or 7 or 40 pictures into a batch, and the last chapter ended with the question whether we have to build 64 engines for that. And a network that reads text gets sentences of any length.
 
-This chapter brings such a network, and gives its first dimension a name instead of a number. Then we go through the compiler once more, from shape inference to the engine file, and ask of every part what it has assumed. Most parts need a small change, and some none at all. In the end there is one engine for every text from 1 to 128 characters. It is almost as fast as an engine that was built for exactly one length.
+This chapter begins with such a network, because it is the harder of the two cases, and gives its first dimension a name instead of a number. Then we go through the compiler once more, from shape inference to the engine file, and ask of every part what it has assumed. Most parts need a small change, and some none at all. In the middle, §17.7 comes back to the pictures and needs only a few more lines. In the end there is one engine for every text from 1 to 128 characters. It is almost as fast as an engine that was built for exactly one length.
 
 <!-- fig:17-dynamic/map -->
 ```svg
@@ -28,11 +28,33 @@ The third network of this book reads characters. For each of them it gives 50 sc
 
 First, every character becomes a row of 64 numbers. They are taken from a table with 50 rows, one for each character of the alphabet. To this is added a row from a second table, for the place at which the character stands. This step is only looking up and adding. The program does it itself, and gives the engine a matrix with the shape [T, 64].
 
-Then come two blocks, and each has two halves. The second half is familiar: a matrix product from 64 to 256 numbers, a relu, and a product back to 64. It treats every row alone. If there were nothing else, each character would be continued without knowledge of the ones before it.
+Then come two blocks, and each has two halves. The second half is familiar: a matrix product from 64 to 256 numbers, a relu, and a product back to 64. It treats every row alone. If there were nothing else, each character would be continued without knowledge of the ones before it. The first half connects the rows with each other. It is new, and the next section computes it by hand.
 
-The first half connects the rows. Three matrix products turn each row into three others, which are called q, k and v. To find the new row for place i, the network multiplies q of place i with k of every place j, number by number, and adds up the products. The result says how well j fits i. The exponential function makes these numbers positive, and a division by their sum turns them into shares, which add up to 1. The new row is the sum of all rows v, each multiplied by its share. This is called **attention**: every place decides which other places it takes something from, and how much.
+What a half has computed is added to what went into it. These are the plus signs in the figure. And before each half, every row is normalized: its mean is subtracted, and it is divided by its spread. Both help the training, and to a compiler they are only additions, a mean and a division.
 
-There are two additions. A place may only look at itself and at places before it, because the network is supposed to guess what comes later. The shares of later places are set to 0. And the whole is done four times side by side, with 16 numbers each instead of 64. Each of these is called a **head**, and each can look at something else.
+## 17.2 Attention by hand
+
+Each place needs something from the rows before it. In the middle of a word it needs the letters of this word, and after a space perhaps the word before. How much is taken from which row? The network decides that anew for every text, with numbers that it computes from the rows themselves.
+
+To do so, it multiplies every row by three matrices, and gets three new rows for each place. They are called the *question*, the *key* and the *value* of this place, or q, k and v for short. The question of a place is compared with the keys of all others. Where they fit well, much of the value is taken. What the numbers mean is not laid down anywhere. The three matrices are found in training.
+
+Here is the calculation for three places, with two numbers in every row.
+
+<!-- walk:17-dynamic/attend -->
+
+**Walkthrough 17.1.** One new row for place c, and one for place b.
+
+Two steps of it have names of their own. To take the exponential of some numbers and divide each by the sum is called **softmax**. It turns any numbers into shares, which are positive and add up to 1. And setting the numbers of later places to 0 is called a **mask**. It is needed because the network has to guess what comes later. Note that the mask comes before the sum. So the shares of the other places still add up to 1.
+
+The whole calculation is called **attention**: every place decides which places it takes something from, and how much.
+
+The real network differs from the example in three points.
+
+- There are T places and not three.
+- A row has 64 numbers. They are cut into four pieces of 16, and attention is computed for each piece alone, with its own shares. Each of these is called a **head**, and each can look at something else.
+- Every fit is divided by 4 before the exponential. A fit is now a sum of 16 products and not of two. If the products vary independently, such a sum is about √16 = 4 times as large as one of them. Without the division the exponential would make one share almost 1 and all others almost 0.
+
+> **Try it.** [These three places](lab:sketch?id=17-dynamic/attend) are the ones of the walkthrough. Make the question of c three times as large, and watch the shares. Then divide the fits by 3. What do you see if you remove the mask and look at place a?
 
 <!-- fig:17-dynamic/shares -->
 ```svg
@@ -43,17 +65,17 @@ There are two additions. A place may only look at itself and at places before it
 
 **Figure 17.2.** The shares for a text of 25 characters, in two of the eight heads. Each row is a place that looks, each column a place that is looked at. The darker, the larger the share. A dot is a space.
 
-Before each half, every row is normalized: its mean is subtracted, and it is divided by its spread. A network that is built in this way from attention and small products is called a **transformer** ([Vaswani et al., 2017](lab:demo?id=attention)). The large language models of today have the same parts. They only have more of them, and longer rows.
+A network that is built in this way from attention and small products is called a **transformer** ([Vaswani et al., 2017](lab:demo?id=attention)). The large language models of today have the same parts. They only have more of them, and longer rows.
 
 > **Try it.** [This sketch](lab:sketch?id=17-dynamic/next&T=24) shows what the network expects next, and where its last place looks. Move T along the text. At the beginning of a word it is unsure, and in the middle of one rarely.
 
-In the compiler's form the network has 157 operations. The fusion of Chapter 7 makes 43 kernels of them, without a single new rule. This one computes the fit of all pairs of places, for all heads:
+In the compiler's form the network has 157 operations. The fusion of Chapter 7 makes 43 kernels of them, without a single new rule. This one computes the fits of all pairs of places, their exponentials and the mask, for all heads:
 
 `y[i,j,l] = exp((sum(k) a[j,i,k] * b[l,i,k]) * e[0]) * f[l-j+127]`
 
-Here `i` is the head, `j` the place that looks, and `l` the place it looks at. The factor `f` is 1 or 0, depending on whether `l` comes after `j`. Both `j` and `l` run up to T.
+Here `i` is the head, `j` the place that asks, and `l` the place it looks at. So `a` holds the questions and `b` the keys. `e[0]` is 1/4. The factor `f` is the mask, 0 or 1, depending on whether `l` comes after `j`. Both `j` and `l` run up to T.
 
-## 17.2 What did we assume?
+## 17.3 What did we assume?
 
 A shape that is known only when a request comes is called a **dynamic shape**. Let us list what depends on T.
 
@@ -67,9 +89,9 @@ A shape that is known only when a request comes is called a **dynamic shape**. L
 | memory plan (Chapter 14) | sizes of all blocks | the largest T decides |
 | engine file (Chapter 15) | addresses and calls | T has to reach the kernels |
 
-One could avoid all this. An engine for T = 128 can also read a text of 10 characters, if 118 rows of zeros are added. Or one could build 128 engines. §17.8 compares these ways with ours.
+One could avoid all this. An engine for T = 128 can also read a text of 10 characters, if 118 rows of zeros are added. Or one could build 128 engines. §17.10 compares these ways with ours.
 
-## 17.3 A dimension with a name
+## 17.4 A dimension with a name
 
 Shape inference computes the shape of every tensor from the shapes of the inputs. Its rules ask whether two dimensions are equal, and sometimes they multiply. Both work with a name as well. The compiler can already calculate with names: index expressions such as `4*i + j` are sums of names with factors (§6.3). So a dimension is now either a number or such a sum, and we call it a **named dimension**.
 
@@ -129,11 +151,11 @@ And this is what comes out, for the first operations of attention:
 
 The name makes the check stricter than numbers did. Suppose somebody writes the addition of the second table into the network and adds all of its 128 rows, instead of the first T. With T = 128 every shape fits, and all tests pass. With a name, the rule refuses: *[T,64] and [128,64] do not fit for every T*. The network would have failed with the first shorter text.
 
-> **Exercise.** What is the shape of the result if a tensor [T, 1] is added to one of [T, 64]? And [1, 64] to [T, 64]? Both give [T, 64]. A dimension of 1 is repeated as often as necessary, whether the other one is a number or a name. But T itself may be 1. Why does this do no harm here? Because the loops do the right thing anyway: they run once.
+> **Exercise.** What is the shape of the result if a tensor [T, 1] is added to one of [T, 64]? And [1, 64] to [T, 64]? You should get the same shape twice. Then think about T = 1: does anything go wrong? *Why?* Both give [T, 64]. A dimension of 1 is repeated as often as necessary, whether the other one is a number or a name. And if T itself is 1, the loops do the right thing anyway: they run once.
 
-## 17.4 Loops that end at T
+## 17.5 Loops that end at T
 
-An index whose end is known only at run time shall be called an **open index**. In the kernel of §17.1, `j` and `l` are open. What does the generator need to know about them?
+An index whose end is known only at run time shall be called an **open index**. In the kernel of §17.2, `j` and `l` are open. What does the generator need to know about them?
 
 Two different things have been derived from a shape so far. One is where a loop ends. The other is how far apart two elements are in memory: `b[l,i,k]` lies at position `(l*4 + i)*16 + k`. If the last dimension were T, every address would contain a multiplication with T.
 
@@ -183,6 +205,7 @@ function bounds(body, ends, T) {
   return body.map((s) => {
     if (s.s !== 'for') return s;
     const inner = { ...s, body: bounds(s.body, ends, T) };
+    // the loop over tiles of j is called jj, and belongs to j
     const v = s.v in ends ? s.v : s.v.slice(s.v.length / 2);
     const end = ends[v];
     if (!end) return inner;
@@ -202,13 +225,49 @@ A division in an index is rounded down, so `4*(T/4)` is the last multiple of 4 t
 
 A test has to try all lengths, and not only the largest. The check of this chapter runs the finished engine with every T from 1 to 128 and compares with a second implementation of the network, written by hand.
 
-## 17.5 Memory for the longest text
+## 17.6 Memory for the longest text
 
 The planner of Chapter 14 needs the size of every block. It gets those for T = 128, and the arena is as large as the longest text requires, {{kb(dynamic.arena)}}. For a shorter text every block uses only a part of its place. Blocks that do not overlap at their full size do not overlap when they are smaller.
 
 It would be possible to do better. If all sizes grow in proportion to T, the plan for T = 64 is the plan for 128 with all positions halved. Then a short text needs a small arena. Here some blocks grow with T · T, and this simple rule fails. A server with many contexts could keep a few plans for different lengths. We stay with one.
 
-## 17.6 For which length shall we tune?
+## 17.7 Any number of pictures
+
+Now we have all that is needed for the question from the end of Chapter 16. Must we build 64 engines for batches of 1 to 64 pictures?
+
+In the picture network, T is the number of pictures. The file from PyTorch was written for one, and a reshape in it says [1, 1, 32, 32]. We replace the first number of every reshape by −1, "as many as there are". And the rules of §17.4 lack two operations, the convolution and the mean over a picture. Both let the first dimension pass through:
+
+<!-- code:lib/openpictures.js#rules -->
+```js
+// two more rules for names: the first dimension passes through
+Object.assign(D.RULE, {
+  conv: ([a, w], { stride, pad }) => [a[0], w[0],
+    ...[2, 3].map((i) =>
+      Math.floor((a[i] + 2 * pad - w[i]) / stride) + 1)],
+  mean: ([a], { axes }) => a.filter((_, i) => !axes.includes(i)),
+});
+```
+
+```text
+%84 = reshape %149 shape=[-1,1,32,32]     : f32[T, 1, 32, 32]
+%116 = conv %84, %135 stride=1 pad=2      : f32[T, 8, 32, 32]
+```
+
+This is the easiest kind of open index. The loop over pictures, `n`, is the outermost loop of every kernel. No tile is ever formed over it, so no work is left over. And since `n` is also the first index of every tensor, the distances would be the same for every T anyway. The generator, the planner and the runtime do not notice that this T counts pictures and not characters.
+
+| pictures in the batch | time per picture |
+|---:|---:|
+| 1 | {{us(dynamic.pictures.us[1], 0)}} |
+| 7 | {{us(dynamic.pictures.us[7], 0)}} |
+| 40 | {{us(dynamic.pictures.us[40], 0)}} |
+| 64 | {{us(dynamic.pictures.us[64], 0)}} |
+| built for one picture, same kernels | {{us(dynamic.pictures.us.fixed, 0)}} |
+
+So the answer is no. One engine takes them all, and every picture costs as much as in an engine that was built for it. That a batch saves nothing here is no surprise: this machine has one core, and there are no orders to a device that could be shared (§16.4).
+
+It has two disadvantages. The arena is planned for 64 pictures and takes {{kb(dynamic.pictures.arena)}}, for every context. And I have used only one of the methods of Chapter 9 for the convolutions, the one with the channels next to each other. The others were written for a single picture. That is why this engine is slower than the best one of Chapter 11. Each of them could be opened in the same way.
+
+## 17.8 For which length shall we tune?
 
 The fastest kernel for a long text need not be the fastest for a short one. The product of all q with all k is the best example. The rows of k that belong to neighbouring places are far apart in memory, so a vector of them has to be collected number by number. Alternatively, a first small kernel copies them, so that they become neighbours. For a single character, the copy takes longer than it saves:
 
@@ -228,15 +287,16 @@ What do profiles bring in our case? I built three engines: one tuned for T = 1, 
 | T | tuned for 1 | tuned for 128 | two profiles | built for this T only |
 |---:|---:|---:|---:|---:|
 | 1 | {{us(dynamic.us.short[0], 0)}} | {{us(dynamic.us.long[0], 0)}} | {{us(dynamic.us.two[0], 0)}} | {{us(dynamic.fixed[1].us, 0)}} |
+| 8 | {{us(dynamic.us.short[5], 0)}} | {{us(dynamic.us.long[5], 0)}} | {{us(dynamic.us.two[5], 0)}} | {{us(dynamic.fixed[8].us, 0)}} |
 | 16 | {{us(dynamic.us.short[7], 0)}} | {{us(dynamic.us.long[7], 0)}} | {{us(dynamic.us.two[7], 0)}} | {{us(dynamic.fixed[16].us, 0)}} |
 | 64 | {{us(dynamic.us.short[15], 0)}} | {{us(dynamic.us.long[15], 0)}} | {{us(dynamic.us.two[15], 0)}} | {{us(dynamic.fixed[64].us, 0)}} |
 | 128 | {{us(dynamic.us.short[20], 0)}} | {{us(dynamic.us.long[20], 0)}} | {{us(dynamic.us.two[20], 0)}} | {{us(dynamic.fixed[128].us, 0)}} |
 
-The wrong length costs a lot: tuned for a single character, the engine needs about 40 % more time for a long text. The other way round, almost nothing is lost. If T is smaller than a tile, the work falls to the loops for the rest, and these are what a kernel for short texts would look like anyway. So one profile, tuned for long texts, is enough for this network and this machine. That was not to be expected, and it is a reason to measure before one adds a second profile.
+The wrong length costs a lot: tuned for a single character, the engine needs about 40 % more time for a long text. The other way round, almost nothing is lost. In the first table the kernel with the copy takes three times as long for one character. But that is a difference of 0.3 µs, and the network has two such kernels among 43. In a request of 13 µs it cannot be seen. At T = 8 it is the same. So one profile, tuned for long texts, is enough for this network and this machine. That was not to be expected, and it is a reason to measure before one adds a second profile.
 
 The last column is the other surprise. An open engine is hardly slower than one that was built for a single length and knows every number.
 
-## 17.7 The file and the runtime
+## 17.9 The file and the runtime
 
 The engine file needs three new fields: the range of T, the profiles, and in the calls the word `"T"` where the length has to be inserted.
 
@@ -278,7 +338,7 @@ function context(engine) {
 
 `run` begins with a check. The kernels trust their last argument. With T = 129 they would write behind the end of a block, into the next one, without any error. A condition that must hold for compiled code to be valid is often called a guard. If it does not hold, something else must be ready. Ours refuses. PyTorch, which compiles while the program is running, checks such guards before every call, and compiles again if one fails ([its documentation](lab:demo?id=torchdynamic)).
 
-## 17.8 Is it worth it?
+## 17.10 Is it worth it?
 
 There are three simpler ways to deal with texts of different lengths.
 
@@ -299,9 +359,9 @@ If all lengths are equally frequent, the open engine needs {{times(dynamic.fixed
 
 Padding is not always bad. A GPU often processes texts of different lengths in one batch, and then all have to be brought to the same length anyway. It is best to put texts of similar length together.
 
-> **Exercise.** Why does the red line rise faster than in proportion to T? From 64 to 128 characters the time grows by a factor of {{times(dynamic.us.long[20], dynamic.us.long[15])}}. Most kernels do twice the work for twice the length. But the number of pairs of places is T · T, and it becomes four times as large.
+> **Exercise.** From 64 to 128 characters the time grows by a factor of {{times(dynamic.us.long[20], dynamic.us.long[15])}} and not of 2. Which part of the network is responsible? You should find a matrix that has no fixed side. *Why?* Most kernels do twice the work for twice the length. But the number of pairs of places is T · T, and it becomes four times as large.
 
-## 17.9 Sizes that depend on the numbers
+## 17.11 Sizes that depend on the numbers
 
 T is known as soon as the request is there. For some operations even that is not enough. Suppose we want a list of all places where the network is unsure, where even its best guess has a share of less than one half. How long will this list be? That can only be said when it is finished.
 
@@ -331,7 +391,7 @@ Whatever comes after it is open in a new dimension, whose name is not T and whos
 
 ### Where the compiler stands
 
-There are now two networks, and one compiler for both.
+There are now three networks. The digits and the pictures are still built for one shape. The text network has an engine that is open.
 
 ```text
 $ minirt time text --chapter 17
@@ -339,7 +399,7 @@ chapter                      kernels      T = 1     T = 16    T = 128   memory
 {{standText(17)}}
 ```
 
-## 17.10 Toward a reusable API
+## 17.12 Toward a reusable API
 
 ```js
 // lib/dims.js
@@ -359,6 +419,7 @@ This ends the fourth part. An engine now plans its memory, can be stored and loa
 ## Key points
 
 - A dimension can have a name. The rules of shape inference then prove that a network fits for every length, and not only for the one that was tried.
+- Attention computes for every place how well its question fits the key of each other place, turns the fits into shares, and adds up the values with these shares.
 - With the distances of the largest size, addresses do not depend on T. Only the ends of loops do, and T becomes an argument of the kernel.
 - Work that does not fill a tile needs its own piece of code. With two open indices there are four pieces.
 - The memory plan for the largest size is valid for all smaller ones.

@@ -97,26 +97,33 @@ function engine(built) {
     kernels, end, arenaBytes: end - arena };
 }
 //#endregion
+//#region place
+// where block b of program i is, for one text. kept: the address of
+// each of its four matrices with keys and values
+function place(e, kept, i, b) {
+  const { data, name } = e.parts[i].blocks[b], plan = e.plans[i];
+  if (data) return e.weightAt.get(data);  // a weight: for all texts
+  if (name in kept) return kept[name];    // persistent: for this text
+  return e.arena + plan.at[b] - plan.base;      // for this step only
+}
+//#endregion
 //#region session
 // one text. Its keys and values stay where they are between two calls
 function session(e) {
   const names = [...e.read.fn.keep.values()], each = 4 * X.N * X.D;
-  const state = Object.fromEntries(names.map((n, i) =>
+  const kept = Object.fromEntries(names.map((n, i) =>
     [n, e.end + i * each]));
   e.end += names.length * each;
   const more = e.end - e.memory.buffer.byteLength;
   if (more > 0) e.memory.grow(Math.ceil(more / 65536));
-  const [read, add] = e.parts.map((p, i) => {
-    const place = (b) => (p.blocks[b].data
-      ? e.weightAt.get(p.blocks[b].data) : state[p.blocks[b].name]
-        ?? e.arena + e.plans[i].at[b] - e.plans[i].base);
-    return { x: place(p.input), y: place(p.output),
-      calls: p.calls.map((c) => {
-        const a = c.args.map((q) => (q === 'T' ? q : place(q.block)));
-        return (T) => e.kernels[c.kernel](...a.map((q) =>
-          (q === 'T' ? T : q)));
-      }) };
-  });
+  const [read, add] = e.parts.map((p, i) => ({
+    x: place(e, kept, i, p.input), y: place(e, kept, i, p.output),
+    calls: p.calls.map((c) => {
+      const a = c.args.map((q) =>
+        (q === 'T' ? q : place(e, kept, i, q.block)));
+      return (T) => e.kernels[c.kernel](...a.map((q) =>
+        (q === 'T' ? T : q)));
+    }) }));
   const run = ({ x, y, calls }, ids, first, T, row) => {
     if (T > e.max) throw new Error(`no room for more than ${e.max}`);
     X.rows(ids, new Float32Array(e.memory.buffer, x, ids.length * X.D),
@@ -125,7 +132,7 @@ function session(e) {
     text.length = T;
     return new Float32Array(e.memory.buffer, y + 4 * row * X.V, X.V);
   };
-  const text = { length: 0, state,
+  const text = { length: 0, kept,
     // the scores for the next character, after reading ids
     read: (ids) => run(read, ids, 0, ids.length, ids.length - 1),
     // and after one more character

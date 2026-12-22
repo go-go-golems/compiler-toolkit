@@ -31,11 +31,12 @@ const latencies = (times, batches) => batches.flatMap((b) => Array.from({ length
 function facts(times, batches) { const l = latencies(times, batches).slice(Math.floor(times.length / 10)).sort((a, b) => a - b); return { p50: percentile(l, 0.5), p99: percentile(l, 0.99), batch: times.length / batches.length, busy: batches.reduce((s, b) => s + b.end - b.start, 0) / (batches.at(-1).end - times[0]) }; }
 //#region highest
 // the highest rate at which 99 of 100 requests are answered within
-// `limit` µs: halve the interval until it is small
-function highest(policy, limit, random, n = 20000) {
+// `limit` µs: halve the interval until it is small. newRandom() makes
+// a generator, so that every rate is tried with the same luck
+function highest(policy, limit, newRandom, n = 20000) {
   let low = 0, high = 1e6 * policy.most / policy.time(policy.most);
   while (high - low > 0.005 * high) {
-    const rate = (low + high) / 2, times = arrivals(rate, n, random());
+    const rate = (low + high) / 2, times = arrivals(rate, n, newRandom());
     const ok = facts(times, serve(times, policy)).p99 <= limit;
     if (ok) low = rate; else high = rate;
   }

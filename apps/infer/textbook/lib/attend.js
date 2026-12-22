@@ -5,6 +5,22 @@ const refuse = (t) => { throw new Error(t); }; TYPE.attend = ([q, k, v]) => (k[0
 D.RULE.attend = ([q, k, v]) => (D.same(k[0], v[0]) ? q : refuse('keys and values for different places'));
 // only what is read, for the memory plan. The kernel is written by hand
 N.MORE.attend = () => 'y[i,j] = sum(k,l) a[i,j] * b[k,l] * e[k,l]';
+//#region row
+// the new row of one place in one head: q is its question, keys and
+// values are those of all places up to this one
+function newRow(q, keys, values) {
+  const sum = q.map(() => 0);
+  let total = 0;
+  for (let j = 0; j < keys.length; j++) {
+    let fit = 0;
+    for (let c = 0; c < 16; c++) fit += q[c] * keys[j][c];
+    const e = Math.exp(fit / 4);
+    total += e;
+    for (let c = 0; c < 16; c++) sum[c] += e * values[j][c];
+  }
+  return sum.map((s) => s / total);
+}
+//#endregion
 //#region meaning
 // q: a row for each place that is computed, the last ones of the text.
 // k and v: a row for every place up to now
@@ -78,4 +94,4 @@ function dots(t, rows) { const { b, vec } = t, s = rows.map((r) => r.map(([p, q]
 const across = (t, x) => { const { b } = t, l = (n) => b['v128.extract_lane'](x, { shape: 'f32x4', lane: n }); return b['f32.add'](b['f32.add'](l(0), l(1)), b['f32.add'](l(2), l(3))); };
 // e^(fit / 4), and 0 for places after row: left says how many places j + 0, j + 1, … are allowed after j
 function share(t, fit, left) { const { b, splat, vec, num, i } = t, e = E.expv(t, vec('mul', fit, splat(num(1 / Math.sqrt(S))))), n = [0, 1, 2, 3].reduce((v, r) => (r ? b['v128.replace_lane'](v, i(r), { shape: 'i32x4', lane: r }) : v), splat(i(0), 'i32x4')), ok = b['v128.compare'](n, splat(left, 'i32x4'), { shape: 'i32x4', operation: 'le_s' }); return b['v128.binop'](e, ok, { shape: 'v128', operation: 'and' }); }
-module.exports = { pass, rules: attention, kernel };
+module.exports = { pass, rules: attention, kernel, newRow };

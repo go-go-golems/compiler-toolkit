@@ -1,4 +1,4 @@
-// Figure 16.2: copying and computing in one stream and in three. The times are invented.
+// Figure 16.3: copying and computing in one stream and in three. The times are invented.
 const S = require('../_svg.js');
 module.exports = () => {
   const IN = 4, RUN = 10, OUT = 2, X0 = 120, u = 9.6; let s = '', y = 26; const box = (x, w, yy, n, cls) => S.rect(X0 + x * u, yy, w * u - 1, 18, cls) + `<text x="${S.r(X0 + (x + w / 2) * u)}" y="${yy + 13}" text-anchor="middle" font-size="10.5"${cls === 'f-ink' ? ' style="fill:var(--paper,#fff)"' : ''}>${n}</text>`; s += S.text(14, y - 10, 'one stream', 'b'); for (let r = 0; r < 3; r++) { const t = r * 16; s += box(t, IN, y, r + 1, 'f-fill') + box(t + IN, RUN, y, r + 1, 'f-ink') + box(t + IN + RUN, OUT, y, r + 1, 'f-fill2'); } s += S.text(X0 + 48 * u + 6, y + 13, '48 µs', 'b'); y += 56; s += S.text(14, y - 10, 'three streams', 'b'); ['copy in', 'compute', 'copy out'].forEach((n, i) => { s += S.text(X0 - 8, y + 13 + i * 22, n, '', 'end'); });

@@ -31,6 +31,7 @@ function bounds(body, ends, T) {
   return body.map((s) => {
     if (s.s !== 'for') return s;
     const inner = { ...s, body: bounds(s.body, ends, T) };
+    // the loop over tiles of j is called jj, and belongs to j
     const v = s.v in ends ? s.v : s.v.slice(s.v.length / 2);
     const end = ends[v];
     if (!end) return inner;

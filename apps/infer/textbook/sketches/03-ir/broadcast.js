@@ -1,0 +1,23 @@
+// The broadcasting rule on two shapes of your choice: which element of a and of b each result is made from.
+const D = require('book:lib/draw'), { broadcast } = require('book:lib/ir');
+exports.meta = {
+  title: 'Two shapes, one sum', chapter: '3', size: [640, 410], still: true,
+  about: 'a + b for shapes that differ. Pale cells are repeats: they exist only in the rule, not in memory. Point at a cell of the result to see where it comes from.',
+  params: { arows: { value: 3, min: 1, max: 5, step: 1, label: 'rows of a' }, acols: { value: 4, min: 1, max: 6, step: 1, label: 'columns of a' }, brows: { value: 'none', options: ['none', 1, 2, 3, 4, 5], label: 'rows of b (none: b has one dimension)' }, bcols: { value: 4, min: 1, max: 6, step: 1, label: 'columns of b' } },
+};
+exports.draw = (ctx, env) => {
+  const p = env.params, a = [p.arows, p.acols], b = p.brows === 'none' ? [p.bcols] : [+p.brows, p.bcols], out = broadcast(a, b), c = 27; D.clear(ctx, env.w, env.h);
+  D.text(ctx, `[${a.join(', ')}] + [${b.join(', ')}] = ${out ? `[${out.join(', ')}]` : 'refused'}`, 20, 30, { size: 17, bold: true, color: out ? D.C.ink : D.C.acc });
+  // the shapes lined up at the right
+  D.label(ctx, 'lined up at the right', 20, 60); const B = b.length === 1 ? [null, b[0]] : b;
+  [['a', a], ['b', B]].forEach(([n, s], r) => { D.text(ctx, n, 24, 82 + 24 * r, { bold: true }); s.forEach((v, d) => { const x = 50 + 44 * d; D.box(ctx, x, 66 + 24 * r, 40, 22, v === null ? D.C.fill : D.C.paper, D.C.ink); D.text(ctx, v === null ? '–' : v, x + 20, 81 + 24 * r, { align: 'center', color: v === null ? D.C.mut : D.C.ink }); }); });
+  [0, 1].forEach((d) => { const u = a[d], v = B[d] ?? 1, ok = u === v || u === 1 || v === 1; D.text(ctx, ok ? (u === v ? 'equal' : B[d] === null ? 'missing' : `1 repeats`) : 'clash', 70 + 44 * d, 130, { align: 'center', size: 9, color: ok ? D.C.mut : D.C.acc, bold: !ok }); });
+  const val = { a: (i, j) => 10 * (i + 1) + j + 1, b: (i, j) => (b.length === 1 ? j + 1 : 100 * (i + 1) + (j + 1) * 100 * (b[0] === 1 ? 1 : 0.1)) | 0 };
+  if (!out) { const d = [0, 1].find((q) => a[q] !== (B[q] ?? 1) && a[q] !== 1 && (B[q] ?? 1) !== 1); D.para(ctx, `In the ${d ? 'last' : 'first'} position ${a[d]} meets ${B[d]}. The lengths differ and neither is 1, so there is no rule for which numbers belong together. Change one of the sliders.`, 190, 80, 420, { size: 12.5, lead: 19 }); return; }
+  const [M, N] = out, X = [20, 230, 440], y = 176, w = Math.min(c, 186 / N), at = { i: Math.floor((env.mouse.y - y) / w), j: Math.floor((env.mouse.x - X[2]) / w) }, on = at.i >= 0 && at.i < M && at.j >= 0 && at.j < N, src = (s, i, j) => { const [m, n] = s.length === 1 ? [1, s[0]] : s; return [m === 1 ? 0 : i, n === 1 ? 0 : j]; };
+  [['a', a, val.a], ['b', b, val.b]].forEach(([name, s, f], q) => { D.text(ctx, name, X[q], y - 10, { bold: true, size: 13 }); for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const [si, sj] = src(s, i, j), real = si === i && sj === j, hot = on && at.i === i && at.j === j, from = on && real && src(s, at.i, at.j).join() === [i, j].join(); D.box(ctx, X[q] + j * w, y + i * w, w - 2, w - 2, from ? D.C.acc : real ? D.C.fill2 : D.C.paper, hot ? D.C.acc : real ? D.C.ink : D.C.hair); D.text(ctx, f(si, sj), X[q] + j * w + (w - 2) / 2, y + i * w + w / 2 + 3, { align: 'center', size: 9.5, color: from ? D.C.paper : real ? D.C.ink : '#a8a8a8' }); } });
+  D.text(ctx, '+', 212, y + M * w / 2 + 4, { size: 16 }); D.text(ctx, '=', 422, y + M * w / 2 + 4, { size: 16 }); D.text(ctx, 'a + b', X[2], y - 10, { bold: true, size: 13 });
+  for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const hot = on && at.i === i && at.j === j; D.box(ctx, X[2] + j * w, y + i * w, w - 2, w - 2, hot ? D.C.acc : D.C.paper, hot ? D.C.acc : D.C.ink); D.text(ctx, val.a(...src(a, i, j)) + val.b(...src(b, i, j)), X[2] + j * w + (w - 2) / 2, y + i * w + w / 2 + 3, { align: 'center', size: 9.5, color: hot ? D.C.paper : D.C.ink }); }
+  const sz = (s) => s.reduce((u, v) => u * v, 1); D.text(ctx, on ? `element (${at.i}, ${at.j}) = a(${src(a, at.i, at.j)}) + b(${src(b, at.i, at.j)})` : `b has ${sz(b)} number${sz(b) > 1 ? 's' : ''} in memory and is used ${M * N} times.`, 20, 352, { bold: true, size: 12.5 });
+  const old = a.join() === out.join() && (b.length === 1 || b[0] === 1) && b[b.length - 1] === N; D.text(ctx, old ? 'Chapter 1’s add kernel gets this right: b has one number per column.' : a.join() !== out.join() || sz(b) === 1 || b.join() === out.join() ? 'Chapter 1’s rule did not allow this shape.' : 'Chapter 1’s add kernel, which takes b’s numbers in turn, gets this wrong (§3.3).', 20, 376, { color: old ? D.C.mut : D.C.acc });
+};

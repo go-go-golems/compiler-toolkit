@@ -59,9 +59,10 @@ class Bench {
       else if (e.key === 'Tab') { e.preventDefault(); const a = this.ta.selectionStart; this.ta.setRangeText('  ', a, this.ta.selectionEnd, 'end'); this.paint(null); }
     });
     const pt = (e) => { const r = this.cv.getBoundingClientRect(); this.mouse.x = (e.clientX - r.left) / r.width * this.W; this.mouse.y = (e.clientY - r.top) / r.height * this.H; };
-    this.cv.addEventListener('pointermove', (e) => { pt(e); if (!this.playing) this.draw(); });
-    this.cv.addEventListener('pointerdown', (e) => { pt(e); this.mouse.down = true; this.cv.setPointerCapture(e.pointerId); if (!this.playing) this.draw(); });
-    this.cv.addEventListener('pointerup', () => { this.mouse.down = false; });
+    this.cv.addEventListener('pointermove', (e) => { pt(e); this.pointer('move'); if (!this.playing || this.meta?.still) this.draw(); });
+    this.cv.addEventListener('pointerdown', (e) => { pt(e); this.mouse.down = true; this.cv.setPointerCapture(e.pointerId); this.pointer('down'); if (!this.playing || this.meta?.still) this.draw(); });
+    this.cv.addEventListener('pointerup', () => { this.mouse.down = false; this.pointer('up'); if (this.meta?.still) this.draw(); });
+    this.cv.addEventListener('pointerleave', () => { this.mouse.x = this.mouse.y = -1e4; if (this.meta?.still) this.draw(); });
     this.tl = {}; this.tlr = $('.tl-r', el);
     this.tlr.addEventListener('input', () => this.stepTo(+this.tlr.value));
     el.addEventListener('keydown', (e) => {
@@ -75,6 +76,12 @@ class Bench {
     const sel = $('select', this.el);
     sel.innerHTML = ids.map((id) => `<option value="${esc(id)}">${esc(BOOK.sketches[id].title)}</option>`).join('');
     if (this.id && ids.includes(this.id)) sel.value = this.id;
+  }
+  // a sketch may export pointer(env, 'down' | 'move' | 'up'): it changes env.state or env.params, and returns true when a
+  // parameter changed, so that the controls are redrawn
+  pointer(type) {
+    const m = this.mod; if (!m || !m.pointer || this.err) return;
+    try { if (m.pointer({ w: this.W, h: this.H, t: this.t, params: this.params, state: this.state, mouse: this.mouse }, type)) this.buildParams(); } catch (e) { this.setErr(e); }
   }
   stepTo(k) {
     if (this.tl.n == null || !this.meta.params || !('step' in this.meta.params)) return;
@@ -135,7 +142,7 @@ class Bench {
     try { mod = compile(src); } catch (e) { this.setErr(e); return false; }
     this.mod = mod; this.meta = mod.meta || {};
     const [W, H] = this.meta.size || [480, 320];
-    this.W = W; this.H = H;
+    this.W = W; this.H = H; this.cv.style.touchAction = this.meta.touch || (mod.pointer ? 'manipulation' : '');
     const prev = this.params || {};
     this.params = {};
     for (const [k, v] of Object.entries(this.meta.params || {})) this.params[k] = v && typeof v === 'object' && 'value' in v ? v.value : v;
@@ -144,7 +151,7 @@ class Bench {
     this.fit();
     $('.bhead .about', this.el).textContent = this.meta.about || BOOK.sketches[this.id].about || '';
     this.buildParams(); this.err = null; this.setErr(null); this.setup();
-    this.t = 0; this.frame = 0; this.slow = false; this.nextAt = 0; this.mouse = { x: W / 2, y: H / 2, down: false };
+    this.t = 0; this.frame = 0; this.slow = false; this.nextAt = 0; this.mouse = { x: -1e4, y: -1e4, down: false };
     if (this.params.step >= 0) { this.playing = false; $('[data-a=play]', this.el).textContent = 'Play'; } else this.resume();
     this.draw();
     return true;
@@ -284,6 +291,7 @@ function watchSections() {
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const m = h.match(/^ch([0-9A-Z]+)(?:-(.+))?$/);
+  if (current && /^play\b/.test(h)) return;            // a page an extension shows over the book
   if (m) show(m[1], m[2]); else show(store.get('last') ?? BOOK.chapters[0].n);
   if (current) store.set('last', current.n);
 }
@@ -306,6 +314,7 @@ document.addEventListener('click', (e) => {
   const m = a.dataset.lab.match(/^lab:([a-z]+)\?(.*)$/); if (!m) return;
   const q = Object.fromEntries(m[2].split('&').map((kv) => kv.split('=').map(decodeURIComponent)));
   if (m[1] === 'sketch') { const { id, ...rest } = q; $('#refs').innerHTML = ''; bench.open(id, rest); openBench(); benchpane.scrollTop = 0; }
+  else if (m[1] === 'play') { const { id, ...rest } = q; location.hash = 'play-' + id + Object.entries(rest).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join(''); }
   else if (m[1] === 'book') location.hash = 'ch' + q.ch + (q.sec ? '-' + q.sec : '');
   else if (m[1] === 'demo' || m[1] === 'ref') { $('#refs').innerHTML = refCard(q.id); openBench(); benchpane.scrollTop = 0; }
 });

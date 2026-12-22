@@ -1,0 +1,20 @@
+// Total time until the n-th answer, for programs that prepare more or less before the first one.
+const D = require('book:lib/draw'), M = require('book:lib/measured');
+exports.meta = {
+  title: 'When does building pay?', chapter: '2', size: [640, 420], still: true,
+  about: 'A line for each way to answer n requests after a start: preparation first, then a constant time per request. Move the pointer over the picture to read the values. The sliders change the last line, a slow and thorough compiler.',
+  params: { build: { value: 2, min: -2, max: 5, step: 0.1, label: 'thorough build, 10^… ms' }, run: { value: 0.26, min: 0.02, max: 12, step: 0.02, label: 'its request, µs' }, file: { value: false, label: 'its build was done earlier, into a file' } },
+};
+const e = M.engine;
+exports.draw = (ctx, env) => {
+  const { build, run, file } = env.params, lines = [['framework, no build', 0, e.run.eager / 1000, '#8a8a8a', [2, 3]], ['first engine, built at the start', e.phases.build / 1000, e.run.engine2 / 1000, D.C.ink, [6, 4]], ['first engine, from its file', e.phases.load / 1000, e.run.engine2 / 1000, D.C.ink, []], [file ? 'thorough engine, from its file' : 'thorough engine, built at the start', file ? e.phases.load / 1000 : 1000 * 10 ** build, run, D.C.acc, []]];
+  const nHi = 1e9, tLo = 1, tHi = 1e10, X = (n) => 70 + 400 * Math.log(n) / Math.log(nHi), Y = (t) => 330 - 290 * Math.log(Math.max(tLo, Math.min(tHi, t)) / tLo) / Math.log(tHi / tLo), us = (t) => (t < 1000 ? `${t < 10 ? t.toFixed(1) : t.toFixed(0)} µs` : t < 1e6 ? `${(t / 1000).toPrecision(3)} ms` : t < 6e7 ? `${(t / 1e6).toPrecision(3)} s` : t < 3.6e9 ? `${(t / 6e7).toPrecision(3)} min` : `${(t / 3.6e9).toPrecision(3)} h`);
+  D.clear(ctx, env.w, env.h); D.label(ctx, 'total time until answer n', 70, 26);
+  for (const [t, n] of [[1, '1 µs'], [1e3, '1 ms'], [1e6, '1 s'], [6e7, '1 min'], [3.6e9, '1 h']]) { D.rule(ctx, 70, Y(t), 470, Y(t), D.C.hair); D.text(ctx, n, 62, Y(t) + 4, { align: 'right', color: D.C.mut }); }
+  for (let k = 0; k <= 9; k += 1) { D.rule(ctx, X(10 ** k), 40, X(10 ** k), 330, D.C.rule); if (k % 3 === 0) D.text(ctx, ['1', '1,000', '1 million', '1 billion'][k / 3], X(10 ** k), 346, { align: 'center', color: D.C.mut }); } D.text(ctx, 'answers, n', 470, 362, { align: 'right', color: D.C.mut });
+  for (const [, a, b, col, dash] of lines) { ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.setLineDash(dash); ctx.beginPath(); for (let k = 0; k <= 9; k += 0.05) { const n = 10 ** k; ctx[k ? 'lineTo' : 'moveTo'](X(n), Y(a + b * n)); } ctx.stroke(); ctx.setLineDash([]); }
+  const over = D.inside(env.mouse, 70, 30, 401, 305), n = over ? Math.max(1, Math.round(nHi ** ((env.mouse.x - 70) / 400))) : 1000; D.rule(ctx, X(n), 40, X(n), 330, D.C.mut); D.text(ctx, `after ${n.toLocaleString('en', { maximumSignificantDigits: 3 })} answers`, 488, 48, { bold: true });
+  const least = Math.min(...lines.map(([, a, b]) => a + b * n)); lines.forEach(([name, a, b, col, dash], i) => { const y = 70 + 52 * i, t = a + b * n; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(488, y); ctx.lineTo(512, y); ctx.stroke(); ctx.setLineDash([]); const [p, q] = name.split(', '); D.text(ctx, p, 518, y + 4, { size: 10.5, color: col }); D.text(ctx, q, 518, y + 17, { size: 10, color: D.C.mut }); D.text(ctx, us(t), 518, y + 32, { bold: true, color: t === least ? D.C.acc : D.C.ink }); });
+  const [, a1, b1] = lines[2], [, a2, b2] = lines[3], cross = (a2 - a1) / (b1 - b2); D.text(ctx, b2 >= b1 ? 'The thorough engine is not faster per request. It never pays.' : cross <= 1 ? 'The thorough engine wins from the first answer on.' : `The thorough build has paid for itself after ${Math.ceil(cross).toLocaleString('en', { maximumSignificantDigits: 3 })} answers.`, 20, 392, { bold: true, size: 12.5 });
+  D.text(ctx, `The first engine needs ${(e.phases.build / 1000).toFixed(0)} µs to build and ${(e.phases.load / 1000).toFixed(0)} µs to load (measured, §2.8).`, 20, 411, { color: D.C.mut });
+};

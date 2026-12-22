@@ -486,7 +486,7 @@ The guides are tests as well: `guide.test.ts` runs every example of both.
 | `apps/typed`, the pass `div-to-shift`, which is wrong on purpose | wrong: `-1 / 8` is 0, `-1 >> 3` is -1 | |
 | `apps/egraph`, the equations as rules | all 3 right | 0.1 s |
 | the rule `clamp-clamp` in the toolkit's guide | **wrong**, corrected since | |
-| Mid's passes on 3,000 random functions | 17,966 of 18,000 comparisons right, 34 open, none wrong | 2 to 20 ms each |
+| Mid's passes on 3,000 random functions | 17,976 of 18,000 comparisons right, 24 open, none wrong | 1 to 21 ms each |
 
 A test in `apps/typed` keeps [its rules proven](../../../apps/typed/test/meanings.test.ts). It also shows what it
 takes for an IR that existed before: about ten lines of meanings.
@@ -496,23 +496,27 @@ whenever the inner range lies above the outer one. With limits from a small list
 places now have the rule from section 6 of the user guide, and the test tries it on ranges in every position.
 
 The passes of Mid were `simplify`, `gvn`, `licm`, `unswitch`, `sr` and the standard plan. All functions had branches.
-A third of them had 64-bit values as well, and a third had loops. Most open results are loops that a pass gave another
-shape. The times are averages. In a separate experiment, both functions were run on random inputs wherever the answer
-was "right": 380,664 runs, and none disagreed.
+A third of them had 64-bit values as well, and a third had loops. The times are averages. Of the 24 open results, 20
+are functions with loops. In 12 of these the loops before and after the pass carry different values, so they cannot be
+matched turn by turn. Wherever the answer was "right", both functions were also run on 20 random inputs: 356,957 runs,
+and none disagreed.
+
+The scripts of these experiments and of the next one are in
+[the ticket CTK-MEANING-001](../../../ttmp/2026/12/22/CTK-MEANING-001--one-meaning-per-op-and-checks-of-rules-lowerings-and-passes/README.md).
 
 ### Is a proof worth more than testing?
 
 It depends on the inputs that a test uses. For 8,000 random functions without loops, one instruction or constant in a
 copy was changed at random. Then the original and the copy were compared in three ways:
 
-| Compared with | Finds | Of 2,347 copies that differ |
+| Compared with | Finds | Of 2,370 copies that differ |
 | --- | --- | --- |
-| 1,000 random inputs | 1,868 | 80% |
-| 1,000 inputs, with every second value at an edge such as 0, -1 or the largest number | 2,301 | 98% |
-| `compare` | 2,347 | all |
+| 1,000 random inputs | 1,922 | 81% |
+| 1,000 inputs, with every second value at an edge such as 0, -1 or the largest number | 2,326 | 98% |
+| `compare` | 2,370 | all |
 
-The other 5,653 copies do the same as the original, because the change was in a value that nothing uses or makes no
-difference. `compare` proved every one of them. It took 3.7 ms on average, and 8 seconds for the slowest.
+The other 5,630 copies do the same as the original, because the change was in a value that nothing uses or makes no
+difference. `compare` proved every one of them. It took 1.5 ms on average, and 1.1 seconds for the slowest.
 
 So inputs at the edges are worth having in any test. What a proof adds is the last 2%, and the certainty that a rule
 is finished.

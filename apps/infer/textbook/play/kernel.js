@@ -1,5 +1,5 @@
 // The kernel playground: the reader's kernel, checked against the definition and timed against the book's.
-const K = require('book:lib/kernels'), K3 = require('book:lib/kernels3'), I = require('book:lib/ir'), T = require('book:lib/testing'), W = require('book:lib/wasm-kernels'), D = require('book:lib/digits'), { tensor, size } = require('book:lib/tensor'), { randomTensor } = require('book:lib/netlang'), { percentile } = require('book:lib/bench');
+const K = require('book:lib/kernels'), K3 = require('book:lib/kernels3'), I = require('book:lib/ir'), T = require('book:lib/testing'), W = require('book:lib/wasm-kernels'), D = require('book:lib/digits'), { tensor, size } = require('book:lib/tensor'), { randomTensor } = require('book:lib/netlang');
 exports.meta = {
   title: 'Write a kernel', chapters: [1, 3], about: 'Change a kernel and run it. It is first compared with the definition of the operation on 400 random inputs. If it is right, it is timed in your browser on four sizes, beside the book’s kernel. Attempts stay in the table.',
   short: 'Write a matmul, add or relu in JavaScript. It is checked, then raced against the book’s kernel.',
@@ -20,7 +20,7 @@ const START = {
 const SIZES = { matmul: [['digit picture, [1, 64] · [64, 32]', () => [D.image(7), D.weights.W1]], ['[1, 256] · [256, 256]', () => [randomTensor([1, 256], 1), randomTensor([256, 256], 2)]], ['[32, 32] · [32, 32]', () => [randomTensor([32, 32], 3), randomTensor([32, 32], 4)]], ['[128, 128] · [128, 128]', () => [randomTensor([128, 128], 5), randomTensor([128, 128], 6)]]], add: [['[1, 32] + [32]', () => [randomTensor([1, 32], 1), randomTensor([32], 2)]], ['[64, 64] + [64]', () => [randomTensor([64, 64], 1), randomTensor([64], 2)]], ['[64, 64] + [64, 64]', () => [randomTensor([64, 64], 1), randomTensor([64, 64], 2)]], ['[64, 64] + [64, 1]', () => [randomTensor([64, 64], 1), randomTensor([64, 1], 2)]]], relu: [['32 numbers', () => [randomTensor([1, 32], 1)]], ['1,024 numbers', () => [randomTensor([1, 1024], 2)]], ['65,536 numbers', () => [randomTensor([256, 256], 3)]]] };
 const flops = (op, args, out) => (op === 'matmul' ? 2 * size(out) * args[0].shape[1] : size(out));
 exports.mount = (el, api, params) => {
-  const { h } = api; let op = START[params.op] ? params.op : 'matmul', limit = null;
+  const { h } = api; let op = START[params.op] ? params.op : 'matmul', limit = null, turn = 0;
   const verdict = h('p.pg-verdict'), first = h('div'), speed = h('div'), log = h('div'), choose = h('div.pg-row');
   const ed = api.editor({ value: '', rows: 24, label: 'kernel', run: () => run(), onChange: (v) => api.save('src:' + op, v) });
   const fill = (key) => { ed.value = START[op][key]; api.save('src:' + op, ed.value); };
@@ -35,15 +35,29 @@ exports.mount = (el, api, params) => {
     return { worst };
   }
   // both kernels in turns, so that a slow moment of the machine hits both; the best of the rounds
-  function timeAll(mine, theirs) { return SIZES[op].map(([name, make]) => { const args = make(), out = I.MEANING[op](args), f = flops(op, args, out.shape), t = [Infinity, Infinity], per = Math.max(1, Math.round(4e4 / f)); for (let round = 0; round < 8; round++) [mine, theirs].forEach((k, i) => { const s = []; for (let q = 0; q < 14; q++) { const t0 = performance.now(); for (let z = 0; z < per * 6; z++) k(out, ...args); s.push((performance.now() - t0) * 1e6 / (per * 6)); } t[i] = Math.min(t[i], percentile(s.sort((x, y) => x - y), 0.25)); }); return { name, mine: t[0], theirs: t[1], f }; }); }
+  // about 60 ms per kernel and size, in small pieces, so that the page stays alive in between
+  async function timeAll(mine, theirs, wanted) {
+    const rows = [], once = (k, out, args, n) => { const t0 = performance.now(); for (let z = 0; z < n; z++) k(out, ...args); return performance.now() - t0; };
+    for (const [name, make] of SIZES[op]) {
+      const args = make(), out = I.MEANING[op](args), f = flops(op, args, out.shape), t = [Infinity, Infinity]; let n = 1;
+      while (once(theirs, out, args, n) < 1 && n < 1e6) n *= 2;
+      for (let round = 0; round < 6; round++) {
+        [mine, theirs].forEach((k, i) => { const until = performance.now() + 10; do t[i] = Math.min(t[i], once(k, out, args, n) * 1e6 / n); while (performance.now() < until); });
+        await new Promise((go) => setTimeout(go, 0)); if (!wanted()) return null;
+      }
+      rows.push({ name, mine: t[0], theirs: t[1], f });
+    }
+    return rows;
+  }
   const peak = () => { if (limit === null) { try { const w = W.instantiate(W.peak); let best = 0; for (let i = 0; i < 30; i++) { const t0 = performance.now(); w.run(200000, 0); const dt = performance.now() - t0; best = Math.max(best, 200000 * 12 * 8 / (dt * 1e6)); } limit = Number.isFinite(best) ? best : 0; } catch (e) { limit = 0; } } return limit; };
   function run() {
+    turn++;
     api.put(first); api.put(speed); ed.mark(null, ''); let kernel, raw; const tick = api.ticker(3e6);
     try { kernel = build(api.guard(ed.value), tick); raw = build(ed.value); } catch (e) { ed.mark(null, e.message); say('This is not a program yet.', true); return; }
     let c; try { c = checkIt(kernel, tick); } catch (e) { ed.mark(null, e.message); say('The kernel stopped with an error.', true); return; }
     if (c.bad) { api.goal(2); say(`Wrong. Input ${c.n} of 400 shows it.`, true); const wrong = (i, j) => !(T.distance([c.out.data[i * c.want.shape[1] + j]], [c.want.data[i * c.want.shape[1] + j]]) <= 1), show = (t, title, w) => { const s = t.shape.length === 1 ? [1, t.shape[0]] : t.shape; return api.matrix(t.data, ...s, { cell: 22, top: 6, title: `${title} [${t.shape.join(', ')}]`, wrong: w }); }; api.add(first, h('div.pg-row.top', {}, show(c.args[0], 'a'), c.args[1] && show(c.args[1], 'b')), h('div.pg-row.top', {}, show(c.want, 'by the definition'), show(c.out, 'by your kernel', wrong)), h('p', {}, 'Point at a cell to read its number. The output was filled with 777 before, so an element that was never written shows that value.')); record('wrong', null); return; }
     say(`Right on all 400 inputs. The largest difference is ${(100 * c.worst).toFixed(c.worst < 0.1 ? 1 : 0)} % of the tolerance.`); api.add(speed, h('p', {}, 'Measuring …'));
-    setTimeout(() => { if (!api.alive.on) return; const base = op === 'matmul' ? K.matmul : op === 'add' ? K3.add : K.relu, rows = timeAll(raw, base), P = op === 'matmul' ? peak() : 0; api.put(speed, ...rows.flatMap((r) => [h('p', {}, h('b', {}, r.name), `: ${(r.theirs / r.mine).toFixed(2)} times as fast as the book’s`), api.bars([{ label: 'yours', value: r.f / r.mine, text: `${(r.f / r.mine).toFixed(2)} GFLOP/s, ${api.us(r.mine)}`, hot: r.mine < r.theirs * 0.95 }, { label: 'the book’s', value: r.f / r.theirs, text: `${(r.f / r.theirs).toFixed(2)} GFLOP/s, ${api.us(r.theirs)}`, pale: true }])]), P ? h('p', {}, `For comparison, WebAssembly’s vector instructions reach ${P.toFixed(0)} GFLOP/s in this browser.`) : null); record('right', rows); if (op === 'matmul') { if (rows[3].theirs / rows[3].mine >= 2) api.goal(0); if (/===?\s*0|!v\b/.test(ed.value) && rows[0].theirs / rows[0].mine > 1.05) api.goal(1); if (!/fround/.test(ed.value.replace(/^.*const f = Math\.fround.*$/m, '')) && !/\bf\(/.test(ed.value)) api.goal(3); } }, 40);
+    const mineTurn = ++turn; setTimeout(async () => { if (!api.alive.on || mineTurn !== turn) return; const base = op === 'matmul' ? K.matmul : op === 'add' ? K3.add : K.relu, rows = await timeAll(raw, base, () => api.alive.on && mineTurn === turn); if (!rows) return; const P = op === 'matmul' ? peak() : 0; api.put(speed, ...rows.flatMap((r) => [h('p', {}, h('b', {}, r.name), `: ${(r.theirs / r.mine).toFixed(2)} times as fast as the book’s`), api.bars([{ label: 'yours', value: r.f / r.mine, text: `${(r.f / r.mine).toFixed(2)} GFLOP/s, ${api.us(r.mine)}`, hot: r.mine < r.theirs * 0.95 }, { label: 'the book’s', value: r.f / r.theirs, text: `${(r.f / r.theirs).toFixed(2)} GFLOP/s, ${api.us(r.theirs)}`, pale: true }])]), P ? h('p', {}, `For comparison, WebAssembly’s vector instructions reach ${P.toFixed(0)} GFLOP/s in this browser.`) : null); record('right', rows); if (op === 'matmul') { if (rows[3].theirs / rows[3].mine >= 2) api.goal(0); if (/===?\s*0|!v\b/.test(ed.value) && rows[0].theirs / rows[0].mine > 1.05) api.goal(1); if (!/fround/.test(ed.value.replace(/^.*const f = Math\.fround.*$/m, '')) && !/\bf\(/.test(ed.value)) api.goal(3); } }, 40);
   }
   function record(result, rows) { const all = api.load('log') || []; const best = rows ? rows.map((r) => (r.theirs / r.mine).toFixed(2)) : []; all.unshift({ op, result, best, text: ed.value.slice(0, 6000) }); const kept = all.filter((a, i) => all.findIndex((b) => b.text === a.text && b.op === a.op) === i).slice(0, 12); api.save('log', kept); list(kept); }
   function list(all) { const mine = all.filter((a) => a.op === op); api.put(log, mine.length ? api.table(['result', ...SIZES[op].map(([n]) => n.split(',').slice(-1)[0].length > 14 || op === 'matmul' ? n.replace('digit picture, ', '') : n), ''], mine.map((a) => ({ cells: [a.result, ...(a.best.length ? a.best.map((b) => b + ' ×') : SIZES[op].map(() => '–')), api.button('take it back', () => { ed.value = a.text; run(); })], cls: a.result === 'wrong' ? 'mut' : '' }))) : h('p', {}, 'None yet. The numbers will say how many times as fast as the book’s kernel each was.')); }

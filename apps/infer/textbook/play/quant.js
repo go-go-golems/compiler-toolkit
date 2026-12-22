@@ -26,9 +26,9 @@ exports.mount = (el, api) => {
   function go() {
     const my = ++id, now = each.map((e) => [...e]), set = { each: now, method, per }; api.save('each', each); let run; say('Compiling …');
     setTimeout(() => {
-      if (my !== id || !api.alive.on) return; const t0 = performance.now(), list = T.pictures(), exact = T.exact(); try { run = T.engine({ each: now, method, perChannel: per }); } catch (e) { say(e.message, true); return; }
+      if (my !== id || !api.alive.on) return; const t0 = performance.now(), list = T.pictures(); try { run = T.engine({ each: now, method, perChannel: per }); } catch (e) { say(e.message, true); return; }
       let i = 0, right = 0, d = 0, m = 0; const other = []; const step = () => {
-        if (my !== id || !api.alive.on) return; const until = performance.now() + 25; while (i < list.length && performance.now() < until) { const y = run(list[i].x), e = exact[i], mean = e.reduce((a, b) => a + b, 0) / 10, a = pick(y), b = pick(e); if (a === list[i].label) right++; if (a !== b) other.push({ i, a, b }); for (let j = 0; j < 10; j++) { d += (y[j] - e[j]) ** 2; m += (e[j] - mean) ** 2; } i++; }
+        if (my !== id || !api.alive.on) return; const until = performance.now() + 25; while (i < list.length && performance.now() < until) { const y = run(list[i].x), e = T.exactOf(i), mean = e.reduce((a, b) => a + b, 0) / 10, a = pick(y), b = pick(e); if (a === list[i].label) right++; if (a !== b) other.push({ i, a, b }); for (let j = 0; j < 10; j++) { d += (y[j] - e[j]) ** 2; m += (e[j] - mean) ** 2; } i++; }
         if (i < list.length) { say(`${right} of ${i} right so far …`); setTimeout(step, 0); return; } done({ ...set, right, error: Math.sqrt(d / m), kb: kb(now) }, other, performance.now() - t0);
       }; step();
     }, 30);

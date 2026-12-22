@@ -540,6 +540,11 @@ placeholders that a script fills.
 - Our network does not need the solver of Chapter 11: every convolution prefers the channels last. The draft hid this. The chapter now
   says so at the start and shows a small network with squeezes, where the greedy choice loses.
 - The race playground printed `NaN` when the browser's timer returned 0 for a short run.
+- `tools/shoot.py 1` ran into its limit twice, always after opening *Write a kernel*. A CPU profile showed 17 s inside `timeAll`: the
+  128 x 128 product ran 1,344 times on the page's own thread. The playground had frozen the page for its readers since Chapter 1, and
+  a test without a time limit had only been slow. Timing now has a budget and yields. *Race* (3.9 s) and *Quantize* (2.3 s) got the
+  same treatment; no playground blocks longer than about a second here.
+- Race spent its whole limit on the warm-up when a program was slow, had no samples, and drew `NaN` again. The warm-up has a limit now.
 
 ### What I learned
 - With 8 bits, the tuned engine (about 205 µs) is still slower than the best one with 32 bits (about 160 µs) on this machine. dot computes

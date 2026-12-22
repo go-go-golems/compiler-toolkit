@@ -17,6 +17,7 @@ function flat(index, shape) {
 // how many values each variable has: from the result, and from indices that are a single variable
 function extents(d, shapes) {
   const n = {}; d.vars.forEach((v, i) => { n[v] = shapes[d.out][i]; }); for (const e of [...N.reads(d.value), ...(d.sum ? N.reads(d.sum.x) : [])]) { const s = shapes[e.buf]; if (!s) throw new Error(`no shape for ${e.buf}`); if (s.length !== e.index.length) throw new Error(`${e.buf} has ${s.length} dimensions, not ${e.index.length}`); e.index.forEach((x, i) => { const t = Object.entries(x.t); if (t.length === 1 && t[0][1] === 1 && x.k === 0 && !L.ATOMS.has(t[0][0])) { const v = t[0][0]; if (n[v] === undefined) n[v] = s[i]; else if (n[v] > s[i]) throw new Error(`${v} runs to ${n[v]}, but ${e.buf} ends at ${s[i]}`); } }); }
+  for (const [v, k] of Object.entries(d.sum?.range ?? {})) n[v] = k;
   for (const v of d.sum?.over ?? []) if (n[v] === undefined) throw new Error(`how far does ${v} run?`); return n;
 }
 // the words of a schedule: 'jj:8' tiles j, 'j:vector' and 'i:unroll' mark the innermost loops, ':thread' the outermost

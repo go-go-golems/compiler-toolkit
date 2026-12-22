@@ -1,7 +1,7 @@
 // lib/notation.js: index notation. parse('y[i,j] = sum(k) a[i,k] * b[k,j]') gives a tree; describe() writes the text for an
 // operation of the IR.
 const L = require('book:lib/lin');
-const TOKEN = /\s*(?:(\d+\.?\d*(?:e-?\d+)?)|([A-Za-z_]\w*'?)|([-+*\/%(),\[\]=]))/y, UNARY = ['exp', 'sqrt', 'abs', 'floor', 'neg'], BINARY = ['max', 'min'];
+const TOKEN = /\s*(?:(\d+\.?\d*(?:e-?\d+)?)|([A-Za-z_]\w*'?)|([-+*\/%(),\[\]=:]))/y, UNARY = ['exp', 'sqrt', 'abs', 'floor', 'neg'], BINARY = ['max', 'min'];
 function parse(source) {
   const toks = []; let p = 0; TOKEN.lastIndex = 0; while (TOKEN.lastIndex < source.length) { const from = TOKEN.lastIndex, m = TOKEN.exec(source); if (!m) { if (!source.slice(from).trim()) break; throw new Error(`cannot read "${source.slice(from).trim().slice(0, 12)}"`); } toks.push(m[1] !== undefined ? { n: +m[1] } : m[2] ? { id: m[2] } : { c: m[3] }); }
   const peek = (c) => toks[p]?.c === c, eat = (c) => { if (!peek(c)) throw new Error(`expected "${c}"${toks[p] ? ` before "${toks[p].id ?? toks[p].c ?? toks[p].n}"` : ' at the end'}`); p++; }, list = (f, end) => { const out = []; if (!peek(end)) do out.push(f()); while (peek(',') && ++p); eat(end); return out; };
@@ -13,7 +13,7 @@ function parse(source) {
   let sum = null;
   const atom = () => {
     const t = toks[p]; if (t?.n !== undefined) { p++; return { op: 'num', v: t.n }; } if (peek('-')) { p++; const a = atom(); return a.op === 'num' ? { op: 'num', v: -a.v } : { op: 'neg', a }; } if (peek('(')) { p++; const e = expr(); eat(')'); return e; } const id = ident();
-    if (id === 'sum' && peek('(')) { p++; if (sum) throw new Error('one sum per kernel'); const over = list(ident, ')'); sum = { over, x: null }; sum.x = product(); return { op: 'sum' }; }
+    if (id === 'sum' && peek('(')) { p++; if (sum) throw new Error('one sum per kernel'); const range = {}, over = list(() => { const v = ident(); if (peek(':')) { p++; range[v] = toks[p++]?.n; if (!(range[v] > 0)) throw new Error(`how far does ${v} run?`); } return v; }, ')'); sum = { over, range, x: null }; sum.x = product(); return { op: 'sum' }; }
     if (UNARY.includes(id) && peek('(')) { p++; const a = expr(); eat(')'); return { op: id, a }; } if (BINARY.includes(id) && peek('(')) { p++; const [a, b] = list(expr, ')'); return { op: id, a, b }; } if (peek('[')) { p++; return { op: 'read', buf: id, index: list(iSum, ']') }; } throw new Error(`"${id}" needs an index: ${id}[…]`);
   };
   const product = () => { let a = atom(); while (peek('*') || peek('/')) { const op = toks[p++].c === '*' ? 'mul' : 'div'; a = { op, a, b: atom() }; } return a; };
@@ -24,7 +24,7 @@ function parse(source) {
 const kids = (e) => [e.a, e.b].filter(Boolean), reads = (e, out = []) => { if (e.op === 'read') out.push(e); for (const k of kids(e)) reads(k, out); return out; };
 const map = (e, f) => { const r = f(e); if (r) return r; const c = { ...e }; if (e.a) c.a = map(e.a, f); if (e.b) c.b = map(e.b, f); return c; };
 const SIGN = { add: '+', sub: '-', mul: '*', div: '/' }, PREC = { add: 1, sub: 1, mul: 2, div: 2 };
-function show(e, d, above = 0) { const s = SIGN[e.op]; if (e.op === 'num') return String(e.v); if (e.op === 'read') return `${e.buf}[${e.index.map((x) => L.text(x).replace(/ /g, '')).join(',')}]`; if (e.op === 'sum') { const t = `sum(${d.sum.over.join(',')}) ${show(d.sum.x, d, 2)}`; return above >= 2 ? `(${t})` : t; } if (s) { const p = PREC[e.op], t = `${show(e.a, d, p)} ${s} ${show(e.b, d, p + 1)}`; return p < above ? `(${t})` : t; } if (e.op === 'neg') return `-${show(e.a, d, 3)}`; return `${e.op}(${kids(e).map((k) => show(k, d)).join(', ')})`; }
+function show(e, d, above = 0) { const s = SIGN[e.op]; if (e.op === 'num') return String(e.v); if (e.op === 'read') return `${e.buf}[${e.index.map((x) => L.text(x).replace(/ /g, '')).join(',')}]`; if (e.op === 'sum') { const t = `sum(${d.sum.over.map((v) => (d.sum.range?.[v] ? `${v}:${d.sum.range[v]}` : v)).join(',')}) ${show(d.sum.x, d, 2)}`; return above >= 2 ? `(${t})` : t; } if (s) { const p = PREC[e.op], t = `${show(e.a, d, p)} ${s} ${show(e.b, d, p + 1)}`; return p < above ? `(${t})` : t; } if (e.op === 'neg') return `-${show(e.a, d, 3)}`; return `${e.op}(${kids(e).map((k) => show(k, d)).join(', ')})`; }
 const print = (d) => `${d.out}[${d.vars.join(',')}] = ${show(d.value, d)}`;
 // the text for one operation: shapes of the arguments, shape of the result, attributes
 const IDX = ['i', 'j', 'l', 'm'], V4 = ['n', 'c', 'p', 'q'];

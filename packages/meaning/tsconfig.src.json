@@ -1,0 +1,8 @@
+{
+  // src/ alone against plain ES2022 with no host types: the checks run wherever the toolkit does.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src"]
+}

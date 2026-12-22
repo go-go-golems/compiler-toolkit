@@ -1,0 +1,32 @@
+{
+  "name": "@go-go-golems/ctk-meaning",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One meaning per op of a task-specific IR, written over Mid's number operations: an interpreter, a lowering to Mid, value ranges, and checks of rewrite rules, lowerings and passes for every input",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "ctk-source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.src.json",
+    "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.3.0",
+    "@go-go-golems/ctk-mid": "0.1.0"
+  },
+  "devDependencies": {
+    "@go-go-golems/ctk-backend": "0.1.0",
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

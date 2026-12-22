@@ -33,6 +33,7 @@ Three examples illustrate the choices in the diagram.
 | --- | --- | --- |
 | [Toolkit](toolkit/README.md) | Define operations and their semantics, rewrite values, compose passes and inspect provenance | [Public API](toolkit/src/index.ts) · [Examples](toolkit/test/examples.test.ts) |
 | [Mid](mid/README.md) | Build a program in static single assignment form with typed block parameters, a module interface and a shared optimizer | [Program builder](mid/src/program.ts) · [Edit an optimization plan](mid/README.md#edit-the-optimizer) |
+| [Meaning](meaning/README.md) | Say once what an op computes, then run it, lower it to Mid, bound its results, and check rewrite rules, lowerings and passes for every input | [User guide](meaning/docs/guide.md) · [Implementation guide](meaning/docs/implementation.md) |
 | [Backend](backend/README.md) | Generate x86-64 or AArch64 assembly, Wasm binaries or RV32 images from Mid | [Generate and call a function](backend/README.md#run-a-generated-webassembly-function) |
 | [Run](run/README.md) | Instantiate a program, supply imports, execute a WASI command or invoke native exports | [Instance lifetime](run/README.md#instance-lifetime) |
 | [RV32](rv32/README.md) | Encode and decode instructions, emulate code images or estimate cycles on the ESP32-P4 | [Instruction records](rv32/README.md#instruction-records) |

@@ -10,7 +10,7 @@ function kernelsOf(fn) {
   const types = verify(fn); if (fn.dims) for (const [v, s] of types) if (!s.dims) Object.defineProperty(s, 'dims', { value: fn.dims.get(v), configurable: true }); // names of dimensions, Chapter 17
   const same = new Map(), root = (v) => (same.has(v) ? root(same.get(v)) : v), out = [], names = new Map(), id = (v) => { if (!names.has(v)) names.set(v, `v${names.size}`); return names.get(v); };
   const view = new Map(); for (const v of fn.values()) { if (v.is('ret') || v.is('weight') || fn.params.includes(v)) continue; if (v.is('reshape')) { same.set(v, v.arg(0)); view.set(v, types.get(v)); continue; }
-    const ins = v.args.map(root), shapes = v.args.map((a) => types.get(a)), text = N.describe(v.kind, shapes, types.get(v), v.attrs); if (!text) throw new Error(`no loops for ${v.kind}`); const raw = N.parse(text), of = (b) => (b === 'x' ? 0 : 'ab'.indexOf(b));
+    const ins = v.args.map(root), shapes = v.args.map((a) => types.get(a)), text = N.describe(v.kind, shapes, types.get(v), v.attrs); if (!text) throw new Error(`no loops for ${v.kind}`); const raw = N.parse(text), of = (b) => (b === 'x' ? 0 : 'abe'.indexOf(b));
     // an argument that went through a reshape is read with the shape of the reshape; the buffer is the same
     const tag = (i) => (v.arg(i) === ins[i] ? id(ins[i]) : `${id(ins[i])}_${types.get(v.arg(i)).join('x')}`), d = { ...mapReads(raw, (e) => ({ ...e, buf: tag(of(e.buf)) })), out: id(v) }; const table = { [id(v)]: types.get(v) }, value = { [id(v)]: v }; v.args.forEach((a, i) => { table[tag(i)] = types.get(a); value[tag(i)] = ins[i]; });
     out.push({ d, out: v, table, value, of: [v], heavy: v.is('conv') || v.is('matmul') ? v : null });

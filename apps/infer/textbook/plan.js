@@ -69,7 +69,9 @@ const plan = {
     ch(18, '18-partition', 'V', 'Models the compiler does not fully support', 'Splitting a graph between the compiler and a library that has every operator, plugins, and where graphs come from.',
       ['pass', 'shape inference', 'convex', 'tactic', 'index notation', 'named dimension', 'captured graph'],
       ['fallback', 'decomposition', 'partitioning', "Amdahl's law", 'plugin', 'opaque', 'graph capture', 'guard', 'graph break']),
-    ch(19, '19-transformers', 'V', 'Transformers and generation', 'Attention, a key–value cache and a loop.'),
+    ch(19, '19-transformers', 'V', 'Transformers and generation', 'Attention in one kernel, memory for keys and values, batches that change at every step, and what a compiler can still do.',
+      ['transformer', 'attention', 'head', 'arena', 'opaque', 'open index', 'latency limit', 'captured graph'],
+      ['temperature', 'key–value cache', 'prefill', 'decode', 'token', 'weight-only quantization', 'continuous batching', 'page']),
     ch(20, '20-validate', 'V', 'Validating and measuring the finished engine', 'What to report, and against what.'),
   ],
 };

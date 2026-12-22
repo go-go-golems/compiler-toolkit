@@ -278,3 +278,54 @@ The last section captures graphs from programs.
 
 ### Technical details
 - 300 random graphs: number of parts equals the longest chain of changes, plus one if chains of that length begin on both sides.
+
+## Step 6: Chapter 19, transformers and generation
+
+The text network now writes. Attention became one operation with one hand-written kernel, and a second program was derived from the first
+that computes a single row and keeps keys and values between calls. 100 characters take 1.9 ms instead of 96. The second half of the
+chapter treats large networks on paper: bandwidth, continuous batching, pages, several devices, and why TensorRT-LLM left TensorRT.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** The plan's chapter on LLM inference, with a network that is small enough to run in the page.
+**Inferred user intent:** The reader understands which parts of an LLM server are compiler work and which are not.
+**Commit (code):** the commit that contains this entry
+
+### What I did
+- `lib/attend.js` (rule, meaning, kernel), `lib/cached.js` (`reading`, `adding`, `engine`, `session`), `lib/steps.js`, `lib/pages.js`,
+  `measure/cache.js`; playground *Continue a text*; two sketches; chapter, figures, check.
+- `lib/openengine.js` takes parts with a finished kernel, and parts whose loop begins at T − 1.
+
+### Why
+- Keys and values are kept as rows of 64 numbers, one for each place, instead of transposed for vector instructions. A new row is then
+  contiguous, and the dot products cost about the same.
+- The program for one row is derived from the one for all rows, so there is only one description of the network.
+
+### What worked
+- Both programs agreed with PyTorch at the first attempt, for every length from 1 to 128, with two texts in turn, and after cutting a text.
+- A destroyed arena between two calls does no harm; the check fills it with NaN.
+
+### What didn't work
+- `TypeError: tk.seq(…) takes passes, got the string 'attention'`: a sequence of passes has no name.
+- Fusing attention brings only 3 percent of time on this machine (1.51 → 1.47 ms). It saves half of the arena. Shortening the chain of
+  additions in the kernel changed nothing (256 and 250 µs), so the simpler version stayed. The chapter reports both numbers.
+- A check assumed attention scores above 1 for 9 characters. The largest score over the held-out text is 12.6.
+
+### What I learned
+- The release notes of TensorRT-LLM 1.3 confirm that the TensorRT backend is gone, but give no reason. The chapter says so and marks its
+  explanation as a guess.
+
+### What was tricky to build
+- State blocks must not be moved by the planner, and must not take part in it. They are given to it as weights with 0 bytes.
+
+### What warrants a second pair of eyes
+- `attend` is described to the fusion pass by a line of index notation that is wrong as a formula and right as a list of reads.
+
+### What should be done in the future
+- A batch as a second open dimension, so that several texts share one step.
+
+### Code review instructions
+- `node tools/book.js claims 19`; then `lib/cached.js`, regions `reading`, `adding`, `session`.
+
+### Technical details
+- Arena 192 KB for reading, 1.5 KB for adding; state 128 KB for a text; 12 to 20 µs for a character.

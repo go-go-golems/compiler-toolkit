@@ -24,7 +24,7 @@ WhenToUse: ""
 - [x] Chapter 16 (streams, batching)
 - [x] Chapter 17 (dynamic shapes)
 - [x] Chapter 18 (partial support)
-- [ ] Chapter 19 (transformers and generation)
+- [x] Chapter 19 (transformers and generation)
 - [ ] Chapter 20 (validation and the final report)
 - [ ] Student review of Chapters 14 to 20 and one revision
 - [ ] Search, index, PDF and final update

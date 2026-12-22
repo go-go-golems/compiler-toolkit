@@ -78,7 +78,7 @@ Listings: at most 68 characters per line, so that they fit the column at 1440 px
 | the clock | the machine became faster by 1.37 before Chapter 14 (`book` in `data/gauge.json`). `measure/quick.js` multiplies by it, so that all numbers are for the machine of the earlier chapters. `measure/server.js` lets requests come faster by the same factor |
 
 **Exercises.** *You should get …* gives the result, so that a reader can check it. The reason follows after `*Why?*`, and `build.js` folds
-it away (`<details class="why">`). The printed edition shows it in small type.
+it away (`<details class="why">`). The printed edition shows it as a second paragraph.
 
 **Moving a section.** `python3 work/renumber.py 16-streams 7,8,9,1,2,3,4,5,6` puts the sections into this order and repairs the
 references in chapters, figures, sketches, playgrounds, checks and the search test. References in *new* text must still use the old numbers

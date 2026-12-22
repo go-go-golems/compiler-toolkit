@@ -417,6 +417,8 @@ number of pictures (§17.7), attention as 13 lines of JavaScript (§19.3), and a
   second ran beside other programs. The text gives the third and says that the values move by 1,000.
 - `MaxListenersExceededWarning` in the first server: each wait left an error listener behind.
 - A check seemed to hang. It was only slow: Chapter 20 needs 67 s, and two runs did not fit into the limit of 120 s.
+- The fold-out for *Why?* did nothing at first, and no test noticed. `build.js` looked for `<em>`, and the renderer writes `<i>`. A look at the
+  finished page found it. The repaired pattern then folded a sentence of the preface too, so it now asks for a paragraph with *Exercise*.
 - `15-file/damage` wrote *off by Infinity* for one damaged bit. It says *infinite* now.
 
 ### What I learned

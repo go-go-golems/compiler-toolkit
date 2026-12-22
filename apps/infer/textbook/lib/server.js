@@ -2,8 +2,8 @@
 // Runs in Node: the threads are workers, and everything they share lies in shared memory. node lib/server.js is the program of a worker.
 const T = require('worker_threads'), R = require('book:lib/runtime');
 //#region thread
-// what every thread does. at[i]: when request i comes. next: the number
-// of the next request that nobody has taken. done[i]: when i is answered
+// what every thread does. at[i]: when request i comes. next: the
+// next request that nobody has taken. done[i]: when it is answered
 function thread(context, { at, next, done, picture, answer, now }) {
   for (;;) {
     const i = Atomics.add(next, 0, 1);      // take a number

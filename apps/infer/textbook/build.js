@@ -32,7 +32,7 @@ function renderChapter(md) {
   }
   let { html, toc } = R.render(out.join('\n'));
   // in an exercise, what follows *Why?* is folded away until the reader asks for it; the printed edition shows it
-  html = html.replace(/<p>((?:(?!<\/p>)[^])*?)\s*<em>Why\?<\/em>\s*([^]*?)<\/p>/g, (_, q, a) => `<p>${q}</p><details class="why"><summary>Why?</summary><p>${a}</p></details>`);
+  html = html.replace(/<p>((?:(?!<\/p>)[^])*?)\s*<(?:em|i)>Why\?<\/(?:em|i)>\s*([^]*?)<\/p>/g, (all, q, a) => !/Exercise\./.test(q) ? all : `<p>${q}</p><details class="why"><summary>Why?</summary><p>${a}</p></details>`);
   return { html: html.replace(/<p>WALKTHROUGH(\d+)PLACEHOLDER<\/p>/g, (_, k) => walks[+k]), toc };
 }
 const sketchFiles = (slug) => (fs.existsSync(D('sketches', slug)) ? fs.readdirSync(D('sketches', slug)).filter((f) => f.endsWith('.js')).sort() : []);

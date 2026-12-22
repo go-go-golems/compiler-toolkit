@@ -337,8 +337,8 @@ It loads the engine file of the picture network once, into memory that all threa
 
 <!-- code:lib/server.js#thread -->
 ```js
-// what every thread does. at[i]: when request i comes. next: the number
-// of the next request that nobody has taken. done[i]: when i is answered
+// what every thread does. at[i]: when request i comes. next: the
+// next request that nobody has taken. done[i]: when it is answered
 function thread(context, { at, next, done, picture, answer, now }) {
   for (;;) {
     const i = Atomics.add(next, 0, 1);      // take a number

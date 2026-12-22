@@ -18,7 +18,7 @@ const tmp = (name) => out.replace(/\.pdf$/, `.${name}.pdf`);
 const py = (...args) => execFileSync('python3', [join(here, 'stamp.py'), ...args], { encoding: 'utf8', maxBuffer: 1 << 26 });
 const t0 = Date.now(), lap = (what) => console.log(`${what}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });   // CHROMIUM: a browser Playwright did not install
 const page = await browser.newPage();
 await page.emulateMedia({ media: 'print', colorScheme: 'light' });
 await page.goto('file://' + input, { waitUntil: 'load', timeout: 600000 });

@@ -4,6 +4,7 @@
 //   node tools/book.js check [--figs] [chapter …]
 //   node tools/book.js run sketches/NN/x.js [--steps 0,3 --param k=v]
 //   node tools/book.js claims                every checks/*.js
+//   node tools/book.js pdf                   the printed edition (after build.js)
 const { spawnSync } = require('child_process'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), H = path.resolve(ROOT, '../../../os/textbook/harness');
 process.env.BOOK_ROOT = ROOT; process.chdir(ROOT);
@@ -27,5 +28,8 @@ else if (cmd === 'check') {
 }
 else if (cmd === 'run') node(path.join(H, 'run.js'), ...args);
 else if (cmd === 'claims') for (const f of fs.readdirSync('checks').sort()) node('-r', path.join(H, 'book-require.js'), 'checks/' + f);
-else { console.error('paste | check | run | claims'); process.exit(2); }
+else if (cmd === 'pdf') {                          // dist/print/book.pdf, by the shared exporter (two passes and stamped folios)
+  const X = path.resolve(ROOT, '../../../os/textbook/exporter'); node(path.join(X, 'book-print.mjs')); if (!process.exitCode) node(path.join(X, 'pdf.mjs'), 'dist/print/print.html', 'dist/print/manifest.json', 'dist/print/book.pdf');
+}
+else { console.error('paste | check | run | claims | pdf'); process.exit(2); }
 module.exports = { region };

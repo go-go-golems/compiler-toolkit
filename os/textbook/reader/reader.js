@@ -8,7 +8,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = MD.esc;
 const store = { get(k) { try { return localStorage.getItem((BOOK.id || 'os') + ':' + k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem((BOOK.id || 'os') + ':' + k) : localStorage.setItem((BOOK.id || 'os') + ':' + k, v); } catch (e) {} } };
 const chapterBy = (n) => BOOK.chapters.find((c) => String(c.n) === String(n));
-const label = (c) => (c.n === 0 ? 'Preface' : /^[A-Z]$/.test(String(c.n)) ? `Appendix ${c.n}` : `Chapter ${c.n}`);
+const label = (c) => c.label || (c.n === 0 ? 'Preface' : /^[A-Z]$/.test(String(c.n)) ? `Appendix ${c.n}` : `Chapter ${c.n}`);
 
 /* ---------- the book's modules: sketches and lib/ may require('book:…') ---------- */
 const cache = new Map();
@@ -244,13 +244,13 @@ function renderContents() {
     if (!chs.length) continue;
     html.push(`<div class="part"><b>${esc(p.id)}</b>${esc(p.title)}</div>`);
     for (const c of chs) {
-      html.push(`<button class="citem" data-go="${esc(c.n)}"><span class="n">${c.n === 0 ? 'P' : esc(c.n)}</span><span>${esc(c.title)}</span><small>${esc(c.about)}</small></button>`);
+      html.push(`<button class="citem" data-go="${esc(c.n)}"><span class="n">${c.n === 0 ? 'P' : c.label ? '' : esc(c.n)}</span><span>${esc(c.title)}</span><small>${esc(c.about)}</small></button>`);
       html.push(`<div class="secs">${c.toc.map((t) => `<a href="#ch${esc(c.n)}-${esc(t.id)}" data-sec="${esc(t.id)}">${esc(t.text)}</a>`).join('')}</div>`);
     }
   }
   contents.innerHTML = html.join('');
   const menu = $('#chapmenu');
-  menu.innerHTML = BOOK.parts.map((p) => { const chs = BOOK.chapters.filter((c) => c.part === p.id); return chs.length ? `<div class="grp">${esc(p.id)} · ${esc(p.title)}</div>` + chs.map((c) => `<button data-go="${esc(c.n)}"><span class="pcode">${c.n === 0 ? 'P' : esc(c.n)}</span>${esc(c.title)}</button>`).join('') : ''; }).join('');
+  menu.innerHTML = BOOK.parts.map((p) => { const chs = BOOK.chapters.filter((c) => c.part === p.id); return chs.length ? `<div class="grp">${p.id ? esc(p.id) + ' · ' : ''}${esc(p.title)}</div>` + chs.map((c) => `<button data-go="${esc(c.n)}"><span class="pcode">${c.n === 0 ? 'P' : esc(c.n)}</span>${esc(c.title)}</button>`).join('') : ''; }).join('');
 }
 function show(n, sec) {
   const c = chapterBy(n) || BOOK.chapters[0];
@@ -258,10 +258,10 @@ function show(n, sec) {
     current = c;
     const part = BOOK.parts.find((p) => p.id === c.part);
     const i = BOOK.chapters.indexOf(c), prev = BOOK.chapters[i - 1], next = BOOK.chapters[i + 1];
-    docEl.innerHTML = `<article class="doc"><p class="eyebrow"><b>${esc(label(c))}</b> · Part ${esc(c.part)} · ${esc(part ? part.title : '')}</p>${c.draft ? `<p class="draft">${c.draft}</p>` : ''}${c.html}
+    docEl.innerHTML = `<article class="doc"><p class="eyebrow"><b>${esc(label(c))}</b>${c.part ? ` · Part ${esc(c.part)}` : ''} · ${esc(part ? part.title : '')}</p>${c.draft ? `<p class="draft">${c.draft}</p>` : ''}${c.html}
       <div class="pager">${prev ? `<button data-go="${esc(prev.n)}"><small>${esc(label(prev))}</small>${esc(prev.title)}</button>` : '<span></span>'}${next ? `<button class="next" data-go="${esc(next.n)}"><small>${esc(label(next))}</small>${esc(next.title)}</button>` : ''}</div></article>`;
     $$('.citem', contents).forEach((b) => b.classList.toggle('on', b.dataset.go === String(c.n)));
-    $('.chapbtn .pcode').textContent = c.n === 0 ? 'P' : c.n;
+    $('.chapbtn .pcode').textContent = c.n === 0 ? 'P' : c.label ? '' : c.n;
     $('.chapbtn .ptitle').textContent = c.title;
     const ids = c.sketches.filter((id) => BOOK.sketches[id]);
     bench.choices(ids.length ? ids : Object.keys(BOOK.sketches));

@@ -1,0 +1,7 @@
+.doc.index .ixcols { columns: 2; column-gap: 24px; }
+.doc.index h2 { column-span: all; }
+.doc.index h3 { margin: 10px 0 2px; font-size: 11px; }
+.doc.index ul { list-style: none; margin: 0; padding: 0; }
+.doc.index li { padding: 1px 0 1px 14px; text-indent: -14px; font-size: 10.5px; line-height: 1.45; break-inside: avoid; }
+.doc.index li a { color: inherit; text-decoration: none; }
+.doc.index .ixt.fn { font-family: var(--code); font-size: 10px; }

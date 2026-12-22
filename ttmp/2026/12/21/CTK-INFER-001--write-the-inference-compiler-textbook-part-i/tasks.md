@@ -23,6 +23,10 @@ WhenToUse: ""
 - [x] Preface and Chapter 1: draft, check, update the artifact
 - [x] Chapter 2: draft, check, update the artifact
 - [x] Chapter 3: draft, check, update the artifact
-- [ ] Newcomer review of structure and progression
-- [ ] One revision of all chapters, with review notes
-- [ ] Search, index and printed edition
+- [x] Newcomer review of structure and progression
+- [x] One revision of all chapters, with review notes
+- [x] Search, index and printed edition
+- [x] 22 more interactive pictures for Chapters 1 to 3
+- [x] Ten playgrounds on the book's own compiler, and a page that lists everything
+- [ ] Bring the plan document in line (roofline in Chapter 8, the digit network)
+- [ ] Chapter 4, starting from parked/04-use-def

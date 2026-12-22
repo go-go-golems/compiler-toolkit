@@ -320,3 +320,235 @@ of how to notice.
 ### Technical details
 
 - Accept when |x − y| ≤ 1e-5 + 1e-5·|y|.
+
+## Step 5: Search, an index and a printed edition
+
+The search and index handbook and the PDF exporter were adapted to a second book. Both work on this book and the OS textbook
+still builds with the shared files.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1 (the attached PDF exporter page and "Textbook search and index handbook")
+**Assistant interpretation:** Give the book the search, index and PDF that the attachments describe.
+**Inferred user intent:** A book that can be looked things up in and taken away.
+**Commit (code):** c67a680c "infer/textbook: search, index and printed edition; the shared exporter and reader accept a second book"
+
+### What I did
+
+- `reader/search.js`, `reader/extra.js` (index built from the glossary and the listings), `reader/print.css`;
+  `tools/search-test.py` with queries whose section is known.
+- `os/textbook/exporter/{book-print.mjs,pdf.mjs}`: `BOOK_ROOT`, index as back matter, a print.css hook, `CHROMIUM`.
+
+### Why
+
+- One exporter for both books. A copy would drift.
+
+### What worked
+
+- 17 queries find their section, 0 dead index links.
+
+### What didn't work
+
+- The browser version that npm's Playwright expects is not installed here. `CHROMIUM` names the one that is.
+
+### What I learned
+
+- The index needs nothing by hand: the first bold use of a glossary term is its definition.
+
+### What was tricky to build
+
+- The bug sketch printed empty because its link pinned no step. Links that will be printed need a `step`.
+
+### What warrants a second pair of eyes
+
+- The exporter changes, since the OS textbook uses the same files.
+
+### What should be done in the future
+
+- N/A
+
+### Code review instructions
+
+- `python3 tools/search-test.py`, then `CHROMIUM=… node tools/book.js pdf`.
+
+### Technical details
+
+- Two passes: the first finds the page numbers, the second prints them.
+
+## Step 6: The student review
+
+One fresh reader, without the author's context, read the three drafts in order as a student would and reported on structure
+and progression only. The report has 10 high, 24 medium and 10 low findings. It was triaged in writing before any text changed.
+
+### Prompt Context
+
+**User prompt (verbatim):** "Write chapter 1 2 3 , publish after each draft, do a student review focusing on pedagogical structure and progression, and revise once and publish again @https://claude.ai/artifact/JMFakFDym6hN2TtVG8moN4"
+**Assistant interpretation:** A review by a separate reader, focused on structure and progression.
+**Inferred user intent:** Find what a student stumbles over before the text settles.
+**Commit (code):** report and notes in 4217df13
+
+### What I did
+
+- `review/BRIEF.md` (what to look for), `review/01-newcomer.md` (the report), `review/02-notes.md` (the triage).
+
+### Why
+
+- The handbook asks for a reader who did not write the text, and for notes before revising.
+
+### What worked
+
+- The reader found factual errors as well: the arithmetic limit P is WebAssembly's and not the processor's, the plan does
+  not record element types, and one gap in the engine file was missing from its figure.
+
+### What didn't work
+
+- The roofline section did not teach its model: the measured points rise where the model says memory no longer limits.
+
+### What I learned
+
+- Four ideas arrived before the problem they solve: ordering, the byte format, use–def chains and vector arithmetic.
+
+### What was tricky to build
+
+- N/A
+
+### What warrants a second pair of eyes
+
+- One reader is one opinion. The two declined findings are listed with reasons in `review/02-notes.md`.
+
+### What should be done in the future
+
+- A second reader for Chapter 4 together with this revision.
+
+### Code review instructions
+
+- Read `review/01-newcomer.md` and `review/02-notes.md` side by side.
+
+### Technical details
+
+- N/A
+
+## Step 7: One revision of all three chapters
+
+Chapter 1 now measures first, says what is known before a request, and only then speaks of fast arithmetic. Chapter 2 has its
+first answer in §2.3, and everything after it repairs a working program. Chapter 3 asks one question of every check: which of
+the six compilers from §3.1 is caught now?
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 6
+**Assistant interpretation:** Revise once and update the page.
+**Inferred user intent:** As in Step 6.
+**Commit (code):** 4217df13 "textbook: revise the preface and Chapters 1 to 3 after the student review"
+
+### What I did
+
+- `lib/engine2.js` split into `makePlan`, `prepare`, `topological`, `writeEngine`, `load`; `lib/ir.js` split into meanings and
+  type rules; `measure/ir.js` measures all six compilers under every check, and the chapter ends with that table.
+- The roofline moved to `parked/08-roofline/`, use–def chains to `parked/04-use-def/`, each with text, figure and sketch.
+
+### Why
+
+- Answers before refinements. A reader who has seen a 4 come out of the engine has a reason to care about file formats.
+
+### What worked
+
+- `node tools/book.js claims` recomputes every number of the new text; all three scripts pass.
+
+### What didn't work
+
+- `makePlan` on reversed nodes: `TypeError: Cannot read properties of undefined (reading 'shape')`. The chapter uses it as
+  the problem that §2.4 solves.
+- Two terms were used before their definition in Chapter 1 ("engine", "IR"). The checker found both.
+
+### What I learned
+
+- The verifier catches none of the six compilers of §3.1. It is there for mistakes in the import, and the chapter now says so.
+
+### What was tricky to build
+
+- `agrees` needs `planOf`, which belongs at the end of the chapter. It is named in §3.5 with a pointer to §3.9.
+
+### What warrants a second pair of eyes
+
+- The claim that PyTorch reaches 87 GFLOP/s comes from the fitted slope, not from a direct measurement.
+
+### What should be done in the future
+
+- The plan document still shows the roofline in Chapter 1 and a 784→128→10 network.
+
+### Code review instructions
+
+- `node tools/book.js claims && node tools/book.js check`
+
+### Technical details
+
+- Checks by engine: `data/ir.json`, table `six`.
+
+## Step 8: 22 more pictures and ten playgrounds
+
+The book had nine sketches, each tied to one paragraph. It now has 31, and ten playgrounds that take over the page and let the
+reader do what they like to the book's own compiler. A list page shows all of them, and the sections link to the ones they need.
+
+### Prompt Context
+
+**User prompt (verbatim):** "make a whole wide variety of interactive visualizations, and also playgrounds that are more like sandboxes to try out different things"
+**Assistant interpretation:** Many small pictures with controls for Chapters 1 to 3, and open sandboxes beside them.
+**Inferred user intent:** Learn by handling the thing, and go beyond what the text foresees.
+**Commit (code):** 686898e2 (pictures), 4c3b47b8 (playgrounds, list page, links), and the commit "PDF button, saving files"
+
+### What I did
+
+- Sketches: loops, cache, lanes, neurons, batching, warmup, fusion, garbage; makeplan, schedule, varint, align, payoff,
+  twofiles; broadcast, float, ssa, wall, tolerance, cancel, differ, reach.
+- Playgrounds (`play/*.js` on `reader/play.js`): network, compiler, kernel, draw, graph, bytes, fuzz, sums, race, scratch.
+- `lib/guard.js` puts a counter into every loop condition; `lib/netlang.js` reads networks written as text; `lib/ort.js` holds
+  ONNX Runtime's recorded scores, because a page cannot run it.
+- The shared reader passes pointer events to sketches that export `pointer`.
+- Tests: `tools/try-sketches.js` (every setting, random clicks), `tools/play-test.py` (every control, desk, dark and phone).
+
+### Why
+
+- The sandboxes run the libraries of the book with the edited region replaced, so there is no second compiler to keep in step.
+- Workers from blob addresses are refused on the hosted page (see the workbench). The guard makes them unnecessary.
+
+### What worked
+
+- 1,123 settings of 31 sketches without an error; ten playgrounds without an error in three layouts.
+- Every challenge with an automatic tick was solved once in a browser or by a search. The generator can beat the book's on all
+  seven bugs (length 12, side 8, no lengths of 1, square 0.4, only the last value read).
+
+### What didn't work
+
+- `argmax({ data: y })`: `TypeError: Cannot read properties of undefined (reading 'length')`; the library's argmax needs a shape.
+- The harder exam rejected the correct compiler on 7 of 300 larger networks. The tolerance of §3.5 is fixed, and long networks
+  of wide matrices produce large intermediate numbers. The exam allows a difference in proportion to the largest number.
+- `publish_files` with capabilities on an existing artifact: HTTP 422. Capabilities of an existing page are declared separately.
+- `replaceChildren(…, null)` writes the word "null" into the page.
+
+### What I learned
+
+- Exchanging two loops makes the book's matmul about twice as fast in JavaScript, and skipping zero pixels five times on a
+  digit. Chapter 6 should start from that.
+
+### What was tricky to build
+
+- Going back from a playground to the same line of the chapter. The reader resets the scroll position when it routes, so the
+  playground page stores it and restores it after the route.
+
+### What warrants a second pair of eyes
+
+- `lib/guard.js` finds loops with a scanner, not a parser. A regular expression literal that contains a quote would confuse it.
+- The hosted page itself was not opened by a test. The tests serve the same file under the same content policy.
+
+### What should be done in the future
+
+- Playgrounds for the GPU chapters, when there are any.
+
+### Code review instructions
+
+- `reader/play.js`, then `play/compiler.js`. Run `node tools/try-sketches.js` and `python3 tools/play-test.py`.
+
+### Technical details
+
+- Artifact: https://claude.ai/artifact/9biVytjyaXNfSFBQjiv7cM, private. PDF: 83 pages, stored as an asset of the page.

@@ -37,9 +37,11 @@ function subst(a, sub, env = null) {
   let r = lin(a.k); for (const [v, c] of Object.entries(a.t)) { if (sub[v]) r = plus(r, sub[v], c); else if (ATOMS.has(v)) { const q = ATOMS.get(v); r = plus(r, divide(q.op, subst(q.x, sub, env), q.n, env), c); } else r = plus(r, name(v), c); } return r;
 }
 // (4*i + j)/4 is i, and (4*i + j)%4 is j, if j lies between 0 and 3
+// A loop over tiles only takes multiples of its step; env.$step says so, and then (jj + j)/16 is jj/16 with no remainder. The
+// fraction disappears when the position is multiplied by the size of a tile.
 function divide(op, x, n, env) {
-  const whole = lin(Math.floor(x.k / n)), rest = lin(x.k - n * Math.floor(x.k / n)); for (const [v, c] of Object.entries(x.t)) { const q = Math.floor(c / n); if (c % n === 0) whole.t[v] = q; else rest.t[v] = c; }
-  if (env) { const [lo, hi] = range(rest, env); if (lo >= 0 && hi < n) return op === 'div' ? whole : rest; } return op === 'div' ? plus(whole, atom('div', rest, n)) : atom('mod', rest, n);
+  const whole = lin(Math.floor(x.k / n)), rest = lin(x.k - n * Math.floor(x.k / n)); for (const [v, c] of Object.entries(x.t)) { if (c % n === 0) whole.t[v] = c / n; else if (env?.$step?.[v] && c * env.$step[v] % n === 0) whole.t[v] = c / n; else rest.t[v] = c; }
+  if (env) { const [lo, hi] = range(rest, env); if (lo >= 0 && hi < n) return op === 'div' ? whole : rest; } for (const v of Object.keys(whole.t)) if (!Number.isInteger(whole.t[v])) { rest.t[v] = whole.t[v] * n; delete whole.t[v]; } return op === 'div' ? plus(whole, atom('div', rest, n)) : atom('mod', rest, n);
 }
 const order = (v) => (ATOMS.has(v) ? 1 : 0);
 function text(a, spell = (v) => v) {

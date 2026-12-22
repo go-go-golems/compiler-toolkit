@@ -63,10 +63,40 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 //#endregion
 `;
+const TILED = `
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read> b: array<f32>;
+@group(0) @binding(2) var<storage, read_write> y: array<f32>;
+//#region tiled
+var<workgroup> A: array<f32, 256>;      // a tile of a, 16 x 16
+var<workgroup> B: array<f32, 256>;      // a tile of b
+
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) id: vec3u,
+        @builtin(local_invocation_id) me: vec3u,
+        @builtin(workgroup_id) g: vec3u) {
+  let r = me.y; let c = me.x;           // my place in the tile
+  var sum = 0.0;
+  for (var k0 = 0u; k0 < K; k0 += 16) {
+    let ai = g.y * 16 + r; let ak = k0 + c;
+    let bk = k0 + r;       let bj = g.x * 16 + c;
+    A[r * 16 + c] = select(0.0, a[ai * K + ak], ai < M && ak < K);
+    B[r * 16 + c] = select(0.0, b[bk * N + bj], bk < K && bj < N);
+    workgroupBarrier();                 // both tiles are there
+    for (var k = 0u; k < 16; k++) {
+      sum += A[r * 16 + k] * B[k * 16 + c];
+    }
+    workgroupBarrier();                 // nobody needs them any more
+  }
+  if (id.y < M && id.x < N) { y[id.y * N + id.x] = sum; }
+}
+//#endregion
+`;
 const clean = (s) => s.replace(/^\/\/#.*\n/gm, '').trim() + '\n', up = (n, d) => Math.ceil(n / d);
 // each kernel as { code, groups, reads, size of the result }
 const relu = (n) => ({ code: sizes({ SIZE: n }) + clean(RELU), groups: [up(n, 64)], out: n });
 const transpose = (M, N, WX = 8, WY = 8) => ({ code: sizes({ M, N, WX, WY }) + clean(TRANSPOSE), groups: [up(N, WX), up(M, WY)], out: M * N });
 const sum = (n) => ({ code: sizes({ SIZE: n }) + clean(SUM), groups: [up(n, 256)], out: up(n, 256) });
 const matmul = (M, K, N) => ({ code: sizes({ M, K, N }) + clean(MATMUL), groups: [up(N, 16), up(M, 4)], out: M * N });
-module.exports = { relu, transpose, sum, matmul, sizes };
+const tiled = (M, K, N) => ({ code: sizes({ M, K, N }) + clean(TILED), groups: [up(N, 16), up(M, 16)], out: M * N });
+module.exports = { tiled, relu, transpose, sum, matmul, sizes };

@@ -7,7 +7,7 @@ const num = (n) => n.toLocaleString('en'), r = D.seeded(4), n = 4096, x = Float3
 // §5.2
 assert.deepEqual(W.relu(10000).groups, [157]); says('156 · 64 = 9,984'); assert.equal(156 * 64, 9984); { const g = [Math.ceil(29 / 16), Math.ceil(41 / 4)]; assert.deepEqual(g, [2, 11]); assert.equal(g[0] * g[1] * 64 - 41 * 29, 219); says('2 × 11 workgroups and 219 idle threads'); }
 // §5.3, on the imitated GPU
-{ const t = M.gpu.times.matmul256; says(`returned after ${t.sent.toFixed(1)} ms`, `after ${t.done.toFixed(0)} ms`); assert(M.gpu.times.compile > 1); for (const [k, v] of Object.entries(M.gpu.kernels)) assert(v.ok, k); near(M.gpu.kernels['sum of 5,000 in groups of 256'].worst, 0.000003, 0.1, 'up to 0.000003'); }
+{ const t = M.gpu.times.matmul256; assert(t.done > 20 * t.sent); assert(M.gpu.times.compile > 1); for (const [k, v] of Object.entries(M.gpu.kernels)) assert(v.ok, k); near(M.gpu.kernels['sum of 5,000 in groups of 256'].worst, 0.000003, 0.1, 'up to 0.000003'); }
 // §5.4
 { const y = out(n), a = simulate(K.branch(x, y), { shape: [64], groups: [64] }), s = simulate(K.branch(Float32Array.from(x).sort(), out(n)), { shape: [64], groups: [64] }); says(`| in random order | ${num(a.steps)} | ${Math.round(100 * a.use)} % |`, `| the same numbers, sorted first | ${num(s.steps)} | ${Math.round(100 * s.use)} % |`); near(s.steps / a.steps, 0.5, 0.08, 'about half as many steps'); }
 // §5.5

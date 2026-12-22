@@ -1,7 +1,7 @@
 // The GPU playground: the reader's kernel, on the GPU on paper or on the reader's own GPU, compared with the definition.
 const { simulate, K, LINE } = require('book:lib/gpumodel'), W = require('book:lib/wgsl'), G = require('book:lib/gpu'), I = require('book:lib/ir4'), { randomTensor } = require('book:lib/netlang'), { tensor, size } = require('book:lib/tensor');
 exports.meta = {
-  title: 'Write a GPU kernel', chapters: [5], about: 'Write a kernel for the GPU on paper, which counts steps, or for your own GPU, which is timed. Each result is compared with the definition of the operation.',
+  title: 'Write a GPU kernel', chapters: [5, 8], about: 'Write a kernel for the GPU on paper, which counts steps, or for your own GPU, which is timed. Each result is compared with the definition of the operation.',
   short: 'Threads, lines and barriers: write a kernel, on paper or on your own GPU.',
   goals: ['On paper: a transpose with fewer than 1,100 steps.', 'On paper: a relu that needs more than 4,000 steps and is still right.', 'On paper: a sum that is right in one order of the groups and wrong in another.', 'On your GPU: a matmul at least twice as fast as the book’s.'],
 };
@@ -13,32 +13,7 @@ const PAPER = {
   matmul: { 'the book’s': `const shape = [16, 4];\n${HEAD}function* kernel({ id: [j, i] }, a, b, y) {\n  let sum = 0;\n  for (let k = 0; k < K; k++) {\n    yield { op: 'load', of: 'a', at: i * K + k };\n    yield { op: 'load', of: 'b', at: k * N + j };\n    yield { op: 'math' };\n    sum += a[i * K + k] * b[k * N + j];\n  }\n  yield { op: 'store', of: 'y', at: i * N + j };\n  y[i * N + j] = sum;\n}` },
 };
 const strip = (k) => k.code.replace(/^const .*\n/gm, '').trim();
-const LOCAL = `@group(0) @binding(0) var<storage, read> a: array<f32>;
-@group(0) @binding(1) var<storage, read> b: array<f32>;
-@group(0) @binding(2) var<storage, read_write> y: array<f32>;
-const T = 16u;                        // tiles of T x T numbers
-var<workgroup> A: array<f32, 256>;
-var<workgroup> B: array<f32, 256>;
-
-@compute @workgroup_size(16, 16)
-fn main(@builtin(global_invocation_id) id: vec3u,
-        @builtin(local_invocation_id) me: vec3u,
-        @builtin(workgroup_id) g: vec3u) {
-  var sum = 0.0;
-  for (var k0 = 0u; k0 < K; k0 += T) {
-    // load a tile of a and a tile of b into the shared memory
-    let r = me.y; let c = me.x;
-    let ai = g.y * T + r; let ak = k0 + c;
-    let bk = k0 + r;      let bj = g.x * T + c;
-    A[r * T + c] = select(0.0, a[ai * K + ak], ai < M && ak < K);
-    B[r * T + c] = select(0.0, b[bk * N + bj], bk < K && bj < N);
-    workgroupBarrier();
-    for (var k = 0u; k < T; k++) { sum += A[r * T + k] * B[k * T + c]; }
-    workgroupBarrier();
-  }
-  if (id.y < M && id.x < N) { y[id.y * N + id.x] = sum; }
-}`;
-const REAL = { relu: { 'the book’s': strip(W.relu(64)) }, transpose: { 'the book’s': strip(W.transpose(8, 8)).replace('WX, WY', '8, 8') }, sum: { 'the book’s': strip(W.sum(256)) }, matmul: { 'the book’s': strip(W.matmul(8, 8, 8)), 'tiles in the workgroup’s memory': LOCAL } };
+const REAL = { relu: { 'the book’s': strip(W.relu(64)) }, transpose: { 'the book’s': strip(W.transpose(8, 8)).replace('WX, WY', '8, 8') }, sum: { 'the book’s': strip(W.sum(256)) }, matmul: { 'the book’s': strip(W.matmul(8, 8, 8)), 'tiles in the workgroup’s memory': strip(W.tiled(8, 8, 8)) } };
 const SHAPES = { relu: [[1, 10000], [1, 1 << 20]], transpose: [[37, 101], [1024, 1024]], sum: [[1, 5000], [1, 1 << 20]], matmul: [[41, 37, 29], [256, 256, 256], [512, 512, 512]] };
 exports.mount = (el, api, params) => {
   const { h } = api; let op = PAPER[params.op] ? params.op : 'transpose', where = 'on paper', device = null, busy = false;

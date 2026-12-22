@@ -6,7 +6,7 @@ exports.meta = {
   goals: ['Make the 64 × 64 matrix product at least four times as fast as the plain loops.', 'Find a schedule that is slower than the plain loops.', 'Write a kernel of your own: the sum of |a − b| over the rows.', 'Give the convolution a schedule with vectors.'],
 };
 const MM = 'y[i,j] = sum(k) a[i,k] * b[k,j]', CV = 'y[n,d,p,q] = sum(c,i,j) a[n,c,p+i-1,q+j-1] * b[d,c,i,j]', START = {
-  'matrix product, 64 × 64': [MM, 'y: 64 64\na: 64 64\nb: 64 64', 'i j k'], 'matrix product, scheduled': [MM, 'y: 64 64\na: 64 64\nb: 64 64', 'ii:2 jj:16 k i:unroll j:vector'], 'convolution, 3 × 3': [CV, 'y: 1 8 32 32\na: 1 8 32 32\nb: 8 8 3 3', 'n d p q c i j'],
+  'matrix product, 64 × 64': [MM, 'y: 64 64\na: 64 64\nb: 64 64', 'i j k'], 'matrix product, scheduled': [MM, 'y: 64 64\na: 64 64\nb: 64 64', 'ii:2 jj:16 k i:unroll j:vector'], 'matrix product, weights in tiles': ['y[i,j] = sum(k) a[i,k] * p[j/16,k,j%16]', 'y: 64 64\na: 64 64\np: 4 64 16', 'jj:16 ii:2 k i:unroll j:vector'], 'convolution, 3 × 3': [CV, 'y: 1 8 32 32\na: 1 8 32 32\nb: 8 8 3 3', 'n d p q c i j'],
   'relu': ['y[i,j] = max(a[i,j], 0)', 'y: 32 100\na: 32 100', 'i jj:8 j:vector'], 'transpose': ['y[i,j] = a[j,i]', 'y: 100 60\na: 60 100', 'ii:8 jj:8 i j'], 'average of 2 × 2 pixels': ['y[c,p,q] = sum(i,j) a[c,2*p+i,2*q+j] * 0.25', 'y: 8 16 16\na: 8 32 32\ni: 2\nj: 2', 'c p q i j'], 'three operations in one': ['y[i,j] = max(sum(k) a[i,k] * b[k,j] + c[0,j], 0)', 'y: 16 32\na: 16 64\nb: 64 32\nc: 1 32', 'i jj:16 k j:vector'],
 };
 exports.mount = (el, api) => {

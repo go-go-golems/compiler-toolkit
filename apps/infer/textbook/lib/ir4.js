@@ -147,9 +147,11 @@ function verify(fn) {
   for (const w of fn.values('weight')) if (w.value.data.length !== size(w.value.shape)) throw new Error(`${w.ref} has ${w.value.data.length} elements`);
   return types;
 }
-const attrText = (v) => Object.entries(v.attrs).filter(([k]) => k !== 'value' && k !== 'eps').map(([k, x]) => ` ${k}=${Array.isArray(x) ? `[${x}]` : x}`).join('');
+// the type of the elements: 32-bit numbers, unless an operation of a later chapter says otherwise
+const ELEMENT = {}, elementOf = (v) => ELEMENT[v.kind]?.(v) ?? 'f32';
+const attrText = (v) => Object.entries(v.attrs).filter(([k, x]) => k !== 'value' && k !== 'eps' && x !== null).map(([k, x]) => ` ${k}=${Array.isArray(x) ? `[${x}]` : x}`).join('');
 function print(fn, { weights = true, width = 44 } = {}) {
-  const types = inferTypes(fn), f32 = (v) => `f32[${types.get(v).join(', ')}]`;
+  const types = inferTypes(fn), f32 = (v) => `${elementOf(v)}[${types.get(v).join(', ')}]`;
   const args = (v) => { const a = v.args.map((x) => (!weights && x.is?.('weight') ? 'weight' : x.ref)); return a.length > 3 && !weights ? `${a[0]}, ${a.length - 1} weights` : a.join(', '); };
   const body = fn.values().filter((v) => weights || !v.is('weight')).map((v) => (v.is('ret') ? `  ret ${v.arg(0).ref}` : `  ${v.ref} = ${v.kind} ${args(v)}${attrText(v)}`.trimEnd().padEnd(width) + `: ${f32(v)}`));
   return [`fn ${fn.name}(${fn.params.map((p) => `${p.ref}: ${f32(p)}`).join(', ')}) {`, ...body, '}'].join('\n');
@@ -159,4 +161,4 @@ function interpret(fn, inputs) {
   for (const v of fn.values()) { if (v.is('ret')) break; value.set(v, MEANING[v.kind](v.args.map((a) => value.get(a)), v.attrs)); }
   return value;
 }
-module.exports = { tk, Net, MEANING, TYPE, each, at, fill, cell, broadcast, same, shapeOf, inferTypes, verify, print, interpret, resultOf, attrText };
+module.exports = { ELEMENT, elementOf, tk, Net, MEANING, TYPE, each, at, fill, cell, broadcast, same, shapeOf, inferTypes, verify, print, interpret, resultOf, attrText };

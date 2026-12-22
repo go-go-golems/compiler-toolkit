@@ -35,7 +35,7 @@ function renderChapter(md) {
 }
 const sketchFiles = (slug) => (fs.existsSync(D('sketches', slug)) ? fs.readdirSync(D('sketches', slug)).filter((f) => f.endsWith('.js')).sort() : []);
 
-const PLAYS = ['network', 'compiler', 'kernel', 'draw', 'graph', 'bytes', 'fuzz', 'sums', 'race', 'gpu', 'loops', 'tuner', 'scratch'];   // play/*.js, in the order of the list
+const PLAYS = ['network', 'compiler', 'kernel', 'draw', 'graph', 'bytes', 'fuzz', 'sums', 'race', 'gpu', 'loops', 'tuner', 'quant', 'scratch'];   // play/*.js, in the order of the list
 function build() {
   const book = { id: plan.id, title: plan.title, subtitle: plan.subtitle, parts: plan.parts, chapters: [], sketches: {}, plays: {}, libs: {}, refs: REFS };
   for (const f of PLAYS) { const src = read(D('play', f + '.js')); book.plays['play/' + f] = { src, ...require(D('play', f + '.js')).meta }; }

@@ -37,7 +37,7 @@ function body(t, kernel, base) {
   const value = (e, env) => {
     const wide = e.w === LANES; if (e.op === 'num') return wide ? splat(num(e.v)) : num(e.v); if (e.op === 'local') return env.get(e.name); if (e.op === 'load') { const [p, at] = place(e, env); return wide ? b['v128.load'](p, at) : b['f32.load'](p, at); } if (e.op === 'splat') return splat(value(e.a, env));
     if (e.op === 'gather') return e.places.slice(1).reduce((v, q, k) => { const [p, at] = place(q, env); return b['v128.load_lane'](p, v, { ...at, shape: 'f32x4', lane: k + 1 }); }, ((q) => { const [p, at] = place(q, env); return b['v128.load_zero'](p, { ...at, shape: 'f32x4' }); })(e.places[0]));
-    const xs = N.kids(e).map((k) => value(k, env)), v4 = xs[0].type === 'v128' || isV(e); if (v4) return e.op === 'exp' ? expv(t, xs[0]) : xs[1] ? vec(e.op, ...xs) : un(e.op, xs[0]); if (e.op === 'exp') return b['v128.extract_lane'](expv(t, splat(xs[0])), { shape: 'f32x4', lane: 0 }); return b[`f32.${e.op}`](...xs);
+    const op = e.op === 'round' ? 'nearest' : e.op, xs = N.kids(e).map((k) => value(k, env)), v4 = xs[0].type === 'v128' || isV(e); if (v4) return e.op === 'exp' ? expv(t, xs[0]) : xs[1] ? vec(op, ...xs) : un(op, xs[0]); if (e.op === 'exp') return b['v128.extract_lane'](expv(t, splat(xs[0])), { shape: 'f32x4', lane: 0 }); return b[`f32.${op}`](...xs);
   };
   const isV = (e) => e.w === LANES || N.kids(e).some(isV), assigned = (ss, out = new Set()) => { for (const s of ss) if (s.s === 'acc') out.add(s.name); else if (s.body) assigned(s.body, out); return out; }, typeOf = new Map();
   function run(ss, env) {

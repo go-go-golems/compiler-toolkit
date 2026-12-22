@@ -1,6 +1,6 @@
 // lib/looprun.js: execute a tree of loops step by step, for pictures and tests. log(buffer, position, 'read'|'write', statement, which execution)
 const L = require('book:lib/lin'), N = require('book:lib/notation'), { LANES } = require('book:lib/loops'), f = Math.fround;
-const OP = { add: (a, b) => f(a + b), sub: (a, b) => f(a - b), mul: (a, b) => f(a * b), div: (a, b) => f(a / b), max: Math.max, min: Math.min, exp: (a) => f(Math.exp(a)), sqrt: (a) => f(Math.sqrt(a)), abs: Math.abs, neg: (a) => -a, floor: Math.floor };
+const OP = { add: (a, b) => f(a + b), sub: (a, b) => f(a - b), mul: (a, b) => f(a * b), div: (a, b) => f(a / b), max: Math.max, min: Math.min, exp: (a) => f(Math.exp(a)), sqrt: (a) => f(Math.sqrt(a)), abs: Math.abs, neg: (a) => -a, floor: Math.floor, round: (v) => { const r = Math.round(v); return r - v === 0.5 && r % 2 !== 0 ? r - 1 : r; } };
 function run(kernel, data, log = null) {
   let n = 0;                                            // counts the statements
   const at = (x, env) => { let r = x.k; for (const [v, c] of Object.entries(x.t)) { const q = L.ATOMS.get(v); let y = env[v]; if (q) { const z = at(q.x, env); y = q.op === 'div' ? Math.floor(z / q.n) : z - q.n * Math.floor(z / q.n); } r += c * y; } return r; };

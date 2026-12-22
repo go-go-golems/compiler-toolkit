@@ -29,7 +29,9 @@ function jsBody(body, pad = '  ') {
     const head = one.length <= 78 ? one : `${pad}for (let ${[`${s.v} = ${lo}`, ...inits].join(`,\n${pad}         `)};\n${pad}     ${s.v} < ${hi};\n${pad}     ${[step, ...bumps].join(', ')}) {\n`; return `${head}${jsBody(s.body, pad + '  ')}${pad}}\n`;
   }).join('');
 }
-const js = (k, { fn = 'kernel', fast = true } = {}) => { const t = fast ? pointers(k) : k; return `function ${fn}(${buffers(k).join(', ')}) {\n${/f\(/.test(jsBody(t.body)) ? '  const f = Math.fround;\n' : ''}${jsBody(t.body)}}`; };
+// Math.round goes up from the middle, processors go to the even neighbour
+const ROUND = '  const round = (v) => {\n    const r = Math.round(v);\n    return r - v === 0.5 && r % 2 !== 0 ? r - 1 : r;\n  };\n';
+const js = (k, { fn = 'kernel', fast = true } = {}) => { const t = fast ? pointers(k) : k, body = jsBody(t.body).replace(/Math\.round\(/g, 'round('); return `function ${fn}(${buffers(k).join(', ')}) {\n${/round\(/.test(body) ? ROUND : ''}${/f\(/.test(body) ? '  const f = Math.fround;\n' : ''}${body}}`; };
 const compileJs = (k, o) => new Function(`return ${js(k, o)}`)();
 // WGSL: the loops marked :thread, outermost, become the numbers of the threads: the last one is the column, the others the row
 const wIndex = (x) => { const s = L.text(x, (v) => { const q = L.ATOMS.get(v); return q ? (q.op === 'div' ? `((${wIndex(q.x)}) / ${q.n})` : `((${wIndex(q.x)}) % ${q.n})`) : v; }).replace(/\*/g, ' * '); return s; };

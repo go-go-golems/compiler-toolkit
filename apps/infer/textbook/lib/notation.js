@@ -1,7 +1,7 @@
 // lib/notation.js: index notation. parse('y[i,j] = sum(k) a[i,k] * b[k,j]') gives a tree; describe() writes the text for an
 // operation of the IR.
 const L = require('book:lib/lin');
-const TOKEN = /\s*(?:(\d+\.?\d*(?:e-?\d+)?)|([A-Za-z_]\w*'?)|([-+*\/%(),\[\]=:]))/y, UNARY = ['exp', 'sqrt', 'abs', 'floor', 'neg'], BINARY = ['max', 'min'];
+const TOKEN = /\s*(?:(\d+\.?\d*(?:e-?\d+)?)|([A-Za-z_]\w*'?)|([-+*\/%(),\[\]=:]))/y, UNARY = ['exp', 'sqrt', 'abs', 'floor', 'round', 'neg'], BINARY = ['max', 'min'];
 function parse(source) {
   const toks = []; let p = 0; TOKEN.lastIndex = 0; while (TOKEN.lastIndex < source.length) { const from = TOKEN.lastIndex, m = TOKEN.exec(source); if (!m) { if (!source.slice(from).trim()) break; throw new Error(`cannot read "${source.slice(from).trim().slice(0, 12)}"`); } toks.push(m[1] !== undefined ? { n: +m[1] } : m[2] ? { id: m[2] } : { c: m[3] }); }
   const peek = (c) => toks[p]?.c === c, eat = (c) => { if (!peek(c)) throw new Error(`expected "${c}"${toks[p] ? ` before "${toks[p].id ?? toks[p].c ?? toks[p].n}"` : ' at the end'}`); p++; }, list = (f, end) => { const out = []; if (!peek(end)) do out.push(f()); while (peek(',') && ++p); eat(end); return out; };
@@ -60,5 +60,7 @@ function describe(kind, shapes, shape, attrs = {}) {
   return null;                           // no loops for this one
 }
 //#endregion
-const describeMore = (kind, shapes, shape, attrs) => { const t = describe(kind, shapes, shape, attrs); if (t) return t.replace(/\+([ij])-0/g, '+$1'); if (kind === 'mean') { const all = shapes[0].map((_, d) => 'abcd'[d]), keep = all.filter((_, d) => !attrs.axes.includes(d)), n = attrs.axes.reduce((m, d) => m * shapes[0][d], 1); return `y[${keep.join(',')}] = sum(${attrs.axes.map((d) => all[d]).join(',')}) x[${all.join(',')}] * ${1 / n}`; } return null; };
-module.exports = { parse, print, describe: describeMore, reads, map, show, kids };
+// operations of later chapters add their own line here
+const MORE = {};
+const describeMore = (kind, shapes, shape, attrs) => { if (MORE[kind]) return MORE[kind](shapes, shape, attrs, (r) => (r === 4 ? V4 : IDX.slice(0, r))); const t = describe(kind, shapes, shape, attrs); if (t) return t.replace(/\+([ij])-0/g, '+$1'); if (kind === 'mean') { const all = shapes[0].map((_, d) => 'abcd'[d]), keep = all.filter((_, d) => !attrs.axes.includes(d)), n = attrs.axes.reduce((m, d) => m * shapes[0][d], 1); return `y[${keep.join(',')}] = sum(${attrs.axes.map((d) => all[d]).join(',')}) x[${all.join(',')}] * ${1 / n}`; } return null; };
+module.exports = { MORE, parse, print, describe: describeMore, reads, map, show, kids };

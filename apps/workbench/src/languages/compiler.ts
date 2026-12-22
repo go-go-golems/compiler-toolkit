@@ -218,6 +218,11 @@ function compile({ files, spec }: Program) {
       const view = select(g, options, 'candidates');
       for (const { name, program } of g.get('candidates')) view.module(name, program.ir);
       return view.finish('Mid → WebAssembly SIMD, timed in this browser', () => {
+        try {
+          new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0));
+        } catch {
+          throw Error('This viewer forbids WebAssembly, so the kernels cannot be timed here. Save the file and open it in a browser. The IR of every kernel is still available.');
+        }
         const rows = tune(problem, { samples: problem.samples });
         return { winner: rows[0].tactic, timings: rows.map(r => ({ tactic: r.tactic, microseconds: +(r.ms * 1000).toFixed(2), timesSlower: +(r.ms / rows[0].ms).toFixed(2), wasmBytes: r.bytes })) };
       });

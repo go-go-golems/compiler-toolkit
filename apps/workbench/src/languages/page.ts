@@ -3,6 +3,8 @@ import { idbKV, startWorkbench, esc } from '@go-go-golems/ctk-workbench/page';
 import { compilerConnection, freshRunner, need } from '../connection.ts';
 import { examples } from '../examples.ts';
 import { guide } from '../guide.ts';
+import { serveAdapter } from '@go-go-golems/ctk-workbench/worker';
+import { display, execute, languageAdapter } from './compiler.ts';
 import { languageProject } from './projects.ts';
 
 async function main() {
@@ -11,9 +13,11 @@ async function main() {
   await startWorkbench({
     title: 'ctk workbench', subtitle: 'Language laboratory',
     projects: new ProjectStore(projects, kv, languageProject),
-    initial: 'scheme', namespace: 'languages.', experiment: true, kv,
-    connect: compilerConnection(() => null, worker => worker.postMessage('compile')),
-    runners: { selected: freshRunner('Run selected route in a fresh worker', 'inspect') },
+    initial: 'tactics', namespace: 'languages.', experiment: true, kv,
+    connect: compilerConnection(() => null, worker => worker.postMessage('compile'),
+      port => serveAdapter(async () => languageAdapter(), port)),
+    runners: { selected: freshRunner('Run selected route in a fresh worker', 'inspect',
+      program => display(execute(program as Parameters<typeof execute>[0]))) },
     template: path => path.endsWith('.scm') ? '(+ 20 22)\n' : '',
     examplePath: 'README.md',
     settings: spec => [String(spec.options.language), String(spec.options.route ?? 'default')],

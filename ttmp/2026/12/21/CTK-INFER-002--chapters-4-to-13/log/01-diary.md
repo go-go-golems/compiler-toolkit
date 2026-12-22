@@ -170,3 +170,226 @@ run, and the text reads the numbers from `data/*.json` when the book is built.
 
 ### Technical details
 - `lib/mid.bundle.js` is built with `esbuild tools/mid-entry.ts --bundle --minify --format=iife --global-name=CTKMID --conditions=ctk-source`.
+
+## Step 4: Fusion by substitution
+
+A kernel is a line of index notation since Chapter 6, so merging two kernels is replacing a read by what was written there.
+That one idea covers chains, epilogues after a sum, and transposes that disappear into an index. The second network goes from
+32 kernels to 11 with the same bits in every answer.
+
+The interesting result is that the measured time hardly moves on this processor, while a model with NVIDIA's numbers predicts
+a third of the time on an H100. The chapter says so instead of hiding it.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Chapter 7 of the plan.
+**Inferred user intent:** see Step 1
+**Commit (code):** ea498265 — "textbook: Chapter 7, fusion (first draft): …"
+
+### What I did
+- `lib/fuse.js` (`kernelsOf`, `merge`, `fuse`, `cost`, `byModel`), `lib/engine7.js`, `lib/testing7.js`, `lib/profiles.js`.
+
+### Why
+- Single-result kernels cannot create cycles if all inner values are used only inside, so counting users replaces a graph search.
+
+### What worked
+- Policies `none`, `chains`, `once` and `all` give identical bits on the network and pass 150 to 200 random networks each.
+
+### What didn't work
+- `how far does b run?`: after merging into a mean over a dimension of size 1, no array told the range of the sum. Sums can now
+  carry it: `sum(b:1,c)`.
+- Network 45 with policy `all` differed by 1.64: a padded read of a tensor with one column became index 0 and lost its padding.
+- `RangeError: Maximum call stack size exceeded`: `mergeAnywhere` accepted a convolution inside another one. It now refuses sums.
+
+### What I learned
+- All three mistakes are about dimensions of size 1 or about padding. Random shapes should contain many ones.
+
+### What was tricky to build
+- Reads through a reshape: the same buffer has two shapes. `lined` matches indices when only dimensions of size 1 differ.
+
+### What warrants a second pair of eyes
+- `mergeAnywhere` in `lib/fuse.js`, the condition for padded reads.
+
+### What should be done in the future
+- Kernels with several results are explained (cycles) but not built.
+
+### Code review instructions
+- `node -e "require('./measure/setup.js'); console.log(require('book:lib/testing7').hunt(200,{policy:'all'}))"`
+
+### Technical details
+- Predicted on the H100 profile: 96.6 µs for 32 kernels, 33.3 µs for 11, 30.3 µs for 10.
+
+## Step 5: Matrix products in tiles
+
+Chapter 8 explains why `ii:2 jj:16 k i:unroll j:vector` is a good schedule and why it fails for 1,024 × 1,024: 4,096 bytes per
+row put all lines of a tile into the same set of the cache. Packing the constant weights repairs it. The generator needed one new
+fact for packed layouts, that a tile loop takes only multiples of its step.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Chapter 8 of the plan, with the roofline that was parked after the first student review.
+**Inferred user intent:** see Step 1
+**Commit (code):** e22d3e7d — "textbook: Chapter 8, matrix multiplication and Tensor Cores (first draft): …"
+
+### What I did
+- `lib/matmul.js` (`pack`, `template`), `tiled` in `lib/wgsl.js` and `gpumodel.js`, `$step` in `lib/lin.js`.
+
+### Why
+- One template with four numbers gives Chapter 10 something to tune.
+
+### What worked
+- 1,024 × 1,024 goes from about 10 to about 25 GFLOP/s with packed weights. Tiles on the GPU model cut the lines to a fourteenth.
+
+### What didn't work
+- The first packed kernels ran at half speed: `p[j/16,k,j%16]` became four single loads. The generator now looks at the four
+  positions and emits a vector load if they are neighbours.
+
+### What I learned
+- Timings on this machine vary by a factor of two between minutes. The grid of register tiles is measured in three rounds.
+
+### What was tricky to build
+- `(64*(jj/16))` has to become `4*jj`. The division keeps a fraction until the position is multiplied by the size of a tile.
+
+### What warrants a second pair of eyes
+- `divide` in `lib/lin.js`.
+
+### What should be done in the future
+- The numbers of the grid should be taken again on an idle machine.
+
+### Code review instructions
+- `node checks/08-matmul.js` through `node tools/book.js claims`.
+
+### Technical details
+- L1 of this machine: 48 KB, 12 ways, 64 sets of 64-byte lines (`getconf -a`).
+
+## Step 6: Five ways to convolve
+
+Chapter 9 adds recipes: several small kernels with buffers between them and constants prepared at build time. im2col, Winograd
+for 2 × 2 and 4 × 4 results, and channels last are each about twenty lines of index notation. No method wins on all six
+convolutions, which is the argument for a tuner.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Chapter 9 of the plan.
+**Inferred user intent:** see Step 1
+**Commit (code):** 2df0b927 — "textbook: Chapter 9, convolution (first draft): …"
+
+### What I did
+- `lib/conv.js`; literals in `nest` (known numbers written into the code, terms with a zero removed).
+
+### Why
+- Winograd's matrices are mostly zeros and ones. Without literals the additions would be multiplications.
+
+### What worked
+- All recipes were right on the second network at once; the six convolutions went from about 474 to about 184 µs in that run.
+
+### What didn't work
+- Random network 47: fusion had put a transpose into the convolution (`a[n,c,q+j,p+i]`), and two recipes assumed the usual order.
+  `facts` now compares the indices and returns null.
+- `B is a literal; unroll the loops over its indices`: the row index of B has to be unrolled as well.
+- `q runs to 18, but a ends at 17`: Winograd's first step reads past a picture without padding. Such reads count as zero.
+
+### What I learned
+- Winograd with 4 × 4 results has about six times the rounding error of the direct way, and 2 × 2 slightly less than it.
+
+### What was tricky to build
+- A kernel without a sum that reads outside has to write a zero first. The generator of Chapter 6 left the statement out.
+
+### What warrants a second pair of eyes
+- The shapes that two parts give to the same buffer (`shapes` in a part).
+
+### What should be done in the future
+- Groups and dilation are refused by the importer.
+
+### Code review instructions
+- `checks/09-conv.js` runs every recipe on 24 random convolutions with an epilogue, two requests each.
+
+### Technical details
+- Relative errors against 64-bit arithmetic: 1.6e-7 direct, 1.4e-7 for 2 × 2, 9e-7 for 4 × 4.
+
+## Step 7: A tuner that measures fairly
+
+The tuner is short. Making it choose well was not: the first version compared how fast candidates were in their first
+millisecond, before the browser had improved their code, and chose badly.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Chapter 10 of the plan, plus a playground in which readers enter their own tactics.
+**Inferred user intent:** see Step 1
+**Commit (code):** 8c5ea7b9 — "textbook: Chapter 10, tactics and the auto-tuner (first draft): …"
+
+### What I did
+- `lib/tuner.js` (tactics, `alone`, `sample`, `atLeast`, `tune`, `TimingCache`, `climb`), `play/tuner.js`, three sketches.
+
+### Why
+- A lower bound from the arithmetic excludes candidates safely; a model that only estimates could exclude the best one.
+
+### What worked
+- 499 → 215 µs per request in a calm run. The mean, which nobody had looked at, became ten times as fast.
+
+### What didn't work
+- One short sample per candidate chose `channels last Q=6 D=8` for the second convolution because the others had been timed cold.
+  Every candidate now runs for 5 ms before it counts.
+- `q cannot be unrolled here: the number of its steps is not fixed`: border tiles need code of their own when j is outside.
+- With a peak of 30 GFLOP/s the bound excluded candidates for the mean that were faster than the bound. The peak is measured too,
+  so the tuner takes 40.
+
+### What I learned
+- The random test ignored `… not fixed` as "does not apply" and hid the border problem.
+
+### What was tricky to build
+- Ties: of all candidates within two percent of the best, the first in the list wins, or engines change with every build.
+
+### What warrants a second pair of eyes
+- The key of the timing cache.
+
+### What should be done in the future
+- Time the best few whole engines, not only kernels.
+
+### Code review instructions
+- `checks/10-tactics.js` drives `tune` with an artificial clock.
+
+### Technical details
+- 167 candidates for 11 kernels; about 7 s for a build with an empty cache, 0.2 s with a full one.
+
+## Step 8: One choice for the whole graph
+
+Chapter 11 needed a case in which local choices lose. Winograd's method with channels last turned out to be faster than with
+channels first, because no step has to gather pixels. Kernels now exist in two layouts, and a solver that keeps the cheapest way
+to every state chooses exactly.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Chapter 11 of the plan.
+**Inferred user intent:** see Step 1
+**Commit (code):** "textbook: Chapter 11, choosing for the whole graph (first draft): …"
+
+### What I did
+- `lib/layout.js` (`stored`, `directLast`, `winogradLast`, `convert`), `lib/choose.js` (`solve`, `tryAll`, `build`), `lib/chain.js`.
+
+### Why
+- A frontier of living tensors makes dynamic programming exact on graphs with branches, and residual networks have few of them.
+
+### What worked
+- `solve` equals trying everything on 300 random graphs. The remaining transpose of Chapter 4 vanishes into the layout.
+
+### What didn't work
+- An exercise claimed six states where only four can occur; the check failed (`4 == 6`) and the text now explains both numbers.
+
+### What I learned
+- The predicted order of the best three engines is not the measured one. Sums of kernel times leave out the cache.
+
+### What was tricky to build
+- A tensor may exist in two layouts at once, and a conversion is paid once for all its users. Both belong to the state.
+
+### What warrants a second pair of eyes
+- `build` in `lib/choose.js`, the bookkeeping of buffers per layout.
+
+### What should be done in the future
+- Blocked layouts (NCHW4c) would make the choice richer.
+
+### Code review instructions
+- `checks/11-graph.js` builds engines for six random assignments and compares their scores.
+
+### Technical details
+- Channels-last Winograd: about 27 µs instead of 41 µs for the second convolution; a reformat takes about 2 µs.

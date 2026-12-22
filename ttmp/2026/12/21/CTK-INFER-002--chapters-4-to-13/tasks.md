@@ -21,11 +21,11 @@ WhenToUse: ""
 - [x] Second network, IR with attributes, Chapter 4 (rewriting)
 - [x] Chapter 5 (the GPU), GPU on paper, GPU playground
 - [x] Chapter 6 (kernels from loops), generator, scheduling playground
-- [ ] Chapter 7 (fusion)
-- [ ] Chapter 8 (matrix products)
-- [ ] Chapter 9 (convolution)
-- [ ] Chapter 10 (tactics and the tuner)
-- [ ] Chapter 11 (choosing for the whole graph)
+- [x] Chapter 7 (fusion)
+- [x] Chapter 8 (matrix products)
+- [x] Chapter 9 (convolution)
+- [x] Chapter 10 (tactics and the tuner)
+- [x] Chapter 11 (choosing for the whole graph)
 - [ ] Chapter 12 (quantization)
 - [ ] Chapter 13 (compiling quantized graphs)
 - [ ] Student review of Chapters 4 to 13 and one revision

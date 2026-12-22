@@ -23,3 +23,11 @@ WhenToUse: ""
 - Chapter 4 with the second network (555b88f7)
 - Chapter 5 with the GPU model and a playground (71a29744)
 - Chapter 6 with the kernel generator and a playground (8687aa0b)
+- Chapter 7, fusion (ea498265)
+- Chapter 8, matrix products (e22d3e7d)
+- Chapter 9, convolution (2df0b927)
+- Chapter 10, tactics and the tuner, tactics playground (8c5ea7b9)
+
+## 2026-12-22
+
+- Chapter 11, choosing for the whole graph

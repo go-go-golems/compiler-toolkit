@@ -64,6 +64,26 @@ machine was not at its full speed. Never compare a number from it with one that 
 
 Listings: at most 68 characters per line, so that they fit the column at 1440 px without scrolling.
 
+## Parts IV and V (Chapters 14 to 20)
+
+| what | in the book |
+|---|---|
+| networks | digits (Chapters 1–3), pictures (4–16), text (17, 19), *mine.onnx*, the noisy digits (18). The table in §20.11 says which program builds an engine for which |
+| T | the open size: characters in 17 and 19, pictures in §17.7 |
+| step, text, request | a *step* computes one new character, a *text* is a loop of steps, a *request* is what a client sends |
+| memory | the four kinds of §14.9: weights, tensors between kernels, workspace, persistent memory. Not *state* |
+| scale | the number that belongs to rounded weights (§12.2), never *step* |
+| attention | question, key, value (q, k, v); *fit*, then *share*; the mask comes before the sum (§17.2) |
+| large machines | what was not run is called so: *on paper*, or *we calculate* |
+| the clock | the machine became faster by 1.37 before Chapter 14 (`book` in `data/gauge.json`). `measure/quick.js` multiplies by it, so that all numbers are for the machine of the earlier chapters. `measure/server.js` lets requests come faster by the same factor |
+
+**Exercises.** *You should get …* gives the result, so that a reader can check it. The reason follows after `*Why?*`, and `build.js` folds
+it away (`<details class="why">`). The printed edition shows it in small type.
+
+**Moving a section.** `python3 work/renumber.py 16-streams 7,8,9,1,2,3,4,5,6` puts the sections into this order and repairs the
+references in chapters, figures, sketches, playgrounds, checks and the search test. References in *new* text must still use the old numbers
+when it runs. `… 16-streams figures` only numbers the figures again.
+
 ## Files
 
 `chapters/`, `figs/`, `sketches/`, `checks/`, `glossary/`, `refs/`, `review/` as in `os/textbook`. `measure/` holds the

@@ -43,4 +43,16 @@ function highest(policy, limit, newRandom, n = 20000) {
   return low;
 }
 //#endregion
-module.exports = { arrivals, serve, latencies, facts, highest };
+//#region threads
+// the same queue with several threads, which take one request each.
+// time(): how long a request takes. Returns the latencies
+function threads(times, count, time) {
+  const free = new Array(count).fill(0);
+  return times.map((t) => {
+    const k = free.indexOf(Math.min(...free));
+    free[k] = Math.max(free[k], t) + time();
+    return free[k] - t;
+  });
+}
+//#endregion
+module.exports = { arrivals, serve, latencies, facts, highest, threads };

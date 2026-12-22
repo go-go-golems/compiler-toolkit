@@ -6,9 +6,9 @@ This chapter is about that day, and about another question that everybody asks a
 
 <!-- fig:20-validate/map -->
 ```svg
-<svg viewBox="0 0 680 264" font-size="11">
+<svg viewBox="0 0 680 338" font-size="11">
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-ink"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-acc"/></marker></defs>
-<text x="14" y="18" class="lbl mut">build phase: once, for one network and one device</text><text x="14" y="56" class="b">pictures.onnx</text><line x1="94" y1="52" x2="109" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="160" y="50" class="b" text-anchor="middle">read ONNX</text><text x="160" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 2</text><rect x="226" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="274" y="50" class="b" text-anchor="middle">IR</text><text x="274" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 3</text><line x1="208" y1="52" x2="223" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="340" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="388" y="50" class="b" text-anchor="middle">rewrite</text><text x="388" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 4</text><line x1="322" y1="52" x2="337" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="454" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="502" y="50" class="b" text-anchor="middle">fewer bits</text><text x="502" y="65" class="mut" text-anchor="middle" font-size="10">Chapters 12, 13</text><line x1="436" y1="52" x2="451" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="568" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="616" y="50" class="b" text-anchor="middle">fuse</text><text x="616" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 7</text><line x1="550" y1="52" x2="565" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="226" y="84" width="438" height="28" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><rect x="226" y="84" width="438" height="28" fill="none" class="acc" stroke-width="2"/><text x="445" y="102" class="acc" text-anchor="middle" font-size="10.5">checked after every step: verifier, interpreter, random networks (Chapter 3)</text><line x1="274" y1="72" x2="274" y2="84" class="mut dash" stroke-width="1"/><line x1="388" y1="72" x2="388" y2="84" class="mut dash" stroke-width="1"/><line x1="502" y1="72" x2="502" y2="84" class="mut dash" stroke-width="1"/><line x1="616" y1="72" x2="616" y2="84" class="mut dash" stroke-width="1"/><path d="M664,52 H672 V122 H171 V126" class="ink" stroke-width="1" fill="none"/><line x1="171" y1="122" x2="171" y2="135" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="171" y="156" class="b" text-anchor="middle">choose kernels</text><text x="171" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 10, 11</text><rect x="254" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="313" y="156" class="b" text-anchor="middle">generate code</text><text x="313" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 6, 8, 9</text><line x1="230" y1="158" x2="251" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="396" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="455" y="156" class="b" text-anchor="middle">execution plan</text><text x="455" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 14</text><line x1="372" y1="158" x2="393" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="538" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="597" y="156" class="b" text-anchor="middle">write the file</text><text x="597" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15</text><line x1="514" y1="158" x2="535" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><path d="M597,178 V192 H345 V194" class="acc" stroke-width="1.4" fill="none"/><line x1="345" y1="192" x2="345" y2="211" class="acc" stroke-width="1.4" marker-end="url(#ara)"/><text x="357" y="207" class="acc b">pictures.engine</text><line x1="14" y1="198" x2="330" y2="198" class="mut dash" stroke-width="1"/><line x1="462" y1="198" x2="666" y2="198" class="mut dash" stroke-width="1"/><text x="14" y="232" class="lbl mut">run phase: for every request</text><rect x="254" y="214" width="182" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="345" y="232" class="b" text-anchor="middle">runtime</text><text x="345" y="247" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15, 16</text><line x1="176" y1="246" x2="250" y2="246" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="170" y="250" text-anchor="end">x [1, 32, 32, 1]</text><line x1="436" y1="234" x2="506" y2="234" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="514" y="238">y [1, 10]</text></svg>
+<text x="14" y="18" class="lbl mut">build phase: once, for one network and one device</text><text x="14" y="56" class="b">pictures.onnx</text><line x1="94" y1="52" x2="109" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="160" y="50" class="b" text-anchor="middle">read ONNX</text><text x="160" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 2</text><rect x="226" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="274" y="50" class="b" text-anchor="middle">IR</text><text x="274" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 3</text><line x1="208" y1="52" x2="223" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="340" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="388" y="50" class="b" text-anchor="middle">rewrite</text><text x="388" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 4</text><line x1="322" y1="52" x2="337" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="454" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="502" y="50" class="b" text-anchor="middle">fewer bits</text><text x="502" y="65" class="mut" text-anchor="middle" font-size="10">Chapters 12, 13</text><line x1="436" y1="52" x2="451" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="568" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="616" y="50" class="b" text-anchor="middle">fuse</text><text x="616" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 7</text><line x1="550" y1="52" x2="565" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="226" y="84" width="438" height="28" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><rect x="226" y="84" width="438" height="28" fill="none" class="acc" stroke-width="2"/><text x="445" y="102" class="acc" text-anchor="middle" font-size="10.5">checked after every step: verifier, interpreter, random networks (Chapter 3)</text><line x1="274" y1="72" x2="274" y2="84" class="mut dash" stroke-width="1"/><line x1="388" y1="72" x2="388" y2="84" class="mut dash" stroke-width="1"/><line x1="502" y1="72" x2="502" y2="84" class="mut dash" stroke-width="1"/><line x1="616" y1="72" x2="616" y2="84" class="mut dash" stroke-width="1"/><path d="M664,52 H672 V122 H171 V126" class="ink" stroke-width="1" fill="none"/><line x1="171" y1="122" x2="171" y2="135" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="171" y="156" class="b" text-anchor="middle">choose kernels</text><text x="171" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 10, 11</text><rect x="254" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="313" y="156" class="b" text-anchor="middle">generate code</text><text x="313" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 6, 8, 9</text><line x1="230" y1="158" x2="251" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="396" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="455" y="156" class="b" text-anchor="middle">execution plan</text><text x="455" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 14</text><line x1="372" y1="158" x2="393" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="538" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="597" y="156" class="b" text-anchor="middle">write the file</text><text x="597" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15</text><line x1="514" y1="158" x2="535" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><path d="M597,178 V192 H345 V194" class="acc" stroke-width="1.4" fill="none"/><line x1="345" y1="192" x2="345" y2="211" class="acc" stroke-width="1.4" marker-end="url(#ara)"/><text x="357" y="207" class="acc b">pictures.engine</text><line x1="14" y1="198" x2="330" y2="198" class="mut dash" stroke-width="1"/><line x1="462" y1="198" x2="666" y2="198" class="mut dash" stroke-width="1"/><text x="14" y="218" class="lbl mut">run phase: for every request</text><rect x="110" y="232" width="112" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="166" y="250" class="b" text-anchor="middle">queue, batches</text><text x="166" y="265" class="mut" text-anchor="middle" font-size="10">Chapter 16</text><line x1="82" y1="252" x2="107" y2="252" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="14" y="249" class="b">clients</text><text x="14" y="263" class="mut" font-size="10">[1, 32, 32, 1]</text><line x1="222" y1="252" x2="251" y2="252" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="254" y="232" width="182" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="345" y="250" class="b" text-anchor="middle">runtime</text><text x="345" y="265" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15, 16, 17</text><rect x="254" y="288" width="182" height="39" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="345" y="305.5" class="b" text-anchor="middle">contexts with an arena</text><text x="345" y="320.5" class="mut" text-anchor="middle" font-size="10">Chapters 14, 15</text><line x1="345" y1="272" x2="345" y2="288" class="ink" stroke-width="1"/><rect x="474" y="288" width="130" height="39" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="539" y="305.5" class="b" text-anchor="middle">library</text><text x="539" y="320.5" class="mut" text-anchor="middle" font-size="10">Chapter 18</text><path d="M412,272 V280 H539 V286" class="ink" stroke-width="1" fill="none"/><rect x="92" y="288" width="130" height="39" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="157" y="305.5" class="b" text-anchor="middle">persistent memory</text><text x="157" y="320.5" class="mut" text-anchor="middle" font-size="10">Chapter 19</text><path d="M278,272 V280 H157 V286" class="ink" stroke-width="1" fill="none"/><path d="M600,234 V224 H166 V229" class="acc" stroke-width="1.2" fill="none" stroke-dasharray="4 3"/><text x="604" y="226" class="acc" font-size="9.5">next character</text><line x1="436" y1="252" x2="506" y2="252" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="514" y="256">y [1, 10]</text></svg>
 ```
 
 **Figure 20.0.** The map, for the last time. Every box can contain the mistake.
@@ -155,7 +155,7 @@ const past = tk.rules('past', Net).rule('add-past-conv')
     b.mul(b.weight({ value: sums(W.value) }), c)));
 ```
 
-It looks convincing, and inside the picture it is right. Chapter 4 explains what is wrong with it.
+It looks convincing, and inside the picture it is right. At the edge it is wrong. There the filter reaches into the padding, which is 0 before the rule and after it. The original adds c only to the picture, but the new graph adds it for the whole filter. It is the mistake that §4.5 found in another network, by chance. Here it was found by a method.
 
 > **Exercise.** An engine has 200 kernels, and one of them is wrong. You have plain, slow kernels that are certainly right. How many builds do you need to find it by bisection, without an interpreter? You should get 8. *Why?* 2 · 2 · 2 · 2 · 2 · 2 · 2 = 128 is not enough, and one more 2 is. In each build, the first part of the kernels is replaced by plain ones. This is useful on a GPU, where reading intermediate results is laborious.
 
@@ -193,7 +193,7 @@ fn piece(%x0: f32[1, 8, 32, 32]) {
 }
 ```
 
-And for the wrong rule four remain, after 7 tests. The rule needs a certain pattern, and without one of these four it does not apply:
+And for the wrong rule four remain, after 7 tests:
 
 ```text
 fn piece(%x0: f32[1, 32, 32, 1]) {
@@ -204,6 +204,8 @@ fn piece(%x0: f32[1, 32, 32, 1]) {
   ret %7
 }
 ```
+
+There is no `add` and no `reshape` in it, although the rule looks for them. Other rules make them first: a subtraction becomes an addition of the negative number, a division a multiplication, and this transpose, which moves nothing, becomes a reshape. Only then does the wrong rule find its pattern. So none of the four operations can be left out.
 
 NVIDIA's tool Polygraphy has the same command, `debug reduce`. It asks the user for a program that says whether a graph fails, and does the rest by itself ([Polygraphy](lab:demo?id=polyaccuracy)).
 
@@ -237,7 +239,7 @@ function suspects(good, bad) {
 
 **Figure 20.3.** Twelve builds with a clock that is off by a few percent. Colored field: the kernel with the mistake.
 
-After the third build there are two suspects. The builds 4 to 10 clear nobody. In build 11 the same kernel is chosen in a different place, and then only one suspect is left.
+A build counts two things for each choice: that a kernel was used at all, and that it was used in this place. After the third build both are suspects. Either `R=3 C=16, packed` is wrong, or it is wrong only for matrix product 2. The builds 4 to 10 cannot tell the two apart. In build 11 the same kernel is chosen for matrix product 1, and the engine is wrong again. So it is the kernel, and not the place.
 
 How many builds are needed is a matter of luck. The rarer the kernel, the longer one waits for the first wrong engine. Polygraphy does this too: `debug build` builds again and again and sorts the choices into good and bad ones ([Polygraphy](lab:demo?id=polyflaky)). The timing cache of §10.5 is useful here in another way. If it is kept with every engine, the wrong engine can be built again exactly as it was.
 
@@ -287,7 +289,7 @@ The clock is only half of it. The other half is whether the same thing is being 
 - **Do both do the same work?** The same network, the same input, the same accuracy. Does the time include copying the input? Are the results right? A wrong engine can be very fast.
 - **Do both have the same means?** The same number of threads, the same kind of numbers, the same size of batch.
 - **Was the other one set up as well as your own?** You know all switches of your engine. Of the other you have read the first page of the manual.
-- **Was the first run treated separately?** The first run of our own engine is about {{n(fair.cold, 0)}} times as slow as the later ones. For PyTorch's compiler it takes seconds.
+- **Was the first run treated separately?** The first run of our own engine is about {{n(fair.cold, 0)}} times as slow as the later ones, and right after the start of the program it was eight times (§15.3). For PyTorch's compiler it takes seconds.
 - **Is one number enough?** §1.3 showed how a median and a p99 differ, and §16.1 that both depend on the load.
 - **Could somebody else repeat it?** Machine, versions, programs and inputs belong to the result.
 
@@ -327,7 +329,55 @@ Before you are pleased, apply the questions of the last section.
 
 What can one say, then? That the methods of this book are real. Knowing everything beforehand, fusing, choosing kernels by the clock and planning the memory lead to an engine that is in the same range as programs on which many people have worked for years, and far ahead where overhead dominates. It does not show that our engine is better.
 
-## 20.9 Where the rest of the time is
+## 20.9 A server
+
+The report measures one request at a time. But an engine is built for a server with many clients, and Chapters 14 to 16 have made all parts of one: an arena for each context, a file, a runtime that shares the weights, and a queue. They have never worked together. So let us end with a server.
+
+It loads the engine file of the picture network once, into memory that all threads can see. Each thread gets a context. There is one queue for all, and it is a single number, the number of the next request that nobody has taken:
+
+<!-- code:lib/server.js#thread -->
+```js
+// what every thread does. at[i]: when request i comes. next: the number
+// of the next request that nobody has taken. done[i]: when i is answered
+function thread(context, { at, next, done, picture, answer, now }) {
+  for (;;) {
+    const i = Atomics.add(next, 0, 1);      // take a number
+    if (i >= at.length) return;
+    while (now() < at[i]);                  // it has not come yet
+    const scores = context.run(picture(i));
+    answer[i] = scores.indexOf(Math.max(...scores));
+    done[i] = now();
+  }
+}
+```
+
+`Atomics.add` adds 1 and returns the old value, and no other thread can come in between. So every request is taken exactly once. (The waiting loop keeps a core busy while there is nothing to do. A real server would let the thread sleep.) There are no batches, because on this processor they would save nothing (§17.7).
+
+The requests come at random times, as in §16.1, {{n(server.n, 0)}} for each point of the figure. After each run the answers are compared with those of a single engine. They were all equal.
+
+<!-- fig:20-validate/server -->
+```svg
+<svg viewBox="0 0 640 254" font-size="11">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-ink"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-acc"/></marker></defs>
+<line x1="64" y1="214" x2="564" y2="214" class="hair" stroke-width="1"/><text x="56" y="218" class="mut" text-anchor="end">0.1 ms</text><line x1="64" y1="134" x2="564" y2="134" class="mut" stroke-width="1" stroke-dasharray="4 3"/><text x="56" y="138" class="mut" text-anchor="end">1 ms</text><line x1="64" y1="54.1" x2="564" y2="54.1" class="hair" stroke-width="1"/><text x="56" y="58.1" class="mut" text-anchor="end">10 ms</text><text x="64" y="231" class="mut" text-anchor="middle">0</text><text x="144" y="231" class="mut" text-anchor="middle">2,000</text><text x="224" y="231" class="mut" text-anchor="middle">4,000</text><text x="304" y="231" class="mut" text-anchor="middle">6,000</text><text x="384" y="231" class="mut" text-anchor="middle">8,000</text><text x="464" y="231" class="mut" text-anchor="middle">10,000</text><text x="544" y="231" class="mut" text-anchor="middle">12,000</text><path d="M104,140.3 L124,139.9 L144,119.8 L164,106.2 L184,77 L204,54 L224,45.4 L244,39.5 L264,30" class="ink" stroke-width="2" fill="none" /><circle cx="104" cy="140.3" r="2.6" class="f-ink"/><circle cx="124" cy="139.9" r="2.6" class="f-ink"/><circle cx="144" cy="119.8" r="2.6" class="f-ink"/><circle cx="164" cy="106.2" r="2.6" class="f-ink"/><circle cx="184" cy="77" r="2.6" class="f-ink"/><circle cx="204" cy="54" r="2.6" class="f-ink"/><circle cx="224" cy="45.4" r="2.6" class="f-ink"/><circle cx="244" cy="39.5" r="2.6" class="f-ink"/><path d="M84,177.7 L94,176.8 L104,174.6 L114,170.6 L124,168 L134,165.8 L144,163.9 L154,160.7 L164,158.2 L174,155.7 L184,152.7 L194,149.6 L204,146.7 L214,143.5 L224,139.9 L234,136.5 L244,132.1 L254,127.6 L264,122.6 L274,117.9 L284,112.4 L294,105.6 L304,94.5 L314,81.9 L324,65.6 L334,30" class="ink" stroke-width="1" fill="none" stroke-dasharray="2 3"/><text x="196" y="42.4" class="b" text-anchor="end">one context</text><path d="M104,155.2 L144,149.6 L184,141.2 L224,135.2 L264,100.1 L304,96 L344,94.9 L384,76 L424,30" class="acc" stroke-width="2" fill="none" /><circle cx="104" cy="155.2" r="2.6" class="f-acc"/><circle cx="144" cy="149.6" r="2.6" class="f-acc"/><circle cx="184" cy="141.2" r="2.6" class="f-acc"/><circle cx="224" cy="135.2" r="2.6" class="f-acc"/><circle cx="264" cy="100.1" r="2.6" class="f-acc"/><circle cx="304" cy="96" r="2.6" class="f-acc"/><circle cx="344" cy="94.9" r="2.6" class="f-acc"/><circle cx="384" cy="76" r="2.6" class="f-acc"/><path d="M84,200.1 L94,200.1 L104,200.1 L114,193.7 L124,190 L134,187.5 L144,185.7 L154,184.4 L164,183.4 L174,182.4 L184,181.6 L194,180.8 L204,180.1 L214,179.5 L224,178.7 L234,178.1 L244,177.5 L254,176.7 L264,175.2 L274,173.8 L284,172.4 L294,171.3 L304,170.2 L314,168.8 L324,167.7 L334,166.7 L344,165.7 L354,164.1 L364,162.5 L374,160.9 L384,159.2 L394,157.8 L404,156.7 L414,154.9 L424,153.2 L434,150.8 L444,148.5 L454,146.3 L464,144.2 L474,142 L484,139.5 L494,137.3 L504,134.5 L514,131.5 L524,128.2 L534,123.8 L544,117.5 L554,111.2 L564,105.2" class="acc" stroke-width="1" fill="none" stroke-dasharray="2 3"/><text x="430" y="42.4" class="acc b">two contexts</text><line x1="64" y1="214" x2="564" y2="214" class="ink" stroke-width="1"/><text x="64" y="16" class="mut">p99 of the latency</text><text x="564" y="248" class="mut" text-anchor="end">requests per second</text><text x="570" y="138" class="mut">the limit</text></svg>
+```
+
+**Figure 20.6.** The slowest percent against the rate of requests. Solid: measured, the best of eight runs. Dotted: calculated for a machine without disturbances.
+
+What can this server do? Chapter 16 has given the question a precise form: how many requests per second, if 99 of 100 are to be answered within 1 ms?
+
+| | on paper | measured |
+|---|---:|---:|
+| one context | {{n(Math.round(server.paper[1] / 100) * 100, 0)}} | {{n(server.within[1], 0)}} |
+| two contexts on two cores | {{n(Math.round(server.paper[2] / 100) * 100, 0)}} | {{n(server.within[2], 0)}} |
+
+(The measured numbers are not exact. In other runs I got values that were 1,000 higher or lower.) The second column is much smaller than the first. The reason is not in our program. This machine is shared with others, and now and then a core is taken away for some milliseconds. The median hardly notices. But while a core is gone for 4 ms, everybody waits who comes in this time. At 2,000 requests per second it takes only 20 late ones to break the limit, and two or three such pauses are enough for that.
+
+A second context helps more than twice as much, on paper and even more so in the measurement. With one context, everybody waits behind a request that is late. With two, the other thread goes on. This is why a server with a limit for its latency should have some contexts more than its average load needs.
+
+> **Try it.** [This sketch](lab:sketch?id=20-validate/server) is the calculation of the dotted lines, with pauses. Set the length of a pause to 4 ms. How many of them per second does it take until one thread reaches less than 40 % of what it could do at most? What does a second thread change?
+
+## 20.10 Where the rest of the time is
 
 How far is our engine from what the processor could do? The picture network needs 6.6 million operations. In {{us(report.nets.pictures.minirt.us, 0)}} that would be {{n(6634122 / report.nets.pictures.minirt.us / 1000, 0)}} GFLOP/s. This is more than the 30 GFLOP/s that Chapter 6 found to be the peak. The solution is that Winograd's method gets by with fewer multiplications than the definition asks for.
 
@@ -340,7 +390,19 @@ With WebAssembly there is not much more to gain. But the processor has more to o
 
 None of this changes the design. It changes the constants in it, and with them what the tuner chooses. That is the reason for having a tuner.
 
-## 20.10 What is missing
+## 20.11 What is missing
+
+First, something is missing within the book. There is not one compiler in it but four programs that build engines, and each was written for one question.
+
+| network | built by | file | contexts | open size | keeps something | library |
+|---|---|---|---|---|---|---|
+| digits, pictures | `lib/compile.js` (§15.10) | yes | yes | no | no | no |
+| pictures in batches | `lib/openpictures.js` (§17.7) | no | no | yes | no | no |
+| text, reading | `lib/openengine.js` (§17.12) | yes | yes | yes | no | no |
+| noisy digits | `lib/partition.js` (§18.10) | no | no | no | no | yes |
+| text, writing | `lib/cached.js` (§19.12) | no | one arena, many texts | yes | yes | no |
+
+A real compiler has a yes in every field of one row. Nothing speaks against it. The file of an open engine already has a list of programs with names for sizes. It would need a name for each persistent block, as in §19.4, more than one entry for a client to start, and a kind of call that asks the library for a function by its name. Each of these is a field in the header and a line in the runtime. It is work, but no new idea.
 
 And how far is the compiler from TensorRT? Here are the parts, side by side.
 
@@ -360,21 +422,20 @@ And how far is the compiler from TensorRT? Here are the parts, side by side.
 
 There is more in the right column than in the left. But hardly anything in it needs a new idea. For each entry you know where it would go, which part would have to change, and how one would check it. That was the aim of the book.
 
-## 20.11 What to build next
+## 20.12 What to build next
 
-If you want to go on, here are projects, from small to large.
+If you want to go on, here are projects. The first joins what the book has left apart. The others go from small to large.
 
-1. **One more operator.** Take a network that you like, and see what `minirt build` says. Add what is missing, as a rule, as a line of index notation or as a plugin.
-2. **A tactic of your own.** Choose the slowest kernel of a network and write a schedule for it. The tuner will tell you whether it is good.
-3. **Threads.** Divide the outermost loop among several workers with shared memory. Which kernels gain from it?
-4. **A better fusion.** Allow two results in one kernel, and find the networks for which it pays.
-5. **Kernels for the GPU.** Chapter 5 has the first ones in WGSL, and Chapter 6 prints any loop in it. Connect them with the tuner, and time them in the browser.
-6. **A backend for real machine code.** The printer for JavaScript in Chapter 6 is short, and C looks almost the same. Print the loops as C, compile them with the widest vectors that your processor has, and compare again with Figure 20.5.
-7. **CUDA.** With an NVIDIA GPU, everything from Chapter 5 on can be repeated on the real device: kernels in Triton or CUDA, streams, captured graphs, and at the end the comparison with TensorRT that is missing here.
+1. **One compiler.** Make one row of the first table in §20.11: a file that holds an open network with several programs, persistent memory and calls to a library, and a server that writes several texts with it.
+2. **One more operator.** Take a network that you like, and see what `minirt build` says. Add what is missing, as a rule, as a line of index notation or as a plugin.
+3. **A tactic of your own.** Choose the slowest kernel of a network and write a schedule for it. The tuner will tell you whether it is good.
+4. **Threads.** Divide the outermost loop among several workers with shared memory. Which kernels gain from it?
+5. **A better fusion.** Allow two results in one kernel, and find the networks for which it pays.
+6. **Kernels for the GPU.** Chapter 5 has the first ones in WGSL, and Chapter 6 prints any loop in it. Connect them with the tuner, and time them in the browser.
+7. **A backend for real machine code.** The printer for JavaScript in Chapter 6 is short, and C looks almost the same. Print the loops as C, compile them with the widest vectors that your processor has, and compare again with Figure 20.5.
+8. **CUDA.** With an NVIDIA GPU, everything from Chapter 5 on can be repeated on the real device: kernels in Triton or CUDA, streams, captured graphs, and at the end the comparison with TensorRT that is missing here.
 
-The first chapter asked why a network whose arithmetic takes one percent of the time needs the other 99. The answer was that the program finds out for every request what it could have known before. Everything after that was the attempt to know it before. The digit network now takes {{us(report.nets.digits.minirt.us, 1)}}.
-
-## 20.12 Toward a reusable API
+## 20.13 Toward a reusable API
 
 ```js
 // lib/debug.js: from the outside
@@ -384,7 +445,15 @@ bisect(n, bad)                     // → { step, tries }
 cut(fn, out, known)                // → a piece of a graph, with inputs
 reduce(fn, x, fails)               // → the smallest piece that fails
 suspects(good, bad)                // → what only the bad ones chose
+// lib/server.js: a file, some threads, one queue
+start({ file, threads, pictures }) // → { run(times), stop() }
 ```
+
+## 20.14 The first question, once more
+
+Chapter 1 asked why a network whose arithmetic takes one percent of the time needs the other 99. The answer was that the program finds out for every request what it could have known before. Everything after that was the attempt to know it before.
+
+§1.6 showed an engine that answers a request in {{us(steps.wasm / 1000, 2)}}. Chapter 1 could only show it, and not say where it came from. Now you have built the program that makes it, and it can do the same for networks that nobody had thought of when you wrote it.
 
 ## Key points
 
@@ -394,6 +463,7 @@ suspects(good, bad)                // → what only the bad ones chose
 - A failing network should be cut down until only the mistake is left. The rest becomes a regression test.
 - A tuner makes mistakes come and go. Test all candidates and not only the winners.
 - Compare something with itself before you compare it with something else.
+- A server is judged by the requests per second that it answers within a limit. Pauses of the machine count there more than the time of a kernel.
 - A report says what was measured, on what, with which means, and what is missing.
 
 ## Further reading

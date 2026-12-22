@@ -23,8 +23,8 @@ const n = (op, inputs, out) => ({ op, inputs, outputs: [out] }); assert.throws((
 // §2.5 and §2.6: the plan and the file
 const p = E.makePlan(g); assert.equal(p.buffers.length, 10); assert.equal(p.steps.length, 5); assert.throws(() => E.makePlan({ ...g, nodes: [n('Softmax', ['image'], 'scores')] }), /no kernel for operator Softmax/);
 for (const b of [5, 6, 7, 8]) { const w = p.steps.findIndex((s) => s.out === b), r = p.steps.flatMap((s, i) => (s.args.includes(b) ? [i] : [])); assert.deepEqual(r, [w + 1]); }
-const len = new DataView(file.buffer).getUint32(8, true), head = JSON.parse(new TextDecoder().decode(file.subarray(12, 12 + len))); assert.equal(len, 624); says('624 bytes long');
-const start = Math.ceil((12 + len) / 64) * 64; assert.equal(start, 640); for (const b of head.buffers) if (b.at !== undefined) assert.equal((start + b.at) % 64, 0);
+const len = new DataView(file.buffer).getUint32(8, true), head = JSON.parse(new TextDecoder().decode(file.subarray(12, 12 + len))); assert.equal(len, 444); says('444 bytes long');
+const start = Math.ceil((12 + len) / 64) * 64; assert.equal(start, 512); for (const b of head.buffers) if (b.at !== undefined) assert.equal((start + b.at) % 64, 0);
 const raw = list.find((f) => f.name === 'raw_data'); assert.equal(raw.body, 302); says('begin at byte 302');
 assert.throws(() => new Float32Array(src.slice().buffer, 302, 2048), (e) => { says(`${e.name}: ${e.message}`); return true; });
 const lines = text('02-engine').match(/<!-- code:lib\/engine2.js#load -->\n```js\n([\s\S]*?)\n```/)[1].split('\n').filter((l) => l.trim()).length; near(lines, 25, 0.2, 'lines of the runtime');
@@ -32,6 +32,6 @@ const lines = text('02-engine').match(/<!-- code:lib\/engine2.js#load -->\n```js
 // §2.7 and §2.8: the answers and the recorded comparison
 const go = E.load(file), eager = G.model(D.weights); for (let i = 0; i < D.count; i++) assert.deepEqual([...go(D.image(i).data)], [...eager(D.image(i)).data]);
 const e = M.engine; assert.equal(e.same, 360); assert.equal(e.diffs.equal, 1105); says('1,105 are equal', e.worst.toFixed(7)); assert(e.worst < 1e-5);
-const us = (x) => (x / 1000).toFixed(1); says(`| ${us(e.run.eager)} µs |`, `| ${us(e.run.engine2)} µs |`, `| ${us(e.run.byhand)} µs |`); assert.equal(us(e.run.eager - e.run.byhand), '1.9'); assert.equal(us(e.run.eager - e.run.engine2), '1.5');
-near(e.run.engine2 / M.steps.wasm, 40, 0.05, 'slower than the generated engine'); assert.equal(Math.round(e.phases.parse / 1000), 12); assert.equal(Math.round((e.phases.build - e.phases.parse) / 1000), 9); says('9 µs more to plan'); assert.equal(Math.round(e.phases.load / 1000), 5);
+const us = (x) => (x / 1000).toFixed(1); says(`| ${us(e.run.eager)} µs |`, `| ${us(e.run.engine2)} µs |`, `| ${us(e.run.byhand)} µs |`); assert.equal(us(e.run.eager - e.run.byhand), '1.9'); assert.equal(us(e.run.eager - e.run.engine2), '1.6');
+near(e.run.engine2 / M.steps.wasm, 40, 0.05, 'slower than the generated engine'); assert.equal(Math.round(e.phases.parse / 1000), 12); assert.equal(Math.round((e.phases.build - e.phases.parse) / 1000), 7); says('7 µs more to plan'); assert.equal(Math.round(e.phases.load / 1000), 5);
 console.log('checks/02-engine.js: ok');

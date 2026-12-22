@@ -56,9 +56,9 @@ const up = (n) => Math.ceil(n / ALIGN) * ALIGN;
 function writeEngine(plan) {
   // weights go after the header, which holds their positions
   let at = 0;
-  const buffers = plan.buffers.map(({ name, shape, data }) => {
-    if (!data) return { name, shape };
-    const b = { name, shape, at };
+  const buffers = plan.buffers.map(({ shape, data }) => {
+    if (!data) return { shape };
+    const b = { shape, at };
     at = up(at + 4 * data.length);
     return b;
   });
@@ -80,7 +80,7 @@ function writeEngine(plan) {
 const build = (model) => writeEngine(makePlan(model.graph));
 //#endregion
 //#region load
-function load(file) {
+function load(file, table = kernels) {
   const text = (from, to) =>
     new TextDecoder().decode(file.subarray(from, to));
   if (text(0, 8) !== MAGIC) throw new Error('not an engine file');
@@ -89,11 +89,11 @@ function load(file) {
 
   const buffers = plan.buffers.map(({ shape, at }) => {
     if (at === undefined) return tensor(shape);   // to be filled in
-    return tensor(shape,                          // a weight, in place
+    return tensor(shape,                     // a weight, in place
       new Float32Array(file.buffer, start + at, size(shape)));
   });
   const steps = plan.steps.map(({ kernel, out, args }) => ({
-    kernel: kernels[kernel],
+    kernel: table[kernel],
     out: buffers[out],
     args: args.map((b) => buffers[b]),
   }));

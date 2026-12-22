@@ -23,7 +23,7 @@ const plan = {
       ['ONNX', 'serialization', 'varint', 'node', 'initializer', 'operator set', 'topological order', 'execution plan', 'buffer', 'alignment', 'tolerance']),
     ch(3, '03-ir', 'I', 'An IR that can be checked', 'Values, types, shape inference, a verifier, a reference interpreter and random tests that catch wrong compilers.',
       ['node', 'initializer', 'execution plan', 'kernel', 'shape', 'tolerance', 'topological order'],
-      ['intermediate representation', 'value', 'static single assignment', 'use–def chain', 'tensor type', 'shape inference', 'broadcasting', 'invariant', 'verifier', 'reference interpreter', 'semantic equivalence', 'absolute tolerance', 'relative tolerance', 'differential testing', 'shrinking']),
+      ['intermediate representation', 'value', 'static single assignment', 'use–def chain', 'tensor type', 'shape inference', 'broadcasting', 'invariant', 'verifier', 'reference interpreter', 'semantically equivalent', 'rounding error', 'absolute tolerance', 'relative tolerance', 'differential testing']),
     ch(4, '04-rewrite', 'I', 'Rewriting the graph', 'Pattern rules that simplify a graph and keep its meaning.'),
     ch(5, '05-gpu', 'II', 'The GPU as a compile target', 'Threads, memories and launch cost.'),
     ch(6, '06-loops', 'II', 'Generating kernels from loops', 'From index notation to scheduled code.'),

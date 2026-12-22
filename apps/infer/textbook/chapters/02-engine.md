@@ -23,7 +23,7 @@ output  scores   f32[1, 10]
 
 $ node bin/minirt.js build data/digits.onnx -o digits.engine
 data/digits.onnx: 10039 bytes, 5 nodes
-digits.engine: 10304 bytes, 5 steps, 10 buffers
+digits.engine: 10176 bytes, 5 steps, 10 buffers
 
 $ node bin/minirt.js run digits.engine --image 7
 image 7, labelled 4
@@ -258,10 +258,10 @@ The format is as plain as possible:
 ```svg
 <svg viewBox="0 0 680 110" font-size="11">
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-ink"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-acc"/></marker></defs>
-<rect x="14" y="40" width="74" height="40" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="51" y="57" class="b" text-anchor="middle">magic</text><text x="51" y="72" class="mut" text-anchor="middle" font-size="10">minirt02</text><text x="14" y="34" class="mut" font-size="10">0</text><rect x="88" y="40" width="56" height="40" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="116" y="57" class="b" text-anchor="middle">length</text><text x="116" y="72" class="mut" text-anchor="middle" font-size="10">624</text><text x="88" y="34" class="mut" font-size="10">8</text><rect x="144" y="40" width="160" height="40" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="224" y="57" class="b" text-anchor="middle">header</text><text x="224" y="72" class="mut" text-anchor="middle" font-size="10">the plan, as JSON</text><text x="144" y="34" class="mut" font-size="10">12</text><rect x="304" y="40" width="56" height="40" class="f-fill" stroke="currentColor" stroke-width="0.8"/><text x="332" y="57" class="b" text-anchor="middle">padding</text><text x="332" y="72" class="mut" text-anchor="middle" font-size="10">4 zeros</text><text x="304" y="34" class="mut" font-size="10">636</text><rect x="360" y="40" width="150" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="435" y="57" class="b" text-anchor="middle">W1</text><text x="435" y="72" class="mut" text-anchor="middle" font-size="10">8,192</text><text x="360" y="34" class="acc" font-size="10">640</text><rect x="510" y="40" width="44" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="532" y="57" class="b" text-anchor="middle">b1</text><text x="532" y="72" class="mut" text-anchor="middle" font-size="10">128</text><text x="510" y="34" class="acc" font-size="10">8,832</text><rect x="554" y="40" width="70" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="589" y="57" class="b" text-anchor="middle">W2</text><text x="589" y="72" class="mut" text-anchor="middle" font-size="10">1,280</text><text x="554" y="34" class="acc" font-size="10">8,960</text><rect x="624" y="40" width="42" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="645" y="57" class="b" text-anchor="middle">b2</text><text x="645" y="72" class="mut" text-anchor="middle" font-size="10">40</text><text x="624" y="34" class="acc" font-size="10">10,240</text><text x="14" y="100" class="mut">Numbers above the boxes are positions in the file. Every red one is a multiple of 64. Widths are not to scale.</text></svg>
+<rect x="14" y="40" width="74" height="40" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="51" y="57" class="b" text-anchor="middle">magic</text><text x="51" y="72" class="mut" text-anchor="middle" font-size="10">minirt02</text><text x="14" y="34" class="mut" font-size="10">0</text><rect x="88" y="40" width="56" height="40" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="116" y="57" class="b" text-anchor="middle">length</text><text x="116" y="72" class="mut" text-anchor="middle" font-size="10">444</text><text x="88" y="34" class="mut" font-size="10">8</text><rect x="144" y="40" width="160" height="40" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="224" y="57" class="b" text-anchor="middle">header</text><text x="224" y="72" class="mut" text-anchor="middle" font-size="10">the plan, as JSON</text><text x="144" y="34" class="mut" font-size="10">12</text><rect x="304" y="40" width="56" height="40" class="f-fill" stroke="currentColor" stroke-width="0.8"/><text x="332" y="57" class="b" text-anchor="middle">padding</text><text x="332" y="72" class="mut" text-anchor="middle" font-size="10">56 zeros</text><text x="304" y="34" class="mut" font-size="10">456</text><rect x="360" y="40" width="150" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="435" y="57" class="b" text-anchor="middle">W1</text><text x="435" y="72" class="mut" text-anchor="middle" font-size="10">8,192</text><text x="360" y="34" class="acc" font-size="10">512</text><rect x="510" y="40" width="44" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="532" y="57" class="b" text-anchor="middle">b1</text><text x="532" y="72" class="mut" text-anchor="middle" font-size="10">128</text><text x="510" y="34" class="acc" font-size="10">8,704</text><rect x="554" y="40" width="70" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="589" y="57" class="b" text-anchor="middle">W2</text><text x="589" y="72" class="mut" text-anchor="middle" font-size="10">1,280</text><text x="554" y="34" class="acc" font-size="10">8,832</text><rect x="624" y="40" width="42" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="645" y="57" class="b" text-anchor="middle">b2</text><text x="645" y="72" class="mut" text-anchor="middle" font-size="10">40</text><text x="624" y="34" class="acc" font-size="10">10,112</text><text x="14" y="100" class="mut">Numbers above the boxes are positions in the file. Every red one is a multiple of 64. Widths are not to scale.</text></svg>
 ```
 
-**Figure 2.5.** The engine file for the digit network. Eight letters identify the format and its version. Four bytes give the length of the header, which is the plan written as JSON. The weights follow as raw numbers.
+**Figure 2.5.** The engine file for the digit network. Eight letters identify the format and its version. Four bytes give the length of the header, which is the plan written as JSON, without the names of the tensors: a step refers to its buffers by number. The weights follow as raw numbers.
 
 <!-- code:lib/engine2.js#writeEngine -->
 ```js
@@ -272,9 +272,9 @@ const up = (n) => Math.ceil(n / ALIGN) * ALIGN;
 function writeEngine(plan) {
   // weights go after the header, which holds their positions
   let at = 0;
-  const buffers = plan.buffers.map(({ name, shape, data }) => {
-    if (!data) return { name, shape };
-    const b = { name, shape, at };
+  const buffers = plan.buffers.map(({ shape, data }) => {
+    if (!data) return { shape };
+    const b = { shape, at };
     at = up(at + 4 * data.length);
     return b;
   });
@@ -304,7 +304,7 @@ RangeError: start offset of Float32Array should be a multiple of 4
 
 This is why `readTensor` had to copy the bytes before it could use them. The engine file is ours, so the build phase can put every weight at a position that suits the kernels. The copy then disappears from the run phase: the runtime reads the file into memory once and uses the weights in place. The choice of 64 rather than 4 looks ahead. A cache moves data in blocks of 64 bytes, and the widest vector instructions read 64 bytes at once, so an **alignment** of 64 is good for every kernel in this book.
 
-> **Exercise.** The header is 624 bytes long and starts at byte 12. Compute where it ends, the next multiple of 64, and from that the number of padding bytes. Then do the same for the gap after b1, which has 32 elements of 4 bytes. Check both against Figure 2.5.
+> **Exercise.** The header is 444 bytes long and starts at byte 12. Compute where it ends, the next multiple of 64, and from that the number of padding bytes. Then do the same for the gap after b1, which has 32 elements of 4 bytes. Check both against Figure 2.5.
 
 ## 2.7 The runtime
 
@@ -312,7 +312,7 @@ What is left to do for each request is short enough to show whole:
 
 <!-- code:lib/engine2.js#load -->
 ```js
-function load(file) {
+function load(file, table = kernels) {
   const text = (from, to) =>
     new TextDecoder().decode(file.subarray(from, to));
   if (text(0, 8) !== MAGIC) throw new Error('not an engine file');
@@ -321,11 +321,11 @@ function load(file) {
 
   const buffers = plan.buffers.map(({ shape, at }) => {
     if (at === undefined) return tensor(shape);   // to be filled in
-    return tensor(shape,                          // a weight, in place
+    return tensor(shape,                     // a weight, in place
       new Float32Array(file.buffer, start + at, size(shape)));
   });
   const steps = plan.steps.map(({ kernel, out, args }) => ({
-    kernel: kernels[kernel],
+    kernel: table[kernel],
     out: buffers[out],
     args: args.map((b) => buffers[b]),
   }));
@@ -356,13 +356,13 @@ And its speed, beside the versions from Chapter 1:
 
 | version | time |
 |---|---:|
-| `lib/eager.js` | 11.8 µs |
+| `lib/eager.js` | 11.7 µs |
 | `minirt`, first engine | 10.2 µs |
-| `lib/byhand.js` | 9.9 µs |
+| `lib/byhand.js` | 9.8 µs |
 
-Of the 1.9 µs that separate the framework from the hand-written version, the engine saves 1.5 µs, and it does so for any network made of these three operators. The rest is the cost of following a list of steps instead of having them written out. The arithmetic is unchanged, so the result is still about 40 times slower than the generated engine of §1.6. That was the bargain: a complete path first, then faster parts.
+Of the 1.9 µs that separate the framework from the hand-written version, the engine saves 1.6 µs, and it does so for any network made of these three operators. The rest is the cost of following a list of steps instead of having them written out. The arithmetic is unchanged, so the result is still about 40 times slower than the generated engine of §1.6. That was the bargain: a complete path first, then faster parts.
 
-The phases cost, in this small case, 12 µs to read the ONNX file, 9 µs more to plan and write the engine, and 5 µs to load it.
+The phases cost, in this small case, 12 µs to read the ONNX file, 7 µs more to plan and write the engine, and 5 µs to load it.
 
 What the engine cannot do is a list of the chapters ahead:
 

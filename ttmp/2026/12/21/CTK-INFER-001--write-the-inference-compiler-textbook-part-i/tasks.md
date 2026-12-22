@@ -22,7 +22,7 @@ WhenToUse: ""
 - [x] Scaffold the book on the shared reader and harness
 - [x] Preface and Chapter 1: draft, check, update the artifact
 - [x] Chapter 2: draft, check, update the artifact
-- [ ] Chapter 3: draft, check, update the artifact
+- [x] Chapter 3: draft, check, update the artifact
 - [ ] Newcomer review of structure and progression
 - [ ] One revision of all chapters, with review notes
 - [ ] Search, index and printed edition

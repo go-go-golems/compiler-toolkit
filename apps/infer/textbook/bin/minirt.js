@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // bin/minirt.js: the two commands of the book, and one to look inside a file.
 //   node bin/minirt.js inspect digits.onnx
+//   node bin/minirt.js print digits.onnx            the network in the compiler's own form (Chapter 3)
 //   node bin/minirt.js build digits.onnx -o digits.engine
 //   node bin/minirt.js run digits.engine --image 7
 require('../measure/setup.js');
-const fs = require('fs'), { readModel } = require('book:lib/onnx'), E = require('book:lib/engine2'), D = require('book:lib/digits');
+const fs = require('fs'), { readModel } = require('book:lib/onnx'), E = require('book:lib/engine3'), I = require('book:lib/ir'), D = require('book:lib/digits');
 const [cmd, file, ...rest] = process.argv.slice(2), opt = (k) => rest[rest.indexOf(k) + 1];
 const bytes = (f) => new Uint8Array(fs.readFileSync(f)).slice();
 const shape = (s) => `[${s.join(', ')}]`;
@@ -16,13 +17,17 @@ if (cmd === 'inspect') {
   for (const n of g.nodes) console.log(`node    ${n.op.padEnd(8)} ${n.inputs.join(', ')} -> ${n.outputs.join(', ')}`);
   for (const v of g.outputs) console.log(`output  ${v.name.padEnd(8)} f32${shape(v.shape)}`);
 } else if (cmd === 'build') {
-  const src = bytes(file), out = E.build(readModel(src)), plan = E.makePlan(readModel(src).graph);
+  const src = bytes(file), out = E.build(readModel(src)), plan = E.planOf(E.importGraph(readModel(src).graph));
   fs.writeFileSync(opt('-o'), out);
   console.log(`${file}: ${src.length} bytes, ${plan.steps.length} nodes`);
   console.log(`${opt('-o')}: ${out.length} bytes, ${plan.steps.length} steps, ${plan.buffers.length} buffers`);
+} else if (cmd === 'print') console.log(I.print(E.importGraph(readModel(bytes(file)).graph)));
+else if (cmd === 'test') {
+  const n = +opt('--graphs') || 1000, found = require('book:lib/testing').search({}, { tries: n });
+  console.log(found ? `graph ${found.seed} disagrees with the reference:\n${I.print(found.fn)}` : `${n} random networks agree with the reference`);
 } else if (cmd === 'run') {
   const i = +opt('--image'), y = E.load(bytes(file))(D.image(i).data);
   console.log(`image ${i}, labelled ${D.labels[i]}`);
   console.log('scores ' + [...y].map((v) => v.toFixed(2)).join('  '));
   console.log(`answer ${[...y].indexOf(Math.max(...y))}`);
-} else { console.error('inspect | build | run'); process.exit(2); }
+} else { console.error('inspect | print | build | run | test'); process.exit(2); }

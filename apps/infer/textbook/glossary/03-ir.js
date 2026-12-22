@@ -1,0 +1,16 @@
+module.exports = [
+  ['intermediate representation', 'intermediate representations?|(?<!ONNX )IRs?', { cs: true }],
+  ['static single assignment', 'static single assignment|SSA', { cs: true }],
+  ['use–def chain', 'use–def chains?'],
+  ['tensor type', 'tensor types?'],
+  ['broadcasting', 'broadcast(?:ing|s)?'],
+  ['shape inference', 'shape inference'],
+  ['invariant', 'invariants?'],
+  ['verifier', 'verifiers?'],
+  ['reference interpreter', '(?:reference )?interpreters?'],
+  ['semantically equivalent', 'semantically equivalent|semantic equivalence'],
+  ['rounding error', 'rounding errors?'],
+  ['absolute tolerance', 'absolute tolerances?'],
+  ['relative tolerance', 'relative tolerances?'],
+  ['differential testing', 'differential test(?:ing|s)?'],
+];

@@ -1,1 +1,1 @@
-{"onnxBytes":10039,"engineBytes":10304,"run":{"eager":11761.6,"engine2":10249.3,"byhand":9879.66},"phases":{"parse":12376,"build":21052,"load":5245},"worst":0.0000057220458984375,"same":360,"diffs":{"-7":1957,"equal":1105,"-6":521,"-8":16,"-9":1}}
+{"onnxBytes":10039,"engineBytes":10176,"run":{"eager":11729,"engine2":10157.4,"byhand":9827.05},"phases":{"parse":11624,"build":19049,"load":4528},"worst":0.0000057220458984375,"same":360,"diffs":{"-7":1957,"equal":1105,"-6":521,"-8":16,"-9":1}}

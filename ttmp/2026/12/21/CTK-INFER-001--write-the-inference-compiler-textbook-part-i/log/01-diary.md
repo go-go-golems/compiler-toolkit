@@ -251,3 +251,72 @@ largest score difference of 5.7e-6.
 ### Technical details
 
 - Engine file: 8 bytes `minirt02`, a little-endian 32-bit header length (624), JSON, padding to 640, weights at multiples of 64.
+
+## Step 4: Chapter 3, an IR and three ways to be caught
+
+The chapter needed an opening in which the compiler is wrong and nobody notices. Planting mistakes gave a stronger one than
+planned: of five wrong engines two keep the correct score of 347, and leaving out the last addition raises it to 348. The
+IR, the verifier, the reference interpreter, the tolerance and the random networks then each answer a part of the question
+of how to notice.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Draft Chapter 3 and update the page.
+**Inferred user intent:** As in Step 2.
+**Commit (code):** d65ea7cf "infer/textbook: Chapter 2, the smallest complete engine"; Chapter 3 in the commit after this entry.
+
+### What I did
+
+- `lib/ir.js` (five operations on compiler-toolkit, each with a type rule and a meaning), `lib/engine3.js`,
+  `lib/kernels3.js`, `lib/testing.js`, `lib/bugs.js`; `measure/ir.js`; four figures, one walkthrough, three sketches.
+- `minirt print` and `minirt test`; `minirt build` now goes through the IR.
+- The engine file no longer contains tensor names. Chapter 2's transcript, figure and exercise were updated (10,176 bytes,
+  header 444).
+
+### Why
+
+- With the names gone, the compilers of Chapters 2 and 3 write the same file byte for byte, which the check asserts. It is
+  the shortest proof that the IR costs nothing at run time.
+- The meanings add in 64-bit arithmetic and share no code with the kernels. An interpreter that calls the kernels would hide
+  their mistakes.
+- The plan listed "shrinking" as a term. Comparing every intermediate buffer finds the operation to blame with less
+  machinery, so the term was dropped.
+
+### What worked
+
+- 20,000 random networks: no disagreement, largest distance 0.29 of the tolerance.
+- All seven planted bugs found, median 13 networks or fewer, longest search 135.
+
+### What didn't work
+
+- Shortening a line of `randomGraph` for the listing changed the order in which the pool is indexed, and with it every
+  numbered network. The worked example moved from number 2,205 to 19,785, and `measure/ir.js` was run again.
+- `checks/02-engine.js`: `02-engine does not say "| 11.7 µs |"` after re-measuring. The check did its job; the text follows
+  `data/engine.json` again.
+
+### What I learned
+
+- Chapter 1's `add` kernel is itself the best planted bug. It repeats b from left to right, which is right for the shapes
+  Chapter 1 allows and wrong for a column. Widening the type rule without touching the kernel is a mistake anyone could make.
+
+### What was tricky to build
+
+- Choosing an example for the tolerance. Column 0 of picture 37 has terms of total size 6.9 that cancel to 0.00024, so its
+  rounding error is a thousandth of the result, and a purely relative tolerance rejects a correct engine.
+
+### What warrants a second pair of eyes
+
+- `randomGraph`: lengths up to 5 and up to six operations. The chapter says what this cannot find.
+
+### What should be done in the future
+
+- Chapter 4 needs the comparison of the IR before and after a rewrite.
+
+### Code review instructions
+
+- `lib/ir.js`, then `lib/testing.js`; `node bin/minirt.js test --graphs 1000`.
+
+### Technical details
+
+- Accept when |x − y| ≤ 1e-5 + 1e-5·|y|.

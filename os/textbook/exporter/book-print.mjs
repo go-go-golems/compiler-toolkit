@@ -137,7 +137,7 @@ function references() {
 
 const chapters = book.chapters.filter((c) => !c.index).map(forPaper);
 // an index page, if the book has one: its links carry chapter prefixes already, and its counts open a search only on screen
-const index = book.chapters.filter((c) => c.index).map((c) => ({ id: 'index', title: c.title, head: c.title, html: `<div class="doc index">${(c.printHtml || c.html).replace(/ <a href="#" class="ixn"[\s\S]*?<\/a>/g, '').replace(/ id="(terms|functions)"/g, ' id="index-$1"')}</div>` }));
+const index = book.chapters.filter((c) => c.index && !c.screenOnly).map((c) => ({ id: 'index', title: c.title, head: c.title, html: `<div class="doc index">${(c.printHtml || c.html).replace(/ <a href="#" class="ixn"[\s\S]*?<\/a>/g, '').replace(/ id="(terms|functions)"/g, ' id="index-$1"')}</div>` }));
 const front = chapters.filter((c) => c.n === 0).map((c) => ({ ...c, title: 'Preface', match: c.title, head: 'Preface' }));
 const parts = book.parts.map((p) => ({ ...p, chapters: chapters.filter((c) => c.n !== 0 && book.chapters.find((x) => x.n === c.n).part === p.id) })).filter((p) => p.chapters.length);
 const refs = references();

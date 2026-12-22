@@ -67,6 +67,8 @@ This chapter runs these five operators in five different programs. All of them d
 
 > **Try it.** Open [the request sketch at step 1](lab:sketch?id=01-overhead/request&step=1) and step forward through the five operators. Then set `test image` to 3. The picture is labelled 9, and the network scores 3 a little higher: it is one of the 13 it gets wrong.
 
+> **Try it.** Each column of W1 has one weight for every pixel, so it can be drawn as a picture. In [the column sketch](lab:sketch?id=01-overhead/neurons&column=5), click through the 32 columns. The dots at the lower right show how strongly the chosen one responds to each digit. None of them responds to one digit only: most respond to nearly all, more or less strongly.
+
 ## 1.2 How a framework runs it
 
 A **framework** is a library that provides operators and runs them on request. PyTorch is the most used one. A program calls an operator as it would call any function, and gets the result back before the next line runs. This is called **eager execution**. It is convenient, because the network is an ordinary program: you can print an intermediate tensor, branch on it, or change the next line ([Paszke et al., 2019](lab:demo?id=pytorch19)). It also means that the framework learns about each operator only when it is called, and has to be ready for any operator on any tensor.
@@ -206,6 +208,8 @@ function bench(request,
 
 The bars near 200 µs show what a median hides. V8 stops the framework once in about 390 requests, and the unlucky request takes 17 times as long as usual. The program that allocates nothing is never stopped.
 
+> **Try it.** Collecting unused memory is called garbage collection, and [this sketch](lab:sketch?id=01-overhead/garbage) is a model of it. Lower `new bytes per request` to 500. The collection now escapes even p99.9, and the slowest request is as slow as before. [Another sketch](lab:sketch?id=01-overhead/warmup) draws Figure 1.2 for your own browser.
+
 **The machine has other work.** The book's machine is shared, and for a second at a time it runs at half speed. Measuring version A for a second and then version B for a second compares the seconds. The numbers in this book come from rounds: every version is measured briefly in turn, many times over, and each keeps the round with the lowest median, the one that was disturbed least.
 
 > **Try it.** Open [the latency sketch](lab:sketch?id=01-overhead/latency) to run this harness in your browser. Compare the first request with the median. Then look at `requests per sample`: it says how many requests your browser's clock forced into one measurement. If it is large, slow requests are averaged with fast ones and the histogram is narrow; if it is 1, you should see the separate slow requests of Figure 1.3 at the right, and they should disappear when you set `engine` to `byhand.js`.
@@ -259,6 +263,8 @@ So the work ahead has two halves: remove the overhead, and make the arithmetic f
 
 > **Try it.** In [the overhead sketch](lab:sketch?id=01-overhead/overhead&images=1), the black points are measured in your browser as you watch, and the red ones are PyTorch's from the book's machine. Move `images in the request` from 1 to 256 and watch the two bars at the bottom. PyTorch's overhead falls from nearly everything to about a third.
 
+> **Try it.** [The batch sketch](lab:sketch?id=01-overhead/batching&limit=8) is a server that uses PyTorch's two numbers. Set `largest batch` to 1: requests arrive faster than they can be answered, and the queue grows without end. Then find the smallest limit at which it stays short.
+
 ## 1.5 What is known before the first request
 
 Steps 1 to 4 were necessary because `call` knew nothing in advance. But this network is finished, and it is about to be put into service. Almost everything about it is known:
@@ -299,6 +305,8 @@ function specialize({ W1, b1, W2, b2 }) {
 ```
 
 The first loop does the work of three operators: each sum has $b_1$ added and goes through relu before it is stored, so h0 and h1 are never written to memory. Merging operators so that their arithmetic happens in one pass over the data is called **fusion**. Here it saves little, as the table above showed. On a graphics processor, where starting each kernel has a cost of its own, it is one of the most valuable things a compiler does (Chapter 7).
+
+> **Try it.** [The fusion sketch](lab:sketch?id=01-overhead/fusion&step=40) runs three kernels and their fused form side by side, one access to memory at a time. Step to the end and compare the counts. Both do the same arithmetic.
 
 Writing such a function by hand for every network and every processor is not practical. A program can do it. An **inference compiler** is a program that takes a trained network and the facts in the table and produces a specialized program for answering requests. Its work happens at two different times. In the **build phase**, which runs once, it makes every decision that does not depend on the request. In the **run phase**, for each request, only the arithmetic is left. What the build phase hands to the run phase is called an **engine**: the kernels, the order to run them in, and the weights. Written to disk it is an **engine file**, and the code that loads it and answers requests with it is the **runtime**.
 
@@ -346,6 +354,8 @@ The two halves need each other. Building everything in and keeping the plain loo
 This is also the answer to a common belief about compilers. The engine does not do less arithmetic. It does a little more, because it treats the ten scores as twelve to keep its vectors full. It is faster because of what it does not do in between.
 
 For larger networks there is a third limit besides overhead and arithmetic: the weights have to be fetched from memory, and memory can be slower than the processor. The digit network's 9.4 KB of weights fit in the small fast memory inside the processor, its **cache**, so the limit does not show here. Chapter 8 measures it on a matrix that does not fit.
+
+> **Try it.** [The loop sketch](lab:sketch?id=01-overhead/loops&step=18) shows which numbers a matrix product touches, and how far apart they lie in memory. Change `order` to `i k j` and watch the long jumps in B disappear. [The cache sketch](lab:sketch?id=01-overhead/cache&step=120) counts what those jumps cost. Then open [the kernel playground](lab:play?id=kernel), start from `loops in the order i k j`, and time it against the kernel of §1.2.
 
 The build phase has a price. Generating this engine takes 40 ms the first time. Each request saves 5.9 µs compared with PyTorch, so the build has paid for itself after about 6,800 requests. A network that will answer ten requests should not be compiled. One that will answer millions should.
 

@@ -32,6 +32,9 @@ with sync_playwright() as p:
                         bad = pg.evaluate("(document.querySelector('#bench .bad') || {}).textContent"); 
                         if bad: problems.append(f'{w} {href}: {bad}')
                         if w > 1000: pg.locator('#benchpane').screenshot(path=f"/tmp/shots/bench-ch{ch}-{i}.png")
+                    if 'lab:play' in href:
+                        if not pg.evaluate("!document.getElementById('pg').hidden && !!document.querySelector('#pg h1')"): problems.append(f'{w} {href}: no playground opened')
+                        pg.evaluate("document.querySelector('#pg .pg-head button').click()"); pg.wait_for_timeout(250)
                     if 'lab:book' in href: pg.goto(f'{url}#ch{ch}'); pg.wait_for_timeout(200)
                 for f in pg.query_selector_all('#doc figure.walk'):
                     for _ in range(3):

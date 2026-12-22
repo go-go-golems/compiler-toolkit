@@ -33,6 +33,8 @@ A **sketch** is a small program on the bench that runs one idea from the chapter
 
 > **Try it.** Open [the request sketch](lab:sketch?id=01-overhead/request&step=5) from Chapter 1. It shows a handwritten 4 and the ten scores the network gives it. Press on the picture to blacken or clear pixels, and watch the largest score move to another digit.
 
+A **playground** is a sketch without a fixed idea. It takes over the whole page, and you decide what happens in it: write a network and watch the compiler take it apart, replace a kernel by your own, draw a digit, or change the source of the compiler and see which checks notice. Each one lists a few things to try. The **Play** button at the top opens a page with all the playgrounds and all the sketches.
+
 Three kinds of box interrupt the text. A **Try it** opens a sketch, says what to change and says what you should see. An **Exercise** asks a question and gives the shape of its answer. A **Careful** warns of a mistake that is easy to make. A link with a red ▸ opens something on the bench: a sketch, or a card about a source with links to the original.
 
 ## P.3 How a chapter is built

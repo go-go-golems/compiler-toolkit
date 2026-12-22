@@ -35,8 +35,10 @@ function renderChapter(md) {
 }
 const sketchFiles = (slug) => (fs.existsSync(D('sketches', slug)) ? fs.readdirSync(D('sketches', slug)).filter((f) => f.endsWith('.js')).sort() : []);
 
+const PLAYS = ['network', 'compiler', 'kernel', 'draw', 'graph', 'bytes', 'fuzz', 'sums', 'race', 'scratch'];   // play/*.js, in the order of the list
 function build() {
-  const book = { id: plan.id, title: plan.title, subtitle: plan.subtitle, parts: plan.parts, chapters: [], sketches: {}, libs: {}, refs: REFS };
+  const book = { id: plan.id, title: plan.title, subtitle: plan.subtitle, parts: plan.parts, chapters: [], sketches: {}, plays: {}, libs: {}, refs: REFS };
+  for (const f of PLAYS) { const src = read(D('play', f + '.js')); book.plays['play/' + f] = { src, ...require(D('play', f + '.js')).meta }; }
   for (const f of fs.readdirSync(D('lib'))) if (f.endsWith('.js') && !/^ctk(\.bundle)?\.js$/.test(f)) book.libs['lib/' + f.slice(0, -3)] = read(D('lib', f));
   const status = JSON.parse(read(D('work', 'status.json')));          // { slug: 'draft' | 'reviewed' }: what the reader shows
   for (const c of plan.chapters) {

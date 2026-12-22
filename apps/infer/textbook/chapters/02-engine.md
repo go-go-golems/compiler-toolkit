@@ -112,6 +112,8 @@ function makePlan({ nodes, weights, inputs, outputs }) {
 
 Follow it for the first node, `MatMul image, W1`. The kernel is `matmul`. The table `number` gives 0 and 1 for the two inputs. Their shapes are [1, 64] and [64, 32], so the shape rule from Chapter 1 accepts them and answers [1, 32]. A new buffer of that shape gets the next number, 5, and the step is complete. The second node then finds buffer 5 under the name `/MatMul_output_0`, with its shape.
 
+> **Try it.** [This sketch](lab:sketch?id=02-engine/makeplan&step=6) does it for all five nodes, one decision at a time. Watch the shape of each new buffer become the input of the next rule.
+
 A chain of small facts runs through the whole network in this way: each shape is computed from shapes that are known already, and the first one comes from the input. Chapter 3 gives this process a name.
 
 There is one kernel per operator, so choosing one is a lookup in a table of three entries. A network with any other operator is refused with a message. Some operators in ONNX also carry *attributes*, settings such as which dimensions to exchange. Ours have none.
@@ -225,6 +227,8 @@ function sorted(graph) {
 
 > **Try it.** In [the order sketch](lab:sketch?id=02-engine/order&graph=two%20branches&step=1), change `shuffle` and step to the end: the order found depends on how the file stores the nodes. Then set `graph` to `a cycle`, step to the end, and read the error.
 
+> **Try it.** In [the next sketch](lab:sketch?id=02-engine/schedule) you choose the order yourself, by clicking a node that can run. It says how many tensors had to be kept at once, and whether another order needs fewer. In [the graph playground](lab:play?id=graph) you can draw graphs of your own.
+
 All orders give the same answers. They do not all need the same amount of memory, which Chapter 14 uses.
 
 ## 2.5 The engine file
@@ -280,6 +284,8 @@ RangeError: start offset of Float32Array should be a multiple of 4
 ```
 
 A position in memory is **aligned** to n bytes if it is a multiple of n. Processors read a four-byte number most simply from a position aligned to 4, and JavaScript insists on it. In somebody else's file the weights lie where they lie, and have to be copied out. The engine file is ours, so the build phase puts every weight at a position that suits the kernels, and the run phase uses it in place. The choice of 64 rather than 4 as the alignment looks ahead: a cache moves data in blocks of 64 bytes, and the widest vector instructions read 64 bytes at once.
+
+> **Try it.** In [this sketch](lab:sketch?id=02-engine/align&start=46), drag the array through memory. Reads that cross the end of a line are red. With `bytes per read` at 64, there are only two cases: all of them cross, or none.
 
 > **Exercise.** The header is 444 bytes long and starts at byte 12. Compute where it ends, the next multiple of 64, and from that the number of padding bytes. Then do the same for the end of the file, after b2, which has 10 numbers of 4 bytes. Check both against Figure 2.4.
 
@@ -417,6 +423,8 @@ function readTensor(bytes) {               // a TensorProto
 It supports the one case our file needs, 32-bit numbers stored as raw bytes, and stops with a message when it meets another. That matters. A compiler that skips something it does not understand produces an engine that is quietly wrong.
 
 > **Try it.** Open [the byte sketch](lab:sketch?id=02-engine/bytes&step=3) at the field that holds the graph, and step forward through the first node. Watch the nesting line. At field 35 the first weight begins, and its two `dims` fields give the shape, 64 and 32.
+
+> **Try it.** [The byte playground](lab:play?id=bytes) shows every byte of the ONNX file and of the engine file. Change one and it says what happens. It also opens ONNX files of your own, and says what `minirt` would need to compile them.
 
 ## 2.8 Is it right, and is it fast?
 

@@ -3,7 +3,8 @@ const fs = require('fs'), path = require('path'), R = path.resolve(__dirname, '.
 const j = JSON.parse(fs.readFileSync(R + '/data/js.json')), f = JSON.parse(fs.readFileSync(R + '/data/framework.json')), b = JSON.parse(fs.readFileSync(R + '/data/build.json')), en = JSON.parse(fs.readFileSync(R + '/data/engine.json')), ir = JSON.parse(fs.readFileSync(R + '/data/ir.json'));
 const r = (x) => (typeof x === 'number' ? (Number.isInteger(x) ? x : +x.toPrecision(5)) : Array.isArray(x) ? x.map(r) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, r(v)])) : x);
 // one file per later chapter, under its own name
-const later = Object.fromEntries(['progress', 'rewrite', 'gpu', 'loops', 'fuse', 'matmul', 'conv', 'tune', 'choice', 'quant', 'qdq', 'memory', 'file', 'serve', 'dynamic', 'parts', 'text', 'report'].filter((n) => fs.existsSync(`${R}/data/${n}.json`)).map((n) => [n, JSON.parse(fs.readFileSync(`${R}/data/${n}.json`))]));
+const slim = (n, d) => (n === 'text' ? { ...d, scores: undefined } : d);
+const later = Object.fromEntries(['progress', 'rewrite', 'gpu', 'loops', 'fuse', 'matmul', 'conv', 'tune', 'choice', 'quant', 'qdq', 'memory', 'file', 'serve', 'dynamic', 'parts', 'text', 'report'].filter((n) => fs.existsSync(`${R}/data/${n}.json`)).map((n) => [n, slim(n, JSON.parse(fs.readFileSync(`${R}/data/${n}.json`)))]));
 const { cpu, node, steps, alloc, batch, peak, read, readUntouched, rows, single, gc, warm } = j;
 const net = ({ first, ...rest }) => rest;
 const out = r({ cpu, node, python: f.python, torch: f.torch, onnxruntime: f.onnxruntime, steps, alloc, batch, peak, read, readUntouched, rows, single, gc, warm, build: b,

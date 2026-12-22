@@ -7,7 +7,8 @@ const mapReads = (d, f) => ({ ...d, sum: d.sum && { ...d.sum, x: N.map(d.sum.x, 
 const rename = (d, to) => { const sub = Object.fromEntries(Object.entries(to).map(([a, b]) => [a, L.name(b)])); return { ...mapReads(d, (e) => ({ ...e, index: e.index.map((x) => L.subst(x, sub)) })), vars: d.vars.map((v) => to[v] ?? v) }; };
 // one kernel per operation; a reshape is not a kernel, its value stands for that of its argument
 function kernelsOf(fn) {
-  const types = verify(fn), same = new Map(), root = (v) => (same.has(v) ? root(same.get(v)) : v), out = [], names = new Map(), id = (v) => { if (!names.has(v)) names.set(v, `v${names.size}`); return names.get(v); };
+  const types = verify(fn); if (fn.dims) for (const [v, s] of types) if (!s.dims) Object.defineProperty(s, 'dims', { value: fn.dims.get(v), configurable: true }); // names of dimensions, Chapter 17
+  const same = new Map(), root = (v) => (same.has(v) ? root(same.get(v)) : v), out = [], names = new Map(), id = (v) => { if (!names.has(v)) names.set(v, `v${names.size}`); return names.get(v); };
   const view = new Map(); for (const v of fn.values()) { if (v.is('ret') || v.is('weight') || fn.params.includes(v)) continue; if (v.is('reshape')) { same.set(v, v.arg(0)); view.set(v, types.get(v)); continue; }
     const ins = v.args.map(root), shapes = v.args.map((a) => types.get(a)), text = N.describe(v.kind, shapes, types.get(v), v.attrs); if (!text) throw new Error(`no loops for ${v.kind}`); const raw = N.parse(text), of = (b) => (b === 'x' ? 0 : 'ab'.indexOf(b));
     // an argument that went through a reshape is read with the shape of the reshape; the buffer is the same

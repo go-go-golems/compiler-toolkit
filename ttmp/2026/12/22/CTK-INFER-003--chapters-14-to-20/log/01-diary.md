@@ -176,3 +176,53 @@ machine that tries random orders. The second half is a queue, computed and also 
 
 ### Technical details
 - Three branches: 50, 38, 25 µs and 44, 80, 112 KB on one, two, three streams; the longest chain is 22 µs.
+
+## Step 4: A third network, and one engine for every length, Chapter 17
+
+The chapter needs a network whose input really has no fixed size. The transformer from Step 1 has it. Its graph is written with the
+builder of Chapter 3; an importer for its ONNX file would need more operators, which is a subject of Chapter 18.
+
+The surprise was how little had to change. The fusion of Chapter 7 made 43 kernels of 157 operations without a new rule. The generator
+makes each kernel for the largest length and then replaces the ends of loops. The first engine agreed with PyTorch at every length.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+**Assistant interpretation:** The plan's GPT-2 becomes a network that is small enough to live in the page.
+**Inferred user intent:** The reader sees each earlier assumption and how it is relaxed.
+**Commit (code):** the commit that contains this entry
+
+### What I did
+- `tools/make-text.py` → `lib/text.js` (weights as 16-bit floats, 305 KB of base64), `lib/textnet.js`, `lib/textplain.js` (plain loops, for
+  pictures and as a second opinion), `lib/dims.js`, `lib/dynamic.js`, `lib/openengine.js`, `lib/opentuner.js`, `lib/openfile.js`,
+  `lib/openruntime.js` (format 2), `lib/unsure.js`, `measure/dynamic.js`; two sketches; chapter, figures, check.
+
+### Why
+- Distances of the largest size instead of addresses with T. No kernel multiplies by T, and the memory plan for 128 holds for all.
+
+### What worked
+- 14 different kernels for 43 calls; at T = 1, 16, 64, 128 within a few percent of engines that were built for one length.
+- The check runs random open kernels with every tile and every length, and the whole engine for T from 1 to 128.
+
+### What didn't work
+- `AssertionError: padding is defined in two chapters`. The word belongs to convolutions since Chapter 9; the text now refers to it.
+- My expectation that a second profile would pay. Tuned for 128, the engine is as fast for one character as one tuned for it, because
+  the work falls to the loops for the rest. The chapter reports it as a result.
+
+### What I learned
+- `emit.js` could already divide an index by a power of two and start a loop anywhere. Only an extra argument was missing.
+
+### What was tricky to build
+- Names of dimensions travel along with the shape arrays (`shape.dims`), because fusion and `canonical` pass these arrays on unchanged.
+
+### What warrants a second pair of eyes
+- `bounds()` finds the loops of an index by their variable (`ii` for `i`). A schedule with two levels of tiles for an open index would
+  not work, and nothing refuses it.
+
+### What should be done in the future
+- Arenas for several lengths; a batch as a second open dimension.
+
+### Code review instructions
+- `node tools/book.js claims 17`; then `lib/dynamic.js`, regions `pieces` and `bounds`.
+
+### Technical details
+- File of 431,296 bytes; arena 384 KB; 1.52 ms for 128 characters, 13 µs for one.

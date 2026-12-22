@@ -39,7 +39,7 @@ function elements({ b, vec, un }, types) {
   const lane = { f32: (p, v, at, k) => b['v128.load_lane'](p, v, { ...at, shape: 'f32x4', lane: k }), i32: (p, v, at, k) => b['v128.replace_lane'](v, LOAD.i32[0](p, at), { shape: 'f32x4', lane: k }), i8: (p, v, at, k) => b['v128.replace_lane'](v, LOAD.i8[0](p, at), { shape: 'f32x4', lane: k }) };
   return { width: (buf) => WIDTH[typeOf(buf)], load: (buf, p, at, wide) => LOAD[typeOf(buf)][wide ? 1 : 0](p, at), store: (buf, p, v, at, wide) => STORE[typeOf(buf)][wide ? 1 : 0](p, v, at), first: (buf, p, at) => (typeOf(buf) === 'f32' ? b['v128.load_zero'](p, { ...at, shape: 'f32x4' }) : b['v128.splat'](LOAD[typeOf(buf)][0](p, at), { shape: 'f32x4' })), lane: (buf, p, v, at, k) => lane[typeOf(buf)](p, v, at, k) };
 }
-function body(t, kernel, base, types = {}) {
+function body(t, kernel, base, types = {}, sizes = {}) {
   const { b, c, i, add, mul, num, splat, vec, un, loop } = t, El = elements(t, types);
   const index = (x, env) => { let r = null; for (const [v, k] of Object.entries(x.t)) { const q = L.ATOMS.get(v), one = q ? (q.op === 'div' ? b['i32.shr_s'](index(q.x, env), i(Math.log2(q.n))) : b['i32.and'](index(q.x, env), i(q.n - 1))) : env.get(v); if (q && q.n & (q.n - 1)) throw new Error('division by a power of two only'); const m = k < 0 ? b['i32.sub'](i(0), mul(one, -k)) : mul(one, k); r = r ? add(r, m) : m; } return r ? (x.k ? add(r, i(x.k)) : r) : i(x.k); };
   const place = (a, env) => { const F = El.width(a.buf), align = Math.log2(F); return a.ptr ? [env.get(a.ptr), { offset: a.off * F, align }] : L.isConst(a.at) ? [base[a.buf], { offset: a.at.k * F, align }] : [add(base[a.buf], mul(index(a.at, env), F)), { offset: 0, align }]; };
@@ -60,8 +60,9 @@ function body(t, kernel, base, types = {}) {
       }
     }
   }
-  run(kernel.body, new Map());
+  run(kernel.body, new Map(Object.entries(sizes)));
 }
-const wasm = (kernel, name = 'kernel', types = {}) => { const k = kernel.pointers ? kernel : pointers(kernel), bufs = buffers(k); return module_(name, bufs, (t, ...args) => body(t, k, Object.fromEntries(bufs.map((n, j) => [n, args[j]])), types)); };
+// sizes: names of numbers that come after the buffers, for loops that end at a size known only at run time (Chapter 17)
+const wasm = (kernel, name = 'kernel', types = {}, sizes = []) => { const k = kernel.pointers ? kernel : pointers(kernel), bufs = buffers(k); return module_(name, [...bufs, ...sizes], (t, ...args) => body(t, k, Object.fromEntries(bufs.map((n, j) => [n, args[j]])), types, Object.fromEntries(sizes.map((n, j) => [n, args[bufs.length + j]])))); };
 const instantiate = (bytes, memory, name = 'kernel') => new WebAssembly.Instance(new WebAssembly.Module(bytes), { env: { memory } }).exports[name];
 module.exports = { wasm, instantiate, module: module_, tools, body, expv, WIDTH };

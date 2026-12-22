@@ -22,7 +22,7 @@ WhenToUse: ""
 - [x] Chapter 14 (memory), packing playground
 - [x] Chapter 15 (engine file and runtime)
 - [x] Chapter 16 (streams, batching)
-- [ ] Chapter 17 (dynamic shapes)
+- [x] Chapter 17 (dynamic shapes)
 - [ ] Chapter 18 (partial support)
 - [ ] Chapter 19 (transformers and generation)
 - [ ] Chapter 20 (validation and the final report)

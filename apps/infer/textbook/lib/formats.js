@@ -20,4 +20,6 @@ function roundEven(x) {
 //#endregion
 const f16 = (x) => toFormat(x, 5, 10), bf16 = (x) => toFormat(x, 8, 7);
 const FORMATS = { f32: { e: 8, f: 23 }, bf16: { e: 8, f: 7 }, f16: { e: 5, f: 10 }, f8: { e: 4, f: 3 } }, largest = ({ e, f }) => (2 - 2 ** -f) * 2 ** (2 ** (e - 1) - 1), smallest = ({ e }) => 2 ** (2 - 2 ** (e - 1));
-module.exports = { toFormat, roundEven, f16, bf16, FORMATS, largest, smallest };
+// the 16 bits of a half-precision number as a number
+const fromHalf = (h) => { const s = h >> 15 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return s * (e === 0 ? f * 2 ** -24 : e === 31 ? (f ? NaN : Infinity) : (1 + f / 1024) * 2 ** (e - 15)); };
+module.exports = { fromHalf, toFormat, roundEven, f16, bf16, FORMATS, largest, smallest };

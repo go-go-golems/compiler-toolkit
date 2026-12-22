@@ -7,15 +7,15 @@ const refuse = (why) => { throw new EngineError(why); };
 
 // eight characters, the version of the format, the length of the
 // header, a checksum of all that follows, then the header as JSON
-function header(file, { check = true } = {}) {
+function header(file, { check = true, newest = FORMAT } = {}) {
   const view = new DataView(file.buffer, file.byteOffset, file.length);
   const text = (from, to) =>
     new TextDecoder().decode(file.subarray(from, to));
   if (file.length < HEAD || text(0, 8) !== MAGIC)
     refuse('this is not an engine file');
   const format = view.getUint32(8, true), n = view.getUint32(12, true);
-  if (format > FORMAT)
-    refuse(`format ${format}; this runtime knows up to ${FORMAT}`);
+  if (format > newest)
+    refuse(`format ${format}; this runtime knows up to ${newest}`);
   if (HEAD + n > file.length
     || (check && checksum(file) !== view.getUint32(16, true)))
     refuse('the file is damaged');
@@ -54,8 +54,8 @@ function checkDevice(needs) {
 // from the bytes of a file to an engine: check it, compile its
 // kernels, put its weights into memory and let them be prepared
 function open(file, { memory, at = 64, weights = null,
-  check = true } = {}) {
-  const head = header(file, { check });
+  ...how } = {}) {
+  const head = header(file, how);
   checkDevice(head.needs);
   const part = ([from, n]) => {
     if (head.start + from + n > file.length) refuse('the file is cut off');

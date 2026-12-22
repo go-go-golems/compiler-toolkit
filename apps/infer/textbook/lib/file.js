@@ -26,13 +26,13 @@ function weightsOf(onnx, rewritten) {
 //#endregion
 //#region assemble
 // the header, then kernels and weights, each at a multiple of 64
-function assemble(head, parts, length) {
+function assemble(head, parts, length, format = FORMAT) {
   const json = new TextEncoder().encode(JSON.stringify(head));
   const start = up(HEAD + json.length);
   const file = new Uint8Array(start + length);
   const view = new DataView(file.buffer);
   file.set(new TextEncoder().encode(MAGIC));
-  view.setUint32(8, FORMAT, true);
+  view.setUint32(8, format, true);
   view.setUint32(12, json.length, true);
   file.set(json, HEAD);
   for (const [at, bytes] of parts) file.set(bytes, start + at);

@@ -1,0 +1,8 @@
+// Figure 17.1: the text network.
+const S = require('../_svg.js');
+module.exports = () => {
+  let s = ''; const box = (x, y, w, h, t, sub, c = 'f-paper') => { s += S.rect(x, y, w, h, c) + S.text(x + w / 2, y + (sub ? h / 2 - 2 : h / 2 + 4), t, 'b', 'middle') + (sub ? S.text(x + w / 2, y + h / 2 + 13, sub, 'mut', 'middle', 'font-size="10"') : ''); };
+  'the kernel'.split('').forEach((c, i) => { s += S.rect(14 + i * 13, 74, 13, 20, i === 9 ? 'f-sel' : 'f-paper') + `<text x="${14 + i * 13 + 6.5}" y="88" text-anchor="middle" ${S.mono} font-size="11">${c === ' ' ? '·' : c}</text>`; }); s += S.text(79, 64, 'T characters', '', 'middle') + S.arrow(147, 84, 161, 84); box(163, 62, 76, 44, 'table', '[T, 64]'); s += S.arrow(239, 84, 262, 84);
+  s += S.rect(250, 22, 306, 124, 'f-fill', 'stroke="none"') + S.text(262, 38, 'block, twice', 'lbl mut') + S.arrow(239, 84, 268, 84); box(270, 62, 104, 44, 'attention', 'rows look at rows'); s += `<circle cx="396" cy="84" r="8" class="f-paper" stroke="currentColor" stroke-width="0.8"/>` + S.text(396, 88, '+', '', 'middle') + S.line(374, 84, 388, 84) + S.path('M258,84 V122 H396 V94') + S.arrow(396, 96, 396, 93); s += S.arrow(404, 84, 420, 84); box(422, 62, 88, 44, '64 → 256 → 64', 'each row alone'); s += `<circle cx="534" cy="84" r="8" class="f-paper" stroke="currentColor" stroke-width="0.8"/>` + S.text(534, 88, '+', '', 'middle') + S.line(510, 84, 526, 84) + S.path('M412,84 V122 H534 V94') + S.arrow(534, 96, 534, 93);
+  s += S.arrow(542, 84, 570, 84); box(572, 62, 56, 44, 'product', '64 → 50'); s += S.arrow(628, 84, 644, 84) + S.text(646, 80, 'scores', '') + S.text(646, 94, '[T, 50]', 'mut', 'start', 'font-size="10"'); return S.svg(700, 152, s);
+};

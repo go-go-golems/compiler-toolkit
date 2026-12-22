@@ -393,3 +393,109 @@ to every state chooses exactly.
 
 ### Technical details
 - Channels-last Winograd: about 27 µs instead of 41 µs for the second convolution; a reformat takes about 2 µs.
+
+## Step 9: Fewer bits, and saying so in the network
+
+Chapter 12 asks how many bits the second network needs and gives the network a way to say it: two operations, quantize and
+dequantize. The experiments compute exact numbers (right answers, error of the scores) and no times, so nothing in the chapter
+depends on the machine.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Chapter 12 of the plan, with sketches and a playground.
+**Inferred user intent:** see Step 1
+**Commit (code):** 93b4da59 — "Textbook: Chapter 12, reduced precision and quantization"
+
+### What I did
+- `lib/formats.js` (fp16, bf16 by rounding), `lib/quant.js` (scales, calibration, `insert`, element types), `lib/quanttest.js`,
+  `lib/calibration.js` (64 training pictures), `measure/quant.js`; sketches `formats`, `calibrate`; playground `quant`.
+- The IR printer now shows the element type of a value (`i8[…]`), and a verifier refuses whole numbers where real ones belong.
+
+### Why
+- 360 pictures cannot tell 8 bits from 32. The test set is the same pictures moved by one pixel in four directions, 1,800 in all,
+  and the error of the scores is reported beside the count, because it grows steadily where the count jumps.
+
+### What worked
+- 8 bits: 1,763 of 1,800 right (1,762 with 32 bits). 4 bits: 1,728 with clipping and one scale per channel, 1,604 without.
+- A greedy search over bits per layer found 4.67 KB of weights with 1,758 right; the playground's goals are set from it.
+
+### What didn't work
+- The text said that the largest number in the network is 29. The check found 38 in six pictures, a run over all 360 found 60.
+- Adding `round` to the JavaScript printer changed a listing of Chapter 6. The case moved into the text of the generated function.
+
+### What I learned
+- The last matrix product (320 weights) is the most sensitive layer. Leaving it at 8 bits costs nothing.
+
+### What was tricky to build
+- `quantized` first took one number of bits per layer. The playground needs inputs and weights apart, so `each` accepts pairs.
+
+### What warrants a second pair of eyes
+- `roundEven` for negative halves; `CALIBRATE.percentile` counts zeros.
+
+### What should be done in the future
+- Quantization-aware training is mentioned and not shown.
+
+### Code review instructions
+- `node tools/book.js claims 12` compares `toFormat` with `Math.fround` and, where there is one, `Math.f16round`.
+
+### Technical details
+- Largest number per tensor 1.8 to 15.7 (calibration); weights 9,116, of them 9,000 in the nine heavy operations.
+
+## Step 10: Kernels on whole numbers that follow from the graph
+
+Chapter 13 turns the quantized network into kernels that read and write bytes. No pattern is matched. Every reader takes over the
+multiplication of its dequantize, the usual fusion runs, and one rule moves constant factors out of the sum. What stays inside is
+a product of two whole numbers.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Chapter 13 of the plan.
+**Inferred user intent:** see Step 1
+**Commit (code):** 50596990 — "Textbook: Chapter 13, compiling quantized graphs"
+
+### What I did
+- `lib/qdq.js` (`moves`, `pull`, `combine`, `integerKernels`), `lib/int8.js` (pairs, `dotPlanes`, `dotRows`, `turn`, `dotSum`),
+  `lib/block.js`; element types in `lib/emit.js`, `lib/engine7.js`, `lib/tuner.js`; `measure/qdq.js`.
+
+### Why
+- Fusion by substitution was already there. Two rules of algebra are less code than one pattern per kind of block, and the block
+  with a shortcut needed nothing extra.
+
+### What worked
+- 11 kernels, 9 of them writing bytes; 79 KB between kernels instead of 217 KB; the same answers as the network that rounds in
+  32 bits for all 1,800 pictures.
+- dot is about twice as fast as the same loops with 32 bits (247 µs and 506 µs in the quietest of four runs).
+- Since kernels are typed descriptions, the older tactics run on them too: the tuner picks between dot and Winograd's method.
+
+### What didn't work
+- The best engine with 32 bits (180 µs) is still faster. Winograd's method saves more than two products per lane bring. The
+  chapter says so and explains when it is otherwise.
+- `facts` compared index texts without spaces (`p+i-1` against `p + i - 1`), so no convolution was recognized at first. The
+  engine was correct and slow, and only the list of chosen recipes showed it.
+- The first matrix product wrote its result turned over, through gathers: 70 µs for the part after the sum. Turning the input
+  first takes 1 µs.
+
+### What I learned
+- Without moving dequantize below the transpose, the network has a twelfth kernel that writes 32-bit numbers and a matrix product
+  with real numbers in its sum. The rule matters for a network as ordinary as ours.
+
+### What was tricky to build
+- Columns modulo the stride: with stride 2, the pairs of even and odd columns are stored apart, so that neighbours in memory are
+  neighbours in the result.
+- The border is zero because nobody ever writes to it. The recipe applies only if the width is a multiple of eight columns.
+
+### What warrants a second pair of eyes
+- `combine` in `lib/qdq.js`: constants that depend on two indices stay as they are.
+- `packPlanes` with an odd number of channels: the partner of the last channel has weight 0, and its bytes are read from the next
+  picture row or buffer.
+
+### What should be done in the future
+- `f32x4.pmax` instead of `max` in the generator would shorten every relu.
+- Import QuantizeLinear and DequantizeLinear from ONNX files.
+
+### Code review instructions
+- `node tools/book.js claims 13`: dot against plain loops on 74 random convolutions and 60 matrix products, blocks with quantize
+  at random places against the interpreter.
+
+### Technical details
+- Largest sum 144 · 127² = 2,322,576, exact in fp32; 133,143 products fit into 32 bits.

@@ -15,13 +15,13 @@ assert.deepEqual([0.3, -1.25, 2.7].map((x) => Q.quantize(x, 0.02)), [15, -62, 12
 { const h = Q.histogram([Float32Array.from({ length: 1000 }, (_, i) => i / 100)]); near(h.max, 9.99, 1e-6, 'max'); assert.equal(h.count.reduce((a, b) => a + b, 0), 1000); assert(Q.CALIBRATE.percentile(h, 8, 0.5) > 4.9 && Q.CALIBRATE.percentile(h, 8, 0.5) < 5.1); }
 // §12.4
 { const lo = Math.min(...D.channels), hi = Math.max(...D.channels); assert(hi / lo > 1.7 && hi / lo < 2.2); }
-// §12.5: rows of the table in the order in which the text uses them
+// §12.6: rows of the table in the order in which the text uses them
 [[0, 8, 'mse', true], [3, 8, 'max', false], [4, 6, 'mse', true], [7, 6, 'max', false], [8, 5, 'mse', true], [11, 5, 'max', false], [12, 4, 'mse', true], [15, 4, 'max', false], [16, 3, 'mse', true], [19, 3, 'max', false]].forEach(([i, bits, method, per]) => { const t = D.table[i]; assert.deepEqual([t.bits, t.method, t.perChannel], [bits, method, per], `row ${i}`); });
 { const r = T.judge(T.engine({ bits: 4 })); assert.equal(r.right, D.table[12].right); near(r.error, D.table[12].error, 1e-3, 'error with 4 bits'); assert(D.table[0].error < 0.035 && D.table[0].error > 0.025); assert(D.table[0].right - D.base.right <= 2 && D.table[0].right >= D.base.right); }
 { const e = [0, 4, 8, 12, 16].map((i) => D.table[i].error); assert(e.every((x, i) => !i || x > e[i - 1])); }
-// §12.6
+// §12.7
 { const L = D.layers, worst = L.reduce((a, b) => (b.only.error > a.only.error ? b : a)); assert.equal(worst.name, 'matrix product 3'); assert(L[8].saved.right > D.table[12].right); assert.equal(network().values().filter(Q.heavy)[8].arg(1).value.data.length, 320); }
-// §12.7: the interpreter and the engine agree on the quantized network, and the types are checked
+// §12.5: the interpreter and the engine agree on the quantized network, and the types are checked
 { const fn = network(), q = Q.quantized(fn, { bits: 8, seen: T.seenFor(fn) }), run = E7.build(q); for (let i = 0; i < 3; i++) { const y = run(input(i).data), w = I.interpret(q, [input(i)]).get(I.resultOf(q)).data; let d = 0, m = 0; w.forEach((v, j) => { d = Math.max(d, Math.abs(v - y[j])); m = Math.max(m, Math.abs(v)); }); assert(d < 0.12 * m, `${d} of ${m}`); } Q.verifyElements(q); assert.equal(I.elementOf(q.values().find((v) => v.is('quantize'))), 'i8');
   const bad = I.Net.module().fn('bad', ['x'], (b, x) => { b.ret(b.add(x, b.quantize(x, b.weight({ value: { shape: [], data: Float32Array.of(1) } }), { bits: 8, axis: null }))); }); assert.throws(() => Q.verifyElements(bad), /add takes i8 as input 1/); }
 console.log('checks/12-quant.js: ok');

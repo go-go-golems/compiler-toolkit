@@ -17,8 +17,13 @@ function kernelsOf(fn) {
 }
 const readsOf = (k, v) => allReads(k.d).filter((e) => k.value[e.buf] === v), padded = (k, e) => { const n = extents(k.d, k.table), env = Object.fromEntries(Object.entries(n).map(([v, m]) => [v, [0, m - 1]])); return e.index.some((x, i) => { const [lo, hi] = L.range(x, env); return lo < 0 || hi >= k.table[e.buf][i]; }); };
 const arithmetic = (e) => (e.op === 'read' || e.op === 'num' || e.op === 'sum' ? 0 : 1 + N.kids(e).reduce((s, k) => s + arithmetic(k), 0)), COST = { exp: 14, div: 4 }, work = (e) => (['read', 'num', 'sum'].includes(e.op) ? 0 : (COST[e.op] ?? 1) + N.kids(e).reduce((s, k) => s + work(k), 0));
+//#region inline
+// c, with every read of p's result replaced by p's formula
+const inline = (p, c) => mapReads(c.d, (e) =>
+  (c.value[e.buf] === p.out
+    ? at(p.d, p.d.vars, lined(p, c, e)) : e));
+//#endregion
 //#region merge
-// put the computation of p into c, wherever c reads p's result
 function merge(p, c) {
   const reads = readsOf(c, p.out);
   if (reads.some((e) => padded(c, e) || !lined(p, c, e))) return null;
@@ -32,9 +37,7 @@ function merge(p, c) {
     if (!same) return null;
     c = { ...c, d: rename(c.d, to(c.d.vars, p.d.vars)) };
   }
-  const names = p.d.vars;
-  const d = mapReads(c.d, (e) => (c.value[e.buf] !== p.out ? e
-    : at(p.d, names, lined(p, c, e))));   // p's value at these indices
+  const d = inline(p, c);
   return { d: ranged({ ...d, sum: p.d.sum ?? d.sum }, p, c), out: c.out,
     table: { ...p.table, ...c.table }, value: { ...p.value, ...c.value },
     of: [...p.of, ...c.of], heavy: p.heavy ?? c.heavy };
@@ -85,8 +88,8 @@ function fuse(kernels, wanted = POLICY.once, join = merge) {
 function fuseAll(kernels) { let list = [...fuse(kernels)]; const { result } = kernels; for (let changed = true; changed;) { changed = false; for (const p of [...list].reverse()) { if (p.d.sum || p.out === result) continue; const users = list.filter((c) => readsOf(c, p.out).length); const merged = users.map((c) => mergeAnywhere(p, c)); if (!users.length || merged.some((m) => !m)) continue; list = list.filter((q) => q !== p).map((q) => (users.includes(q) ? merged[users.indexOf(q)] : q)); changed = true; break; } } return Object.assign(list, { result, params: kernels.params, types: kernels.types }); }
 // into a padded read as well: the condition stays with the reads that have the same index
 function mergeAnywhere(p, c) { if (p.d.sum || !readsOf(c, p.out).some((e) => padded(c, e))) return merge(p, c); const outside = (e) => { const n = extents(c.d, c.table), env = Object.fromEntries(Object.entries(n).map(([v, m]) => [v, [0, m - 1]])); return e.index.map((x, i) => { const [lo, hi] = L.range(x, env); return lo < 0 || hi >= c.table[e.buf][i]; }); }; if (readsOf(c, p.out).some((e) => e.buf !== p.d.out && !lined(p, c, e)) || !N.reads(p.d.value).some((r) => r.index.length === p.d.vars.length && readsOf(c, p.out).every((e) => { const o = outside(e), at2 = e.buf === p.d.out ? null : c.table[e.buf].map((m, i) => (m === 1 ? null : i)).filter((i) => i !== null), pi = p.table[p.d.out].map((m, i) => (m === 1 ? null : i)).filter((i) => i !== null); return o.every((bad, i) => !bad || (() => { const j = at2 ? pi[at2.indexOf(i)] : i; return j !== undefined && L.text(r.index[j]) === p.d.vars[j]; })()); })) || readsOf(c, p.out).some((e) => !lined(p, c, e))) return null; const d = mapReads(c.d, (e) => (c.value[e.buf] !== p.out ? e : at(p.d, p.d.vars, lined(p, c, e)))); return { d: ranged(d, p, c), out: c.out, table: { ...p.table, ...c.table }, value: { ...p.value, ...c.value }, of: [...p.of, ...c.of], heavy: c.heavy }; }
-// the text of a kernel with its buffers called y, a, b, c, …, and the shapes and values behind those names
-function canonical(k) { const names = new Map(), call = (b) => { if (!names.has(b)) names.set(b, b === k.d.out ? 'y' : 'abcdefghlmopqrstuvwxz'[names.size - 1]); return names.get(b); }; call(k.d.out); const d = { ...mapReads(k.d, (e) => ({ ...e, buf: call(e.buf) })), out: 'y' }, shapes = {}, ins = {}; for (const [b, n] of names) { shapes[n] = k.table[b]; if (n !== 'y') ins[n] = k.value[b]; } return { d, text: N.print(d), shapes, ins, out: k.out, of: k.of, heavy: k.heavy }; }
+// the text of a kernel with its buffers called y, a, b, e, f, … (not c, d and the other letters that are used for indices), and the shapes and values behind those names
+function canonical(k) { const names = new Map(), call = (b) => { if (!names.has(b)) names.set(b, b === k.d.out ? 'y' : 'abefghlmorstuvwxzABCDEFGH'[names.size - 1]); return names.get(b); }; call(k.d.out); const d = { ...mapReads(k.d, (e) => ({ ...e, buf: call(e.buf) })), out: 'y' }, shapes = {}, ins = {}; for (const [b, n] of names) { shapes[n] = k.table[b]; if (n !== 'y') ins[n] = k.value[b]; } return { d, text: N.print(d), shapes, ins, out: k.out, of: k.of, heavy: k.heavy }; }
 //#region cost
 // microseconds on a machine with this profile: launch in µs, peak in
 // GFLOP/s, bandwidth in GB/s

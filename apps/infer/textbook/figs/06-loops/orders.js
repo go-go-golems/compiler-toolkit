@@ -1,4 +1,4 @@
-// Figure 6.1: when each element of b is first touched, for three schedules.
+// Figure 6.2: when each element of b is first touched, for three schedules.
 const S = require('../_svg.js'), { nest } = require('book:lib/loops'), { run } = require('book:lib/looprun');
 module.exports = () => {
   const K = 6, N = 8, sh = { y: [1, N], a: [1, K], b: [K, N] }; let s = '';

@@ -26,8 +26,8 @@ WhenToUse: ""
 - [x] Chapter 9 (convolution)
 - [x] Chapter 10 (tactics and the tuner)
 - [x] Chapter 11 (choosing for the whole graph)
-- [ ] Chapter 12 (quantization)
-- [ ] Chapter 13 (compiling quantized graphs)
+- [x] Chapter 12 (quantization)
+- [x] Chapter 13 (compiling quantized graphs)
 - [ ] Student review of Chapters 4 to 13 and one revision
 - [ ] Search, index, PDF and final update
 - [ ] Measure again on an idle machine: `node measure/*.js && node tools/make-measured.js && node build.js`

@@ -2,7 +2,7 @@
 // returns a schedule or a recipe for lib/engine7.js, or null if it does not apply.
 const N = require('book:lib/notation'), L = require('book:lib/lin'), { mapReads, allReads } = require('book:lib/fuse'), { size } = require('book:lib/tensor');
 // what the convolution inside a kernel is: names of the buffers, sizes, step and border
-function facts(k) { const v = k.heavy; if (!v?.is('conv')) return null; const reads = N.reads(k.d.sum.x), w = reads.find((e) => k.ins[e.buf].is('weight')).buf, W = k.ins[w], a = reads.find((e) => e.buf !== w)?.buf; if (reads.length !== 2) return null; /* a transpose may have been merged into the read of the picture */ const usual = N.parse(`y[n] = a[n,c,${v.stride}*p+i-${v.pad},${v.stride}*q+j-${v.pad}]`).value.index, got = reads.find((e) => e.buf === a).index; if (got.length !== 4 || !got.every((x, i) => L.text(x) === L.text(usual[i]) || (i === 0 && k.shapes[a][0] === 1))) return null; const [, C, R, S] = k.shapes[a], [D, , H, V] = k.shapes[w], [, , P, Q] = k.shapes.y; return { a, w, W: W.value, C, D, H, V, R, S, P, Q, stride: v.stride, pad: v.pad, n: k.shapes[a][0] }; }
+function facts(k) { const v = k.heavy; if (!v?.is('conv')) return null; const reads = N.reads(k.d.sum.x), w = reads.find((e) => k.ins[e.buf].is('weight')).buf, W = k.ins[w], a = reads.find((e) => e.buf !== w)?.buf; if (reads.length !== 2) return null; /* a transpose may have been merged into the read of the picture */ const usual = N.parse(`y[n] = a[n,c,${v.stride}*p+i-${v.pad},${v.stride}*q+j-${v.pad}]`).value.index, got = reads.find((e) => e.buf === a).index; if (got.length !== 4 || !got.every((x, i) => L.text(x) === L.text(usual[i]) || (i < 2 && k.shapes[a][i] === 1))) return null; const [, C, R, S] = k.shapes[a], [D, , H, V] = k.shapes[w], [, , P, Q] = k.shapes.y; return { a, w, W: W.value, C, D, H, V, R, S, P, Q, stride: v.stride, pad: v.pad, n: k.shapes[a][0] }; }
 // the kernel with its sum replaced by another one: what follows the sum stays as it is
 const withSum = (k, sum) => { const t = N.parse(`y[${k.d.vars.join(',')}] = ${sum}`); return { ...k.d, sum: t.sum }; };
 // what follows the sum, with the finished sums read from a buffer
@@ -17,10 +17,10 @@ const direct = ({ D = 1, Q = 16 } = {}) => (k) => facts(k) &&
 const im2col = ({ D = 2, Q = 16 } = {}) => (k) => {
   const f = facts(k);
   if (!f || f.n > 1) return null;
-  const { a, w, C, H, V, P, Q: W, stride: s, pad } = f;
+  const { a, w, C, H, V, P, Q: columns, stride: s, pad } = f;
   const row = `${s}*p+i-${pad}`, col = `${s}*q+j-${pad}`;
   return {
-    temps: { t: [C, H, V, P, W] },
+    temps: { t: [C, H, V, P, columns] },
     parts: [
       { text: `t[c,i,j,p,q] = ${a}[0,c,${row},${col}]`,
         schedule: 'c i j p qq:8 q:vector' },
@@ -31,20 +31,14 @@ const im2col = ({ D = 2, Q = 16 } = {}) => (k) => {
 };
 //#endregion
 //#region matrices
-// the matrices of Winograd's method for filters of 3 and m results
+// Winograd's method for filters of 3 × 3 and tiles with m × m results
 const WINOGRAD = {
   2: { B: [[1, 0, -1, 0], [0, 1, 1, 0], [0, -1, 1, 0], [0, 1, 0, -1]],
     G: [[1, 0, 0], [1/2, 1/2, 1/2], [1/2, -1/2, 1/2], [0, 0, 1]],
     A: [[1, 1, 1, 0], [0, 1, -1, -1]] },
-  4: { B: [[4, 0, -5, 0, 1, 0], [0, -4, -4, 1, 1, 0],
-      [0, 4, -4, -1, 1, 0], [0, -2, -1, 2, 1, 0],
-      [0, 2, -1, -2, 1, 0], [0, 4, 0, -5, 0, 1]],
-    G: [[1/4, 0, 0], [-1/6, -1/6, -1/6], [-1/6, 1/6, -1/6],
-      [1/24, 1/12, 1/6], [1/24, -1/12, 1/6], [0, 0, 1]],
-    A: [[1, 1, 1, 1, 1, 0], [0, 1, -1, 2, -2, 0],
-      [0, 1, 1, 4, 4, 0], [0, 1, -1, 8, -8, 1]] },
 };
 //#endregion
+WINOGRAD[4] = { B: [[4, 0, -5, 0, 1, 0], [0, -4, -4, 1, 1, 0], [0, 4, -4, -1, 1, 0], [0, -2, -1, 2, 1, 0], [0, 2, -1, -2, 1, 0], [0, 4, 0, -5, 0, 1]], G: [[1/4, 0, 0], [-1/6, -1/6, -1/6], [-1/6, 1/6, -1/6], [1/24, 1/12, 1/6], [1/24, -1/12, 1/6], [0, 0, 1]], A: [[1, 1, 1, 1, 1, 0], [0, 1, -1, 2, -2, 0], [0, 1, 1, 4, 4, 0], [0, 1, -1, 8, -8, 1]] };
 const mat = (rows) => ({ shape: [rows.length, rows[0].length], data: Float32Array.from(rows.flat()) });
 //#region weights
 // G · w · Gᵀ for every pair of channels, once, when the engine is built
@@ -60,7 +54,6 @@ function transformed(W, G) {
   return { shape: [t, t, D, C], data: Float32Array.from(data) };
 }
 //#endregion
-//#region winograd
 const winograd = (m) => (k) => {
   const f = facts(k);
   if (!f || f.H !== 3 || f.V !== 3 || f.stride > 1 || f.n > 1) return null;
@@ -80,10 +73,12 @@ const winograd = (m) => (k) => {
       { text: `u[r,s,c,p,q] = sum(j) B[s,j] * v[c,p,r,${m}*q+j]`,
         literals: { B: mat(B) },
         schedule: 'c p r qq:4 s:unroll j:unroll q:vector' },
+//#region middle
       // one matrix product for each of the t · t places in a tile
       { text: 'x[r,s,d,t] = sum(c) gw[r,s,d,c] * u[r,s,c,t]',
         shapes: { x: [t, t, D, T], u: [t, t, C, T] },
         schedule: 'r s dd:2 tt:16 c d:unroll t:vector' },
+//#endregion
       // and back: A along the columns, then along the rows
       { text: 'z[d,p,k,s,q] = sum(r) A[k,r] * x[r,s,d,p,q]',
         literals: { A: mat(A) },
@@ -93,7 +88,6 @@ const winograd = (m) => (k) => {
         schedule: `n d p qq:${m < 4 ? 4 : m} s q:vector` }],
   };
 };
-//#endregion
 //#region last
 // channels last: the channels of one pixel lie together, and vectors
 // go over the channels of the result

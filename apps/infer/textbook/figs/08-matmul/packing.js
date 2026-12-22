@@ -1,4 +1,4 @@
-// Figure 8.3: the order of the numbers of b in memory, before and after packing.
+// Figure 8.5: the order of the numbers of b in memory, before and after packing.
 const S = require('../_svg.js'), { pack } = require('book:lib/matmul');
 module.exports = () => {
   const K = 6, N = 12, C = 4, b = { shape: [K, N], data: Float32Array.from({ length: K * N }, (_, i) => i) }, p = pack(b, C), c = 24; let s = S.text(14, 18, 'the matrix b, numbered in memory order', 'b') + S.text(360, 18, 'packed: tile after tile', 'b'); const hot = (v) => v % N >= 4 && v % N < 8;

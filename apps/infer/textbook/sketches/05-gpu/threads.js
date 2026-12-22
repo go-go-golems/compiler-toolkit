@@ -2,7 +2,7 @@
 const D = require('book:lib/draw'), { simulate, K, LINE } = require('book:lib/gpumodel');
 exports.meta = {
   title: 'A group of threads at work', chapter: '5', size: [640, 470],
-  about: 'The GPU on paper of §5.4. The two maps are the memory that is read and the memory that is written, one row per line of 16 numbers. Red is what the group touches in this step.',
+  about: 'The GPU on paper of §5.3. The two maps are the memory that is read and the memory that is written, one row per line of 16 numbers. Red is what the group touches in this step.',
   params: { kernel: { value: 'relu', options: ['relu', 'columns', 'branch', 'transpose', 'transpose through workgroup memory'] }, shape: { value: '8 x 8', options: ['64 x 1', '16 x 4', '8 x 8', '4 x 16', '1 x 64', '16 x 16'], label: 'workgroup (transpose)' }, step: { value: -1, min: -1, max: 200, step: 1, label: 'instruction (−1 plays)' }, rate: { value: 4, min: 1, max: 30, step: 1, label: 'instructions per second' } },
 };
 const M = 32, N = 32;

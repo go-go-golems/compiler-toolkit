@@ -1,4 +1,4 @@
-// Figure 6.2: which code computes which column of a row of the convolution.
+// Figure 6.3: which code computes which column of a row of the convolution.
 const S = require('../_svg.js'), { nest } = require('book:lib/loops');
 module.exports = () => {
   const k = nest('y[n,d,p,q] = sum(c,i,j) a[n,c,p+i-1,q+j-1] * b[d,c,i,j]', { y: [1, 1, 32, 32], a: [1, 1, 32, 32], b: [1, 1, 3, 3] }, 'n d p qq:8 c i j q:vector'), out = [];

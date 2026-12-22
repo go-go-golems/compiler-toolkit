@@ -1,4 +1,4 @@
-// The sum of §5.6 on the GPU model: with and without barriers, and with the groups in different orders.
+// The sum of §5.5 on the GPU model: with and without barriers, and with the groups in different orders.
 const D = require('book:lib/draw');
 exports.meta = {
   title: 'Who comes first?', nan: true, chapter: '5', size: [640, 420],

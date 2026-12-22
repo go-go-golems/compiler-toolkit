@@ -10,9 +10,9 @@ assert.equal(W.same.vsTorch.toFixed(6), '0.000015'); says('agrees with PyTorch t
 // §4.2: the printed end of the network
 { const lines = I.print(fn, { weights: false, width: 34 }).split('\n').slice(-18, -2); lines.forEach((l) => says(l.trim().replace(/ *: f32.*/, ''))); }
 assert.equal(fn.values('conv').length, 6); assert.equal(fn.values('norm').length, 6); assert.equal(fn.values('transpose').length, 5); { const v = fn.values('relu')[0]; assert.equal(v.uses.length, 2); }
-// §4.3: what fires
+// §4.4: what fires
 { const g = fresh(), l = R.trace(g); assert.equal(l.length, 22); says('all 22'); assert.equal(R.trace(fresh(), Infinity, [R.transposes]).length, 4); assert.equal(R.ops(g), 33); says('| operations | 38 | 33 |', '| steps in the plan | 38 | 32 |'); assert.equal(E.planOf(g).steps.length, 32); const t = I.print(g, { weights: false }); for (const s of ['%147 = mul %picture, weight', '%149 = add %147, weight', '%84 = reshape %149 shape=[1,1,32,32]', '%116 = conv %84, weight']) { assert(t.includes(s), s); says(s); } }
-// §4.4: the wrong rules
+// §4.5: the wrong rules
 { const h = T.hunt(WRONG['add-past-conv'], { tries: 200 }); assert.equal(h.seed, 29); says('network 29 shows'); const q = T.hunt(WRONG['mul-into-matmul, first version'], { tries: 200 }); assert.equal(q.seed, 189); says('Random network 189', q.message); }
 for (const s of Object.values(R.SETS)) for (const n of s.names) assert.equal(T.hunt(R.only(s, n), { tries: 150 }).seed, null, n);
 // §4.6

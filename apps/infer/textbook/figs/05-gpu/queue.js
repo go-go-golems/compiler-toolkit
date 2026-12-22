@@ -1,4 +1,4 @@
-// Figure 5.2: host and GPU over time.
+// Figure 5.4: host and GPU over time.
 const S = require('../_svg.js'), T = require('book:lib/measured').gpu.times.matmul256;
 module.exports = () => {
   let s = S.text(14, 44, 'host', 'b') + S.text(14, 94, 'GPU', 'b') + S.line(64, 56, 660, 56, 'hair') + S.line(64, 106, 660, 106, 'hair');

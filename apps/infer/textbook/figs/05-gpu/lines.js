@@ -1,4 +1,4 @@
-// Figure 5.3: the lines of memory that one group touches.
+// Figure 5.2: the lines of memory that one group touches.
 const S = require('../_svg.js');
 module.exports = () => {
   let s = ''; [['neighbouring numbers: 1 line', (t) => [0, t], 14], ['one row apart: 16 lines', (t) => [t, 0], 354]].forEach(([title, at, X], q) => { s += S.text(X, 16, title, 'b'); const used = new Set(); for (let t = 0; t < 16; t++) used.add(at(t)[0]);

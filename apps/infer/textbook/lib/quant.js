@@ -30,6 +30,8 @@ I.ELEMENT.weight = (v) =>
   (v.value.data instanceof Int8Array ? 'i8' : 'f32');
 for (const kind of ['transpose', 'reshape', 'relu'])    // keep them
   I.ELEMENT[kind] = (v) => I.elementOf(v.arg(0));
+//#endregion
+// whole numbers where real ones belong, or the other way round
 function verifyElements(fn) {
   for (const v of fn.values()) {
     if (['ret', 'transpose', 'reshape', 'relu'].includes(v.kind)) continue;
@@ -40,7 +42,6 @@ function verifyElements(fn) {
     });
   }
 }
-//#endregion
 const line = (f) => ([a, s], shape, { bits, axis }, names) => { const v = names(shape.length), at = v.map((n, d) => (a[d] === 1 ? '0' : n)).join(','); return `y[${v.join(',')}] = ${f(`a[${at}]`, `b[${s.length ? (axis === null || size(s) === 1 ? s.map(() => 0).join(',') : v[axis]) : ''}]`, limit(bits ?? 8))}`; };
 N.MORE.quantize = line((a, s, top) => `max(min(round(${a} / ${s}), ${top}), -${top})`); N.MORE.dequantize = line((a, s) => `${a} * ${s}`);
 //#region histogram
@@ -117,7 +118,11 @@ function weightScales(w, axis, bits) {
     Float32Array.from(max, (m) => (m || 1) / limit(bits)));
 }
 //#endregion
-//#region insert
+//#region through
+// round x: turn it into whole numbers and back
+const through = (b) => (x, scale, bits, axis = null) =>
+  b.dequantize(b.quantize(x, scale, { bits, axis }), scale, { axis });
+//#endregion
 // a copy of the network in which chosen tensors pass through
 // quantize and dequantize. scales: value → { scale, bits };
 // weights(v) → { bits, axis } for a heavy operation, or null
@@ -125,8 +130,7 @@ function insert(fn, scales, weights) {
   const out = Net.module().fn(fn.name, fn.params.map((p) => p.name ?? 'x'),
     (b, ...params) => {
       const now = new Map(fn.params.map((p, i) => [p, params[i]]));
-      const pass = (x, s, bits, axis = null) => b.dequantize(
-        b.quantize(x, s, { bits, axis }), s, { axis });
+      const pass = through(b);
       for (const v of fn.values()) {
         const args = v.args.map((a) => now.get(a));
         if (v.is('ret')) { b.ret(...args); continue; }
@@ -144,7 +148,6 @@ function insert(fn, scales, weights) {
   out.meta = { ...fn.meta };
   return out;
 }
-//#endregion
 const attrsOf = (v) => (Object.keys(v.attrs).length ? [v.attrs] : []), axisOf = (v, per) => (per ? (v.is('conv') ? 0 : 1) : null);
 // the bits of the input and of the weights, for each heavy operation. each: a list with one entry per operation, a number for
 // both or [input, weights]; 32 or null leaves something as it is

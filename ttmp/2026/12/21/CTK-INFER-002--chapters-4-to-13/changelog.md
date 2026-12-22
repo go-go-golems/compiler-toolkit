@@ -31,3 +31,5 @@ WhenToUse: ""
 ## 2026-12-22
 
 - Chapter 11, choosing for the whole graph
+- Chapter 12, reduced precision, with the quantization playground (93b4da59)
+- Chapter 13, compiling quantized graphs (50596990)

@@ -11,6 +11,24 @@ function facts(k) {
 const pad4 = (n) => Math.ceil(n / 2);
 // where the pairs of a picture lie: t[g][r][row][column][2], g a pair of channels, r the column modulo the stride, with a border of zeros
 function pairsOf({ C, R, S, I, J, P, Q, stride: s, pad }) { const low = Math.floor(-pad / s), high = Q - 1 + Math.floor((J - 1 - pad) / s), KW = Math.max(high, Math.ceil(S / s) - 1) - low + 1, HH = Math.max(R + pad, (P - 1) * s + I); return { G: pad4(C), KW, HH, low, plane: HH * KW * 2 }; }
+//#region idea
+// what the instruction does: x and w hold eight numbers of 16 bits,
+// the result four of 32 bits
+const dot = (x, w) => [0, 1, 2, 3].map((q) =>
+  x[2 * q] * w[2 * q] + x[2 * q + 1] * w[2 * q + 1]);
+// the sums for columns q to q + 3, for one row and one output channel.
+// pairs(g, r, c): channels 2g and 2g + 1 at row r, columns c to c + 3
+function fourSums(pairs, weights, { C, H, V }, p, q) {
+  let sums = [0, 0, 0, 0];
+  for (let g = 0; g < C / 2; g++)
+    for (let i = 0; i < H; i++)
+      for (let j = 0; j < V; j++) {
+        const now = dot(pairs(g, p + i, q + j), weights(g, i, j));
+        sums = sums.map((s, n) => s + now[n]);
+      }
+  return sums;
+}
+//#endregion
 //#region pairs
 // weights as pairs of channels, for four output channels at a time
 function weightPairs(w, { C, D, I, J }) {
@@ -43,7 +61,6 @@ function dotPlanes(f) {
           () => ({ v: zero, type: 'v128' }));
         const done = loop(i(0), i(G), 1, [...start, ...sums],
           (g, [tp, wp, ...acc]) => {
-//#region dot
             // r, c: the place in the filter. acc: eight sums, for four
             // channels d and two vectors of four columns
             for (let r = 0; r < I; r++) for (let c = 0; c < J; c++) {
@@ -58,7 +75,6 @@ function dotPlanes(f) {
                 }
               }
             }
-//#endregion
             return [add(tp, i(s * plane * 2)), add(wp, i(I * J * 16)),
               ...acc];
           }, true).slice(2);
@@ -100,4 +116,4 @@ function dotSum(k) {
 function rowsRecipe(f, key, rest) { if (f.K % 2 || f.N % 4 || (f.turned && f.M % 8)) return null; const rows = byWasm(key('rows'), () => dotRows(f), ['s', f.turned ? 't' : f.a, 'w']); return { temps: { ...(f.turned ? { t: { shape: [f.M, f.K], type: 'i8' } } : {}), s: { shape: f.shape, type: 'i32' } }, consts: { w: rowPairs(f.w, f) }, parts: [...(f.turned ? [byWasm(key('turn'), () => turn(f), ['t', f.a])] : []), rows, rest] }; }
 // for the tuner of Chapter 10
 const DOT = { name: 'dot', make: () => dotSum, sizes: [{}] };
-module.exports = { DOT, facts, dotSum, weightPairs, pairsOf, dotPlanes, packPlanes, dotRows };
+module.exports = { dot, fourSums, DOT, facts, dotSum, weightPairs, pairsOf, dotPlanes, packPlanes, dotRows };

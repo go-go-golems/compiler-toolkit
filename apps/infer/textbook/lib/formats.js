@@ -3,12 +3,11 @@
 // the nearest number with e exponent bits and f fraction bits
 function toFormat(x, e, f) {
   if (x === 0 || !Number.isFinite(x)) return x;
-  const bias = 2 ** (e - 1) - 1;
-  const exponent = Math.max(Math.floor(Math.log2(Math.abs(x))),
-    1 - bias);                              // the smallest exponent
+  const low = 2 - 2 ** (e - 1);             // the smallest exponent
+  const exponent = Math.max(Math.floor(Math.log2(Math.abs(x))), low);
   const step = 2 ** (exponent - f);         // distance of neighbours
   const y = roundEven(x / step) * step;
-  const top = (2 - 2 ** -f) * 2 ** bias;    // the largest number
+  const top = (2 - 2 ** -f) * 2 ** (1 - low);  // the largest number
   return Math.abs(y) > top ? Math.sign(x) * Infinity : y;
 }
 //#endregion

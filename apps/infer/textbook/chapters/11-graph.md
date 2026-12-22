@@ -1,8 +1,17 @@
 # Choosing for the whole graph
 
-The tuner of Chapter 10 takes the fastest kernel for each operation. It would be natural to think that the fastest kernels make the fastest engine. They do not, as soon as kernels disagree about how pictures are stored. Then the engine has to convert between them, and a kernel that is fast alone can be a bad neighbour.
+The tuner of Chapter 10 takes the fastest kernel for each operation. It would be natural to think that the fastest kernels make the fastest engine. That is true as long as the kernels agree about how pictures are stored. If they do not, the engine has to convert between them, and a kernel that is fast alone can be a bad neighbour.
 
-This chapter first makes the choice wider: every convolution gets variants for both memory layouts of §9.5. Then it chooses for all kernels at once. For our network this can be done exactly, with a method that remembers only what matters for the rest of the way. The best combination takes {{us(choice.engines.solved.us, 0)}} per request, compared with {{us(choice.engines.first.us, 0)}} for the best engine that keeps all pictures in the usual order.
+This chapter first makes the choice wider: every convolution gets variants for both memory layouts of §9.5. In our network this alone brings a request from {{us(choice.engines.first.us, 0)}} to {{us(choice.engines.solved.us, 0)}}. Then the chapter chooses for all kernels at once. That can be done exactly, with a method that remembers only what matters for the rest of the way. Our network turns out to be a friendly one, in which nobody has to give in. At the end we meet one that is not.
+
+<!-- fig:11-graph/map -->
+```svg
+<svg viewBox="0 0 680 264" font-size="11">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-ink"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-acc"/></marker></defs>
+<text x="14" y="18" class="lbl mut">build phase: once, for one network and one device</text><text x="14" y="56" class="b">pictures.onnx</text><line x1="94" y1="52" x2="109" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="160" y="50" class="b" text-anchor="middle">read ONNX</text><text x="160" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 2</text><rect x="226" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="274" y="50" class="b" text-anchor="middle">IR</text><text x="274" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 3</text><line x1="208" y1="52" x2="223" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="340" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="388" y="50" class="b" text-anchor="middle">rewrite</text><text x="388" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 4</text><line x1="322" y1="52" x2="337" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="454" y="32" width="96" height="40" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="502" y="50" class="b" text-anchor="middle">fewer bits</text><text x="502" y="65" class="mut" text-anchor="middle" font-size="10">Chapters 12, 13</text><line x1="436" y1="52" x2="451" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="568" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="616" y="50" class="b" text-anchor="middle">fuse</text><text x="616" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 7</text><line x1="550" y1="52" x2="565" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="226" y="84" width="438" height="28" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="445" y="102" text-anchor="middle" font-size="10.5">checked after every step: verifier, interpreter, random networks (Chapter 3)</text><line x1="274" y1="72" x2="274" y2="84" class="mut dash" stroke-width="1"/><line x1="388" y1="72" x2="388" y2="84" class="mut dash" stroke-width="1"/><line x1="502" y1="72" x2="502" y2="84" class="mut dash" stroke-width="1"/><line x1="616" y1="72" x2="616" y2="84" class="mut dash" stroke-width="1"/><path d="M664,52 H672 V122 H171 V126" class="ink" stroke-width="1" fill="none"/><line x1="171" y1="122" x2="171" y2="135" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><rect x="112" y="138" width="118" height="40" fill="none" class="acc" stroke-width="2"/><text x="171" y="156" class="b acc" text-anchor="middle">choose kernels</text><text x="171" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 10, 11</text><rect x="254" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="313" y="156" class="b" text-anchor="middle">generate code</text><text x="313" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 6, 8, 9</text><line x1="230" y1="158" x2="251" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="396" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="455" y="156" class="b" text-anchor="middle">execution plan</text><text x="455" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 14</text><line x1="372" y1="158" x2="393" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="538" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="597" y="156" class="b" text-anchor="middle">write the file</text><text x="597" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15</text><line x1="514" y1="158" x2="535" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><path d="M597,178 V192 H345 V194" class="acc" stroke-width="1.4" fill="none"/><line x1="345" y1="192" x2="345" y2="211" class="acc" stroke-width="1.4" marker-end="url(#ara)"/><text x="357" y="207" class="acc b">pictures.engine</text><line x1="14" y1="198" x2="330" y2="198" class="mut dash" stroke-width="1"/><line x1="462" y1="198" x2="666" y2="198" class="mut dash" stroke-width="1"/><text x="14" y="232" class="lbl mut">run phase: for every request</text><rect x="254" y="214" width="182" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="345" y="232" class="b" text-anchor="middle">runtime</text><text x="345" y="247" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15, 16</text><line x1="176" y1="246" x2="250" y2="246" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="170" y="250" text-anchor="end">x [1, 32, 32, 1]</text><line x1="436" y1="234" x2="506" y2="234" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="514" y="238">y [1, 10]</text></svg>
+```
+
+**Figure 11.0.** The map. The choice of kernels now looks at the whole network.
 
 ## 11.1 Two of everything
 
@@ -31,7 +40,7 @@ function stored(kernel, layouts) {
 
 For the first convolution of a residual block, `y[n,d,p,q] = … a[n,c,p+i-1,q+j-1] …` becomes `y[n,p,q,d] = … a[n,p+i-1,q+j-1,c] …`. The meaning is the same. What changes is which schedules are good, because other numbers are neighbours now.
 
-Winograd's method gains most. In the usual layout its first steps have to gather pixels that lie apart (§9.4). With channels last, every step can use vectors over the channels, and all numbers of a vector lie together. The recipe has the same five parts as in Chapter 9, with the channel as the last index everywhere, and is in `lib/layout.js`.
+Winograd's method gains most. In the usual layout, a vector in its first steps holds numbers of four neighbouring tiles, and these lie several pixels apart in memory. With channels last, every step can use vectors over the channels, and all numbers of a vector lie together. The recipe has the same five parts as in Chapter 9, with the channel as the last index everywhere, and is in `lib/layout.js`.
 
 Here are the best times that the tuner finds for each kernel, in both layouts:
 
@@ -47,7 +56,7 @@ Here are the best times that the tuner finds for each kernel, in both layouts:
 
 If a kernel wants a picture in a layout in which it does not exist, a small kernel has to copy it. Such a conversion is called a **reformat** in TensorRT. For a picture with 8 channels and 32 × 32 pixels it takes {{us(choice.convert.x2, 1)}}, and for 16 channels and 16 × 16 pixels {{us(choice.convert.x5, 1)}}.
 
-The first kernels do not care. The input has only one channel, and a picture with one channel looks the same in both layouts.
+In this network, every kernel that reads or writes pictures is at least as fast with the channels last. The preparation of the picture does not care. Its picture has only one channel, and then the two layouts are the same.
 
 ## 11.2 A bad neighbour
 
@@ -70,7 +79,7 @@ If each takes its fastest variant, A and C want channels first and B wants chann
 
 **Figure 11.1.** All ways through the three kernels. A line that changes the row costs a reformat. Red is the fastest way, grey the way on which every kernel takes its fastest variant.
 
-A method that decides step by step and never reconsiders is called **greedy**. The tuner of Chapter 10 is greedy, and so is the function `fuse` of Chapter 7. Greedy methods are simple and often good. This is the first place in the book where one is wrong enough to be replaced.
+A method that decides step by step and never reconsiders is called **greedy**. The tuner of Chapter 10 is greedy, and so is the function `fuse` of Chapter 7. Greedy methods are simple and often good. Here it is worse than not choosing at all. §11.6 shows the same with real kernels.
 
 ## 11.3 Along a chain
 
@@ -131,13 +140,28 @@ function solve({ kernels, convert }) {
 
 The state contains one more detail. A tensor may exist in both layouts, once it has been converted. If two kernels want the converted version, the reformat is paid only once.
 
-In a residual block, at most two tensors are alive at the same time: the one on the shortcut and the one on the main path. So there are never more than a few states. For our network it was {{choice.most}} at most. A tensor that nobody will read any more is dropped from the state, and different ways fall together.
+This is the walk through the first residual block of our network. Convolution 2 reads the result of 1. Convolution 3 reads the result of 2 and, over the shortcut, the result of 1:
+
+<!-- fig:11-graph/states -->
+```svg
+<svg viewBox="0 0 710 232" font-size="11">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-ink"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-acc"/></marker></defs>
+<text x="110" y="20" class="b">after convolution 1</text><text x="110" y="34" class="mut">2 ways, 2 states</text><line x1="54" y1="126" x2="110" y2="102" class="ink" stroke-width="1.4"/><line x1="54" y1="126" x2="110" y2="146" class="ink" stroke-width="1.4"/><text x="330" y="20" class="b">after convolution 2</text><text x="330" y="34" class="mut">4 ways, 4 states</text><line x1="238" y1="102" x2="330" y2="146" class="ink" stroke-width="1.4"/><line x1="238" y1="102" x2="330" y2="102" class="ink" stroke-width="1.4"/><line x1="238" y1="146" x2="330" y2="58" class="ink" stroke-width="1.4"/><line x1="238" y1="146" x2="330" y2="190" class="ink" stroke-width="1.4"/><text x="570" y="20" class="b">after convolution 3</text><text x="570" y="34" class="mut">8 ways, 2 states</text><line x1="458" y1="58" x2="570" y2="102" class="hair" stroke-width="1"/><line x1="458" y1="58" x2="570" y2="146" class="hair" stroke-width="1"/><line x1="458" y1="102" x2="570" y2="102" class="hair" stroke-width="1"/><line x1="458" y1="102" x2="570" y2="146" class="hair" stroke-width="1"/><line x1="458" y1="146" x2="570" y2="102" class="ink" stroke-width="1.4"/><line x1="458" y1="146" x2="570" y2="146" class="hair" stroke-width="1"/><line x1="458" y1="190" x2="570" y2="102" class="hair" stroke-width="1"/><line x1="458" y1="190" x2="570" y2="146" class="ink" stroke-width="1.4"/><rect x="14" y="114" width="40" height="24" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="34" y="130" text-anchor="middle" font-size="10.5">start</text><rect x="110" y="85" width="128" height="34" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="232" y="106" class="b" text-anchor="end">21 µs</text><text x="116" y="106" font-size="10.5">1: first</text><rect x="110" y="129" width="128" height="34" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="232" y="150" class="b" text-anchor="end">19 µs</text><text x="116" y="150" font-size="10.5">1: last</text><rect x="330" y="41" width="128" height="34" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="452" y="62" class="b" text-anchor="end">62 µs</text><text x="336" y="55" font-size="10.5">1: both</text><text x="336" y="68" font-size="10.5">2: first</text><rect x="330" y="85" width="128" height="34" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="452" y="106" class="b" text-anchor="end">63 µs</text><text x="336" y="99" font-size="10.5">1: both</text><text x="336" y="112" font-size="10.5">2: last</text><rect x="330" y="129" width="128" height="34" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="452" y="150" class="b" text-anchor="end">62 µs</text><text x="336" y="143" font-size="10.5">1: first</text><text x="336" y="156" font-size="10.5">2: first</text><rect x="330" y="173" width="128" height="34" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="452" y="194" class="b" text-anchor="end">59 µs</text><text x="336" y="187" font-size="10.5">1: last</text><text x="336" y="200" font-size="10.5">2: last</text><rect x="570" y="85" width="128" height="34" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="692" y="106" class="b" text-anchor="end">103 µs</text><text x="576" y="106" font-size="10.5">3: first</text><rect x="570" y="129" width="128" height="34" class="f-paper" stroke="currentColor" stroke-width="0.8"/><text x="692" y="150" class="b" text-anchor="end">84 µs</text><text x="576" y="150" font-size="10.5">3: last</text></svg>
+```
+
+**Figure 11.2.** The states after each convolution, with the time of the cheapest way to each. A box says in which layout each tensor exists that will still be read. Light lines are ways that were forgotten.
+
+After convolution 2 there are four ways, and all four states are different, since both tensors are still needed. After convolution 3 only its own result is needed. The eight ways fall together into two states, and six ways are forgotten.
+
+In a residual block, at most two tensors are alive at the same time: the one on the shortcut and the one on the main path. So there are never more than a few states. For our network it was {{choice.most}} at most.
 
 Is the result really the best? For 7 kernels with two variants each, all {{choice.tried}} combinations can be tried. The check does that and finds the same time, {{us(choice.exact, 1)}}. It also does it for a few hundred random graphs with random times.
 
-> **Exercise.** A network has a tensor that is read by the next ten kernels and by nobody after that, and otherwise is a chain. How many states are there at most between the second and the ninth of these kernels, with two layouts? The long-lived tensor exists in one layout, the other, or both, which makes 3, and the current one in 2. So there are at most 6. (Our kernels read and write in the same layout. A long-lived tensor that exists in one layout only has been read only by kernels of that layout, so the current tensor has it too, and 4 states can really occur.)
+> **Exercise.** A network has a tensor that is read by the next ten kernels and by nobody after that, and otherwise is a chain. How many states are there at most between the second and the ninth of these kernels, with two layouts? The long-lived tensor exists in one layout, the other, or both, which makes 3, and the current one in 2. So there are at most 6.
 
-> **Try it.** In [the network sketch](lab:sketch?id=11-graph/network&reformat=1) you can choose the layout of every kernel yourself by clicking on it, with the measured times. Try to reach the optimum, then make reformats ten times as expensive and try again.
+> **Exercise.** For our kernels, only 4 of these 6 can occur. Why? They read and write in the same layout. If the long-lived tensor exists only with the channels first, then all kernels so far have worked with the channels first, and so has the last one. The current tensor cannot be the other way round.
+
+> **Try it.** In [the network sketch](lab:sketch?id=11-graph/network&reformat=1) you can choose the layout of every kernel yourself by clicking on it, with the measured times. The second network is easy. Then take the one of §11.6, and make reformats cheaper and more expensive.
 
 ## 11.5 When it gets harder
 
@@ -158,17 +182,48 @@ TensorRT chooses the layouts inside a network by the overall time too, and inser
 | every kernel alone | {{choice.engines.alone.conversions}} | {{us(choice.engines.alone.predicted, 0)}} | {{us(choice.engines.alone.us, 0)}} |
 | solved | {{choice.engines.solved.conversions}} | {{us(choice.engines.solved.predicted, 0)}} | {{us(choice.engines.solved.us, 0)}} |
 
-If reformats were free, the kernels would take {{us(choice.bound, 0)}} together. That is a **lower bound**: with these kernels, no combination can be faster. The solution is at {{us(choice.engines.solved.predicted, 0)}}, so there is little left to gain by choosing. Whoever wants a faster engine now needs a new kernel. A lower bound is worth computing for this reason alone. It tells you when to stop.
+The last three rows are the same engine. Since all kernels prefer the same layout, there is nothing to weigh. The gain of this chapter comes from §11.1: the pictures are no longer converted to the other layout and back inside single kernels, and Winograd's method got a better recipe.
+
+How do we know that no other combination is faster? If reformats were free, every kernel could have its fastest variant, and the times would add up to {{us(choice.bound, 0)}}. This is a **lower bound** for the predicted time of every combination of these kernels. The solution is predicted at {{us(choice.engines.solved.predicted, 0)}}. So there is nothing left to gain by choosing, and whoever wants a faster engine needs a new kernel. A lower bound is worth computing for this reason alone. It tells you when to stop.
 
 There is a small surprise at the end of the network. In Chapter 4, one transpose could not be removed. It brings the channels to the end, because the matrix products after it work on one pixel at a time. In Chapter 7 it became an unusual way to read: `a[n,k,c,p]`. If the picture before it is now stored with the channels last, the read becomes `a[n,c,p,k]`, straight along the memory. The transpose is not computed any more, and it is not even visible. It has become the layout.
 
+### Kernels that disagree
+
+Not every network is so friendly. Many modern ones save arithmetic with a trick. A filter of 1 × 1 presses many channels into a few, and a filter of 3 × 3 makes many of them again ([Iandola et al., 2016](lab:demo?id=squeezenet)). Take three such blocks in a row, with 8 channels pressed into 4 and 32 × 32 pixels:
+
+| | channels first | channels last |
+|---|---:|---:|
+| press, 1 × 1, 8 → 4 | {{us(choice.squeeze.kernels[3].variants[0].us, 1)}} | {{us(choice.squeeze.kernels[3].variants[1].us, 1)}} |
+| expand, 3 × 3, 4 → 8 | {{us(choice.squeeze.kernels[4].variants[0].us, 1)}} | {{us(choice.squeeze.kernels[4].variants[1].us, 1)}} |
+
+The two kinds want different things. With only four output channels, a kernel for channels last has a single vector of results per pixel, and it has to load every pixel by itself. A reformat takes {{us(choice.squeeze.convert[choice.squeeze.kernels[3].reads[0]], 1)}} for the 8 channels and {{us(choice.squeeze.convert[choice.squeeze.kernels[4].reads[0]], 1)}} for the 4.
+
+| | reformats | predicted | measured |
+|---|---:|---:|---:|
+| channels first everywhere | {{choice.squeeze.engines.first.conversions}} | {{us(choice.squeeze.engines.first.predicted, 0)}} | {{us(choice.squeeze.engines.first.us, 0)}} |
+| channels last everywhere | {{choice.squeeze.engines.last.conversions}} | {{us(choice.squeeze.engines.last.predicted, 0)}} | {{us(choice.squeeze.engines.last.us, 0)}} |
+| every kernel alone | {{choice.squeeze.engines.alone.conversions}} | {{us(choice.squeeze.engines.alone.predicted, 0)}} | {{us(choice.squeeze.engines.alone.us, 0)}} |
+| solved | {{choice.squeeze.engines.solved.conversions}} | {{us(choice.squeeze.engines.solved.predicted, 0)}} | {{us(choice.squeeze.engines.solved.us, 0)}} |
+
+If every kernel gets what it wants, reformats eat up more than the gain. The solver lets the small kernels give in where that is cheaper.
+
 ## 11.7 What the sum leaves out
 
-The predictions assume that the times of the kernels can be added. Compare the last two columns of the table. They agree roughly and not exactly, and the order of the last three rows may be different. The reasons are those of §10.6: a kernel that is timed alone finds the cache as it left it. In the engine, the cache holds what the kernel before has just written. That can make it faster or slower.
+The predictions assume that the times of the kernels can be added. In both tables they agree with the measurements within about ten percent. That is good enough to tell the first row from the last, and not good enough to tell two combinations apart that differ by one percent. The reason is the one of §10.6: a kernel that is timed alone finds the cache as it left it, and in the engine it finds what the kernels before have left.
 
 There is a simple precaution. Let the solver return not one but the best few combinations, build the engines, and time them as a whole. This is another small tuner, above the first. The measurement of the whole engine always has the last word.
 
 The correctness of all this rests on one line of the test: every engine, whatever its layouts, has to give the scores of the reference interpreter. Mistakes with layouts are easy to make and, for a change, easy to find, since a picture that is read in the wrong order gives nonsense at once.
+
+### Where the compiler stands
+
+```text
+$ minirt time pictures.onnx --chapter 11
+{{stand(11)}}
+```
+
+Since Chapter 4 the network has become about {{n(progress.rows[0].us / progress.rows[7].us, 0)}} times as fast. Its scores are the same except for rounding.
 
 ## 11.8 Toward a reusable API
 
@@ -185,15 +240,15 @@ solve(problem)              // → { us, chosen, most }
 build(problem, chosen, { param, result, types })   // → run(input)
 ```
 
-The second network started with {{ms(loops.net.plain, 1)}} per request in Chapter 4. It is now about {{n(loops.net.plain * 1000 / choice.engines.solved.us, 0)}} times as fast, and its scores are the same except for rounding. Every step kept the 32-bit numbers in which the network was trained. The next two chapters give that up.
+The kernels have become as fast as this book can make them with 32-bit numbers, the ones in which the network was trained. The next two chapters give these numbers up.
 
 ## Key points
 
 - Kernels exist in variants for different memory layouts. Between two that disagree, a reformat has to copy the picture.
-- The fastest kernel for every operation does not make the fastest engine.
+- If kernels disagree about the layout, the fastest kernel for every operation does not make the fastest engine.
 - Dynamic programming keeps, for every state, only the cheapest way to reach it. A state is what the rest of the network can still notice: the layouts of the tensors that will be read again.
 - For small problems, compare a clever solver with trying everything.
-- A lower bound shows how much a better choice could still bring.
+- A lower bound shows how much a better choice could still bring. In our network that is nothing, because all kernels agree.
 
 ## Further reading
 

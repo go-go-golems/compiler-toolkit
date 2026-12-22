@@ -21,6 +21,11 @@ The digit network: 64 → 32 → 10, trained by `measure/train.py`, 2,410 weight
 operators are always listed in the order `matmul, add, relu, matmul, add`. Chapters 1 to 3 use no other model;
 Chapter 4 introduces the second one.
 
+The second network, from Chapter 4 on: pictures of 32 × 32, six convolutions, three matrix products, a shortcut around two
+blocks, 9,116 weights, 352 of 360 test pictures right (`tools/make-pictures.py`, `lib/pictures.js`, `lib/network.js`). It is used
+in every chapter from 4 to 13 and not explained again. After rewriting it has 32 steps, after fusion 11 kernels, always named
+*preparation, convolution 1 to 6, matrix product 1 to 3, average*.
+
 ## Conventions
 
 | topic | value |
@@ -35,6 +40,20 @@ Chapter 4 introduces the second one.
 | a measured number | comes from `data/*.json`, written by `measure/*`, on the machine §P.5 names; the least disturbed round |
 | words | *request*, not query; *operator* in a model, *kernel* for the code, *node* in an ONNX file, *operation* in the IR |
 | commands | `minirt build`, `minirt run` |
+| index letters | `n` picture, `d` output channel, `c` input channel, `p q` row and column of the result, `i j` in the filter, `k` in a matrix product |
+| kernel text | index notation of §6.1: `y[i,j] = sum(k) a[i,k] * b[k,j]`; a read outside its array counts as 0 |
+| schedule | one line of words, outermost loop first: `ii:2 jj:16 k i:unroll j:vector` |
+| speeds in a listing or sketch | computed in the reader's page; never compared with the book's numbers in the text |
+
+## Numbers that come from measurements (from Chapter 6 on)
+
+A time or speed is never typed into a chapter. It is written as `{{us(fuse.policy.once.us, 0)}}`; `build.js` fills it from
+`lib/measured.js`, which `tools/make-measured.js` collects from `data/*.json`. The helpers are in `tools/fill.js`. So a new
+measurement needs `node measure/NAME.js && node tools/make-measured.js && node build.js` and no change of the text.
+
+Write sentences that stay true when a time changes by a third: *about twice as fast*, *the two are close together*. The checks assert
+such sentences (`e.dot.us < 0.65 * e.float.us`), so that a measurement which contradicts the text stops the build. Counts,
+sizes and right answers are exact and may be typed; `checks/NN-*.js` recomputes them.
 
 Listings: at most 68 characters per line, so that they fit the column at 1440 px without scrolling.
 

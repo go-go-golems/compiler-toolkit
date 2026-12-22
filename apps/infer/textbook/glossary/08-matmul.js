@@ -5,6 +5,8 @@ module.exports = [
   ['roofline', 'rooflines?'],
   ['register tile', 'register tiles?'],
   ['packing', 'packing'],
+  ['clock cycle', 'clock cycles?$'],
+  ['recipe', 'recipes?$'],
   ['template', 'templates?$'],
   ['Tensor Core', 'Tensor Cores?$'],
 ];

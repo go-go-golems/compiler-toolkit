@@ -1,12 +1,23 @@
 # Compiling quantized graphs
 
-The network now says where it loses precision. But everything it computes, it still computes with 32-bit numbers. Every quantize divides, rounds and multiplies, and the next operation starts from a real number again. This costs {{us(qdq.engines.simulated.us - qdq.engines.float.us, 0)}} per request in addition, and brings nothing.
+The network now says where it loses precision. But everything it computes, it still computes with 32-bit numbers. Every quantize divides, rounds and multiplies, and the next operation starts from a real number again. This costs time and brings nothing.
 
 In this chapter the detour disappears. Convolutions and matrix products will add up products of 8-bit whole numbers. We do not write a new compiler for that. The kernels follow from the graph by the fusion of Chapter 7, once two rules of algebra are added. The new part is at the very bottom: an instruction that multiplies eight pairs of small numbers at once.
 
+One thing in advance. On the processor of this book, 8 bits will save a lot of memory, and they will not beat the best engine of Chapter 11. On machines with other instructions they do, by far. §13.5 shows what it depends on.
+
+<!-- fig:13-qdq/map -->
+```svg
+<svg viewBox="0 0 680 264" font-size="11">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-ink"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-acc"/></marker></defs>
+<text x="14" y="18" class="lbl mut">build phase: once, for one network and one device</text><text x="14" y="56" class="b">pictures.onnx</text><line x1="94" y1="52" x2="109" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="160" y="50" class="b" text-anchor="middle">read ONNX</text><text x="160" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 2</text><rect x="226" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="274" y="50" class="b" text-anchor="middle">IR</text><text x="274" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 3</text><line x1="208" y1="52" x2="223" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="340" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="388" y="50" class="b" text-anchor="middle">rewrite</text><text x="388" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 4</text><line x1="322" y1="52" x2="337" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="454" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><rect x="454" y="32" width="96" height="40" fill="none" class="acc" stroke-width="2"/><text x="502" y="50" class="b acc" text-anchor="middle">fewer bits</text><text x="502" y="65" class="mut" text-anchor="middle" font-size="10">Chapters 12, 13</text><line x1="436" y1="52" x2="451" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="568" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="616" y="50" class="b" text-anchor="middle">fuse</text><text x="616" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 7</text><line x1="550" y1="52" x2="565" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="226" y="84" width="438" height="28" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="445" y="102" text-anchor="middle" font-size="10.5">checked after every step: verifier, interpreter, random networks (Chapter 3)</text><line x1="274" y1="72" x2="274" y2="84" class="mut dash" stroke-width="1"/><line x1="388" y1="72" x2="388" y2="84" class="mut dash" stroke-width="1"/><line x1="502" y1="72" x2="502" y2="84" class="mut dash" stroke-width="1"/><line x1="616" y1="72" x2="616" y2="84" class="mut dash" stroke-width="1"/><path d="M664,52 H672 V122 H171 V126" class="ink" stroke-width="1" fill="none"/><line x1="171" y1="122" x2="171" y2="135" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="171" y="156" class="b" text-anchor="middle">choose kernels</text><text x="171" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 10, 11</text><rect x="254" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><rect x="254" y="138" width="118" height="40" fill="none" class="acc" stroke-width="2"/><text x="313" y="156" class="b acc" text-anchor="middle">generate code</text><text x="313" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 6, 8, 9</text><line x1="230" y1="158" x2="251" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="396" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="455" y="156" class="b" text-anchor="middle">execution plan</text><text x="455" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 14</text><line x1="372" y1="158" x2="393" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="538" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="597" y="156" class="b" text-anchor="middle">write the file</text><text x="597" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15</text><line x1="514" y1="158" x2="535" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><path d="M597,178 V192 H345 V194" class="acc" stroke-width="1.4" fill="none"/><line x1="345" y1="192" x2="345" y2="211" class="acc" stroke-width="1.4" marker-end="url(#ara)"/><text x="357" y="207" class="acc b">pictures.engine</text><line x1="14" y1="198" x2="330" y2="198" class="mut dash" stroke-width="1"/><line x1="462" y1="198" x2="666" y2="198" class="mut dash" stroke-width="1"/><text x="14" y="232" class="lbl mut">run phase: for every request</text><rect x="254" y="214" width="182" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="345" y="232" class="b" text-anchor="middle">runtime</text><text x="345" y="247" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15, 16</text><line x1="176" y1="246" x2="250" y2="246" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="170" y="250" text-anchor="end">x [1, 32, 32, 1]</text><line x1="436" y1="234" x2="506" y2="234" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="514" y="238">y [1, 10]</text></svg>
+```
+
+**Figure 13.0.** The map. Rounding is moved through the network, and the generator learns to write kernels for whole numbers.
+
 ## 13.1 Whole numbers inside the sum
 
-Look at one convolution of the quantized network. Its input went through quantize and dequantize, and so did its weights. After the bias and relu, the result is quantized for the next one:
+Look at one convolution of the quantized network. Its input went through quantize and dequantize, and so did its weights. After it, a constant is added to each channel, usually called the *bias*. Then come relu and the quantize for the next convolution:
 
 ```
 %22 = quantize %20, s                    : i8[1, 8, 32, 32]
@@ -99,12 +110,12 @@ function scaled(e, by, constant) {
 }
 ```
 
-Nothing here knows what a convolution is. The same steps turn the block with a shortcut into this kernel. The shortcut `c` has its own scale, and its factor `d` is applied after the sum:
+Nothing here knows what a convolution is. The same steps turn the block with a shortcut into this kernel. The shortcut `e` has its own scale, and its factor `f` is applied after the sum. `g` and `h` are the m and o of the example, one per channel:
 
 ```
-y[n,d,p,q] = min(round(max(c[0,d,p,q] * d[]
-    + ((sum(c,i,j) a[0,c,p+i-1,q+j-1] * b[d,c,i,j]) * e[d]
-    + f[d]), 0)), 127)
+y[n,d,p,q] = min(round(max(e[0,d,p,q] * f[]
+    + ((sum(c,i,j) a[0,c,p+i-1,q+j-1] * b[d,c,i,j]) * g[d]
+    + h[d]), 0)), 127)
 ```
 
 > **Try it.** In [this sketch](lab:sketch?id=13-qdq/place) you decide where in a block numbers are quantized, and see the kernels that the compiler makes of it. What does it take for both sums to contain whole numbers only?
@@ -156,7 +167,7 @@ The generator of Chapter 6 knows only 32-bit numbers. The smallest possible exte
 
 This is correct. It is even exact, because 32-bit numbers represent all whole numbers up to 16.7 million, and the largest sum in our network is 144 · 127 · 127 = 2.3 million. But it is slow. The network takes {{us(qdq.engines.plain.us, 0)}}, compared with {{us(qdq.engines.float.us, 0)}} for the one with 32 bits and the same schedules. A vector still holds four numbers, and widening them costs extra instructions. What we save is memory. Between the kernels, {{kb(qdq.engines.plain.between)}} are written instead of {{kb(qdq.engines.float.between)}}.
 
-To compute faster, a vector has to hold more than four numbers. The product of two 8-bit numbers needs 16 bits, and a sum of many products needs 32. Processors therefore have an instruction that does both at once. It takes two vectors of eight 16-bit numbers, multiplies them, and adds each product to its neighbour. The result is four 32-bit numbers, each the sum of two products. In WebAssembly it is called `i32x4.dot_i16x8_s`.
+To compute faster, a vector has to hold more than four numbers. The product of two 8-bit numbers needs 16 bits, and a sum of many products needs 32. Processors have an instruction that takes both steps at once. It takes two vectors of eight 16-bit numbers, multiplies them, and adds each product to its neighbour. The result is four 32-bit numbers, each the sum of two products. In WebAssembly it is called `i32x4.dot_i16x8_s`. Our 8-bit numbers are widened to 16 bits for it. (Why not use 16 bits from the beginning, then? Because the products would be too large. One product of two 16-bit numbers can fill the 32 bits of the sum, while of the products of 8-bit numbers 133,000 fit.)
 
 It adds neighbours. So the two numbers that belong to the same sum have to lie next to each other. In our pictures, the neighbour of a number is the next column, which belongs to a different result. The picture has to be rearranged first, into pairs from two channels:
 
@@ -169,81 +180,67 @@ It adds neighbours. So the two numbers that belong to the same sum have to lie n
 
 **Figure 13.1.** Four columns of two channels become one vector of pairs. A pair of weights is repeated four times. The instruction gives the sums for four columns.
 
-The inner part of the kernel then looks like this. It is close to the register tile of Chapter 8. Four output channels are computed at once so that the loaded pairs are used four times:
+In plain JavaScript, the instruction and the sums that a kernel computes with it look like this:
 
-<!-- code:lib/int8.js#dot -->
+<!-- code:lib/int8.js#idea -->
 ```js
-// r, c: the place in the filter. acc: eight sums, for four
-// channels d and two vectors of four columns
-for (let r = 0; r < I; r++) for (let c = 0; c < J; c++) {
-  const at = place(r, c);              // of these pairs
-  const x = [load(tp, at), load(tp, at + 16)];
-  for (let d = 0; d < 4; d++) {
-    const w2 = b['v128.load_splat'](wp, { shape: 'i32x4',
-      offset: ((r * J + c) * 4 + d) * 4, align: 1 });
-    for (const v of [0, 1]) {
-      const p4 = vec('dot_i16x8_s', x[v], w2, 'i32x4');
-      acc[2 * d + v] = vec('add', acc[2 * d + v], p4, 'i32x4');
-    }
-  }
+// what the instruction does: x and w hold eight numbers of 16 bits,
+// the result four of 32 bits
+const dot = (x, w) => [0, 1, 2, 3].map((q) =>
+  x[2 * q] * w[2 * q] + x[2 * q + 1] * w[2 * q + 1]);
+// the sums for columns q to q + 3, for one row and one output channel.
+// pairs(g, r, c): channels 2g and 2g + 1 at row r, columns c to c + 3
+function fourSums(pairs, weights, { C, H, V }, p, q) {
+  let sums = [0, 0, 0, 0];
+  for (let g = 0; g < C / 2; g++)
+    for (let i = 0; i < H; i++)
+      for (let j = 0; j < V; j++) {
+        const now = dot(pairs(g, p + i, q + j), weights(g, i, j));
+        sums = sums.map((s, n) => s + now[n]);
+      }
+  return sums;
 }
 ```
+
+The real kernel in `lib/int8.js` does the same with vectors. Like the register tile of Chapter 8, it computes several sums at once: four output channels and eight columns, so that every loaded vector of pairs is used four times.
 
 > **Try it.** [This sketch](lab:sketch?id=13-qdq/dot) runs the instruction step by step for a small filter. Each step uses eight products.
 
-The whole recipe has three parts: rearrange the picture into pairs, compute the sums, and do the rest. For the rest, the generator is good enough. It gets a formula in which the sum is replaced by a read from a buffer:
+The recipe has three parts. The first rearranges the picture into pairs, with a padding of zeros around it. The second computes the sums into a buffer of 32-bit whole numbers. The third does the rest: factors, bias, relu and rounding. It is not written by hand. The generator gets the formula of the kernel, in which the sum is replaced by a read from the buffer:
 
-<!-- code:lib/int8.js#dotSum -->
-```js
-// the recipe: pairs, sums, and the rest of the kernel as it was
-function dotSum(k) {
-  const f = facts(k);
-  if (!f) return null;
-  const key = (part) => `${part} ${JSON.stringify({ ...f, w: null })}`;
-  const rest = { d: afterSum(k, f.sum), schedule:
-    `${k.d.vars.slice(0, 3).join(' ')} qq:8 q:vector` };
-  if (f.kind === 'rows') return rowsRecipe(f, key, rest);
-  // sizes for which nothing is left over
-  if (f.D % 4 || f.Q % 8 || f.S % (8 * f.stride)) return null;
-  const { G, plane } = pairsOf(f);
-  return {
-    temps: { t: { shape: [G * f.stride * plane], type: 'i16' },
-      s: { shape: [f.D, f.P, f.Q], type: 'i32' } },
-    consts: { w: weightPairs(f.w, f) },
-    parts: [byWasm(key('pairs'), () => packPlanes(f), ['t', f.a]),
-      byWasm(key('dot'), () => dotPlanes(f), ['s', 't', 'w']),
-      rest] };
-}
+```
+y[n,d,p,q] = min(round(max(s[d,p,q] * e[d] + f[d], 0)), 127)
 ```
 
-There are two limits to watch. A 32-bit whole number holds up to 2.1 billion, enough for 133,000 products of the largest size. And the weights have to be rearranged as well, which happens once, when the engine is built.
+The weights are arranged in pairs too, once, when the engine is built. For matrix products there is a similar kernel. Both are made for sizes that are multiples of 4 and 8. For other sizes the recipe returns null, and the generator's own kernel is used.
 
 ## 13.5 The result
 
 | engine | time | written between kernels |
 |---|---:|---:|
-| 32 bits, plain loops (Chapter 7) | {{us(qdq.engines.float.us, 0)}} | {{kb(qdq.engines.float.between)}} |
-| rounding, computed with 32 bits | {{us(qdq.engines.simulated.us, 0)}} | {{kb(qdq.engines.simulated.between)}} |
-| 8 bits, the generator alone | {{us(qdq.engines.plain.us, 0)}} | {{kb(qdq.engines.plain.between)}} |
-| 8 bits, with dot | {{us(qdq.engines.dot.us, 0)}} | {{kb(qdq.engines.dot.between)}} |
-| 32 bits, the best of Chapter 11 | {{us(qdq.engines.floatBest.us, 0)}} | {{kb(qdq.engines.float.between)}} |
+| 32 bits, direct kernels (Chapter 7) | {{us(qdq.engines.float.us, 0)}} | {{kb(qdq.engines.float.between)}} |
+| the same, rounding to 8 bits | {{us(qdq.engines.simulated.us, 0)}} | {{kb(qdq.engines.simulated.between)}} |
+| whole numbers, the generator alone | {{us(qdq.engines.plain.us, 0)}} | {{kb(qdq.engines.plain.between)}} |
+| whole numbers, with dot | {{us(qdq.engines.dot.us, 0)}} | {{kb(qdq.engines.dot.between)}} |
 
-With dot, the network is {{times(qdq.engines.float.us, qdq.engines.dot.us)}} times as fast as with 32 bits and plain loops. The results between the kernels take a quarter of the memory, except for one that is not quantized. The weights take a quarter in the file; the kernels with dot keep them as pairs of 16 bits, which is a half. For all 1,800 test pictures, the answers are the same as those of the network that rounds in 32 bits: {{n(qdq.engines.dot.judge.right, 0)}} are right.
+With dot, the network is {{times(qdq.engines.float.us, qdq.engines.dot.us)}} times as fast as with 32 bits and the same direct method. The results between the kernels take a quarter of the memory, except for one that is not quantized. The weights take a quarter in the file; the kernels with dot keep them as pairs of 16 bits, which is a half. For all 1,800 test pictures, the answers are the same as those of the network that rounds in 32 bits: {{n(qdq.engines.dot.judge.right, 0)}} are right.
 
-But the last row is faster. The best engine with 32 bits uses Winograd's method, which needs only a quarter of the multiplications. On this machine, a quarter of the multiplications is worth more than two at a time.
+Now compare with the best engine of Chapter 11. It takes {{us(qdq.engines.floatBest.us, 0)}}, still with 32 bits. It uses Winograd's method with the channels last, which needs only a quarter of the multiplications and arranges all of its work in vectors. On this machine that is worth more than two products per number of a vector.
 
-So can we have both? Look again at what the network demands. It says that the inputs and results of a convolution are 8-bit numbers. It does not say how to compute in between. A kernel may read 8-bit numbers, compute the sum with Winograd's method in 32-bit numbers, and round at the end. The tuner of Chapter 10 may choose, for each kernel:
+Can we have both? Look again at what the network demands. It says that the inputs and results of a convolution are 8-bit numbers. It does not say how to compute in between. A kernel may read 8-bit numbers, compute the sum with Winograd's method in 32-bit numbers, and round at the end. So all recipes of Part II can be offered to the tuner, next to dot, and the choice of layouts works as before. These are the fastest kernels it finds:
 
-| kernel | dot | Winograd's method |
+| kernel | dot | Winograd's method, channels last |
 |---|---:|---:|
-| convolution 2 | {{us(qdq.won[2].order.find((o) => o[0] === 'dot')[1], 0)}} | {{us(qdq.won[2].order.find((o) => o[0].startsWith('winograd'))[1], 0)}} |
-| convolution 3 | {{us(qdq.won[3].order.find((o) => o[0] === 'dot')[1], 0)}} | {{us(qdq.won[3].order.find((o) => o[0].startsWith('winograd'))[1], 0)}} |
-| convolution 5 | {{us(qdq.won[5].order.find((o) => o[0] === 'dot')[1], 0)}} | {{us(qdq.won[5].order.find((o) => o[0].startsWith('winograd'))[1], 0)}} |
-| convolution 6 | {{us(qdq.won[6].order.find((o) => o[0] === 'dot')[1], 0)}} | {{us(qdq.won[6].order.find((o) => o[0].startsWith('winograd'))[1], 0)}} |
+| convolution 2 | {{us(qdq.won.filter((w) => w.kind === 'conv')[2].order.find((o) => o[0] === 'dot')[1], 0)}} | {{us(qdq.won.filter((w) => w.kind === 'conv')[3].order.find((o) => o[0].startsWith('winograd'))[1], 0)}} |
+| convolution 3 | {{us(qdq.won.filter((w) => w.kind === 'conv')[4].order.find((o) => o[0] === 'dot')[1], 0)}} | {{us(qdq.won.filter((w) => w.kind === 'conv')[5].order.find((o) => o[0].startsWith('winograd'))[1], 0)}} |
+| convolution 5 | {{us(qdq.won.filter((w) => w.kind === 'conv')[8].order.find((o) => o[0] === 'dot')[1], 0)}} | {{us(qdq.won.filter((w) => w.kind === 'conv')[9].order.find((o) => o[0].startsWith('winograd'))[1], 0)}} |
+| convolution 6 | {{us(qdq.won.filter((w) => w.kind === 'conv')[10].order.find((o) => o[0] === 'dot')[1], 0)}} | {{us(qdq.won.filter((w) => w.kind === 'conv')[11].order.find((o) => o[0].startsWith('winograd'))[1], 0)}} |
 
-The two are close together, and with another measurement the winner may change. For the matrix products, where Winograd's method does not apply, dot wins clearly: {{us(qdq.won[8].order.find((o) => o[0] === 'dot')[1], 0)}} against {{us(qdq.won[8].order.find((o) => o[0].startsWith('matmul'))[1], 0)}} for the largest.
+For the convolutions with 3 × 3, Winograd's method wins. For the matrix products it does not apply, and dot wins: {{us(qdq.won.filter((w) => w.kind === 'matmul')[2].order.find((o) => o[0] === 'dot')[1], 0)}} against {{us(qdq.won.filter((w) => w.kind === 'matmul')[2].order.find((o) => o[0].startsWith('matmul'))[1], 0)}} for the largest. The engine from these choices takes {{us(qdq.engines.best.us, 0)}}, with {{kb(qdq.engines.best.between)}} between the kernels. It is still slower than the one with 32 bits, since every kernel has to widen its inputs and to round its results. Whether that is a good exchange depends on what is scarce, time or memory.
 
 Why not Winograd's method in 8 bits? Its first step adds and subtracts inputs. The sums need more than 8 bits, up to 10 for the small variant, and rounding them back to 8 costs accuracy. There is work on this ([Li and others, 2021](lab:demo?id=lowino)), but the two methods do not simply combine.
+
+### Other machines
 
 The gain from 8 bits depends on the machine more than anything else in this book. What counts is how many products it computes at once:
 
@@ -262,11 +259,12 @@ On the GPU, the large step is from the ordinary units to the Tensor Cores, and t
 The compiler does what the graph says. If the graph says something clumsy, the engine will be clumsy. These rules help, and most of them are also in NVIDIA's documentation:
 
 - **Quantize both inputs of every convolution and matrix product.** If one of them is real, the sum is real.
+- **Quantize what one kernel hands to the next.** Otherwise it is stored with 32 bits.
 - **Quantize both inputs of the addition in a residual block.** The shortcut would otherwise be kept with 32 bits all the way.
 - **Do not quantize between a convolution and its relu.** It rounds twice, and nothing gets faster, since the two are one kernel anyway.
 - **Leave out what does not matter for speed.** A small, sensitive operation at the end may stay with 32 bits.
 
-In our network, one tensor breaks the second half of the first rule. The result of the second matrix product goes into the average and stays real. It is {{kb(4 * 8192)}} of the {{kb(qdq.engines.dot.between)}} between the kernels. Quantizing it would save three quarters of that. It would also add an error, and one would have to measure what it does.
+In our network, one tensor breaks the second rule. The result of the second matrix product goes into the average and stays real. It is {{kb(4 * 8192)}} of the {{kb(qdq.engines.dot.between)}} between the kernels. Quantizing it would save three quarters of that. It would also add an error, and one would have to measure what it does.
 
 ## 13.7 Same as what?
 
@@ -293,7 +291,14 @@ DOT                     // the same as a tactic for the tuner
 temps: { s: { shape: [8, 32, 32], type: 'i32' } }
 ```
 
-This ends the third part of the book. The compiler now reads a network, simplifies it, merges its operations into kernels, tries several ways to compute each, chooses a combination for the whole network, and uses as few bits as the network allows. All of it happened with one request at a time, on inputs of one size, in a memory in which every tensor had its own place. The next part looks at what surrounds the kernels: memory, files, many requests at once, and inputs of any size.
+This ends the third part of the book. Here is the whole way so far:
+
+```text
+$ minirt time pictures.onnx
+{{stand(13)}}
+```
+
+ The compiler now reads a network, simplifies it, merges its operations into kernels, tries several ways to compute each, chooses a combination for the whole network, and uses as few bits as the network allows. All of it happened with one request at a time, on inputs of one size, in a memory in which every tensor had its own place. The next part looks at what surrounds the kernels: memory, files, many requests at once, and inputs of any size.
 
 ## Key points
 

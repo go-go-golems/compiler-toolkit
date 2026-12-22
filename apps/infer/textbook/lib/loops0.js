@@ -5,7 +5,7 @@ function simpleNest(text, shapes, order) {
   const d = N.parse(text), n = extents(d, shapes);
   const at = (buf, index) => flat(index, shapes[buf]);
   const load = (buf, index) => ({ op: 'load', buf, at: at(buf, index) });
-  // a[i,k] → a[24*i + k]
+  // a[i,k] → a[64*i + k], if a has 64 columns
   const value = (e) => N.map(e, (x) =>
     (x.op === 'read' ? load(x.buf, x.index) : null));
   const y = d.vars.map(name), over = d.sum ? d.sum.over : [];

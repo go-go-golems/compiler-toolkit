@@ -89,7 +89,8 @@ function tune(kernel, { peak = 40, near = 1.3, rounds = 4,
     best = Math.min(best, c.us);
     runs++;
   };
-  for (const c of all)
+  // the most promising first: then the bound rules out more
+  for (const c of [...all].sort((a, b) => a.bound - b.bound))
     if (c.bound < best) measure(c, { atLeast: 0.5 });
     else c.skipped = true;
   const close = all.filter((c) => c.us < near * best);

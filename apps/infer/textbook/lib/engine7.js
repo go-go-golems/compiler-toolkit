@@ -42,4 +42,6 @@ function build(fn, { policy = 'once', choose = byHand, cache = new KernelCache()
   return Object.assign((data) => { x.set(data); for (let i = 0; i < list.length; i++) list[i](); return y; }, { steps, kernels: base, cache, memory, bytes: at, between, place });
 }
 const allNames = (d) => [...(d.sum ? N.reads(d.sum.x) : []), ...N.reads(d.value)].map((e) => e.buf);
-module.exports = { build, byHand, prepare, link, ARRAY };
+// the buffers of a kernel (as canonical() returns it) that are not f32
+const typesOf = (c) => Object.fromEntries([...Object.entries(c.ins), ['y', c.out]].map(([n, v]) => [n, elementOf(v)]).filter(([, t]) => t !== 'f32'));
+module.exports = { build, byHand, prepare, link, ARRAY, typesOf, elementOf };

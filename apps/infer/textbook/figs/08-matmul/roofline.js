@@ -1,4 +1,4 @@
-// Figure 8.1: the two limits of the book's machine, and the intensity of two schedules.
+// Figure 8.3: the two limits of the book's machine, and the intensity of two schedules.
 const S = require('../_svg.js'), P = require('../_plot.js'), M = require('book:lib/measured');
 module.exports = () => {
   const a = P.axes({ x: 62, y: 30, w: 430, h: 220, xr: [0.125, 16], yr: [1.5, 50], xt: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16], yt: [2, 5, 10, 20, 30, 50], xf: (v) => (v < 1 ? `1/${1 / v}` : v), xl: 'arithmetic intensity, operations per byte', yl: 'speed, GFLOP/s' }), cache = M.read[2][1], mem = M.read.at(-1)[1]; let s = a.s;

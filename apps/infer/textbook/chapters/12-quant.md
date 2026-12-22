@@ -2,7 +2,16 @@
 
 All numbers of our network have 32 bits, because the framework in which it was trained uses 32 bits. Nothing in the task asks for it. The network tells ten digits apart, and it hardly needs seven decimal places for that. This chapter finds out how many bits it needs. The answer: eight are as good as 32, five still work, and with four it begins to matter how one uses them.
 
-Fewer bits mean less memory, less traffic, and faster arithmetic. On the H100, 8-bit numbers are multiplied about thirty times as fast as 32-bit numbers. But no compiler can shorten numbers by itself. How far a result may differ is not for it to decide. So this chapter also introduces a way for the network to say it: two new operations that mark where numbers lose precision. How to compile such a network into fast kernels is the subject of Chapter 13. Here it only becomes less precise.
+Fewer bits mean less memory, less traffic, and faster arithmetic. On the H100, 8-bit numbers are multiplied about thirty times as fast as 32-bit numbers, and ordinary processors have special instructions for them too. But no compiler can shorten numbers by itself. How far a result may differ is not for it to decide. So this chapter also introduces a way for the network to say it: two new operations that mark where numbers lose precision. How to compile such a network into fast kernels is the subject of Chapter 13. Here it only becomes less precise.
+
+<!-- fig:12-quant/map -->
+```svg
+<svg viewBox="0 0 680 264" font-size="11">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-ink"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="f-acc"/></marker></defs>
+<text x="14" y="18" class="lbl mut">build phase: once, for one network and one device</text><text x="14" y="56" class="b">pictures.onnx</text><line x1="94" y1="52" x2="109" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="160" y="50" class="b" text-anchor="middle">read ONNX</text><text x="160" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 2</text><rect x="226" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="274" y="50" class="b" text-anchor="middle">IR</text><text x="274" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 3</text><line x1="208" y1="52" x2="223" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="340" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="388" y="50" class="b" text-anchor="middle">rewrite</text><text x="388" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 4</text><line x1="322" y1="52" x2="337" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="454" y="32" width="96" height="40" class="f-paper" stroke="currentColor" stroke-width="0.8"/><rect x="454" y="32" width="96" height="40" fill="none" class="acc" stroke-width="2"/><text x="502" y="50" class="b acc" text-anchor="middle">fewer bits</text><text x="502" y="65" class="mut" text-anchor="middle" font-size="10">Chapters 12, 13</text><line x1="436" y1="52" x2="451" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="568" y="32" width="96" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="616" y="50" class="b" text-anchor="middle">fuse</text><text x="616" y="65" class="mut" text-anchor="middle" font-size="10">Chapter 7</text><line x1="550" y1="52" x2="565" y2="52" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="226" y="84" width="438" height="28" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="445" y="102" text-anchor="middle" font-size="10.5">checked after every step: verifier, interpreter, random networks (Chapter 3)</text><line x1="274" y1="72" x2="274" y2="84" class="mut dash" stroke-width="1"/><line x1="388" y1="72" x2="388" y2="84" class="mut dash" stroke-width="1"/><line x1="502" y1="72" x2="502" y2="84" class="mut dash" stroke-width="1"/><line x1="616" y1="72" x2="616" y2="84" class="mut dash" stroke-width="1"/><path d="M664,52 H672 V122 H171 V126" class="ink" stroke-width="1" fill="none"/><line x1="171" y1="122" x2="171" y2="135" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="112" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="171" y="156" class="b" text-anchor="middle">choose kernels</text><text x="171" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 10, 11</text><rect x="254" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="313" y="156" class="b" text-anchor="middle">generate code</text><text x="313" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 6, 8, 9</text><line x1="230" y1="158" x2="251" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="396" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="455" y="156" class="b" text-anchor="middle">execution plan</text><text x="455" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 14</text><line x1="372" y1="158" x2="393" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><rect x="538" y="138" width="118" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="597" y="156" class="b" text-anchor="middle">write the file</text><text x="597" y="171" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15</text><line x1="514" y1="158" x2="535" y2="158" class="ink" stroke-width="1" marker-end="url(#ar)"/><path d="M597,178 V192 H345 V194" class="acc" stroke-width="1.4" fill="none"/><line x1="345" y1="192" x2="345" y2="211" class="acc" stroke-width="1.4" marker-end="url(#ara)"/><text x="357" y="207" class="acc b">pictures.engine</text><line x1="14" y1="198" x2="330" y2="198" class="mut dash" stroke-width="1"/><line x1="462" y1="198" x2="666" y2="198" class="mut dash" stroke-width="1"/><text x="14" y="232" class="lbl mut">run phase: for every request</text><rect x="254" y="214" width="182" height="40" class="f-fill2" stroke="currentColor" stroke-width="0.8"/><text x="345" y="232" class="b" text-anchor="middle">runtime</text><text x="345" y="247" class="mut" text-anchor="middle" font-size="10">Chapters 2, 15, 16</text><line x1="176" y1="246" x2="250" y2="246" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="170" y="250" text-anchor="end">x [1, 32, 32, 1]</text><line x1="436" y1="234" x2="506" y2="234" class="ink" stroke-width="1" marker-end="url(#ar)"/><text x="514" y="238">y [1, 10]</text></svg>
+```
+
+**Figure 12.0.** The map. Fewer bits are decided in the network, before fusion, since they change the answers a little. This chapter prepares the network, and the next makes kernels for it.
 
 ## 12.1 Shorter numbers
 
@@ -10,7 +19,7 @@ A 32-bit number consists of a sign, 8 bits for an exponent and 23 bits for a fra
 
 | format | bits | exponent | fraction | largest number | step near 1 |
 |---|---:|---:|---:|---:|---:|
-| fp32 | 32 | 8 | 23 | 3.4 · 10³⁸ | 0.0000001 |
+| fp32, the `f32` of our IR | 32 | 8 | 23 | 3.4 · 10³⁸ | 0.0000001 |
 | bf16 | 16 | 8 | 7 | 3.4 · 10³⁸ | 0.008 |
 | fp16 | 16 | 5 | 10 | 65,504 | 0.001 |
 | int8 | 8 | – | – | 127 | 1 |
@@ -18,19 +27,18 @@ A 32-bit number consists of a sign, 8 bits for an exponent and 23 bits for a fra
 
 On the H100, the Tensor Cores do 990,000 billion operations per second with fp16 and twice as many with int8, compared with 67,000 billion for the ordinary units with fp32 ([NVIDIA](lab:demo?id=h100)).
 
-Rounding to a format with e bits of exponent and f bits of fraction takes a few lines. Neighbouring numbers between 1 and 2 are 2⁻ᶠ apart, between 2 and 4 twice as far, and so on:
+Rounding to a format with e bits of exponent and f bits of fraction takes a few lines. Neighbouring numbers between 1 and 2 are 2⁻ᶠ apart, between 2 and 4 twice as far, and so on. (`roundEven` rounds to the nearest whole number. A number exactly in the middle goes to the even one, as processors do it.)
 
 <!-- code:lib/formats.js#round -->
 ```js
 // the nearest number with e exponent bits and f fraction bits
 function toFormat(x, e, f) {
   if (x === 0 || !Number.isFinite(x)) return x;
-  const bias = 2 ** (e - 1) - 1;
-  const exponent = Math.max(Math.floor(Math.log2(Math.abs(x))),
-    1 - bias);                              // the smallest exponent
+  const low = 2 - 2 ** (e - 1);             // the smallest exponent
+  const exponent = Math.max(Math.floor(Math.log2(Math.abs(x))), low);
   const step = 2 ** (exponent - f);         // distance of neighbours
   const y = roundEven(x / step) * step;
-  const top = (2 - 2 ** -f) * 2 ** bias;    // the largest number
+  const top = (2 - 2 ** -f) * 2 ** (1 - low);  // the largest number
   return Math.abs(y) > top ? Math.sign(x) * Infinity : y;
 }
 ```
@@ -71,7 +79,7 @@ With s = 0.02, the number 0.3 becomes 15, which stands for 0.3 again. −1.25 li
 
 There are two kinds of error. Rounding is wrong by at most half a step, s/2. Clipping can be wrong by any amount, but it only affects numbers beyond 127 · s. A small scale makes the first error small and the second frequent, and a large scale does the opposite.
 
-Two details. The range is used from −127 to 127 and not down to −128, so that it is symmetric. And 0 always stands for exactly 0. That matters, because the border of a convolution consists of zeros, and so does a large part of every tensor after relu. Some systems allow a shift, called the zero point, to use the range better for tensors without negative numbers. TensorRT does not. It makes the arithmetic more expensive ([NVIDIA](lab:demo?id=trtquant)).
+Two details. The range is used from −127 to 127 and not down to −128, so that it is symmetric. And 0 always stands for exactly 0. That matters, because the border of a convolution consists of zeros, and so does a large part of every tensor after relu. Some systems allow a shift, called the zero point, to use the range better for tensors without negative numbers. TensorRT does not. A zero point makes the arithmetic more expensive ([NVIDIA](lab:demo?id=trtquant)).
 
 > **Exercise.** A tensor contains numbers from 0 to 6.35. What is the scale if nothing may be clipped, and how large is the rounding error at most? And if 4 bits are used, with the range −7 to 7? You should get 0.05 and 0.025, and then 0.91 and 0.45.
 
@@ -169,56 +177,23 @@ function weightScales(w, axis, bits) {
 
 It costs almost nothing. Each result of a convolution belongs to one output channel, so the scale is just one factor per result, and it can be applied after the sum. The same is not true for the input. If the input channels had different scales, their products could not be added without scaling each one. So the numbers inside the network get one scale per tensor.
 
-## 12.5 What it does to the network
+## 12.5 Saying it in the network
 
-These are the results for the weights and the inputs of all nine convolutions and matrix products. The test uses the 360 pictures and the same moved by one pixel in four directions, 1,800 in all. With 32 bits, {{n(quant.base.right, 0)}} are right.
+Before we look at results, the network needs a way to say all this. There are two. One is to give the scales to the compiler and to let it use 8 bits wherever that makes a kernel faster. TensorRT worked like this for years. It had an unpleasant side. Whether a tensor was rounded depended on which kernels were fast on the machine at hand, so the accuracy of a network could change with the driver.
 
-| bits | range of the inputs | scales of the weights | right | error of the scores |
-|---:|---|---|---:|---:|
-| 8 | least error | per channel | {{n(quant.table[0].right, 0)}} | {{n(100 * quant.table[0].error, 0)}} % |
-| 8 | largest | one | {{n(quant.table[3].right, 0)}} | {{n(100 * quant.table[3].error, 0)}} % |
-| 6 | least error | per channel | {{n(quant.table[4].right, 0)}} | {{n(100 * quant.table[4].error, 0)}} % |
-| 6 | largest | one | {{n(quant.table[7].right, 0)}} | {{n(100 * quant.table[7].error, 0)}} % |
-| 5 | least error | per channel | {{n(quant.table[8].right, 0)}} | {{n(100 * quant.table[8].error, 0)}} % |
-| 5 | largest | one | {{n(quant.table[11].right, 0)}} | {{n(100 * quant.table[11].error, 0)}} % |
-| 4 | least error | per channel | {{n(quant.table[12].right, 0)}} | {{n(100 * quant.table[12].error, 0)}} % |
-| 4 | largest | one | {{n(quant.table[15].right, 0)}} | {{n(100 * quant.table[15].error, 0)}} % |
-| 3 | least error | per channel | {{n(quant.table[16].right, 0)}} | {{n(100 * quant.table[16].error, 0)}} % |
-| 3 | largest | one | {{n(quant.table[19].right, 0)}} | {{n(100 * quant.table[19].error, 0)}} % |
+The other way is to write it into the network. Two operations do it, called QuantizeLinear and DequantizeLinear in ONNX. This is the second convolution of our network with 8 bits:
 
-With 8 bits the network is as good as before. It even gets one or two pictures more right, which means nothing. The scores have changed by three percent, and a few pictures that were close to the boundary have changed sides in both directions. The number of right answers is a coarse measure. The error of the scores is finer, and it grows steadily.
+```
+%22 = quantize %20, s bits=8             : i8[1, 8, 32, 32]
+%23 = dequantize %22, s                  : f32[1, 8, 32, 32]
+%26 = quantize w, t bits=8 axis=0        : i8[8, 8, 3, 3]
+%27 = dequantize %26, t axis=0           : f32[8, 8, 3, 3]
+%28 = conv %23, %27 stride=1 pad=1       : f32[1, 8, 32, 32]
+```
 
-With 4 bits, the careful choice is right for {{n(quant.table[12].right, 0)}} pictures and the careless one for {{n(quant.table[15].right, 0)}}. With 3 bits only the careful one still works at all.
+`quantize` turns a tensor into whole numbers, and `dequantize` turns them into real numbers again. One after the other, they do nothing except to round. s is the scale of the input. t holds one scale per output channel of the weights w, so `axis` is 0. The convolution itself is unchanged. It gets real numbers, only less precise ones.
 
-Our network is small and its task is easy. For large networks and difficult tasks, the loss with 8 bits is often a few tenths of a percent, and for some it is much more. One has to measure it, with the measure that counts for the task. If the loss is too large, the usual remedy is to continue the training with quantized numbers, so that the network learns to live with them.
-
-> **Try it.** In [the quantization playground](lab:play?id=quant) you choose the bits for every layer and the method, and the network is tested in the page. It is possible to store the weights in half the space of 8 bits and to make only ten more mistakes.
-
-## 12.6 Which layer minds most?
-
-Not every layer needs the same precision. To find out, quantize a single one to 4 bits and leave the others alone:
-
-| only this one with 4 bits | error of the scores | all others with 4 bits, this one with 8 |
-|---|---:|---:|
-| convolution 1 | {{n(100 * quant.layers[0].only.error, 0)}} % | {{n(100 * quant.layers[0].saved.error, 0)}} % |
-| convolution 2 | {{n(100 * quant.layers[1].only.error, 0)}} % | {{n(100 * quant.layers[1].saved.error, 0)}} % |
-| convolution 3 | {{n(100 * quant.layers[2].only.error, 0)}} % | {{n(100 * quant.layers[2].saved.error, 0)}} % |
-| convolution 4 | {{n(100 * quant.layers[3].only.error, 0)}} % | {{n(100 * quant.layers[3].saved.error, 0)}} % |
-| convolution 5 | {{n(100 * quant.layers[4].only.error, 0)}} % | {{n(100 * quant.layers[4].saved.error, 0)}} % |
-| convolution 6 | {{n(100 * quant.layers[5].only.error, 0)}} % | {{n(100 * quant.layers[5].saved.error, 0)}} % |
-| matrix product 1 | {{n(100 * quant.layers[6].only.error, 0)}} % | {{n(100 * quant.layers[6].saved.error, 0)}} % |
-| matrix product 2 | {{n(100 * quant.layers[7].only.error, 0)}} % | {{n(100 * quant.layers[7].saved.error, 0)}} % |
-| matrix product 3 | {{n(100 * quant.layers[8].only.error, 0)}} % | {{n(100 * quant.layers[8].saved.error, 0)}} % |
-
-The last matrix product stands out. It adds up 32 numbers to a score, and no later layer can correct its errors. It is also tiny: 320 of the 9,000 weights. Leaving it at 8 bits while everything else has 4 costs nothing and brings {{n(quant.layers[8].saved.right - quant.table[12].right, 0)}} more right answers.
-
-This is a general experience. The first and the last layer are often left with more bits. A compiler cannot know that, but it can make it easy to try.
-
-## 12.7 Saying it in the network
-
-There are two ways to tell a compiler about quantization. One is to give it the scales and to let it use 8 bits wherever that makes a kernel faster. TensorRT worked like this for years. It had an unpleasant side. Whether a tensor was rounded depended on which kernels were fast on the machine at hand, so the accuracy of a network could change with the driver.
-
-The other way is to write it into the network. Two operations do it, called QuantizeLinear and DequantizeLinear in ONNX:
+In the IR, the two are defined like all others:
 
 <!-- code:lib/quant.js#ops -->
 ```js
@@ -233,51 +208,16 @@ MEANING.dequantize = ([q, s], { axis }) => I.fill(q.shape,
   (i) => dequantize(I.at(q, i), scaleAt(s, i, axis)));
 ```
 
-The meaning of `quantize` is a tensor of whole numbers, and `dequantize` turns it into real numbers again. One after the other, they do nothing except to round. That makes them easy to understand: the network with these operations *is* the less precise network, and the reference interpreter can run it.
+That makes them easy to understand: the network with these operations *is* the less precise network, and the reference interpreter can run it. A pass inserts them. It copies the network and sends the inputs and the weights of every convolution and matrix product through both:
 
-They are inserted by a pass that copies the network and lets chosen tensors pass through them:
-
-<!-- code:lib/quant.js#insert -->
+<!-- code:lib/quant.js#through -->
 ```js
-// a copy of the network in which chosen tensors pass through
-// quantize and dequantize. scales: value → { scale, bits };
-// weights(v) → { bits, axis } for a heavy operation, or null
-function insert(fn, scales, weights) {
-  const out = Net.module().fn(fn.name, fn.params.map((p) => p.name ?? 'x'),
-    (b, ...params) => {
-      const now = new Map(fn.params.map((p, i) => [p, params[i]]));
-      const pass = (x, s, bits, axis = null) => b.dequantize(
-        b.quantize(x, s, { bits, axis }), s, { axis });
-      for (const v of fn.values()) {
-        const args = v.args.map((a) => now.get(a));
-        if (v.is('ret')) { b.ret(...args); continue; }
-        const w = heavy(v) && weights(v);
-        if (w) args[1] = pass(args[1], b.weight({
-          value: weightScales(v.arg(1).value, w.axis, w.bits) }),
-        w.bits, w.axis);
-        let made = b[v.kind](...args, ...attrsOf(v));
-        const q = scales.get(v);
-        if (q) made = pass(made, b.weight({ value: scalar(q.scale) }),
-          q.bits);
-        now.set(v, made);
-      }
-    });
-  out.meta = { ...fn.meta };
-  return out;
-}
+// round x: turn it into whole numbers and back
+const through = (b) => (x, scale, bits, axis = null) =>
+  b.dequantize(b.quantize(x, scale, { bits, axis }), scale, { axis });
 ```
 
-The second convolution of our network then looks like this. The weights have one scale per output channel, so `axis` is 0:
-
-```
-%22 = quantize %20, weight bits=8        : i8[1, 8, 32, 32]
-%23 = dequantize %22, weight             : f32[1, 8, 32, 32]
-%26 = quantize weight, weight bits=8 axis=0 : i8[8, 8, 3, 3]
-%27 = dequantize %26, weight axis=0      : f32[8, 8, 3, 3]
-%28 = conv %23, %27 stride=1 pad=1       : f32[1, 8, 32, 32]
-```
-
-The type of a value has a new part. So far it said how many numbers a tensor has. Now it also says what they are, `f32` or `i8`. The convolution still wants real numbers, and gets them. A new check refuses a network in which whole numbers are used as if they were real:
+The type of a value has a new part. So far it said how many numbers a tensor has. Now it also says what they are, `f32` or `i8`:
 
 <!-- code:lib/quant.js#types -->
 ```js
@@ -288,19 +228,69 @@ I.ELEMENT.weight = (v) =>
   (v.value.data instanceof Int8Array ? 'i8' : 'f32');
 for (const kind of ['transpose', 'reshape', 'relu'])    // keep them
   I.ELEMENT[kind] = (v) => I.elementOf(v.arg(0));
-function verifyElements(fn) {
-  for (const v of fn.values()) {
-    if (['ret', 'transpose', 'reshape', 'relu'].includes(v.kind)) continue;
-    v.args.forEach((a, i) => {
-      const e = I.elementOf(a), whole = v.is('dequantize') && i === 0;
-      if (whole !== e.startsWith('i'))
-        throw new Error(`${v.ref} = ${v.kind} takes ${e} as input ${i}`);
-    });
-  }
-}
 ```
 
+The verifier refuses a network in which whole numbers are used as if they were real.
+
 This gives a clear division of labour. The network says where precision is lost, and the compiler must do exactly that, no more and no less. TensorRT calls networks in which every tensor has a stated type strongly typed, and since version 11 it accepts no others ([NVIDIA](lab:demo?id=trttyped)).
+
+## 12.6 What it does to the network
+
+Now all nine convolutions and matrix products get quantized weights and inputs. The test uses the 360 pictures and the same moved by one of the 32 columns or rows, 1,800 in all. (In §4.1 they were moved by a whole pixel of the original picture, which is four times as far.) With 32 bits, {{n(quant.base.right, 0)}} are right.
+
+The table compares a careful choice with a careless one. The careful one takes the range with the least error and one scale per channel. The careless one takes the largest number as the range and a single scale for all weights of a layer.
+
+| bits | careful: right | error of the scores | careless: right | error of the scores |
+|---:|---:|---:|---:|---:|
+| 8 | {{n(quant.table[0].right, 0)}} | {{n(100 * quant.table[0].error, 0)}} % | {{n(quant.table[3].right, 0)}} | {{n(100 * quant.table[3].error, 0)}} % |
+| 6 | {{n(quant.table[4].right, 0)}} | {{n(100 * quant.table[4].error, 0)}} % | {{n(quant.table[7].right, 0)}} | {{n(100 * quant.table[7].error, 0)}} % |
+| 5 | {{n(quant.table[8].right, 0)}} | {{n(100 * quant.table[8].error, 0)}} % | {{n(quant.table[11].right, 0)}} | {{n(100 * quant.table[11].error, 0)}} % |
+| 4 | {{n(quant.table[12].right, 0)}} | {{n(100 * quant.table[12].error, 0)}} % | {{n(quant.table[15].right, 0)}} | {{n(100 * quant.table[15].error, 0)}} % |
+| 3 | {{n(quant.table[16].right, 0)}} | {{n(100 * quant.table[16].error, 0)}} % | {{n(quant.table[19].right, 0)}} | {{n(100 * quant.table[19].error, 0)}} % |
+
+With 8 bits the network is as good as before. It even gets one or two pictures more right, which means nothing. The scores have changed by three percent, and a few pictures that were close to the boundary have changed sides in both directions. The number of right answers is a coarse measure. The error of the scores is finer, and it grows steadily.
+
+With 4 bits it begins to matter how the scales are chosen. Which of the two choices helps? With 4 bits, right answers of 1,800:
+
+| | one scale per channel | one scale for all |
+|---|---:|---:|
+| range with the least error | {{n(quant.table[12].right, 0)}} | {{n(quant.table[14].right, 0)}} |
+| range up to the largest number | {{n(quant.table[13].right, 0)}} | {{n(quant.table[15].right, 0)}} |
+
+Either of them saves most of the answers, and both together a few more. With 3 bits only the careful choice still works at all.
+
+Our network is small and its task is easy. For large networks and difficult tasks, the loss with 8 bits is often a few tenths of a percent, and for some it is much more. One has to measure it, with the measure that counts for the task. If the loss is too large, the usual remedy is to continue the training with quantized numbers, so that the network learns to live with them.
+
+> **Try it.** In [the quantization playground](lab:play?id=quant) you choose the bits for every layer and the method, and the network is tested in the page. It is possible to store the weights in half the space of 8 bits and to make only ten more mistakes.
+
+## 12.7 Which layer minds most?
+
+Not every layer needs the same precision. To find out, quantize a single one to 4 bits and leave the others alone. Then do the opposite: 4 bits everywhere, and 8 for a single one. (With 4 bits everywhere, the error is {{n(100 * quant.table[12].error, 0)}} %.)
+
+| only this one with 4 bits | error of the scores | all others with 4 bits, this one with 8 |
+|---|---:|---:|
+| convolution 1 | {{n(100 * quant.layers[0].only.error, 0)}} % | {{n(100 * quant.layers[0].saved.error, 0)}} % |
+| convolution 2 | {{n(100 * quant.layers[1].only.error, 0)}} % | {{n(100 * quant.layers[1].saved.error, 0)}} % |
+| convolution 3 | {{n(100 * quant.layers[2].only.error, 0)}} % | {{n(100 * quant.layers[2].saved.error, 0)}} % |
+| convolution 4 | {{n(100 * quant.layers[3].only.error, 0)}} % | {{n(100 * quant.layers[3].saved.error, 0)}} % |
+| convolution 5 | {{n(100 * quant.layers[4].only.error, 0)}} % | {{n(100 * quant.layers[4].saved.error, 0)}} % |
+| convolution 6 | {{n(100 * quant.layers[5].only.error, 0)}} % | {{n(100 * quant.layers[5].saved.error, 0)}} % |
+| matrix product 1 | {{n(100 * quant.layers[6].only.error, 0)}} % | {{n(100 * quant.layers[6].saved.error, 0)}} % |
+| matrix product 2 | {{n(100 * quant.layers[7].only.error, 0)}} % | {{n(100 * quant.layers[7].saved.error, 0)}} % |
+| matrix product 3 | {{n(100 * quant.layers[8].only.error, 0)}} % | {{n(100 * quant.layers[8].saved.error, 0)}} % |
+
+The last matrix product stands out. It adds up 32 numbers to a score, and no later layer can correct its errors. It is also tiny: 320 of the 9,000 weights. Leaving it at 8 bits while everything else has 4 costs almost nothing, and brings the right answers from {{n(quant.table[12].right, 0)}} to {{n(quant.layers[8].saved.right, 0)}}.
+
+This is a general experience. The first and the last layer are often left with more bits. A compiler cannot know that, but it can make it easy to try.
+
+### Where the compiler stands
+
+```text
+$ minirt time pictures.onnx --chapter 12
+{{stand(12)}}
+```
+
+The network has become slower. It still computes with 32-bit numbers, and rounds in addition. All the information for 8-bit kernels is there, but the compiler does not use it yet.
 
 ## 12.8 Toward a reusable API
 
@@ -316,8 +306,6 @@ quantized(fn, { bits, method, perChannel, skip, seen })
                            // → network with quantize, dequantize
 verifyElements(fn)
 ```
-
-If you time the network with these operations, it is slower than before. It still computes with 32-bit numbers, and rounds in addition. All the information for fast 8-bit kernels is there, but the compiler does not use it yet.
 
 ## Key points
 

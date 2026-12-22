@@ -34,15 +34,15 @@ var<workgroup> part: array<f32, 256>;   // shared by one workgroup
 
 @compute @workgroup_size(256)
 fn main(@builtin(local_invocation_index) t: u32,
-        @builtin(workgroup_id) group: vec3u) {
-  let i = group.x * 256 + t;
+        @builtin(workgroup_id) wg: vec3u) {
+  let i = wg.x * 256 + t;
   part[t] = select(0.0, x[i], i < SIZE);
   workgroupBarrier();                   // wait until all have loaded
   for (var half = 128u; half > 0; half /= 2) {
     if (t < half) { part[t] += part[t + half]; }
     workgroupBarrier();                 // wait until all have added
   }
-  if (t == 0) { y[group.x] = part[0]; }
+  if (t == 0) { y[wg.x] = part[0]; }
 }
 //#endregion
 `;

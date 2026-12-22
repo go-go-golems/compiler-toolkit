@@ -4,6 +4,7 @@
 //   node bin/minirt.js print digits.onnx            the network in the compiler's own form (Chapter 3)
 //   node bin/minirt.js build digits.onnx -o digits.engine
 //   node bin/minirt.js run digits.engine --image 7
+//   node bin/minirt.js time data/pictures.onnx --chapter 7      the second network, with the compiler of every chapter so far
 require('../measure/setup.js');
 const fs = require('fs'), { readModel } = require('book:lib/onnx'), E = require('book:lib/engine3'), I = require('book:lib/ir'), D = require('book:lib/digits');
 const [cmd, file, ...rest] = process.argv.slice(2), opt = (k) => rest[rest.indexOf(k) + 1];
@@ -30,4 +31,9 @@ else if (cmd === 'test') {
   console.log(`image ${i}, labelled ${D.labels[i]}`);
   console.log('scores ' + [...y].map((v) => v.toFixed(2)).join('  '));
   console.log(`answer ${[...y].indexOf(Math.max(...y))}`);
-} else { console.error('inspect | print | build | run | test'); process.exit(2); }
+} else if (cmd === 'time') {
+  // the second network with the compiler of every chapter; the tuner needs about ten seconds for each of the last rows
+  const { STAGES, right, table } = require('book:lib/stages'), T = require('book:lib/tuner'), { best } = require('../measure/quick.js'), P = require('book:lib/pictures'), x = P.picture(3, 0, 0).data, until = +opt('--chapter') || 99;
+  if (Buffer.compare(Buffer.from(bytes(file)), Buffer.from(P.onnx()))) { console.error('minirt time knows only the network of the book, pictures.onnx'); process.exit(2); }
+  console.log(table(STAGES.filter((s) => s.chapter <= until).map((s) => { const e = s.make({ tune: T.tune }); return { chapter: s.chapter, name: s.name, kernels: e.kernels, right: right(e.run), us: best(() => e.run(x), 100) * 1000 }; })));
+} else { console.error('inspect | print | build | run | test | time'); process.exit(2); }

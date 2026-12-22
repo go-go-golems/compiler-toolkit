@@ -21,7 +21,7 @@ function tactic(kernel) {
   return \`\${outer} \${p}\${p}:\${R} \${q}\${q}:\${C} k \${p}:unroll \${q}:vector\`;
 }`,
   'a recipe: copy the picture first': `// two kernels with a buffer t between them.
-// The picture is called a, the filter b, further inputs c, d.
+// The picture is called a, the filter b, further inputs e, f.
 function tactic(kernel) {
   if (!kernel.heavy || !kernel.heavy.is('conv')) return null;
   const { stride: s, pad } = kernel.heavy;
@@ -32,8 +32,8 @@ function tactic(kernel) {
       { text: \`t[n,c,p,q] = a[n,c,p-\${pad},q-\${pad}]\`,
         schedule: 'n c p qq:8 q:vector' },
       // now nothing is outside; put the epilogue in yourself
-      { text: \`y[n,d,p,q] = max(sum(c,i,j) \`
-          + \`t[n,c,\${s}*p+i,\${s}*q+j] * b[d,c,i,j] + c[d,0,0], 0)\`,
+      { text: \`y[n,d,p,q] = max((sum(c,i,j) \`
+          + \`t[n,c,\${s}*p+i,\${s}*q+j] * b[d,c,i,j]) + e[d,0,0], 0)\`,
         schedule: 'n d p qq:16 c i j q:vector' }],
   };
 }`,

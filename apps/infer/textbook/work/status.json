@@ -1,1 +1,7 @@
-{ "00-preface": "reviewed", "01-overhead": "reviewed", "02-engine": "reviewed", "03-ir": "reviewed" }
+{
+"00-preface": "reviewed",
+"01-overhead": "reviewed",
+"02-engine": "reviewed",
+"03-ir": "reviewed",
+"04-rewrite": "draft"
+}

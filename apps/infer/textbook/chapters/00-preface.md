@@ -16,12 +16,12 @@ You will have both commands at the end of Chapter 2. They will be correct and sl
 | part | what it adds, in ordinary words | chapters |
 |---|---|---|
 | I. A correct engine on the CPU | why such a compiler is worth having, a complete one that runs on an ordinary processor, and the checks that keep it correct | 1–4 |
-| II. Fast kernels on the GPU | a *kernel* is the piece of code that does the arithmetic of one step; this part writes fast ones for graphics processors | 5–9 |
+| II. Fast kernels | a *kernel* is the piece of code that does the arithmetic of one step; this part looks at graphics processors, and then writes a program that writes fast kernels | 5–9 |
 | III. Choosing by measurement | several versions of each kernel, timed on the real machine, and the best combination kept | 10–13 |
 | IV. The runtime | the *runtime* is the program that answers requests; this part makes it use less memory and serve many requests at once | 14–17 |
 | V. Real models | networks the compiler was not designed around | 18–20 |
 
-Chapters 1 to 3 are written. The others are planned, and the text names them where a topic is left for later.
+Chapters 1 to 4 are written. The others are planned, and the text names them where a topic is left for later.
 
 You need to be able to read JavaScript, which the compiler is written in, and to remember school algebra. You do not need to have studied machine learning, compilers or processors. Each term is defined before it is used, and printed in **bold** where it is defined. Python appears only where a measurement or a file came from a Python program.
 

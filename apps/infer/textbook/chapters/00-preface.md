@@ -54,4 +54,4 @@ The figures are drawn by programs from the same code and measurements that the t
 | speed of memory | GB/s, 10⁹ bytes per second, which is one byte per nanosecond |
 | sizes of files and arrays | KB and MB are 1,024 and 1,024² bytes |
 
-The times printed in the text were measured on one machine: one core of an Intel Xeon processor at 2.1 GHz, in a virtual machine in a data centre, with Node 22.24, Python 3.13, PyTorch 2.16 and ONNX Runtime 1.29. Your machine will give other times. Most conclusions rest on ratios of ten or more and will hold on yours; the sketches measure your machine so that you can check.
+The times printed in the text were measured on one machine: one core of an Intel Xeon processor at 2.1 GHz, in a virtual machine in a data centre, with Node 22.24, Python 3.13, PyTorch 2.16 and ONNX Runtime 1.29. From Part IV on, the same virtual machine ran on a faster host; those times are scaled to the speed of the first days, so that all numbers can be compared. Your machine will give other times. Most conclusions rest on ratios of ten or more and will hold on yours; the sketches measure your machine so that you can check.

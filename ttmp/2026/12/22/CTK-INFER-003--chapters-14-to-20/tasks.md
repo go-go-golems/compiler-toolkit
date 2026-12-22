@@ -1,0 +1,30 @@
+---
+Title: Tasks
+Ticket: CTK-INFER-003
+Status: active
+Topics:
+    - js
+    - testing
+DocType: tasks
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-22T08:00:00-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Tasks
+
+- [x] Third network (text), trained on the book's prose
+- [x] Chapter 14 (memory), packing playground
+- [ ] Chapter 15 (engine file and runtime)
+- [ ] Chapter 16 (streams, batching)
+- [ ] Chapter 17 (dynamic shapes)
+- [ ] Chapter 18 (partial support)
+- [ ] Chapter 19 (transformers and generation)
+- [ ] Chapter 20 (validation and the final report)
+- [ ] Student review of Chapters 14 to 20 and one revision
+- [ ] Search, index, PDF and final update

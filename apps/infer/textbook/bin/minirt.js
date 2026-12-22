@@ -35,5 +35,5 @@ else if (cmd === 'test') {
   // the second network with the compiler of every chapter; the tuner needs about ten seconds for each of the last rows
   const { STAGES, right, table } = require('book:lib/stages'), T = require('book:lib/tuner'), { best } = require('../measure/quick.js'), P = require('book:lib/pictures'), x = P.picture(3, 0, 0).data, until = +opt('--chapter') || 99;
   if (Buffer.compare(Buffer.from(bytes(file)), Buffer.from(P.onnx()))) { console.error('minirt time knows only the network of the book, pictures.onnx'); process.exit(2); }
-  console.log(table(STAGES.filter((s) => s.chapter <= until).map((s) => { const e = s.make({ tune: T.tune }); return { chapter: s.chapter, name: s.name, kernels: e.kernels, right: right(e.run), us: best(() => e.run(x), 100) * 1000 }; })));
+  console.log(table(STAGES.filter((s) => (until < 14 ? s.chapter <= until : s.chapter === 11 || (s.chapter >= 14 && s.chapter <= until))).map((s) => { const e = s.make({ tune: T.tune }); return { chapter: s.chapter, name: s.name, kernels: e.kernels, memory: e.memory, right: right(e.run), us: best(() => e.run(x), 100) * 1000 }; }), until));
 } else { console.error('inspect | print | build | run | test | time'); process.exit(2); }

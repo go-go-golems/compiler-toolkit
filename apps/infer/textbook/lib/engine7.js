@@ -21,15 +21,19 @@ const up = (n) => Math.ceil(n / 64) * 64, ARRAY = { f32: Float32Array, i32: Int3
 // elements of the buffers that are not f32
 function prepare(c, chosen, named, spot, fill, types = {}) {
   const recipe = chosen && typeof chosen === 'object' ? chosen : { parts: [{ d: c.d, text: c.text, schedule: chosen, args: null }] }, shapes = { ...c.shapes };
-  for (const [n, s] of Object.entries(recipe.temps ?? {})) { const type = s.type ?? 'f32', shape = s.shape ?? s; named[n] = spot(size(shape), type); shapes[n] = shape; if (type !== 'f32') types[n] = type; } for (const [n, w] of Object.entries(recipe.consts ?? {})) { const type = typeOfData(w.data); named[n] = spot(w.data.length, type); shapes[n] = w.shape; fill.push([named[n], w.data]); if (type !== 'f32') types[n] = type; } return { c, recipe, shapes, named, types };
+  for (const [n, s] of Object.entries(recipe.temps ?? {})) { const type = s.type ?? 'f32', shape = s.shape ?? s; named[n] = spot(size(shape), type, { kind: 'workspace', name: n }); shapes[n] = shape; if (type !== 'f32') types[n] = type; } for (const [n, w] of Object.entries(recipe.consts ?? {})) { const type = typeOfData(w.data); named[n] = spot(w.data.length, type, { kind: 'weight', name: n }); shapes[n] = w.shape; fill.push([named[n], w.data]); if (type !== 'f32') types[n] = type; } return { c, recipe, shapes, named, types };
 }
-// then with it: the kernels are made, or taken from the cache, and tied to the positions of their buffers
+// what each part of it calls: the code of the kernel, from the cache or made now, and its arguments. An argument is { at }, the place of
+// a buffer as spot returned it, or a plain number
+const callsOf = (s, cache) => s.recipe.parts.map((part) => {
+  if (part.wasm) return { bytes: cache.get(part.key, part.wasm), args: part.args.map((n) => (typeof n === 'number' ? n : { at: s.named[n] })), text: part.text ?? part.key, schedule: part.schedule ?? 'by hand' };
+  const d = part.d ?? N.parse(part.text), text = part.text ?? N.print(d), bufs = [...new Set([d.out, ...allNames(d)])].filter((n) => !part.literals?.[n]), shapes = Object.fromEntries(bufs.map((n) => [n, part.shapes?.[n] ?? s.shapes[n]])), types = Object.fromEntries(bufs.filter((n) => s.types[n]).map((n) => [n, s.types[n]])), made = cache.get(keyOf(text, { ...shapes, ...part.literals, ...types }, part.schedule, 'wasm'), () => { const t = nest(d, shapes, part.schedule, { literals: part.literals }); return { bytes: E.wasm(t, 'kernel', types), order: P.buffers(t), once: t.once, extents: t.extents }; });
+  return { bytes: made.bytes, args: made.order.map((n) => (part.literals?.[n] ? 0 : { at: s.named[n] })), text, schedule: part.schedule, d, order: made.order, once: made.once, extents: made.extents };
+});
+// then with a memory: tie the kernels to the positions of their buffers
+const bind = (f, a) => { const [p, q, r, z] = a; return a.length === 2 ? () => f(p, q) : a.length === 3 ? () => f(p, q, r) : a.length === 4 ? () => f(p, q, r, z) : () => f(...a); };
 function link(s, memory, cache) {
-  s.calls = s.recipe.parts.map((part) => {
-    if (part.wasm) { const bytes = cache.get(part.key, part.wasm), f = E.instantiate(bytes, memory), a = part.args.map((n) => (typeof n === 'number' ? n : s.named[n])); return { run: () => f(...a), text: part.text ?? part.key, schedule: part.schedule ?? 'by hand', bytes: bytes.length }; }
-    const d = part.d ?? N.parse(part.text), text = part.text ?? N.print(d), bufs = [...new Set([d.out, ...allNames(d)])].filter((n) => !part.literals?.[n]), shapes = Object.fromEntries(bufs.map((n) => [n, part.shapes?.[n] ?? s.shapes[n]])), types = Object.fromEntries(bufs.filter((n) => s.types[n]).map((n) => [n, s.types[n]])), made = cache.get(keyOf(text, { ...shapes, ...part.literals, ...types }, part.schedule, 'wasm'), () => { const t = nest(d, shapes, part.schedule, { literals: part.literals }); return { bytes: E.wasm(t, 'kernel', types), order: P.buffers(t) }; });
-    const f = E.instantiate(made.bytes, memory), a = made.order.map((n) => s.named[n]), [p, q, r, z] = a; return { run: a.length === 2 ? () => f(p, q) : a.length === 3 ? () => f(p, q, r) : a.length === 4 ? () => f(p, q, r, z) : () => f(...a), text, schedule: part.schedule, bytes: made.bytes.length };
-  });
+  s.calls = callsOf(s, cache).map((c) => ({ run: bind(E.instantiate(c.bytes, memory), c.args.map((a) => a.at ?? a)), text: c.text, schedule: c.schedule, bytes: c.bytes.length }));
   s.run = s.calls.length === 1 ? s.calls[0].run : () => { for (const c of s.calls) c.run(); }; return s;
 }
 function build(fn, { policy = 'once', choose = byHand, cache = new KernelCache(), kernels = null } = {}) {
@@ -44,4 +48,4 @@ function build(fn, { policy = 'once', choose = byHand, cache = new KernelCache()
 const allNames = (d) => [...(d.sum ? N.reads(d.sum.x) : []), ...N.reads(d.value)].map((e) => e.buf);
 // the buffers of a kernel (as canonical() returns it) that are not f32
 const typesOf = (c) => Object.fromEntries([...Object.entries(c.ins), ['y', c.out]].map(([n, v]) => [n, elementOf(v)]).filter(([, t]) => t !== 'f32'));
-module.exports = { build, byHand, prepare, link, ARRAY, typesOf, elementOf };
+module.exports = { build, byHand, prepare, link, callsOf, bind, ARRAY, typesOf, elementOf };

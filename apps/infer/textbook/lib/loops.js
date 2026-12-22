@@ -87,7 +87,7 @@ function nest(source, shapes, schedule = null, { literals = {} } = {}) {
   const start = Object.entries(n).flatMap(([v, k]) => [name(v), plus(num(k - 1), name(v), -1)]), run = (list, phase, more = []) => { const vs = new Set(list.map((q) => q.of)); return go(0, list, env0, {}, [...start.filter((c) => [...vars(c)].every((v) => vs.has(v))), ...more], null, { phase, scalar: new Set(items.filter((q) => q.mark === 'vector' && !items.some((r) => r.tile && r.of === q.of) && phase === 'main' && uniq.some((c) => vars(c).has(q.of))).map((q) => q.of)) }); };
   const outs = d.vars.map((v) => ({ v, of: v })), flatOuts = d.vars.length ? [...outs.slice(0, -1), { v: d.vars.at(-1).repeat(2), of: d.vars.at(-1), tile: 8 }, { v: d.vars.at(-1), of: d.vars.at(-1), mark: items.some((q) => q.mark === 'vector') ? 'vector' : undefined }] : [], simple = items.some((q) => q.mark === 'vector') ? flatOuts : outs;
   const body = !d.sum && uniq.length ? [...run(simple, 'zero'), ...run(items, 'main', uniq)] : whole ? run(items, 'main', uniq) : [...run(simple, 'zero'), ...run(items, 'main', uniq), ...(d.value.op === 'sum' ? [] : run(simple, 'post'))];
-  return { desc: d, shapes, schedule: schedule || plain(d), body: share(body), extents: n };
+  return { desc: d, shapes, schedule: schedule || plain(d), body: share(body), extents: n, once: d.sum ? whole : !uniq.length };
 }
 // a value that is computed twice between two loops is computed once: equal loads and splats of a run of simple statements
 const keyOf = (e) => (e.op === 'load' ? `L${e.w || 1} ${e.buf} ${L.text(e.at)}` : e.op === 'splat' ? `S ${keyOf(e.a)}` : e.op === 'gather' ? `G ${e.buf} ${e.ats.map((a) => L.text(a)).join()}` : null); let shared = 0;

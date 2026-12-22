@@ -16,6 +16,6 @@ const map = (done = [], now = [], file = 'digits') => {
   s += S.text(14, 232, 'run phase: for every request', 'lbl mut') + box('run', 254, 214, 182, 40, 'runtime', 'Chapters 2, 15, 16') + S.arrow(176, 246, 250, 246) + S.text(170, 250, file === 'digits' ? 'x [1, 64]' : 'x [1, 32, 32, 1]', '', 'end') + S.arrow(436, 234, 506, 234) + S.text(514, 238, 'y [1, 10]');
   return S.svg(680, 264, s);
 };
-const NOW = { 4: ['rewrite'], 5: [], 6: ['code'], 7: ['fuse'], 8: ['code'], 9: ['code'], 10: ['choose'], 11: ['choose'], 12: ['bits'], 13: ['bits', 'code'] };
+const NOW = { 4: ['rewrite'], 5: [], 6: ['code'], 7: ['fuse'], 8: ['code'], 9: ['code'], 10: ['choose'], 11: ['choose'], 12: ['bits'], 13: ['bits', 'code'], 14: ['plan'], 15: ['write', 'run'], 16: ['run'], 17: ['ir', 'code', 'plan'], 18: ['read', 'run'], 19: ['run'], 20: ['check'] };
 map.at = (n) => { const done = ['read', 'ir', 'check', 'plan', 'write', 'run']; for (let k = 4; k < n; k++) done.push(...NOW[k]); return map(done, NOW[n], 'pictures'); };
 module.exports = map;

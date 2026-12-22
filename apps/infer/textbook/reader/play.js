@@ -59,9 +59,11 @@ function matrix(data, M, N, { cell = 18, top, max = 16, wrong, digits, title } =
 const debounce = (fn, ms = 250) => { let t; const f = () => { clearTimeout(t); t = setTimeout(fn, ms); }; f.now = () => { clearTimeout(t); fn(); }; f.stop = () => clearTimeout(t); return f; };
 const us = (ns) => (!Number.isFinite(ns) ? '–' : ns < 1000 ? `${ns.toFixed(0)} ns` : ns < 1e6 ? `${(ns / 1000).toFixed(ns < 1e4 ? 2 : 1)} µs` : `${(ns / 1e6).toFixed(2)} ms`);
 const line = (e, id) => { const m = String(e?.stack || '').match(new RegExp(`${id}\\.js:(\\d+)`)); return m ? +m[1] - 2 : null; };
-async function download(filename, bytes) {                              // an artifact's page saves through its runtime, a page on disk through a link
-  try { if (window.claude?.use) { const d = await window.claude.use('downloads'); await d.save({ filename, data: new Blob([bytes]) }); return 'saved'; } } catch (e) { if (e?.code === 'declined') return 'not saved'; }
-  const a = h('a', { href: URL.createObjectURL(new Blob([bytes])), download: filename }); document.body.append(a); a.click(); a.remove(); return 'saved';
+// an artifact's page saves through its runtime, which may arrive late or not at all; a page on disk saves through a link
+let saver = null; (function look(tries) { if (window.claude?.use) window.claude.use('downloads').then((d) => { saver = d; }, () => {}); else if (tries) setTimeout(look, 250, tries - 1); })(12);
+async function download(filename, bytes) {
+  const data = new Blob([bytes]); if (saver) { try { await saver.save({ filename, data }); return 'Saved'; } catch (e) { return e?.code === 'declined' ? 'Not saved' : 'Could not save'; } } if (window.claude) return 'Saving is not available here';
+  const a = h('a', { href: URL.createObjectURL(data), download: filename }); document.body.append(a); a.click(); a.remove(); return 'Saved';
 }
 /* ---------- the page ---------- */
 const mem = {}, keep = { get(k) { try { return JSON.parse(localStorage.getItem('minirt-play:' + k)) ?? mem[k]; } catch (e) { return mem[k]; } }, set(k, v) { mem[k] = v; try { localStorage.setItem('minirt-play:' + k, JSON.stringify(v)); } catch (e) { /* kept for this visit only */ } } };

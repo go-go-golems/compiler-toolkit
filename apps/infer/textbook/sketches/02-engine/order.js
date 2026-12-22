@@ -3,14 +3,9 @@ const D = require('book:lib/draw'), { topological } = require('book:lib/engine2'
 exports.meta = {
   title: 'Finding an order', chapter: '2', size: [640, 380],
   about: 'Each step takes the first waiting node whose inputs all exist. Change the order in which the file stores the nodes with the shuffle.',
-  params: { graph: { value: 'digits', options: ['digits', 'two branches', 'a cycle'] }, shuffle: { value: 1, min: 0, max: 20, step: 1, label: 'shuffle (0 keeps the file’s order)' }, step: { value: 0, min: -1, max: 7, step: 1, label: 'step (−1 plays)' }, rate: { value: 1, min: 1, max: 4, step: 1, label: 'steps per second' } },
+  params: { graph: { value: 'two branches', options: ['digits', 'two branches', 'a cycle'] }, shuffle: { value: 1, min: 0, max: 20, step: 1, label: 'shuffle (0 keeps the file’s order)' }, step: { value: 0, min: -1, max: 7, step: 1, label: 'step (−1 plays)' }, rate: { value: 1, min: 1, max: 4, step: 1, label: 'steps per second' } },
 };
-const n = (op, inputs, out) => ({ op, inputs, outputs: [out] });
-const GRAPHS = {
-  digits: { known: ['x', 'W1', 'b1', 'W2', 'b2'], at: { h0: [0, 1], h1: [1, 1], h: [2, 1], y0: [3, 1], y: [4, 1] }, nodes: [n('MatMul', ['x', 'W1'], 'h0'), n('Add', ['h0', 'b1'], 'h1'), n('Relu', ['h1'], 'h'), n('MatMul', ['h', 'W2'], 'y0'), n('Add', ['y0', 'b2'], 'y')] },
-  'two branches': { known: ['x', 'W', 'V'], at: { a: [0, 1], b: [1, 0], c: [1, 2], d: [2, 0], e: [2, 2], f: [3, 1] }, nodes: [n('MatMul', ['x', 'W'], 'a'), n('Relu', ['a'], 'b'), n('MatMul', ['a', 'V'], 'c'), n('Relu', ['b'], 'd'), n('Relu', ['c'], 'e'), n('Add', ['d', 'e'], 'f')] },
-  'a cycle': { known: ['x', 'W'], at: { a: [0, 1], b: [1, 1], c: [2, 1], d: [3, 1] }, nodes: [n('MatMul', ['x', 'W'], 'a'), n('Add', ['a', 'd'], 'b'), n('Relu', ['b'], 'c'), n('Relu', ['c'], 'd')] },
-};
+const { DIGITS, BRANCHES, CYCLE } = require('book:lib/graphs'), GRAPHS = { digits: DIGITS, 'two branches': BRANCHES, 'a cycle': CYCLE };
 const rng = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 exports.setup = ({ params }) => {
   const g = GRAPHS[params.graph], nodes = [...g.nodes]; if (params.shuffle) { const r = rng(params.shuffle); for (let i = nodes.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [nodes[i], nodes[j]] = [nodes[j], nodes[i]]; } }

@@ -1,6 +1,6 @@
 // lib/testing.js: comparing an engine with the reference interpreter, on networks nobody has to write.
 const { Net, verify, interpret, resultOf, broadcast, inferTypes } = require('book:lib/ir');
-const { compile } = require('book:lib/engine3');
+const { compile, planOf, prepare, kernels } = require('book:lib/engine3');
 const { size, tensor } = require('book:lib/tensor');
 
 //#region close
@@ -67,10 +67,16 @@ function compare(fn, x, broken) {
   return null;
 }
 //#endregion
-// only the result, as when buffers are shared and cannot all be inspected
-function agrees(fn, x, broken) { return distance(compile(fn, broken)(x).out.data, interpret(fn, [x]).get(resultOf(fn)).data) <= 1; }
+//#region agrees
+// does the engine give the result that the definitions give?
+function agrees(fn, x, { plan = planOf, table = kernels } = {}) {
+  const want = interpret(fn, [x]).get(resultOf(fn));
+  const got = prepare(plan(fn), table)(x.data);
+  return distance(got, want.data) <= 1;
+}
+//#endregion
 //#region search
-// try random graphs until one tells the engine from the reference
+// try random networks until one tells the engine from the reference
 function search(broken, { from = 1, tries = 1000 } = {}) {
   for (let seed = from; seed < from + tries; seed++) {
     const { fn, x } = randomGraph(seed);

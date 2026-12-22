@@ -1,4 +1,4 @@
-// t(B) = a + b · B, measured in this page for the book's framework, beside the recorded PyTorch run.
+// t(B) = a + s · B, measured in this page for the book's framework, beside the recorded PyTorch run.
 const D = require('book:lib/draw'), N = require('book:lib/digits'), E = require('book:lib/eager'), B = require('book:lib/bench'), M = require('book:lib/measured');
 exports.meta = {
   title: 'Overhead or arithmetic', chapter: '1', size: [640, 430],
@@ -24,7 +24,7 @@ exports.draw = (ctx, env) => {
     ctx.strokeStyle = c; ctx.lineWidth = 1.4; ctx.beginPath(); for (let e = 0; e <= 32; e++) { const n = 2 ** (e / 4), t = Math.max(lo, q.a + q.b * n); e ? ctx.lineTo(X(n), Y(t)) : ctx.moveTo(X(n), Y(t)); } ctx.stroke();
     ctx.fillStyle = c; for (const [n, t] of pts) { ctx.beginPath(); ctx.arc(X(n), Y(Math.max(lo, t)), 3, 0, 7); ctx.fill(); }
   }
-  const say = (y, name, q, c) => { D.text(ctx, name, 446, y, { bold: true, color: c }); D.text(ctx, `a = ${T(Math.max(0, q.a))}`, 446, y + 18); D.text(ctx, `b = ${T(q.b)} per image`, 446, y + 34); D.text(ctx, `half and half at B = ${Math.max(0, q.a / q.b).toFixed(q.a / q.b < 10 ? 1 : 0)}`, 446, y + 50, { color: D.C.mut }); };
+  const say = (y, name, q, c) => { D.text(ctx, name, 446, y, { bold: true, color: c }); D.text(ctx, `a = ${T(Math.max(0, q.a))}`, 446, y + 18); D.text(ctx, `s = ${T(q.b)} per image`, 446, y + 34); D.text(ctx, `half and half at B = ${Math.max(0, q.a / q.b).toFixed(q.a / q.b < 10 ? 1 : 0)}`, 446, y + 50, { color: D.C.mut }); };
   say(56, 'eager.js, this page', f, D.C.ink); say(150, 'PyTorch, recorded', p, D.C.acc);
   const n = env.params.images; D.rule(ctx, X(n), y0, X(n), y0 + h, D.C.ink);
   D.text(ctx, `One request of ${n} image${n > 1 ? 's' : ''}: where its time goes`, 20, 326, { bold: true });

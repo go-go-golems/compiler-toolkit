@@ -4,7 +4,7 @@ A trained neural network is a file of numbers and a list of operations to do wit
 
 ## P.1 What the book builds
 
-The program is called `minirt`, and it has two commands. The first reads a network and writes an engine file. The second answers requests with it.
+The program is called `minirt`, and its two main commands are these. The first reads a trained network from `digits.onnx` and writes an *engine file*, which holds everything needed to run that network and nothing else. The second loads the engine file and answers a request with it, here about test picture number 7, which shows a handwritten 4.
 
 ```text
 minirt build digits.onnx -o digits.engine
@@ -13,12 +13,12 @@ minirt run   digits.engine --image 7
 
 You will have both commands at the end of Chapter 2. They will be correct and slow. The rest of the book keeps them working and makes them faster, and two rules hold throughout. The program runs from end to end after every chapter, so an improvement can always be measured on a real request. And a change must first be shown to give the right answers; only then is it timed.
 
-| part | what it adds | chapters |
+| part | what it adds, in ordinary words | chapters |
 |---|---|---|
-| I. A correct engine on the CPU | the measurements that motivate the book, a complete engine, and the checks that keep it correct | 1–4 |
-| II. Fast kernels on the GPU | generated code for the operations that take the time | 5–9 |
-| III. Choosing by measurement | several versions of each operation, timed, and the best combination kept | 10–13 |
-| IV. The runtime | memory planning, a file format to rely on, many requests at once | 14–17 |
+| I. A correct engine on the CPU | why such a compiler is worth having, a complete one that runs on an ordinary processor, and the checks that keep it correct | 1–4 |
+| II. Fast kernels on the GPU | a *kernel* is the piece of code that does the arithmetic of one step; this part writes fast ones for graphics processors | 5–9 |
+| III. Choosing by measurement | several versions of each kernel, timed on the real machine, and the best combination kept | 10–13 |
+| IV. The runtime | the *runtime* is the program that answers requests; this part makes it use less memory and serve many requests at once | 14–17 |
 | V. Real models | networks the compiler was not designed around | 18–20 |
 
 Chapters 1 to 3 are written. The others are planned, and the text names them where a topic is left for later.
@@ -37,7 +37,7 @@ Three kinds of box interrupt the text. A **Try it** opens a sketch, says what to
 
 ## P.3 How a chapter is built
 
-Each chapter opens with something the program from the previous chapter cannot do, or does badly. Sections that define terms come first, then the sections that use them, then the piece of `minirt` that the chapter adds. *Toward a reusable API* lists the functions that later chapters call, *Key points* repeats the chapter in a few sentences, and *Further reading* names the sources worth opening next.
+Each chapter opens with something the program from the previous chapter cannot do, or does badly. Every idea after that comes in the same order: the problem, a small example, a name for what the example shows, and then the code. *Toward a reusable API* lists the functions that later chapters call, *Key points* repeats the chapter in a few sentences, and *Further reading* names the sources worth opening next.
 
 The figures are drawn by programs from the same code and measurements that the text describes. The code listings are cut from the files that run on the bench. A script recomputes the numbers in the text when the book is built.
 

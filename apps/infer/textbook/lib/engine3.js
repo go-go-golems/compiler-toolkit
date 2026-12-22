@@ -2,7 +2,7 @@
 const { Net, verify, interpret, resultOf } = require('book:lib/ir');
 const { size } = require('book:lib/tensor');
 const kernels = require('book:lib/kernels3');
-const { topological, writeEngine, load } = require('book:lib/engine2');
+const { sorted, prepare, writeEngine, load } = require('book:lib/engine2');
 
 //#region importGraph
 const OPERATION = {
@@ -16,7 +16,7 @@ function importGraph(graph) {
     names.forEach((name, i) => { value[name] = params[i]; });
     for (const [name, t] of Object.entries(graph.weights))
       value[name] = b.weight({ value: t }).named(name);
-    for (const node of topological(graph.nodes, Object.keys(value))) {
+    for (const node of sorted(graph).nodes) {
       const operation = OPERATION[node.op];
       if (!operation || node.attributes)
         throw new Error(`unsupported: ${node.op} ${node.name ?? ''}`);
@@ -51,9 +51,9 @@ function planOf(fn) {
 const build = (model) =>
   writeEngine(planOf(importGraph(model.graph)));
 //#endregion
-// compile one IR function for testing: a function from an input tensor to every buffer of the plan
+// run one IR function and keep every buffer, for the sketches and the figures
 function compile(fn, { plan = planOf, table = kernels } = {}) {
-  const p = plan(fn), bufs = p.buffers.map((b) => ({ type: 'f32', shape: b.shape, data: b.data ? new Float32Array(b.data) : new Float32Array(size(b.shape)) }));
+  const p = plan(fn), bufs = p.buffers.map((b) => ({ type: 'f32', shape: b.shape, data: b.data || new Float32Array(size(b.shape)) }));
   return (x) => { bufs[p.input].data.set(x.data); for (const s of p.steps) table[s.kernel](bufs[s.out], ...s.args.map((a) => bufs[a])); return { out: bufs[p.output], bufs, plan: p }; };
 }
-module.exports = { importGraph, planOf, build, compile, load: (file) => load(file, kernels), kernels, OPERATION };
+module.exports = { importGraph, planOf, build, compile, prepare, load: (file) => load(file, kernels), kernels, OPERATION };

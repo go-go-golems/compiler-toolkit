@@ -18,56 +18,57 @@ function broadcast(a, b) {
 }
 //#endregion
 //#region helpers
-const refuse = (why) => { throw new Error(why); };
-// a result computed one element at a time, in 64-bit arithmetic,
-// and rounded to 32 bits once, when it is stored
-const fill = ([M, N], element) => tensor([M, N],
-  Float32Array.from({ length: M * N },
-    (_, p) => element(Math.floor(p / N), p % N)));
-// element (i, j) of t; a missing or length-1 dimension repeats
-const at = (t, i, j) => {
-  const N = t.shape[t.shape.length - 1], M = size(t.shape) / N;
+// element (i, j) of t; a length of 1, or a missing one, repeats
+function at(t, i, j) {
+  const N = t.shape[t.shape.length - 1];           // columns
+  const M = t.shape.length === 2 ? t.shape[0] : 1; // rows
   return t.data[(M === 1 ? 0 : i) * N + (N === 1 ? 0 : j)];
+}
+// a tensor of this shape whose element (i, j) is element(i, j)
+function fill([M, N], element) {
+  const t = tensor([M, N]);
+  for (let i = 0; i < M; i++)
+    for (let j = 0; j < N; j++) t.data[i * N + j] = element(i, j);
+  return t;
+}
+//#endregion
+//#region meaning
+const MEANING = {
+  weight: (_, { value }) => value,
+  matmul: ([a, b]) => fill([a.shape[0], b.shape[1]], (i, j) => {
+    let sum = 0;
+    for (let k = 0; k < b.shape[0]; k++)
+      sum += at(a, i, k) * at(b, k, j);
+    return sum;
+  }),
+  add: ([a, b]) => fill(broadcast(a.shape, b.shape),
+    (i, j) => at(a, i, j) + at(b, i, j)),
+  relu: ([a]) => fill(a.shape, (i, j) => Math.max(0, at(a, i, j))),
+  transpose: ([a]) => fill([a.shape[1], a.shape[0]],
+    (i, j) => at(a, j, i)),
+};
+//#endregion
+//#region type
+const refuse = (why) => { throw new Error(why); };
+const TYPE = {
+  weight: (_, { value }) => value.shape,
+  matmul: ([a, b]) =>
+    a.length === 2 && b.length === 2 && a[1] === b[0]
+      ? [a[0], b[1]] : refuse(`cannot multiply [${a}] by [${b}]`),
+  add: ([a, b]) =>
+    broadcast(a, b) ?? refuse(`cannot add [${a}] and [${b}]`),
+  relu: ([a]) => a,
+  transpose: ([a]) => a.length === 2
+    ? [a[1], a[0]] : refuse(`cannot transpose [${a}]`),
 };
 //#endregion
 //#region Net
-const Net = tk.ir('net').use(tk.frag.cfg)
-  .op('weight', {
-    attrs: { value: 'any' },
-    type: (_, { value }) => value.shape,
-    eval: (_, { value }) => value,
-  })
-  .op('matmul', {
-    args: 2,
-    type: ([a, b]) =>
-      a.length === 2 && b.length === 2 && a[1] === b[0]
-        ? [a[0], b[1]] : refuse(`cannot multiply [${a}] by [${b}]`),
-    eval: ([a, b]) => fill([a.shape[0], b.shape[1]], (i, j) => {
-      let sum = 0;
-      for (let k = 0; k < b.shape[0]; k++)
-        sum += at(a, i, k) * at(b, k, j);
-      return sum;
-    }),
-  })
-  .op('add', {
-    args: 2,
-    type: ([a, b]) =>
-      broadcast(a, b) ?? refuse(`cannot add [${a}] and [${b}]`),
-    eval: ([a, b]) => fill(broadcast(a.shape, b.shape),
-      (i, j) => at(a, i, j) + at(b, i, j)),
-  })
-  .op('relu', {
-    args: 1,
-    type: ([a]) => a,
-    eval: ([a]) => fill(a.shape, (i, j) => Math.max(0, at(a, i, j))),
-  })
-  .op('transpose', {
-    args: 1,
-    type: ([a]) => a.length === 2
-      ? [a[1], a[0]] : refuse(`cannot transpose [${a}]`),
-    eval: ([a]) => fill([a.shape[1], a.shape[0]],
-      (i, j) => at(a, j, i)),
-  });
+const Net = tk.ir('net').use(tk.frag.cfg)    // functions, and ret
+  .op('weight', { attrs: { value: 'any' } })
+  .op('matmul', { args: 2 })
+  .op('add', { args: 2 })
+  .op('relu', { args: 1 })
+  .op('transpose', { args: 1 });
 //#endregion
 //#region inferTypes
 function inferTypes(fn) {
@@ -76,7 +77,7 @@ function inferTypes(fn) {
   for (const v of fn.values()) {
     if (v.is('ret')) continue;
     const args = v.args.map((a) => types.get(a));
-    try { types.set(v, v.spec.type(args, v.attrs)); } catch (e) {
+    try { types.set(v, TYPE[v.kind](args, v.attrs)); } catch (e) {
       throw new Error(`${v.ref} = ${v.kind}: ${e.message}`);
     }
   }
@@ -90,7 +91,7 @@ function verify(fn) {
   // 2. every operation accepts the types of its arguments
   const types = inferTypes(fn);
   // 3. the result has the type the network's file declares
-  const result = types.get(fn.entry.terminator.arg(0));
+  const result = types.get(resultOf(fn));
   if (!same(result, fn.meta.output))
     throw new Error(
       `the result is [${result}], not [${fn.meta.output}]`);
@@ -118,10 +119,10 @@ function interpret(fn, inputs) {
   for (const v of fn.values()) {
     if (v.is('ret')) break;
     const args = v.args.map((a) => value.get(a));
-    value.set(v, v.spec.eval(args, v.attrs));
+    value.set(v, MEANING[v.kind](args, v.attrs));
   }
   return value;
 }
+const resultOf = (fn) => fn.values('ret')[0].arg(0);
 //#endregion
-const resultOf = (fn) => fn.entry.terminator.arg(0);
-module.exports = { tk, Net, broadcast, inferTypes, verify, print, interpret, resultOf, same, at, fill, show };
+module.exports = { tk, Net, MEANING, TYPE, broadcast, inferTypes, verify, print, interpret, resultOf, same, at, fill, show };

@@ -1,7 +1,8 @@
 // lib/kernels.js: the arithmetic, and nothing else. A kernel gets its output and its inputs; it allocates nothing and
 // checks nothing. f rounds a number to 32 bits, so that every sum is the one a 32-bit float unit computes.
-const f = Math.fround;
 //#region matmul
+const f = Math.fround;   // round to a 32-bit number
+
 function matmul(out, a, b) {
   const [M, K] = a.shape, N = b.shape[1];
   const x = a.data, w = b.data, y = out.data;

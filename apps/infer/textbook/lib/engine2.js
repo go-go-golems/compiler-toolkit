@@ -3,6 +3,50 @@ const { size, tensor } = require('book:lib/tensor');
 const { OPS } = require('book:lib/eager');
 const kernels = require('book:lib/kernels');
 
+//#region makePlan
+const KERNEL_OF = { MatMul: 'matmul', Add: 'add', Relu: 'relu' };
+
+function makePlan({ nodes, weights, inputs, outputs }) {
+  const buffers = [], number = {};             // tensor name → number
+  const addBuffer = (name, shape, data) => {
+    number[name] = buffers.length;
+    buffers.push({ name, shape, data });
+  };
+  for (const v of inputs) addBuffer(v.name, v.shape);
+  for (const [name, t] of Object.entries(weights))
+    addBuffer(name, t.shape, t.data);
+
+  const steps = [];
+  for (const node of nodes) {
+    const kernel = KERNEL_OF[node.op];
+    if (!kernel) throw new Error(`no kernel for operator ${node.op}`);
+    const args = node.inputs.map((t) => number[t]);
+    // Chapter 1's rule: do the shapes fit, and what comes out?
+    const shape = OPS[kernel].shape(...args.map((b) => buffers[b].shape));
+    addBuffer(node.outputs[0], shape);
+    steps.push({ kernel, args, out: number[node.outputs[0]] });
+  }
+  return { input: number[inputs[0].name],
+    output: number[outputs[0].name], buffers, steps };
+}
+//#endregion
+//#region prepare
+function prepare(plan, table = kernels) {
+  // once: make every buffer, and look up every kernel
+  const buffers = plan.buffers.map((b) => tensor(b.shape, b.data));
+  const steps = plan.steps.map(({ kernel, out, args }) => ({
+    kernel: table[kernel],
+    out: buffers[out],
+    args: args.map((b) => buffers[b]),
+  }));
+  // for every request: fill in the picture, follow the steps
+  return function run(x) {
+    buffers[plan.input].data.set(x);
+    for (const s of steps) s.kernel(s.out, ...s.args);
+    return buffers[plan.output].data;
+  };
+}
+//#endregion
 //#region topological
 // nodes in an order where every input exists before it is used
 function topological(nodes, known) {
@@ -22,30 +66,11 @@ function topological(nodes, known) {
   return order;
 }
 //#endregion
-//#region makePlan
-const KERNEL_OF = { MatMul: 'matmul', Add: 'add', Relu: 'relu' };
-
-function makePlan({ nodes, weights, inputs, outputs }) {
-  const buffers = [], number = {};
-  const add = (name, shape, data) => {
-    number[name] = buffers.length;
-    buffers.push({ name, shape, data });
-  };
-  for (const v of inputs) add(v.name, v.shape);
-  for (const [name, t] of Object.entries(weights))
-    add(name, t.shape, t.data);
-
-  const steps = [];
-  for (const node of topological(nodes, Object.keys(number))) {
-    const kernel = KERNEL_OF[node.op];
-    if (!kernel) throw new Error(`no kernel for operator ${node.op}`);
-    const args = node.inputs.map((t) => number[t]);
-    const shapes = args.map((b) => buffers[b].shape);
-    add(node.outputs[0], OPS[kernel].shape(...shapes));
-    steps.push({ kernel, args, out: number[node.outputs[0]] });
-  }
-  return { input: number[inputs[0].name],
-    output: number[outputs[0].name], buffers, steps };
+//#region sorted
+function sorted(graph) {
+  const known = [...graph.inputs.map((v) => v.name),
+    ...Object.keys(graph.weights)];
+  return { ...graph, nodes: topological(graph.nodes, known) };
 }
 //#endregion
 //#region writeEngine
@@ -77,7 +102,7 @@ function writeEngine(plan) {
 }
 //#endregion
 //#region build
-const build = (model) => writeEngine(makePlan(model.graph));
+const build = (model) => writeEngine(makePlan(sorted(model.graph)));
 //#endregion
 //#region load
 function load(file, table = kernels) {
@@ -86,23 +111,11 @@ function load(file, table = kernels) {
   if (text(0, 8) !== MAGIC) throw new Error('not an engine file');
   const n = new DataView(file.buffer).getUint32(8, true);
   const plan = JSON.parse(text(12, 12 + n)), start = up(12 + n);
-
-  const buffers = plan.buffers.map(({ shape, at }) => {
-    if (at === undefined) return tensor(shape);   // to be filled in
-    return tensor(shape,                     // a weight, in place
-      new Float32Array(file.buffer, start + at, size(shape)));
-  });
-  const steps = plan.steps.map(({ kernel, out, args }) => ({
-    kernel: table[kernel],
-    out: buffers[out],
-    args: args.map((b) => buffers[b]),
-  }));
-
-  return function run(x) {
-    buffers[plan.input].data.set(x);
-    for (const s of steps) s.kernel(s.out, ...s.args);
-    return buffers[plan.output].data;
-  };
+  for (const b of plan.buffers)
+    if (b.at !== undefined)        // a weight: use it where it lies
+      b.data = new Float32Array(
+        file.buffer, start + b.at, size(b.shape));
+  return prepare(plan, table);
 }
 //#endregion
-module.exports = { topological, makePlan, writeEngine, build, load, KERNEL_OF, MAGIC, ALIGN };
+module.exports = { topological, sorted, makePlan, prepare, writeEngine, build, load, KERNEL_OF, MAGIC, ALIGN };

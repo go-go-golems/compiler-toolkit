@@ -14,7 +14,7 @@ exports.setup = ({ params }) => {
   if (params.mistake === 'relu left out') { const r = fn.values('relu')[0]; if (r) r.replaceWith(r.arg(0)); else note = 'this network has no relu to leave out'; }
   let error = null; try { I.verify(fn); } catch (e) { error = e.message.split('\n').pop().trim(); }
   const types = new Map(), failed = new Map(); fn.params.forEach((p, i) => types.set(p, fn.meta.inputs[i]));
-  for (const v of fn.values()) { if (v.is('ret')) continue; const a = v.args.map((x) => types.get(x)); if (a.some((t) => !t)) { failed.set(v, 'waits for a type that is not known'); continue; } try { types.set(v, v.spec.type(a, v.attrs)); } catch (e) { failed.set(v, e.message); } }
+  for (const v of fn.values()) { if (v.is('ret')) continue; const a = v.args.map((x) => types.get(x)); if (a.some((t) => !t)) { failed.set(v, 'waits for a type that is not known'); continue; } try { types.set(v, I.TYPE[v.kind](a, v.attrs)); } catch (e) { failed.set(v, e.message); } }
   return { fn, types, failed, error, note, rows: [...fn.params, ...fn.values()] };
 };
 exports.draw = (ctx, env) => {

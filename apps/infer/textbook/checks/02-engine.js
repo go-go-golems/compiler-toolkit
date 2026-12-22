@@ -15,23 +15,26 @@ for (const n of [0, 1, 127, 128, 300, 10013, 2 ** 31, 2 ** 40]) { const b = []; 
 { const extra = Uint8Array.from([...src, 0xfa, 0x07, 3, 1, 2, 3]); assert.deepEqual(readModel(extra).graph.nodes, readModel(src).graph.nodes); }   // field 127, unknown: skipped
 assert.throws(() => readTensor(Uint8Array.from([8, 2, 16, 7])), /only f32/);
 
-// §2.4: any stored order gives a valid order, a cycle gives an error
-const g = readModel(src).graph, known = ['image', ...Object.keys(g.weights)];
+// §2.4: the opposite order stops makePlan, any stored order gives a valid order, a cycle gives an error
+const g = readModel(src).graph; assert.throws(() => E.makePlan({ ...g, nodes: [...g.nodes].reverse() }), (e) => { says(`${e.name}: ${e.message}`); return true; });
+{ const { BRANCHES } = require('book:lib/graphs'), order = (left, have) => left.length ? left.reduce((n, x, i) => n + (x.inputs.every((t) => have.has(t)) ? order(left.filter((_, j) => j !== i), new Set([...have, ...x.outputs])) : 0), 0) : 1; const B = BRANCHES; assert.equal(order(B.nodes, new Set(B.known ?? B.inputs ?? ['x'])), 6); says('You should find 6'); }
+const known = ['image', ...Object.keys(g.weights)];
 assert.deepEqual(E.topological([...g.nodes].reverse(), known), g.nodes);
 const n = (op, inputs, out) => ({ op, inputs, outputs: [out] }); assert.throws(() => E.topological([n('Add', ['a', 'd'], 'b'), n('Relu', ['b'], 'd')], ['a']), /no node can run/);
 
-// §2.5 and §2.6: the plan and the file
-const p = E.makePlan(g); assert.equal(p.buffers.length, 10); assert.equal(p.steps.length, 5); assert.throws(() => E.makePlan({ ...g, nodes: [n('Softmax', ['image'], 'scores')] }), /no kernel for operator Softmax/);
+// §2.2, §2.3 and §2.5: the plan, the first answer and the file
+const p = E.makePlan(g); says("{ kernel: 'matmul', args: [0, 1], out: 5 }"); assert.deepEqual(p.steps[0], { kernel: 'matmul', args: [0, 1], out: 5 }); { const y = E.prepare(p)(D.image(7).data); says([...y].slice(0, 6).map((v) => v.toFixed(2)).join(', ')); assert.equal([...y].indexOf(Math.max(...y)), 4); }
+p.buffers.forEach((b, i) => says(`${i}  ${b.name}`)); p.steps.forEach((s) => says(`${s.kernel.padEnd(7)} reads ${s.args.join(', ')}`));
+ assert.equal(p.buffers.length, 10); assert.equal(p.steps.length, 5); assert.throws(() => E.makePlan({ ...g, nodes: [n('Softmax', ['image'], 'scores')] }), /no kernel for operator Softmax/);
 for (const b of [5, 6, 7, 8]) { const w = p.steps.findIndex((s) => s.out === b), r = p.steps.flatMap((s, i) => (s.args.includes(b) ? [i] : [])); assert.deepEqual(r, [w + 1]); }
 const len = new DataView(file.buffer).getUint32(8, true), head = JSON.parse(new TextDecoder().decode(file.subarray(12, 12 + len))); assert.equal(len, 444); says('444 bytes long');
 const start = Math.ceil((12 + len) / 64) * 64; assert.equal(start, 512); for (const b of head.buffers) if (b.at !== undefined) assert.equal((start + b.at) % 64, 0);
-const raw = list.find((f) => f.name === 'raw_data'); assert.equal(raw.body, 302); says('begin at byte 302');
+const raw = list.find((f) => f.name === 'raw_data'); assert.equal(raw.body, 302); says('begin there at byte 302');
 assert.throws(() => new Float32Array(src.slice().buffer, 302, 2048), (e) => { says(`${e.name}: ${e.message}`); return true; });
-const lines = text('02-engine').match(/<!-- code:lib\/engine2.js#load -->\n```js\n([\s\S]*?)\n```/)[1].split('\n').filter((l) => l.trim()).length; near(lines, 25, 0.2, 'lines of the runtime');
 
-// §2.7 and §2.8: the answers and the recorded comparison
+// §2.8: the answers and the recorded comparison
 const go = E.load(file), eager = G.model(D.weights); for (let i = 0; i < D.count; i++) assert.deepEqual([...go(D.image(i).data)], [...eager(D.image(i)).data]);
-const e = M.engine; assert.equal(e.same, 360); assert.equal(e.diffs.equal, 1105); says('1,105 are equal', e.worst.toFixed(7)); assert(e.worst < 1e-5);
-const us = (x) => (x / 1000).toFixed(1); says(`| ${us(e.run.eager)} µs |`, `| ${us(e.run.engine2)} µs |`, `| ${us(e.run.byhand)} µs |`); assert.equal(us(e.run.eager - e.run.byhand), '1.9'); assert.equal(us(e.run.eager - e.run.engine2), '1.6');
-near(e.run.engine2 / M.steps.wasm, 40, 0.05, 'slower than the generated engine'); assert.equal(Math.round(e.phases.parse / 1000), 12); assert.equal(Math.round((e.phases.build - e.phases.parse) / 1000), 7); says('7 µs more to plan'); assert.equal(Math.round(e.phases.load / 1000), 5);
+const e = M.engine; assert.equal(e.same, 360); assert.equal(e.diffs.equal, 1105); says(e.worst.toFixed(7)); assert(e.worst < 1e-5);
+const us = (x) => (x / 1000).toFixed(1); says(`| ${us(e.run.eager)} µs |`, `| ${us(e.run.engine2)} µs |`, `| ${us(e.run.byhand)} µs |`); assert.equal(us(e.run.eager - e.run.byhand), '1.9'); assert.equal(us(e.run.eager - e.run.engine2), '1.5'); says('Of the 1.9 µs', 'the engine removes 1.5');
+near(M.peak / 0.48, 60, 0.06, 'below what WebAssembly can do'); assert.equal(Math.ceil((512 + 2048 * 4 + 128 + 1280 + 40) / 64) * 64 , 10176); says('Compute where it ends');
 console.log('checks/02-engine.js: ok');

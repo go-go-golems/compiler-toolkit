@@ -13,7 +13,7 @@ numerical software. They read in order. Python appears only as the program that 
 | matrix product, as a sum over an index | §1.1 |
 | a straight line fitted to measurements | §1.4 |
 | logarithmic axes | §1.4, at the first figure that uses them |
-| rounding of 32-bit floats, error of a sum | §3.7 |
+| rounding of 32-bit floats, error of a sum | §3.5 |
 
 ## One running example
 

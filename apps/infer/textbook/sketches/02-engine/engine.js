@@ -5,7 +5,7 @@ exports.meta = {
   about: 'digits.onnx is built into an engine in this page; the plan then runs step by step on one picture. Red is written, black is read.',
   params: { image: { value: 7, min: 0, max: 359, step: 1, label: 'test image' }, step: { value: 0, min: -1, max: 5, step: 1, label: 'step (−1 plays)' }, rate: { value: 1, min: 1, max: 4, step: 1, label: 'steps per second' } },
 };
-exports.setup = () => { const src = N.onnx(), model = readModel(src), file = E.build(model), names = E.makePlan(model.graph).buffers.map((b) => b.name), n = new DataView(file.buffer).getUint32(8, true); return { src, file, names, plan: JSON.parse(new TextDecoder().decode(file.subarray(12, 12 + n))), start: Math.ceil((12 + n) / E.ALIGN) * E.ALIGN }; };
+exports.setup = () => { const src = N.onnx(), model = readModel(src), file = E.build(model), names = E.makePlan(E.sorted(model.graph)).buffers.map((b) => b.name), n = new DataView(file.buffer).getUint32(8, true); return { src, file, names, plan: JSON.parse(new TextDecoder().decode(file.subarray(12, 12 + n))), start: Math.ceil((12 + n) / E.ALIGN) * E.ALIGN }; };
 exports.draw = (ctx, env) => {
   const { src, file, names, plan, start } = env.state, k = D.stepAt(env, plan.steps.length, env.params.rate);
   const buf = plan.buffers.map((b) => (b.at === undefined ? tensor(b.shape) : tensor(b.shape, new Float32Array(file.buffer, start + b.at, size(b.shape))))), full = plan.buffers.map((b) => b.at !== undefined);

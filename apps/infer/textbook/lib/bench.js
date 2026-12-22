@@ -8,7 +8,7 @@ function percentile(sorted, p) {
 //#endregion
 //#region bench
 function bench(request,
-               { warmup = 500, samples = 2000, inner = 1 } = {}) {
+               { warmup = 2000, samples = 2000, inner = 1 } = {}) {
   let i = 0;
   for (let w = 0; w < warmup; w++) request(i++);   // not recorded
   const times = new Float64Array(samples);

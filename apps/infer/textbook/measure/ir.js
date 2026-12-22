@@ -18,11 +18,21 @@ const mistakes = {
   'the shape of W1 read in reverse': (g) => g.weights.W1.shape.reverse(),
   'the last element of W1 lost': (g) => { g.weights.W1 = { ...g.weights.W1, data: g.weights.W1.data.slice(0, 2047) }; },
   'b1 and b2 exchanged': (g) => { g.nodes[1].inputs[1] = 'b2'; g.nodes[4].inputs[1] = 'b1'; },
+  'the last two operations left out': (g) => { g.outputs[0].name = g.nodes[2].outputs[0]; g.nodes.splice(3); },
   'the relu left out': (g) => { g.nodes[3].inputs[0] = g.nodes[1].outputs[0]; g.nodes.splice(2, 1); },
   'the last add left out': (g) => { g.outputs[0].name = g.nodes[3].outputs[0]; g.nodes.pop(); },
 };
 for (const [k, f] of Object.entries(mistakes)) { const g = graph(); f(g); try { const bad = E.importGraph(g); I.verify(bad); out.importer[k] = { right: right(E.compile(bad)) }; } catch (e) { out.importer[k] = { message: e.message.split('\n').pop().trim() }; } }
 { const bad = E.importGraph(graph()); bad.values('add')[0].setArg(0, bad.values('relu')[0]); try { I.verify(bad); } catch (e) { out.importer['an operand taken from a later operation'] = { message: e.message.split('\n').pop().trim() }; } }
+// the five wrong engines of §3.1 against every check of the chapter
+const f0 = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/framework.json'))), ort = new Float32Array(new Uint8Array(Buffer.from(f0.ort_scores, 'base64')).buffer);
+const again = (k) => { const g = graph(); mistakes[k](g); return E.importGraph(g); };
+out.six = {};
+for (const [k, w, b] of [['last add left out', again('the last add left out'), {}], ['relu before add', fn, BUGS['relu before add']], ['matmul reads row 0', fn, BUGS['matmul reads row 0']], ['matmul stops early', fn, BUGS['matmul stops early']], ['relu left out', again('the relu left out'), {}]]) {
+  const run = E.compile(w, b); let reference = 0, onnxruntime = 0, ok = 0;
+  for (let i = 0; i < D.count; i++) { const x = D.image(i), y = run(x).out; ok += argmax(y) === D.labels[i]; if (!(T.distance(y.data, I.interpret(w, [x]).get(I.resultOf(w)).data) <= 1)) reference++; if (!(T.distance(y.data, ort.subarray(10 * i, 10 * i + 10)) <= 1)) onnxruntime++; }
+  out.six[k] = { right: ok, reference, onnxruntime, random: out.bugs[k] ? out.bugs[k].median : null };
+}
 // rounding: every element of every intermediate tensor, engine against reference
 let worst = 0, rel = 0; const pts = [], r = T.rng(1), run = E.compile(fn), broken = E.compile(fn, BUGS['matmul stops early']), bad = [];
 ref.forEach((_, i) => { const x = D.image(i), want = I.interpret(fn, [x]), vs = [...fn.params, ...fn.values()], { bufs } = run(x), b2 = broken(x).bufs; vs.slice(5, 10).forEach((v, k) => { const w = want.get(v).data; for (let j = 0; j < w.length; j++) { const d = Math.abs(bufs[5 + k].data[j] - w[j]), e = Math.abs(b2[5 + k].data[j] - w[j]); worst = Math.max(worst, d); if (d && r() < 0.03) pts.push([+Math.abs(w[j]).toPrecision(3), +d.toPrecision(3)]); if (e && k >= 3 && r() < 0.06) bad.push([+Math.abs(w[j]).toPrecision(3), +e.toPrecision(3)]); } }); });

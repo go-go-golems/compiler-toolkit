@@ -2,7 +2,7 @@
 const S = require('../_svg.js'), P = require('../_plot.js'), M = require('book:lib/measured');
 module.exports = () => {
   let s = ''; const xr = [8000, 300000], x = 62, w = 590;
-  [['eager', 'lib/eager.js allocates five arrays per request'], ['byhand', 'lib/byhand.js allocates nothing']].forEach(([k, name], i) => {
+  [['eager', 'lib/eager.js: five new arrays per request'], ['byhand', 'lib/byhand.js: no new arrays, no lookups, no checks']].forEach(([k, name], i) => {
     const m = M.single[k], y = 34 + i * 128, h = 78;
     const a = P.axes({ x, y, w, h, xr, yr: [0.8, 12000], xt: [1e4, 2e4, 5e4, 1e5, 2e5], yt: [1, 100, 10000], xf: P.time, yf: (v) => v.toLocaleString('en-US'), xl: i ? 'time of one request' : '' });
     s += a.s + S.text(x, y - 10, name, 'b');

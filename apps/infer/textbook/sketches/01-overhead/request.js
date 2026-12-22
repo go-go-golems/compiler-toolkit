@@ -30,5 +30,5 @@ exports.draw = (ctx, env) => {
   }
   if (k === 5) { const b = T.argmax(y); D.text(ctx, `largest score: ${b}  (${y.data[b].toFixed(2)})`, 474, top + H + 22, { bold: true, color: D.C.acc }); }
   D.text(ctx, 'Bars show each element; the middle line is zero.', 222, top + H + 22, { color: D.C.mut });
-  D.text(ctx, `${[0, 4096, 4128, 4160, 4800, 4810][k].toLocaleString('en-US')} FLOP so far`, gx, gy + 8 * G + 40, { color: D.C.mut });
+  D.text(ctx, `${[0, 4096, 4128, 4160, 4800, 4810][k].toLocaleString('en-US')} additions, products so far`, gx, gy + 8 * G + 40, { color: D.C.mut });
 };

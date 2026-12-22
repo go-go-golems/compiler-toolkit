@@ -230,11 +230,11 @@ const channelsLast = ({ Q = 4, D = 8 } = {}) => (k) => {
     consts: { wt: { shape: [H, V, C, f.D], data: reordered(W) } },
     temps: { t: [f.n, f.R, f.S, C], x: [f.n, f.P, f.Q, f.D] },
     parts: [
-      { text: `t[n,r,s,c] = ${a}[n,c,r,s]`, schedule: 'n r c ss:4 s' },
+      { text: `t[n,r,s,c] = ${a}[n,c,r,s]`, schedule: 'n cc:4 r s c:unroll' },
       { text: `x[n,p,q,d] = sum(i,j,c) t[n,${row},${col},c] * wt[i,j,c,d]`,
         schedule: `n p qq:${Q} dd:${D} i j c q:unroll d:vector` },
       // back to the usual order, with the epilogue
-      { d: afterSum(k, 'x[n,p,q,d]'), schedule: 'n d p qq:8 q:vector' }],
+      { d: afterSum(k, 'x[n,p,q,d]'), schedule: 'n dd:4 p qq:4 d:unroll q:vector' }],
   };
 };
 ```

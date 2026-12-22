@@ -1,0 +1,7 @@
+// Figure 11.1: the ways through three kernels with two layouts.
+const S = require('../_svg.js'), { EXAMPLE } = require('book:lib/chain');
+module.exports = () => {
+  const { t, r } = EXAMPLE, X = [130, 330, 530], Y = [54, 164]; let s = S.text(14, 58, 'channels first', 'b') + S.text(14, 168, 'channels last', 'b'), ways = []; for (let k = 0; k < 8; k++) { const c = [k & 1, (k >> 1) & 1, k >> 2]; ways.push({ c, us: t.reduce((q, v, i) => q + v[c[i]], 0) + (c[0] !== c[1] ? r : 0) + (c[1] !== c[2] ? r : 0) }); } const best = ways.reduce((a, b) => (b.us < a.us ? b : a)).c, alone = t.map((v) => (v[0] <= v[1] ? 0 : 1));
+  for (let i = 0; i < 2; i++) for (const a of [0, 1]) for (const b of [0, 1]) { const on = best[i] === a && best[i + 1] === b, al = alone[i] === a && alone[i + 1] === b; s += S.line(X[i] + 76, Y[a], X[i + 1] - 4, Y[b], on ? 'acc' : al ? 'mut' : 'hair', on || al ? 3 : 1); if (a !== b) s += S.text(X[i] + 100 + 20 * a, a ? Y[1] - 26 : Y[0] + 34, `+${r}`, al ? 'b' : 'mut', 'middle', 'font-size="10"'); }
+  ['A', 'B', 'C'].forEach((n, i) => { [0, 1].forEach((l) => { const on = best[i] === l; s += S.rect(X[i], Y[l] - 18, 72, 36, on ? 'f-sel' : alone[i] === l ? 'f-fill2' : 'f-paper') + S.text(X[i] + 36, Y[l] + 5, `${n}: ${t[i][l]} µs`, on ? 'b acc' : 'b', 'middle'); }); }); const us = (c) => ways.find((w) => w.c.join() === c.join()).us; s += S.text(130, 214, `red: ${us(best)} µs`, 'acc b') + S.text(330, 214, `grey, every kernel its fastest: ${us(alone)} µs`, 'b'); return S.svg(680, 224, s);
+};

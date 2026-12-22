@@ -1,0 +1,8 @@
+// Walkthrough 11.1: dynamic programming on three kernels.
+const S = require('../_svg.js'), { EXAMPLE, chain } = require('book:lib/chain');
+module.exports = () => {
+  const { t, r } = EXAMPLE, q = chain(t, r), frames = [], X = [130, 330, 530], Y = [60, 150], L = ['channels first', 'channels last'], draw = (k, note, back) => { let s = S.text(14, 64, L[0], 'b') + S.text(14, 154, L[1], 'b'); ['A', 'B', 'C'].forEach((n, i) => { s += S.text(X[i] + 36, 24, `after ${n}`, i === k ? 'acc b' : 'mut', 'middle'); [0, 1].forEach((l) => { const known = i <= k, on = back && q.way[i] === l; s += S.rect(X[i], Y[l] - 20, 72, 40, on ? 'f-acc' : i === k && !back ? 'f-sel' : 'f-paper'); s += `<text x="${X[i] + 36}" y="${Y[l] + 6}" text-anchor="middle" class="b"${on ? ' style="fill:#fff"' : ''}>${known ? q.best[i][l] : ''}</text>`; if (known && i) { const f = q.from[i][l]; s += S.line(X[i - 1] + 74, Y[f], X[i] - 3, Y[l], on || !back ? 'acc' : 'hair', on ? 3 : 1.6); } }); }); frames.push({ svg: S.svg(680, 190, s), caption: note }); };
+  draw(0, `A takes ${t[0][0]} µs in one layout and ${t[0][1]} µs in the other. These are the only ways to get here.`);
+  for (const i of [1, 2]) { const [p0, p1] = q.best[i - 1], n = 'ABC'[i]; draw(i, `${n} with channels first: min(${p0}, ${p1} + ${r}) + ${t[i][0]} = ${q.best[i][0]}. With channels last: min(${p0} + ${r}, ${p1}) + ${t[i][1]} = ${q.best[i][1]}. The line shows where the smaller sum came from.`); }
+  draw(2, `${q.us} is the smaller of the last two numbers. Following the lines back gives the way: ${q.way.map((l, i) => `${'ABC'[i]} ${l ? 'last' : 'first'}`).join(', ')}.`, true); return { title: 'Two numbers per kernel', frames };
+};

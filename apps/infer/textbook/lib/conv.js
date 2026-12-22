@@ -106,12 +106,13 @@ const channelsLast = ({ Q = 4, D = 8 } = {}) => (k) => {
     consts: { wt: { shape: [H, V, C, f.D], data: reordered(W) } },
     temps: { t: [f.n, f.R, f.S, C], x: [f.n, f.P, f.Q, f.D] },
     parts: [
-      { text: `t[n,r,s,c] = ${a}[n,c,r,s]`, schedule: 'n r c ss:4 s' },
+      { text: `t[n,r,s,c] = ${a}[n,c,r,s]`, schedule: 'n cc:4 r s c:unroll' },
       { text: `x[n,p,q,d] = sum(i,j,c) t[n,${row},${col},c] * wt[i,j,c,d]`,
         schedule: `n p qq:${Q} dd:${D} i j c q:unroll d:vector` },
       // back to the usual order, with the epilogue
-      { d: afterSum(k, 'x[n,p,q,d]'), schedule: 'n d p qq:8 q:vector' }],
+      { d: afterSum(k, 'x[n,p,q,d]'), schedule: 'n dd:4 p qq:4 d:unroll q:vector' }],
   };
 };
 //#endregion
-module.exports = { afterSum, reordered, facts, direct, im2col, winograd, channelsLast, WINOGRAD, transformed, withSum, mat };
+const swapped = ({ shape: [t, u, D, C], data }) => { const o = new Float32Array(data.length); for (let k = 0; k < t * u; k++) for (let d = 0; d < D; d++) for (let c = 0; c < C; c++) o[(k * C + c) * D + d] = data[(k * D + d) * C + c]; return { shape: [t, u, C, D], data: o }; };
+module.exports = { swapped, afterSum, reordered, facts, direct, im2col, winograd, channelsLast, WINOGRAD, transformed, withSum, mat };

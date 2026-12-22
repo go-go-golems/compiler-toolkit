@@ -1,1 +1,1 @@
-{"00-preface": "reviewed", "01-overhead": "reviewed", "02-engine": "reviewed", "03-ir": "reviewed", "04-rewrite": "draft", "05-gpu": "draft", "06-loops": "draft", "07-fusion": "draft", "08-matmul": "draft", "09-conv": "draft", "10-tactics": "draft"}
+{"00-preface": "reviewed", "01-overhead": "reviewed", "02-engine": "reviewed", "03-ir": "reviewed", "04-rewrite": "draft", "05-gpu": "draft", "06-loops": "draft", "07-fusion": "draft", "08-matmul": "draft", "09-conv": "draft", "10-tactics": "draft", "11-graph": "draft"}

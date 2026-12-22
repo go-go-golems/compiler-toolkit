@@ -122,3 +122,132 @@ of how it was made.
 | PyTorch 2.16, eager | 6.2 |
 | ONNX Runtime 1.29 | 4.9 |
 | generated Wasm, one function | 0.26 |
+
+## Step 2: Preface and Chapter 1
+
+Chapter 1 argues that one experiment, timing a request at several batch sizes, tells overhead from arithmetic. It then
+lists what is known before the first request, which is the reason a compiler can exist. The preface is short and defines
+only the bench, a sketch and the conventions. Both went online as a first draft.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Draft Chapter 1 and put it online before starting Chapter 2.
+**Inferred user intent:** See drafts early enough to redirect.
+**Commit (code):** b22290a2 "infer/textbook: a second book on the shared reader and harness, with a trained digit network and its measurements"; fe0c1399 "infer/textbook: preface and Chapter 1, what an inference compiler does"
+
+### What I did
+
+- `chapters/00-preface.md`, `chapters/01-overhead.md`, six figures, four sketches, `checks/01-overhead.js`.
+- `tools/book.js paste` cuts listings out of `lib/*.js` between `//#region` marks, so that a listing cannot differ from the
+  code on the bench; `tools/book.js check` fails when one does.
+- `tools/shoot.py` serves the page under a hosted page's content policy, opens every link at 1440 px and 390 px, in light
+  and dark, and reports script errors and overflow.
+- Created the artifact https://claude.ai/artifact/9biVytjyaXNfSFBQjiv7cM (private), version 1797904479-2407.
+
+### Why
+
+- Two engines with opposite diagnoses teach the method better than one. PyTorch at batch 1 is 99 % overhead; the book's
+  plain JavaScript framework is 86 % arithmetic.
+- The browser's clock moves in steps of 100 µs, so the latency sketch reports how many requests it had to put in a sample.
+
+### What worked
+
+- `node tools/book.js claims`: `checks/01-overhead.js: ok`. `python3 tools/shoot.py`: `no problems`.
+
+### What didn't work
+
+- `node tools/book.js check`: `Error: Cannot find module '…/apps/infer/textbook/reader/renderer.js'`. The shared checker
+  loaded the renderer from the book's own root. Changed to a path relative to the harness.
+- `TypeError: Cannot read properties of undefined (reading '1')` in `figs/01-overhead/roofline.js`: `make-measured.js`
+  rounded 262,144 to five digits, so a lookup by size found nothing. Whole numbers are no longer rounded.
+- The checker refused `"median" is used before "median" is defined in bold` in the caption of Figure 1.2. Reworded.
+
+### What I learned
+
+- Figure text and listings have about 68 characters of width at 1440 px. The style guide now says so.
+
+### What was tricky to build
+
+- The order of terms. "Runtime" and "engine file" were needed in §1.6 and §1.7 although Chapter 2 builds them, so they are
+  defined in §1.6.
+
+### What warrants a second pair of eyes
+
+- §1.5: whether the roofline belongs in the first chapter, or makes it too long.
+
+### What should be done in the future
+
+- N/A until the review.
+
+### Code review instructions
+
+- `cd apps/infer/textbook && npm test`, then open `dist/index.html`.
+
+### Technical details
+
+- t(B) = a + b·B, weighted least squares with weights 1/t²: PyTorch a = 6.50 µs, b = 0.0553 µs; `lib/eager.js` a = 1.59 µs,
+  b = 10.09 µs.
+
+## Step 3: Chapter 2, from an ONNX file to an answer
+
+The chapter opens with a real session of three commands and then builds what they call: a protobuf reader, a topological
+order, a plan, an engine file and a runtime. The engine gives the same digit as ONNX Runtime on all 360 pictures, with a
+largest score difference of 5.7e-6.
+
+### Prompt Context
+
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Draft Chapter 2 and update the page.
+**Inferred user intent:** As in Step 2.
+**Commit (code):** see Step 4.
+
+### What I did
+
+- `lib/protobuf.js`, `lib/onnx.js`, `lib/engine2.js`, `bin/minirt.js`; five figures, one walkthrough, three sketches;
+  `measure/engine.js`; `checks/02-engine.js`, which runs the three commands and compares their output with the listing.
+
+### Why
+
+- The reader handles only what `digits.onnx` contains and refuses the rest with a message. The chapter uses that refusal to
+  make a point that Chapter 3 depends on.
+- Weights are aligned to 64 bytes. In the ONNX file W1 starts at byte 302, where JavaScript refuses to lay a Float32Array,
+  so the reason for alignment can be shown as an error message.
+
+### What worked
+
+- The reader, plan and runtime gave the right answer on the first run. The order walkthrough is generated from
+  `topological()` and throws if they disagree.
+
+### What didn't work
+
+- `WebFetch` of the `onnx.ai` operator pages returned only their navigation, and GitHub's `onnx.proto` was rate-limited
+  twice. Field numbers and operator definitions come from the installed `onnx` 1.24 package instead, which carries the
+  same texts.
+- The checker compared the link parameter `two%20branches` without decoding it. Fixed in the shared checker.
+- resvg draws the arrowheads of vertical arrows sideways in the PNG previews. Chromium draws them correctly.
+
+### What I learned
+
+- Loading the engine takes 5 µs and reading the ONNX file 12 µs, so nothing in this chapter can be argued from build time.
+  The reasons for the file are separation and where errors appear.
+
+### What was tricky to build
+
+- Saying what an ONNX file does not contain. The transcript shows everything it has, so the text can point at the absence.
+
+### What warrants a second pair of eyes
+
+- §2.2 is the densest part. A reader who does not care about bytes has to be able to skim it.
+
+### What should be done in the future
+
+- N/A until the review.
+
+### Code review instructions
+
+- `node bin/minirt.js inspect data/digits.onnx`, then `lib/engine2.js` from top to bottom.
+
+### Technical details
+
+- Engine file: 8 bytes `minirt02`, a little-endian 32-bit header length (624), JSON, padding to 640, weights at multiples of 64.

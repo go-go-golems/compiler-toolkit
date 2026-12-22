@@ -29,6 +29,8 @@ module.exports = [
   ['build phase', 'build phases?'],
   ['run phase', 'run phases?'],
   ['engine', 'engines?', p],
+  ['engine file', 'engine files?', p],
+  ['runtime', 'runtimes?', p],
   ['inference compiler', 'inference compilers?', p],
   ['fusion', 'fusion|fuse[sd]?|fusing'],
 ];

@@ -17,10 +17,10 @@ const plan = {
   chapters: [
     ch(0, '00-preface', 'I', 'How to read this book', 'What the book builds, how to use the bench, and the conventions every chapter shares.', [], ['bench', 'sketch']),
     ch(1, '01-overhead', 'I', 'What an inference compiler does', 'Where one request spends its time, how to measure it, and what is known before the first request arrives.', ['bench', 'sketch'],
-      ['tensor', 'shape', 'inference', 'operator', 'weight', 'FLOP', 'framework', 'kernel', 'eager execution', 'latency', 'warm-up', 'percentile', 'tail latency', 'batch', 'throughput', 'overhead', 'compute-bound', 'memory-bound', 'arithmetic intensity', 'build phase', 'run phase', 'engine', 'inference compiler', 'fusion']),
+      ['tensor', 'shape', 'inference', 'operator', 'weight', 'FLOP', 'framework', 'kernel', 'eager execution', 'latency', 'warm-up', 'percentile', 'tail latency', 'batch', 'throughput', 'overhead', 'compute-bound', 'memory-bound', 'arithmetic intensity', 'build phase', 'run phase', 'engine', 'engine file', 'runtime', 'inference compiler', 'fusion', 'vector instruction', 'cache', 'bandwidth']),
     ch(2, '02-engine', 'I', 'The smallest complete engine', 'Read an ONNX file, order its nodes, write an engine file, and run it with a runtime that knows nothing about ONNX.',
-      ['tensor', 'shape', 'operator', 'weight', 'kernel', 'build phase', 'run phase', 'engine', 'fusion', 'overhead'],
-      ['ONNX', 'serialization', 'varint', 'node', 'initializer', 'opset', 'topological order', 'execution plan', 'buffer', 'engine file', 'alignment', 'runtime', 'tolerance']),
+      ['tensor', 'shape', 'operator', 'weight', 'kernel', 'build phase', 'run phase', 'engine', 'engine file', 'runtime', 'fusion', 'overhead'],
+      ['ONNX', 'serialization', 'varint', 'node', 'initializer', 'operator set', 'topological order', 'execution plan', 'buffer', 'alignment', 'tolerance']),
     ch(3, '03-ir', 'I', 'An IR that can be checked', 'Values, types, shape inference, a verifier, a reference interpreter and random tests that catch wrong compilers.',
       ['node', 'initializer', 'execution plan', 'kernel', 'shape', 'tolerance', 'topological order'],
       ['intermediate representation', 'value', 'static single assignment', 'use–def chain', 'tensor type', 'shape inference', 'broadcasting', 'invariant', 'verifier', 'reference interpreter', 'semantic equivalence', 'absolute tolerance', 'relative tolerance', 'differential testing', 'shrinking']),

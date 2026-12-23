@@ -1,0 +1,14 @@
+test ctk/sqlite-001 for compiler-toolkit on tree 6e91bbaf6645fafb (HEAD fe482a6 + changes): 4 demands, 4 items before listing
+  required    test/apps/sqlite                    x64
+  required    test/tools/gate                     x64
+  required    typecheck/apps/sqlite               x64
+  required    typecheck/tools/gate                x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/sqlite-001: 35 items, expected about 3 min (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.2 s
+PASS  test ctk/sqlite-001 (r1) on tree 6e91bbaf6645fafb after 2:49: 35 items, 35 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/sqlite,typecheck/apps/sqlite,test/tools/gate,typecheck/tools/gate: part of test's plan
+pass  test/apps/sqlite @x64                laptop    checks-off 18, checks-on 18
+pass  test/tools/gate @x64                 laptop    checks-off 287 (5 skipped)
+pass  typecheck/apps/sqlite @x64           laptop    ok 1
+pass  typecheck/tools/gate @x64            laptop    ok 1

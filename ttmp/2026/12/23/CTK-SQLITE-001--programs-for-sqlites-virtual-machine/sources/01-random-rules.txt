@@ -1,0 +1,16 @@
+$ npm run -s fuzz -w apps/sqlite -- rules 1500 2026
+┌────────────────────────────────┬────────┐
+│ (index)                        │ Values │
+├────────────────────────────────┼────────┤
+│ as SQL                         │ 2643   │
+│ as bytecode                    │ 4500   │
+│ compiled                       │ 5650   │
+│ in JavaScript                  │ 9000   │
+│ not one SQL statement          │ 1857   │
+│ programs with mutual recursion │ 645    │
+│ programs with recursion        │ 659    │
+│ programs                       │ 1500   │
+│ sets as bits                   │ 12558  │
+│ sets as hash tables            │ 8673   │
+└────────────────────────────────┴────────┘
+exit 0

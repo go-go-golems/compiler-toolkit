@@ -1,0 +1,33 @@
+5 runs, 244407 rows each, 23594 samples, Node v22.24.0
+  45.9%  B-trees
+  31.2%  comparing rows
+  10.3%  the interpreter itself
+   6.6%  memory
+   5.9%  everything else
+
+the largest functions
+  17.5%  vdbeRecordCompareString             comparing rows
+  17.0%  sqlite3BtreeIndexMoveto             B-trees
+  13.4%  sqlite3VdbeRecordCompareWithSkip    comparing rows
+  10.3%  sqlite3VdbeExec                     the interpreter itself
+   3.8%  balance_nonroot                     B-trees
+   2.9%  memcpy                              memory
+   2.3%  getAndInitPage                      B-trees
+   1.9%  getPageNormal                       B-trees
+   1.8%  pcache1FetchNoMutex                 B-trees
+   1.7%  ctk_drain                           everything else
+   1.6%  memmove                             memory
+   1.4%  sqlite3BtreePayloadSize             B-trees
+   1.4%  btreeParseCellPtrIndex              B-trees
+   1.3%  sqlite3BtreeInsert                  B-trees
+   1.2%  sqlite3BtreeTableMoveto             B-trees
+   1.1%  insertCellFast                      B-trees
+   1.1%  fillInCell                          B-trees
+   1.1%  sqlite3PagerUnrefNotNull            B-trees
+   1.1%  moveToRoot                          B-trees
+   0.8%  dlmalloc                            memory
+   0.8%  sqlite3Step                         everything else
+   0.8%  cellSizePtrIdxLeaf                  B-trees
+   0.7%  pageFindSlot                        B-trees
+   0.7%  sqlite3PcacheFetchFinish            everything else
+   0.7%  defragmentPage                      B-trees

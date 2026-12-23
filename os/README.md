@@ -6,10 +6,13 @@ Use Node 24 and run `npm ci` once at the repository root. Run the following comm
 
 | Project | Build | Open under os/ |
 | --- | --- | --- |
+| [Courier](courier/README.md) | `npm run -s courier -w os/courier -- run examples/wc.wat --file /home/ada/log.txt=examples/log.txt` | Terminal, native and WebAssembly workers |
 | [Programmable Operating Systems](textbook/README.md) | `npm run build -w os/textbook` | `textbook/dist/index.html` |
 | [Pulse DSP workbench](pulse/README.md) | `npm run build -w os/pulse` | `pulse/dist/pulse.html` |
 | [PatchOS service desktop](pulse/os/README.md) | `npm run os -w os/pulse` | `pulse/dist/patchos.html` |
 | [PatchOS workstation](pulse/WORKSTATION.md) | `npm run workstation -w os/pulse` | `pulse/workstation/dist/patchos.html` |
+
+[Courier](courier/README.md) runs from the command line. It stops a compiled program and continues it on another machine: `npm run courier -w os/courier`.
 
 Start with [message passing](textbook/chapters/08-ipc.md) and [capabilities](textbook/chapters/10-capabilities.md). Compare the teaching kernel's [handle tables](textbook/lib/os5.js) with [PatchOS grants](pulse/os/kernel.ts). Try revoking a parent grant while a reply is pending. Then follow [mobile processes](textbook/chapters/17-mobile.md) and [migration](textbook/chapters/18-migration.md) to see which state and authority travel separately.
 

@@ -1,0 +1,11 @@
+lowering	engine	median_ns_per_call	min	max
+plain	native	1.583	1.582	1.589
+plain	wasm	1.317	1.317	3.200
+status	native	3.323	3.316	3.325
+status	wasm	1.317	1.317	3.482
+global	native	1.584	1.582	1.585
+global	wasm	1.318	1.317	3.362
+trampoline	native	5.231	5.185	5.294
+trampoline	wasm	5.161	5.138	5.205
+one transition, in-process window	native	342.401	331.570	409.013
+one transition, nativeInstance pipe	native	12222.080	12125.940	14076.495

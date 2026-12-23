@@ -27,7 +27,7 @@ import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
 import type { MidIR, ModuleMeta } from '../ir.ts';
 import type { FuncType, WasmModule } from '../module.ts';
-import { renumberFunctions } from '../functions.ts';
+import { internType, renumberFunctions } from '../functions.ts';
 import type { AnyBlock, AnyFn, V } from '../opt/util.ts';
 import type { ProfileLayout, ProfileMode } from './read.ts';
 
@@ -56,12 +56,7 @@ const PAGE = 65536;
 export function addFunctionImport(module: WasmModule, ir: ModuleOf<MidIR>, imp: { module: string; name: string; type: FuncType }, irName: string): number {
   const meta = ir.meta as ModuleMeta;
   const n = meta.imports;
-  let type = module.types.findIndex(t => t.params.join() === imp.type.params.join() && t.results.join() === imp.type.results.join());
-  if (type < 0) {
-    type = module.types.length;
-    module.types.push(imp.type);
-    if (meta.types !== module.types) meta.types.push(imp.type);
-  }
+  const type = internType(module, ir, imp.type);
   // after the last imported function (other kinds of import do not count in the function index space)
   let at = module.imports.length;
   for (let k = module.imports.length - 1; k >= 0; k--)

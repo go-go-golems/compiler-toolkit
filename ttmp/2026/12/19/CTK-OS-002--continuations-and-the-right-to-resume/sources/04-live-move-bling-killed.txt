@@ -1,0 +1,27 @@
+home: x86_64 f, courier at 7e4fd69
+  native on x64: os/courier/examples/wc.wat: admitted, generation 1, at its entry
+  native on x64: os/courier/examples/wc.wat: request 1 (os.open), then to bling in 181 bytes
+  native on arm64: os/courier/examples/wc.wat: admitted, generation 2, from 181 bytes
+  native on arm64: os/courier/examples/wc.wat: request 2 (os.read), then to uu in 191 bytes
+  native on x64: os/courier/examples/wc.wat: admitted, generation 3, from 191 bytes
+  native on x64: os/courier/examples/wc.wat: request 3 (os.putc), then to bling in 238 bytes
+  native on arm64: os/courier/examples/wc.wat: admitted, generation 4, from 238 bytes
+.  native on arm64: os/courier/examples/wc.wat: request 4 (os.read), then to uu in 244 bytes
+  native on x64: os/courier/examples/wc.wat: admitted, generation 5, from 244 bytes
+  native on x64: os/courier/examples/wc.wat: request 5 (os.putc), then to bling in 238 bytes
+  native on arm64: os/courier/examples/wc.wat: admitted, generation 6, from 238 bytes
+.  native on arm64: os/courier/examples/wc.wat: request 6 (os.read), then to uu in 244 bytes
+  native on x64: os/courier/examples/wc.wat: admitted, generation 7, from 244 bytes
+  native on x64: os/courier/examples/wc.wat: request 7 (os.putc), then to bling in 238 bytes
+  native on arm64: os/courier/examples/wc.wat: admitted, generation 8, from 238 bytes
+.  native on arm64: os/courier/examples/wc.wat: request 8 (os.read), then to uu in 244 bytes
+  native on x64: os/courier/examples/wc.wat: admitted, generation 9, from 244 bytes
+  native on x64: os/courier/examples/wc.wat: request 9 (os.putc), then to bling in 239 bytes
+.  native on arm64: os/courier/examples/wc.wat: admitted, generation 10, from 239 bytes
+bling is gone
+os/courier/examples/wc.wat goes on at uu
+  native on x64: os/courier/examples/wc.wat: admitted, generation 11, from 239 bytes
+....
+12 244
+  native on x64: os/courier/examples/wc.wat: finished
+os/courier/examples/wc.wat: returned nothing after 27 requests and 10 moves

@@ -6,6 +6,7 @@ import { Mid } from './ir.ts';
 import type { MidIR, MidType, ModuleMeta } from './ir.ts';
 import { WASM3 } from './module.ts';
 import type { Features, FuncType, ValType, WasmModule } from './module.ts';
+import { internType } from './functions.ts';
 import type { ProfileLayout } from './instrument/read.ts';
 
 export interface MidProgram {
@@ -70,6 +71,29 @@ export function describeModule(ir: ModuleOf<MidIR>, d: Description): WasmModule 
     codes: funcs.map(type => ({ type, locals: [], body: [] })), dataCount: null,
     names: new Map((d.debugNames ?? names).map((n, i) => [i, n])), customs: [],
   };
+}
+
+/**
+ * Add a function to a finished module, after those it defines, so that no function index moves. `body` builds it from
+ * its parameters, as `ProgramBuilder.define` does. Returns its function index.
+ */
+export function appendFunction(
+  module: WasmModule, ir: ModuleOf<MidIR>, name: string, type: { params: MidType[]; results: MidType[] },
+  body: (builder: AnyBuilder, ...args: AnyValue[]) => void,
+): number {
+  const meta = ir.meta as ModuleMeta;
+  if (meta.fnNames.includes(name)) throw new Error(`appendFunction: ${name} exists already`);
+  const external = (ty: MidType): ValType => ty === 'ptr' ? 'i32' : ty;
+  const signature = { params: type.params.map(external), results: type.results.map(external) };
+  const t = internType(module, ir, signature);
+  const index = meta.fnNames.push(name) - 1;
+  meta.funcTypes.push(module.types[t]);
+  module.funcs.push(t);
+  module.codes.push({ type: t, locals: [], body: [] });
+  module.names.set(index, name);
+  const fn = ir.fn(name, type.params.map(() => null), (b, ...args) => body(b as AnyBuilder, ...args));
+  Object.assign(fn.meta, { index, params: type.params, results: type.results, locals: [] });
+  return index;
 }
 
 export interface ProgramOptions extends Layout {

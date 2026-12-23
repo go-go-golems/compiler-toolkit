@@ -1,0 +1,21 @@
+{
+  // Type-checks the IR, its passes and the tests against the toolkit's sources (the "ctk-source" condition). The
+  // package's own name resolves to src/index.ts through the same condition, as it does for the tests under node.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "customConditions": ["ctk-source"],
+    "lib": ["es2022"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "test"]
+}

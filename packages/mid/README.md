@@ -67,6 +67,25 @@ Both change the module and its IR together. A function's table position and
 an indirect signature index are independent of this renumbering. See the
 [tail transfer tests](test/tail-references.test.ts) for executable examples.
 
+## Extend a finished module
+
+A pass that needs a new function after `finish()` adds it with `appendFunction`, which moves no index. `continueAt` makes one from existing code. The new function computes what the original computes from the start of a block on. Its parameters are the values to keep, then the block's own parameters.
+
+```ts
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { continueAt, remade } from '@go-go-golems/ctk-mid';
+
+const fn = program.ir.fn('sum');
+const block = fn.blocks[2];
+const keep = tk.std.liveness(fn, { coverage: 'all' }).liveIn(block)
+  .filter(v => !block.params.includes(v) && !remade(v));
+continueAt(program.module, program.ir, block, keep, 'sum.rest');
+```
+
+`keep` must hold the values live into the block. Numeric constants are the exception (`remade`), because the new function makes them again. A missing value is an error that names it. A kept value that the copied code also defines, such as a loop counter, gets both definitions, and `repairUses(fn, others)` connects each use to the one that reaches it. The precise collector uses the same repair for its reloads.
+
+`removeUnusedImports(module, ir)` drops the function imports nothing names any more and renumbers the rest. `removeDeadFunctions` keeps imports. [Courier](../../os/courier/README.md) uses all of these to stop a compiled program and continue it on another machine. See the [tests](test/continue.test.ts).
+
 ## Edit the optimizer
 
 A plan operates on an owned Mid module. The shared toolkit supplies pass definitions, parameters, documentation, provenance, instrumentation and checkpoint storage. Mid supplies the order of its transforms, call graph cleanup, the point where a linker fact is usable, and names for each occurrence of a pass. A frontend can choose `mid.baseline` (no optional Mid passes), `mid.standard` or a derived `MidPlan`. Each preset is sealed. Supply the plan directly in the `midPlan` option of C, JavaScript, Elixir and Wasm.

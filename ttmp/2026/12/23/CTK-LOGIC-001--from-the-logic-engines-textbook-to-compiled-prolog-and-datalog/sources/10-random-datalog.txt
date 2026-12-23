@@ -1,0 +1,2 @@
+# scripts/03-random-datalog.ts 2000 2026
+2000 programs, seed 2026: 12000 relations with 23149 rows on Mid, and one question for each program. No difference.

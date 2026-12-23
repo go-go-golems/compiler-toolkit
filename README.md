@@ -2,7 +2,7 @@
 
 Build a compiler in TypeScript or JavaScript. Define the operations of an intermediate representation (IR), give them executable semantics, then run the same function before and after an optimization. A value's trace shows which rule produced it and where it came from in the source.
 
-[**Toolkit tutorial**](packages/toolkit/README.md#quick-start) · [Manual](packages/toolkit/docs/guide.md) · [API reference](packages/toolkit/docs/guide.md#19-reference) · [Compilers](apps/README.md) · [Workbench](apps/workbench/README.md) · [Operating systems](os/README.md) · [Contributing](CONTRIBUTING.md)
+[**Toolkit tutorial**](packages/toolkit/README.md#quick-start) · [Manual](packages/toolkit/docs/guide.md) · [API reference](packages/toolkit/docs/guide.md#19-reference) · [Compilers](apps/README.md) · [Workbench](apps/workbench/README.md) · [Operating systems](os/README.md) · [Logic engines](logic/README.md) · [Contributing](CONTRIBUTING.md)
 
 ## Try it
 

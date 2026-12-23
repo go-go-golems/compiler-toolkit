@@ -82,11 +82,15 @@ src/netlist.ts a diode without its saturation current
 --
               s.sub(ex, s.mul(g, v0)),
 ====
-src/netlist.ts no damping above a diode's knee
+src/netlist.ts a step up a diode's curve taken at its voltage
 --
-              const v1 = s.op('select', far, damped, v);
+                  s.op('lt', from, v),
+                  s.add(from, rise),
+                  v
 --
-              const v1 = v;
+                  s.op('lt', from, v),
+                  v,
+                  v
 ====
 src/netlist.ts an op amp's rails are 1% too high
 --
@@ -191,3 +195,53 @@ src/netlist.ts a stamp for the wrong half of a floating coil
 --
             put(S, row, e.a - 1, one);
             put(S, row, row, s.neg(r));
+====
+src/front.ts a helper writes state whether it is called or not
+--
+    if (state && called) v = this.op(n, 'select', called, v, was);
+--
+    void state; void called;
+====
+src/front.ts both arms of ?: run without their condition
+--
+        const yes = b.under(n, c, () => b.num(n.consequent));
+--
+        const yes = b.num(n.consequent);
+====
+src/front.ts the right of && runs without its condition
+--
+        const y = b.under(n, and ? x : b.op(n, 'not', x), () =>
+          b.expr(n.right)
+        ) as V;
+--
+        const y = b.expr(n.right) as V;
+====
+src/front.ts a remainder without what the product lost
+--
+    if (k === null || !Number.isInteger(k)) {
+--
+    if (k === 0.5) {
+====
+src/front.ts a quotient rounded up is not put right
+--
+      op('select', op('lt', r, zero), op('add', r, size), r)
+--
+      r
+====
+src/front.ts odd powers of negative numbers come out positive
+--
+      pick(op('eq', half, op('trunc', half)), size, op('neg', size)),
+--
+      size,
+====
+src/net.ts the key forgets the folded step rate
+--
+    fixed?.fs, fixed?.q, leak, named, source, axis, !!currents,
+--
+    fixed?.q, leak, named, source, axis, !!currents,
+====
+src/net.ts the key forgets the gain of an op amp
+--
+      e.kind === 'OA' ? (e.A ?? '') : '',
+--
+      '',

@@ -170,6 +170,20 @@ export const EXAMPLES: Record<string, Example> = {
       return 'out';
     },
   },
+  'a gate: diodes that a current opens': {
+    knobs: { I: [200e-6, 1e-9, 1e-3] },
+    build(c, k) {
+      // the current splits between two diodes; the signal passes
+      // through both, by the slope each has at its share
+      c.C('in', 'a', 1e-6);
+      c.R('a', '0', 10e3);
+      c.D('top', 'a');
+      c.D('top', 'out');
+      c.I('0', 'top', k.I);
+      c.R('out', '0', 10e3);
+      return 'out';
+    },
+  },
   'a voltage doubler': {
     knobs: { load: [100e3, 1e3, 1e6] },
     build(c, k) {

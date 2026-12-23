@@ -51,13 +51,13 @@ const at = (net: ck.Net) => ({
   },
 });
 
-const wasm = (e: ck.Engine, nets: ck.Net[]) => {
+const wasm = (e: ck.Engine, nets: ck.Net[], n = N, over = 1) => {
   const all = nets.map(at);
   return ck.simulate(
     e,
     all.map((a) => a.knobs),
     { V0: signal },
-    { fs: FS, n: N, from: all.map((a) => a.from) }
+    { fs: FS, n, over, from: all.map((a) => a.from) }
   ).out.map(([y]) => y);
 };
 
@@ -125,9 +125,15 @@ for (const [name, example] of Object.entries(EXAMPLES)) {
       }
       const { k, one, two } = kernels.get(key);
       const [y] = wasm(one, [net]);
-      const want = c.run({ fs: FS, n: N, probe: [out] }).out[out];
+      const probe = [out];
       const limit = linear ? 1e-10 : 1e-6;
+      const want = c.run({ fs: FS, n: N, probe }).out[out];
       assert.ok(off(y, want) < limit, `${say}: ${off(y, want)}`);
+      // three steps for every sample that is kept
+      const o = { fs: FS, n: 200, over: 3 };
+      const [y3] = wasm(one, [net], o.n, o.over);
+      const want3 = c.run({ ...o, probe }).out[out];
+      assert.ok(off(y3, want3) < limit, `${say}, 3 steps`);
       assert.deepEqual(bits(text(k, net, 300)), bits(y, 300), say);
       assert.deepEqual(
         bits(interpreted(k, net, 30)),

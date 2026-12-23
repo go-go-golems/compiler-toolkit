@@ -104,10 +104,10 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 
 `npm test -w apps/circuit` compares every target with something that shares no code with it.
 
-- **Circuits** ([`circuits.test.ts`](test/circuits.test.ts)): fourteen circuits from guitar pedals and synthesizers ([`circuits.ts`](test/circuits.ts)), with every knob in the middle and at both ends, against [a dense simulator](test/reference.ts) that factors its matrix afresh for every try. Linear circuits agree within 10⁻¹⁰ of the peak, the others within 10⁻⁶. The IR interpreter, the JavaScript text, scalar Wasm and each SIMD lane agree bit for bit.
+- **Circuits** ([`circuits.test.ts`](test/circuits.test.ts)): fifteen circuits from guitar pedals and synthesizers ([`circuits.ts`](test/circuits.ts)), with every knob in the middle and at both ends, against [a dense simulator](test/reference.ts) that factors its matrix afresh for every try. Linear circuits agree within 10⁻¹⁰ of the peak, the others within 10⁻⁶. The IR interpreter, the JavaScript text, scalar Wasm and each SIMD lane agree bit for bit.
 - **Kernels** ([`kernels.test.ts`](test/kernels.test.ts)): each source runs as the JavaScript it is and compiled. They may differ in the last digits, because `Math.exp` is not this `exp`. Sources outside the subset have to be refused with the line and the reason.
 - **Random circuits** ([`random.test.ts`](test/random.test.ts)): networks of resistors, capacitors, coils, diodes and op amps that nobody designed. `npm run -s fuzz -w apps/circuit -- 2000 1` runs two thousand of them from number 1.
-- **The stage graph** ([`compile.test.ts`](test/compile.test.ts)): what a request computes, and what a page learns without compiling.
+- **The rest** ([`compile.test.ts`](test/compile.test.ts)): what a request computes, what a page learns without compiling, where values are placed, and the last digits of `exp`, `log` and `sin`.
 
 `npm run test:gpu -w apps/circuit` runs the shaders on Chrome's software adapters and compares the numbers they write with 64-bit WebAssembly. It needs Playwright, which the repository does not install ([`gpu.mjs`](test/gpu.mjs) says how). `npm run -s bench -w apps/circuit` reports times and gates nothing.
 

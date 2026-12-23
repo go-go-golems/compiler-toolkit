@@ -1,4 +1,4 @@
-// passes.ts — the CK optimizer: ctk-fx's rules for JavaScript
+// passes.ts — the CK optimizer: rewrite rules for JavaScript
 // numbers. Every rewrite keeps the exact result, -0 and NaN
 // included: `x + 0` is not `x`, `x * 0` is not 0. The front end
 // already leaves out what the wiring makes zero.

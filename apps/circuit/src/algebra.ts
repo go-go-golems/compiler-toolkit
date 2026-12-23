@@ -112,9 +112,13 @@ const SIN = [
   1 / 6227020800,
   -1 / 1307674368000,
   1 / 355687428096000,
+  -1 / 121645100408832000,
 ];
 
-/** the sine of x, for |x| up to about a million */
+/**
+ * the sine of x, for |x| up to about a million: an error below
+ * 1e-15, plus what the angle has already lost
+ */
 export function sin<N>(A: Algebra<N>, x: N): N {
   const k = A.nearest(A.mul(x, A.k(1 / Math.PI)));
   const r = A.sub(

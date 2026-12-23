@@ -55,6 +55,51 @@ test('one kernel serves every circuit of the same structure', () => {
   assert.ok(Math.abs(re * re + im * im - 0.5) < 1e-6);
 });
 
+test('another diode, or the other way round, needs its own', () => {
+  const key = (a: number, b: number, n: number) => {
+    const net = filter(1e3, 1e-7);
+    net.parts.push({ kind: 'D', a, b, v: { Is: 1e-9, n } });
+    return ck.structure(net, opts);
+  };
+  const keys = [key(2, 0, 1.8), key(0, 2, 1.8), key(2, 0, 1.1)];
+  assert.equal(new Set(keys).size, 3);
+});
+
+test('a value runs as rarely as it can', () => {
+  const net = filter(1e3, 1e-7);
+  net.parts.push({ kind: 'D', a: 2, b: 0, v: { Is: 1e-9, n: 1.8 } });
+  // a volume control that does not load the diode
+  net.names.push('buffer', 'wiper');
+  net.parts.push(
+    { kind: 'OA', a: 3, b: 0, p: 2, m: 3 },
+    { kind: 'R', a: 3, b: 4, v: 1e3, as: 'upper' },
+    { kind: 'R', a: 4, b: 0, v: 1e3, as: 'lower' }
+  );
+  const g = ck.compiler({ net, opts: { probe: ['wiper'] } });
+  const at = (name: string) =>
+    ck.LEVELS[g.get('listing').find((l) => l.name === name)!.level];
+  // the resistor's conductance, the slope of the diode, and the
+  // output, which Newton's loop has no use for
+  assert.equal(at('g_upper'), 'knob');
+  assert.equal(at('g_D3'), 'try');
+  assert.equal(at('v_wiper'), 'after');
+});
+
+test('exp, log and sin are right to the last digits', () => {
+  const { NUM, exp, log, sin } = ck.algebra;
+  const last = (y: number, want: number) =>
+    Math.abs(y - want) / Math.max(1e-300, Math.abs(want)) / 2 ** -52;
+  for (let i = -690; i <= 690; i += 0.37) {
+    assert.ok(last(exp(NUM, i), Math.exp(i)) < 3, `exp ${i}`);
+    const x = Math.exp(i);
+    assert.ok(last(log(NUM, x), Math.log(x)) < 3, `log ${x}`);
+    // the angle loses digits before its sine is taken
+    const d = Math.abs(sin(NUM, i) - Math.sin(i));
+    const room = 1e-15 + 1e-16 * Math.abs(i);
+    assert.ok(d < room, `sin ${i}: ${d}`);
+  }
+});
+
 test('a request and its answer cross to a worker', () => {
   const net = structuredClone(ck.portable(filter(1e3, 1e-7)));
   const c = structuredClone(ck.compileFor({ net, opts }));

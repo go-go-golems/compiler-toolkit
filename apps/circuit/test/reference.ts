@@ -151,6 +151,8 @@ export function circuit() {
     C: (a: string, b: string, v: number) => add('C', a, b, v),
     L: (a: string, b: string, v: number) => add('L', a, b, v),
     V: (a: string, b: string, v: Value) => add('V', a, b, v),
+    /** pushes its current out of b, into the circuit */
+    I: (a: string, b: string, v: number) => add('I', a, b, v),
     D: (a: string, b: string, t: keyof typeof DIODES = 'silicon') =>
       add('D', a, b, DIODES[t]),
     /** an op amp: inputs + and −, output; ideal without rails */
@@ -227,6 +229,10 @@ export function circuit() {
         z.fill(0);
         for (const e of parts) {
           if (e.kind === 'V') z[e.k] = at(e.v, t);
+          if (e.kind === 'I') {
+            into(z, e.a, -e.v);
+            into(z, e.b, e.v);
+          }
           const past = ((q * e.v) / h) * e.x + (q === 2 ? e.y : 0);
           if (e.kind === 'C') {
             into(z, e.a, past);

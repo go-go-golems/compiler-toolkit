@@ -37,7 +37,7 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
   { ws: 'packages/run', expect: { 'checks-off': at(5), 'checks-on': at(5) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
-  { ws: 'packages/mid', expect: { 'checks-off': at(55), 'checks-on': at(55) } },
+  { ws: 'packages/mid', expect: { 'checks-off': at(116), 'checks-on': at(116) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-021: the backends of mid, out of apps/wasm; their tests that need no Wasm front end came with them
   // (rv32-riscv.test.ts's 6, a64.test.ts's 4 immediate tests)
@@ -115,6 +115,18 @@ const TESTS: TestSpec[] = [
   // CTK-WB-002: shared IR listing and origin rendering, two JS capture and import cases and the 20 guided programs.
   { ws: 'packages/workbench', expect: { 'checks-off': at(15), 'checks-on': at(15) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(42), 'checks-on': at(42) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'packages/continuations', expect: { 'checks-off': at(4), 'checks-on': at(4) } },
+  // CTK-OS-002: compiled programs stopped, moved between native code and WebAssembly at every request and compared at
+  // each stop. Check both architectures. The two-host ticket experiment also moves the actual image.
+  { ws: 'os/courier', expect: { 'checks-off': at(107), 'checks-on': at(107) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'os/glass', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/keys', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/continuum', expect: { 'checks-off': at(2), 'checks-on': at(2) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/garden', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'] },
+  { ws: 'os/postbox', expect: { 'checks-off': at(6), 'checks-on': at(6) }, arch: ['x64', 'arm64'] },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
   // CTK-JS-008: the JS benchmarks' options and reports, and the JS kernel fib on every build (node 22.23.5's)
   { ws: 'tools/bench-js', expect: { 'checks-off': at(5) }, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },

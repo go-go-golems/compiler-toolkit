@@ -1,0 +1,11 @@
+PASS  test ctk-os-005/glass (r12029) on tree a8ab6b99d7bfd1c1 after 9:30: 72 items, 34 run, 36 shared, 2 already proven
+  narrowed to --suites test/os/courier,typecheck/os/courier,test/os/glass,typecheck/os/glass,test/tools/gate,typecheck/tools/gate: part of test's plan
+  (judged by the expectations it was submitted with, config 06dd4f2d078d; this checkout is tree 2d7831e08703bbf4)
+pass  test/os/courier @x64                 uu        checks-on 105, checks-off 105
+pass  test/os/courier @arm64               bling     checks-on 105, checks-off 105
+pass  test/os/glass @x64                   uu        checks-off 9, checks-on 9
+pass  test/os/glass @arm64                 bling     checks-off 9, checks-on 9
+pass  test/tools/gate @x64                 uu        checks-off 287 (5 skipped)
+pass  typecheck/os/courier @x64            uu        ok 1
+pass  typecheck/os/glass @x64              uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1

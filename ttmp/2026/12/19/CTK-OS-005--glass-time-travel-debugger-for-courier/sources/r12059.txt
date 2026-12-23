@@ -1,0 +1,28 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-os.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:00] r12059: 76 of 96 items have an outcome; 3 jobs running, 0 queued, 17 provisional item reports in running jobs; about 2 min more (measured times)
+PASS  checkpoint ctk-os/research (r12059) on tree 2b6651ddc09253be after 2:02: 96 items, 89 run, 0 shared, 7 already proven
+  narrowed to --suites test/os/courier,typecheck/os/courier,test/os/glass,typecheck/os/glass,test/os/keys,typecheck/os/keys,test/os/continuum,typecheck/os/continuum,test/os/garden,typecheck/os/garden,test/os/postbox,typecheck/os/postbox,os/pulse,os/textbook,test/tools/gate,typecheck/tools/gate: part of checkpoint's plan
+pass  test/os/courier @x64                 uu        checks-on 107, checks-off 107
+pass  test/os/courier @arm64               bling     checks-on 107, checks-off 107
+pass  test/os/glass @x64                   uu        checks-on 9, checks-off 9
+pass  test/os/glass @arm64                 bling     checks-on 9, checks-off 9
+pass  test/os/keys @x64                    uu        checks-on 3, checks-off 3
+pass  test/os/keys @arm64                  bling     checks-on 3, checks-off 3
+pass  test/os/continuum @x64               uu        checks-on 2, checks-off 2
+pass  test/os/continuum @arm64             bling     checks-off 2, checks-on 2
+pass  test/os/garden @x64                  uu        checks-off 3, checks-on 3
+pass  test/os/garden @arm64                bling     checks-off 3, checks-on 3
+pass  test/os/postbox @x64                 uu        checks-on 6, checks-off 6
+pass  test/os/postbox @arm64               bling     checks-on 6, checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 287 (5 skipped)
+pass  typecheck/os/courier @x64            uu        ok 1
+pass  typecheck/os/glass @x64              uu        ok 1
+pass  typecheck/os/keys @x64               uu        ok 1
+pass  typecheck/os/continuum @x64          uu        ok 1
+pass  typecheck/os/garden @x64             uu        ok 1
+pass  typecheck/os/postbox @x64            uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  os/textbook @x64                     uu        ok 1
+pass  os/textbook @arm64                   bling     ok 1
+pass  os/pulse @x64                        uu        ok 1
+pass  os/pulse @arm64                      bling     ok 1

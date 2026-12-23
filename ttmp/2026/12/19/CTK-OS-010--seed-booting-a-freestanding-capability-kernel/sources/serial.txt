@@ -1,0 +1,9 @@
+Seed i386
+A send h=0 word=42 ok
+B receive h=0 word=42 ok
+A receive h=0 wrong-right
+B revoke h=1 ok
+A send h=0 word=99 stale
+B send h=2 word=11 no-slot
+steps=6 generation=1 full=0
+SEED PASS

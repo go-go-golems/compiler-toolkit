@@ -1,0 +1,4 @@
+PASS  test ctk-os/research (r12040) on tree 9a609b5646987c59 after 0:35: 22 items, 22 run, 0 shared, 0 already proven
+pass  test/os/continuum @x64               uu        checks-off 2, checks-on 2
+pass  test/os/continuum @arm64             bling     checks-off 2, checks-on 2
+pass  typecheck/os/continuum @x64          uu        ok 1

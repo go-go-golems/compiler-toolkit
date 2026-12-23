@@ -1,5 +1,7 @@
 // The desktop and App Studio receive the same editable PatchSDK program.
 // The JSX files are input to the compiler worker, never native React imports.
+import draft from './Draft.jsx' with { type: 'text' }
+import proof from './Proof.jsx' with { type: 'text' }
 import serviceLab from './ServiceLab.jsx' with { type: 'text' }
 import debugSource from './Debug.jsx' with { type: 'text' }
 import codingAgent from './CodingAgent.jsx' with { type: 'text' }
@@ -35,6 +37,8 @@ publish(app("${id}").title("${title}")
 }
 
 export const desktopFiles = {
+  Draft: { 'Draft.jsx': draft },
+  Proof: { 'Proof.jsx': proof },
   'Service Lab': { 'ServiceLab.jsx': serviceLab },
   'Coding Agent': { 'CodingAgent.jsx': codingAgent },
   'System Inspector': {
@@ -56,6 +60,16 @@ export const desktopFiles = {
   Browser: { 'Browser.jsx': browser },
 } as unknown as Record<string, Record<string, string>>
 export const desktopApps = {
+  Draft: `const { app } = PatchSDK
+publish(app("local.draft").title("Draft")
+  .window("main",{title:"Draft",width:580,height:440})
+  .require("review",{iface:"review/1",source:"builtin:review",rights:["save","readers","share","revoke"]})
+  .react("main",{entry:"Draft.jsx",files}).build())`,
+  Proof: `const { app } = PatchSDK
+publish(app("local.proof").title("Proof")
+  .window("main",{title:"Proof",width:490,height:390})
+  .require("review",{iface:"review/1",source:"builtin:review",rights:["join","refresh"]})
+  .react("main",{entry:"Proof.jsx",files}).build())`,
   'Service Lab': `const { app } = PatchSDK
 publish(app("local.services").title("Service Lab")
   .window("main",{title:"Service Lab",width:1130,height:688})

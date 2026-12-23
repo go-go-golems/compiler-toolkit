@@ -1,0 +1,104 @@
+PASS  checkpoint ctk-os-002/courier (r11923) on tree 78e4461dac2ee442 after 10:38: 2968 items, 59 run, 0 shared, 2909 already proven
+pass  test/packages/toolkit @x64           uu        checks-on 87, checks-off 87
+pass  test/packages/run @x64               uu        checks-off 33, checks-on 33
+pass  test/packages/run @arm64             bling     checks-off 33, checks-on 33
+pass  test/packages/mid @x64               uu        checks-on 116, checks-off 116
+pass  test/packages/rv32 @x64              uu        checks-off 43
+pass  test/packages/backend @x64           uu        checks-off 32, checks-on 32
+pass  test/apps/c @x64                     uu        checks-off 228 (1 skipped), checks-on 228 (1 skipped)
+pass  test/apps/hm @x64                    uu        checks-off 33, checks-on 33
+pass  test/apps/hm @arm64                  bling     checks-off 33, checks-on 33
+pass  test/apps/datalog @x64               uu        checks-off 20, checks-on 20
+pass  test/apps/datalog @arm64             bling     checks-on 20, checks-off 20
+pass  test/apps/match @x64                 uu        checks-on 15, checks-off 15
+pass  test/apps/match @arm64               bling     checks-on 15, checks-off 15
+pass  test/apps/automata @x64              uu        checks-off 9, checks-on 9
+pass  test/apps/automata @arm64            bling     checks-on 9, checks-off 9
+pass  test/apps/query @x64                 uu        checks-off 37, checks-on 5
+pass  test/apps/minikanren @x64            uu        checks-off 51, checks-on 51
+pass  test/apps/minikanren @arm64          bling     checks-off 51, checks-on 51
+pass  test/apps/egraph @x64                uu        checks-on 16, checks-off 16
+pass  test/apps/egraph @arm64              bling     checks-on 16, checks-off 16
+pass  test/apps/common-lisp @x64           uu        checks-on 972, checks-off 972
+pass  test/apps/common-lisp @arm64         bling     checks-on 972, checks-off 972
+pass  test/apps/scheme @x64                uu        checks-on 105, checks-off 105
+pass  test/apps/scheme @arm64              bling     checks-on 105, checks-off 105
+pass  test/apps/jvm @x64                   uu        checks-on 5, checks-off 5
+pass  test/packages/jvm @x64               uu        checks-off 7, checks-on 7
+pass  test/apps/scx @x64                   uu        checks-on 4, checks-off 4
+pass  test/apps/elixir @x64                uu        checks-on 28, checks-off 28
+pass  test/apps/elixir @arm64              bling     checks-on 28, checks-off 28
+pass  test/apps/evm @x64                   uu        checks-on 27, checks-off 27
+pass  test/apps/evm @arm64                 bling     checks-on 27, checks-off 27
+pass  test/apps/halide @x64                uu        checks-on 18, checks-off 18
+pass  test/apps/halide @arm64              bling     checks-on 18, checks-off 18
+pass  test/apps/tensor @x64                uu        checks-on 31
+pass  test/apps/typed @x64                 uu        checks-off 40
+pass  test/apps/gb @x64                    uu        checks-on 13, checks-off 13
+pass  test/apps/wasm @x64                  uu        checks-on 289 (2 skipped), checks-off 289 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-on 291, checks-off 291
+pass  test/apps/js @x64                    uu        checks-on 665 (14 skipped), checks-off 772
+pass  test/apps/js @arm64                  bling     checks-on 663 (16 skipped), checks-off 770 (2 skipped)
+pass  test/apps/qjs @x64                   uu        checks-off 7
+pass  test/packages/workbench @x64         uu        checks-off 31, checks-on 31
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  test/os/courier @x64                 uu        checks-off 99, checks-on 99
+pass  test/os/courier @arm64               bling     checks-off 99, checks-on 99
+pass  test/tools/bench @x64                uu        checks-off 6
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 287 (5 skipped)
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  typecheck/packages/rv32 @x64         uu        ok 1
+pass  typecheck/packages/backend @x64      uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/hm @x64               uu        ok 1
+pass  typecheck/apps/datalog @x64          uu        ok 1
+pass  typecheck/apps/match @x64            uu        ok 1
+pass  typecheck/apps/automata @x64         uu        ok 1
+pass  typecheck/apps/query @x64            uu        ok 1
+pass  typecheck/apps/minikanren @x64       uu        ok 1
+pass  typecheck/apps/egraph @x64           uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/jvm @x64              uu        ok 1
+pass  typecheck/packages/jvm @x64          uu        ok 1
+pass  typecheck/apps/scx @x64              uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/evm @x64              uu        ok 1
+pass  typecheck/apps/halide @x64           uu        ok 1
+pass  typecheck/apps/tensor @x64           uu        ok 1
+pass  typecheck/apps/typed @x64            uu        ok 1
+pass  typecheck/apps/gb @x64               uu        ok 1
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/qjs @x64              uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/os/courier @x64            uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  bench @x64                           uu        clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench @arm64                         bling     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  realworld/doom/native @x64           uu        doom/native 8, doom/ref 9
+pass  realworld/lua/native @x64            uu        lua/native 8, lua/ref 35
+pass  realworld/sqlite/native @x64         uu        sqlite/native 4, sqlite/ref 5
+pass  realworld/zstd/native @x64           uu        zstd/native 14, zstd/ref 14
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  os/textbook @x64                     uu        ok 1
+pass  os/textbook @arm64                   bling     ok 1
+pass  os/pulse @x64                        uu        ok 1
+pass  os/pulse @arm64                      bling     ok 1
+pass  jvm/jtreg @x64                       uu        ok 1
+pass  jvm/openjdk @x64                     uu        ok 1

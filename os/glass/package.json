@@ -1,0 +1,31 @@
+{
+  "name": "@go-go-golems/ctk-glass",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline inspection and counterfactual replay of compiled Courier processes",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
+    "build": "node --conditions=ctk-source src/build.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/ctk-courier": "0.1.0",
+    "@go-go-golems/ctk-continuations": "0.1.0",
+    "@reduxjs/toolkit": "^2.16.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-redux": "^9.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
+  }
+}

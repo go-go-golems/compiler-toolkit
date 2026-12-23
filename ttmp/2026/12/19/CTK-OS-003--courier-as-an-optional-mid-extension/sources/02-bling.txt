@@ -1,0 +1,7 @@
+    |   native on arm64: wc: admitted, generation 2, from 238 bytes
+    |   native on arm64: wc: finished
+    | RESTORE {"mode":"move","revision":"1c3002d738814d2960811395fa3bc8923a3e722b","arch":"arm64","image":"44090ca8eead9f84df3b25dee7559a916bbc471e27e25caf844ada3542f56035","incarnation":"6a14ab21-a651-4cae-ae85-ae62ac15239a","generation":2,"requests":27,"output":"........\n12 244\n"}
+    |   native on arm64: wc: admitted, generation 2, from 238 bytes
+    |   native on arm64: wc: admitted, generation 3, from 238 bytes
+    |   native on arm64: wc: finished
+    | RESTORE {"mode":"restart","revision":"1c3002d738814d2960811395fa3bc8923a3e722b","arch":"arm64","image":"44090ca8eead9f84df3b25dee7559a916bbc471e27e25caf844ada3542f56035","incarnation":"7650629c-1f17-46fc-98b5-4eab3d38d0b5","generation":3,"requests":27,"output":"........\n12 244\n"}

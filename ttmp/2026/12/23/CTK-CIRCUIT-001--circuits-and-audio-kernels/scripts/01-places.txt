@@ -1,0 +1,193 @@
+src/algebra.ts one coefficient of exp
+--
+  1 / 40320,
+--
+  1 / 40321,
+====
+src/algebra.ts log uses the wrong half of ln 2
+--
+    A.mul(e, A.k(LN2_HI)),
+    A.add(
+--
+    A.mul(e, A.k(0.6931)),
+    A.add(
+====
+src/algebra.ts sine forgets its sign on odd half turns
+--
+A.mul(A.k(2), odd)
+--
+A.mul(A.k(0), odd)
+====
+src/algebra.ts the text of nearest rounds down
+--
+        put(`(${a} + 6755399441055744) - 6755399441055744`),
+--
+        put(`Math.floor(${a})`),
+====
+src/levels.ts loop values the exit needs move after it
+--
+    walk(r.done);
+--
+    
+====
+src/levels.ts nothing moves after the loop
+--
+    if (level.get(v) === 2 && !inside.has(v)) level.set(v, 3);
+--
+    if (level.get(v) === 2 && !inside.has(v)) level.set(v, 2);
+====
+src/passes.ts a sign lost moving out of a product
+--
+  .match('mul(x, neg(y))')
+  .to(({ x, y }: any, b: any) => b.neg(b.mul(x, y)))
+--
+  .match('mul(x, neg(y))')
+  .to(({ x, y }: any, b: any) => b.mul(x, y))
+====
+src/passes.ts neg(x − y) stays x − y
+--
+  .match('neg(sub(x, y))')
+  .to(({ x, y }: any, b: any) => b.sub(y, x))
+--
+  .match('neg(sub(x, y))')
+  .to(({ x, y }: any, b: any) => b.sub(x, y))
+====
+src/passes.ts cse ignores the order of a subtraction
+--
+      if (v.kind === 'add' || v.kind === 'mul')
+--
+      if (v.kind === 'add' || v.kind === 'mul' || v.kind === 'sub')
+====
+src/passes.ts cse forgets which knob a value reads
+--
+      const attrs = Object.values(v.attrs).map(keyOf);
+--
+      const attrs = v.kind === 'knob' ? [] : Object.values(v.attrs).map(keyOf);
+====
+src/netlist.ts the first step's rule used throughout
+--
+        : knob('q', 2, 'rule: 1 backward Euler, 2 trapezoidal');
+--
+        : s.k(1);
+====
+src/netlist.ts a diode's slope is off by its thermal voltage
+--
+              s.add(s.mul(ex, s.k(1 / vt)), s.k(1e-12)),
+--
+              s.add(s.mul(ex, s.k(1 / VT)), s.k(1e-12)),
+====
+src/netlist.ts a diode without its saturation current
+--
+              s.sub(s.sub(ex, s.k(e.v.Is)), s.mul(g, v0)),
+--
+              s.sub(ex, s.mul(g, v0)),
+====
+src/netlist.ts no damping above a diode's knee
+--
+              const v1 = s.op('select', far, damped, v);
+--
+              const v1 = v;
+====
+src/netlist.ts an op amp's rails are 1% too high
+--
+              s.mul(s.sub(HI, LO), s.k(0.5)),
+--
+              s.mul(s.sub(HI, LO), s.k(0.505)),
+====
+src/netlist.ts positive feedback without its lag
+--
+              put(S, row, e.a - 1, s.neg(lag));
+              S.rhs[row].push(s.neg(s.mul(lag, last)));
+--
+              
+====
+src/netlist.ts an op amp's iteration stops early
+--
+                s.k(1e-7)
+--
+                s.k(1e-1)
+====
+src/netlist.ts a coil that forgets its voltage
+--
+                  s.add(s.mul(r, c), s.mul(s.sub(q, one), v)),
+--
+                  s.mul(r, c),
+====
+src/netlist.ts a current source pushes the wrong way
+--
+            inject(e.a, s.neg(v));
+            inject(e.b, v);
+            return;
+--
+            inject(e.a, v);
+            inject(e.b, s.neg(v));
+            return;
+====
+src/lower.ts a lane that agrees keeps moving
+--
+        L.lanes === 1 ? v : A.select(done, g[j], v)
+--
+        v
+====
+src/lower.ts the loop stops when one lane agrees
+--
+shape: ints, operation: 'all_true' }),
+--
+shape: ints, operation: 'any_true' }),
+====
+src/lower.ts the state is not written back
+--
+  last.forEach((v, j) =>
+--
+  last.slice(S).forEach((v, j) =>
+====
+src/lower.ts four lanes read one point
+--
+        return L.pack === 'points'
+          ? A.load(at, L.in[v.attrs.part])
+--
+        return L.pack === 'points'
+          ? A.loadAll(at, L.in[v.attrs.part])
+====
+src/interp.ts the interpreter stops a try early
+--
+      if (r.done && !got.get(r.done) && t < MAX_TRIES) continue;
+--
+      if (r.done && !got.get(r.done) && t < 2) continue;
+====
+src/net.ts structure forgets which way a diode points
+--
+      e.a,
+      e.b,
+      e.p,
+--
+      Math.min(e.a, e.b),
+      Math.max(e.a, e.b),
+      e.p,
+====
+src/net.ts structure forgets the diode's type
+--
+        ? `${e.v.Is},${e.v.n}`
+--
+        ? ''
+====
+src/run.ts oversampling takes the first sub-step
+--
+      let i = (over - 1 - (at % over) + over) % over;
+--
+      let i = (over - (at % over)) % over;
+====
+src/algebra.ts one coefficient of log
+--
+    p = A.add(A.mul(p, z), A.k(1 / i));
+--
+    p = A.add(A.mul(p, z), A.k(1 / (i === 13 ? 14 : i)));
+====
+src/netlist.ts a stamp for the wrong half of a floating coil
+--
+            put(S, row, e.a - 1, one);
+            put(S, row, e.b - 1, s.k(-1));
+            put(S, row, row, s.neg(r));
+--
+            put(S, row, e.a - 1, one);
+            put(S, row, row, s.neg(r));

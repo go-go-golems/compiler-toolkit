@@ -633,46 +633,27 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
             inject(e.b, c);
             late.push(() => {
               const v = s.name(across(e), `v_${nm}`);
-              const vc = vt * Math.log(vt / (Math.SQRT2 * e.v.Is));
-              const zero = s.k(0);
-              // above the knee an exponential overshoots: move by
-              // the logarithm of the step instead
-              const far = s.op(
-                'and',
-                s.op('lt', s.k(vc), v),
-                s.op('lt', s.k(2 * vt), s.op('abs', s.sub(v, v0)))
+              // where the curve is about to rise, the line that
+              // touches it is still flat, and a step up along it
+              // goes far too high. The current on the line is the
+              // better guide: go to where the diode carries it.
+              // Below 0 V the curve has no rise to follow
+              const from = s.op('max', v0, s.k(0));
+              const steps = s.mul(s.sub(v, from), s.k(1 / vt));
+              const rise = s.mul(
+                s.k(vt),
+                s.op('log', s.add(one, steps))
               );
-              const pos = s.op('lt', zero, v0);
-              const arg = s.op(
-                'select',
-                pos,
-                s.add(
-                  one,
-                  s.mul(s.op('abs', s.sub(v, v0)), s.k(1 / vt))
-                ),
-                s.mul(s.op('max', v, s.k(vt)), s.k(1 / vt))
-              );
-              const lg = s.mul(s.k(vt), s.op('log', arg));
-              const damped = s.add(
-                s.op('select', pos, v0, zero),
+              const next = s.name(
                 s.op(
                   'select',
-                  s.op('and', pos, s.op('lt', v, v0)),
-                  s.neg(lg),
-                  lg
-                )
+                  s.op('lt', from, v),
+                  s.add(from, rise),
+                  v
+                ),
+                `v1_${nm}`
               );
-              const v1 = s.op('select', far, damped, v);
-              const v2 = s.op(
-                'select',
-                s.op('lt', v1, s.k(-80 * vt)),
-                s.op('max', v1, s.sub(v0, s.k(5))),
-                v1
-              );
-              guessUpdates[at] = {
-                next: s.name(v2, `v1_${nm}`),
-                ok: s.op('and', s.op('not', far), tol(v2, v0)),
-              };
+              guessUpdates[at] = { next, ok: tol(next, v0) };
             });
             return;
           }

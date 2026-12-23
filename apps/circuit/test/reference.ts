@@ -278,21 +278,15 @@ export function circuit() {
           for (const e of bent) {
             const was = e.g;
             if (e.kind === 'D') {
-              // an exponential overshoots: near and above its
-              // knee, move by the logarithm of the step
+              // a step up along the line that touches the curve
+              // goes far too high: take the current there, and the
+              // voltage at which the diode carries it
               const vt = e.v.n * VT;
               const v = V(e.a) - V(e.b);
-              const knee = vt * Math.log(vt / (Math.SQRT2 * e.v.Is));
-              e.g = v;
-              if (v > knee && Math.abs(v - was) > 2 * vt) {
-                const r = (v - was) / vt;
-                e.g =
-                  was > 0
-                    ? was + vt * Math.sign(r) * Math.log(1 + Math.abs(r))
-                    : vt * Math.log(Math.max(v, vt) / vt);
-                ok = false;
-              }
-              if (v < -80 * vt) e.g = Math.max(v, was - 5);
+              const from = Math.max(was, 0);
+              e.g =
+                v > from ? from + vt * Math.log(1 + (v - from) / vt) : v;
+              if (Math.abs(e.g - v) > 1e-7) ok = false;
             } else {
               const [lo, hi] = e.rails;
               const m = (hi + lo) / 2;

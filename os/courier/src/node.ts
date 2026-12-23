@@ -6,14 +6,12 @@
 
 import { Refused } from './authority.ts';
 import type { Worker } from './authority.ts';
-import { outgoing, deliver } from './replay.ts';
 import type { Admission, Home, Offer } from './home.ts';
-import { identity, planStops } from './plan.ts';
-import type { Guest } from '@go-go-golems/ctk-continuations';
+import { identity } from './plan.ts';
 import type { Open } from './engine.ts';
-import { Process } from './process.ts';
+import { compiled } from './kind.ts';
+import type { Kind, Stopped } from './kind.ts';
 import type { Request, Value } from './process.ts';
-import { services } from './services.ts';
 import type { Answer, Call } from './services.ts';
 
 /** what a node may ask: the home's methods, without the node's name, which the channel knows */
@@ -64,7 +62,9 @@ export function persistent(send: Send, patience: number): (message: Message) => 
 }
 
 export interface NodeOptions {
-  open: Open;
+  /** the engine for compiled programs, or another kind of program */
+  open?: Open;
+  kind?: Kind;
   /** whether to go on looking for work; asked between processes */
   more?: () => boolean;
   /** milliseconds between questions while there is none */
@@ -75,15 +75,15 @@ export interface NodeOptions {
 }
 
 /** Run processes for the home until `more` says stop. */
-export async function serve(ask: (message: Message) => Promise<unknown>, { open, more = () => true, idle = 50, saveEvery = Infinity, log = () => {} }: NodeOptions): Promise<void> {
-  const guests = new Map<string, Guest>();
-  const compiled = async (program: string): Promise<Guest> => {
-    if (!guests.has(program)) {
+export async function serve(ask: (message: Message) => Promise<unknown>, { open, kind = compiled(open), more = () => true, idle = 50, saveEvery = Infinity, log = () => {} }: NodeOptions): Promise<void> {
+  const texts = new Map<string, string>();
+  const code = async (program: string): Promise<string> => {
+    if (!texts.has(program)) {
       const text = await ask(['code', program]) as string;
       if (identity(text) !== program) throw new Error(`the program received is not ${program}`);
-      guests.set(program, planStops(text, services).lower());
+      texts.set(program, text);
     }
-    return guests.get(program)!;
+    return texts.get(program)!;
   };
   const started = new Map<string, number>();
   while (more()) {
@@ -97,7 +97,7 @@ export async function serve(ask: (message: Message) => Promise<unknown>, { open,
     started.set(job.incarnation, job.generation);
     log(`${job.process}: admitted, generation ${job.generation}${job.image ? `, from ${job.image.length} bytes` : ', at its entry'}`);
     try {
-      await run(ask, job, compiled, open, saveEvery, log);
+      await run(ask, job, await code(job.program), kind, saveEvery, log);
     } catch (e) {
       if (!(e instanceof Refused)) throw e;
       log(`${job.process}: ${e.message}`); // it is someone else's now
@@ -105,17 +105,16 @@ export async function serve(ask: (message: Message) => Promise<unknown>, { open,
   }
 }
 
-async function run(ask: (message: Message) => Promise<unknown>, job: Admission, compiled: (program: string) => Promise<Guest>, open: Open, saveEvery: number, log: (line: string) => void): Promise<void> {
+async function run(ask: (message: Message) => Promise<unknown>, job: Admission, program: string, kind: Kind, saveEvery: number, log: (line: string) => void): Promise<void> {
   const { process, generation } = job;
-  const guest = await compiled(job.program);
   const trap = async (error: unknown) => {
     const reason = (error as Error).message;
     await ask(['finish', process, generation, null, reason]);
     log(`${process}: ${reason}`);
   };
-  let p: Process;
+  let p: Stopped;
   try {
-    p = job.image ? Process.thaw(guest, open, job.image) : Process.start(guest, open, job.entry, job.args);
+    p = job.image ? kind.thaw(program, job.image) : kind.start(program, job.entry, job.args);
   } catch (error) {
     return trap(error);
   }
@@ -123,15 +122,15 @@ async function run(ask: (message: Message) => Promise<unknown>, job: Admission, 
     while (p.request) {
       const request: Request = p.request;
       let call: Call;
-      try { call = outgoing(p, request); } catch (error) { return trap(error); }
-      const { answer, move } = await ask(['request', process, generation, request.n, call]) as { answer: Answer; move?: string };
-      if (move !== undefined) {
+      try { call = kind.outgoing(p, request); } catch (error) { return trap(error); }
+      const { answer, move } = await ask(['request', process, generation, request.n, call]) as { answer?: Answer; move?: string };
+      if (!answer || move !== undefined) {
         const image = p.freeze();
-        await ask(['park', process, generation, image, move]);
-        log(`${process}: request ${request.n} (${request.op}), then to ${move} in ${image.length} bytes`);
+        await ask(['park', process, generation, image, move ?? '']);
+        log(`${process}: request ${request.n} (${request.op}), then ${answer ? `to ${move}` : 'it waits'} in ${image.length} bytes`);
         return;
       }
-      try { deliver(p, request, answer); } catch (error) { return trap(error); }
+      try { kind.deliver(p, request, answer); } catch (error) { return trap(error); }
       if (p.request && request.n >= job.replayThrough && request.n % saveEvery === 0)
         await ask(['save', process, generation, p.image()]);
     }

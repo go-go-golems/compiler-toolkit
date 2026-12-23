@@ -16,7 +16,7 @@ RelatedFiles:
       Note: The source as a gate fetch
 ExternalSources: []
 Summary: From a prototype outside the repository to apps/sqlite, its tests and its handout, with what failed on the way.
-LastUpdated: 2026-12-23T15:20:00-05:00
+LastUpdated: 2026-12-23T15:45:00-05:00
 WhatFor: Reviewing the change and resuming the work
 WhenToUse: Before continuing CTK-SQLITE-001
 ---
@@ -222,7 +222,7 @@ Following it from the repository root as a reader would, with nothing but its ow
 
 ## Step 6: Hand it over
 
-The branch became a pull request.
+The branch became pull request 132. While its first run was going on, two others were merged, so main went into the branch.
 
 ### Prompt Context
 
@@ -238,6 +238,8 @@ The branch became a pull request.
 
 - `npm test -w apps/sqlite` on the final tree: type check, 18 tests with `TK_CHECKS` off and 18 with it on.
 - `npm run -s gate -- test --base origin/main --suites test/apps/sqlite,typecheck/apps/sqlite,test/tools/gate,typecheck/tools/gate --here` on fe482a6: PASS after 2:49 with enforced file access ([06-gate.txt](../sources/06-gate.txt)). The files that were not committed then are those of this ticket.
+- The workflow's run 51429375152 downloaded the pinned archive, checked it and applied the patch. That closes the open point of step 2.
+- ed8f5a4f merges main with #129 and #130. The one conflict was in `package-lock.json`, where both sides had added a workspace in the same place. Both stay. `npm run plans:update -w tools/gate` changed nothing in the merged fixtures. `npm test -w apps/sqlite` passes with the changed Mid, and the same four gate suites pass again, in 3:19.
 
 ### Noteworthy decisions or failures
 
@@ -245,5 +247,4 @@ The branch became a pull request.
 
 ### Remaining requirements and next action
 
-- The workflow on GitHub is the first run that downloads the pinned archive for this app. If it fails there, look at `sqlite/manifest.json` first.
 - The narrowed checkpoint on uu and bling.

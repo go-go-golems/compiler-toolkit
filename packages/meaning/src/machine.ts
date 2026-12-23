@@ -10,12 +10,17 @@
 //   next     'shared'  back to one switch
 //            'own'     a switch at the end of every handler
 //            'tail'    every handler is a function, and calls the next one through the table, as a tail call
+//            'goto'    direct threading, with `ahead`: the first word of an instruction is its handler's code address
+//                      (mid's goto.ts), and every handler ends in a jump to the next one's
+//            'tailgoto' the same between functions: the address is that of a handler's function, which is entered by a
+//                      tail call with nothing to test
 //
 // The program exports `run(pc, registers)`, which gives what the code returns, and with `ahead` also
-// `decode(from, size, to, map)`, which writes the wide code at `to`; `map` is scratch space as large as the code.
+// `decode(from, size, to, map, labels)`, which writes the wide code at `to`; `map` is scratch space as large as the
+// code. With `goto`, `run(0, labels)` writes the handlers' addresses there, once, for `decode` to use.
 
-import { COLD, mid, typedParams } from '@go-go-golems/ctk-mid';
-import type { MidProgram } from '@go-go-golems/ctk-mid';
+import { COLD, computedGoto, createMid, mid, typedParams } from '@go-go-golems/ctk-mid';
+import type { MidProgram, ProgramOptions } from '@go-go-golems/ctk-mid';
 import type { AnyBuilder, AnyValue, Block } from '@go-go-golems/compiler-toolkit';
 import type { Field, Form, Machine } from './code.ts';
 import { onMid } from './lower.ts';
@@ -26,7 +31,7 @@ type V = AnyValue;
 
 export interface InterpreterOptions {
   decode?: 'each' | 'ahead';
-  next?: 'shared' | 'own' | 'tail';
+  next?: 'shared' | 'own' | 'tail' | 'goto' | 'tailgoto';
   /** memory in 64 KiB pages (default 16) */
   pages?: number;
   /**
@@ -42,12 +47,19 @@ export interface InterpreterOptions {
 const align = (t: ValType): number => (t === 'i64' || t === 'f64' ? 3 : 2);
 const isRegister = (f: Field): boolean => f.role === 'to' || f.role === 'from';
 
-/** an empty program with a memory, exported as `memory` */
-export const withMemory = (pages = 16) =>
-  mid.program({ mems: [{ limits: { min: pages, max: pages } }], exports: [{ name: 'memory', kind: 'memory', index: 0 }] });
+/** Mid with computed goto */
+export const GotoMid = createMid().use(computedGoto);
 
-export function interpreter(machine: Machine, { decode = 'each', next = 'shared', pages, specialize, into: p = withMemory(pages) }: InterpreterOptions = {}): MidProgram {
+/** whether the code has code addresses in it: those interpreters are written in `GotoMid`, and need `ahead` */
+export const addressed = (next: InterpreterOptions['next']): boolean => next === 'goto' || next === 'tailgoto';
+
+/** an empty program with a memory, exported as `memory`; `ir`: the Mid it is written in */
+export const withMemory = (pages = 16, ir?: ProgramOptions['ir']) =>
+  mid.program({ ir, mems: [{ limits: { min: pages, max: pages } }], exports: [{ name: 'memory', kind: 'memory', index: 0 }] });
+
+export function interpreter(machine: Machine, { decode = 'each', next = 'shared', pages, specialize, into: p = withMemory(pages, addressed(next) ? GotoMid : undefined) }: InterpreterOptions = {}): MidProgram {
   const ahead = decode === 'ahead', { forms, slot } = machine;
+  if (addressed(next) && !ahead) throw new TypeError(`interpreter: a code address needs a word of its own, so '${next}' goes with decode: 'ahead'`);
 
   /** one field of the instruction at pc; a register as its offset from the first one */
   const field = (b: AnyBuilder, pc: V, f: Field): V => {
@@ -97,6 +109,7 @@ export function interpreter(machine: Machine, { decode = 'each', next = 'shared'
     b[`${to.type}.store`](at(to), read(from[0]), { offset: 0, align: align(to.type) }); // a move
     on(following());
   }
+  const sig = p.typeIndex(['i32', 'i32'], ['i32']); // of a handler that is a function
   const last = (b: AnyBuilder): Block<any> => {
     const now = b.current, none = b.block('none');
     COLD.set(none, true);
@@ -105,16 +118,15 @@ export function interpreter(machine: Machine, { decode = 'each', next = 'shared'
     return none;
   };
 
-  if (next === 'tail') {
-    const sig = p.typeIndex(['i32', 'i32'], ['i32']);
+  if (next === 'tail' || next === 'tailgoto') {
     const go = (b: AnyBuilder, pc: V, registers: V): void => {
-      b['tail.call_indirect'](pc, registers, opcode(b, pc), { sig, table: 0 });
+      b[next === 'tail' ? 'tail.call_indirect' : 'tail.goto'](pc, registers, opcode(b, pc), { sig, table: 0 });
       b.ret(b['i32.const'](0));
     };
     const handles = forms.map(f => (p.tableIndex(`do ${f.name}`), p.declare(`do ${f.name}`, ['i32', 'i32'], ['i32'])));
     forms.forEach((form, k) => p.define(handles[k], (b, pc, registers) => handler(b, form, pc, b['ptr.fromint'](registers), to => go(b, to, registers), v => b.ret(v))));
     const run = p.declare('run', ['i32', 'i32'], ['i32']);
-    p.define(run, (b, pc, registers) => b.ret(b['call_indirect'](pc, registers, opcode(b, pc), { sig, table: 0, ty: 'i32' })));
+    p.define(run, (b, pc, registers) => go(b, pc, registers));
     p.exportFunction('run', run);
   } else {
     const own = specialize !== undefined, run = p.declare('run', Array(own ? 2 + specialize : 2).fill('i32'), ['i32']);
@@ -122,9 +134,18 @@ export function interpreter(machine: Machine, { decode = 'each', next = 'shared'
       const frame = own && b['frame.enter'](), registers = own ? b['stack.slot'](frame, { size: 256 * slot, align: 8 }) : b['ptr.fromint'](second);
       args.forEach((x, k) => b['i32.store'](b['ptr.add'](registers, b['i32.const'](k * slot)), x, { offset: 0, align: 2 }));
       const none = last(b), blocks = forms.map(f => b.block(f.name)), at = blocks.map(k => typedParams(b, k, ['i32'])[0]);
-      const choose = (pc: V): void => void b.switch(opcode(b, pc), blocks.map((k, i) => [i, k.to(pc)]), none.to());
+      const choose = (pc: V): void =>
+        void (next === 'goto' ? b.goto(opcode(b, pc), blocks.map((k, i) => [i, k.to(pc)])) : b.switch(opcode(b, pc), blocks.map((k, i) => [i, k.to(pc)]), none.to()));
       let on = choose;
-      if (next === 'shared') {
+      if (next === 'goto') {
+        const [tell, begin] = [b.block('tell'), b.block('begin')];
+        b.br(b['i32.eqz'](start), tell.to(), begin.to());
+        b.at(tell);
+        forms.forEach((_, i) => b['i32.store'](registers, b['goto.label']({ case: i }), { offset: 4 * i, align: 2 }));
+        b.ret(b['i32.const'](0));
+        b.at(begin);
+      }
+      if (next === 'shared' || next === 'goto') {
         const step = b.block('step'), [pc] = typedParams(b, step, ['i32']);
         b.jump(step.to(start));
         b.at(step);
@@ -144,8 +165,8 @@ export function interpreter(machine: Machine, { decode = 'each', next = 'shared'
   }
 
   if (ahead) {
-    const decoder = p.declare('decode', ['i32', 'i32', 'i32', 'i32'], []);
-    p.define(decoder, (b, from, size, to, map) => {
+    const decoder = p.declare('decode', ['i32', 'i32', 'i32', 'i32', 'i32'], []);
+    p.define(decoder, (b, from, size, to, map, labels) => {
       const c = (n: number): V => b['i32.const'](n), store = (p2: V, x: V, offset = 0) => b['i32.store'](p2, x, { offset, align: 2 });
       /** a loop over the packed code: `each` gets one instruction, where it is and where its wide form goes */
       const walk = (each: (form: Form, at: V, wide: V, entry: V) => void): void => {
@@ -164,7 +185,8 @@ export function interpreter(machine: Machine, { decode = 'each', next = 'shared'
       };
       walk((_, __, wide, entry) => store(entry, wide)); // where each instruction goes
       walk((form, at, wide, entry) => {
-        store(wide, c(form.number));
+        const number = c(form.number);
+        store(wide, next === 'goto' ? b['i32.load'](labels, { offset: 4 * form.number, align: 2 }) : next === 'tailgoto' ? b['tail.label'](number, { sig, table: 0 }) : number);
         for (const f of form.fields)
           if (isRegister(f)) store(wide, b['i32.shl'](b['i32.load8_u'](at, { offset: f.packed, align: 0 }), c(slot === 8 ? 3 : 2)), f.ahead);
           else if (f.role === 'target') store(wide, b['i32.load'](b['i32.add'](entry, b['i32.load'](at, { offset: f.packed, align: 2 })), { offset: 0, align: 2 }), f.ahead);

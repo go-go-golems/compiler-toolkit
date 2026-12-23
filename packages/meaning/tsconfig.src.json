@@ -2,7 +2,9 @@
   // src/ alone against plain ES2022 with no host types: the checks run wherever the toolkit does.
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": []
+    "types": [],
+    // here and not for the tests, which type-check the sources of ctk-run and ctk-backend along
+    "noUnusedLocals": true
   },
   "include": ["src"]
 }

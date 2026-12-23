@@ -15,7 +15,6 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noUnusedLocals": true,
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src", "test"]

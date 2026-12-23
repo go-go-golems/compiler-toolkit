@@ -84,6 +84,23 @@ Inspecting a handle or requesting help runs no compiler stage. A strategy callba
 | `plans` | Schedules with a seed variant where applicable and one delta variant per body occurrence |
 | `program` | Immutable execution plan with reverse edges for scheduling consumers |
 
+## Two experiments that extend the graph
+
+`withQuestion(graph, question)` from `@go-go-golems/ctk-datalog/demand` puts a stage between `bound` and `components`. It rewrites the rules so that only what a question needs is derived (magic sets). The planner and the database stay as they are, and because the question is an input relation, an open database can be asked something else by an ordinary update.
+
+```js
+import { answersOf, withQuestion } from '@go-go-golems/ctk-datalog/demand';
+
+const question = { name: 'path', args: ['a', null] };
+const asked = withQuestion(datalog.compiler('edge(a,b). edge(b,c). edge(x,y). path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).'), question);
+const some = datalog.open(asked.get('program'));
+console.log(some.relation(answersOf(question)).size); // 2
+some.apply(b => b.insert('question', 'x'));
+console.log(some.changes(answersOf(question)).added); // [ [ 'x', 'y' ] ]
+```
+
+`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as Mid functions over relations in linear memory. `evaluate(graph.get('mid'))` runs them once as WebAssembly. `npm run -s speed -w apps/datalog` compares it with the database on four workloads. On one shared x86-64 machine the evaluation took 1/36 to 1/66 of the database's time, and 1/7 to 1/17 with building the module and reading every row back as strings. It evaluates from the start only. Updates still belong to the database.
+
 ## Supported syntax
 
 ```text

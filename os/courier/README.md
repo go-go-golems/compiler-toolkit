@@ -85,12 +85,12 @@ import { Home, perform } from '@go-go-golems/ctk-courier';
 const home = new Home({ perform: (call, handles, files) => call.op === 'os.ask' ? null : perform(call, handles, files) });
 home.spawn({ process: 'p', program, entry: 'main', node: 'alpha' });
 // a worker runs p until it asks
-home.questions();                       // [{ process: 'p', n: 1, call: { op: 'os.ask', args: [1], … } }]
+home.questions();                       // [{ process: 'p', id: 1, call: { op: 'os.ask', args: [1], … } }]
 home.reply('p', 1, { results: [50] });  // p is offered to a worker again
 home.reply('p', 1, { results: [51] });  // Refused: the first answer counts
 ```
 
-While p waits it is an image in the store, and no worker holds it. The next worker asks request 1 again and hears the recorded answer, as after a recovery. `questions` reads and changes nothing.
+While p waits it is an image in the store, and no worker holds it. The next worker makes the same request again and hears the recorded answer, as after a recovery. `questions` reads and changes nothing. `id` counts the questions of a process, so an answer never reaches a question that somebody did not see.
 
 ### Programs that are not compiled
 
@@ -98,7 +98,7 @@ The home and `serve` only need a program that stops at numbered requests and is 
 
 ### A new version of a program
 
-`home.update(process, program, image, call)` continues a parked process as another program. The image is of the new program, has heard the answers recorded so far and waits for the next request, `call`. Whoever makes it vouches for that. For a compiled program this means running the new version from its entry against the journal's answers. The home checks the image and its request number, and offers of the old version are over.
+`home.update(process, program, image)` continues a parked process as another program. The image is of the new program, has heard the answers recorded so far and waits for the next request. Whoever makes it vouches for that. For a compiled program this means running the new version from its entry against the journal's answers. The home checks the image and its request number. Offers of the old version are over, and so is a question that was open: the next worker asks what the new version asks.
 
 ### Passive readers
 

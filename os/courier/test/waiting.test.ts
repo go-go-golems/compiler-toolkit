@@ -19,7 +19,7 @@ test('a process waits for a person as an image, and the first answer counts', as
   h.spawn({ process: 'p', program, entry: 'main', node: 'alpha' });
   await work(h);
   const [q] = h.questions();
-  assert.deepEqual([q.process, q.n, q.call.args], ['p', 1, [1]]);
+  assert.deepEqual([q.process, q.id, q.call.args], ['p', 1, [1]]);
   assert.deepEqual([h.work('alpha'), h.describe()[0].state], [null, 'parked']);
   h.reply('p', 1, { results: [50] });
   assert.throws(() => h.reply('p', 1, { results: [51] }), Refused);
@@ -84,9 +84,10 @@ test('another kind of program, and a new version of it for a process that waits'
   h.reply('p', 1, { results: [500] });
   const old = h.work('alpha')!;
   const next = list.thaw('["flour","knead","rest"]', new TextEncoder().encode('[500]'));
-  const update = () => h.update('p', '["flour","knead","rest"]', next.image(), list.outgoing(next, next.request!));
+  const update = () => h.update('p', '["flour","knead","rest"]', next.image());
   update();
   assert.equal(h.admit(a, old), null, 'an offer of the old version is over');
+  await work(h, a, list);
   assert.equal(asked(), 'knead');
   assert.throws(() => h.reply('p', 1, { results: [0] }), Refused);
   h.reply('p', 2, { results: [2] });
@@ -95,4 +96,25 @@ test('another kind of program, and a new version of it for a process that waits'
   h.reply('p', 3, { results: [3] });
   await work(h, a, list);
   assert.deepEqual(h.describe()[0].results, [500, 2, 3]);
+});
+
+test('an update takes back an open question, and does what the new program asks once', async () => {
+  let done = 0;
+  const h = new Home({ kind: list, perform: call => new TextDecoder().decode(call.data).startsWith('do') ? { results: [++done] } : null });
+  h.spawn({ process: 'p', program: '["mix"]', entry: 'main', node: 'alpha' });
+  await work(h, a, list);
+  const [mix] = h.questions();
+  h.update('p', '["do weigh","knead"]', new TextEncoder().encode('[]'));
+  assert.throws(() => h.reply('p', mix.id, { results: [1] }), Refused);
+  await work(h, a, list);
+  assert.equal(done, 1);
+  // the same request number as before is another question now
+  h.update('p', '["do weigh","rest"]', new TextEncoder().encode('[1]'));
+  await work(h, a, list);
+  const [rest] = h.questions();
+  assert.deepEqual([new TextDecoder().decode(rest.call.data), done], ['rest', 1]);
+  assert.throws(() => h.reply('p', rest.id - 1, { results: [1] }), Refused);
+  h.reply('p', rest.id, { results: [2] });
+  await work(h, a, list);
+  assert.deepEqual(h.describe()[0].results, [1, 2]);
 });

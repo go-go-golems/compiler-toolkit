@@ -65,3 +65,12 @@ An early version of that test hung in some runs. The cause was in the test: it s
 `npx tsc -p` for `os/courier`, `os/glass`, `os/continuum` and `os/keys`. The tests of `os/courier`, `os/glass`, `os/continuum`, `os/keys` and `packages/continuations`, with `TK_CHECKS` off and on, on x86-64 only.
 
 `npm run -s gate -- test --base origin/main --here` passed all 25 items of its x86-64 part. The machine I worked on cannot reach uu or bling, so `test/os/courier` on AArch64 and a checkpoint have not run.
+
+## Step 2: Two mistakes that the automatic review found
+
+The Codex review of [#135](https://github.com/go-go-golems/compiler-toolkit/pull/135) at `b567b40` had two findings, and both were right.
+
+- `update` called `perform` for the new version's request and dropped the answer. The next worker then had it performed again. `update` no longer takes the request and performs nothing. The worker makes the request as usual.
+- `reply` checked only the request number. After an update, a device that still showed the old question could answer the new one, because both had the same number. Questions now have an `id` of their own.
+
+The new test "an update takes back an open question, and does what the new program asks once" covers both.

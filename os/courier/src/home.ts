@@ -68,8 +68,10 @@ interface Record_ {
   n: number;
   /** the requests performed since the image was made, and the one the image waits for if it was */
   performed: Record<number, Performed>;
-  /** the request it waits for that only `reply` can answer */
-  open: { n: number; call: Call } | null;
+  /** the questions it has asked so far: requests that only `reply` can answer */
+  asked: number;
+  /** the one that has no answer yet */
+  open: { id: number; n: number; call: Call } | null;
   handles: Record<number, Handle>;
   output: string;
   results: Value[] | null;
@@ -102,7 +104,7 @@ export type Decision =
   | { t: 'park'; process: string; image: Uint8Array; n: number; to: string }
   | { t: 'save'; process: string; image: Uint8Array; n: number }
   | { t: 'offer'; process: string; to: string }
-  | { t: 'update'; process: string; program: string; image: Uint8Array; n: number; open: { n: number; call: Call } | null }
+  | { t: 'update'; process: string; program: string; image: Uint8Array; n: number }
   | { t: 'finish'; process: string; results: Value[] | null; trap: string | null }
   | { t: 'recover'; process: string; to: string };
 
@@ -227,25 +229,27 @@ export class Home {
     if (text === undefined) throw new Refused(`no program ${program}`);
     return text;
   }
-  /** The questions that wait for an answer from outside. */
-  questions(): { process: string; n: number; call: Call }[] {
-    return [...this.processes].flatMap(([process, p]) => p.open ? [{ process, ...structuredClone(p.open) }] : []);
+  /** The questions that wait for an answer from outside. `id` counts the questions of a process. */
+  questions(): { process: string; id: number; call: Call }[] {
+    return [...this.processes].flatMap(([process, { open }]) => open ? [{ process, id: open.id, call: structuredClone(open.call) }] : []);
   }
-  /** Answer question `n`. The first answer counts: a second one, or one to an older question, is refused. */
-  reply(process: string, n: number, answer: Answer): void {
+  /** Answer question `id`. The first answer counts: a second one is refused, and one to a question that an update took
+   * back. */
+  reply(process: string, id: number, answer: Answer): void {
     const { open } = this.get(process);
-    if (open?.n !== n) throw new Refused(`${process} does not wait for an answer to question ${n}`);
-    this.commit({ t: 'perform', process, n, call: open.call, answer });
+    if (open?.id !== id) throw new Refused(`${process} does not wait for an answer to question ${id}`);
+    this.commit({ t: 'perform', process, n: open.n, call: open.call, answer });
   }
   /** Continue a process as another program, a new version of its own perhaps. `image` is of that program and waits for
-   * the process's next request, which is `call`. Whoever makes the image vouches that it continues the same work: it has
-   * heard the answers recorded so far. Refused while a worker has the process. */
-  update(process: string, program: string, image: Uint8Array, call: Call): void {
+   * the process's next request. Whoever makes it vouches that it continues the same work: it has heard the answers
+   * recorded so far. An open question is taken back, and the next worker asks what the new program asks. Refused while a
+   * worker has the process. */
+  update(process: string, program: string, image: Uint8Array): void {
     const p = this.get(process);
     if (p.state !== 'parked') throw new Refused(`${process} is ${p.state}`);
     const { entry, n } = this.kind.waits(program, image);
     if (entry !== p.entry || n !== p.n + 1) throw new Refused(`the image waits for request ${n} of ${entry}`);
-    this.commit({ t: 'update', process, program, image, n, open: this.perform(call, p.handles, this.files) ? null : { n, call } });
+    this.commit({ t: 'update', process, program, image, n });
   }
   /** Perform request `n` of a process, or repeat the answer it got. `move`: continue on that node instead. No answer:
    * it comes from outside, and until then the process is to be parked. */
@@ -336,7 +340,7 @@ export class Home {
       this.programs.set(program, c.program);
       this.processes.set(c.process, {
         incarnation: c.incarnation, revision: 1, replayThrough: 0, program, entry: c.entry, args: c.args, state: 'parked', node: c.node, from: null, worker: null, generation: 0,
-        image: null, checkpoint: 0, admittedImage: null, n: 0, performed: {}, open: null, handles: {}, output: '', results: null, trap: null,
+        image: null, checkpoint: 0, admittedImage: null, n: 0, performed: {}, asked: 0, open: null, handles: {}, output: '', results: null, trap: null,
       });
       return;
     }
@@ -346,7 +350,7 @@ export class Home {
         Object.assign(p, { state: 'running', replayThrough: p.n, admittedImage: p.image, worker: c.worker, generation: p.generation + 1 });
         break;
       case 'ask':
-        p.open = { n: c.n, call: c.call };
+        p.open = { id: ++p.asked, n: c.n, call: c.call };
         break;
       case 'perform':
         p.open = null;
@@ -371,7 +375,7 @@ export class Home {
         break;
       case 'update':
         this.programs.set(identity(c.program), c.program);
-        Object.assign(p, { program: identity(c.program), revision: p.revision + 1, image: c.image, checkpoint: c.n, performed: {}, open: c.open });
+        Object.assign(p, { program: identity(c.program), revision: p.revision + 1, image: c.image, checkpoint: c.n, performed: {}, open: null });
         break;
       case 'recover':
         Object.assign(p, { revision: p.revision + 1, state: 'parked', admittedImage: null, from: null, node: c.to, worker: null });

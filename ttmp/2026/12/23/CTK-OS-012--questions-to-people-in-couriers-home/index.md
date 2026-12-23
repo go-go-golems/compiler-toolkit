@@ -32,9 +32,9 @@ Courier's home performs every request at once. An application that asks people t
 ## Decisions
 
 - **The process is parked while it waits.** The home records the question (`ask`), and the worker parks the image. No worker, lease or timer is tied up while a person is busy. The answer is recorded as the request's `perform`, so the next worker hears it through the replay that already exists for recovery.
-- **The first answer counts.** `reply(process, n, answer)` names the question's number. A second device's answer to the same question is refused.
+- **The first answer counts.** `reply(process, id, answer)` names the question. `id` counts the questions of a process. It is not the request number, because an update can put another question under the same number.
 - **The kind of program is a parameter.** The home used the compiler in two places, to check a program and to read the request number from an image. `kind.ts` names these two and the four things a worker does. Compiled programs stay the default.
-- **An update is one record.** The home checks only that the image waits for the next request. Replaying the old answers against the new version is left to the caller, because it needs rules about which answer belongs to which question.
+- **An update is one record, and does nothing by itself.** The home checks only that the image waits for the next request. A question that was open is taken back. The next worker makes the request of the new version, so it is performed once, like every other. Replaying the old answers against the new version is left to the caller, because it needs rules about which answer belongs to which question.
 
 ## Open
 

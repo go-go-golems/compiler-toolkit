@@ -184,7 +184,10 @@ export function circuit() {
       return { names: [...names], parts: parts.map((e) => ({ ...e })) };
     },
 
-    /** voltages over time, one array per probe, and mean tries */
+    /**
+     * voltages over time, one array per probe; the mean number of
+     * tries, and the steps that ended before two tries agreed
+     */
     run(o: RunOptions) {
       C.net();
       const n = layout();
@@ -193,6 +196,7 @@ export function circuit() {
       const h = 1 / (o.fs * over);
       let x = new Float64Array(n);
       let tries = 0;
+      let stuck = 0;
       let rule = 0;
       const V = (i: number) => (i ? x[i - 1] : 0);
       const bent = parts.filter((e) => e.kind === 'D' || e.rails);
@@ -308,6 +312,7 @@ export function circuit() {
             }
           }
           if (ok) break;
+          if (it === 79) stuck++;
         }
         for (const e of parts) {
           if (e.kind === 'C') {
@@ -335,7 +340,7 @@ export function circuit() {
         }
         for (const p of o.probe) out[p][i] = V(names.indexOf(p));
       }
-      return { out, tries: tries / (o.n * over) };
+      return { out, stuck, tries: tries / (o.n * over) };
     },
 
     /**

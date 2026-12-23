@@ -59,7 +59,10 @@ export function randomCircuit(seed: number) {
 }
 
 export interface Verdict {
-  /** 'unsettled': the reference itself finds no steady answer */
+  /**
+   * 'unsettled': the reference itself finds no answer, because
+   * its tries do not agree or the voltages run away
+   */
   what: 'same' | 'differs' | 'unsettled' | 'refused';
   /** the largest difference, as a part of the peak */
   off: number;
@@ -99,7 +102,7 @@ export function check(seed: number, n = 2400): Verdict {
     const d = Math.abs(got.out[0][0][i] - v);
     if (!(d <= off)) off = d;
   });
-  const settled = Number.isFinite(peak) && want.tries < 40;
+  const settled = peak < 1e6 && !want.stuck;
   return {
     what: !settled
       ? 'unsettled'

@@ -30,7 +30,6 @@ const IGNORED = new Set([
   'IfEmpty',
   'AggFinal',
   'NewRowid',
-  'Blob',
   'Filter',
   'FilterAdd',
 ]);
@@ -61,6 +60,8 @@ export function lift({ ops, columns, root }: Decoded): Program {
     const { p4 } = ops[pc];
     return p4 && 'text' in p4 ? p4.text : null;
   };
+  /** A Bloom filter starts as a Blob without content. A Blob with content is a value. */
+  const makesFilter = (pc: number) => ops[pc].op === 'Blob' && !ops[pc].p4;
   // A block starts wherever a jump can land.
   const landings = new Set(
     ops.flatMap(o => (o.op === 'Goto' || (o.jump && !['InitCoroutine', 'Yield', 'Init'].includes(o.op)) ? [o.p2] : [])),
@@ -117,9 +118,16 @@ export function lift({ ops, columns, root }: Decoded): Program {
         parameter: (b, block) => b.params(block, 1)[0],
         initial: b => b.const({ value: null }),
       });
-      const read = (r: string | number) => ssa.readVar(variable(r), b.current as Block) as V;
+      let address = 0; // of the operation that is being read
+      const readFirst = new Map<string | number, number>();
+      const written = new Set<string | number>();
+      const read = (r: string | number) => {
+        if (!readFirst.has(r)) readFirst.set(r, address);
+        return ssa.readVar(variable(r), b.current as Block) as V;
+      };
       let addresses: Map<number | string, number>; // the registers that hold one here
       const write = (r: string | number, v: AnyValue) => {
+        written.add(r);
         addresses.delete(r);
         ssa.writeVar(variable(r), b.current as Block, v as V);
       };
@@ -185,19 +193,22 @@ export function lift({ ops, columns, root }: Decoded): Program {
         }
       }
       for (const block of b.fn.blocks) if (block !== b.fn.entry && !ssa.sealed.has(block)) ssa.seal(block);
+      // SQLite never reads a register that has no value. So an operation that gives it one was passed over here.
+      for (const [r, pc] of readFirst) if (!written.has(r)) unread(pc, 'register ' + r + ' never gets a value');
 
       /** One operation. True if it ends the block. */
       function step(pc: number, known: Map<number | string, number>): boolean {
         const o = ops[pc];
         const { op, p1, p2, p3 } = o;
         const c = on.get(p1)!;
+        address = pc;
         b.loc(String(pc));
         const ask = (kind: string, own: readonly AnyValue[], yes: number, no: number, attrs = {}): true => {
           b.branch(kind, own as V[], [state(yes, known), state(no, known)], attrs);
           ssa.edgesOut();
           return true;
         };
-        if (IGNORED.has(op)) return false;
+        if (IGNORED.has(op) || makesFilter(pc)) return false;
         switch (op) {
           // control
           case 'Init':
@@ -211,8 +222,8 @@ export function lift({ ops, columns, root }: Decoded): Program {
           case 'Once': {
             let next = pc + 1;
             while (ops[next].op === 'Explain') next++;
-            // What stands behind a Once can only be there to fill a Bloom filter.
-            if (known.has('once' + pc) || ops[next].op === 'Blob') {
+            // If a Bloom filter is made here, everything behind the Once is there to fill it.
+            if (known.has('once' + pc) || makesFilter(next)) {
               leave(p2, known);
               return true;
             }

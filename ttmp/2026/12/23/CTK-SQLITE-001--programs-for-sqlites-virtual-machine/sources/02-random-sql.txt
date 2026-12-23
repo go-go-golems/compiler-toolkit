@@ -2,31 +2,32 @@ $ npm run -s fuzz -w apps/sqlite -- sql 6000 2026
 ┌───────────────────────────────────────────────────────────────────────────────────────────┬────────┐
 │ (index)                                                                                   │ Values │
 ├───────────────────────────────────────────────────────────────────────────────────────────┼────────┤
-│ compiled                                                                                  │ 3247   │
-│ not compiled: a conversion: % = convert % to integer                                      │ 49     │
-│ not compiled: a conversion: % = convert % to numeric                                      │ 877    │
-│ not compiled: a conversion: % = convert % to real                                         │ 90     │
-│ not compiled: a list that starts again inside a loop                                      │ 314    │
-│ not compiled: a set that is read in order                                                 │ 78     │
-│ not compiled: an integer and an equal real                                                │ 79     │
-│ not read: operation, Count, is not read yet                                               │ 113    │
-│ not read: operation, IdxGE, is not read yet                                               │ 3      │
-│ not read: operation, IfNot, is not read yet                                               │ 174    │
-│ not read: operation, Last, is not read yet                                                │ 10     │
-│ not read: operation, MustBeInt, is not read yet                                           │ 16     │
-│ not read: operation, Ne: a collation of its own                                           │ 170    │
-│ not read: operation, NullRow: an outer join                                               │ 9      │
-│ not read: operation, OpenAutoindex: its rows are sorted in a way of their own             │ 16     │
-│ not read: operation, OpenDup, is not read yet                                             │ 18     │
-│ not read: operation, OpenEphemeral: its rows are sorted in a way of their own             │ 88     │
-│ not read: operation, OpenRead: its table or index is not a plain one of the main database │ 86     │
-│ not read: operation, SeekGT, is not read yet                                              │ 16     │
-│ not read: operation, SeekHit, is not read yet                                             │ 12     │
-│ not read: operation, SeekScan, is not read yet                                            │ 3      │
-│ not read: operation, Sequence, is not read yet                                            │ 532    │
+│ compiled                                                                                  │ 2981   │
+│ not compiled: a conversion: % = convert % to integer                                      │ 43     │
+│ not compiled: a conversion: % = convert % to numeric                                      │ 1055   │
+│ not compiled: a conversion: % = convert % to real                                         │ 50     │
+│ not compiled: a list that starts again inside a loop                                      │ 301    │
+│ not compiled: a set that is read in order                                                 │ 42     │
+│ not compiled: an integer and an equal real                                                │ 106    │
+│ not read: operation, Blob, is not read yet                                                │ 298    │
+│ not read: operation, Count, is not read yet                                               │ 117    │
+│ not read: operation, IdxGE, is not read yet                                               │ 6      │
+│ not read: operation, IfNot, is not read yet                                               │ 102    │
+│ not read: operation, Last, is not read yet                                                │ 21     │
+│ not read: operation, MustBeInt, is not read yet                                           │ 24     │
+│ not read: operation, Ne: a collation of its own                                           │ 105    │
+│ not read: operation, NullRow: an outer join                                               │ 13     │
+│ not read: operation, OpenAutoindex: its rows are sorted in a way of their own             │ 19     │
+│ not read: operation, OpenDup, is not read yet                                             │ 13     │
+│ not read: operation, OpenEphemeral: its rows are sorted in a way of their own             │ 66     │
+│ not read: operation, OpenRead: its table or index is not a plain one of the main database │ 82     │
+│ not read: operation, SeekGT, is not read yet                                              │ 20     │
+│ not read: operation, SeekHit, is not read yet                                             │ 8      │
+│ not read: operation, SeekScan, is not read yet                                            │ 1      │
+│ not read: operation, Sequence, is not read yet                                            │ 527    │
 │ queries                                                                                   │ 6000   │
-│ rows                                                                                      │ 64255  │
-│ sent back improved                                                                        │ 4734   │
-│ sent back                                                                                 │ 4734   │
+│ rows                                                                                      │ 52473  │
+│ sent back improved                                                                        │ 4578   │
+│ sent back                                                                                 │ 4578   │
 └───────────────────────────────────────────────────────────────────────────────────────────┴────────┘
 exit 0

@@ -17,11 +17,14 @@ interface Common {
   /** Another cursor on the same storage. A set or a list is created by the first cursor on it. */
   readonly shares?: Cursor;
 }
-/** What the schema says about a column: the type it prefers, as SQLite's letter, and whether it can be NULL. */
+/** What the schema says about a column. */
 export interface Column {
   readonly name: string;
+  /** The type it prefers, as SQLite's letter: A for none, B for text, C to E for numbers. */
   readonly affinity: string;
   readonly notNull: boolean;
+  /** SQL compares it by a collation of its own, such as NOCASE. */
+  readonly collated: boolean;
 }
 /** How a table can be read: all its rows, or by an index whose leading columns are the key. */
 export interface Path {

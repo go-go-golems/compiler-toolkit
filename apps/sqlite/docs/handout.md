@@ -1033,13 +1033,19 @@ r(X,X) :- h(4,Y,X).
 r(X,4) :- h(W,6,X).
 ```
 
-It means nothing, and that is its strength. It has constants in odd places, variables that occur twice in one atom, and a head that repeats a variable. The tables are random too: with and without a primary key, with columns that were added later, and with indexes that a program must not use because they leave out rows. For SQL the generator writes joins, `DISTINCT`, `IN`, `count(*)` and recursive queries.
+It means nothing, and that is its strength. It has constants in odd places, variables that occur twice in one atom, and a head that repeats a variable. The tables are random too: with and without a primary key, with columns that were added later, and with indexes that a program must not use because they leave out rows. Half of the programs run on tables whose columns have types and hold NULL, blobs and texts that look like numbers. For SQL the generator writes joins, `DISTINCT`, `IN`, `count(*)` and recursive queries.
 
-Everything depends on one number, the seed, so a failing case can be repeated exactly. In the last long run, 1,500 programs with 4,500 questions and 6,000 SQL queries gave the same rows in every way that was possible for them. Of the SQL queries, SQLite's plan could be read back for 79%, and compiled for 54%.
+Everything depends on one number, the seed, so a failing case can be repeated exactly. In the last long run, 3,000 programs with 9,000 questions and 6,000 SQL queries gave the same rows in every way that was possible for them. Of the SQL queries, SQLite's plan could be read back for 76%, and compiled for 50%.
 
 ### Do the tests notice anything?
 
 Tests that never fail prove little. So we did the opposite and broke the code on purpose, in 27 places, one at a time. A few hundred random programs noticed 14 of the changes. They missed, for example, a wrong use of the flag from chapter 8 and a 1.0 that comes back as 1, because such cases are rare in random programs. Small tests written by hand notice 11 more. Most of those tests were only written because this experiment asked for them. The last two changes make the program slower, not wrong.
+
+### What random programs cannot find
+
+They only find mistakes in what they contain. The first review of this code found two wrong answers that no test had seen. A blob written into a query came back as NULL, and a key declared as `INTEGER PRIMARY KEY DESC` came back as 1, 2, 3. No random query had contained a blob, and no random table had such a key. Looking for more of the same kind found two others, in columns of type `ANY` and in the SQL that is made from rules.
+
+The generators make all of this now. The old code fails on what they make within the first thirty programs. So if you find a mistake that the random tests missed, change the generator until it finds the mistake too, and then correct the code.
 
 ### Mistakes that were found
 
@@ -1053,6 +1059,8 @@ Tests that never fail prove little. So we did the opposite and broke the code on
 | Old rows had NULL in a column that has a default. | `ALTER TABLE` does not change the rows that are already there. SQLite adds the default when it reads them. | What is stored and what is read are not always the same. |
 | 1.0 came back as 1. | To save space, SQLite stores whole numbers in a column of type `REAL` as integers and turns them back when it reads them. | The same lesson again. |
 | The checker accepted a lookup that starts at one key and stops at another. | The question in the IR is whether a row begins with the key. SQLite only asks whether it comes after the key. The two agree only if no row before the key can be there. | When you use an operation for less than it does, check that the difference cannot matter. |
+| A blob in a query came back as NULL. | The reader skipped every `Blob` operation, because Bloom filters start with one. Here it was the value, and its register stayed empty. | Skip an operation only if nothing reads what it leaves behind. |
+| A key came back as 1, 2, 3. | An `INTEGER PRIMARY KEY` is the rowid. With `DESC` behind it, it is not. | Do not work out again what SQLite already knows. The function `ctk_column` asks it. |
 
 ### Checks that come before the comparisons
 
@@ -1061,7 +1069,7 @@ The comparisons come last. Before them, simpler checks find simpler mistakes. Th
 The points to keep:
 
 - Several independent ways to the same answer are the best evidence there is for a compiler.
-- Random programs find what nobody thought of, and small tests by hand cover what is too rare for them.
+- Random programs find what nobody thought of, but only among the things that the generator makes. Small tests by hand cover what is too rare for them.
 - Breaking the code on purpose shows whether the tests are worth anything.
 - When you replace a data structure, write down everything it did, including what nobody asked for.
 

@@ -73,11 +73,7 @@ function run(db: Database, source: string, isSql: boolean): void {
     const g = rules(db, source);
     if (options.goal) g.set('goal', options.goal);
     ways.push(
-      [
-        'as SQL',
-        () =>
-          db.prepare(toSql(g.get('program'), { goal: g.get('goal')!, columns: t => db.columnsOf(t).map(c => c.name) })),
-      ],
+      ['as SQL', () => db.prepare(toSql(g.get('program'), { goal: g.get('goal')!, columns: t => db.columnsOf(t) }))],
       [
         'bytecode',
         () => {

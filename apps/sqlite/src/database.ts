@@ -46,6 +46,7 @@ interface Exports {
     names: number,
     title: number,
   ): number;
+  ctk_column(db: number, table: number, column: number): number;
   ctk_program(statement: number, out: number, most: number): number;
   ctk_p4text(statement: number, address: number): number;
   ctk_opname(op: number): number;
@@ -272,20 +273,21 @@ export class Database {
   /** A table and its indexes. `plain` ones hold every row, sorted by columns that are compared as they are. */
   #describe(name: string) {
     const table = quote(name);
-    const info = this.all(
-      `SELECT name, type, pk, "notnull", hidden FROM pragma_table_xinfo(${table}, 'main') ORDER BY cid`,
-    );
+    const info = this.all(`SELECT name, pk, "notnull", hidden FROM pragma_table_xinfo(${table}, 'main') ORDER BY cid`);
     const [listed] = this.all(`SELECT type, wr FROM pragma_table_list(${table}) WHERE schema = 'main'`);
     // A view, a virtual table or a generated column.
-    if (!listed || listed[0] !== 'table' || info.some(c => c[4])) return undefined;
+    if (!listed || listed[0] !== 'table' || info.some(c => c[3])) return undefined;
     const clustered = Boolean(listed[1]);
-    const keys = info.filter(c => c[2]);
-    const rowid =
-      !clustered && keys.length === 1 && /^integer$/i.test(String(keys[0][1])) ? info.indexOf(keys[0]) : undefined;
-    const columns: Column[] = info.map(([column, type, pk, notNull], i) => ({
+    const at = this.#put(name);
+    const facts = info.map((_, i) => this.exports.ctk_column(this.#db, at, i));
+    this.exports.free(at);
+    const alias = facts.findIndex(fact => fact & 256);
+    const rowid = alias < 0 ? undefined : alias;
+    const columns: Column[] = info.map(([column, pk, notNull], i) => ({
       name: String(column),
-      affinity: affinityOf(String(type)),
+      affinity: String.fromCharCode(facts[i] & 255),
       notNull: Boolean(notNull) || i === rowid || (clustered && Boolean(pk)),
+      collated: Boolean(facts[i] & 512),
     }));
     const indexes = this.all(`SELECT name, origin, partial FROM pragma_index_list(${table}, 'main') ORDER BY seq`).map(
       ([index, origin, partial]) => {
@@ -451,14 +453,6 @@ export class Statement {
 
 function unknown(why: string): never {
   throw Error(why);
-}
-
-/** The type a column prefers, from the type it is declared with (sqlite.org/datatype3.html, section 3.1). */
-function affinityOf(type: string): string {
-  if (/int/i.test(type)) return 'D';
-  if (/char|clob|text/i.test(type)) return 'B';
-  if (/blob/i.test(type) || !type) return 'A';
-  return /real|floa|doub/i.test(type) ? 'E' : 'C';
 }
 
 // A JavaScript function gets into a function table through a module that imports it and exports it again.

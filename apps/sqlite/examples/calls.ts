@@ -65,8 +65,7 @@ function compare(title: string, ways: Record<string, () => Statement>): void {
 const byRules = (title: string, source: string) => {
   const g = rules(db, source);
   compare(title, {
-    "SQLite's SQL": () =>
-      db.prepare(toSql(g.get('program'), { goal: g.get('goal')!, columns: t => db.columnsOf(t).map(c => c.name) })),
+    "SQLite's SQL": () => db.prepare(toSql(g.get('program'), { goal: g.get('goal')!, columns: t => db.columnsOf(t) })),
     'the rules as bytecode': () => db.prepare(g.get('bytecode')),
     compiled: () =>
       prepareCompiled(db, g.get('kept'), {

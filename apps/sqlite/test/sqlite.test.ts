@@ -22,7 +22,7 @@ import {
   Unread,
 } from '../src/index.ts';
 import type { Database, ListCursor, Program, Row, SetCursor, TableCursor, Value } from '../src/index.ts';
-import { checkQuery, checkRules, loop, program, Random, randomData } from './random.ts';
+import { checkQuery, checkRules, checkValues, loop, program, Random, randomData } from './random.ts';
 import type { Counts } from './random.ts';
 
 const REACH = 'reach(X, Y) :- link(X, Y). reach(X, Z) :- reach(X, Y), link(Y, Z).';
@@ -61,7 +61,7 @@ test('one question, four ways: SQL, bytecode, compiled, and SQL compiled', () =>
       .join(' '),
     TWELVE,
   ); // the set is sorted
-  const sql = db.prepare(toSql(g.get('program'), { goal: 'reach', columns: t => db.columnsOf(t).map(c => c.name) }));
+  const sql = db.prepare(toSql(g.get('program'), { goal: 'reach', columns: t => db.columnsOf(t) }));
   assert.deepEqual(statement.drain(), sql.drain());
   let compilations = 0;
   const compiled = prepareCompiled(db, g.get('kept'), {
@@ -131,10 +131,7 @@ test('rules that no single SQL statement can say: a pointer analysis', () => {
     field(A, F, B) :- store(X, F, Y), points(X, A), points(Y, B).
     points(D, B) :- load(D, X, F), points(X, A), field(A, F, B).`,
   );
-  assert.throws(
-    () => toSql(g.get('program'), { goal: 'points', columns: t => db.columnsOf(t).map(c => c.name) }),
-    NotSql,
-  );
+  assert.throws(() => toSql(g.get('program'), { goal: 'points', columns: t => db.columnsOf(t) }), NotSql);
   const want = ['alias|object', 'p|object', 'q|value', 'r|value'];
   assert.deepEqual(text(rowsOf(db, g.get('bytecode'))), want);
   assert.deepEqual(text(compiledRows(db, g.get('kept'))), want);
@@ -246,6 +243,55 @@ test("SQLite's plan read back: coroutines are gone, tables are opened once, the 
       ),
     NotCompiled,
   );
+  db.close();
+});
+
+test('a blob in a query, a key that is not the rowid, and a column that keeps its values', () => {
+  const db = example();
+  // A Bloom filter starts with a Blob too, and that one can be left out.
+  for (const sql of ["SELECT x'0102'", "SELECT a FROM link WHERE b = x'62'"])
+    assert.throws(() => query(db, sql).get('lifted'), /Blob, is not read yet/);
+
+  db.exec(`CREATE TABLE k(id INTEGER PRIMARY KEY DESC, v); INSERT INTO k VALUES (42, 'x'), (7, 'y'), (NULL, 'z');
+    CREATE TABLE s(a ANY, b INTEGER) STRICT; INSERT INTO s VALUES ('12', 12), (12, 12), ('x', 3);`);
+  for (const sql of [
+    'SELECT rowid, id, v FROM k',
+    'SELECT p.v FROM k p JOIN k q ON p.id = q.id',
+    'SELECT a FROM s WHERE a = b',
+  ])
+    assert.deepEqual(rowsOf(db, query(db, sql).get('bytecode')), db.all(sql), sql);
+  const g = rules(db, 'p(X, Y) :- k(X, Y).');
+  for (const rows of [rowsOf(db, g.get('bytecode')), compiledRows(db, g.get('kept'))])
+    assert.deepEqual(text(rows), text(db.all('SELECT id, v FROM k')));
+  db.close();
+});
+
+test('SQL made from rules finds NULL, converts nothing and does not fold case', () => {
+  const db = example().exec(`CREATE TABLE m(t TEXT COLLATE NOCASE, n INTEGER, r REAL);
+    INSERT INTO m VALUES ('3', 3, NULL), ('k', 4, NULL), ('K', 9007199254740993, 2.5);`);
+  const g = rules(
+    db,
+    'p(X) :- m(X, X, Y). p(X) :- m(Y, X, Z), m(V, W, Z), link(A, V). q(X) :- m(X, Y, Z). q(X) :- m(Y, Z, X).',
+  );
+  const columns = (table: string) => db.columnsOf(table);
+  assert.equal(
+    toSql(g.get('program'), { goal: 'p', columns }),
+    `WITH RECURSIVE "p"("c0") AS (
+  SELECT t0."t" COLLATE BINARY FROM "m" AS t0 WHERE +t0."n" IS +t0."t" COLLATE BINARY
+  UNION SELECT t0."n" FROM "m" AS t0, "m" AS t1, "link" AS t2 WHERE t1."r" IS t0."r" AND +t2."b" = +t1."t" COLLATE BINARY),
+"q"("c0") AS (
+  SELECT t0."t" COLLATE BINARY FROM "m" AS t0
+  UNION SELECT +t0."r" FROM "m" AS t0)
+SELECT "c0" FROM "p"`,
+  );
+  for (const [goal, rows] of [
+    ['p', []],
+    ['q', ['2.5', '3', 'K', 'k', 'null']],
+  ] as const) {
+    g.set('goal', goal);
+    assert.deepEqual(text(rowsOf(db, g.get('bytecode'))), rows);
+    assert.deepEqual(text(db.all(toSql(g.get('program'), { goal, columns }))), rows);
+  }
   db.close();
 });
 
@@ -367,6 +413,17 @@ test('random rules agree with apps/datalog: as bytecode, compiled, and as SQL', 
     'sets as hash tables',
     'programs with mutual recursion',
   ])
+    assert.ok(counts[what] > 10, what);
+  db.close();
+});
+
+test('random rules over columns of every type, with NULL, blobs and texts that look like numbers', t => {
+  const db = openDatabase();
+  const r = new Random(7);
+  const counts: Counts = {};
+  for (let i = 0; i < 60; i++) checkValues(db, r, counts);
+  t.diagnostic(JSON.stringify(counts));
+  for (const what of ['as bytecode', 'compiled', 'compiled with indexes', 'as SQL', 'both 3 and 3.0'])
     assert.ok(counts[what] > 10, what);
   db.close();
 });

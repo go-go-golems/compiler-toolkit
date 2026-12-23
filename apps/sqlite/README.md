@@ -129,7 +129,7 @@ Making the code took 10 to 70 ms more in the first run. Speed is reported here a
 
 ## Tests
 
-[ir.test.ts](test/ir.test.ts) runs the IR in JavaScript: loops, bytecode, the checker's refusals, and random rules against apps/datalog. [sqlite.test.ts](test/sqlite.test.ts) does the same inside SQLite, with tables that have defaults, reals, collations and partial indexes. [random.ts](test/random.ts) makes rules, tables and queries. Every random question is answered by apps/datalog or SQLite, by the IR in JavaScript, as bytecode, and compiled with and without Mid's passes, and all have to agree. For a long run:
+[ir.test.ts](test/ir.test.ts) runs the IR in JavaScript: loops, bytecode, the checker's refusals, and random rules against apps/datalog. [sqlite.test.ts](test/sqlite.test.ts) does the same inside SQLite, with tables that have column types, NULL, blobs, defaults, collations and partial indexes. [random.ts](test/random.ts) makes rules, tables and queries. Every random question is answered by apps/datalog or SQLite, by the IR in JavaScript, as bytecode, and compiled with and without Mid's passes, and all have to agree. For a long run:
 
 ```sh
 npm run -s fuzz -w apps/sqlite -- rules 1500 2026

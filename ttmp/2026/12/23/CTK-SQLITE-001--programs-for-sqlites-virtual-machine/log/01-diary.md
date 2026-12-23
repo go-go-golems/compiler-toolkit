@@ -16,7 +16,7 @@ RelatedFiles:
       Note: The source as a gate fetch
 ExternalSources: []
 Summary: From a prototype outside the repository to apps/sqlite, its tests and its handout, with what failed on the way.
-LastUpdated: 2026-12-23T15:45:00-05:00
+LastUpdated: 2026-12-23T18:55:00-05:00
 WhatFor: Reviewing the change and resuming the work
 WhenToUse: Before continuing CTK-SQLITE-001
 ---
@@ -159,8 +159,8 @@ A compiler that is wrong returns a row too few. So every random question is answ
 
 ### What worked
 
-- 1,500 programs with 4,500 questions, seed 2026: no difference ([01-random-rules.txt](../sources/01-random-rules.txt)).
-- 6,000 queries, seed 2026: no difference. 4,734 plans were read and sent back, 3,247 compiled ([02-random-sql.txt](../sources/02-random-sql.txt)).
+- 1,500 programs with 4,500 questions, seed 2026: no difference.
+- 6,000 queries, seed 2026: no difference. 4,734 plans were read and sent back, 3,247 compiled. Step 7 has the runs that replaced these two.
 
 ### What I learned
 
@@ -179,7 +179,7 @@ A compiler that is wrong returns a row too few. So every random question is answ
 
 ### Technical details
 
-- Both long runs used the final `src/`.
+- Both long runs used `src/` as it was before the review.
 
 ## Step 5: A handout for newcomers, and what reading it found
 
@@ -248,3 +248,49 @@ The branch became pull request 132. While its first run was going on, two others
 ### Remaining requirements and next action
 
 - The narrowed checkpoint on uu and bling.
+
+## Step 7: What the review found
+
+Both workflow runs passed. A review bot had left two comments, and both were right: two kinds of question got wrong rows, without any error. Neither could have been found by the random tests, because no generated query contained a blob and no generated table had an `INTEGER PRIMARY KEY DESC`.
+
+So the search went on for more of the same kind: what `lift` skips, what TypeScript works out about a table, and what values and column types the generators never made. That found two more.
+
+### Prompt Context
+
+**Source:** two comments of `chatgpt-codex-connector` on pull request 132, about de2896c6. They are a review, not a request of the user.
+
+> Reject Blob operations unless they only initialize a Bloom filter
+
+> Distinguish descending integer primary keys from rowid aliases
+
+**Assistant interpretation:** Check both claims, correct what is wrong, and close the gap in the tests that let them through.
+
+### What I did
+
+- `lift.ts` skips a `Blob` only if it has no content, which is how a Bloom filter starts. Whatever else is skipped in the future, a register that is read and never written ends in `Unread`.
+- `ctk_column` in `c/ctk-sqlite.c` returns what SQLite itself holds about a column: the type it prefers, whether it is the rowid, and whether it has a collation of its own. The TypeScript that worked out the first two is gone.
+- `toSql` writes `IS` where both sides can be NULL, `+` where SQL would convert a side, and `COLLATE BINARY` where a column folds case.
+- `test/random.ts`: blobs, `STRICT` tables, `ANY`, `INTEGER PRIMARY KEY DESC` and constants in the queries; `checkValues` for rules over typed columns with NULL and blobs.
+
+### What worked
+
+- The new generators on the old code: a wrong answer at query 8, 5 and 0 and at program 6, 12 and 20, for the seeds 1, 2 and 3.
+- On the new code with seed 2026: 1,500 programs ([01-random-rules.txt](../sources/01-random-rules.txt)), 1,500 programs over typed columns ([07-random-values.txt](../sources/07-random-values.txt)) and 6,000 queries, 4,578 of them read and 2,981 compiled ([02-random-sql.txt](../sources/02-random-sql.txt)). No difference.
+- The gate, with enforced file access: `test/apps/sqlite` (21 and 21) and both type checks pass ([06-gate.txt](../sources/06-gate.txt)).
+
+### What didn't work
+
+- `SELECT x'0102'` gave NULL. The table `t(id INTEGER PRIMARY KEY DESC, value)` with the keys 42 and 7 gave 1 and 2, as bytecode and compiled.
+- In `s(a ANY, b INTEGER) STRICT`, `WHERE a = b` missed the row with the text 12 and the number 12. In such a table `ANY` converts nothing, and everywhere else it is a numeric type.
+- `toSql` missed rows that are equal because both are NULL, and found some that are equal only after a conversion or without regard to case. The bytecode had been right.
+
+- In the same gate run one test of `tools/gate` failed: `real processes: a job that times out is stopped, keeps what it finished, and only the rest runs again`. Its jobs have 400 ms, and the two cores were busy with the other suites. It passed five times alone, and `test/tools/gate` passed when it ran by itself on the same tree.
+
+### What I learned
+
+- A differential test is only as good as its generator. It is worth reading the generator and asking what it never makes.
+- In a derived table, a column that comes from a `REAL` column turns integers into floating-point numbers when it is read. 9007199254740993 comes back as 9007199254740992. A `+` in front of the column prevents it.
+
+### What warrants a second pair of eyes
+
+- The list of skipped operations in `lift.ts`. Each of them was checked for a register that it writes.

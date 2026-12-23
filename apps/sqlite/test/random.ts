@@ -142,7 +142,11 @@ export function randomTables(r: Random, { tables, facts }: Rules): string {
       const insert = (row: readonly Term[]) => 'INSERT INTO ' + name + ' VALUES (' + row.map(sql).join(',') + ');';
       const index = (what: string) => 'CREATE INDEX ' + name + '_' + r.below(1e6) + ' ON ' + name + what + ';';
       let text = 'DROP TABLE IF EXISTS ' + name + ';';
-      if (name === 'i' && r.below(2)) text += 'CREATE TABLE i(c0 INTEGER PRIMARY KEY, c1);' + rows.map(insert).join('');
+      // INTEGER PRIMARY KEY is the rowid, and with DESC it is not
+      if (name === 'i' && r.below(2))
+        text += 'CREATE TABLE i(c0 INTEGER PRIMARY KEY' + r.pick(['', ' DESC']) + ', c1);' + rows.map(insert).join('');
+      else if (!r.below(6))
+        text += 'CREATE TABLE ' + name + '(' + columns.map(c => c + ' ANY') + ') STRICT;' + rows.map(insert).join('');
       else if (!r.below(4) && arity > 1 && rows.length) {
         // the last column came later: the rows of that time have its default
         const late = rows[0].at(-1)!;
@@ -260,7 +264,7 @@ export function checkRules(db: Database, r: Random, counts: Counts): void {
       way = 'as SQL';
       let text: string | null = null;
       try {
-        text = toSql(graph.get('program'), { goal, columns: t => db.columnsOf(t).map(c => c.name) });
+        text = toSql(graph.get('program'), { goal, columns: t => db.columnsOf(t) });
       } catch (e) {
         if (!(e instanceof NotSql)) throw e;
         count(counts, 'not one SQL statement');
@@ -272,32 +276,116 @@ export function checkRules(db: Database, r: Random, counts: Counts): void {
   }
 }
 
+// ---------------------------------------------------------------- values
+
+const TYPES = ['', '', ' TEXT', ' INTEGER', ' REAL', ' ANY', ' BLOB', ' TEXT COLLATE NOCASE'];
+const VALUES = "NULL 'k1' 'K1' '3' '' 'é€' 3 4 -1 3.5 9007199254740993 x'33' x'6b31'".split(' ');
+/** apps/datalog has whole numbers and names. Any other value gets a name that is made from it. 3.0 is 3 to SQLite. */
+function named(v: Value): Term {
+  if (typeof v === 'bigint' || (typeof v === 'string' && /^[a-z]\w*$/.test(v))) return v;
+  if (typeof v === 'number' && Number.isInteger(v)) return BigInt(v);
+  const [kind, bytes] = v instanceof Uint8Array ? ['blob', v] : [v === null ? 'null' : typeof v, String(v)];
+  return kind + '_' + Buffer.from(bytes).toString('hex');
+}
+
+/**
+ * Rules over tables with column types and collations, and with values that SQL treats in its own way when it compares
+ * them: NULL, blobs, and texts that look like numbers. In rules, equal means the same value.
+ */
+export function checkValues(db: Database, r: Random, counts: Counts): void {
+  const { source, tables, derived } = randomRules(r);
+  const pool = r.times(5, () => r.pick(VALUES));
+  const setup = tables.map(([name, arity]) => {
+    const columns = r.times(arity, i => 'c' + i);
+    const key = r.below(3) ? '' : ', PRIMARY KEY(' + r.shuffle(columns) + ')';
+    return (
+      `DROP TABLE IF EXISTS ${name}; CREATE TABLE ${name}(${columns.map(c => c + r.pick(TYPES))}${key});` +
+      (r.below(2) ? `CREATE INDEX ${name}_i ON ${name}(${r.shuffle(columns)});` : '')
+    );
+  });
+  const rows = tables.flatMap(([name, arity]) =>
+    r.times(r.below(12), () => `INSERT OR IGNORE INTO ${name} VALUES (${r.times(arity, () => r.pick(pool))});`),
+  );
+  db.exec(setup.join('\n'));
+  for (const row of rows)
+    try {
+      db.exec(row);
+    } catch (e) {
+      if (!/datatype mismatch/.test((e as Error).message)) throw e; // the only column is the rowid, and this a text
+    }
+  const graph = rules(db, source, schema => {
+    for (const [name, arity] of tables) schema.input(name, arity);
+  });
+  const reference = datalog.open(graph.get('program'));
+  reference.apply(b => {
+    for (const [name] of tables) for (const row of db.all('SELECT * FROM ' + name)) b.insert(name, ...row.map(named));
+  });
+  count(counts, 'programs');
+  for (const goal of derived) {
+    graph.set('goal', goal);
+    const plain = (rows: readonly (readonly Value[])[]) => sorted(rows.map(row => row.map(named)) as Value[][]);
+    const want = sorted(reference.relation(goal).rows() as Value[][]);
+    const ways: Record<string, () => Statement> = {
+      'as bytecode': () => db.prepare(graph.get('bytecode')),
+      compiled: () => prepareCompiled(db, graph.get('kept')),
+      'compiled with indexes': () => prepareCompiled(db, graph.get('vdbe')),
+      'as SQL': () => db.prepare(toSql(graph.get('program'), { goal, columns: t => db.columnsOf(t) })),
+    };
+    for (const [way, prepare] of Object.entries(ways)) {
+      let got: string;
+      try {
+        const statement = prepare();
+        try {
+          got = plain(statement.rows());
+        } finally {
+          statement.finalize();
+        }
+      } catch (e) {
+        const known =
+          e instanceof NotSql ? 'not one SQL statement' : /cannot tell/.exec((e as Error).message) && 'both 3 and 3.0';
+        if (!known) throw e;
+        count(counts, known);
+        continue;
+      }
+      count(counts, way);
+      if (got !== want) throw Error([goal, way, 'gives', got, 'and not', want, source, ...setup, ...rows].join('\n'));
+    }
+  }
+}
+
 // ---------------------------------------------------------------- SQL
 
-/** Tables with keys, indexes, NULLs, and columns that compare in their own ways: REAL, NOCASE, and no type at all. */
+/**
+ * Tables with keys, indexes, NULLs, and columns that compare in their own ways: REAL, NOCASE, ANY and no type at all.
+ */
 export function randomData(r: Random): string {
   const v = () => r.below(6);
   const orNull = () => (r.below(6) ? v() : 'NULL');
   const word = () => "'" + r.pick(['p', 'q', 'r', 's']) + "'";
   const mixed = r.below(2)
-    ? () => r.pick([v() + '.0', v(), v() + '.5', word(), 'NULL', "'" + v() + "'"])
-    : () => r.pick([v(), v() + '.5', word()]);
-  return `DROP TABLE IF EXISTS c; DROP TABLE IF EXISTS d; DROP TABLE IF EXISTS f; DROP TABLE IF EXISTS g; DROP TABLE IF EXISTS m;
+    ? () => r.pick([v() + '.0', v(), v() + '.5', word(), 'NULL', "'" + v() + "'", r.pick(BLOBS)])
+    : () => r.pick([v(), v() + '.5', word(), r.pick(BLOBS)]);
+  return `${['c', 'd', 'f', 'g', 'm', 'k', 's'].map(t => 'DROP TABLE IF EXISTS ' + t + ';').join(' ')}
     CREATE TABLE c(a INTEGER, b INTEGER, PRIMARY KEY(a, b)) WITHOUT ROWID;
     CREATE TABLE d(a INTEGER, b INTEGER); CREATE INDEX d_a ON d(a);
     CREATE TABLE f(id INTEGER PRIMARY KEY, name TEXT, k INTEGER);
     CREATE TABLE g(x INTEGER, y INTEGER, z TEXT); CREATE INDEX g_xy ON g(${r.pick(['x, y', 'y, x', 'x DESC, y'])}); CREATE INDEX g_z ON g(z);
     CREATE TABLE m(r REAL, s TEXT COLLATE NOCASE, u); CREATE INDEX m_${r.pick(['r', 's', 'u'])} ON m(${r.pick(['r', 's', 'u'])});
+    CREATE TABLE k(id INTEGER PRIMARY KEY DESC, v INTEGER);
+    CREATE TABLE s(a ANY, b INTEGER, c TEXT) STRICT; ${r.below(2) ? 'CREATE INDEX s_a ON s(a);' : ''}
     ${r
       .times(
         12,
         () => `INSERT OR IGNORE INTO c VALUES (${v()}, ${v()}); INSERT INTO d VALUES (${orNull()}, ${orNull()});
       INSERT OR IGNORE INTO f VALUES (${v()}, ${word()}, ${orNull()}); INSERT INTO g VALUES (${orNull()}, ${orNull()}, ${word()});
-      INSERT INTO m VALUES (${orNull()}, ${r.pick([word(), word().toUpperCase()])}, ${mixed()});`,
+      INSERT INTO m VALUES (${orNull()}, ${r.pick([word(), word().toUpperCase()])}, ${mixed()});
+      INSERT OR IGNORE INTO k VALUES (${orNull()}, ${v()}); INSERT INTO s VALUES (${mixed()}, ${orNull()}, ${word()});`,
       )
       .join('')}
     ALTER TABLE d ADD COLUMN e INTEGER DEFAULT 3; INSERT INTO d VALUES (${v()}, ${v()}, ${orNull()}); ${r.below(2) ? 'ANALYZE;' : ''}`;
 }
+/** The bytes of p and of 3, to be told from the texts, and no bytes at all. */
+const BLOBS = ["x'70'", "x'33'", "x''"];
 const NUMBERS: Record<string, string[]> = {
   c: ['a', 'b'],
   d: ['a', 'b', 'e'],
@@ -305,8 +393,10 @@ const NUMBERS: Record<string, string[]> = {
   g: ['x', 'y'],
   r: ['a', 'b'],
   m: ['r', 'u'],
+  k: ['id', 'v'],
+  s: ['a', 'b'],
 };
-const TEXTS: Record<string, string[]> = { f: ['name'], g: ['z'], m: ['s', 'u'] };
+const TEXTS: Record<string, string[]> = { f: ['name'], g: ['z'], m: ['s', 'u'], s: ['a', 'c'] };
 
 /** A join of one to three tables, one of them perhaps recursive, with conditions, DISTINCT, IN and count(*). */
 export function randomQuery(r: Random): string {
@@ -318,7 +408,7 @@ export function randomQuery(r: Random): string {
         `WITH RECURSIVE r(a, b) AS (SELECT ${r.below(6)}, ${r.below(6)} UNION SELECT b, a FROM r UNION SELECT c.b, r.b FROM r JOIN c ON c.a = r.a) `,
       ]);
   const from = r.times(1 + r.below(3), i => ({
-    table: recursive && !i ? 'r' : r.pick(['c', 'd', 'f', 'g', 'm']),
+    table: recursive && !i ? 'r' : r.pick(['c', 'd', 'f', 'g', 'm', 'k', 's']),
     as: 't' + i,
   }));
   const all = (kind: Record<string, string[]>) =>
@@ -331,13 +421,13 @@ export function randomQuery(r: Random): string {
   if (!r.below(4)) where.push(r.pick(numbers) + ' <> ' + r.pick(numbers));
   if (!r.below(6)) where.push(r.pick(numbers) + r.pick([' IS NULL', ' IS NOT NULL', ' IS ' + r.pick(numbers)]));
   if (texts.length && !r.below(3))
-    where.push(r.pick(texts) + ' = ' + (r.below(2) ? r.pick(texts) : "'" + r.pick(['p', 'q']) + "'"));
+    where.push(r.pick(texts) + ' = ' + (r.below(2) ? r.pick(texts) : r.pick(["'p'", "'q'", "'3'"])));
+  if (!r.below(40)) where.push(r.pick([...numbers, ...texts]) + ' = ' + r.pick(BLOBS));
   if (texts.length && !r.below(12)) where.push(r.pick(numbers) + ' = ' + r.pick(texts));
   if (!r.below(8))
     where.push(r.pick(numbers) + ' IN (SELECT b FROM c' + (r.below(2) ? ' WHERE a = ' + r.below(6) : '') + ')');
-  const what = r.below(3)
-    ? (r.below(3) ? '' : 'DISTINCT ') + r.times(1 + r.below(3), () => r.pick([...numbers, ...texts]))
-    : 'count(*)';
+  const item = () => (r.below(20) ? r.pick([...numbers, ...texts]) : r.pick([...BLOBS, "'p'", 'NULL', '-7']));
+  const what = r.below(3) ? (r.below(3) ? '' : 'DISTINCT ') + r.times(1 + r.below(3), item) : 'count(*)';
   return (
     recursive +
     'SELECT ' +

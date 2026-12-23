@@ -41,7 +41,7 @@ The [handout](../../../../../../apps/sqlite/docs/handout.md) teaches the parts. 
 
 ## The problem
 
-`apps/datalog` evaluates rules in JavaScript, over facts it is given. Data usually lives in a database. The direct way is to turn rules into SQL, and it ends early. SQLite allows a recursive table once per `SELECT`, so `reach(X, Z) :- reach(X, Y), reach(Y, Z)` cannot be said, nor can most analyses in which two predicates need each other. Of 4,500 random questions, 1,857 have no single SQL statement.
+`apps/datalog` evaluates rules in JavaScript, over facts it is given. Data usually lives in a database. The direct way is to turn rules into SQL, and it ends early. SQLite allows a recursive table once per `SELECT`, so `reach(X, Z) :- reach(X, Y), reach(Y, Z)` cannot be said, nor can most analyses in which two predicates need each other. Of 4,500 random questions, 1,731 have no single SQL statement.
 
 What SQLite does accept, it runs in its own way. In a recursive query each row is packed, looked up in a B-tree, added to it, added to a queue, and deleted from the queue. Nothing in SQL can ask for anything else.
 
@@ -65,7 +65,9 @@ What SQLite does accept, it runs in its own way. In a recursive query each row i
 
 **Programs are checked before SQLite sees them.** SQLite trusts its bytecode. A column read before its cursor stands on a row is undefined behaviour in C. `verify` follows every way through the blocks, and `assemble` always calls it. It also refuses what SQLite would run in another way than the IR means it: `match` asks whether a row begins with a key, and `IdxGT` only whether it comes after the key, so the key has to be the one that the cursor was sent to.
 
-**Reading a plan may fail, and then nothing is lost.** `lift` knows 60 of 191 operations. The others end in `Unread` with the operation's name, and the statement runs as SQLite planned it. The same holds for `NotCompiled` and `NotSql`.
+**SQLite says what its columns are.** Whether a key is the rowid, which type a column prefers and how it compares do not follow from the declaration alone. `ctk_column` reads them from SQLite's own description of the table. Working them out in TypeScript gave wrong rows for `INTEGER PRIMARY KEY DESC` and for `ANY` in a `STRICT` table.
+
+**Reading a plan may fail, and then nothing is lost.** `lift` knows 60 of 191 operations. The others end in `Unread` with the operation's name, and the statement runs as SQLite planned it. An operation can only be skipped if nothing reads what it writes, so a register that is read and never gets a value ends in `Unread` too. The same holds for `NotCompiled` and `NotSql`.
 
 **A coroutine is control flow, not data.** SQLite keeps return addresses in registers. `lift` works through pairs of an address and the known contents of those registers, so every `Yield` goes to a known block. Code that is reached with two contents is written twice.
 

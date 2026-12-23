@@ -9,7 +9,8 @@
      Native         an operation that calls a function over the statement's registers and goes on at the address it
                     returns (sqlite/ctk-sqlite.patch puts it into the interpreter)
 
-   and the functions that code compiled for Native needs from its statement: rows in, rows out, storage. */
+   ctk_column says what SQLite makes of a column's declaration. The rest are the functions that code compiled for Native
+   needs from its statement: rows in, rows out, storage. */
 #include "sqlite3.c"
 #include <stdlib.h>
 #include <string.h>
@@ -35,6 +36,18 @@ CTK_EXPORT(sqlite3_column_double) double sqlite3_column_double(sqlite3_stmt *, i
 CTK_EXPORT(sqlite3_column_text) const unsigned char *sqlite3_column_text(sqlite3_stmt *, int);
 CTK_EXPORT(sqlite3_column_blob) const void *sqlite3_column_blob(sqlite3_stmt *, int);
 CTK_EXPORT(sqlite3_column_bytes) int sqlite3_column_bytes(sqlite3_stmt *, int);
+
+/* What a column of a table in the main database is to SQLite: the letter of the type it prefers, 256 if the column is the
+   rowid, 512 if it is compared by a collation of its own. The declaration alone does not say so: INTEGER PRIMARY KEY DESC
+   is not the rowid, and ANY means one thing in a STRICT table and another one elsewhere. */
+CTK_EXPORT(ctk_column) int ctk_column(sqlite3 *db, const char *name, int i) {
+  Table *table = sqlite3FindTable(db, name, "main");
+  const char *collation;
+  if (!table || i < 0 || i >= table->nCol) return 0;
+  collation = sqlite3ColumnColl(&table->aCol[i]);
+  return (unsigned char)table->aCol[i].affinity | (i == table->iPKey ? 256 : 0) |
+         (collation && sqlite3_stricmp(collation, "BINARY") ? 512 : 0);
+}
 
 /* ---------------------------------------------------------------- a program in */
 

@@ -50,6 +50,7 @@ For an interactive version of the image and relational experiments, [build the W
 | Guide | Compiler question |
 | --- | --- |
 | [Automata](automata/README.md) | Can two recognizers be distinguished by any input word? |
+| [Circuits and audio kernels](circuit/README.md) | How often can each value of a [simulated circuit](circuit/src/example.ts) change, and what is left to compute for every sample? |
 | [Equality saturation](egraph/README.md) | Which equivalent expression should the compiler extract under a given cost model? |
 | [Halide](halide/README.md) | How much temporary storage does a schedule trade for less recomputation? |
 | [miniKanren](minikanren/README.md) | Which checks are necessary for a bounded search to produce the same answers? |

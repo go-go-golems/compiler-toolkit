@@ -64,6 +64,7 @@ Open `apps/workbench/dist/workbench-languages.html` directly. Choose **Halide ·
 | Specialize polymorphic code | [Hindley–Milner](apps/hm/README.md) | Inference → checked Core → instances → closure bytecode |
 | Maintain recursive queries | [Datalog](apps/datalog/README.md) | Dependency components → indexed joins → incremental updates |
 | Compile ordered patterns | [Pattern matching](apps/match/README.md) | Checked matrix → coverage witnesses and decision graphs |
+| Generate numerical code for audio and shaders | [Circuits](apps/circuit/README.md) | A netlist → values placed by how often they change → WebAssembly, SIMD, GLSL and WGSL |
 | Measure which passes do useful work | [Optimization studies](packages/toolkit/docs/optimization-studies.md) | Run a baseline, edit one pass occurrence and compare the results |
 
 Mid is one IR built with the toolkit. A compiler can use it for shared targets, keep a domain-specific IR throughout, or expose both routes in a [stage graph](packages/toolkit/docs/guide.md#15-the-stage-graph).

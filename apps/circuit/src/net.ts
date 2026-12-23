@@ -1,0 +1,132 @@
+// net.ts — circuits as data, and what decides whether two of them
+// can share a compiled kernel. No compiler in here: a page can tell
+// that it already has the right kernel without loading one.
+
+export const VT = 0.025693;
+export type Kind = 'R' | 'C' | 'L' | 'V' | 'I' | 'D' | 'OA';
+/** a part between the nodes a and b, by number: 0 is ground */
+export interface Part {
+  kind: Kind;
+  a: number;
+  b: number;
+  p?: number;
+  m?: number;
+  /**
+   * a number, a function of time or 'signal' for a value that
+   * arrives sample by sample, or a diode's { Is, n }
+   */
+  v?: any;
+  /**
+   * what to call the part in listings, when its place in the list
+   * is not good enough: R, C1
+   */
+  as?: string;
+  /**
+   * the smallest value a knob can give this part: proof that a
+   * resistor never reaches 0 Ω
+   */
+  lo?: number;
+  v0?: number;
+  i0?: number;
+  ac?: number;
+  rails?: [number, number];
+  A?: number;
+  finite?: boolean;
+  gbw?: number;
+  /**
+   * for a saturating op amp with positive feedback: how strongly
+   * its output holds on to its last value, so that it moves from
+   * rail to rail over a few steps. 0 or absent without feedback
+   */
+  lag?: number;
+  /** where a saturating op amp's output is before the first step */
+  start?: number;
+}
+export interface Net {
+  names: string[];
+  parts: Part[];
+}
+
+export interface NetOptions {
+  /** node names whose voltages the kernel reports */
+  probe: string[];
+  /**
+   * which component values stay adjustable after compiling; the
+   * rest are folded in. Default: all of them
+   */
+  live?: (part: Part, index: number) => boolean;
+  name?: string;
+  /**
+   * the trickle to ground at every node that keeps loose ends
+   * solvable, in siemens. Default 1e-12
+   */
+  leak?: number;
+  /**
+   * settings to fold in instead of leaving them adjustable: steps
+   * per second, and the rule (2 is trapezoidal)
+   */
+  fixed?: { fs?: number; q?: 1 | 2 };
+  /**
+   * call the knobs by the parts' own names (`as`) and not by their
+   * places in the list. For a program that people read
+   */
+  named?: boolean;
+}
+
+export const isSignal = (v: unknown): boolean =>
+  typeof v === 'function' || v === 'signal';
+
+/**
+ * a key two circuits share exactly when one compiled kernel serves
+ * both: same wiring, different values
+ */
+export function structure(net: Net, opts: NetOptions): string {
+  const parts = net.parts.map((e, i) => {
+    const sig = isSignal(e.v);
+    const live = opts.live ? opts.live(e, i) : true;
+    return [
+      e.kind,
+      e.a,
+      e.b,
+      e.p,
+      e.m,
+      sig ? 'f' : '',
+      e.kind === 'D'
+        ? `${e.v.Is},${e.v.n}`
+        : live || sig || e.kind === 'OA'
+          ? ''
+          : e.v,
+      e.rails ? (live ? 'r' : e.rails.join()) : '',
+      e.finite === false ? 'i' : '',
+      e.finite ? 'a' : '',
+      e.gbw ? 'g' : '',
+      e.lag ? 'l' : '',
+      live ? 'k' : '',
+    ].join(':');
+  });
+  const probes = opts.probe.map((p) => net.names.indexOf(p));
+  return `${parts.join(' ')}|${probes.join()}`;
+}
+
+/** what a part's knob or signal is called in a compiled kernel */
+export const keyOf = (e: Part, i: number, named = false): string =>
+  (named && e.as) || `${e.kind}${i}`;
+
+/**
+ * a netlist that can cross to a worker: functions of time become
+ * 'signal'
+ */
+export const portable = (net: Net): Net => ({
+  names: net.names.slice(),
+  parts: net.parts.map((e) => {
+    const {
+      kind, a, b, p, m, v, as, lo, v0, i0, ac, rails, A, finite,
+      gbw, lag, start,
+    } = e;
+    return {
+      kind, a, b, p, m,
+      v: isSignal(v) ? 'signal' : v,
+      as, lo, v0, i0, ac, rails, A, finite, gbw, lag, start,
+    };
+  }),
+});

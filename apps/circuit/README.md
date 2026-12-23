@@ -1,0 +1,132 @@
+# Circuits and audio kernels
+
+[Applications](../README.md) · [Mid](../../packages/mid/README.md) · [Wasm backend](../../packages/backend/README.md)
+
+A circuit simulator solves the same system of equations for every sample of sound, and again for every try of Newton's method. The wiring never changes, so the path through the elimination never changes either. This compiler walks that path once, on symbols, and keeps the arithmetic. A second front end takes audio kernels in checked JavaScript. Both produce the same IR, and one lowering writes code for five targets.
+
+| Target | From | Used for |
+| --- | --- | --- |
+| WebAssembly, one 64-bit lane | any kernel | an AudioWorklet: a pedal that plays while its knobs turn |
+| WebAssembly SIMD, `f64x2` or `f32x4` | any kernel; `f32x4` for plane kernels | several settings of a circuit, or successive frequencies, at once |
+| GLSL ES 3.00 | linear circuits | `vec2 H(vec2 s)` for a fragment shader: one solution per pixel |
+| WGSL | linear circuits | a compute shader, one invocation per copy of the circuit |
+| JavaScript | any kernel | reading, and a reference with the same bits |
+
+`npm run -s example -w apps/circuit` compiles a diode clipper with a volume control and prints what runs once per knob, per sample and per try.
+
+## A resistor and a diode
+
+```js
+import { compiler, Engine, simulate } from '@go-go-golems/ctk-circuit';
+
+// 2.2 kΩ into a silicon diode; node 0 is ground
+const net = {
+  names: ['0', 'in', 'out'],
+  parts: [
+    { kind: 'V', a: 1, b: 0, v: 'signal' },
+    { kind: 'R', a: 1, b: 2, v: 2200 },
+    { kind: 'D', a: 2, b: 0, v: { Is: 2.52e-9, n: 1.752 } },
+  ],
+};
+const g = compiler({ net, opts: { probe: ['out'] } });
+const engine = new Engine(g.get('opt').kernel, g.get('wasm'));
+const V0 = (t) => 2 * Math.sin(2 * Math.PI * 440 * t);
+
+const peak = (R1) => {
+  const o = { fs: 48000, n: 480 };
+  const { out } = simulate(engine, [{ R1 }], { V0 }, o);
+  return Math.max(...out[0][0]).toFixed(3);
+};
+console.log(peak(2200), peak(22e3)); // 0.561 0.461
+```
+
+Save it at the repository root as `clip.mjs` and run `node --conditions=ctk-source clip.mjs`. The resistor is a knob, so its second value compiles nothing. Parts are called by their kind and their place in the list (`V0`, `R1`), unless they bring a name of their own and `named: true` asks for it.
+
+`compiler` returns a [stage graph](../../packages/toolkit/docs/guide.md#15-the-stage-graph). A page that draws a frequency response asks for a shader and never builds an audio kernel:
+
+```js
+const plane = { net: filter, opts: { probe: ['out'] }, plane: true };
+compiler(plane).get('glsl').source;  // vec2 H(vec2 s) { … }
+compiler({ js: source }).get('wasm'); // a kernel in JavaScript
+
+const outputs = g.stages().filter((s) => s.label !== undefined);
+outputs.map((s) => [s.name, s.help().summary, s.runs]); // compiles nothing
+```
+
+## Rates
+
+The IR has one block and no control flow. What a value costs depends on how often it can change:
+
+| Level | Leaves | Runs |
+| --- | --- | --- |
+| `knob` | component values, controls | once per block of samples |
+| `point` | inputs, remembered state, or the frequency `s` | once per sample, or per frequency |
+| `try` | the voltage a nonlinear part is linearized at | once per Newton iteration |
+| `after` | values of the loop that only outputs and state need | once the iteration agrees |
+
+A value has the highest rate among its arguments ([`levels.ts`](src/levels.ts)). No annotation says so. In a kernel such as
+
+```js
+let cutoff = 800;   // @knob 20 .. 20000
+let v = 0;          // assigned in the kernel, so it is state
+
+function tick(x) {
+  'use kernel';
+  // moves to the knob level by itself
+  const a = 1 - Math.exp(-2 * Math.PI * cutoff / FS);
+  v += a * (x - v);
+  return v;
+}
+```
+
+the exponential leaves the sample loop because nothing in it is faster than the knob.
+
+## The order of elimination
+
+[`netlist.ts`](src/netlist.ts) stamps the parts of a circuit into a table of symbolic entries and eliminates unknowns. Two decisions that a numeric solver makes again for every sample are made here, once.
+
+- **Which unknown next.** The one whose elimination costs least, where an operation in the Newton loop counts forty times one in the sample loop. Linear rows go first, so what stays inside the loop is the smallest system there is, usually one equation per nonlinear voltage. The largest example in the tests is a guitar with a booster, a clipper, a tone control and a volume. It has thirteen unknowns, and a try solves for two of them.
+- **Whether a pivot is safe.** Every entry carries what it comes to at twelve settings: nominal, and knobs and guesses scattered around it. A pivot has to be large within its row or its column at all twelve.
+
+Entries stay lists of terms until their last use. Added up then, slowest first, their constants meet and fold.
+
+For the shaders, whose numbers have 24 bits, resistor currents are unknowns of their own. A 1 Ω resistor then enters as 1, and not as a conductance a million times its neighbour's.
+
+## In a page
+
+Options decide what is folded in. `live(part, index)` says which values stay adjustable (all of them by default), `fixed: { fs, q }` folds in the step rate and the integration rule. The generated text keeps to 66 columns ([`fold.ts`](src/fold.ts)), because people read it.
+
+`npm run build -w apps/circuit` writes two files. `dist/circuit.cjs` is the whole compiler for a page or a worker. `dist/engine.cjs` (6 KB) only runs kernels that are already compiled: `structure(net, opts)` gives a key that two circuits share exactly when one kernel serves both, so turning a knob never compiles anything. `portable(net)` and `compileFor(source, target)` make a request and an answer that cross to a worker. `hasSimd()` says whether this engine runs the SIMD kernels.
+
+A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstract arithmetic ([`algebra.ts`](src/algebra.ts)). The interpreter runs them on numbers, the lowering on a Mid builder, the JavaScript printer on text. That is why the results agree to the bit, and why a SIMD lane has an exponential at all.
+
+## What is checked
+
+`npm test -w apps/circuit` compares every target with something that shares no code with it.
+
+- **Circuits** ([`circuits.test.ts`](test/circuits.test.ts)): fourteen circuits from guitar pedals and synthesizers ([`circuits.ts`](test/circuits.ts)), with every knob in the middle and at both ends, against [a dense simulator](test/reference.ts) that factors its matrix afresh for every try. Linear circuits agree within 10⁻¹⁰ of the peak, the others within 10⁻⁶. The IR interpreter, the JavaScript text, scalar Wasm and each SIMD lane agree bit for bit.
+- **Kernels** ([`kernels.test.ts`](test/kernels.test.ts)): each source runs as the JavaScript it is and compiled. They may differ in the last digits, because `Math.exp` is not this `exp`. Sources outside the subset have to be refused with the line and the reason.
+- **Random circuits** ([`random.test.ts`](test/random.test.ts)): networks of resistors, capacitors, coils, diodes and op amps that nobody designed. `npm run -s fuzz -w apps/circuit -- 2000 1` runs two thousand of them from number 1.
+- **The stage graph** ([`compile.test.ts`](test/compile.test.ts)): what a request computes, and what a page learns without compiling.
+
+`npm run test:gpu -w apps/circuit` runs the shaders on Chrome's software adapters and compares the numbers they write with 64-bit WebAssembly. It needs Playwright, which the repository does not install ([`gpu.mjs`](test/gpu.mjs) says how). `npm run -s bench -w apps/circuit` reports times and gates nothing.
+
+## Limits
+
+- The parts are resistors, capacitors, coils, voltage and current sources, diodes, and op amps with or without rails.
+- Newton's loop stops after 80 tries. An ideal source straight across a diode gives a large current instead of a refusal.
+- The largest number of samples per call (`block`, 1024) is fixed when compiling. Values at the knob level change only between calls, so a host that wants smooth knobs makes short calls.
+- Kernels in JavaScript have no memory beyond short state arrays with indices known when compiling. Delay lines need a memory operation in the IR.
+- Nonlinear circuits have no shader form. In time each sample needs the one before it.
+
+## Read the source
+
+| File | Role |
+| --- | --- |
+| [`ir.ts`](src/ir.ts) | CK, the IR: one block, JavaScript meaning in every `eval`, leaves that name their rate |
+| [`net.ts`](src/net.ts), [`netlist.ts`](src/netlist.ts) | circuits as data, and the front end that eliminates |
+| [`front.ts`](src/front.ts) | the front end for JavaScript kernels, on Acorn |
+| [`passes.ts`](src/passes.ts), [`levels.ts`](src/levels.ts) | folding, identities, signs, common subexpressions; placement |
+| [`lower.ts`](src/lower.ts) | CK to Mid, one emitter for one, two or four lanes |
+| [`print.ts`](src/print.ts), [`fold.ts`](src/fold.ts) | JavaScript, GLSL, WGSL and the listing, in short lines |
+| [`compile.ts`](src/compile.ts), [`host.ts`](src/host.ts), [`run.ts`](src/run.ts) | the stage graph, memory layout, and driving a kernel |

@@ -1,0 +1,139 @@
+// run.ts — drive compiled kernels: `simulate` steps through time
+// and `respond` walks over frequencies, for one circuit or for as
+// many settings of it as there are lanes.
+
+import { Engine } from './host.ts';
+import type { Part } from './net.ts';
+import { keyOf } from './net.ts';
+
+/**
+ * the knob values of a netlist, for a kernel compiled from one of
+ * the same structure
+ */
+export function knobsOf(
+  parts: Part[],
+  named = false
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  parts.forEach((e, i) => {
+    const key = keyOf(e, i, named);
+    if (typeof e.v === 'number') out[key] = e.v;
+    if (e.rails) {
+      out[`${key}.lo`] = e.rails[0];
+      out[`${key}.hi`] = e.rails[1];
+    }
+    if (e.lag) out[`${key}.lag`] = e.lag;
+    if (e.gbw) out[`${key}.gbw`] = e.gbw;
+  });
+  return out;
+}
+
+export interface SimOptions {
+  fs: number;
+  n: number;
+  over?: number;
+  method?: 'trap' | 'be';
+  /**
+   * one [state, guess] per copy, when the run does not start from
+   * rest
+   */
+  from?: { state?: ArrayLike<number>; guess?: ArrayLike<number> }[];
+}
+
+/**
+ * run every copy; signals[key](t) are shared. Returns
+ * out[copy][probe] and the mean number of tries per step
+ */
+export function simulate(
+  e: Engine,
+  knobs: Record<string, number>[],
+  signals: Record<string, (t: number) => number>,
+  o: SimOptions
+): { out: Float64Array[][]; tries: number } {
+  const {
+    k,
+    low: { layout },
+  } = e;
+  const over = o.over ?? 1;
+  const rate = o.fs * over;
+  const copies = knobs.length;
+  const total = o.n * over;
+  const lanes = layout.lanes;
+  e.reset();
+  knobs.forEach((q, j) => {
+    e.set({ ...q, fs: rate, q: 1 }, j);
+    const f = o.from?.[j];
+    if (f?.state)
+      for (let i = 0; i < k.shape.state.length; i++)
+        e.state[i * lanes + j] = f.state[i];
+    if (f?.guess)
+      for (let i = 0; i < k.shape.guess.length; i++)
+        e.guess[i * lanes + j] = f.guess[i];
+  });
+  const out = knobs.map(() =>
+    k.shape.outputs.map(() => new Float64Array(o.n))
+  );
+  const ins = k.shape.inputs.map(
+    (key, i) => [signals[key], e.input(i)] as const
+  );
+  const outs = k.shape.outputs.map((_, i) => e.output(i));
+  let tries = 0;
+  for (let at = 0; at < total;) {
+    // the first step is backward Euler, alone
+    const n = at === 0 ? 1 : Math.min(layout.block, total - at);
+    for (const [f, buf] of ins)
+      for (let i = 0; i < n; i++) buf[i] = f((at + i) / rate);
+    tries += e.run(n);
+    for (
+      let i = (over - 1 - (at % over) + over) % over;
+      i < n;
+      i += over
+    )
+      for (let c = 0; c < copies; c++)
+        for (let p = 0; p < outs.length; p++)
+          out[c][p][(at + i - over + 1) / over] =
+            outs[p][i * lanes + c];
+    if (at === 0 && o.method !== 'be')
+      for (let j = 0; j < lanes; j++) e.set({ q: 2 }, j);
+    at += n;
+  }
+  return { out, tries: tries / total };
+}
+
+/**
+ * H(s) at each point, for each copy: out[copy][probe] = [re, im]
+ * arrays
+ */
+export function respond(
+  e: Engine,
+  knobs: Record<string, number>[],
+  s: { re: ArrayLike<number>; im: ArrayLike<number> }
+): Float64Array[][] {
+  const {
+    k,
+    low: { layout },
+  } = e;
+  const N = s.im.length;
+  const copies = layout.pack === 'copies' ? layout.lanes : 1;
+  e.reset();
+  knobs.forEach((q, j) => e.set(q, j));
+  const out = knobs.map(() =>
+    k.shape.outputs.map(() => new Float64Array(N))
+  );
+  for (let at = 0; at < N; at += layout.block) {
+    const n = Math.min(layout.block, N - at);
+    for (let i = 0; i < n; i++) {
+      e.input(0)[i] = s.re[at + i];
+      e.input(1)[i] = s.im[at + i];
+    }
+    e.run(n);
+    knobs.forEach((_, c) =>
+      k.shape.outputs.forEach((_o, p) => {
+        const v = e.output(p);
+        for (let i = 0; i < n; i++)
+          out[c][p][at + i] = v[i * copies + c];
+      })
+    );
+  }
+  return out;
+}

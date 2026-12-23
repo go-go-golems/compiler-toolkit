@@ -1,3 +1,4 @@
+import './review'
 import { flushSync } from 'react-dom'
 import { capture } from './capture'
 import { registerSlop } from './slop'

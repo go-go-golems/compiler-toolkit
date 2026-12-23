@@ -73,3 +73,25 @@ The console is a durable string. A restarted command displays the accumulated st
 Use the repository gate with `npm run gate -- test --base <branch-base>`. Expected results come from the original programs on Mid's interpreter, which knows nothing of stopping. Native and WebAssembly producers are compared by decoded state on each architecture. A separate two-host test transfers actual checkpoint bytes. The home runs through every schedule of a small hand-off with lost and repeated messages, dead workers and one given up by mistake. CTK-OS-003 records the original design. [CTK-OS-004](../../ttmp/2026/12/19/CTK-OS-004--consolidate-courier-and-compare-guest-memory-layouts/index.md) compares the two layouts and documents the integrated version.
 
 `src/services.ts` has the requests the home performs: files to read and a console. Add one there, and say in `touches` which guest bytes it sends or fills.
+
+### Passive readers
+
+`readDecisions(path)` reads a trusted SQLite journal in sequence order on a read-only connection. This works while a worker is admitted. Opening a home instead would initiate recovery. The result includes program text, guest bytes and service replies, so treat it as private.
+
+`@go-go-golems/ctk-courier/replay` is the portable part of the worker. For example, given a lowered guest, an image and the matching decision, a debugger can check the complete outgoing call before resuming.
+
+```ts
+import { Process, web, outgoing, deliver, pack } from '@go-go-golems/ctk-courier/replay';
+
+const p = Process.thaw(guest, web, image);
+try {
+  const r = p.request!;
+  if (r.n !== decision.n || pack(outgoing(p, r)) !== pack(decision.call)) throw Error('different request');
+  deliver(p, r, decision.answer);
+  console.log(p.request, p.results);
+} finally {
+  p.close();
+}
+```
+
+`decode(guest, image)` reads the frames without running guest code. The replay entry has no transport, scheduler, database, or native launcher.

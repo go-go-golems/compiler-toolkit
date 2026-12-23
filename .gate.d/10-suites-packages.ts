@@ -115,7 +115,15 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/continuations', expect: { 'checks-off': at(4), 'checks-on': at(4) } },
   // CTK-OS-002: compiled programs stopped, moved between native code and WebAssembly at every request and compared at
   // each stop. Check both architectures. The two-host ticket experiment also moves the actual image.
-  { ws: 'os/courier', expect: { 'checks-off': at(106), 'checks-on': at(106) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'os/courier', expect: { 'checks-off': at(107), 'checks-on': at(107) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'os/glass', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/keys', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/continuum', expect: { 'checks-off': at(2), 'checks-on': at(2) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/garden', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'] },
+  { ws: 'os/postbox', expect: { 'checks-off': at(6), 'checks-on': at(6) }, arch: ['x64', 'arm64'] },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
   // CTK-JS-008: the JS benchmarks' options and reports, and the JS kernel fib on every build (node 22.23.5's)
   { ws: 'tools/bench-js', expect: { 'checks-off': at(5) }, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },

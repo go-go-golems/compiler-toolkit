@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Home, Refused, receive } from '../src/index.ts';
+import { Home, Refused, readDecisions, receive } from '../src/index.ts';
 import type { Message, Reply } from '../src/index.ts';
 import { pack } from '../src/wire.ts';
 
@@ -186,7 +186,11 @@ test('a failed insert is never acknowledged and reopening retires the admitted w
     db.exec('DROP TRIGGER fail');
     db.close();
     home.request(alpha, 'p', 1, 1, putc('x'));
+    const snapshot = readDecisions(path);
+    assert.deepEqual(snapshot.map(c => c.t), ['spawn', 'admit', 'perform']);
+    home.request(alpha, 'p', 1, 1, putc('x'));
     home.close();
+    assert.deepEqual(readDecisions(path), snapshot);
     const again = Home.open(path);
     assert.equal(again.describe()[0].state, 'parked');
     assert.throws(() => again.request(alpha, 'p', 1, 1, putc('x')), Refused);

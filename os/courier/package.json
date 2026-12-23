@@ -27,6 +27,8 @@
     "typescript": "7.0.2"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./replay": "./src/replay.ts",
+    "./examples": "./examples/programs.ts"
   }
 }

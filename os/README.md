@@ -2,15 +2,29 @@
 
 What does a program bring with it when it moves? What authority does a receiver get from a message? Here each system can choose its own answer and test it against the compiler in this checkout.
 
-Use Node 24 and run `npm ci` once at the repository root. Run the following commands there. Open the resulting HTML files directly in Chrome.
+Use Node 24 and run `npm ci` once at the repository root. Run the following commands there. Open the HTML builds directly in Chrome. Seed also requires a freestanding i386 toolchain and QEMU as described below.
 
 | Project | Build | Open under os/ |
 | --- | --- | --- |
 | [Courier](courier/README.md) | `npm run -s courier -w os/courier -- run examples/wc.wat --file /home/ada/log.txt=examples/log.txt` | Terminal, native and WebAssembly workers |
+| [Glass](glass/README.md) | `npm run build -w os/glass` | `glass/dist/glass.html` |
 | [Programmable Operating Systems](textbook/README.md) | `npm run build -w os/textbook` | `textbook/dist/index.html` |
 | [Pulse DSP workbench](pulse/README.md) | `npm run build -w os/pulse` | `pulse/dist/pulse.html` |
 | [PatchOS service desktop](pulse/os/README.md) | `npm run os -w os/pulse` | `pulse/dist/patchos.html` |
 | [PatchOS workstation](pulse/WORKSTATION.md) | `npm run workstation -w os/pulse` | `pulse/workstation/dist/patchos.html` |
+
+## Run the research experiments
+
+Each row links to a guide that introduces the mechanism and a report with the measured result. Run the commands from the repository root.
+
+| System | Command | Observe | Reading |
+| --- | --- | --- | --- |
+| [Keys](keys/README.md) | `npm run demo -w os/keys` | A resumed receiver reads 42 or loses access, depending on revocation order. | [Guide](../ttmp/2026/12/19/CTK-OS-006--keys-delegating-and-revoking-authority-between-compiled-processes/design-doc/01-keys-intern-guide.md) · [Report](../ttmp/2026/12/19/CTK-OS-006--keys-delegating-and-revoking-authority-between-compiled-processes/reference/01-keys-project-report.md) |
+| [Continuum](continuum/README.md) | `npm run demo -w os/continuum` | A fresh host recovers an interrupted delivery and finishes with 12. | [Guide](../ttmp/2026/12/19/CTK-OS-007--continuum-restarting-a-compiled-process-at-a-pending-message/design-doc/01-continuum-intern-guide.md) · [Report](../ttmp/2026/12/19/CTK-OS-007--continuum-restarting-a-compiled-process-at-a-pending-message/reference/01-continuum-project-report.md) |
+| [Garden](garden/README.md) | `npm run demo -w os/garden` | Replace a compiled quota policy on a running endpoint. | [Guide](../ttmp/2026/12/19/CTK-OS-008--garden-installing-compiled-policies-in-a-running-service/design-doc/01-garden-intern-guide.md) · [Report](../ttmp/2026/12/19/CTK-OS-008--garden-installing-compiled-policies-in-a-running-service/reference/01-garden-project-report.md) |
+| [PatchOS](pulse/WORKSTATION.md#draft-and-proof) | `npm run workstation -w os/pulse` | Open the workstation and share a saved revision from Draft to Proof. Revoke and refresh. | [Guide](../ttmp/2026/12/19/CTK-OS-009--patchos-a-capability-driven-desktop-document-workflow/design-doc/01-patchos-intern-guide.md) · [Report](../ttmp/2026/12/19/CTK-OS-009--patchos-a-capability-driven-desktop-document-workflow/reference/01-patchos-project-report.md) |
+| [Seed](seed/README.md) | `make -C os/seed run` | The freestanding i386 kernel reports six operations and SEED PASS over serial in QEMU. | [Guide](../ttmp/2026/12/19/CTK-OS-010--seed-booting-a-freestanding-capability-kernel/design-doc/01-seed-intern-guide.md) · [Report](../ttmp/2026/12/19/CTK-OS-010--seed-booting-a-freestanding-capability-kernel/reference/01-seed-project-report.md) |
+| [Postbox](postbox/README.md) | `npm run demo -w os/postbox` | Compile File and inspect four framed calls followed by two distinct refusals. | [Guide](../ttmp/2026/12/19/CTK-OS-011--postbox-compiling-stateful-service-protocols-for-message-passing/design-doc/01-postbox-intern-guide.md) · [Report](../ttmp/2026/12/19/CTK-OS-011--postbox-compiling-stateful-service-protocols-for-message-passing/reference/01-postbox-project-report.md) |
 
 [Courier](courier/README.md) runs from the command line. It stops a compiled program and continues it on another machine: `npm run courier -w os/courier`.
 

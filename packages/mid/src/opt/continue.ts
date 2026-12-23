@@ -73,7 +73,8 @@ export function continueAt(module: WasmModule, ir: ModuleOf<MidIR>, block: AnyBl
     for (const old of region) {
       const to = at(blocks.get(old)!);
       for (const v of [...(old.values() as V[])]) {
-        if (v.kind === 'arg') continue;
+        // A constant is made in the entry at its first use. Its own place may not dominate every use from here on.
+        if (v.kind === 'arg' || remade(v)) continue;
         if (v.op.terminator) {
           terminators.push([v, to]);
           continue;

@@ -73,14 +73,32 @@ export interface NetOptions {
   named?: boolean;
 }
 
+/** what a kernel over frequencies can be told besides */
+export interface PlaneOptions extends NetOptions {
+  /** the part that is the unit source. Default: the first V */
+  source?: number;
+  /** s = jω only */
+  axis?: boolean;
+  /**
+   * resistors whose current is an unknown of its own (default:
+   * all). 1 Ω beside 1 MΩ then enters as 1 and not as a
+   * conductance a million times its neighbour's, whose sum 32-bit
+   * lanes cannot hold
+   */
+  currents?: (part: Part) => boolean;
+}
+
 export const isSignal = (v: unknown): boolean =>
   typeof v === 'function' || v === 'signal';
 
 /**
- * a key two circuits share exactly when one compiled kernel serves
- * both: same wiring, different values
+ * a key two requests share exactly when one compiled kernel serves
+ * both: same wiring and options, different values. Requests of one
+ * kind: kernels over time and kernels over frequencies differ. The
+ * values a run starts from (v0, i0, start) are not part of it,
+ * since a run can be given others
  */
-export function structure(net: Net, opts: NetOptions): string {
+export function structure(net: Net, opts: PlaneOptions): string {
   const parts = net.parts.map((e, i) => {
     const sig = isSignal(e.v);
     const live = opts.live ? opts.live(e, i) : true;
@@ -102,10 +120,20 @@ export function structure(net: Net, opts: NetOptions): string {
       e.gbw ? 'g' : '',
       e.lag ? 'l' : '',
       live ? 'k' : '',
+      // folded in: the gain of an op amp, and whether a resistor
+      // is known to stay above 0 Ω
+      e.kind === 'OA' ? (e.A ?? '') : '',
+      e.kind === 'R' && (e.lo ?? 0) >= 1e-3 ? 'p' : '',
+      opts.named ? (e.as ?? '') : '',
+      opts.currents?.(e) ? 'i' : '',
     ].join(':');
   });
-  const probes = opts.probe.map((p) => net.names.indexOf(p));
-  return `${parts.join(' ')}|${probes.join()}`;
+  const { fixed, leak, named, source, axis, currents } = opts;
+  const rest = [
+    opts.probe.map((p) => net.names.indexOf(p)),
+    fixed?.fs, fixed?.q, leak, named, source, axis, !!currents,
+  ];
+  return `${parts.join(' ')}|${rest.join(';')}`;
 }
 
 /** what a part's knob or signal is called in a compiled kernel */

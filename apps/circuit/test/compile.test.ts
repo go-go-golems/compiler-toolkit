@@ -65,6 +65,39 @@ test('another diode, or the other way round, needs its own', () => {
   assert.equal(new Set(keys).size, 3);
 });
 
+test('what is folded in is part of the key', () => {
+  const net = filter(1e3, 1e-7);
+  const key = (o: object) => ck.structure(net, { ...opts, ...o });
+  const all = [
+    {},
+    { fixed: { fs: 48000 } },
+    { fixed: { fs: 96000 } },
+    { fixed: { fs: 48000, q: 1 } },
+    { leak: 0 },
+    { named: true },
+    { source: 1 },
+    { axis: true },
+    { currents: () => false },
+  ].map(key);
+  assert.equal(new Set(all).size, all.length, all.join('\n'));
+  // an op amp's gain and a resistor's proof are in the code too
+  const amp = (A: number, lo?: number) =>
+    ck.structure(
+      {
+        names: net.names,
+        parts: [
+          ...net.parts,
+          { kind: 'R', a: 1, b: 0, v: 1, lo },
+          { kind: 'OA', a: 2, b: 0, p: 1, m: 2, rails: [-1, 1], A },
+        ],
+      },
+      opts
+    );
+  assert.notEqual(amp(1e5), amp(1e4));
+  assert.notEqual(amp(1e5, 1), amp(1e5));
+  assert.equal(amp(1e5, 1), amp(1e5, 2));
+});
+
 test('a value runs as rarely as it can', () => {
   const net = filter(1e3, 1e-7);
   net.parts.push({ kind: 'D', a: 2, b: 0, v: { Is: 1e-9, n: 1.8 } });

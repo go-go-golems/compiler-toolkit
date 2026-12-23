@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as ck from '../src/index.ts';
-import { KERNELS, REFUSED } from './kernels.ts';
+import { CORNERS, KERNELS, REFUSED } from './kernels.ts';
 
 const FS = 48000;
 const N = 3000;
@@ -131,6 +131,57 @@ for (const [name, source] of Object.entries(KERNELS)) {
     });
   });
 }
+
+for (const [name, [source, inputs]] of Object.entries(CORNERS))
+  test(`as in JavaScript: ${name}`, () => {
+    const g = ck.compiler({ js: source });
+    const { kernel } = g.get('opt');
+    const js = host(source, kernel);
+    const e = new ck.Engine(kernel, g.get('wasm'));
+    e.input(0).set(inputs);
+    e.run(inputs.length);
+    inputs.forEach((x, i) => {
+      const want = js.tick(x) as number;
+      const got = e.output(0)[i];
+      const near =
+        Math.abs(got - want) <= 1e-13 * Math.max(1, Math.abs(want));
+      assert.ok(
+        Object.is(got, want) || near,
+        `${x}: ${got}, and JavaScript has ${want}`
+      );
+    });
+  });
+
+test('% leaves what JavaScript leaves, to the last bit', () => {
+  const g = ck.compiler({
+    js: `function tick(a, c) { 'use kernel'; return a % c; }`,
+  });
+  const e = new ck.Engine(g.get('opt').kernel, g.get('wasm'));
+  let seed = 7;
+  const r = () =>
+    ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0)
+    / 2 ** 32;
+  const wide = () => (r() - 0.5) * 2 ** Math.floor(r() * 40 - 12);
+  for (let k = 0; k < 40; k++) {
+    const c = Array.from({ length: 1000 }, wide);
+    // half of them a hair away from a multiple
+    const a = c.map((x) =>
+      r() < 0.5
+        ? wide()
+        : x * Math.round(wide()) * (1 + (r() - 0.5) * 2 ** -51)
+    );
+    e.input(0).set(a);
+    e.input(1).set(c);
+    e.run(1000);
+    a.forEach((x, i) =>
+      assert.equal(
+        e.output(0)[i] + 0,
+        (x % c[i]) + 0,
+        `${x} % ${c[i]}`
+      )
+    );
+  }
+});
 
 for (const [name, [source, reason]] of Object.entries(REFUSED))
   test(`refused, with its line: ${name}`, () => {

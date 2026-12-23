@@ -105,7 +105,7 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 `npm test -w apps/circuit` compares every target with something that shares no code with it.
 
 - **Circuits** ([`circuits.test.ts`](test/circuits.test.ts)): fifteen circuits from guitar pedals and synthesizers ([`circuits.ts`](test/circuits.ts)), with every knob in the middle and at both ends, against [a dense simulator](test/reference.ts) that factors its matrix afresh for every try. Linear circuits agree within 10⁻¹⁰ of the peak, the others within 10⁻⁶. The IR interpreter, the JavaScript text, scalar Wasm and each SIMD lane agree bit for bit.
-- **Kernels** ([`kernels.test.ts`](test/kernels.test.ts)): each source runs as the JavaScript it is and compiled. They may differ in the last digits, because `Math.exp` is not this `exp`. Sources outside the subset have to be refused with the line and the reason.
+- **Kernels** ([`kernels.test.ts`](test/kernels.test.ts)): each source runs as the JavaScript it is and compiled. They may differ in the last digits, because `Math.exp` is not this `exp`. Small sources probe the corners: helpers that write state under a condition, remainders, powers of negative numbers. Sources outside the subset have to be refused with the line and the reason.
 - **Random circuits** ([`random.test.ts`](test/random.test.ts)): networks of resistors, capacitors, coils, diodes and op amps that nobody designed. `npm run -s fuzz -w apps/circuit -- 2000 1` runs two thousand of them from number 1.
 - **The rest** ([`compile.test.ts`](test/compile.test.ts)): what a request computes, what a page learns without compiling, where values are placed, and the last digits of `exp`, `log` and `sin`.
 
@@ -116,7 +116,8 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 - The parts are resistors, capacitors, coils, voltage and current sources, diodes, and op amps with or without rails.
 - Newton's loop stops after 80 tries. An ideal source straight across a diode gives a large current instead of a refusal.
 - The largest number of samples per call (`block`, 1024) is fixed when compiling. Values at the knob level change only between calls, so a host that wants smooth knobs makes short calls.
-- Kernels in JavaScript have no memory beyond short state arrays with indices known when compiling. Delay lines need a memory operation in the IR.
+- Kernels in JavaScript have no memory beyond short state arrays with indices known when compiling. Delay lines need a memory operation in the IR. An array has one name: a second one is refused.
+- `Math.log` of 0 or less gives −690.8, and `Math.exp` stops at e^±708, so a slip stays finite instead of filling the sound with NaN. A remainder is exact while the dividend and the quotient are below 2⁵³.
 - Nonlinear circuits have no shader form. In time each sample needs the one before it.
 
 ## Read the source

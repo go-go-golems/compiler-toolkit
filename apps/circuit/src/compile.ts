@@ -18,7 +18,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Kernel } from './kernel.ts';
 import { planeKernel, timeKernel } from './netlist.ts';
-import type { Net, NetOptions } from './netlist.ts';
+import type { Net, NetOptions, PlaneOptions } from './net.ts';
 import { kernelFrom } from './front.ts';
 import { optimize } from './passes.ts';
 import type { PassReport } from './passes.ts';
@@ -35,7 +35,7 @@ export type Source =
   | { net: Net; opts: NetOptions }
   | {
       net: Net;
-      opts: Parameters<typeof planeKernel>[1];
+      opts: PlaneOptions;
       plane: true;
     };
 

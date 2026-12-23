@@ -314,9 +314,13 @@ export function kernelFrom(source: string): JSKernel {
 }
 
 interface Frame {
+  /** the conditions around this line, within the function */
   path: V | null;
+  /** whether a return has been reached */
   done: V | null;
   ret: (V | V[]) | null;
+  /** whether the function was called at all; null: it was */
+  called: V | null;
 }
 
 class Body {
@@ -328,7 +332,7 @@ class Body {
   knobs = new Map<string, V>();
   depth = 0;
   scopes: Map<string, Cell>[] = [];
-  frame: Frame = { path: null, done: null, ret: null };
+  frame: Frame = { path: null, done: null, ret: null, called: null };
   built = 0;
   constructor(
     b: any,
@@ -360,6 +364,7 @@ class Body {
   call(f: Node, args: V[], at: Node): V | V[] | null {
     if (this.depth > 12) fail(at, 'kernels cannot call themselves');
     const { scopes, frame } = this;
+    const called = this.reached(at);
     this.scopes = [
       new Map(
         f.params.map((p: Node, i: number) => [
@@ -376,7 +381,7 @@ class Body {
         ])
       ),
     ];
-    this.frame = { path: null, done: null, ret: null };
+    this.frame = { path: null, done: null, ret: null, called };
     this.depth++;
     this.block(f.body.body);
     const ret = this.frame.ret;
@@ -390,16 +395,33 @@ class Body {
     for (const n of body) this.stmt(n);
     this.scopes.pop();
   }
+  /** whether this line runs; null: it does */
+  reached(n: Node): V | null {
+    const { called, path, done } = this.frame;
+    const and = (a: V | null, c: V | null) =>
+      a && c ? this.op(n, 'and', a, c) : (a ?? c);
+    return and(and(called, path), done && this.op(n, 'not', done));
+  }
+  /** what f gives, under one more condition */
+  under<T>(n: Node, c: V, f: () => T): T {
+    const { frame } = this;
+    const { path } = frame;
+    frame.path = path ? this.op(n, 'and', path, c) : c;
+    const got = f();
+    frame.path = path;
+    return got;
+  }
   /**
    * what an assignment under a condition leaves: the new value when
-   * the path is taken, else the old one
+   * the path is taken, else the old one. State outlives the call,
+   * so for state the call has to happen too
    */
-  merge(n: Node, now: V, was: V): V {
+  merge(n: Node, now: V, was: V, state = false): V {
+    const { called, path, done } = this.frame;
     let v = now;
-    if (this.frame.done)
-      v = this.op(n, 'select', this.frame.done, was, v);
-    if (this.frame.path)
-      v = this.op(n, 'select', this.frame.path, v, was);
+    if (done) v = this.op(n, 'select', done, was, v);
+    if (path) v = this.op(n, 'select', path, v, was);
+    if (state && called) v = this.op(n, 'select', called, v, was);
     return v;
   }
   find(name: string): Cell | null {
@@ -420,16 +442,15 @@ class Body {
       : c;
   }
   fixed(n: Node): number | null {
-    const v = this.expr(n) as V;
-    const walk = (x: V): number | null => {
-      if (x.kind === 'const') return x.attrs.value;
-      if (!x.args.length) return null;
-      const a = x.args.map(walk);
-      return a.includes(null)
-        ? null
-        : +(evalOp(x, a, null) as number);
-    };
-    return Array.isArray(v) ? null : walk(v);
+    const v = this.expr(n);
+    return Array.isArray(v) ? null : this.known(v);
+  }
+  /** the number behind a value, if it is made of constants */
+  known(v: V): number | null {
+    if (v.kind === 'const') return v.attrs.value;
+    if (!v.args.length) return null;
+    const a = v.args.map((x: V) => this.known(x));
+    return a.includes(null) ? null : +(evalOp(v, a, null) as number);
   }
 
   stmt(n: Node): void {
@@ -448,6 +469,12 @@ class Body {
               `give \`${d.id.name}\` a value where it is declared`
             );
           const v = this.expr(d.init);
+          if (Array.isArray(v) && d.init.type === 'Identifier')
+            fail(
+              d.init,
+              `\`${d.id.name}\` would be a second name for `
+                + `\`${d.init.name}\`: use that name`
+            );
           const cell: Cell = Array.isArray(v)
             ? { list: v.slice(), mutable: true }
             : { v, mutable: n.kind !== 'const' };
@@ -490,6 +517,18 @@ class Body {
           ? this.expr(n.argument)
           : fail(n, 'return a value');
         const f = this.frame;
+        const id = n.argument;
+        if (
+          this.depth > 1
+          && Array.isArray(v)
+          && id.type === 'Identifier'
+          && this.env.get(id.name)?.kind === 'state'
+        )
+          fail(
+            id,
+            `\`${id.name}\` is state: return its elements, as in `
+              + `[${id.name}[0], …]`
+          );
         const always = this.op(n, 'bool', true as any);
         const here = f.path ?? always;
         if (!f.ret) f.ret = v;
@@ -515,16 +554,11 @@ class Body {
         const c = this.expr(n.test) as V;
         if (Array.isArray(c) || !isBool(c))
           fail(n.test, 'write a comparison here');
-        const path = this.frame.path;
-        const on = (x: V) =>
-          path ? this.op(n, 'and', path, x) : x;
-        this.frame.path = on(c);
-        this.block([n.consequent]);
-        if (n.alternate) {
-          this.frame.path = on(this.op(n, 'not', c));
-          this.block([n.alternate]);
-        }
-        this.frame.path = path;
+        this.under(n, c, () => this.block([n.consequent]));
+        if (n.alternate)
+          this.under(n, this.op(n, 'not', c), () =>
+            this.block([n.alternate])
+          );
         return;
       }
       case 'ForStatement': {
@@ -611,7 +645,8 @@ class Body {
       return fail(target, `\`${id.name}\` cannot be assigned here`);
     if (i < 0 || i >= g.size)
       fail(target, `\`${id.name}\` has ${g.size} elements`);
-    this.state[g.at + i] = this.merge(n, v, this.state[g.at + i]);
+    const was = this.state[g.at + i];
+    this.state[g.at + i] = this.merge(n, v, was, true);
   }
   num(n: Node): V {
     const v = this.expr(n);
@@ -624,37 +659,89 @@ class Body {
       op
     ];
     if (kind) return this.op(n, kind, a, c);
-    if (op === '%')
-      return this.op(
-        n,
-        'sub',
-        a,
-        this.op(
-          n,
-          'mul',
-          c,
-          this.op(n, 'trunc', this.op(n, 'div', a, c))
-        )
-      );
+    if (op === '%') return this.rem(n, a, c);
     if (op === '**') return this.pow(n, a, c);
     return fail(n, `\`${op}\` is outside what a kernel can use`);
   }
-  pow(n: Node, a: V, c: V): V {
-    if (
-      c.kind === 'const'
-      && Number.isInteger(c.attrs.value)
-      && c.attrs.value >= 1
-      && c.attrs.value <= 8
-    ) {
-      let v = a;
-      for (let i = 1; i < c.attrs.value; i++)
-        v = this.op(n, 'mul', v, a);
-      return v;
+  /**
+   * JavaScript's remainder: exact, while a and a / c stay below
+   * 2^53. A zero comes without a sign
+   */
+  rem(n: Node, a: V, c: V): V {
+    const op = (kind: string, ...x: V[]) => this.op(n, kind, ...x);
+    const k = this.known(c);
+    const q = op('trunc', op('div', a, c));
+    const p = op('mul', c, q);
+    let r = op('sub', a, p);
+    if (k && Number.isInteger(Math.log2(Math.abs(k)))) return r;
+    if (k === null || !Number.isInteger(k)) {
+      // c · q has more digits than p holds. Halves of the factors
+      // give the rest (Dekker's product)
+      const halves = (x: V) => {
+        const t = op('mul', this.k(n, 2 ** 27 + 1), x);
+        const high = op('sub', t, op('sub', t, x));
+        return [high, op('sub', x, high)];
+      };
+      const [ch, cl] = halves(c);
+      const [qh, ql] = halves(q);
+      let e = op('sub', p, op('mul', ch, qh));
+      e = op('sub', e, op('mul', cl, qh));
+      e = op('sub', e, op('mul', ch, ql));
+      r = op('sub', r, op('sub', op('mul', cl, ql), e));
     }
-    return this.op(
-      n,
+    // a quotient just below a whole number can be rounded up to it
+    const zero = this.k(n, 0);
+    const size = op('abs', c);
+    return op(
+      'select',
+      op('lt', a, zero),
+      op('select', op('lt', zero, r), op('sub', r, size), r),
+      op('select', op('lt', r, zero), op('add', r, size), r)
+    );
+  }
+  /** a to the power of c */
+  pow(n: Node, a: V, c: V): V {
+    const op = (kind: string, ...x: V[]) => this.op(n, kind, ...x);
+    const k = (x: number) => this.k(n, x);
+    const e = this.known(c);
+    if (e !== null && Number.isInteger(e) && Math.abs(e) <= 64) {
+      // whole exponents by multiplying
+      let v = e & 1 ? a : null;
+      let square = a;
+      for (let i = Math.abs(e) >> 1; i; i >>= 1) {
+        square = op('mul', square, square);
+        if (i & 1) v = v ? op('mul', v, square) : square;
+      }
+      if (!v) return k(1);
+      return e < 0 ? op('div', k(1), v) : v;
+    }
+    if (e === 0.5) return op('sqrt', a);
+    const b = this.known(a);
+    if (b !== null && b > 0)
+      return op('exp', op('mul', c, op('log', a)));
+    // the logarithm knows only the size of the base
+    const size = op(
       'exp',
-      this.op(n, 'mul', c, this.op(n, 'log', a))
+      op('mul', c, op('log', op('abs', a)))
+    );
+    const pick = (x: V, y: V, z: V) => op('select', x, y, z);
+    const zero = k(0);
+    const atZero = pick(
+      op('lt', zero, c),
+      zero,
+      pick(op('eq', c, zero), k(1), k(Infinity))
+    );
+    // of a negative number only whole powers are real
+    const half = op('mul', c, k(0.5));
+    const below = pick(
+      op('eq', c, op('trunc', c)),
+      pick(op('eq', half, op('trunc', half)), size, op('neg', size)),
+      k(NaN)
+    );
+    return pick(
+      op('lt', zero, a),
+      size,
+      pick(op('eq', a, zero), atZero, below)
     );
   }
   expr(n: Node): V | V[] {
@@ -737,23 +824,26 @@ class Body {
           }
         }
       case 'LogicalExpression': {
+        const join = 'join comparisons with && and ||';
         const x = b.expr(n.left) as V;
-        const y = b.expr(n.right) as V;
-        if (!isBool(x) || !isBool(y) || n.operator === '??')
-          fail(n, 'join comparisons with && and ||');
-        return b.op(n, n.operator === '&&' ? 'and' : 'or', x, y);
+        if (!isBool(x) || n.operator === '??') fail(n, join);
+        const and = n.operator === '&&';
+        // a kernel called on the right runs only if it is asked
+        const y = b.under(n, and ? x : b.op(n, 'not', x), () =>
+          b.expr(n.right)
+        ) as V;
+        if (!isBool(y)) fail(n, join);
+        return b.op(n, and ? 'and' : 'or', x, y);
       }
       case 'ConditionalExpression': {
         const c = b.expr(n.test) as V;
         if (Array.isArray(c) || !isBool(c))
           fail(n.test, 'write a comparison before the ?');
-        return b.op(
-          n,
-          'select',
-          c,
-          b.num(n.consequent),
+        const yes = b.under(n, c, () => b.num(n.consequent));
+        const no = b.under(n, b.op(n, 'not', c), () =>
           b.num(n.alternate)
         );
+        return b.op(n, 'select', c, yes, no);
       }
       case 'ArrayExpression':
         return n.elements.map((e: Node) => b.num(e));

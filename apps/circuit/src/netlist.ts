@@ -31,7 +31,9 @@ import type { Kernel, Knob, Roots, Shape } from './kernel.ts';
 
 export * from './net.ts';
 import { VT, isSignal, keyOf } from './net.ts';
-import type { Net, NetOptions, Part } from './net.ts';
+import type {
+  Net, NetOptions, Part, PlaneOptions,
+} from './net.ts';
 
 const RATE: Record<string, number> = {
   const: 0, bool: 0, knob: 1, input: 2, state: 2, s: 2, guess: 3,
@@ -829,18 +831,7 @@ interface Cx {
  */
 export function planeKernel(
   net: Net,
-  opts: NetOptions & {
-    source?: number;
-    /** s = jω only */
-    axis?: boolean;
-    /**
-     * resistors whose current is an unknown of its own (default:
-     * all). 1 Ω beside 1 MΩ then enters as 1 and not as a
-     * conductance a million times its neighbour's, whose sum 32-bit
-     * lanes cannot hold
-     */
-    currents?: (e: Part) => boolean;
-  }
+  opts: PlaneOptions
 ): NetKernel {
   const { n, branch, names } = unknowns(
     net,

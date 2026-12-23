@@ -65,7 +65,91 @@ function tick(x) { 'use kernel';
 }`,
 };
 
+const kernel = (body: string, before = '') =>
+  `${before}function tick(x) { 'use kernel'; ${body} }`;
+
+const COUNT = `let n = 0;
+function next() { 'use kernel'; n += 1; return n; }
+function twice() { 'use kernel'; if (n > 2) return next();
+  return next() + next(); }
+`;
+
+/**
+ * places where arithmetic on straight lines could leave JavaScript:
+ * a name, a kernel of one input, and inputs to run it on
+ */
+export const CORNERS: Record<string, [string, number[]]> = {
+  'a call that writes state, under an if': [
+    kernel('if (x > 0) return next(); return n;', COUNT),
+    [-1, 1, 1, -1, 1],
+  ],
+  'a call that writes state, after a return': [
+    kernel('if (x < 0) return -1; return next();', COUNT),
+    [1, -1, -1, 1],
+  ],
+  'a call that writes state, in one arm of ?:': [
+    kernel('return x > 0 ? next() : n - 0.5;', COUNT),
+    [-1, 1, -1, 1],
+  ],
+  'a call that writes state, right of && and ||': [
+    kernel(
+      'if (x > 0 && next() > 1 || x < -1 && next() > 0) return n;'
+        + ' return -n;',
+      COUNT
+    ),
+    [-1, 1, 1, -2, 0, -2],
+  ],
+  'calls in calls': [
+    kernel('if (x > 0) return twice(); return n;', COUNT),
+    [-1, 1, -1, 1, 1, -1, 1],
+  ],
+  'the remainder of a tenth': [
+    kernel('return x % 0.1;'),
+    [1, 0.35, -0.7, 5.3, -1, 1e9 + 0.05, 0.1, 0.09],
+  ],
+  'the remainder of 3': [
+    kernel('return x % 3;'),
+    [14.999999999999998, 15, -14.999999999999998, 7.5, -8, 2, 1e15],
+  ],
+  'the remainder of an input': [
+    kernel('return 100 % x + 7.7 % x;'),
+    [0.3, -0.7, 1 / 3, 11, 1e-6],
+  ],
+  'a negative number to whole powers': [
+    kernel('return x ** -1 + x ** 7 + x ** 0 + x ** -12;'),
+    [-2, -0.5, 1.5, 3],
+  ],
+  'powers with a fraction': [
+    kernel('return x ** 0.5 + Math.pow(x, 1.5) + x ** (2 / 3);'),
+    [4, 0, 2.5, -1],
+  ],
+  'powers of an input to an input': [
+    kernel('return x ** x + 0 ** x + 2 ** x;'),
+    [0.5, 3, 2],
+  ],
+  'negative numbers to an input': [
+    kernel('return (-2) ** x + (-3) ** (x + 1);'),
+    [2, 3, -3, 0, 0.5],
+  ],
+};
+
 export const REFUSED: Record<string, [string, string]> = {
+  'a second name for an array': [
+    kernel('const a = [0]; const b = a; b[0] = x; return a[0];'),
+    'second name for `a`',
+  ],
+  'a second name for state': [
+    kernel('const b = z; b[0] += x; return z[0];', 'const z = [0];\n'),
+    'second name for `z`',
+  ],
+  'state handed out by a helper': [
+    kernel(
+      'z[1] = x; const b = all(); z[0] = x; return b[0];',
+      'const z = [0, 0];\n'
+        + "function all() { 'use kernel'; return z; }\n"
+    ),
+    'return its elements',
+  ],
   while: [
     'let v = 0;\n'
       + "function tick(x) { 'use kernel'; while (v < x) v += 1; "

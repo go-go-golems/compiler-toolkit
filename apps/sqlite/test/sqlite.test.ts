@@ -1,6 +1,11 @@
 // Programs inside SQLite, the one that ctk-c builds (src/build.ts: half a minute, unless it is cached).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { openDatabase } from '../src/build.ts';
 import {
   assemble,
@@ -22,9 +27,9 @@ import type { Counts } from './random.ts';
 
 const REACH = 'reach(X, Y) :- link(X, Y). reach(X, Z) :- reach(X, Y), link(Y, Z).';
 const TWELVE = 'aa ab ac ad ba bb bc bd ca cb cc cd';
-const example = () =>
-  openDatabase().exec(`CREATE TABLE link(a, b, PRIMARY KEY(a, b)) WITHOUT ROWID;
-  INSERT INTO link VALUES ('a', 'b'), ('b', 'c'), ('c', 'a'), ('c', 'd');`);
+const LINK = `CREATE TABLE link(a, b, PRIMARY KEY(a, b)) WITHOUT ROWID;
+  INSERT INTO link VALUES ('a', 'b'), ('b', 'c'), ('c', 'a'), ('c', 'd');`;
+const example = () => openDatabase().exec(LINK);
 const text = (rows: readonly (readonly Value[])[]) =>
   rows.map(r => r.map(x => (typeof x === 'number' && Number.isInteger(x) ? x + '.0' : String(x))).join('|')).sort();
 function rowsOf(db: Database, source: Parameters<Database['prepare']>[0]): Value[][] {
@@ -309,6 +314,15 @@ test('programs written by hand: values that change places, a set filled without 
   });
   assert.deepEqual(rowsOf(db, assemble(inOrder)), [['a'], ['b'], ['c'], ['d']]);
   assert.throws(() => prepareCompiled(db, inOrder), /read in order/); // nothing says that the order does not matter
+  // From a key to the end of the table, past the rows that begin with it. Compiled code has nothing after those.
+  const onwards = program(['a', 'b'], [link], b => {
+    const [row, end] = ['row', 'end'].map(name => b.block(name));
+    b.branch('seek', [b.const({ value: 'b' })], [row.to(), end.to()], { on: link }).at(row);
+    b.row(b.column({ on: link, at: 0 }), b.column({ on: link, at: 1 }));
+    b.branch('next', [], [row.to(), end.to()], { on: link }).at(end);
+  });
+  assert.deepEqual(rowsOf(db, assemble(onwards)).map(String), ['b,c', 'c,a', 'c,d']);
+  assert.throws(() => prepareCompiled(db, onwards), /a range of keys/);
 
   db.exec(
     "CREATE TABLE f(id INTEGER PRIMARY KEY); INSERT INTO f VALUES (3), (4); CREATE TABLE m(u); INSERT INTO m VALUES ('3'), (4.0), ('x')",
@@ -317,6 +331,25 @@ test('programs written by hand: values that change places, a set filled without 
   assert.deepEqual(text(rowsOf(db, g.get('bytecode'))), ['3', '4']);
   assert.throws(() => prepareCompiled(db, g.get('vdbe')), NotCompiled); // '3' has to become 3 on the way
   db.close();
+});
+
+test('the command line reads files from where npm was started, and runs them every way that works', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-sqlite-'));
+  try {
+    writeFileSync(join(dir, 'reach.dl'), REACH.replace('link(Y, Z)', 'reach(Y, Z)'));
+    writeFileSync(join(dir, 'link.sql'), LINK);
+    const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ['--conditions=ctk-source', '--stack-size=4000', cli, 'run', 'reach.dl', '--data', 'link.sql'],
+      { encoding: 'utf8', env: { ...process.env, INIT_CWD: dir } },
+    );
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, /as SQL +not this way: a rule for reach uses the recursion twice\n/);
+    assert.match(stdout, /bytecode .* 12 rows\ncompiled .* 12 rows\n\nX\tY\n/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
 
 test('random rules agree with apps/datalog: as bytecode, compiled, and as SQL', t => {

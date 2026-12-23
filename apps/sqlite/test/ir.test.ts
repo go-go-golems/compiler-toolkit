@@ -1,5 +1,6 @@
 // The IR by itself: rules lowered to it, run in JavaScript, checked, and written as bytecode. SQLite is not needed.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { BuilderOfIR } from '@go-go-golems/compiler-toolkit';
 import { datalog } from '@go-go-golems/ctk-datalog';
@@ -56,9 +57,11 @@ test('the rules become three loops: over the table, over the agenda with a looku
   );
 });
 
-test('registers and addresses: the bytecode of the README and the handout', () => {
+test('registers and addresses: the listings that the handout goes through line by line', () => {
+  const program = rules({ access: clustered }, REACH).get('vdbe');
+  const bytecode = listing(assemble(program));
   assert.equal(
-    listing(assemble(rules({ access: clustered }, REACH).get('vdbe'))),
+    bytecode,
     `
    1  OpenEphemeral    0    2    0  key 2          reach
    2  OpenEphemeral    1    2    0                 agenda
@@ -96,6 +99,11 @@ test('registers and addresses: the bytecode of the README and the handout', () =
   34  Insert           2   10   11                 agenda
   35  Goto             0   10    0`.slice(1),
   );
+  const handout = readFileSync(new URL('../docs/handout.md', import.meta.url), 'utf8');
+  const loops = lines(mainOf(program))
+    .map(l => l.text)
+    .join('\n');
+  for (const text of [bytecode, loops]) assert.ok(handout.includes('```\n' + text + '\n```'), text);
 });
 
 test('inspecting the stages runs nothing; another policy reuses what it does not change', () => {
@@ -234,6 +242,18 @@ test('the checker refuses programs that would make SQLite read what is not there
       const yes = b.block('yes');
       const key = identity(n).map(() => b.const({ value: 1n }));
       b.branch('has', key, [yes.to(), yes.to()], { on: set }).at(yes);
+    });
+  // SQLite only looks whether a row comes after the key, so a row before it would count as a match
+  for (const [asked, why] of [
+    [1n, null],
+    [2n, /it asks for another key than the one the cursor was sent to/],
+  ] as const)
+    refuses(why, b => {
+      const key = b.const({ value: 1n });
+      const [some, found, end] = ['some', 'found', 'end'].map(name => b.block(name));
+      b.branch('seek', [key], [some.to(), end.to()], { on: table }).at(some);
+      b.branch('match', [asked === 1n ? key : b.const({ value: asked })], [found.to(), end.to()], { on: table });
+      b.at(found).jump(end.to()).at(end);
     });
 });
 

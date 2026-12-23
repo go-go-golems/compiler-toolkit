@@ -7,6 +7,7 @@
 //     --goal <predicate>             what the rules should answer: the last one's head, unless given
 //     --show                         print the IR and the bytecode too
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { buildSQLite, fetchSQLite, openDatabase } from './build.ts';
 import { lines, listing, mainOf, NotCompiled, NotSql, prepareCompiled, query, rules, toSql, Unread } from './index.ts';
@@ -26,13 +27,15 @@ const {
 const log = (text: string) => {
   console.log(text);
 };
+/** npm runs a workspace's script in the workspace, and says where it was started. That is where the files are. */
+const read = (path: string) => readFileSync(resolve(process.env.INIT_CWD ?? '.', path), 'utf8');
 
 if (command === 'fetch') fetchSQLite({ log });
 else if (command === 'build') log(buildSQLite({ log }).length + ' bytes');
 else if (command === 'run' && file) {
   const db = openDatabase({ log });
-  for (const data of options.data) db.exec(readFileSync(data, 'utf8'));
-  run(db, readFileSync(file, 'utf8'), file.endsWith('.sql'));
+  for (const data of options.data) db.exec(read(data));
+  run(db, read(file), file.endsWith('.sql'));
   db.close();
 } else {
   log('usage: fetch | build | run <file.dl | file.sql> [--data <file.sql>]... [--goal <predicate>] [--show]');

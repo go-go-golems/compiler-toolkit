@@ -110,8 +110,8 @@ const TESTS: TestSpec[] = [
   // off only (its npm test runs them once: they compile QuickJS, and the toolkit's own suites cover TK_CHECKS)
   { ws: 'apps/qjs', expect: { 'checks-off': at(7) }, minutes: 3, data: [WASI_LIBC], fetch: ['qjs-quickjs'], inputs: { tools: NATIVE_TOOLS }, typecheck: { tools: NATIVE_TOOLS } },
   // CTK-SQLITE-001: apps/sqlite, programs for SQLite's virtual machine: the IR in JavaScript (7), and inside the SQLite
-  // that its tests build with ctk-c (10; half a minute, cached in the job's copy of the tree) from 48-sqlite.ts's sqlite-vdbe
-  { ws: 'apps/sqlite', expect: { 'checks-off': at(17), 'checks-on': at(17) }, minutes: 3, data: [WASI_LIBC], fetch: ['sqlite-vdbe'], inputs: { tools: NATIVE_TOOLS } },
+  // that its tests build with ctk-c (11; half a minute, cached in the job's copy of the tree) from 48-sqlite.ts's sqlite-vdbe
+  { ws: 'apps/sqlite', expect: { 'checks-off': at(18), 'checks-on': at(18) }, minutes: 3, data: [WASI_LIBC], fetch: ['sqlite-vdbe'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-WB-002: shared IR listing and origin rendering, two JS capture and import cases and the 20 guided programs.
   { ws: 'packages/workbench', expect: { 'checks-off': at(15), 'checks-on': at(15) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(42), 'checks-on': at(42) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },

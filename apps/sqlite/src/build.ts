@@ -27,9 +27,11 @@ export interface BuildOptions {
   readonly log?: (line: string) => void;
 }
 
-/** Download, check, unpack and patch SQLite's source. */
+/** Download, check, unpack and patch SQLite's source, unless it is there already. */
 export function fetchSQLite({ log = () => {} }: BuildOptions = {}): void {
-  for (const line of fetchProject(loadProject('sqlite', { dir: APP })).log) log(line);
+  const project = loadProject('sqlite', { dir: APP });
+  if (existsSync(project.src)) log('there already: ' + project.src);
+  else for (const line of fetchProject(project).log) log(line);
 }
 
 /** The module's bytes, from the cache or built now. The source has to be there: `fetchSQLite` gets it. */

@@ -1,9 +1,11 @@
 // Is a lookup a loop over the rows of one key? In a B-tree, `seek` goes to a place in the sorted rows and `next` goes
-// on from there, past the key's rows, until `match` says stop. Compiled code has the rows of one key together and
-// nothing after them. The two agree if
+// on from there, past the key's rows, until `match` says stop.
 //
-//   every `seek` and every `next` goes straight to a `match`, and to the same place as that `match` when there is no row
-//   every `match` asks for the key that the cursor was sent to
+//   every `match` asks for the key that the cursor was sent to. SQLite needs this: it only looks whether the row comes
+//   after the key, which is the same question as long as no row before the key can be there
+//
+//   every `seek` and every `next` goes straight to a `match`, and to the same place as that `match` when there is no
+//   row. Compiled code needs this too: it has the rows of one key together and nothing after them
 import type { AnyValue, BlockOf, Edge, Fn } from '@go-go-golems/compiler-toolkit';
 import type { Cursor, vdbe } from './vdbe.ts';
 
@@ -13,9 +15,7 @@ type Key = readonly ReadonlySet<AnyValue>[];
 
 export function looksUpOneKey(f: Fn<any>, c: Cursor): boolean {
   const mine = (f.values() as AnyValue[]).filter(v => v.attrs.on === c);
-  return mine.every(v =>
-    v.kind === 'match' ? asksForItsKey(v) : (v.kind !== 'seek' && v.kind !== 'next') || goesToMatch(v),
-  );
+  return mine.every(v => (v.kind !== 'seek' && v.kind !== 'next') || goesToMatch(v)) && !strayMatch(f, c);
 
   function goesToMatch(v: AnyValue): boolean {
     const [yes, no] = v.edges as Edge<any>[];
@@ -31,13 +31,21 @@ export function looksUpOneKey(f: Fn<any>, c: Cursor): boolean {
     const passed = (x: AnyValue) => yes.args[block.params.indexOf(x as never)] ?? x;
     return stop.block === no.block && stop.args.every((x, i) => passed(x) === no.args[i]);
   }
+}
 
-  function asksForItsKey(match: AnyValue): boolean {
-    const key = keys().get(match.block as Block);
-    return !!key && key.length === match.own.length && match.own.every((x: AnyValue, i: number) => key[i].has(x));
-  }
+/** A `match` that asks for another key than the one its cursor was sent to. */
+export function strayMatch(f: Fn<any>, c: Cursor): AnyValue | undefined {
+  const matches = (f.values('match') as AnyValue[]).filter(v => v.on === c);
+  if (!matches.length) return undefined;
+  const sentTo = keys();
+  return matches.find(({ block, own }) => {
+    const key = sentTo.get(block as Block);
+    return key && (key.length !== own.length || !own.every((x: AnyValue, i: number) => key[i].has(x)));
+  });
+
   /**
-   * The cursor's key where each block ends. It can travel through block parameters, and a loop gives it a new value.
+   * The cursor's key where each block ends that can be reached. It can travel through block parameters, and a loop gives
+   * it a new value.
    */
   function keys(): ReadonlyMap<Block, Key> {
     const starts = new Map<Block, Key>();

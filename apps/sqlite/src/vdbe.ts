@@ -4,6 +4,7 @@
 // reads them back.
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, BlockOf, Edge, Fn, ModuleOf, ValueOf } from '@go-go-golems/compiler-toolkit';
+import { strayMatch } from './lookup.ts';
 
 /**
  * A cursor stands on one row of a B-tree. `order` names the relation's column at each position of the row, -1 the
@@ -266,7 +267,8 @@ export function lines(f: Fn<any>): { readonly text: string; readonly from: strin
 /**
  * SQLite runs a program without checking it, and a wrong one can crash the process. This refuses the mistakes that
  * would: a cursor used before it is open, a column read while its cursor is on no row, a row of the wrong width, a
- * key longer than the row, an operation the cursor's storage does not have.
+ * key longer than the row, an operation the cursor's storage does not have. It also refuses a `match` that SQLite would
+ * answer in another way than the IR means it.
  */
 export function verify(m: Program): Program {
   m.apply(tk.std.verifySSA);
@@ -342,6 +344,10 @@ export function verify(m: Program): Program {
           if (v.own.length > width) fail(v, 'the key is longer than the row');
         }
       });
+    for (const c of cursors) {
+      const stray = strayMatch(f, c);
+      if (stray) fail(stray, 'it asks for another key than the one the cursor was sent to');
+    }
   }
   return m;
 }

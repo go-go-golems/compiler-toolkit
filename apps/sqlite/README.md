@@ -90,7 +90,8 @@ console.log(opens, g.runs('lifted')); // [ 3 ] 1
 | [lower.ts](src/lower.ts) | Datalog plans to loops over cursors |
 | [assemble.ts](src/assemble.ts) | The IR to bytecode: the order of the blocks, registers, addresses |
 | [lift.ts](src/lift.ts), [passes.ts](src/passes.ts) | SQLite's bytecode to the IR, and the passes that improve it |
-| [storage.ts](src/storage.ts), [lookup.ts](src/lookup.ts) | What each cursor's rows are kept in when a program is compiled |
+| [storage.ts](src/storage.ts) | What each cursor's rows are kept in when a program is compiled |
+| [lookup.ts](src/lookup.ts) | Whether a lookup stays with the rows of one key: `verify` and the compiler ask |
 | [compile.ts](src/compile.ts) | The IR to WebAssembly by way of Mid |
 | [native.ts](src/native.ts) | A statement whose middle is compiled when SQLite first gets there |
 | [database.ts](src/database.ts) | SQLite in this process: SQL, programs in, programs out, functions for its bytecode |
@@ -115,7 +116,7 @@ Compiling waits until the statement runs, because then the number of different v
 | The same, joining what was found with itself | 244,407 | cannot be said | 32,656 ms | 284 ms |
 | Which two functions call the same one? | 190,434 | 260 ms | 234 ms | 29 ms |
 
-Making the code took 20 to 60 ms more in the first run. Speed is reported here and not checked by any test.
+Making the code took 10 to 70 ms more in the first run. Speed is reported here and not checked by any test.
 
 ## Limits
 

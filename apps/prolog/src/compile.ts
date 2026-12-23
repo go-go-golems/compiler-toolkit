@@ -1,0 +1,450 @@
+// Clauses to Mid. There are no argument or temporary registers: an Ai is a parameter of a Mid function, an Xi is an
+// SSA value, and the backend's allocator places them. A Yi is a word of an environment, because it outlives a call.
+//
+//   a predicate p/n   (h, A1 … An) -> i32      its entry: the switch on A1, then the first clause that can match
+//   a continuation    (h) -> i32               the rest of a clause behind its k-th call. CP holds its table slot
+//   a retry           () -> i32                the clauses that are left for one choice point, which holds its slot
+//
+// Every call, return and failure is a tail transfer. The result is 1 at an answer and 0 when no clause is left.
+import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { verifyMid } from '@go-go-golems/ctk-mid';
+import type { Label } from '@go-go-golems/ctk-mid';
+import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
+import type { Clause, Term, Var } from './cells.ts';
+import { analyse, args, cells, COMPARE, isCall, isList, keyOf, plain, TESTS, vars } from './clauses.ts';
+import type { Rule } from './clauses.ts';
+import { CHOICE, Emit, ENV, G, integer, MARGIN, program } from './machine.ts';
+import type { Options } from './machine.ts';
+
+interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
+/** what the switch on A1 has found out about it */
+type Known =
+  | { kind: 'list' }
+  | { kind: 'variable' }
+  | { kind: 'structure'; cell: number }
+  | { kind: 'constant'; cell: number }
+  | undefined;
+/** cells of a term that is not matched by code of its own */
+const LARGE = 32;
+/** the machine at one point of the code: the heap's top, the values of the clause's variables, the cut barrier */
+interface At { h: V; vals: Map<Var, V>; b0: V }
+
+export function compile(clauses: Clause[], goals: Term[], options: Options = {}) {
+  const { heapTop = 'argument', index = true, shallow = true } = options;
+  const { p, at, rt } = program(options), symbols = new Symbols(), preds = new Map<string, Predicate>();
+  const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
+
+  // The query is a clause, and its variables are the arguments of `$query`.
+  const query = [...new Set(goals.flatMap(g => [...vars(g)]))].filter(v => !v.name.startsWith('_'));
+  const $query: Term = query.length ? { type: 'cmp', name: '$query', args: query } : { type: 'con', value: '$query' };
+  let auxiliaries = 0;
+  for (const c of [...clauses, { head: $query, body: goals }]) {
+    const more: Clause[] = [], own = { head: c.head, body: plain(c.body, more, () => '$or' + ++auxiliaries) };
+    for (const c of [own, ...more]) {
+      const key = keyOf(c.head), arity = args(c.head).length;
+      let pred = preds.get(key);
+      if (!pred) {
+        const func = p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']);
+        preds.set(key, pred = { key, arity, rules: [], retries: new Map(), func });
+      }
+      const terms = [c.head, ...c.body], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
+      if (4 * words > MARGIN) throw Error(`a clause of ${key} can write ${words} cells: more than the heap test keeps free`);
+      pred.rules.push(analyse(c, pred.rules.length));
+    }
+  }
+  const continuation = (pred: Predicate, r: Rule, k: number) => `${pred.key} ${r.n + 1}.${k}`;
+  for (const pred of preds.values()) for (const r of pred.rules) for (let k = 1; k < r.chunks.length; k++) {
+    p.declare(continuation(pred, r, k), [...head], ['i32']);
+    r.next.push(p.tableIndex(continuation(pred, r, k)));
+  }
+
+  // -------------------------------------------------------------------------------------------------- transfers
+  const contSig = p.typeIndex([...head], ['i32']), retrySig = p.typeIndex([], ['i32']);
+  const lead = (h: V) => threaded ? [h] : [];
+  /** a transfer does not come back, but Mid wants a terminator behind it */
+  const jump = (c: Emit, func: number, ...xs: V[]) => { c.b['tail.call'](...xs, { func }); c.ret(c.i(0)); };
+  const jumpTo = (c: Emit, slot: V, sig: number, ...xs: V[]) => {
+    c.b['tail.call_indirect'](...xs, slot, { sig, table: 0 });
+    c.ret(c.i(0));
+  };
+  /** a function in which `fail` goes back to the newest choice point, and `full` stops the run */
+  function define(func: number, body: (c: Emit, fail: Label, full: Label, params: V[]) => void) {
+    p.define(func, (b: AnyBuilder, ...params: V[]) => {
+      const c = new Emit(b, rt), fail = c.label('fail'), full = c.cold(() => c.label('full'));
+      body(c, fail, full, params);
+      c.bind(fail);
+      jumpTo(c, c.load(c.get(G.b), CHOICE.alt), retrySig);
+      c.bind(full);
+      b.unreachable();
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------------- terms
+  const constant = (t: Term) => symbols.constant((t as { value: string | number }).value);
+  const functor = (t: Term) => symbols.functor((t as { name: string }).name, args(t).length);
+  /** a variable that occurs once: nobody will ask for its value */
+  const unused = (r: Rule, t: Term) => t.type === 'var' && r.uses.get(t) === 1;
+
+  /** a term of the clause as a cell. New terms and new variables are taken from the top of the heap in one step. */
+  function build(c: Emit, s: At, t: Term): V {
+    if (t.type === 'con') return c.i(constant(t));
+    if (t.type === 'var') {
+      let x = s.vals.get(t);
+      if (!x) {
+        c.store(x = s.h, x);
+        s.vals.set(t, x);
+        s.h = c.add(x, 4);
+      }
+      return x;
+    }
+    const base = s.h, words = cells(t);
+    let free = 0;
+    const write = (t: Term): V => {
+      if (t.type !== 'cmp') return build(c, s, t);
+      const from = free, list = isList(t), first = from + (list ? 0 : 1);
+      free = first + t.args.length;
+      if (!list) c.store(base, c.i(functor(t)), 4 * from);
+      t.args.forEach((a, k) => {
+        const place = 4 * (first + k);
+        if (a.type === 'var' && !s.vals.has(a)) s.vals.set(a, c.add(base, place));      // a new variable lives in its place
+        c.store(base, write(a), place);
+      });
+      return c.add(base, 4 * from + (list ? LIS : STR));
+    };
+    s.h = c.add(base, 4 * words);
+    return write(t);
+  }
+
+  /** Make a term of the clause equal to the value x. */
+  function match(c: Emit, s: At, r: Rule, t: Term, x: V, fail: Label, known?: Known) {
+    if (unused(r, t)) return;
+    if (t.type === 'var') {
+      const y = s.vals.get(t);
+      if (y) c.need(c.call(rt.unify, y, x), fail);
+      else s.vals.set(t, x);
+      return;
+    }
+    if (known?.kind === 'constant') return;               // the switch has compared it
+    const y = known ? x : c.deref(x);
+    if (t.type === 'con') {
+      const k = c.i(constant(t)), done = c.label('same');
+      if (!known) { c.branchOut(c.eq(y, k), done); c.need(c.eq(c.tag(y), REF), fail); }
+      c.assign(y, k);
+      c.goto(done);
+      c.bind(done);
+      return;
+    }
+    // Write mode builds all of a term that read mode takes apart level by level. For nested terms that is code of the
+    // order of the size squared, so a large one is built first, and the runtime compares.
+    if (cells(t) > LARGE) return c.need(c.call(rt.unify, build(c, s, t), y), fail);
+    // Read mode and write mode are two pieces of code. Where they meet, the variables that both have given a value are
+    // parameters of the block, as is the top of the heap.
+    const fresh = [...new Set(vars(t))].filter(v => !s.vals.has(v) && !unused(r, v));
+    const join = c.label('matched', Array(fresh.length + 1).fill('i32')), tag = isList(t) ? LIS : STR;
+    const side = (): At => ({ ...s, vals: new Map(s.vals) });
+    const arrive = (s: At) => c.goto(join, s.h, ...fresh.map(v => s.vals.get(v)!));
+    let write: Label | undefined;
+    if (!known) {
+      const read = c.label('read'), other = c.label('other');
+      write = c.label('write');
+      c.branch(c.eq(c.tag(y), tag), read, other);
+      c.bind(other);
+      c.branch(c.tag(y), fail, write);
+      c.bind(read);
+      if (tag === STR) c.need(c.eq(c.load(y, -STR), functor(t)), fail);
+    }
+    if (known?.kind !== 'variable') {
+      const s = side(), first = tag === LIS ? 0 : 1;
+      t.args.forEach((a, k) => { if (!unused(r, a)) match(c, s, r, a, c.load(y, 4 * (first + k) - tag), fail); });
+      arrive(s);
+    }
+    if (!known || known.kind === 'variable') {
+      if (write) c.bind(write);
+      const s = side();
+      c.assign(y, build(c, s, t));
+      arrive(s);
+    }
+    const [h, ...values] = c.bind(join);
+    s.h = h;
+    fresh.forEach((v, k) => s.vals.set(v, values[k]));
+  }
+
+  // -------------------------------------------------------------------------------------------------- goals in line
+  function number(c: Emit, s: At, t: Term, wrong: Label): V {
+    const b = c.b;
+    if (t.type === 'con' && typeof t.value === 'number') { constant(t); return c.i(t.value); }
+    if (t.type === 'var') return integer(c, build(c, s, t), wrong);
+    const [x, y] = args(t).map(a => number(c, s, a, wrong));
+    // Intermediate results may have 32 bits. The optimizer drops the tests that the operands' ranges answer.
+    const exact = (op: 'add' | 'sub' | 'mul', x: V, y: V) => { c.branchOut(b[`i32.${op}_overflow`](x, y), wrong); return b[`i32.${op}`](x, y); };
+    switch (keyOf(t)) {
+      case '-/1': return exact('sub', c.i(0), x);
+      case '+/2': return exact('add', x, y);
+      case '-/2': return exact('sub', x, y);
+      case '*/2': return exact('mul', x, y);
+      case '///2': c.need(y, wrong); return b['i32.div_s'](x, y);
+      case 'mod/2': {                                     // the sign of the result is that of y
+        c.need(y, wrong);
+        const m = b['i32.rem_s'](x, y), other = b['i32.lt_s'](b['i32.xor'](m, y), c.i(0));
+        return b.select(b['i32.add'](m, y), m, b['i32.and'](b['i32.ne'](m, c.i(0)), other));
+      }
+    }
+    throw Error(keyOf(t) + ' is not a function here');
+  }
+  /** `wrong` is where a run ends that needs an error term. This experiment only stops there. */
+  function inline(c: Emit, s: At, r: Rule, g: Term, fail: Label, wrong: Label) {
+    const key = keyOf(g), [x, y] = args(g), b = c.b;
+    switch (key) {
+      case 'true/0': return;
+      case '!/0':
+        c.set(G.b, s.b0);
+        c.set(G.hb, c.load(s.b0, CHOICE.h));
+        return;
+      case '=/2': {
+        const [t, v] = x.type === 'var' && !(y.type === 'var' && !s.vals.has(y)) ? [y, x] : [x, y];
+        return match(c, s, r, t, build(c, s, v), fail);
+      }
+      case 'is/2': {
+        const n = number(c, s, y, wrong), up = b['i32.shl'](n, c.i(4));
+        c.need(c.eq(b['i32.shr_s'](up, c.i(4)), n), wrong);
+        const cell = b['i32.or'](up, c.i(INT));
+        if (x.type === 'var' && !s.vals.has(x)) { s.vals.set(x, cell); return; }
+        const z = c.deref(build(c, s, x)), done = c.label('is');
+        c.branchOut(c.eq(z, cell), done);
+        c.need(c.eq(c.tag(z), REF), fail);
+        c.assign(z, cell);
+        c.goto(done);
+        c.bind(done);
+        return;
+      }
+    }
+    if (g.type === 'cmp' && COMPARE[g.name]) {
+      return c.need(b[COMPARE[g.name]](number(c, s, x, wrong), number(c, s, y, wrong)), fail);
+    }
+    const z = c.deref(build(c, s, x)), kind = b['i32.and'](z, c.i(15));
+    const holds: Record<string, () => V> = {
+      'var/1': () => c.eq(c.tag(z), REF), 'nonvar/1': () => c.tag(z), 'atomic/1': () => c.eq(c.tag(z), IMM),
+      'atom/1': () => c.eq(kind, ATOM), 'integer/1': () => c.eq(kind, INT),
+    };
+    c.need(holds[key](), fail);
+  }
+
+  // -------------------------------------------------------------------------------------------------- bodies
+  /** the first word behind the newest environment and everything that the newest choice point protects */
+  function room(c: Emit): V {
+    const e = c.add(c.get(G.e), ENV.size), b = c.load(c.get(G.b), CHOICE.env);
+    return c.b.select(e, b, c.b['i32.gt_u'](e, b));
+  }
+  /** variables whose value is already in the environment, for the clause that is being compiled */
+  let stored = new Set<Var>();
+
+  /** the goals of chunk k from number `from` on, and the transfer at its end */
+  function body(c: Emit, s: At, r: Rule, k: number, fail: Label, full: Label, from = 0) {
+    const chunk = r.chunks[k], last = k === r.chunks.length - 1, wrong = c.cold(() => c.label('error'));
+    const goal = chunk.at(-1), call = goal && isCall(goal) ? goal : undefined;
+    const end = () => { c.bind(wrong); c.b.unreachable(); };
+    for (const g of (call ? chunk.slice(0, -1) : chunk).slice(from)) {
+      if (keyOf(g) === 'fail/0') { c.goto(fail); return end(); }          // nothing behind it is ever reached
+      inline(c, s, r, g, fail, wrong);
+    }
+    const xs = args(call ?? { type: 'con', value: '' }).map(a => build(c, s, a));
+    if (!last) {
+      if (k === 0) {                                      // the environment is made as late as possible
+        const e = c.add(room(c), 4 * r.size);
+        c.branchOut(c.b['i32.gt_u'](e, c.i(at.choice - MARGIN)), full);
+        c.store(e, c.get(G.e), ENV.prev);
+        c.store(e, c.get(G.cp), ENV.cp);
+        c.set(G.e, e);
+        if (r.level !== undefined) c.store(e, s.b0, -4 * (r.level + 1));
+      }
+      const e = c.get(G.e), later = new Set(r.chunks.slice(k + 1).flat().flatMap(g => [...vars(g)]));
+      for (const [v, slot] of r.slots)
+        if (later.has(v) && s.vals.has(v) && !stored.has(v)) c.store(e, s.vals.get(v)!, -4 * (slot + 1));
+      c.set(G.cp, c.i(r.next[k]));
+    } else if (r.size >= 0) {                             // the last chunk gives the environment up
+      const e = c.get(G.e);
+      c.set(G.cp, c.load(e, ENV.cp));
+      c.set(G.e, c.load(e, ENV.prev));
+    }
+    if (!threaded) c.set(G.h, s.h);
+    if (!call) jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
+    else {
+      const target = preds.get(keyOf(call));
+      if (!target) throw Error('no clauses for ' + keyOf(call));
+      jump(c, target.func, ...lead(s.h), ...xs);
+    }
+    end();
+  }
+  const continuations = (pred: Predicate) => pred.rules.forEach(r => r.next.forEach((_, i) => {
+    const k = i + 1;
+    define(p.index(continuation(pred, r, k)), (c, fail, full, params) => {
+      const e = c.get(G.e), b0 = r.level === undefined ? c.i(0) : c.load(e, -4 * (r.level + 1));
+      const s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(), b0 };
+      const now = new Set(r.chunks[k].flatMap(g => [...vars(g)]));
+      stored = new Set([r.head, ...r.chunks.slice(0, k).flat()].flatMap(t => [...vars(t)]));
+      for (const [v, slot] of r.slots) if (stored.has(v) && now.has(v)) s.vals.set(v, c.load(e, -4 * (slot + 1)));
+      body(c, s, r, k, fail, full);
+    });
+  }));
+
+  // -------------------------------------------------------------------------------------------------- choosing a clause
+  /** Can A1 match the clause, as far as the switch knows it? */
+  function fits(r: Rule, known: Known): boolean {
+    const t = args(r.head)[0];
+    if (!known || known.kind === 'variable' || t.type === 'var') return true;
+    if (known.kind === 'list') return isList(t);
+    if (known.kind === 'structure') return t.type === 'cmp' && !isList(t) && functor(t) === known.cell;
+    return t.type === 'con' && constant(t) === known.cell;
+  }
+  /**
+   * The number of goals up to and with a cut that has only tests in front of it, in a clause whose head binds nothing.
+   * If a test fails, nothing has happened, so such a clause needs no choice point.
+   */
+  function guards(r: Rule, known: Known): number {
+    const seen = new Set<Term>(), different = (t: Term) => t.type === 'var' && !seen.has(t) && !!seen.add(t);
+    const quiet = args(r.head).every((t, i) => different(t)
+      || i === 0 && known !== undefined && known.kind !== 'variable' && args(t).every(different));
+    const cut = r.chunks[0].findIndex(g => keyOf(g) === '!/0');
+    return shallow && quiet && cut >= 0 && r.chunks[0].slice(0, cut).every(g => TESTS.has(keyOf(g))) ? cut + 1 : 0;
+  }
+  /** what a call has: its predicate and arguments, and the machine as it was when the call began */
+  interface Call { pred: Predicate; xs: V[]; known: Known; h: V; b0: V }
+
+  /** Try the clauses in order. `kept`: the call has a choice point already, which the last clause gives up. */
+  function choose(c: Emit, rules: Rule[], call: Call, kept: boolean, fail: Label, full: Label) {
+    const { pred, xs, known, h, b0 } = call;
+    for (const [i, r] of rules.entries()) {
+      const rest = rules.slice(i + 1), g = rest.length ? guards(r, known) : 0, s: At = { h, b0, vals: new Map() };
+      const heads = (fail: Label) => args(r.head).forEach((t, k) => match(c, s, r, t, xs[k], fail, k === 0 ? known : undefined));
+      stored = new Set();
+      if (g) {
+        const next = g > 1 ? c.label('next') : fail, wrong = c.cold(() => c.label('error'));
+        heads(next);
+        for (const t of r.chunks[0].slice(0, g - 1)) inline(c, s, r, t, next, wrong);
+        if (kept) inline(c, s, r, { type: 'con', value: '!' }, next, wrong);
+        body(c, s, r, 0, fail, full, g);
+        c.bind(wrong);
+        c.b.unreachable();
+        if (g === 1) return;                              // no test in front of the cut: the others are never tried
+        c.bind(next);
+        continue;
+      }
+      if (rest.length) {
+        const alt = c.i(retry(pred, rest, known));
+        if (kept) c.store(c.get(G.b), alt, CHOICE.alt); else save(c, call, alt, full);
+      } else if (kept) {
+        c.set(G.b, b0);
+        c.set(G.hb, c.load(b0, CHOICE.h));
+      }
+      heads(fail);
+      return body(c, s, r, 0, fail, full);
+    }
+    c.goto(fail);
+  }
+  function save(c: Emit, { pred, xs, h }: Call, alt: V, full: Label) {
+    const b = c.add(c.get(G.b), CHOICE.size + 4 * pred.arity), env = room(c);
+    c.branchOut(c.b['i32.gt_u'](b, c.i(at.trail - MARGIN)), full);
+    xs.forEach((x, k) => c.store(b, x, -4 * (k + 1)));
+    c.store(b, alt, CHOICE.alt);
+    c.store(b, c.get(G.e), CHOICE.e);
+    c.store(b, c.get(G.cp), CHOICE.cp);
+    c.store(b, c.get(G.tr), CHOICE.tr);
+    c.store(b, h, CHOICE.h);
+    c.store(b, env, CHOICE.env);
+    c.set(G.b, b);
+    c.set(G.hb, h);
+  }
+  /** the table slot of the function that goes on with these clauses */
+  function retry(pred: Predicate, rules: Rule[], known: Known): number {
+    const key = [...rules.map(r => r.n), known?.kind, known && 'cell' in known ? known.cell : ''].join();
+    let slot = pred.retries.get(key);
+    if (slot !== undefined) return slot;
+    const name = `${pred.key} or ${rules.map(r => r.n + 1)} #${pred.retries.size}`, func = p.declare(name, [], ['i32']);
+    pred.retries.set(key, slot = p.tableIndex(name));
+    later.push(() => define(func, (c, fail, full) => {
+      const b = c.get(G.b), h = c.load(b, CHOICE.h), size = CHOICE.size + 4 * pred.arity;
+      c.set(G.e, c.load(b, CHOICE.e));
+      c.set(G.cp, c.load(b, CHOICE.cp));
+      c.call(rt.undo, c.load(b, CHOICE.tr));
+      const xs = Array.from({ length: pred.arity }, (_, k) => c.load(b, -4 * (k + 1)));
+      choose(c, rules, { pred, xs, known, h, b0: c.add(b, -size) }, true, fail, full);
+    }));
+    return slot;
+  }
+  const later: (() => void)[] = [];
+
+  function entry(pred: Predicate) {
+    define(pred.func, (c, fail, full, params) => {
+      const [h, ...xs] = threaded ? params : [c.get(G.h), ...params], b0 = c.get(G.b), { rules } = pred;
+      // One test for each call. A collection, woken goals and an interrupt can all enter here (Chapters 10 and 11).
+      c.branchOut(c.b['i32.gt_u'](h, c.i(at.env - MARGIN)), full);
+      const firsts = rules.map(r => args(r.head)[0]);
+      const go = (known?: Known) => choose(c, rules.filter(r => fits(r, known)), { pred, xs, known, h, b0 }, false, fail, full);
+      if (!index || rules.length < 2 || !pred.arity || firsts.every(t => t.type === 'var')) return go();
+      const x = xs[0] = c.deref(xs[0]), t = c.tag(x);
+      const [variable, list, constants, structures] = ['a_variable', 'a_list', 'a_constant', 'a_structure'].map(n => c.label(n));
+      c.branchOut(c.eq(t, LIS), list);
+      c.branchOut(c.eq(t, REF), variable);
+      c.branch(c.eq(t, IMM), constants, structures);
+      c.bind(list);
+      go({ kind: 'list' });
+      c.bind(variable);
+      go({ kind: 'variable' });
+      const among = (kind: 'constant' | 'structure', x: V, found: number[]) => {
+        for (const cell of new Set(found)) {
+          const yes = c.label('is'), no = c.label('not');
+          c.branch(c.eq(x, cell), yes, no);
+          c.bind(yes);
+          go({ kind, cell });
+          c.bind(no);
+        }
+        choose(c, rules.filter((_, i) => firsts[i].type === 'var'), { pred, xs, known: undefined, h, b0 }, false, fail, full);
+      };
+      c.bind(constants);
+      among('constant', x, firsts.filter(t => t.type === 'con').map(constant));
+      c.bind(structures);
+      among('structure', c.load(x, -STR), firsts.filter(t => t.type === 'cmp' && !isList(t)).map(functor));
+    });
+  }
+  for (const pred of preds.values()) entry(pred);
+  while (later.length) later.shift()!();
+  for (const pred of preds.values()) continuations(pred);
+
+  // -------------------------------------------------------------------------------------------------- the host's side
+  const answer = p.declare('$answer', [...head], ['i32']), noMore = p.declare('$no_more', [], ['i32']);
+  p.define(answer, (b, h) => { const c = new Emit(b, rt); if (threaded) c.set(G.h, h); c.ret(c.i(1)); });
+  p.define(noMore, b => b.ret(b['i32.const'](0)));
+  const exported = (name: string, params: 'i32'[], body: (c: Emit, ...xs: V[]) => V) => {
+    const f = p.declare(name, params, ['i32']);
+    p.define(f, (b, ...xs) => { const c = new Emit(b, rt); c.ret(body(c, ...xs)); });
+    p.exportFunction(name, f);
+    return f;
+  };
+  const start = exported('start', [], c => {
+    const bottom = c.i(at.choice), xs = query.map((_, i) => c.i(at.heap + 4 * i)), h = c.i(at.heap + 4 * query.length);
+    for (const [offset, x] of [[CHOICE.alt, p.tableIndex('$no_more')], [CHOICE.h, at.heap], [CHOICE.tr, at.trail], [CHOICE.env, at.env + ENV.size]])
+      c.store(bottom, c.i(x), offset);
+    for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
+    for (const x of xs) c.store(x, x);
+    c.set(G.h, h);
+    return c.call(preds.get(keyOf($query))!.func, ...lead(h), ...xs);
+  });
+  exported('redo', [], c => c.b.call_indirect(c.load(c.get(G.b), CHOICE.alt), { sig: retrySig, table: 0, ty: 'i32' }));
+  exported('heap', [], c => c.b['i32.sub'](c.get(G.h), c.i(at.heap)));
+  /** the first answer n times over, for measurements */
+  exported('bench', ['i32'], (c, n) => {
+    const loop = c.label('loop', ['i32', 'i32'], true), out = c.label('out');
+    c.goto(loop, n, c.i(0));
+    const [k, sum] = c.bind(loop);
+    c.need(k, out);
+    c.goto(loop, c.add(k, -1), c.add(sum, c.call(start)));
+    c.seal(loop);
+    c.bind(out);
+    return sum;
+  });
+
+  const { module, ir, features } = p.finish();
+  ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  return { program: { module, ir, features }, symbols, query, at };
+}

@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { answers, compile, engines, optimize } from '../src/index.ts';
+import type { Options } from '../src/index.ts';
+import { PROGRAMS } from '../bench/programs.mjs';
+import { numbers } from './random.ts';
+import { load, text } from './reference.ts';
+
+const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
+const checks = process.env['TK_CHECKS'] === '1';
+
+for (const [name, { p, q }] of Object.entries(PROGRAMS)) test(`${name}: all answers in order, on every engine`, () => {
+  const { clauses, goals, vars, machine } = load(p, q), want: string[] = [];
+  while (machine.next()) want.push(text(machine.values(vars)));
+  for (const options of [{}, { heapTop: 'global' }, { index: false }, { shallow: false }] as Options[]) for (const optimized of [false, true]) {
+    const c = compile(clauses, goals, { ...small, ...options });
+    if (optimized) optimize(c);
+    for (const [engine, make] of Object.entries(engines)) {
+      if (engine === 'mid' && (name === 'tak' || checks)) continue;      // minutes on the interpreter
+      if (engine === 'native' && optimized === Object.keys(options).length > 0) continue;      // each build takes half a second
+      const e = make({ ...c.program, ir: c.program.ir.clone() }, c.at.end);
+      try { assert.deepEqual(answers(c, e).map(text), want, `${engine} ${JSON.stringify(options)} ${optimized ? 'optimized' : ''}`); } finally { e.close(); }
+    }
+  }
+});
+
+const run = (p: string, q: string, options: Options = {}) => {
+  const { clauses, goals } = load(p, q), c = compile(clauses, goals, { ...small, ...options });
+  return { c, wasm: engines.wasm(c.program, c.at.end) };
+};
+
+test('a loop of a million calls needs no stack', () => {
+  const { wasm } = run('count(0).\ncount(N) :- N > 0, M is N - 1, count(M).', 'count(1000000)');
+  assert.equal(wasm.start(), 1);
+});
+
+test('an area that is full stops the run and does not reach the next one', () => {
+  const full = /unreachable|out of bounds/;               // the trail is the last area, so a store behind it traps
+  const deep = 'len(0, 0).\nlen(N, L) :- N > 0, M is N - 1, len(M, K), L is K + 1.';
+  assert.throws(() => run(deep, 'len(100000, L)').wasm.start(), full);
+  assert.equal(run(deep, 'len(100000, L)', { envBytes: 1 << 23, heapBytes: 1 << 23, trailBytes: 1 << 20 }).wasm.start(), 1);
+  assert.throws(() => run('grow(L) :- grow([a|L]).', 'grow([])').wasm.start(), full);
+  assert.throws(() => run('p(N) :- q(N), p(N).\nq(_).\nq(_).', 'p(1)').wasm.start(), full);
+});
+
+test('a long list in a head is matched, bound and compared', () => {
+  const numbers = Array.from({ length: 1000 }, (_, i) => i), list = (xs: (number | string)[], end = '') => `[${xs}${end}]`;
+  const program = `data(${list(numbers)}).\nlast([X], X).\nlast([_|T], X) :- last(T, X).`;
+  for (const [query, want] of [
+    ['data(L), last(L, X)', '999'], ['data([0, X|_])', '1'], [`data(${list([...numbers.slice(0, 999), 'X'])})`, '999'],
+    [`data(${list(numbers.slice(0, 999), '|X')})`, '[999]'], [`data(${list([...numbers, 'X'])})`, ''],
+  ]) {
+    const { c, wasm } = run(program, query);
+    assert.equal(answers(c, wasm, 1).map(a => text(a.slice(-1))).join(), want, query.slice(0, 40));
+    assert.ok(c.program.ir.fns.reduce((n, f) => n + f.size, 0) < 30_000);
+  }
+});
+
+test('arithmetic gives the exact number or stops the run', () => {
+  const next = numbers(5), int = (n: number) => Math.floor(next() * n);
+  const atoms = [0, 1, 2, 7, -1, -7, 1000, 46341, 2 ** 26, 2 ** 27 - 1, -(2 ** 27)];
+  /** an expression over X and Y, and its value if every step of it fits in 32 bits */
+  const expression = (d: number, x: number, y: number): [string, bigint | null] => {
+    if (d === 0 || int(4) === 0) { const k = int(3), v = k === 0 ? x : k === 1 ? y : atoms[int(atoms.length)]; return [k === 0 ? 'X' : k === 1 ? 'Y' : `(${v})`, BigInt(v)]; }
+    const op = ['+', '-', '*', '//', 'mod'][int(5)], [l, a] = expression(d - 1, x, y), [r, b] = expression(d - 1, x, y);
+    let v: bigint | null = null;
+    if (a !== null && b !== null) v = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : b === 0n ? null : op === '//' ? a / b : ((a % b) + b) % b;
+    return [`(${l} ${op} ${r})`, v !== null && v === BigInt.asIntN(32, v) ? v : null];
+  };
+  let exact = 0, stopped = 0;
+  for (let i = 0; i < 300; i++) {
+    const x = atoms[int(atoms.length)], y = atoms[int(atoms.length)], [e, v] = expression(3, x, y);
+    const { clauses, goals } = load(`v(X, Y, Z) :- Z is ${e}.`, `v(${x}, ${y}, Z)`), c = compile(clauses, goals, small);
+    if (i % 2) optimize(c);
+    const engine = engines.wasm(c.program, c.at.end), fits = v !== null && v >= -(2n ** 27n) && v < 2n ** 27n;
+    if (fits) { exact++; assert.equal(text(answers(c, engine)[0].slice(-1)), String(v), `${x} ${y} ${e}`); }
+    else { stopped++; assert.throws(() => engine.start(), /unreachable|divide/, `${x} ${y} ${e}`); }
+  }
+  assert.ok(exact > 60 && stopped > 60, `${exact} ${stopped}`);
+});
+
+test('what the experiment does not do is refused when the program is compiled', () => {
+  const p = 'q(1).\nq(2).\n';
+  for (const [program, query, message] of [
+    ['p :- q.', 'p', /no clauses for q\/0/],
+    ['p(X) :- ( X = 1, ! ; X = 2 ).', 'p(X)', /a cut inside/],
+    ['p(X) :- X.', 'p(q(1))', /no clauses for call\/1/],
+    [p, 'findall(X, q(X), L)', /no clauses for findall\/3/],
+    [p, 'q(X), X is foo + 1', /foo\/0 is not a function/],
+    [p, 'q(X), X = 1.5', /only 28-bit integers/],
+    [p, 'X is 134217728', /only 28-bit integers/],
+    [p, `q(X), Y = [${Array(9000).fill('a')}]`, /more than the heap test keeps free/],
+  ] as [string, string, RegExp][]) assert.throws(() => run(program, query), message);
+});

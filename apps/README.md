@@ -29,6 +29,7 @@ For an interactive version of the image and relational experiments, [build the W
 | [Datalog](datalog/README.md) | Positive rules with recursive joins and incremental materialization | [Allocation, store and load analysis](datalog/test/analysis.test.ts) |
 | [Hindley–Milner](hm/README.md) | Rank-one polymorphism, specialization and lexical closures | [Runtime tests](hm/test/runtime.test.ts) |
 | [Pattern matching](match/README.md) | Ordered, guarded clauses over products and recursive variants | [Recursive patterns](match/test/recursive.test.ts) |
+| [Prolog](prolog/README.md) | An experiment: clauses to Mid, compared with the [logic textbook's](../logic/textbook/README.md) engines | [Append, run backwards](prolog/examples/splits.mjs) · [The shape of the code](prolog/README.md#the-shape-of-the-code) |
 | [Elixir](elixir/README.md) | Sequential modules through pattern decisions, Ex IR and Mid | [Source](elixir/examples/demo.ex) or [saved parser output](elixir/examples/demo.json) without an Elixir install |
 | [JavaScript](js/README.md) | JavaScript source and bytecode, with an interpreter and optimizing compiler | [Guided programs](workbench/projects/js/README.md) · [Language coverage and roadmap](js/ROADMAP.md) |
 | [QuickJS](qjs/README.md) | The QuickJS C interpreter and versions specialized for individual functions | [Specialization code](qjs/src/) |

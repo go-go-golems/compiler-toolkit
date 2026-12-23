@@ -1,0 +1,33 @@
+{
+  "name": "@go-go-golems/ctk-prolog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An experiment: Prolog clauses to Mid, on the interpreter, WebAssembly and native code",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --stack-size=4000 --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
+    "example": "node --conditions=ctk-source examples/splits.mjs",
+    "fuzz": "node --conditions=ctk-source --stack-size=4000 bench/fuzz.mjs",
+    "speed": "node --conditions=ctk-source --stack-size=4000 bench/time.mjs",
+    "targets": "node --conditions=ctk-source --stack-size=4000 bench/targets.mjs"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "0.3.0",
+    "@go-go-golems/ctk-backend": "0.1.0",
+    "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-run": "0.1.0"
+  },
+  "devDependencies": {
+    "@go-go-golems/ctk-logic-textbook": "0.1.0",
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

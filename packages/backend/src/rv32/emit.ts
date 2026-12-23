@@ -26,6 +26,11 @@ type AnyBlock = Block<any>;
 /** bytes below the stack limit that a leaf function may use without checking */
 export const STACK_RESERVE = 1024;
 
+/** the longest block that ends in a computed goto and is copied to where it is jumped to: a fetch and its bounds check */
+const COPIED = 12;
+/** in such a function, how many lines of code may come before their cold code: a branch reaches 4 KiB (`flushCold`) */
+const ISLAND = 800;
+
 const fits12 = (k: number): boolean => k >= -2048 && k <= 2047;
 /** a register's number from its ABI name */
 const N = (r: string): number => {
@@ -123,9 +128,12 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   const lab = (b: AnyBlock): string => labels.get(resolve(b))!;
   const incoming = incomingEdges(f);
   const traps = new Set<number>();
+  /** how many times the cold code was put out so far, and the length of the code then (`flushCold`) */
+  let island = 0,
+    since = 0;
   const trapLabel = (code: number) => {
     traps.add(code);
-    return `trap${code}`;
+    return island ? `trap${code}.${island}` : `trap${code}`;
   };
 
   // the frame
@@ -187,7 +195,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     frame > 0 &&
     !framed.has(f.entry) &&
     (f.blocks as AnyBlock[]).some(b => !framed.has(b) && (b.terminator as V | null)?.kind === 'ret') &&
-    !(f.blocks as AnyBlock[]).some(b => !framed.has(b) && (b.terminator as V | null)?.kind === 'switch' && succs(b).some(t => framed.has(resolve(t))));
+    !(f.blocks as AnyBlock[]).some(b => !framed.has(b) && /^(switch|jreg)$/.test((b.terminator as V | null)?.kind ?? '') && succs(b).some(t => framed.has(resolve(t))));
   const prologue = () =>
     emitting({ part: 'prologue' }, () => {
       if (checkStack) load('lw', 't6', ['s9', CTX32.stackLimit]);
@@ -212,13 +220,13 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
 
   // the prologue
   if (frame && !wrap) prologue();
-  const epilogue = () => {
+  const epilogue = (leave = () => I('ret')) => {
     if (!frameless)
       emitting({ part: 'epilogue' }, () => {
         saved.forEach((r, i) => load(ldr(r), r, spRef(savedBase + 4 * i)));
         if (frame) addSp(frame);
       });
-    I('ret');
+    leave();
   };
 
   /** the copies of an edge: parameters that are used get their argument's register */
@@ -242,6 +250,23 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   // continues in a cold copy of the values up to the last check left out, with those checks in full, and jumps back
   // after it: the copy traps exactly where the original would.
   const regions = new Map<V, { vals: V[]; back: string }>();
+  /** the blocks that end in a computed goto, copied in line where a block jumps to them (`COPIED` values at most) */
+  const gotos = new Set((f.blocks as AnyBlock[]).filter(b => (b.terminator as V | null)?.kind === 'jreg' && b.values().length <= COPIED));
+  /** while a copy is emitted: checks are made in full, since a region's labels belong to the block itself */
+  let copying = false;
+  /** the code addresses of the goto's cases, as a table of words that `codeaddr` reads */
+  let labelTable: string | undefined;
+  const tableOfLabels = (): string => {
+    if (labelTable) return labelTable;
+    const all = (f.blocks as AnyBlock[]).map(b => b.terminator as V | null).filter(t => t?.kind === 'jreg');
+    if (all.length !== 1) throw new Error(`emit-rv32: ${f.name} has ${all.length} computed gotos: a code address needs one`);
+    tables.push({ name: (labelTable = `${sym}.labels`), labels: (all[0]!.targets as AnyBlock[]).map(lab) });
+    return labelTable;
+  };
+  const caseAt = (k: number): number => {
+    const t = (f.blocks as AnyBlock[]).map(b => b.terminator as V | null).find(t => t?.kind === 'jreg')!;
+    return (t.attrs.cases as number[]).indexOf(k);
+  };
   const dropped = new Set<V>();
   const backAt = new Map<V, string>();
   const itemsK = (c: V): number => Math.max(...(c.attrs.items as [number, number][]).map(([d, e]) => d + e));
@@ -308,8 +333,44 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
       if (back) label(back);
       prev = v;
     }
+    if (gotos.size && code.length - since + cold.length > ISLAND && /^(jr|j|ret|tail)$/.test((code[code.length - 1] as Inst).op)) flushCold();
   });
 
+  /**
+   * The cold code so far, here, where nothing falls into it, and not at the function's end. Out of a branch's reach, each
+   * check would be a branch around a jump, and that branch is taken every time. An interpreter whose handlers end in a
+   * computed goto is a function of that length.
+   */
+  function flushCold() {
+    const base = t6Base;
+    out = cold;
+    trapStubs();
+    out = code;
+    for (const line of cold) code.push(line);
+    cold.length = 0;
+    traps.clear();
+    island++;
+    since = code.length;
+    t6Base = base;
+  }
+  /** the trap stubs: the code in t6, then the runtime's trap entry */
+  function trapStubs() {
+    made = { part: 'trap' };
+    for (const code of [...traps].sort((p, q) => p - q)) {
+      label(trapLabel(code));
+      I('li', { rd: N('t6'), imm: code });
+      I('tail', { sym: TRAP_SYMBOL });
+    }
+  }
+
+  /** a block's code again, in line */
+  function emitCopy(b: AnyBlock) {
+    copying = true;
+    for (const v of b.values() as V[])
+      if (v.op.terminator) emitting({ value: v }, () => terminator(v, undefined));
+      else if (v.kind !== 'arg') emitting({ value: v }, () => instr(v));
+    copying = false;
+  }
   function jumpTo(target: AnyBlock, next: AnyBlock | undefined) {
     const d = dest(target);
     if (d !== (frameless ? startLab(next) : next && labels.get(next))) I('j', { target: d });
@@ -333,10 +394,34 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
       edgeCopies(e.block, e.args);
     }
     switch (v.kind) {
-      case 'jump':
+      case 'jump': {
+        // a jump to the function's computed goto: the goto itself (mid's goto.ts). Registers are assigned, so a copy of
+        // its block finds every value where the block does
+        const to = resolve(t![0]);
+        if (to !== next && gotos.has(to) && frameless === (wrap && !framed.has(to))) return emitCopy(to);
         return jumpTo(t![0], next);
+      }
+      case 'jreg':
+        return I('jr', { rs1: N(reg(v.args[0])) });
       case 'ret':
         return epilogue();
+      case 'tailjmp':
+        return epilogue(() => I('tail', { sym: v.attrs.sym }));
+      case 'tailjmpr': {
+        const i = N(reg(v.args[0])), { tab, size } = v.attrs;
+        if (tab === undefined) {
+          // the address; not from a register that the epilogue gives back
+          if (frameless || !frame) return I('jr', { rs1: i });
+          I('mv', { rd: N('t6'), rs1: i });
+          return epilogue(() => I('jr', { rs1: N('t6') }));
+        }
+        if (size !== undefined) {
+          I('li', { rd: N('t5'), imm: size });
+          I('bgeu', { rs1: i, rs2: N('t5'), target: elementTrap(TRAP.undefinedElement, i) });
+        }
+        codeAt(i, tab);
+        return epilogue(() => I('jr', { rs1: N('t6') }));
+      }
       case 'trapc':
         return I('j', { target: trapLabel(v.attrs.code) });
       case 'brc':
@@ -362,6 +447,21 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   }
 
   /** s9 = the function object's (in t6) context, s11 and s10 from it; call its code; restore this instance's */
+  /** t6 = the address at index i of a code table (common/tables.ts) */
+  function codeAt(i: number, tab: string) {
+    I('slli', { rd: N('t5'), rs1: i, imm: 2 });
+    I('lla', { rd: N('t6'), sym: tab });
+    I('add', { rd: N('t6'), rs1: N('t6'), rs2: N('t5') });
+    I('lw', { rd: N('t6'), rs1: N('t6'), imm: 0 });
+  }
+  /** the trap of a call of element i, out of line: the runtime's message has i, from t5 */
+  function elementTrap(code: number, i: number): string {
+    return coldCode('ce', () => {
+      I('mv', { rd: N('t5'), rs1: i });
+      I('li', { rd: N('t6'), imm: code });
+      I('tail', { sym: TRAP_SYMBOL });
+    });
+  }
   function callThrough() {
     I('lw', { rd: N('t5'), rs1: N('t6'), imm: FUNC32.code });
     I('lw', { rd: N('s9'), rs1: N('t6'), imm: FUNC32.ctx });
@@ -461,6 +561,23 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         return load(a.cls === 'f' ? 'flw' : 'lw', reg(v), spRef(frame + 4 * a.k));
       case 'li':
         return I('li', { rd: d(), imm: a.value | 0 });
+      case 'codeaddr': {
+        const jt = tableOfLabels(), k = caseAt(a.case);
+        if (k < 0) throw new Error(`emit-rv32: ${f.name}: no case ${a.case} of its goto`);
+        I('lla', { rd: d(), sym: jt });
+        return I('lw', { rd: d(), rs1: d(), imm: 4 * k });
+      }
+      case 'codeof': {
+        // an index out of range reads the entry at `size`, which has the trap for it
+        const l = fresh('co');
+        I('mv', { rd: N('t6'), rs1: x(0) });
+        I('li', { rd: N('t5'), imm: a.size });
+        I('bltu', { rs1: N('t6'), rs2: N('t5'), target: l });
+        I('mv', { rd: N('t6'), rs1: N('t5') });
+        label(l);
+        codeAt(N('t6'), a.tab);
+        return I('mv', { rd: d(), rs1: N('t6') });
+      }
       case 'fli':
         if ((a.bits | 0) === 0) return I('fmv.w.x', { rd: d(), rs1: 0 });
         I('li', { rd: N('t6'), imm: a.bits | 0 });
@@ -589,7 +706,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         const K = Math.max(...items.map(([c, e]) => c + e));
         const single = items.length === 1 && items[0][0] === 0;
         // a region (above): the slow path goes on in a copy of the values up to the last check its fast test implies
-        const region = regions.get(v);
+        const region = copying ? undefined : regions.get(v);
         const copy = region ? fresh('mcopy') : null;
         const emitCopy = () => {
           if (!region) return;
@@ -673,12 +790,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         return callThrough();
       case 'callr': {
         const idx = reg(v.args[0]);
-        const elemTrap = (code: number) =>
-          coldCode('ce', () => {
-            I('mv', { rd: N('t5'), rs1: N(idx) });
-            I('li', { rd: N('t6'), imm: code });
-            I('tail', { sym: TRAP_SYMBOL });
-          });
+        const elemTrap = (code: number) => elementTrap(code, N(idx));
         load('lw', 't6', ctxRef(m.layout.table(a.table), 't6'));
         I('lw', { rd: N('t5'), rs1: N('t6'), imm: TABLE32.size });
         I('bgeu', { rs1: N(idx), rs2: N('t5'), target: elemTrap(TRAP.undefinedElement) });
@@ -749,12 +861,6 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
       prologue();
       I('j', { target: labels.get(b)! });
     }
-  // the trap stubs: the code in t6, then the runtime's trap entry
-  made = { part: 'trap' };
-  for (const code of [...traps].sort((p, q) => p - q)) {
-    label(`trap${code}`);
-    I('li', { rd: N('t6'), imm: code });
-    I('tail', { sym: TRAP_SYMBOL });
-  }
+  trapStubs();
   return { func: { name: sym, code: [...code, ...cold], tables }, frame };
 }

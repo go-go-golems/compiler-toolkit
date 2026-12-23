@@ -8,7 +8,9 @@ import { X, abiHash, assemble, imageOf, utf8 } from '@go-go-golems/rv32';
 import type { Assembled, Func, Line } from '@go-go-golems/rv32';
 import { funcTypes, importCount } from '@go-go-golems/ctk-mid';
 import type { Features, Instr, Limits, ValType, WasmModule } from '@go-go-golems/ctk-mid';
-import { RV32_ABI_VERSION, funcSymbol } from './abi.ts';
+import { RV32_ABI_VERSION, TRAP, TRAP_SYMBOL, funcSymbol } from './abi.ts';
+import { trapEntry } from '../common/tables.ts';
+import type { CodeTables } from '../common/tables.ts';
 import type { Layout32 } from './abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
@@ -159,7 +161,7 @@ export interface EmittedModule {
 }
 
 /** Allocate, emit and assemble every function of the selected module `mir`; the image carries `meta`. */
-export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, features: Features, opts: { rvc?: boolean; shareChecks?: boolean; keepOrigins?: boolean } = {}): EmittedModule {
+export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, features: Features, opts: { rvc?: boolean; shareChecks?: boolean; keepOrigins?: boolean; codes?: CodeTables } = {}): EmittedModule {
   const nIF = importCount(m, 'func');
   const byIndex = new Map<number, Fn<any>>(mir.fns.map((g: Fn<any>) => [g.meta.index as number, g]));
   const funcs: Func[] = [];
@@ -180,7 +182,14 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout32, fe
   });
   // far branches (over jal's ±1 MiB, in functions larger than that: SQLite's sqlite3VdbeExec) go through t5, which
   // the allocator never assigns (target.ts) and which no emitted code keeps live into a label (the assembler checks)
-  const assembled = assemble(funcs, { base: LINK_BASE, rvc: opts.rvc ?? true, farScratch: X.t5 });
+  // the code tables of indirect tail calls (../common/tables.ts), and the code for the elements that cannot be called:
+  // a trap, whose message gets no index (t5)
+  const codes = opts.codes?.used() ?? [];
+  if (codes.length)
+    for (const [e, code] of [['undefined', TRAP.undefinedElement], ['null', TRAP.uninitializedElement], ['type', TRAP.indirectCallTypeMismatch]] as const)
+      funcs.push({ name: trapEntry(e), code: [{ op: 'li', rd: X.t5, imm: -1 }, { op: 'li', rd: X.t6, imm: code }, { op: 'tail', sym: TRAP_SYMBOL }] });
+  const tables = codes.map(t => ({ name: t.symbol, funcs: t.entries.map(e => (typeof e === 'number' ? funcSymbol(e) : trapEntry(e))) }));
+  const assembled = assemble(funcs, { base: LINK_BASE, rvc: opts.rvc ?? true, farScratch: X.t5, tables });
   const meta = moduleMeta(m, layout, features);
   const image = imageOf(assembled, { abiHash: RV32_ABI_HASH, meta: utf8(JSON.stringify(meta)) });
   return { funcs, assembled, image, meta, stats, ...(made ? { made } : {}) };

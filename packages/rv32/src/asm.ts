@@ -58,6 +58,11 @@ export interface Func {
   code: Line[];
   tables?: Table[];
 }
+/** A table of code addresses: those of functions of the input, placed after the jump tables. */
+export interface FuncTable {
+  name: string;
+  funcs: string[];
+}
 
 export type RelocKind = 'call' | 'hi20' | 'lo12_i' | 'lo12_s' | 'pcrel' | 'abs32';
 /**
@@ -89,6 +94,8 @@ export interface AsmOptions {
    * as with gas and ld. It must never be live into a label that a far branch targets (checked).
    */
   farScratch?: number;
+  /** Tables of functions, which any function can name with `lla`. */
+  tables?: readonly FuncTable[];
 }
 
 export interface Assembled {
@@ -448,7 +455,7 @@ function ldLayout(secs: Sec[], base: number, relax: boolean, rvc: boolean, targe
 
 /** Assemble and link `funcs` at `opts.base`. */
 export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
-  const { base, syms = {}, rvc = true, maxAlign = 4, farScratch } = opts;
+  const { base, syms = {}, rvc = true, maxAlign = 4, farScratch, tables: ofFuncs = [] } = opts;
   if (typeof base !== 'number' || base % 4) throw new Error('asm: base must be a 4-byte aligned address');
   const far = farScratch !== undefined;
   if (far && (!Number.isInteger(farScratch) || farScratch < 5 || farScratch > 31 || farScratch === 8 || farScratch === 9))
@@ -459,8 +466,8 @@ export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
     if (far) checkFarScratch(sec, farScratch!, tables.filter((t) => t.sec === sec).flatMap((t) => t.labels));
   }
   const fnSec = new Map(secs.map((s) => [s.fn, s]));
-  const tabByName = new Map(tables.map((t) => [t.name, t]));
-  for (const t of tables) if (fnSec.has(t.name)) throw new Error(`asm: jump table ${t.name} has a function's name`);
+  const tabByName = new Map<string, Tab | FuncTable>([...tables, ...ofFuncs].map((t) => [t.name, t]));
+  for (const t of [...tables, ...ofFuncs]) if (fnSec.has(t.name)) throw new Error(`asm: jump table ${t.name} has a function's name`);
   const unresolved = new Set<string>();
   const external = (name: string): number | null => {
     const a = syms[name];
@@ -483,6 +490,10 @@ export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
   for (const t of tables) {
     tableAt.set(t.name, dot);
     dot += 4 * t.labels.length;
+  }
+  for (const t of ofFuncs) {
+    tableAt.set(t.name, dot);
+    dot += 4 * t.funcs.length;
   }
   const end = dot;
   if (base < LOW || end > HIGH) throw new Error('asm: code near address 0 or 4 GiB: ld relaxes lui there, not modelled');
@@ -610,13 +621,21 @@ export function assemble(funcs: readonly Func[], opts: AsmOptions): Assembled {
       relocs.push({ at: at - base, kind: 'abs32', sym: null, addend: label(t.sec, i) - base });
       put(at, 4, label(t.sec, i));
     });
+  for (const t of ofFuncs)
+    t.funcs.forEach((f, k) => {
+      const at = tableAt.get(t.name)! + 4 * k, sec = fnSec.get(f);
+      if (!sec) throw new Error(`asm: no function ${f} for table ${t.name}`);
+      const to = sec.addr + sec.lead;
+      relocs.push({ at: at - base, kind: 'abs32', sym: null, addend: to - base });
+      put(at, 4, to);
+    });
   const symbols = new Map<string, number>();
   for (const s of secs) symbols.set(s.fn, s.addr);
   for (const [name, a] of tableAt) symbols.set(name, a);
   const labels = new Map<string, number>();
   for (const s of secs) for (const [l, i] of s.labels) labels.set(`${s.fn}:${l}`, label(s, i));
   const text = secs.reduce((a, s) => a + s.code, 0);
-  const tableBytes = tables.reduce((a, t) => a + 4 * t.labels.length, 0);
+  const tableBytes = tables.reduce((a, t) => a + 4 * t.labels.length, 0) + ofFuncs.reduce((a, t) => a + 4 * t.funcs.length, 0);
   const gas = { rounds: secs.reduce((a, s) => a + s.rounds, 0), sweeps: secs.reduce((a, s) => a + s.sweeps, 0) };
   relocs.sort((a, b) => a.at - b.at);
   return { bytes, base, size, symbols, labels, relocs, unresolved: [...unresolved].sort(), insts, c16, calls, branches, text, tableBytes, gas, baseFree };

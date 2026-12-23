@@ -82,7 +82,8 @@ const TARGET = [
 ];
 const REST = [
   // control and values
-  'param', 'arg', 'jump', 'br', 'switch', 'ret', 'trap', 'unreachable', 'select', 'call', 'call_indirect', 'proj',
+  'param', 'arg', 'jump', 'br', 'switch', 'goto', 'goto.label', 'ret', 'trap', 'unreachable', 'select', 'call', 'call_indirect', 'proj',
+  'tail.call', 'tail.call_indirect', 'tail.label', 'tail.goto',
   'global.get', 'global.set',
   // memory, tables and references: runtime calls or short sequences in selection
   'memory.size', 'memory.grow', 'memory.fill', 'memory.copy', 'memory.init', 'data.drop', 'table.get', 'table.set',

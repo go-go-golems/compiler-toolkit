@@ -67,6 +67,37 @@ Both change the module and its IR together. A function's table position and
 an indirect signature index are independent of this renumbering. See the
 [tail transfer tests](test/tail-references.test.ts) for executable examples.
 
+## Jump to a code address
+
+Standard Mid has no computed goto. A program that wants one, such as a direct threaded interpreter, uses a Mid of its own with the `computedGoto` fragment. An address is an i32, which the program can keep in memory:
+
+```ts
+import { computedGoto, createMid, mid, typedParams } from '@go-go-golems/ctk-mid';
+
+const m = mid.program({ ir: createMid().use(computedGoto) });
+const run = m.declare('run', ['i32'], ['i32']);
+m.define(run, (b, x) => {
+  const [twice, stop] = [b.block('twice'), b.block('stop')];
+  const [y] = typedParams(b, twice, ['i32']), [z] = typedParams(b, stop, ['i32']);
+  const next = (address, v) => b.goto(address, [[0, twice.to(v)], [1, stop.to(v)]]);
+  next(b.select(b['goto.label']({ case: 0 }), b['goto.label']({ case: 1 }), x), x);
+  b.at(twice);
+  next(b['goto.label']({ case: 1 }), b['i32.add'](y, y));
+  b.at(stop).ret(z);
+});
+m.finish().ir.run('run', [21]); // [42]
+```
+
+`tail.label` and `tail.goto` do the same between functions. `b['tail.label'](i, { sig, table })` is the address of element `i` of a table, and `b['tail.goto'](...args, address, { sig, table })` does what `tail.call_indirect` does for `i`, traps included, with nothing left to test at the call.
+
+x86-64 and RV32 code jumps to the address. For Wasm and AArch64, `legalizeMid` writes a switch and plain `tail.call_indirect`, and an address is the number of the case or element. Three rules follow from what an address is:
+
+- Nothing checks one. An address that was not made by these operations is undefined behavior: a `UBError` on the interpreter, and a jump to anywhere in native code. Keep addresses out of memory that others can write.
+- It stands for one place. All gotos of a function list the same cases with the same target blocks, though each passes its own arguments. The function is never inlined, and its loops are not copied.
+- On RV32, indirect tail calls need a table of the module's own functions that nothing writes or exports, and arguments that fit in registers.
+
+[goto.ts](src/goto.ts) has the operations. The interpreters of [ctk-meaning](../meaning/src/machine.ts) use both forms.
+
 ## Edit the optimizer
 
 A plan operates on an owned Mid module. The shared toolkit supplies pass definitions, parameters, documentation, provenance, instrumentation and checkpoint storage. Mid supplies the order of its transforms, call graph cleanup, the point where a linker fact is usable, and names for each occurrence of a pass. A frontend can choose `mid.baseline` (no optional Mid passes), `mid.standard` or a derived `MidPlan`. Each preset is sealed. Supply the plan directly in the `midPlan` option of C, JavaScript, Elixir and Wasm.

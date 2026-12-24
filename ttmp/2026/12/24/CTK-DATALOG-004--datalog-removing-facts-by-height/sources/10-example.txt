@@ -1,0 +1,28 @@
+
+paths, without a limit
+  at first        path  1:(a,b)  2:(b,c)  3:(c,b)  4:(a,c)  5:(b,b)  6:(c,c)   (nothing stored, read from the order of the rows)
+  - edge(a,b)     path  2:(b,c)  3:(c,b)  4:(a,c)  5:(b,b)  6:(c,c)  7:(a,b)
+                  mode repair {"matches":2,"searches":3,"searched":9,"out":1,"back":1}, added -, removed -
+  - edge(a,c)     path  2:(b,c)  3:(c,b)  5:(b,b)  6:(c,c)
+                  mode repair {"matches":3,"searches":4,"searched":14,"out":2,"back":0}, added -, removed (a,c) (a,b)
+
+paths, with the limit of 0.6
+  at first        path  1:(a,b)  2:(b,c)  3:(c,b)  4:(a,c)  5:(b,b)  6:(c,c)   (nothing stored, read from the order of the rows)
+  - edge(a,b)     path  1:(b,c)  2:(c,b)  3:(a,c)  4:(b,b)  5:(c,c)  6:(a,b)   (nothing stored, read from the order of the rows)
+                  mode rebuild {"matches":1,"searches":1,"searched":4,"out":0,"back":0}, added -, removed -
+  - edge(a,c)     path  1:(b,c)  2:(c,b)  3:(b,b)  4:(c,c)   (nothing stored, read from the order of the rows)
+                  mode rebuild {"matches":1,"searches":1,"searched":4,"out":0,"back":0}, added -, removed (a,c) (a,b)
+
+distances
+  at first        dist  1:(a,0)  2:(c,1)  3:(b,3)  4:(d,4)   (nothing stored, read from the order of the rows)
+  - edge(c,b,2)   dist  1:(a,0)  2:(c,1)  5:(b,7)  6:(d,8)
+                  mode repair {"matches":2,"searches":4,"searched":13,"out":2,"back":1}, added (b,7) (d,8), removed (b,3) (d,4)
+  + edge(c,b,2)   dist  1:(a,0)  2:(c,1)  7:(b,3)  8:(d,4)
+                  mode insert, added (b,3) (d,4), removed (b,7) (d,8)
+
+a closed node
+  at first        reach  1:(a)  2:(b)  3:(d)  4:(c)   (nothing stored, read from the order of the rows)
+  + closed(b)     reach  1:(a)  3:(d)
+                  mode repair {"matches":2,"searches":4,"searched":10,"out":2,"back":0}, added -, removed (b) (c)
+  - closed(b)     reach  1:(a)  3:(d)  5:(b)  6:(c)
+                  mode insert, added (b) (c), removed -

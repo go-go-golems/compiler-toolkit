@@ -54,7 +54,7 @@ From the author's README. Each is part of the package here.
 | --- | --- |
 | D1 | The strategy is only in the script |
 | D2 | A full relation stops the program |
-| D4 | Questions on such a relation are refused. In Mid, no update when a later group has read a value that then improves |
+| D4 | Questions on such a relation are answered wrongly (corrected 2026-12-24: the README of the trial says that they are refused). In Mid, no update when a later group has read a value that then improves |
 | D5 | No limit after which it starts again |
 | P3 | `call/1` to `call/3` only. `call(1)` and `call((fail, 1))` are not type errors |
 | P4 | Copying a term that contains itself stops the program |

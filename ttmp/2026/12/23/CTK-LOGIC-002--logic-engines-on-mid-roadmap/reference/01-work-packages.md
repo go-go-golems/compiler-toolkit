@@ -174,7 +174,7 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 - Rows, changes and row counts equal those of a new database on cyclic graphs, for one and two recursive goals and for two relations that call each other.
 - One edge less in the graph with 1,000 nodes and 2,000 edges is at least ten times faster than before.
-- The middle edge of a long chain takes at most one and a half times as long as starting again.
+- The middle edge of a long chain takes about twice as long as starting again, or less. (The guide asked for one and a half. Changed on 2026-12-24: a repair that gives up after it has cost as much as starting again never costs more than twice the better choice, and a lower limit makes ordinary removals slower. Numbers in §10 of the guide of CTK-DATALOG-004.)
 
 ### D6 · Removal in the Mid version
 

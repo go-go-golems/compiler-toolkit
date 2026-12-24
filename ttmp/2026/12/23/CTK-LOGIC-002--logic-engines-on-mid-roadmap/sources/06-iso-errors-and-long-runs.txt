@@ -1,0 +1,27 @@
+scripts/07-iso-errors-and-long-runs.mjs on the prototype of CTK-PROLOG-002 at 98accb2, laptop, 2026-12-24
+ok wasm true again(400, 1000, 1, H) => H = 444294  863 ms
+ok wasm true sorted(20000, 5, H) => H = 507125  503 ms
+ok wasm true turned(1000, 4321, H) => H = 118006  296 ms
+ok wasm true counted(60000, H) => H = 798594  661 ms
+ok wasm true all(H, N) => H = 54702, N = 92  362 ms
+ok wasm true search(20000, X, H) => X = 3754, H = 23017  553 ms
+ok wasm true tries(300000, 1, S) => S = 55297  322 ms
+ok wasm stress again(3, 60, 1, H) => H = 407967  599 ms
+ok wasm stress turned(40, 25, H) => H = 977453  283 ms
+ok wasm stress counted(300, H) => H = 304884  516 ms
+ok wasm stress search(200, X, H) => no  571 ms
+ok wasm stress tries(2000, 1, S) => S = 17409  354 ms
+66 goals, 7 long runs, 5 with a collection at every call: 0 differences
+ok native true again(400, 1000, 1, H) => H = 444294  1091 ms
+ok native true sorted(20000, 5, H) => H = 507125  680 ms
+ok native true turned(1000, 4321, H) => H = 118006  555 ms
+ok native true counted(60000, H) => H = 798594  727 ms
+ok native true all(H, N) => H = 54702, N = 92  718 ms
+ok native true search(20000, X, H) => X = 3754, H = 23017  852 ms
+ok native true tries(300000, 1, S) => S = 55297  540 ms
+ok native stress again(3, 60, 1, H) => H = 407967  672 ms
+ok native stress turned(40, 25, H) => H = 977453  406 ms
+ok native stress counted(300, H) => H = 304884  702 ms
+ok native stress search(200, X, H) => no  613 ms
+ok native stress tries(2000, 1, S) => S = 17409  287 ms
+66 goals, 7 long runs, 5 with a collection at every call: 0 differences

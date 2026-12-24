@@ -2,7 +2,7 @@
 // predicates need each other, they share one, with a column that says whose row it is. SQLite reads the recursive table
 // once in each part of the UNION, so a rule that uses the recursion twice cannot be said this way.
 import type { BoundAtom, Operand, Predicate, Program as Rules, Rule } from '@go-go-golems/ctk-datalog';
-import { identity, scalarOf } from './lower.ts';
+import { identity, notPositive, scalarOf } from './lower.ts';
 import type { Column } from './vdbe.ts';
 
 export interface SqlOptions {
@@ -61,7 +61,10 @@ const passedOn = (x: Term): Term =>
 const numbered = (n: number) => identity(n).map(i => 'c' + i);
 const list = (names: readonly string[]) => names.map(name).join(', ');
 
-export function toSql({ bound, plans }: Rules, { goal, columns }: SqlOptions): string {
+export function toSql(rules: Rules, { goal, columns }: SqlOptions): string {
+  const { bound, plans } = rules;
+  const refused = notPositive(rules);
+  if (refused) throw new NotSql(refused);
   const target = bound.rules.find(r => r.head.predicate.name === goal)?.head.predicate;
   if (!target) throw Error('no rule for ' + goal);
   /** The columns of the derived tables so far, which take after the rules that fill them. */

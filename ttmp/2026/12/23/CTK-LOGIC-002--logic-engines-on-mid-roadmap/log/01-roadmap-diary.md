@@ -233,3 +233,168 @@ Both agents wrote their project reports for the vault. I read them against the c
 ### What should be done in the future
 
 - Find out why native `tak` is 3.6% slower.
+
+## Step 9: Phase 1 is ready to merge, and the design of CTK-DATALOG-003 is accepted
+
+Pull request #141 has a passing `pr` verdict and a green GitHub run on the same commit, so it is ready for the user to merge. Phase 2 continues on `ctk/logic-phase-2`, which starts from it.
+
+### What I did
+
+- r12118 passed on tree d4579255d88fdb34, with six recommended items left out for lack of time. Two commits with documents followed, so I asked again for the final tree: r12294 passed after 26 minutes, with all recommended items.
+- Reviewed the design of negation and best values. `scripts/06-naive-negation-best.mjs` compares both databases with a naive evaluator: 1,681 programs and 9,712 batches on the prototype, no difference (`sources/05-naive-negation-best.txt`, on `ctk/datalog-003`).
+
+### What didn't work
+
+- `p(min(C)) :- s(X, C).` stops `lower` in the prototype: `verify-ssa: insert p: 1 problem %21 (i32.add) in other6 uses %1, which does not dominate it`. It goes back to the agent as a test and a fix.
+- My generator missed a planted mistake at first (`settle` without the comparison of values). It rarely negated the very row that another goal had read. After that change, seed 1 finds it.
+- One of my commands contained `cat >> /dev/null` without input and waited forever. I first took it for an endless program.
+
+### What should be done in the future
+
+- Phase 2 gets one pull request for both tickets, after #141 is merged.
+
+## Step 10: The design of CTK-PROLOG-002 is accepted, and `main` has a defect that is older than phase 1
+
+The guide for garbage collection and catchable errors is reviewed, and the agent builds it. While designing the collector it found that the heap can be overrun without a test. I reproduced this on `main` as it was before phase 1, so pull request #141 stays as it is and names the defect.
+
+### What I did
+
+- `scripts/08-heap-overrun-by-returns.mjs` (`sources/07-heap-overrun-by-returns.txt`): with the default sizes, a recursion of 800,000 levels whose clauses write `g/21` after their recursive call answers `no`. The right answer is `yes`, or an error for full memory. Same outcome before and after phase 1.
+- `scripts/07-iso-errors-and-long-runs.mjs` (`sources/06-iso-errors-and-long-runs.txt`): 66 goals from the standard and 12 long programs whose results are computed in JavaScript, on the prototype, Wasm and native. No difference.
+- Decided the four questions of the guide (Section 22 there).
+- `compare` in `apps/prolog/test/random.ts` left programs out without a word, also when the engine ended with `out of bounds`. I ran phase 1's comparison again in a copy that counts the reasons: 1,472 of 1,500 (Wasm, seed 7) and 149 of 150 (native, seed 11) without goals as terms, 1,499 of 1,500 with them (Wasm, seed 82). Every program that was left out was one that the reference does not finish. None ended with `out of bounds`, so the results of phase 1 stand.
+
+### What didn't work
+
+- In the first run 17 of my goals "differed". The app shows an uncaught `error(E, _)` as `E`, as it does since phase 1, and my expectations had the whole term. One difference was real: `rem` does not exist yet.
+- The interpreter did not finish the long programs in 200 seconds. The script leaves them out there.
+
+### What should be done in the future
+
+- Proposal for a ticket of its own, to be decided by the user: the backends save registers at the entry of a function even if only a cold block needs them. On RV32 this makes `primes` 17% slower with the prototype.
+- `rem` belongs to P5.
+
+## Step 11: CTK-DATALOG-003 is reviewed: correct, but slower for programs without the new features
+
+Negation and best values are built. I reviewed the code, compared it with two evaluators of my own and timed it on uu. The results are right. The database got 6 to 19% slower for programs that use none of the new features, so the ticket goes back to its agent before the report is written.
+
+### What I did
+
+- Read the change (`1587ecc` to `60d417e`) and merged it into `ctk/logic-phase-2`.
+- `scripts/06-naive-negation-best.mjs`, seeds 91 to 93: 1,864 programs, 10,822 batches, no difference.
+- Wrote `scripts/09-long-lines.mjs`: distances in graphs that keep improving for up to 391 rounds, against Bellman-Ford. Seeds 2 and 3: 4,008 batches, no difference (`sources/08-negation-best-finished.txt`).
+- Added the ticket's measurements to `scripts/04-timed.sh` and ran them on uu (r12373, `sources/timing/logic-d3d4-1.md`).
+
+### What didn't work
+
+- The design had a mistake that I had agreed to. It said that a value improved in place may keep its first origin. Linear memory then refused some programs that do end. The agent found it. My script 06 could not: its programs have four nodes, and the check for endless programs starts at round 64.
+- Script 09 finds it: without the fix, 163 of 917 batches are wrong.
+
+### What I learned
+
+- A comparison says nothing about code that its programs never reach. For each limit in the code (64 rounds here), one generator has to go past it.
+- Timing the old programs again is worth the minute it takes. No test shows that a row's key is computed twice.
+
+### What warrants a second pair of eyes
+
+- The likely cause, `Relation.add`, is read from the code and not measured yet.
+
+## Step 12: CTK-DATALOG-003 is finished, and CTK-DATALOG-004 begins
+
+The slowdown is fixed, the report on negation and best values is in the vault, and the Datalog lane goes on with D5. That ticket belongs to phase 3, so it has a branch of its own on top of phase 2.
+
+### What I did
+
+- Reviewed the fix (`4bdf5a3`). A new row built 4 text keys before the ticket and 7 after it; now it builds 1 and passes it on. On uu the three programs without the new features take 1,302, 526 and 313 ms. Before the ticket they took 1,436, 692 and 459 ms (default strategy; `sources/18-without-the-new-features.txt` of CTK-DATALOG-003).
+- The 4.19 ms for 30 insertions in linear memory were noise: six more runs, both versions in turns, gave 3.93 to 4.09 ms.
+- Checked the report against the stored outputs, corrected two sentences, and published it (vault commit `d194dd8`). Uploaded the finished guide to the reMarkable.
+- Merged `ctk/datalog-003` into `ctk/logic-phase-2` and pushed it, because the report links to its files.
+- Created CTK-DATALOG-004 (D5) on `ctk/datalog-004` with a brief.
+
+### What should be done in the future
+
+- The phase 2 pull request waits for CTK-PROLOG-002, and for #141.
+
+## Step 13: Phase 1 is on `main`
+
+The user asked for the merge of #141. It is merge commit `55c61fb`, and its files are those of `86832aa`, the commit that r12294 and GitHub's CI passed. Phase 2 now waits only for CTK-PROLOG-002.
+
+### What I did
+
+- Merged #141 with a merge commit, because the published reports link to its commits. Merged `main` back into `ctk/logic-phase-2`.
+- Deleted three leftover copies of `apps/datalog` from the worktree `logic-datalog`, and stopped two old headless Chrome processes that held two of the laptop's four slots. The user allowed both. The copies were commit `a1f730d` with one planted mistake.
+
+## Step 14: Three lanes, and the big testing at the end
+
+The user, 2026-12-24: "alright, please make sure we don't tst any more than needed, and instead plow ahead, we can do big testing at the end." Phases 2 and 3 now share one pull request and one round of big testing.
+
+### What I did
+
+- Told both agents to stop repeated campaigns. A ticket ends with one `npm test`, one minute of random programs and one timing request.
+- Guides are still written first, but building starts as soon as a guide is committed. I review while the work goes on.
+- CTK-PROLOG-002 is being finished. Its agent goes on with P6 afterwards.
+- Created CTK-PROLOG-003 for P5 and P6, on `ctk/prolog-003-builtins`. A third agent builds P5 now, on top of `4609b34`.
+- Changed rule 3 of the roadmap and the tasks accordingly.
+
+### What warrants a second pair of eyes
+
+- P5 starts from a branch that is not reviewed yet. If the review of CTK-PROLOG-002 changes the interfaces for memory, P5 has to follow.
+
+The user, later the same day: "ok, continue all the way to phase 4, i'm taking of." I read this as the decision for phase 4, D6, D7, P9 and P8. It is not a permission to merge: the pull request of phases 2 and 3 waits for the user, and phase 4 is built on top of its branch. Floats and the backend ticket stay open.
+
+## Step 15: The review of CTK-PROLOG-002 finds lost answers, and each phase gets a report
+
+I read the collector, the side area and the compiler's changes at `4609b34`. One defect: an error that is caught inside `findall/3` throws away the answers so far. The user asked for a report in the vault after each phase, with past phases filled in.
+
+### What I did
+
+- `scripts/10-catch-in-findall.mjs`: `findall(X, catch((X = 1 ; X = 2 ; throw(oops)), oops, X = 3), L)` gives `[3]` and not `[1,2,3]`. 48 of 54 runs are wrong (three engines, with and without a collection at every call). Reported to the agent with the cause and a way to fix it.
+- Started the report on phase 1 as a whole. A report for each phase is in the tasks now.
+
+### What didn't work
+
+- My 66 goals of step 10 did not find this. They have a `catch/3` in a `findall/3`, but each one gives a single answer in front of the error, and that answer fails. The random programs did not find it either.
+
+### What I learned
+
+- Two features that share one area of memory need a test in which each is inside the other, with several answers on both sides.
+
+## Step 16: The design of CTK-DATALOG-004 is accepted
+
+Removals by height get their heights from the order of the rows in the tables, so a program that never removes anything stores nothing. I agreed to the design and decided its open question.
+
+### What I did
+
+- Read the guide (`6fe6c25`) and went through its proof and its table of views. Uploaded it to the reMarkable.
+- The limit after which a repair gives up is 0.6 and not 0.4. The work package asked for at most 1.5 times a restart in the worst case, and now says about twice.
+
+### Why
+
+- A repair that may cost as much as a restart is never more than twice as expensive as the better choice. With 0.6 the random graphs of the guide take 10.4 s, with 0.4 they take 15.7 s.
+
+## Step 17: CTK-DATALOG-004 is accepted, and phase 1 has its report
+
+Removals by height are built (`2bea4a2`), reviewed and merged. The report on phase 1 as a whole is written. Its author read all sources again and found statements of mine that were wrong.
+
+### What I did
+
+- Read `repair.ts` and the changes to the evaluator, the database and the plans. No finding.
+- Ran my own evaluators against the finished code. The output is in `sources/10-removals-finished.txt`.
+  - `scripts/06`, seed 131: 346 programs, 2,007 batches, 755 removals. `scripts/09`, seed 31: 503 programs, 1,946 batches. No difference.
+  - `scripts/11` is new: graphs with 30 to 60 nodes, up to 60 batches each, against breadth-first search and Dijkstra. Seeds 1 and 2: 307 databases, 18,312 batches, 33,077 repairs, 20,923 that gave up. No wrong row and no wrong list of changes.
+- Read both articles, looked at their figures, and published them.
+- Left the slow case for later: a batch that removes half of the facts takes 231 ms instead of 27.8. The attempt costs at most about one computation of the old version, and `{ repair: 0 }` avoids it. CTK-DATALOG-005 has to answer the same question for linear memory, so it gets both.
+
+### What didn't work
+
+- `scripts/11` failed three times before it checked anything: `compiler.get('program')`, `insert` and `rows()` are the right names, and I had guessed others.
+
+### Corrections
+
+- **Step 9 says that r12118 passed. That is wrong.** All required items were fine, but the server's verdict was FAIL, because six recommended items did not run in time. r12294, on the final tree, is the PASS that counted for the merge.
+- The README of `apps/prolog` said that AArch64 code is not run. The gate runs all 82 tests on AArch64. Corrected.
+- Two review comments on #141 were open when I merged it, and I had not looked for any. One is a real defect: the reader turns `'a""b'` into `a"b`. CTK-PROLOG-003 fixes it. The other one is not a defect.
+
+### What I learned
+
+- Before a pull request is called ready, its review comments have to be read, not only its checks.

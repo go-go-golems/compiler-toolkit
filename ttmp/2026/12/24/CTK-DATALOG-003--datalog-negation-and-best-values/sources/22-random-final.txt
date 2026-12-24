@@ -1,0 +1,57 @@
+The final code (4bdf5a3 and c7a97cc) on random programs. No line says DIFFERS, and every command ended with 0.
+
+# npm run -s fuzz -w apps/datalog -- 401 150, then -- 402 150
+plain programs
+updated databases beside new ones: { programs: 150, refused: 0, endless: 0, failed: 0, batches: 600, rows: 31326, added: 1927, removed: 562, 'started again': 333, improved: 0, 'not in the textbook': 0 }
+linear memory beside both: { programs: 150, batches: 600, added: 1752, removed: 0, matches: 8011, 'more matches': 0, 'only gained': 0, restarts: 307, snapshots: 12000, endless: 0, failed: 0, 'too large': 0 }
+questions: { programs: 150, asked: 300, answered: 193 }
+
+plain programs with not
+updated databases beside new ones: { programs: 150, refused: 0, endless: 0, failed: 0, batches: 600, rows: 32834, added: 2098, removed: 762, 'started again': 919, improved: 0, 'not in the textbook': 0 }
+linear memory beside both: { programs: 150, batches: 600, added: 2122, removed: 56, matches: 11869, 'more matches': 8, 'only gained': 66, restarts: 423, snapshots: 15000, endless: 0, failed: 0, 'too large': 0 }
+questions: { programs: 150, asked: 300, answered: 157 }
+
+plain programs with best
+updated databases beside new ones: { programs: 137, refused: 5, endless: 8, failed: 28, batches: 520, rows: 32350, added: 2371, removed: 732, 'started again': 561, improved: 54, 'not in the textbook': 0 }
+linear memory beside both: { programs: 146, batches: 518, added: 1931, removed: 250, matches: 20127, 'more matches': 1, 'only gained': 8, restarts: 405, snapshots: 13280, endless: 4, failed: 42, 'too large': 12 }
+questions: { programs: 145, asked: 290, answered: 192 }
+
+plain programs with not with best
+updated databases beside new ones: { programs: 136, refused: 10, endless: 4, failed: 14, batches: 530, rows: 30091, added: 2244, removed: 890, 'started again': 933, improved: 51, 'not in the textbook': 1 }
+linear memory beside both: { programs: 148, batches: 522, added: 1787, removed: 252, matches: 17899, 'more matches': 21, 'only gained': 55, restarts: 399, snapshots: 13400, endless: 2, failed: 40, 'too large': 19 }
+questions: { programs: 149, asked: 298, answered: 163 }
+
+weights of any sign beside a naive evaluation: { programs: 150, endless: 30, rows: 1804 }
+distances beside three loops: { graphs: 150, batches: 1200, rows: 16057, 'negative weights': 713, better: 705, removed: 2814 }
+hundreds of rounds, beside Bellman and Ford: { graphs: 150, batches: 541, endless: 47, 'over 64 rounds': 174, 'over 128': 95, longest: 347 }
+
+plain programs
+updated databases beside new ones: { programs: 150, refused: 0, endless: 0, failed: 0, batches: 600, rows: 31317, added: 1822, removed: 545, 'started again': 337, improved: 0, 'not in the textbook': 0 }
+linear memory beside both: { programs: 150, batches: 600, added: 1871, removed: 0, matches: 7874, 'more matches': 0, 'only gained': 0, restarts: 308, snapshots: 12000, endless: 0, failed: 0, 'too large': 0 }
+questions: { programs: 150, asked: 300, answered: 187 }
+
+plain programs with not
+updated databases beside new ones: { programs: 150, refused: 0, endless: 0, failed: 0, batches: 600, rows: 34978, added: 2223, removed: 744, 'started again': 969, improved: 0, 'not in the textbook': 0 }
+linear memory beside both: { programs: 150, batches: 600, added: 2096, removed: 55, matches: 12105, 'more matches': 10, 'only gained': 69, restarts: 394, snapshots: 15000, endless: 0, failed: 0, 'too large': 0 }
+questions: { programs: 150, asked: 300, answered: 149 }
+
+plain programs with best
+updated databases beside new ones: { programs: 143, refused: 5, endless: 2, failed: 19, batches: 553, rows: 33849, added: 2242, removed: 787, 'started again': 601, improved: 65, 'not in the textbook': 0 }
+linear memory beside both: { programs: 149, batches: 507, added: 1809, removed: 147, matches: 15168, 'more matches': 0, 'only gained': 9, restarts: 341, snapshots: 13120, endless: 1, failed: 48, 'too large': 25 }
+questions: { programs: 147, asked: 294, answered: 187 }
+
+plain programs with not with best
+updated databases beside new ones: { programs: 144, refused: 5, endless: 1, failed: 24, batches: 552, rows: 30803, added: 2045, removed: 855, 'started again': 993, improved: 33, 'not in the textbook': 0 }
+linear memory beside both: { programs: 148, batches: 543, added: 1977, removed: 225, matches: 17729, 'more matches': 16, 'only gained': 68, restarts: 424, snapshots: 13820, endless: 2, failed: 32, 'too large': 11 }
+questions: { programs: 150, asked: 300, answered: 168 }
+
+weights of any sign beside a naive evaluation: { programs: 150, endless: 41, rows: 1618 }
+distances beside three loops: { graphs: 150, batches: 1200, rows: 18818, 'negative weights': 667, better: 869, removed: 3108 }
+hundreds of rounds, beside Bellman and Ford: { graphs: 150, batches: 540, endless: 56, 'over 64 rounds': 174, 'over 128': 94, longest: 330 }
+
+# the coordinator's scripts (CTK-LOGIC-002): node --conditions=ctk-source 09-long-lines.mjs apps/datalog/src SEED SECONDS
+seed 11: {"programs":653,"batches":2514,"endless":216,"over 64 rounds":754,"over 128":290,"longest run":379,"differences":0}
+seed 12: {"programs":377,"batches":1440,"endless":120,"over 64 rounds":399,"over 128":169,"longest run":433,"differences":0}
+# 06-naive-negation-best.mjs apps/datalog/src SEED SECONDS
+seed 101: {"programs":586,"batches":3410,"removals":1158,"symbol":29,"endless":69,"too large":8,"changes with removed rows":1702,"growths":500,"snapshots":26611,"refused programs":0}
+seed 102: {"programs":337,"batches":1969,"removals":664,"symbol":10,"endless":34,"too large":9,"changes with removed rows":1044,"growths":304,"snapshots":15855,"refused programs":0}

@@ -15,7 +15,38 @@ const engines = ['mid', 'wasm'] as const;
 
 test('random batches: the rows and additions of new databases, and the matches of an updated one', () => {
   const { batches, added, restarts } = compare(7, 30);
-  assert.ok(batches === 120 && added > 100 && restarts > 20);
+  assert.ok(batches === 120 && added > 300 && restarts > 40);
+});
+
+test('random batches with negated goals: removed rows, too, and old snapshots', () => {
+  const { batches, removed, 'only gained': gained, snapshots } = compare(8, 50, { not: true });
+  assert.ok(batches === 200 && removed > 10 && gained > 20 && snapshots > 4000);
+});
+
+test('random batches with best values: also those that fail, and sums that are too large', () => {
+  const { batches, removed, matches, failed, 'too large': large } = compare(9, 50, { not: true, best: true });
+  assert.ok(batches > 150 && removed > 40 && matches > 4000 && failed > 10 && large > 0);
+});
+
+test('dead rows are left behind when a relation is full, or before a batch when they are most of many rows', () => {
+  const lonely = (nodes: number, rows: LowerOptions['rows']) => withMid(datalog.compiler(Array.from({ length: nodes }, (_, i) => `f(${i}).`).join(' ') + ' p(X) :- f(X), not c(X).', s => s.input('c', 1)), { rows }).get('mid');
+  const told = (db: LinearDatabase, name = 'p') => { const { rows, dead, room } = db.report.relations.find(r => r.name === name)!; return [rows, dead, room, db.report.restarts]; };
+  for (const engine of engines) for (const [nodes, want] of [
+    [3, [[3, 3, 16, 0], [3, 6, 16, 0], [3, 9, 16, 0], [3, 12, 16, 0], [3, 3, 16, 1], [3, 6, 16, 0]]],                       // a new start
+    [9, [[9, 9, 32, 1], [9, 18, 32, 0], [9, 9, 32, 1], [9, 18, 32, 0]]],                                                  // more room, then a new start
+  ] as const) {
+    const db = open(lonely(nodes, 16), { engine }), first = db.relation('p');
+    want.forEach((w, i) => { db.apply(b => b.insert('c', 'x' + i)); assert.deepEqual([told(db), db.changes('p')], [w, { added: [], removed: [] }]); });
+    assert.equal(first.rows().length, nodes);
+  }
+  // 16 rows would fit without the dead one, but the next batch would not. So a relation that is more than half full gets more room.
+  const best = open(withMid(datalog.compiler('p(X, min(C)) :- w(X, C).', s => s.input('w', 2)), { rows: { w: 64, p: 16 } }).get('mid'));
+  const add = (from: number, to: number, value: bigint) => { best.apply(b => { for (let x = from; x < to; x++) b.insert('w', BigInt(x), value); }); return told(best); };
+  assert.deepEqual([add(0, 9, 5n), add(0, 1, 4n), add(9, 16, 5n)], [[9, 0, 16, 0], [9, 1, 16, 0], [16, 0, 32, 1]]);
+  const nodes = 40000, db = open(lonely(nodes, { f: 2 ** 16, c: 16, p: 2 ** 17 })), first = db.relation('p');
+  const rows = Array.from({ length: 5 }, (_, i) => { db.apply(b => b.insert('c', BigInt(i))); return told(db); });
+  assert.deepEqual(rows, [[39999, 40000, 2 ** 17, 0], [39998, 79999, 2 ** 17, 0], [39997, 39998, 2 ** 17, 0], [39996, 79995, 2 ** 17, 0], [39995, 39996, 2 ** 17, 0]]);
+  assert.deepEqual([first.size, new Set(first.rows().map(String)).size, db.changes('p').removed], [nodes, nodes, [[4n]]]);
 });
 
 test('two updates of a small graph, row by row', () => {
@@ -33,7 +64,7 @@ test('two updates of a small graph, row by row', () => {
     assert.deepEqual(db.changes('path'), { added: [], removed: [] });
     const { version, rows, restarts, relations } = db.report;
     assert.deepEqual([version, rows, restarts, relations], [3, 31, 0, [
-      { name: 'edge', rows: 6, added: 0, room: 64 }, { name: 'path', rows: 25, added: 0, room: 64 },
+      { name: 'edge', rows: 6, dead: 0, room: 64 }, { name: 'path', rows: 25, dead: 0, room: 64 },
     ]]);
     assert.ok(Object.isFrozen(db.relation('path').rows()[0]));
   }
@@ -81,7 +112,7 @@ test('a growth that is refused loses the batch and nothing else', () => {
   }
 });
 
-test('a module is built once, again for each growth, and once more after a batch that failed', () => {
+test('a module is built once, and again for each growth. After a batch that failed it is used again', () => {
   let built = 0;
   const plan = { run() { built++; } } as unknown as MidPlan, { bytes } = paths({ rows: 32 });
   const db = open(paths({ rows: 16, limit: bytes }), { engine: 'mid', plan }), add = (x: string, y: string) => db.apply(b => b.insert('edge', x, y));
@@ -93,7 +124,7 @@ test('a module is built once, again for each growth, and once more after a batch
   assert.deepEqual([built, db.relation('path').size], [2, 30]);
   add('a', 'c');
   add('a', 'd');
-  assert.equal(built, 3);
+  assert.deepEqual([built, db.relation('path').size], [2, 30]);
 });
 
 test('a mistake in a batch changes nothing', () => {

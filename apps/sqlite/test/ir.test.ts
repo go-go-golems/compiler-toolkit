@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { BuilderOfIR } from '@go-go-golems/compiler-toolkit';
 import { datalog } from '@go-go-golems/ctk-datalog';
-import { anyKey, assemble, lines, listing, mainOf, metaOf, rules, run, verify } from '../src/index.ts';
+import { anyKey, assemble, lines, listing, mainOf, metaOf, NotSql, rules, run, toSql, verify } from '../src/index.ts';
 import type { vdbe } from '../src/index.ts';
 import type { Access, Cursor, ListCursor, Row, SetCursor, TableCursor } from '../src/index.ts';
 import { identity } from '../src/lower.ts';
@@ -163,6 +163,25 @@ test('random rules: the loops give what apps/datalog gives, by any way into the 
       for (const program of [g.get('vdbe'), g.get('kept')])
         assert.equal(pairs(run(program, facts as Record<string, Row[]>)), want, goal + ' of\n' + source);
     }
+  }
+});
+
+test('negated goals and best values are refused, as bytecode and as SQL', () => {
+  const only = 'apps/sqlite compiles positive rules only, and ';
+  const refused = [
+    ['p(X) :- link(X, Y), not closed(Y).', 'a rule for p negates closed'],
+    ['p(X, min(C)) :- link(X, C).', 'p keeps the min of its last column'],
+    // also where the answer itself is an ordinary relation
+    ['p(X, max(C)) :- link(X, C). q(X) :- p(X, C).', 'p keeps the max of its last column'],
+  ] as const;
+  for (const [source, why] of refused) {
+    const g = rules({ access: clustered }, source);
+    const goal = g.get('program').bound.rules.at(-1)!.head.predicate.name;
+    assert.throws(() => g.get('vdbe'), { message: only + why });
+    assert.throws(
+      () => toSql(g.get('program'), { goal, columns: () => [] }),
+      (e: Error) => e instanceof NotSql && e.message === only + why,
+    );
   }
 });
 

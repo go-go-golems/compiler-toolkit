@@ -1,0 +1,18 @@
+| Function | Engine | Works for a depth of | Does not for | What happens then |
+|---|---|---:|---:|---|
+| $unify, first argument | wasm | 10000 | 30000 | Maximum call stack size exceeded |
+| $unify, first argument | native | 100000 | 300000 | call stack exhausted |
+| $unify, last argument | wasm | 1000000 | - | - |
+| $unify, last argument | native | 1000000 | - | - |
+| $eval, left operand | wasm | 10000 | 30000 | Maximum call stack size exceeded |
+| $eval, left operand | native | 100000 | 300000 | call stack exhausted |
+| $eval, right operand | wasm | 10000 | 30000 | Maximum call stack size exceeded |
+| $eval, right operand | native | 100000 | 300000 | call stack exhausted |
+| $body, left of a comma | wasm | 10000 | 30000 | Maximum call stack size exceeded |
+| $body, left of a comma | native | 100000 | 300000 | call stack exhausted |
+| $body, right of a comma | wasm | 1000000 | - | - |
+| $body, right of a comma | native | 1000000 | - | - |
+| $copy, first argument | wasm | 1000000 | - | - |
+| $copy, first argument | native | 1000000 | - | - |
+| the collector, first argument | wasm | 1000000 | - | - |
+| the collector, first argument | native | 1000000 | - | - |

@@ -64,8 +64,21 @@ class Keys {
   }
 }
 
+/** Why these rules cannot be compiled here. apps/datalog has more kinds of rules than this app. */
+export function notPositive({ bound }: Rules): string | undefined {
+  const only = 'apps/sqlite compiles positive rules only, and ';
+  for (const { head, body } of bound.rules) {
+    const absent = body.find(a => a.negated);
+    if (absent) return only + `a rule for ${head.predicate.name} negates ${absent.predicate.name}`;
+    const { name, best } = head.predicate;
+    if (best) return only + `${name} keeps the ${best} of its last column`;
+  }
+}
+
 export function lower(rules: Rules, options: LowerOptions = {}): Program {
   const { bound, plans } = rules;
+  const refused = notPositive(rules);
+  if (refused) throw Error(refused);
   const goal = options.goal ?? bound.rules.at(-1)?.head.predicate.name;
   const target = bound.rules.find(r => r.head.predicate.name === goal)?.head.predicate;
   if (!target) throw Error('no rule for ' + goal);

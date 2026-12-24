@@ -1,0 +1,15 @@
+from one node, 400 nodes, 4000 edges: 400 rows, 10063 matches in 11 rounds, same: true
+  first: database 60, Wasm 3.63; 602 dead rows
+  30 edges, one by one: database 0.04 (slowest 0.70), Wasm 0.00 (slowest 0.01); matches 1 (most 103), better rows 0 (most 11)
+from one node, 20000 nodes, 100000 edges: 19869 rows, 262995 matches in 20 rounds, same: true
+  first: database 1667, Wasm 25; 32548 dead rows
+  30 edges, one by one: database 0.07 (slowest 15), Wasm 0.00 (slowest 0.01); matches 1 (most 38), better rows 0 (most 8)
+all pairs, 200 nodes, 2000 edges: 40000 rows, 971567 matches in 12 rounds, same: true
+  first: database 3569, Wasm 33; 56743 dead rows
+  30 edges, one by one: database 1.53 (slowest 75), Wasm 0.09 (slowest 1.18); matches 395 (most 17983), better rows 13 (most 1592)
+all pairs, 400 nodes, 4000 edges: 160000 rows, 4145485 matches in 14 rounds, same: true
+  first: database 17619, Wasm 191; 254820 dead rows
+  30 edges, one by one: database 2.23 (slowest 92), Wasm 0.08 (slowest 0.99); matches 527 (most 20844), better rows 18 (most 1983)
+all pairs, two recursive goals, 100 nodes, 1000 edges: 10000 rows, 1898669 matches in 5 rounds, same: true
+  first: database 2409, Wasm 44; 7464 dead rows
+  30 edges, one by one: database 0.07 (slowest 252), Wasm 0.00 (slowest 3.95); matches 1 (most 180046), better rows 0 (most 923)

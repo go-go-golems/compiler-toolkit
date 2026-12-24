@@ -1,0 +1,12 @@
+one more edge, 100 nodes, 200 edges, apart(X,Y) :- node(X), node(Y), not path(X,Y)
+  apart: 3226 rows, 718 changed by 30 batches; 11 groups started again; matches of one batch 81
+  database: first 75, one batch 0.19 | Wasm: first 4.33, one batch 0.01 in generated code, 0.06 with everything, slowest 1.12
+  at the end 40475 rows of earlier versions, room for 131072; 0 new instances
+one more edge, 200 nodes, 400 edges, apart(X,Y) :- node(X), node(Y), not path(X,Y)
+  apart: 12071 rows, 4512 changed by 30 batches; 16 groups started again; matches of one batch 13309
+  database: first 289, one batch 87 | Wasm: first 5.37, one batch 0.76 in generated code, 0.86 with everything, slowest 6.87
+  at the end 65665 rows of earlier versions, room for 131072; 0 new instances
+one more closed node, 20,000 nodes, 60,000 edges, reach(Y) :- reach(X), edge(X,Y), not closed(Y)
+  reach: 18787 rows, 37 changed by 30 batches; 30 groups started again; matches of one batch 56441
+  database: first 280, one batch 139 | Wasm: first 7.45, one batch 2.92 in generated code, 3.16 with everything, slowest 8.66
+  at the end 93950 rows of earlier versions, room for 131072; 0 new instances

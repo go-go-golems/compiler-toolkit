@@ -1,0 +1,75 @@
+With the code of 5943444:
+
+?- findall(X, catch((X = 1 ; X = 2 ; throw(a)), a, fail), L).
+_G131072, [1,2]
+  side  0  REF 0
+  side  1  REF side 2
+  side  2  REF side 0
+  side  3  REF side 10
+  side  4  REF side 9
+  side  5  LIS side 6
+  side  6  integer 1
+  side  7  LIS side 8
+  side  8  integer 2
+  side  9  atom []
+  side 10  atom a
+  side 11  atom []
+?- findall(X, catch((X = 1 ; X = 2 ; throw(a)), a, X = 3), L).
+_G131072, [1,2,3]
+  side  0  REF 0
+  side  1  REF side 2
+  side  2  REF side 0
+  side  3  REF side 12
+  side  4  REF side 11
+  side  5  LIS side 6
+  side  6  integer 1
+  side  7  LIS side 8
+  side  8  integer 2
+  side  9  LIS side 10
+  side 10  integer 3
+  side 11  atom []
+?- catch(findall(X, (X = 1 ; X = 2 ; throw(a)), _), a, true).
+_G131072
+  side  0  REF 0
+  side  1  REF side 2
+  side  2  REF side 0
+  side  3  REF side 10
+  side  4  REF side 9
+  side  5  LIS side 6
+  side  6  integer 1
+  side  7  LIS side 8
+  side  8  integer 2
+  side  9  atom []
+  side 10  atom a
+  side 11  atom []
+
+The first two goals with the code before 8e57483, where a findall/3 has two words in the area and the area begins at word 0:
+
+?- findall(X, catch((X = 1 ; X = 2 ; throw(a)), a, fail), L).
+_G131072, [_G0|_G0]
+  side  0  REF side 5
+  side  1  LIS side 2
+  side  2  integer 1
+  side  3  LIS side 4
+  side  4  integer 2
+  side  5  atom []
+  side  6  atom a
+  side  7  atom []
+  side  8  REF 0
+  side  9  REF 0
+  side 10  REF 0
+  side 11  REF 0
+?- findall(X, catch((X = 1 ; X = 2 ; throw(a)), a, X = 3), L).
+_G131072, [3]
+  side  0  REF side 3
+  side  1  LIS side 2
+  side  2  integer 3
+  side  3  atom []
+  side  4  integer 2
+  side  5  LIS side 2
+  side  6  atom a
+  side  7  atom []
+  side  8  REF 0
+  side  9  REF 0
+  side 10  REF 0
+  side 11  REF 0

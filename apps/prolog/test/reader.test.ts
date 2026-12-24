@@ -4,8 +4,10 @@ import { test } from 'node:test';
 import { Operators, readGoal, readProgram, tokenize } from '../src/reader.ts';
 import { SourceError } from '../src/index.ts';
 import { LIBRARY } from '../src/library.ts';
+import { library } from '../src/link.ts';
 import type { Position, Term } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
+import { once } from './conform.ts';
 import { numbers } from './random.ts';
 import { text } from './reference.ts';
 
@@ -46,7 +48,7 @@ test('tokens with their places', () => {
 
 test('the clauses of the textbook\'s reader, for every program', () => {
   for (const source of programs.filter(p => !/module/.test(p))) assert.deepEqual(ours(source), theirs(source).clauses, source);
-  assert.equal(ours(LIBRARY).length, 43);
+  assert.equal(ours(LIBRARY).length, library().length);
 });
 
 /** floats, and what only a larger subset can read */
@@ -63,7 +65,7 @@ test('the goals of the textbook\'s reader, for every question of its table', () 
   assert.deepEqual([same, refused], [189, 13]);
 });
 
-test('4000 texts with a mistake: the same term, or an error at the same place', () => {
+once('4000 texts with a mistake: the same term, or an error at the same place', () => {
   const next = numbers(11), int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]) => xs[int(xs.length)];
   const lines = programs.flatMap(p => { try { const { reader } = theirs(p); return p.split(/(?<=\.)\n/).map(line => ({ line, reader, source: readProgram(p) })); } catch { return []; } });
   const pool = [...new Set(lines.flatMap(l => { try { return Prolog.tokenize(l.line).map((t: any) => t.text) as string[]; } catch { return []; } }))].filter(t => !t.startsWith('the end'));
@@ -71,7 +73,7 @@ test('4000 texts with a mistake: the same term, or an error at the same place', 
   for (let i = 0; i < 4000; i++) {
     const { line, reader, source } = pick(lines), at = int(line.length + 1), to = at + int(4), k = int(4);
     const goal = k === 0 ? line.slice(0, at) + line.slice(to) : k === 1 ? line.slice(0, at) + pick(pool) + line.slice(at) : k === 2 ? line.slice(0, at) + pick(pool) + line.slice(to) : line.slice(0, at) + ' ' + pick(pool) + ' ' + line.slice(at);
-    if (outside.test(goal) || goal.includes('/*') || /^\s*\?-/.test(goal)) continue;
+    if (outside.test(goal) || goal.includes('/*') || /^\s*\?-/.test(goal) || /^\s*(:-\s*)?dynamic\b(?!\()/.test(goal)) continue;       // `dynamic p/1` is no operator in the textbook's Chapter 5
     let want: any, got: any;
     try { want = text([new Prolog.Reader(goal, { ops: reader.ops, flags: reader.flags }).query().term]); read++; } catch (e: any) { if (!(e instanceof Prolog.SyntaxProblem)) throw e; want = placeOf(goal, e.pos); wrong++; }
     try { got = text([readGoal(goal, source)]); } catch (e: any) { if (!(e instanceof SourceError)) throw e; got = e.at; }

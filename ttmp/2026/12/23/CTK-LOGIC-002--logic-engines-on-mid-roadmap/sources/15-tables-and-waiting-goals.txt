@@ -1,0 +1,6 @@
+# 17-tables-beside-a-fixpoint.mjs at 9d94516 of ctk/prolog-004, 45 s each
+seed 1: no difference {"programs":17,"questions":510,"rows":1205,"empty":213,"errors":145}
+seed 2: no difference {"programs":14,"questions":420,"rows":1017,"empty":166,"errors":126}
+# 18-waiting-goals-beside-a-filter.mjs at ctk/prolog-005 (8318758), 45 s each
+seed 1: no difference {"programs":30,"answers":1665,"empty":7} {"when both":22,"dif":44,"when ground":8,"nested freeze":19,"when decided":27,"freeze":19,"when either":23}
+seed 2: no difference {"programs":39,"answers":2602,"empty":8} {"nested freeze":26,"when both":26,"freeze":27,"dif":54,"when decided":20,"when either":23,"when ground":7}

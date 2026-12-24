@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { engines, optimize, prolog, readGoal, solutions, SourceError, Uncaught, writeq } from '../src/index.ts';
 import type { EngineFactory } from '../src/index.ts';
 import type { Cmp } from '../src/cells.ts';
+import { check, once, small } from './conform.ts';
 
-const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
 const LIKES = `
   :- op(700, xfx, likes).
   ann likes tea.
@@ -41,10 +41,11 @@ test('the smallest caller', () => {
 });
 
 test('an answer as text reads as a goal', () => {
-  for (const [goal, want] of [
-    ['bob likes tea', ['yes']], ['X = Y', ['Y = X']], ['X = f(Y, _, Z, Y)', ['X = f(Y,_A,Z,Y)']], ['app(X, Y, [1|T])', ['X = [], Y = [1|T]', 'X = [1], T = Y', 'X = [1,_A], T = [_A|Y]']], ['_X = 1', ['yes']],
-    ['X = (a, b), Y = (:-), Z = - 1, U = (a likes b)', ['X = (a,b), Y = (:-), Z = -1, U = (a likes b)']], ["X = 'B c'", ["X = 'B c'"]], ['X = [Y, Z, _A], Z = _B, U = _B', ['X = [Y,Z,_A], U = Z']], ['1 = 2', []],
-  ] as [string, string[]][]) assert.deepEqual(lines(goal, undefined, 3), want, goal);
+  assert.deepEqual(lines('app(X, Y, [1|T])', undefined, 3), ['X = [], Y = [1|T]', 'X = [1], T = Y', 'X = [1,_A], T = [_A|Y]']);
+  check([
+    ['bob likes tea', 'yes'], ['X = Y', 'Y = X'], ['X = f(Y, _, Z, Y)', 'X = f(Y,_A,Z,Y)'], ['_X = 1', 'yes'],
+    ['X = (a, b), Y = (:-), Z = - 1, U = (a likes b)', 'X = (a,b), Y = (:-), Z = -1, U = (a likes b)'], ["X = 'B c'", "X = 'B c'"], ['X = [Y, Z, _A], Z = _B, U = _B', 'X = [Y,Z,_A], U = Z'], ['1 = 2', 'no'],
+  ], LIKES);
 });
 
 test('an answer keeps its terms, in which a variable is one object', () => {
@@ -72,6 +73,39 @@ test('machine code: an answer copies the pages that it stands on, and no more', 
   assert.deepEqual(run.query('p(X)').all(3).map(String), ['X = 0', 'X = 1', 'X = 2']);
   const { bindings } = run.query('long(3000, L), long(20000, _)').first()!;          // 24 KB, in a memory of 104 MB
   assert.match(writeq(bindings.get('L')!), /^\[3000,2999,.*,2,1\]$/);
+});
+
+test('what a program writes comes in pieces, before the next goal runs', () => {
+  const text = "hello(X) :- write('Hello '), writeq(X), nl. show([]). show([X|L]) :- hello(X), show(L).", pieces: string[] = [], write = (s: string) => { pieces.push(s); };
+  for (const engine of ['mid', 'wasm', 'native'] as const) {
+    pieces.length = 0;
+    const run = prolog.open(text, { engine, compile: small, write }).query("show(['B', c]) ; hello(X), X = 1 ; hello(f(Y, Y)), 1 =:= 1 // 0");
+    assert.equal(String(run.next().value), 'yes');
+    assert.deepEqual(pieces.splice(0), ['Hello ', "'B'", '\n', 'Hello ', 'c', '\n'], engine);
+    assert.equal(String(run.next().value), 'X = 1');
+    assert.match(pieces.splice(0).join(''), /^Hello _G\d+\n$/);
+    assert.throws(() => run.next(), /zero_divisor/);
+    assert.match(pieces.join(''), /^Hello f\((_G\d+),\1\)\n$/);
+  }
+  // Who gets the text can end the run, and an error in it goes to who asked for the answer. The next question begins from the start.
+  const { count, engine } = counted(), left: string[] = [];
+  const program = prolog.open(`p :- write(1), write(2). ${text}`, { engine, compile: small, write: s => { left.push(s); if (s === '1') run.close(); if (s === 'oops') throw Error('the pipe is closed'); } });
+  const run = program.query('p');
+  assert.equal(run.next().done, true);
+  assert.throws(() => program.query('write(oops), write(3)').first(), /the pipe is closed/);
+  assert.equal(String(program.query('hello(c), X = 1').first()), 'X = 1');
+  assert.deepEqual([left, count.open], [['1', 'oops', 'Hello ', 'c', '\n'], 0]);
+});
+
+test('one level below: the terms that a program writes, a run that is given up while it writes, and bench', () => {
+  const c = prolog.open('p(N, S) :- atom_codes(A, [0\'a, N]), write(A), nl, atom_length(A, S).', { compile: small }).compile("p(0'b, S)"), e = engines.wasm(c.program, c.at.end), told: string[] = [];
+  assert.throws(() => [...solutions(c, e)], /the program writes, and nobody listens/);
+  assert.deepEqual([...solutions(c, e, () => false)], []);
+  for (let twice = 0; twice < 2; twice++) assert.deepEqual([...solutions(c, e, (how, t) => { told.push(`${how} ${writeq(t)}`); })].map(ts => writeq(ts[0])), ['2']);
+  assert.deepEqual(told, ['write ab', "write '\\n'", 'write ab', "write '\\n'"]);
+  assert.equal(e.bench(10), 10);
+  const silent = prolog.open('p.').compile('p');
+  assert.equal(engines.wasm(silent.program, silent.at.end).resume, undefined);
 });
 
 test('a long list is read back, written, and read as a goal', () => {
@@ -122,7 +156,7 @@ test('the engine is closed at the end, by first, all, close and break, and after
     ['break', () => { for (const _ of program.query('p(X)')) break; }],
     ['close', () => { const run = program.query('p(X)'); run.next(); run.close(); run.close(); assert.deepEqual(run.next(), { done: true, value: undefined }); assert.equal(run.first(), undefined); }],
     ['close before the first', () => { const run = program.query('p(X)'); run.close(); assert.deepEqual(run.all(), []); }],
-    ['an error of the engine', () => { const run = program.query('q(X)'); assert.throws(() => run.next(), /the run was stopped: unreachable\. .*heapBytes/); assert.equal(run.next().done, true); }],
+    ['an error', () => { const run = program.query('q(X)'); assert.throws(() => run.next(), /zero_divisor/); assert.equal(run.next().done, true); }],
   ];
   for (const [what, end] of ends) { end(); assert.equal(count.open, 0, what); }
   assert.equal(count.made, ends.length - 2);
@@ -162,16 +196,15 @@ test('a number as a goal is reported when the goal is read', () => {
   assert.throws(() => prolog.open('p :- q, 1.'), SourceError);
 });
 
-test('the terminal command', () => {
+once('the terminal command', () => {
   const dir = mkdtempSync(join(tmpdir(), 'prolog-')), file = join(dir, 'likes.pl'), bin = fileURLToPath(new URL('../bin/prolog.mjs', import.meta.url)), flags = ['--conditions=ctk-source', '--stack-size=4000', bin];
   const run = (args: string[], input = '') => { const r = spawnSync(process.execPath, [...flags, ...args], { input, encoding: 'utf8' }); return [r.status, r.stdout, r.stderr]; };
   try {
     writeFileSync(file, LIKES);
     assert.deepEqual(run([file, 'Who likes D', '--limit', '1', '--plan', 'none', '--engine', 'mid']), [0, 'Who = ann, D = tea\n...\n', '']);
-    assert.deepEqual(run([file, 'tea likes X']), [0, 'no\n', '']);
     const mistake = 'goal: line 1, column 8: the text ends in the middle of a term\n';
     assert.deepEqual(run([file, 'X likes']), [1, '', mistake]);
-    assert.deepEqual(run([file], 'X likes milk.\n\n% nothing\nX likes\nann likes X\n'), [0, 'X = bob\nX = tea\n', mistake]);
+    assert.deepEqual(run([file], 'X likes milk.\n\n% nothing\nX likes\ntea likes X\nann likes X\n'), [0, 'X = bob\nno\nX = tea\n', mistake]);
     writeFileSync(file, 'p(1).\np(2.');
     assert.deepEqual(run([file, 'p(X)']), [1, '', `${file}: line 2, column 4: expected , or ) but found a full stop\n`]);
   } finally { rmSync(dir, { recursive: true }); }

@@ -1,0 +1,13 @@
+# My checks of ctk/datalog-004 at 2bea4a2, 2026-12-24
+
+## r06
+seed 131: {"programs":346,"batches":2007,"removals":755,"symbol":13,"endless":48,"too large":8,"changes with removed rows":1164,"growths":301,"snapshots":15316,"refused programs":0}
+
+## r09
+seed 31: {"programs":503,"batches":1946,"endless":193,"over 64 rounds":567,"over 128":224,"longest run":358,"differences":0}
+
+## r11-1
+seed 1: {"databases":158,"batches":9420,"repair":16887,"gave up":10681,"rebuild":0,"insert":8213,"wrong":0}
+
+## r11-2
+seed 2: {"databases":149,"batches":8892,"repair":16190,"gave up":10242,"rebuild":0,"insert":7728,"wrong":0}

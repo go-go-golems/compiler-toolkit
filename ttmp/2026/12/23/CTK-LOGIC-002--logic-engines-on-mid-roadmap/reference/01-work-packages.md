@@ -174,7 +174,7 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 - Rows, changes and row counts equal those of a new database on cyclic graphs, for one and two recursive goals and for two relations that call each other.
 - One edge less in the graph with 1,000 nodes and 2,000 edges is at least ten times faster than before.
-- The middle edge of a long chain takes at most one and a half times as long as starting again.
+- The middle edge of a long chain takes about twice as long as starting again, or less. (The guide asked for one and a half. Changed on 2026-12-24: a repair that gives up after it has cost as much as starting again never costs more than twice the better choice, and a lower limit makes ordinary removals slower. Numbers in §10 of the guide of CTK-DATALOG-004.)
 
 ### D6 · Removal in the Mid version
 
@@ -333,10 +333,10 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 1. Build the call trace of §17 if phase 1 has not.
 2. Write arities and live variables for each slot into a data segment.
-3. Add `p/n ^` and the slow path in `entry`, which saves the call as a choice point.
+3. Add the slow path in `entry`: a transfer to `$collect/n`, which stores the arguments, collects, and enters the predicate again through its table slot. A continuation that has written cells tests the heap before it returns.
 4. Mark, and compare the marked cells with a simple walk on the host’s side before anything moves.
-5. Count, then shorten the trail, then update choice points and environments, then slide.
-6. Set the next limit.
+5. Shorten the trail while the choice points are marked, from the newest to the oldest. Then count, update everything outside of the heap, and slide.
+6. Set the next limit. Goals that need much room ask for it before the next call.
 
 **Watch out**
 
@@ -346,7 +346,8 @@ To brief an agent, give it the package below, the guide sections it names, the r
 - A cut leaves trail entries behind, so the trail must shrink too, before the old values of H are replaced.
 - No cell may wait in a global while a predicate is entered.
 - What is not a cell, such as `level`, must not be in the lists.
-- A deeply nested term can fill the marking stack.
+- The heap is not only tested at calls: when a deep recursion ends, one clause after the other can write terms without a call between them. `main` had this defect.
+- The marking stack needs room for a third of the heap's cells, and the trail for all of them. A stack for a quarter, as in the trial, overflows for a list of 100,000 elements in 1 MB.
 
 **Done when**
 
@@ -366,16 +367,17 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 **Do**
 
-1. Add the side area, and `$copy` with a limit.
+1. Add the side area, and `$copy`, which must not call itself.
 2. Write `$throw`, `$ball`, `$leave` and `catch/3`. The chain of environments says which catch is still running.
 3. Add `$eval` and the cold detour behind inline arithmetic.
 4. Write `$push` and `$results` for `findall/3`.
-5. Give a term that contains itself a clear error instead of filling the memory.
+5. Copy a term that contains itself. Copying breadth first with forwarding addresses ends for such a term, so it needs no error.
 6. Turn the plain messages of P2 and P3 into catchable errors.
 
 **Watch out**
 
-- `throw/1` exists. It stores the term, sets `b` to the bottom choice point and returns 2 to the host. Put the search for a catcher in front of that.
+- An error has to keep the answers of a `findall/3` around its `catch/3`, also those that came after the `catch/3` began, and to remove those of a `findall/3` inside of it.
+- `throw/1` existed after P3. It stores the term, sets `b` to the bottom choice point and returns 2 to the host. Put the search for a catcher in front of that.
 - A `catch/3` that has been left must not catch, even while its choice point exists.
 - A throw out of a `findall/3` leaves answers in the side area. `catch/3` must set it back.
 - `findall/3` may copy more to the heap than one entry test leaves free: ask for the room first.
@@ -419,23 +421,25 @@ To brief an agent, give it the package below, the guide sections it names, the r
 | --- | --- | --- | --- | --- |
 | Medium | 3 | P4 | §14, before "An interpreter for clauses" | Yes, but initial clauses and freeing removed ones were missing |
 
-**Goal.** `dynamic/1`, `assertz/1`, `asserta/1`, `retract/1` and `clause/2`.
+**Goal.** `dynamic/1`, `assertz/1`, `asserta/1`, `retract/1`, `abolish/1` and `clause/2`.
 
-**Files.** `library.ts`, `machine.ts`, `compile.ts`
+**Files.** `store.ts`, `library.ts`, `link.ts`, `machine.ts`, `compile.ts`
 
 **Do**
 
 1. Add the store, `born`, `died` and the counter.
 2. Add `$first`, `$next`, `$fetch` and `$erase`.
-3. Compile one clause for each dynamic predicate.
+3. Compile nothing for a dynamic predicate: `'$stored'(Goal)` in the library serves all of them, also those that appear at run time.
 4. Put the program’s own clauses of such a predicate into the store at the start.
 5. Keep the kind of the first argument in each record, and skip clauses that cannot match.
-6. Take removed clauses out of the list and use their memory again.
+6. Keep a stack of the calls that can come back for more clauses. A removed clause waits for the oldest one that can still read it, and its memory is used again.
 
 **Watch out**
 
 - A call sees the clauses that existed when it began.
-- A removed clause may go only when no running call has noted a counter below its `died`.
+- A removed clause may go when no running call has noted a counter from its `born` on. All of them have one below its `died`, so a rule with `died` alone keeps it for calls that never saw it.
+- `retract/1` that comes back can find that its clause has been removed in the meantime. It must see this before anything gives memory back.
+- The body `true` of a fact counts as mentioned when the linker looks for what a goal can call.
 - `clause/2` must ask for heap room before it copies.
 
 **Done when**
@@ -465,6 +469,7 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 **Watch out**
 
+- `apps/prolog/src/store.ts` has records of two cells, blocks and stamps that a table can use. What is missing is a hash table. It should also serve a call of a dynamic predicate with a known first argument, which looks at all records today.
 - A copied environment holds the variables that count for its slot. That list is P7’s table.
 - Rebuilding goes from the outermost environment inwards.
 

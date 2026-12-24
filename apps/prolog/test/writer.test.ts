@@ -1,12 +1,13 @@
 // The writer against the textbook's, and against our own reader: what was written is read as the same term.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { naming, writeCanonical, writeq } from '../src/writer.ts';
+import { naming, write, writeCanonical, writeq } from '../src/writer.ts';
 import { Operators, readGoal, readProgram } from '../src/reader.ts';
 import type { OperatorType } from '../src/reader.ts';
 import { cmp, con, variable } from '../src/cells.ts';
 import type { Term, Var } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
+import { once } from './conform.ts';
 import { numbers } from './random.ts';
 import { text } from './reference.ts';
 import type { Row } from './reference.ts';
@@ -15,7 +16,7 @@ const { Prolog } = globalThis as unknown as { Prolog: any }, TABLE: readonly Row
 const named = (v: Var) => v.name;
 const flags = { double_quotes: 'chars' } as const;
 
-test('4000 random terms with random operators: the text of the textbook, which reads as the same term', () => {
+once('4000 random terms with random operators: the text of the textbook, which reads as the same term', () => {
   const next = numbers(7), int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]) => xs[int(xs.length)];
   const names = ['a', 'b', 'mod', 'is', '-', '+', '*', '=', '\\', '\\+', '~', '&', ':-', ';', '|', '^'];
   const odd = [...names, '[]', '{}', '', 'a b', "don't", '\n', '\x07', '/*', '/**/', '.', '..', '!', ',', 'é', 'Abc', '_x', '1a', 'a1', '\\\\', '%', '"', '😀', '$x', '(', ' '];
@@ -37,8 +38,22 @@ test('4000 random terms with random operators: the text of the textbook, which r
     const t = term(4), written = writeq(t, { operators, name: named }), about = `${written}\n${JSON.stringify(operators.changed())}`;
     assert.equal(written, Prolog.writeq(t, { ops: theirs, name: named }), about);
     assert.equal(text([readGoal(written, { operators, flags })]), text([t]), about);
+    if (!written.includes("''")) assert.equal(write(t, { operators, name: named }), Prolog.display(t, { ops: theirs, name: named }), about);
     assert.equal(writeCanonical(t, { name: named }), Prolog.canonical(t, { name: named }));
     assert.equal(text([readGoal(writeCanonical(t))]), text([t]));
+  }
+});
+
+test('names and texts of quotation marks and backslashes: written, or quoted by hand, they are read as they were', () => {
+  const texts = [''];
+  for (let i = 0; i < 1 + 4 + 16 + 64; i++) texts.push(...[...`'"\\a`].map(c => texts[i] + c));       // all with up to four characters
+  assert.equal(new Set(texts).size, 341);
+  const value = (source: string) => { const t = readGoal(source, { operators: new Operators(), flags: { double_quotes: 'atom' } }); return t.type === 'con' ? t.value : t; };
+  for (const s of texts) {
+    assert.equal(value(writeq(con(s))), s);
+    const chars = [...s].reduceRight<Term>((rest, c) => cmp('.', con(c), rest), con('[]'));
+    assert.deepEqual(readGoal(writeq(chars)), chars);
+    for (const mark of [`'`, `"`]) assert.equal(value(mark + s.replaceAll('\\', '\\\\').replaceAll(mark, mark + mark) + mark), s, mark + s);
   }
 });
 
@@ -68,10 +83,12 @@ test('variables: their names, or _A, _B in the order in which they appear', () =
   assert.equal(many.map(last).slice(-3).join(), '_Z,_A1,_B1');
 });
 
-test('a long list is written without a stack, and a term that is too deep has a message', () => {
+once('a term is written without a stack, however long or deep it is', () => {
   const list = Array.from({ length: 200_000 }, (_, i) => i).reduceRight<Term>((t, i) => cmp('.', con(i), t), con('[]'));
   assert.equal(writeq(list).length, 1_288_891);
-  let deep: Term = con(0);
-  for (let i = 0; i < 1e6; i++) deep = cmp('s', deep);
-  assert.throws(() => writeq(deep), /a term is nested too deeply to be written/);
+  let deep: Term = con(0), left: Term = con(0), minus: Term = con(0);
+  for (let i = 0; i < 2e5; i++) { deep = cmp('s', deep); left = cmp('-', left, con(1)); minus = cmp('-', minus); }
+  assert.equal(writeq(deep), 's('.repeat(2e5) + '0' + ')'.repeat(2e5));
+  assert.equal(writeq(left), '0' + '-1'.repeat(2e5));
+  assert.equal(writeq(minus), '- '.repeat(2e5) + '(0)');
 });

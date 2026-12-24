@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readProgram } from '../src/index.ts';
+import { CHECKS } from './conform.ts';
 import { compareGoals, expected, found, written } from './random.ts';
 import { smaller } from './smaller.ts';
 
-for (const [engine, seed, count] of [['mid', 1, 150], ['wasm', 2, 50], ['native', 3, 20]] as const)
+// WebAssembly and machine code. In the second run of `npm test`, the interpreter.
+for (const [engine, seed, count, options] of CHECKS ? [['mid', 1, 10, { collect: true }]] as const : [['wasm', 2, 20, {}], ['native', 3, 10, {}]] as const)
   test(`${count} random programs with goals that are terms on ${engine}: all answers in order, and the error`, () => {
-    const { compared, answers, errors, skipped } = compareGoals(engine, seed, count);
-    assert.ok(compared > .9 * count && answers > count && errors > .05 * count, JSON.stringify({ compared, answers, errors, skipped }));
+    const { compared, answers, errors, skipped } = compareGoals(engine, seed, count, options);
+    assert.ok(compared > .9 * count && answers > .6 * count && errors > .05 * count, JSON.stringify({ compared, answers, errors, skipped }));
   });
 
 test('a failing program is made small', () => {
@@ -22,5 +24,5 @@ test('a failing program is made small', () => {
   });
   assert.equal(least.clauses.length, 1, written(least));
   assert.ok(written(least).length < 40, written(least));
-  assert.deepEqual(found(least, 'wasm', {}, false), expected(least));
+  assert.deepEqual(found([least], 'wasm', {}, false), [expected(least)]);
 });

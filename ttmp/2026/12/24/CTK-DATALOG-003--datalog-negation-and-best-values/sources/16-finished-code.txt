@@ -1,0 +1,222 @@
+# 15-with-the-finished-code.py, app of commit 5c7ed6f, laptop
+== 09-example.ts
+groups:
+  dist: reads source,edge, recursive, improves
+    rule 0 seed   current source(X,C); sum C
+    rule 0 insert delta source(X,C); sum C
+    rule 1 round  delta dist(X,C), current edge(=X,Y,W); sum C,W; passes on dist
+    rule 1 insert delta edge(X,Y,W), current dist(=X,C); sum C,W
+  reach: reads dist
+    rule 2 seed   current dist(X,C)
+    rule 2 insert delta dist(X,C)
+  alone: reads node,reach, negates reach
+    rule 3 seed   current node(X) not reach
+    rule 3 insert delta node(X) not reach
+globals: 59, constants 
+
+version 0
+  dist: initial, 4 rounds, 6 matches, 6 new
+  reach: initial, 0 rounds, 4 matches, 4 new
+  alone: initial, 0 rounds, 1 matches, 1 new
+  dist: a 0 | c 1 | b 3 | d 4; added a 0 | c 1 | b 3 | d 4; removed -
+    memory: 0:a 0 | 1:c 1 | 2:b 7 heir 4 | 3:d 8 heir 5 | 4:b 3 | 5:d 4
+    marks: start 0  lo 6  hi 6  n 6  base 0  replaced 2  was 0  size 0  lost 0
+  reach: a | c | b | d; added a | c | b | d; removed -
+    memory: 0:d | 1:b | 2:c | 3:a
+    marks: start 0  lo 0  hi 4  n 4  base 0  replaced 0  was 0  size 0  lost 0
+  alone: e; added e; removed -
+    memory: 0:e
+    marks: start 0  lo 0  hi 1  n 1  base 0  replaced 0  was 0  size 0  lost 0
+  report of linear memory: node 5+0, edge 4+0, source 1+0, dist 4+2, reach 4+0, alone 1+0
+
+version 1: edge(a,d,1)
+  dist: insert, 1 rounds, 1 matches, 1 new
+  reach: rebuild, 0 rounds, 4 matches, 4 new
+  dist: a 0 | c 1 | b 3 | d 1; added d 1; removed d 4
+    memory: 0:a 0 | 1:c 1 | 2:b 7 heir 4 | 3:d 8 heir 5 | 4:b 3 | 5:d 4 heir 6 | 6:d 1
+    marks: start 6  lo 7  hi 7  n 7  base 0  replaced 3  was 0  size 4  lost 1
+  reach: a | c | b | d; added -; removed -
+    memory: 0:d heir 4 | 1:b heir 5 | 2:c heir 6 | 3:a heir 7 | 4:d | 5:b | 6:c | 7:a
+    marks: start 8  lo 4  hi 8  n 8  base 4  replaced 0  was 0  size 4  lost 0
+  alone: e; added -; removed -
+    memory: 0:e
+    marks: start 1  lo 1  hi 1  n 1  base 0  replaced 0  was 0  size 1  lost 0
+  report of linear memory: node 5+0, edge 5+0, source 1+0, dist 4+3, reach 4+4, alone 1+0
+
+version 2: edge(d,e,3)
+  dist: insert, 1 rounds, 1 matches, 1 new
+  reach: insert, 0 rounds, 1 matches, 1 new
+  alone: rebuild, 0 rounds, 0 matches, 0 new
+  dist: a 0 | c 1 | b 3 | d 1 | e 4; added e 4; removed -
+    memory: 0:a 0 | 1:c 1 | 2:b 7 heir 4 | 3:d 8 heir 5 | 4:b 3 | 5:d 4 heir 6 | 6:d 1 | 7:e 4
+    marks: start 7  lo 8  hi 8  n 8  base 0  replaced 3  was 0  size 4  lost 0
+  reach: a | c | b | d | e; added e; removed -
+    memory: 0:d heir 4 | 1:b heir 5 | 2:c heir 6 | 3:a heir 7 | 4:d | 5:b | 6:c | 7:a | 8:e
+    marks: start 8  lo 8  hi 9  n 9  base 4  replaced 0  was 4  size 4  lost 0
+  alone: -; added -; removed e
+    memory: 0:e
+    marks: start 1  lo 1  hi 1  n 1  base 1  replaced 0  was 0  size 1  lost 1
+  report of linear memory: node 5+0, edge 6+0, source 1+0, dist 5+3, reach 5+4, alone 0+1
+
+version 3: edge(a,b,2), edge(c,d,-1)
+  dist: insert, 2 rounds, 4 matches, 3 new
+  reach: rebuild, 0 rounds, 5 matches, 5 new
+  dist: a 0 | c 1 | b 2 | d 0 | e 3; added b 2 | d 0 | e 3; removed b 3 | d 1 | e 4
+    memory: 0:a 0 | 1:c 1 | 2:b 7 heir 4 | 3:d 8 heir 5 | 4:b 3 heir 9 | 5:d 4 heir 6 | 6:d 1 heir 8 | 7:e 4 heir 10 | 8:d 0 | 9:b 2 | 10:e 3
+    marks: start 8  lo 11  hi 11  n 11  base 0  replaced 6  was 0  size 5  lost 1
+  reach: a | c | b | d | e; added -; removed -
+    memory: 0:d heir 4 | 1:b heir 5 | 2:c heir 6 | 3:a heir 7 | 4:d heir 11 | 5:b heir 10 | 6:c heir 12 | 7:a heir 13 | 8:e heir 9 | 9:e | 10:b | 11:d | 12:c | 13:a
+    marks: start 14  lo 9  hi 14  n 14  base 9  replaced 0  was 4  size 5  lost 0
+  alone: -; added -; removed -
+    memory: 0:e
+    marks: start 1  lo 1  hi 1  n 1  base 1  replaced 0  was 1  size 0  lost 0
+  report of linear memory: node 5+0, edge 8+0, source 1+0, dist 5+6, reach 5+9, alone 0+1
+== 03-start-again.ts
+one more edge, 100 nodes, 200 edges, apart(X,Y) :- node(X), node(Y), not path(X,Y)
+  apart: 3226 rows, 718 changed by 30 batches; 11 groups started again; matches of one batch 81
+  database: first 93, one batch 0.16 | Wasm: first 2.76, one batch 0.01 in generated code, 0.05 with everything, slowest 1.07
+  at the end 40475 rows of earlier versions, room for 131072; 0 new instances
+one more edge, 200 nodes, 400 edges, apart(X,Y) :- node(X), node(Y), not path(X,Y)
+  apart: 12071 rows, 4512 changed by 30 batches; 16 groups started again; matches of one batch 13309
+  database: first 266, one batch 82 | Wasm: first 5.32, one batch 0.82 in generated code, 0.89 with everything, slowest 6.22
+  at the end 25163 rows of earlier versions, room for 131072; 0 new instances
+one more closed node, 20,000 nodes, 60,000 edges, reach(Y) :- reach(X), edge(X,Y), not closed(Y)
+  reach: 18787 rows, 37 changed by 30 batches; 30 groups started again; matches of one batch 56441
+  database: first 271, one batch 130 | Wasm: first 6.28, one batch 2.74 in generated code, 2.98 with everything, slowest 16
+  at the end 37577 rows of earlier versions, room for 131072; 0 new instances
+== 04-best-values.ts
+from one node, 400 nodes, 4000 edges: 400 rows, 10063 matches in 11 rounds, same: true
+  first: database 28, Wasm 2.56; 602 dead rows
+  30 edges, one by one: database 0.02 (slowest 0.52), Wasm 0.00 (slowest 0.01); matches 1 (most 103), better rows 0 (most 11)
+from one node, 20000 nodes, 100000 edges: 19869 rows, 262995 matches in 20 rounds, same: true
+  first: database 1143, Wasm 16; 32548 dead rows
+  30 edges, one by one: database 0.03 (slowest 7.22), Wasm 0.00 (slowest 0.01); matches 1 (most 38), better rows 0 (most 8)
+all pairs, 200 nodes, 2000 edges: 40000 rows, 971567 matches in 12 rounds, same: true
+  first: database 2136, Wasm 20; 56743 dead rows
+  30 edges, one by one: database 0.96 (slowest 50), Wasm 0.05 (slowest 0.62); matches 395 (most 17983), better rows 13 (most 1592)
+all pairs, 400 nodes, 4000 edges: 160000 rows, 4145485 matches in 14 rounds, same: true
+  first: database 10262, Wasm 97; 254820 dead rows
+  30 edges, one by one: database 1.88 (slowest 58), Wasm 0.07 (slowest 0.89); matches 527 (most 20844), better rows 18 (most 1983)
+all pairs, two recursive goals, 100 nodes, 1000 edges: 10000 rows, 1898669 matches in 5 rounds, same: true
+  first: database 1362, Wasm 25; 7464 dead rows
+  30 edges, one by one: database 0.04 (slowest 116), Wasm 0.00 (slowest 2.37); matches 1 (most 180046), better rows 0 (most 923)
+== 06-endless.ts
+a circle that improves
+  two nodes                                 database    2.69  the min improves without end, each time around dist(b) -> dist(a) -> dist(b)
+  two nodes                                 Wasm          71  the min improves without end, each time around dist(b) -> dist(a) -> dist(b)
+  one of 400 nodes, 4,000 edges, from one   database      36  the min improves without end, each time around dist(n5) -> dist(n6) -> dist(n7) -> dist(n5)
+  one of 400 nodes, 4,000 edges, from one   Wasm          48  the min improves without end, each time around dist(n7) -> dist(n5) -> dist(n6) -> dist(n7)
+  the same, all pairs                       Wasm         248  the min improves without end, each time around dist(n82,n5) -> dist(n82,n6) -> dist(n82,n7) -> dist(n82,n5)
+  100 nodes, 1,000 edges, all pairs         database    2022  the min improves without end, each time around dist(n7,n7) -> dist(n7,n5) -> dist(n7,n6) -> dist(n7,n7)
+  100 nodes, 1,000 edges, all pairs         Wasm          52  the min improves without end, each time around dist(n39,n6) -> dist(n39,n7) -> dist(n39,n5) -> dist(n39,n6)
+  a circle of 1,000 nodes, 1 less each time database      30  the min improves without end, each time around dist(n49) -> dist(n50) -> dist(n51) -> dist(n52) -> dist(n53) -> dist(n54) -> dist(n55) -> … 993 more - …
+  a circle of 1,000 nodes, 1 less each time Wasm          45  the min improves without end, each time around dist(n25) -> dist(n26) -> dist(n27) -> dist(n28) -> dist(n29) -> dist(n30) -> dist(n31) -> … 993 more - …
+  two recursive goals                       database    4.95  the min improves without end, each time around dist(b,b) -> dist(b,b)
+  two recursive goals                       Wasm          20  the min improves without end, each time around dist(b,a) -> dist(b,a)
+no circle, but many rounds
+  a line of 1000 edges, each -1             database      12  ends, 1001 rows, 1001 rounds
+  a line of 1000 edges, each -1             Wasm          42  ends, 1001 rows, 12 ms in generated code
+  a line of 20000 edges, each -1            database     243  ends, 20001 rows, 20001 rounds
+  a line of 20000 edges, each -1            Wasm         160  ends, 20001 rows, 92 ms in generated code
+a relation without a value in the middle of the circle: it is found once, so the value starts anew
+  no error                                  database    0.19  ends, 1 rows, 3 rounds
+  no error                                  Wasm          32  ends, 1 rows, 0.10 ms in generated code
+== 05-dead-rows.ts
+dead rows stay until the relation is full
+ batches  dead rows   improve all     one edge         scan   (medians, microseconds in generated code)
+       0          0             -          7.0         14.2
+       1       1022         164.3          8.8          7.8
+       3       3108         136.0          6.7          8.0
+      10      10556          74.3          6.9         16.5
+      30      32256          64.8          4.0         41.0
+     100     109676          84.1          5.7        122.2
+     300     335076          87.7          9.2        347.2
+    1000    1138676          88.5         17.2       1004.9
+more than 65536 dead rows, and more than the valid ones, are left behind
+ batches  dead rows   improve all     one edge         scan   (medians, microseconds in generated code)
+       0          0             -          7.2          6.0
+       1       1022          60.6          5.5          6.8
+       3       3108         111.5          4.3          9.3
+      10      10556          38.3          5.4         13.7
+      30      32256          32.5          2.9         34.1
+     100      43134          34.5          3.2         37.0
+     300       3381          40.1          9.5         39.0
+    1000       8036          61.8          5.5         14.1
+  17 new instances; a batch with one takes 17.6 ms with everything; at most 66584 dead rows
+== 13-variants.ts
+all pairs, 400 nodes, 4,000 edges
+  as designed           112 ms (92 to 138)    254820 dead rows, 64 MB
+  without origins       102 ms (87 to 139)    254820 dead rows, 60 MB
+  always a new row       98 ms (93 to 139)    423870 dead rows, 64 MB
+two recursive goals, 150 nodes, 1,500 edges
+  as designed            85 ms (82 to 97)     17434 dead rows, 64 MB
+  without origins        87 ms (82 to 104)     17434 dead rows, 60 MB
+  always a new row      170 ms (164 to 185)     68805 dead rows, 64 MB
+== 11-unchanged.ts
+seed 1: {
+  programs: 303,
+  functions: 11550,
+  'with other operations': Set(2) { 'begin', 'update' },
+  batches: 900,
+  rows: 36936,
+  'Wasm bytes before': 1943354,
+  'and after': 2004792
+}
+== 10-directed.ts
+refused by the compiler
+  not p(a).
+    a head cannot be negated at offset 4
+  not p(X) :- f(X).
+    a head cannot be negated at offset 4
+  p(X) :- not f(X).
+    X occurs only under not, in a rule of p: another goal must give it a value
+  p(X) :- f(X), not w(X, Y, Z).
+    Y occurs only under not, in a rule of p: another goal must give it a value
+  win(X) :- w(X, Y, C), not win(Y).
+    win depends on its own negation, through not win
+  p(min(C), X) :- w(X, Y, C).
+    min(…) must be the last column at offset 10
+  p(X) :- w(X, Y, min(C)).
+    min(…) belongs in the head of a rule at offset 19
+  p(a, min(1)).
+    a fact has no min(…) at offset 12
+  p(X, min(C)) :- w(X, Y, C). p(X, C) :- w(X, Y, C).
+    the rules of p disagree about its last column: min(…) and a plain column
+  p(X, min(C)) :- w(X, Y, C). p(X, max(C)) :- w(X, Y, C).
+    the rules of p disagree about its last column: min(…) and max(…)
+  p(X, min(none)) :- f(X).
+    p: min needs integers, and none is none
+  p(X, min(C)) :- w(X, Y, C). q(X) :- p(X, C), q(X). p(X, min(C)) :- q(X), p(X, C), w(X, Y, C).
+    a rule of p uses the value to find other rows, while the min of p can still change
+  p(X, min(C)) :- w(X, Y, C). p(X, min(C)) :- p(X, 3), w(X, Y, C).
+    a rule of p asks for one exact value, while the min of p can still change
+  p(X, min(C)) :- w(X, Y, C). q(C) :- p(X, C). p(X, min(C)) :- q(X), w(X, Y, C).
+    a rule of q keeps the value, while the min of p can still change
+  p(X, min(C)) :- w(X, Y, C). p(X, min(C)) :- q(X, C). q(X, max(C)) :- p(X, C).
+    a rule of p takes the min of the value, while the max of q can still change
+accepted
+  7 programs, 3 engines
+a negated best relation is tested for exactly the row
+  other(b,2) other(b,5)
+a group starts again, and a relation of it was empty
+two values that improve each other, each behind a goal whose value is ignored; then with a value that stays in each sum
+  db: the min improves without end, each time around n(a) -> m(a) -> n(a)
+  db: the min improves without end, each time around n(a) -> m(a) -> n(a)
+  linear: the min improves without end, each time around n(a) -> m(a) -> n(a)
+  linear: the min improves without end, each time around n(a) -> m(a) -> n(a)
+a batch that fails changes nothing, and the next one is right
+  a symbol in a sum, database: dist: min needs integers, and x is none
+  a symbol in a sum, linear memory: dist: min needs integers, and x is none
+  a quoted string, database: dist: min needs integers, and "x" is none
+  a quoted string, linear memory: dist: min needs integers, and "x" is none
+  an integer that does not fit, database: accepted
+  an integer that does not fit, linear memory: dist: 1099511627776 is too large for linear memory, which computes with integers from -1073741824 to 1073741823
+  a sum that does not fit, database: accepted
+  a sum that does not fit, linear memory: dist: a sum is too large for linear memory, which computes with integers from -1073741824 to 1073741823
+  a circle, database: the min improves without end, each time around dist(b) -> dist(c) -> dist(b)
+  a circle, linear memory: the min improves without end, each time around dist(b) -> dist(c) -> dist(b)
+an integer that does not fit can be a name
+  p: 5000000000 is too large for linear memory, which computes with integers from -1073741824 to 1073741823
+a negated relation loses a row, by an insertion
+questions about best values and negated relations
+all as expected

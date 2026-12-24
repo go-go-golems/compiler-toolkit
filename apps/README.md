@@ -27,7 +27,7 @@ For an interactive version of the image and relational experiments, [build the W
 | --- | --- | --- |
 | [C](c/README.md) | C11 and GNU extensions through Mid to several targets | [Frontend, linking and lowering](c/src/) |
 | [Common Lisp](common-lisp/README.md) | A live Lisp world with closures, multiple values, object dispatch, verified bytecode and [resumable native code](common-lisp/README.md#selecting-a-second-backend) | [Live counter](common-lisp/examples/counter.lisp) |
-| [Datalog](datalog/README.md) | Positive rules with recursive joins and incremental materialization | [Allocation, store and load analysis](datalog/test/analysis.test.ts) |
+| [Datalog](datalog/README.md) | Recursive rules with negation and best values, and incremental materialization | [Distances](datalog/examples/distances.ts) · [Allocation, store and load analysis](datalog/test/analysis.test.ts) |
 | [Hindley–Milner](hm/README.md) | Rank-one polymorphism, specialization and lexical closures | [Runtime tests](hm/test/runtime.test.ts) |
 | [Pattern matching](match/README.md) | Ordered, guarded clauses over products and recursive variants | [Recursive patterns](match/test/recursive.test.ts) |
 | [Prolog](prolog/README.md) | An experiment: clauses to Mid, compared with the [logic textbook's](../logic/textbook/README.md) engines | [Append, run backwards](prolog/examples/splits.mjs) · [The shape of the code](prolog/README.md#the-shape-of-the-code) |

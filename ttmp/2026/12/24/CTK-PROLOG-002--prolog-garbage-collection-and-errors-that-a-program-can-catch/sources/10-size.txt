@@ -1,0 +1,9 @@
+| Program | Before | Without a collector | With it | its predicates, before | now | collector | errors, goals | slot table | live words |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| nrev | 3548 | 4014 | 7103 | 3207 | 3335 | 2927 | 224 | 96 | 8 for 8 slots |
+| tak | 1985 | 4989 | 8038 | 1676 | 1973 | 2913 | 1943 | 128 | 17 for 7 slots |
+| qsort | 5555 | 8418 | 11575 | 5129 | 5374 | 2988 | 1868 | 148 | 24 for 11 slots |
+| queens | 5784 | 8868 | 12040 | 5300 | 5736 | 2960 | 1947 | 132 | 25 for 16 slots |
+| deriv | 19745 | 22726 | 25997 | 18726 | 18799 | 3079 | 1945 | 256 | 77 for 42 slots |
+| zebra | 6292 | 6651 | 9739 | 5717 | 5711 | 2910 | 226 | 148 | 32 for 22 slots |
+| primes | 4718 | 7686 | 10839 | 4280 | 4593 | 2960 | 1945 | 124 | 13 for 13 slots |

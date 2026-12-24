@@ -1,0 +1,89 @@
+# npm run fuzz -- 201 150, commit 9279e87
+ 
+plain programs updated databases beside new ones: { programs: 150, refused: 0, endless: 0, failed: 0, batches: 600, rows: 31880, added: 1829, removed: 638, 'started again': 390, improved: 0, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 150, batches: 600, added: 1815, removed: 0, matches: 8021, 'more matches': 0, 'only gained': 0, restarts: 283, snapshots: 12000, endless: 0, failed: 0, 'too large': 0 } 
+ questions: { programs: 150, asked: 300, answered: 198 } 
+plain programs with not updated databases beside new ones: { programs: 150, refused: 0, endless: 0, failed: 0, batches: 600, rows: 34415, added: 2302, removed: 749, 'started again': 989, improved: 0, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 150, batches: 600, added: 2039, removed: 64, matches: 11228, 'more matches': 13, 'only gained': 73, restarts: 411, snapshots: 15000, endless: 0, failed: 0, 'too large': 0 } 
+ questions: { programs: 150, asked: 300, answered: 168 } 
+plain programs with best updated databases beside new ones: { programs: 139, refused: 7, endless: 4, failed: 21, batches: 535, rows: 33706, added: 2417, removed: 883, 'started again': 647, improved: 77, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 147, batches: 544, added: 2237, removed: 279, matches: 17394, 'more matches': 2, 'only gained': 16, restarts: 409, snapshots: 13820, endless: 3, failed: 32, 'too large': 10 } 
+ questions: { programs: 148, asked: 296, answered: 184 } 
+plain programs with not with best updated databases beside new ones: { programs: 143, refused: 5, endless: 2, failed: 25, batches: 547, rows: 31185, added: 2097, removed: 791, 'started again': 937, improved: 49, 'not in the textbook': 2 } 
+ linear memory beside both: { programs: 147, batches: 536, added: 1876, removed: 285, matches: 18872, 'more matches': 9, 'only gained': 50, restarts: 413, snapshots: 13660, endless: 3, failed: 34, 'too large': 12 } 
+ questions: { programs: 150, asked: 300, answered: 155 } 
+weights of any sign beside a naive evaluation: { programs: 150, endless: 41, rows: 1688 } 
+exit 0 
+# npm run fuzz -- 202 150, commit 9279e87
+ 
+plain programs updated databases beside new ones: { programs: 150, refused: 0, endless: 0, failed: 0, batches: 600, rows: 32621, added: 2015, removed: 603, 'started again': 325, improved: 0, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 150, batches: 600, added: 1764, removed: 0, matches: 6926, 'more matches': 0, 'only gained': 0, restarts: 289, snapshots: 12000, endless: 0, failed: 0, 'too large': 0 } 
+ questions: { programs: 150, asked: 300, answered: 201 } 
+plain programs with not updated databases beside new ones: { programs: 150, refused: 0, endless: 0, failed: 0, batches: 600, rows: 34103, added: 2087, removed: 739, 'started again': 930, improved: 0, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 150, batches: 600, added: 2337, removed: 78, matches: 11757, 'more matches': 18, 'only gained': 83, restarts: 413, snapshots: 15000, endless: 0, failed: 0, 'too large': 0 } 
+ questions: { programs: 150, asked: 300, answered: 165 } 
+plain programs with best updated databases beside new ones: { programs: 143, refused: 2, endless: 5, failed: 21, batches: 551, rows: 33522, added: 2376, removed: 831, 'started again': 599, improved: 52, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 146, batches: 524, added: 1966, removed: 147, matches: 16978, 'more matches': 5, 'only gained': 19, restarts: 362, snapshots: 13400, endless: 4, failed: 37, 'too large': 13 } 
+ questions: { programs: 150, asked: 300, answered: 193 } 
+plain programs with not with best updated databases beside new ones: { programs: 143, refused: 7, endless: 0, failed: 16, batches: 556, rows: 30874, added: 2121, removed: 842, 'started again': 965, improved: 37, 'not in the textbook': 1 } 
+ linear memory beside both: { programs: 146, batches: 517, added: 1824, removed: 292, matches: 20174, 'more matches': 18, 'only gained': 65, restarts: 472, snapshots: 13260, endless: 4, failed: 40, 'too large': 19 } 
+ questions: { programs: 148, asked: 296, answered: 167 } 
+weights of any sign beside a naive evaluation: { programs: 150, endless: 29, rows: 1942 } 
+exit 0 
+# npm run fuzz -- 301 350, commit afa0c63
+ 
+plain programs updated databases beside new ones: { programs: 350, refused: 0, endless: 0, failed: 0, batches: 1400, rows: 74701, added: 4576, removed: 1508, 'started again': 851, improved: 0, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 350, batches: 1400, added: 4397, removed: 0, matches: 17501, 'more matches': 0, 'only gained': 0, restarts: 699, snapshots: 28000, endless: 0, failed: 0, 'too large': 0 } 
+ questions: { programs: 350, asked: 700, answered: 451 } 
+plain programs with not updated databases beside new ones: { programs: 350, refused: 0, endless: 0, failed: 0, batches: 1400, rows: 78976, added: 5064, removed: 1682, 'started again': 2179, improved: 0, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 350, batches: 1400, added: 4791, removed: 148, matches: 27460, 'more matches': 45, 'only gained': 168, restarts: 936, snapshots: 35000, endless: 0, failed: 0, 'too large': 0 } 
+ questions: { programs: 350, asked: 700, answered: 353 } 
+plain programs with best updated databases beside new ones: { programs: 330, refused: 14, endless: 6, failed: 51, batches: 1269, rows: 79892, added: 5856, removed: 1972, 'started again': 1459, improved: 137, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 345, batches: 1240, added: 4475, removed: 416, matches: 44322, 'more matches': 4, 'only gained': 25, restarts: 862, snapshots: 31700, endless: 5, failed: 90, 'too large': 35 } 
+ questions: { programs: 345, asked: 690, answered: 455 } 
+plain programs with not with best updated databases beside new ones: { programs: 333, refused: 8, endless: 9, failed: 30, batches: 1302, rows: 76022, added: 5218, removed: 2050, 'started again': 2176, improved: 94, 'not in the textbook': 4 } 
+ linear memory beside both: { programs: 344, batches: 1261, added: 4252, removed: 542, matches: 42613, 'more matches': 27, 'only gained': 120, restarts: 975, snapshots: 32100, endless: 6, failed: 74, 'too large': 30 } 
+ questions: { programs: 348, asked: 696, answered: 405 } 
+weights of any sign beside a naive evaluation: { programs: 350, endless: 78, rows: 4210 } 
+distances beside three loops: { graphs: 350, batches: 2800, rows: 41863, 'negative weights': 1557, better: 1740, removed: 7038 } 
+exit 0 
+# npm run fuzz -- 302 350, commit afa0c63
+ 
+plain programs updated databases beside new ones: { programs: 350, refused: 0, endless: 0, failed: 0, batches: 1400, rows: 74728, added: 4362, removed: 1277, 'started again': 742, improved: 0, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 350, batches: 1400, added: 4381, removed: 0, matches: 16750, 'more matches': 0, 'only gained': 0, restarts: 681, snapshots: 28000, endless: 0, failed: 0, 'too large': 0 } 
+ questions: { programs: 350, asked: 700, answered: 453 } 
+plain programs with not updated databases beside new ones: { programs: 350, refused: 0, endless: 0, failed: 0, batches: 1400, rows: 79838, added: 4822, removed: 1694, 'started again': 2126, improved: 0, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 350, batches: 1400, added: 4885, removed: 165, matches: 28209, 'more matches': 36, 'only gained': 163, restarts: 1004, snapshots: 35000, endless: 0, failed: 0, 'too large': 0 } 
+ questions: { programs: 350, asked: 700, answered: 387 } 
+plain programs with best updated databases beside new ones: { programs: 331, refused: 13, endless: 6, failed: 44, batches: 1280, rows: 80148, added: 5554, removed: 2098, 'started again': 1428, improved: 150, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 347, batches: 1273, added: 4757, removed: 425, matches: 39875, 'more matches': 4, 'only gained': 28, restarts: 866, snapshots: 32400, endless: 3, failed: 70, 'too large': 30 } 
+ questions: { programs: 345, asked: 690, answered: 438 } 
+plain programs with not with best updated databases beside new ones: { programs: 332, refused: 11, endless: 7, failed: 44, batches: 1284, rows: 75101, added: 5402, removed: 2061, 'started again': 2280, improved: 93, 'not in the textbook': 0 } 
+ linear memory beside both: { programs: 347, batches: 1273, added: 4373, removed: 489, matches: 44461, 'more matches': 30, 'only gained': 134, restarts: 948, snapshots: 32400, endless: 3, failed: 75, 'too large': 29 } 
+ questions: { programs: 343, asked: 686, answered: 405 } 
+weights of any sign beside a naive evaluation: { programs: 350, endless: 85, rows: 4080 } 
+distances beside three loops: { graphs: 350, batches: 2800, rows: 42651, 'negative weights': 1632, better: 1877, removed: 7169 } 
+exit 0 
+# 06-naive-negation-best.mjs of CTK-LOGIC-002, apps/datalog/src, 60 seconds each, seeds 71 to 73 with commit 917d8d9, 81 to 84 with commit a1f730d
+seed 71: {"programs":197,"batches":1130,"removals":329,"symbol":5,"endless":45,"too large":2,"changes with removed rows":486,"growths":154,"snapshots":9268,"refused programs":0}
+exit 0
+seed 72: {"programs":231,"batches":1328,"removals":522,"symbol":8,"endless":47,"too large":3,"changes with removed rows":755,"growths":182,"snapshots":10141,"refused programs":0}
+exit 0
+seed 73: {"programs":196,"batches":1146,"removals":337,"symbol":6,"endless":22,"too large":2,"changes with removed rows":562,"growths":231,"snapshots":9011,"refused programs":0}
+exit 0
+seed 81: {"programs":98,"batches":559,"removals":160,"symbol":8,"endless":20,"too large":1,"changes with removed rows":234,"growths":89,"snapshots":4207,"refused programs":0}
+exit 0
+seed 82: {"programs":96,"batches":556,"removals":178,"symbol":6,"endless":10,"too large":4,"changes with removed rows":271,"growths":88,"snapshots":4025,"refused programs":0}
+exit 0
+seed 83: {"programs":29,"batches":166,"removals":34,"symbol":2,"endless":5,"too large":1,"changes with removed rows":76,"growths":25,"snapshots":1305,"refused programs":0}
+exit 0
+seed 84: {"programs":93,"batches":539,"removals":181,"symbol":5,"endless":12,"too large":2,"changes with removed rows":266,"growths":78,"snapshots":4099,"refused programs":0}
+exit 0
+# the long graphs of 08-endless-random.ts, 60 for each seed 1 to 5, commit 9279e87
+long: { graphs: 60, rounds: [ 218, 212, 210, 208, 220, 214, 211, 212, 211, 218, 213, 210, 210, 218, 216, 211, 215, 213, 217, 217, 215, 226, 214, 217, 208, 224, 213, 210, 215, 215, 211, 209, 210, 220, 226, 228, 216, 218, 216, 211, 211, 215, 209, 217, 211, 228, 213, 220, 224, 210, 212, 214, 209, 213, 216, 207, 211, 214, 210, 210 ], 'negative weights': 6561, refused: 120}exit 0
+long: { graphs: 60, rounds: [ 212, 212, 221, 214, 213, 206, 213, 214, 219, 217, 220, 220, 218, 226, 210, 223, 220, 213, 216, 211, 218, 211, 217, 210, 216, 219, 211, 211, 214, 212, 218, 211, 207, 213, 224, 218, 215, 224, 210, 225, 217, 210, 210, 211, 210, 220, 211, 209, 218, 214, 209, 208, 213, 213, 216, 209, 217, 212, 207, 215 ], 'negative weights': 6583, refused: 120}exit 0
+long: { graphs: 60, rounds: [ 211, 221, 215, 210, 213, 210, 215, 221, 204, 212, 211, 210, 216, 213, 217, 214, 226, 211, 205, 214, 214, 211, 215, 217, 217, 214, 214, 214, 225, 209, 227, 218, 208, 216, 214, 205, 206, 211, 223, 213, 215, 214, 224, 213, 215, 210, 230, 215, 212, 210, 217, 204, 207, 216, 219, 209, 214, 211, 218, 209 ], 'negative weights': 6606, refused: 120}exit 0
+long: { graphs: 60, rounds: [ 214, 217, 209, 214, 209, 213, 216, 210, 224, 210, 209, 220, 219, 207, 219, 217, 213, 222, 218, 204, 211, 205, 214, 210, 213, 214, 217, 206, 213, 215, 209, 212, 214, 214, 216, 212, 209, 216, 213, 215, 213, 216, 224, 216, 204, 216, 218, 215, 213, 218, 209, 215, 210, 214, 218, 217, 207, 215, 213, 209 ], 'negative weights': 6539, refused: 120}exit 0
+long: { graphs: 60, rounds: [ 219, 208, 207, 212, 210, 220, 216, 207, 214, 212, 221, 212, 208, 214, 213, 214, 216, 214, 208, 216, 219, 211, 216, 212, 215, 213, 219, 213, 211, 214, 211, 207, 218, 210, 218, 212, 207, 218, 217, 207, 217, 212, 210, 218, 216, 220, 213, 215, 211, 213, 218, 219, 207, 213, 209, 217, 206, 209, 208, 217 ], 'negative weights': 6556, refused: 120}exit 0
+== 08-endless-random.ts seed 1: { programs: 3000, endless: 722, 'and too large first': 0, ended: 2278, rows: 17141, 'most rounds': 7 } 
+long: { graphs: 30, rounds: [ 209, 215, 211, 206, 215, 209, 220, 219, 210, 211, 214, 211, 222, 210, 215, 218, 208, 227, 215, 213, 215, 214, 226, 214, 210, 218, 216, 211, 226, 217 ], 'negative weights': 3331, refused: 60 } 

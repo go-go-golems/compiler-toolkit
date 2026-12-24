@@ -3,12 +3,17 @@ import { createRequire } from 'node:module';
 import type { Clause, Term, Var } from '../src/index.ts';
 
 createRequire(import.meta.url)('@go-go-golems/ctk-logic-textbook/engines')(9);
-interface System { load(text: string): void; ask(goal: string, opts: { answers: number }): { answers: [string, Term][][]; end: 'stopped' | 'error' | 'no'; error: Term } }
+interface System { load(text: string): void; ask(goal: string, opts: { answers: number }): { answers: [string, Term][][]; end: 'stopped' | 'error' | 'no'; error: Term; output: string } }
 interface Machine { next(): boolean; values(vars: Var[]): Term[] }
 interface Loaded { clauses: Clause[]; goals: Term[]; vars: Var[]; machine: Machine }
 export interface Row { group: string; goal: string; expect: string; program?: string }
 export const { Index, Prolog, L } = globalThis as unknown as {
-  Index: { load(program: string, query: string, opts?: object): Loaded; Machine: new (clauses: object[], goals: Term[], opts: object) => Machine };
+  Index: {
+    load(program: string, query: string, opts?: object): Loaded;
+    /** up to `answers` answers as text, and the error */
+    solve(program: string, query: string, opts: { answers: number }): { answers: string[]; end: string; error?: string };
+    Machine: new (clauses: object[], goals: Term[], opts: object) => Machine;
+  };
   Prolog: {
     canonical(t: Term, opts: { name(v: Var): string }): string;
     /** the complete system of Chapter 5 */
@@ -31,7 +36,7 @@ export function text(terms: Term[]): string {
   return terms.map(t => Prolog.canonical(t, { name })).join(', ');
 }
 export const hasCycle = (t: Term): boolean => L.hasCycle(t);
-export const load = (program: string, query: string) => Index.load(program, query, { limit: 1e8 });
+export const load = (program: string, query: string, opts: object = { limit: 1e8 }) => Index.load(program, query, opts);
 export const show = (clauses: Clause[]) => clauses.map(c => L.showClause(c)).join('\n');
 
 /** the first answers of the book's machine, or null if it gives up: too many steps, or a term that contains itself */

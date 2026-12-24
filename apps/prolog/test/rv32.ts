@@ -2,7 +2,7 @@
 // npm run -s rv32 -w apps/prolog
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answers, compile, engines, optimize } from '../src/index.ts';
+import { answers, compile, engines, optimize, Uncaught } from '../src/index.ts';
 import type { Compiled, Options } from '../src/index.ts';
 import { rv32, rv32Model } from '../src/rv32.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
@@ -10,7 +10,7 @@ import { ask, MANY } from './conform.ts';
 import { compare, compareGoals } from './random.ts';
 import { load, text } from './reference.ts';
 
-const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
+const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18 };
 const names = Object.keys(PROGRAMS).filter(name => name !== 'tak');                        // minutes on the emulator
 const build = (name: string, options: Options, optimized = true): Compiled => {
   const { clauses, goals } = load(PROGRAMS[name].p, PROGRAMS[name].q), c = compile(clauses, goals, { ...small, ...options });
@@ -27,8 +27,8 @@ for (const name of names) test(`${name}: all answers of Wasm, in order`, () => {
 });
 
 test('100 random programs: the answers of the book\'s machine', () => {
-  const compared = compare('rv32', 4, 100);
-  assert.ok(compared > 90, `only ${compared} compared`);
+  const { compared, skipped } = compare('rv32', 4, 100);
+  assert.ok(compared > 90, JSON.stringify({ compared, skipped }));
 });
 
 test('50 random programs with goals that are terms: the answers and errors of the book\'s complete system', () => {
@@ -37,12 +37,12 @@ test('50 random programs with goals that are terms: the answers and errors of th
 });
 
 test('arguments that have no register', () => {
-  for (const goal of MANY.goals) assert.equal(ask(MANY.program, goal, { engine: rv32 }).got, ask(MANY.program, goal).got, goal);
+  assert.deepEqual(ask(MANY.program, MANY.goals, { engine: rv32 }), ask(MANY.program, MANY.goals));
 });
 
-test('a full area stops the run', () => {
+test('a full area is an error of the program', () => {
   const { clauses, goals } = load('grow(L) :- grow([a|L]).', 'grow([])'), c = compile(clauses, goals, small);
-  assert.throws(() => rv32(c.program, c.at.end).start(), /unreachable|out of bounds/);
+  assert.throws(() => answers(c, rv32(c.program, c.at.end)), (x: unknown) => x instanceof Uncaught && text([x.term]) === 'error(resource_error(memory),_0)');
 });
 
 test('cycles of the second run on the ESP32-P4', () => {

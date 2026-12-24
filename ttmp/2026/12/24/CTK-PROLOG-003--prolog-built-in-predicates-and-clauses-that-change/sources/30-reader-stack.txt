@@ -1,0 +1,4 @@
+2000 runs agree: {"calls":119819,"again":56122,"cuts":11112,"erased":144149,"waited":59786}
+100 open calls: at most 16 steps to the call that a clause waits for
+10000 open calls: at most 35 steps to the call that a clause waits for
+1000000 open calls: at most 55 steps to the call that a clause waits for

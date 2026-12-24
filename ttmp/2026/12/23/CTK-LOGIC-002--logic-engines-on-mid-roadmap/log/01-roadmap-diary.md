@@ -153,3 +153,40 @@ The agent for the reader, the writer, the RV32 engine and `prolog.open` finished
 ### What should be done in the future
 
 - Fourteen rows of the conformance table need floats, and no package of the roadmap has them. This is a decision for the end of phase 3.
+
+## Step 6: CTK-DATALOG-002 (D1, D2) is reviewed, corrected in one place, merged and timed
+
+The Datalog lane delivered both packages. I read the code, compared both databases with an evaluator of my own, found the cause of a slowdown that the agent had reported, and merged the branch into `ctk/logic-002` (`9094bde`).
+
+### What I did
+
+- `scripts/03-naive-check.mjs`: 1,901 random programs, 7,604 batches, 1,952 growths and 1,892 batches that threw, without a difference.
+- `src/execute.ts` (`e1483fe`): `join` finds the rows of a delta by identity instead of a text key per candidate.
+- Suites after the change, checks off and on: datalog 40 of 40, hm 33 of 33, sqlite 21 of 21.
+- `gate/55-logic-timing.ts` and `scripts/04-timed.sh` replace the timed command of the gate for this ticket. Request r12113 ran on tree `5ace487a96b45e93`.
+
+### What worked
+
+Timed on uu's reserved processors at 3.8 GHz (`sources/timing/logic-datalog-1.md`):
+
+| Measurement | Result |
+| --- | --- |
+| 30 single insertions, 1,000 nodes, 45 runs | median 3.95 ms, from 3.73 to 11.56 ms, 44 of 45 below 10 ms |
+| First evaluation, two recursive goals, old and new order | 1,376 and 1,443 ms |
+| First evaluation, same generation | 665 and 679 ms |
+| First evaluation, one recursive goal | 460 and 461 ms |
+
+So the condition of D2 is met by the median, and the new default order costs up to 5% in a first evaluation of these programs.
+
+### What didn't work
+
+- The first naive check failed with `Error: expected symbol, quoted string or bigint`: I had written integers as numbers.
+- `npm run gate -- plan timing --label x` answers `gate: unknown argument --label`. `plan` takes no label, so I sent the request without a plan.
+
+### What warrants a second pair of eyes
+
+- One run of 45 took 11.56 ms. The script does not print the order of the runs, so I do not know whether it was the first one.
+
+### What should be done in the future
+
+- `gate/55-logic-timing.local.ts` is linked in this worktree. It has to be unlinked before the final request.

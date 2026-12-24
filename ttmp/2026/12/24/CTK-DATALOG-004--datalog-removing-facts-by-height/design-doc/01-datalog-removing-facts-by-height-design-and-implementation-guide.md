@@ -372,7 +372,7 @@ The estimate describes the **old** version, because that is what the database kn
 | half | 27.8 ms | 231 ms | 8.3 (first removal 9.6) |
 | all | 16.3 ms | 240 ms | 14.7 (first removal 17.7) |
 
-The batch then takes about as long as one computation of the old version, which was 234 to 237 ms. Before this ticket, it took the time in the first column. A program that often removes most of its facts at once should open the database with `{ repair: 0 }`. The database could look at the share of the input rows that a batch removes, and start again at once if it is large. That is not built, because no measurement says yet where that share lies.
+In the last two rows, nearly all of the time is the attempt, which is bounded by about one computation of the old version (234 to 237 ms). Before this ticket, a batch took the time in the first column. A program that often removes most of its facts at once should open the database with `{ repair: 0 }`. The database could look at the share of the input rows that a batch removes, and start again at once if it is large. That is not built, because no measurement says yet where that share lies.
 
 ### The state at that moment
 

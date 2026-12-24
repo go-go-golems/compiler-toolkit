@@ -162,7 +162,7 @@ The coordinator accepted the design while I was building. The repair is now in `
 - Commit 082bb91.
 
 ### Why
-- The estimate of a restart now counts the rows of the relations that a group reads. In `three-ways`, the group `near` gave up in 12 of 16 batches, because it has few rows and reads a large relation.
+- The estimate of a restart now counts the rows of the relations that a group reads. In `three-ways`, the group `near` gave up in 12 of 16 batches with the prototype (`sources/06`), because it has few rows and reads a large relation.
 
 ### What worked
 - Six of the eight new tests passed at the first try. The other two used a wrong name of a stage and a wrong order of goals in what they expected.

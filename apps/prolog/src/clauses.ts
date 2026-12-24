@@ -11,7 +11,7 @@ export const COMPARE: Readonly<Record<string, string>> = {
 export const TESTS = new Set(['$no_list/1', 'var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
 /** goals that are not calls, for programs and for the library. `$add` has one argument more than the call/N that it is for */
 const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2',
-  '$throw/1', '$leave/2', '$thrown/0', '$top/1', '$ask/0', '$ball/2', '$side/1', '$push/2', '$ask/1', '$answers/2',
+  '$throw/1', '$leave/2', '$thrown/0', '$in_findall/1', '$ask/0', '$ball/2', '$side/1', '$push/2', '$ask/1', '$answers/2',
   ...[2, 3, 4, 5, 6, 7, 8].map(n => `$add/${n + 1}`)]);
 /** functions of compiled arithmetic. `$eval` gives the value of an expression that is a term, in the library */
 const FUNCTIONS = new Set(['-/1', '+/2', '-/2', '*/2', '///2', 'rem/2', 'mod/2', '$eval/1']);

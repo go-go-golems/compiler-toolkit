@@ -149,11 +149,41 @@ test('errors for full memory do not pile up in the side area, when no catch/3 ha
   for (let n = 8184; n < 8192; n++) {                     // for two of these the list leaves room for one more call, and not for an error
     const { c, e } = run(P, `build(${n}, L), down(100, L)`, 'wasm', { heapBytes: 192 * KB });
     assert.equal(e.start(), 2);
-    const m = e.memory(), used = m.getInt32(c.at.side, true) - c.at.sides;
+    const m = e.memory(), used = m.getInt32(c.at.side, true) - c.at.sides - 8;
     assert.ok(used <= 40, `${n}: ${used} bytes`);
     if (m.getInt32(c.at.collections, true) > 200) refused++;
   }
   assert.ok(refused > 0);
+});
+
+// The run goes back into a catch/3 inside of a findall/3, and it throws there. The answers so far belong to the findall/3 and stay;
+// those of a findall/3 inside of the catch/3 go.
+test('an error keeps the answers of the findall/3 around its catch/3, and gives up those inside', () => {
+  const P = `q(1). q(2). q(3).
+    c(X) :- catch((X = 1 ; X = 2 ; throw(oops)), oops, X = 3).
+    d(X) :- catch((q(X) ; throw(f(big, [term, 1, 2, 3]))), f(_, L), X = L).
+    e(X) :- catch((q(X), (X < 3 -> true ; Y is X + a, X = Y)), error(E, _), X = E).
+    given_up(X) :- catch((q(X) ; findall(Y, (q(Y) ; findall(Z, (c(Z) ; throw(Z)), _)), _)), _, X = 4).
+    loop(0) :- !.  loop(N) :- catch(findall(X, (q(X) ; throw(a)), _), a, true), M is N - 1, loop(M).
+    many(I, N) :- I =< N.  many(I, N) :- I < N, J is I + 1, many(J, N).`;
+  for (const [goal, want] of [
+    ['findall(X, c(X), L)', '[1,2,3]'], ['findall(X, d(X), L)', '[1,2,3,[term,1,2,3]]'], ['findall(X, e(X), L)', '[1,2,type_error(evaluable,a/0)]'],
+    ['findall(X-Y, (c(X), c(Y)), L)', '[1-1,1-2,1-3,2-1,2-2,2-3,3-1,3-2,3-3]'], ['findall(M, (q(X), findall(X-Y, c(Y), M)), L)', '[[1-1,1-2,1-3],[2-1,2-2,2-3],[3-1,3-2,3-3]]'],
+    ['findall(X, (catch((q(X) ; throw(a)), a, fail) ; X = 4), L)', '[1,2,3,4]'], ['catch(findall(X, (q(X) ; throw(a)), _), a, true), findall(X, q(X), L)', '[1,2,3]'],
+    ['findall(X, (given_up(X) ; X = 5), L)', '[1,2,3,4,5]'], ['findall(X-Y, (given_up(X), q(Y), Y > 2), L)', '[1-3,2-3,3-3,4-3]'],
+  ]) for (const engine of ['mid', 'wasm', 'native'] as const) for (const collect of [true, 'stress'] as const)
+    assert.equal(ask(P, `${goal}, L = [_|_]`, { engine, compile: { ...large, collect } }).got.match(/(?:^|, )L = (.*?)(, [A-Z]\w* = .*)?$/)?.[1], want, `${goal} ${engine} ${collect}`);
+  // Nothing is left in the side area: neither of 100,000 errors, nor of answers for which the heap has no room.
+  for (const engine of ['wasm', 'native'] as const) for (const [goal, options] of [
+    ['loop(100000)', { sideBytes: 64 * KB }], ['findall(X, (q(X), loop(1000)), [1, 2, 3])', { sideBytes: 64 * KB }],
+    ['catch(findall(f(X, X, X, X), many(1, 8000), _), error(resource_error(_), _), true)', { heapBytes: 256 * KB, sideBytes: MB }],
+  ] as [string, Options][]) {
+    const { c, e } = run(P, goal, engine, options);
+    try {
+      assert.equal(e.start(), 1, `${goal} ${engine}`);
+      assert.equal(e.memory().getInt32(c.at.side, true) - c.at.sides, 8, `${goal} ${engine}`);
+    } finally { e.close(); }
+  }
 });
 
 /** The states of a catch/3 and what a mistake in them would lose or keep: every collection is compared, and what is given up is overwritten */

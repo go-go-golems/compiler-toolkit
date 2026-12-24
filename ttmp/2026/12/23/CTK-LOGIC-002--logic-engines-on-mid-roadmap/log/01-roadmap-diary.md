@@ -534,9 +534,9 @@ The built-in predicates are finished, with a published report and a guide as bui
 
 ### What didn't work
 
-- Script 11 did not see 4 of 9 mistakes at first. Its graphs had 30 nodes and more, and there nearly every row has several reasons to stay, so a wrong step was made good by another one. Half of the graphs have 6 to 17 nodes now, and there are joins in which two relations lose rows in the same batch.
+- Script 11 did not see 4 of the 8 mistakes that were planted at first. Its graphs had 30 nodes and more, and there nearly every row has several reasons to stay, so a wrong step was made good by another one. Half of the graphs have 6 to 17 nodes now, and there are joins in which two relations lose rows in the same batch.
 - Script 12 did not see that a name made at run time was made twice, because it compared texts. It compares with `==/2` now.
-- Two of the mistakes proved nothing: one was refused by the verifier, and the script counted that as noticed. It has a line of its own now. Six were not planted at the first attempt, because the text had changed since.
+- One mistake was refused by the verifier, and the script counted that as noticed. That proves nothing, so it has a line of its own now. Five were not planted at the first attempt, because the text of the code had changed since.
 
 ### What the scripts still do not see
 
@@ -546,6 +546,6 @@ The built-in predicates are finished, with a published report and a guide as bui
 
 ### What to know for the big round
 
-- `npm test` of `apps/prolog` takes 6 CPU minutes instead of 60. For that it runs 150 random programs in each mode instead of 540. `npm run fuzz` makes up for it in the big round.
+- `npm test` of `apps/prolog` takes 6 CPU minutes instead of 60. For that it runs 150 random programs in both modes together, where it was 540 in each. `npm run fuzz` makes up for it in the big round. None of the 150 runs as machine code any more, so the gate would compare no random program on AArch64. A few native ones come back after the merge of part B (`random.test.ts`, `random-goals.test.ts`, and the counts in `.gate.d`).
 - The pull request 143 (regions in the toolkit) is open and changes shared passes. It is not part of this work. If it reaches `main` before the big round, the round includes it.
 

@@ -33,10 +33,12 @@
 ## Phase 3: usable languages
 
 - [x] D5 Removal by height, in the database (CTK-DATALOG-004)
-- [x] P5 Built-in predicates (CTK-PROLOG-003): 187 of 210 rows. Follow-ups run: cheaper tests, terms that contain themselves
+- [x] P5 Built-in predicates (CTK-PROLOG-003): 187 of 210 rows. Follow-ups done: `npm test` in 6 CPU minutes, terms that contain themselves
 - [ ] P6 Clauses that change (CTK-PROLOG-003)
 - [x] Vault report for CTK-DATALOG-004
-- [ ] Vault reports for CTK-PROLOG-003 (two parts) and phase 3 as a whole
+- [x] Vault report for CTK-PROLOG-003 part A
+- [ ] Vault reports for CTK-PROLOG-003 part B and phase 3 as a whole
+- [ ] Before the big round: a few random programs as machine code in `npm test` of apps/prolog, for AArch64
 - [ ] Big testing of phases 2 and 3 on the merged tree, then one pull request
 - [x] Decide whether phase 4 is worth it: yes, the user, 2026-12-24 ("continue all the way to phase 4")
 

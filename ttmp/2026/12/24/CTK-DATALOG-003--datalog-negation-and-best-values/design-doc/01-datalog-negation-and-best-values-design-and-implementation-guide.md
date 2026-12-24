@@ -1065,7 +1065,7 @@ export interface Area extends Predicate {                          // mid.ts
   readonly rows: number;
   /** One word for each row, if rows can be lost: the number of its heir, from 1. */
   readonly heirs?: number;
-  /** If its group `improves`: for each row of a best relation, the address of its origin. */
+  /** Best relations of a group that `improves`: the address of the origin of each row. */
   readonly origins?: number;
 }
 export interface Lowered {

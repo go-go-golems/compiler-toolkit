@@ -341,3 +341,20 @@ The user, 2026-12-24: "alright, please make sure we don't tst any more than need
 - P5 starts from a branch that is not reviewed yet. If the review of CTK-PROLOG-002 changes the interfaces for memory, P5 has to follow.
 
 The user, later the same day: "ok, continue all the way to phase 4, i'm taking of." I read this as the decision for phase 4, D6, D7, P9 and P8. It is not a permission to merge: the pull request of phases 2 and 3 waits for the user, and phase 4 is built on top of its branch. Floats and the backend ticket stay open.
+
+## Step 15: The review of CTK-PROLOG-002 finds lost answers, and each phase gets a report
+
+I read the collector, the side area and the compiler's changes at `4609b34`. One defect: an error that is caught inside `findall/3` throws away the answers so far. The user asked for a report in the vault after each phase, with past phases filled in.
+
+### What I did
+
+- `scripts/10-catch-in-findall.mjs`: `findall(X, catch((X = 1 ; X = 2 ; throw(oops)), oops, X = 3), L)` gives `[3]` and not `[1,2,3]`. 48 of 54 runs are wrong (three engines, with and without a collection at every call). Reported to the agent with the cause and a way to fix it.
+- Started the report on phase 1 as a whole. A report for each phase is in the tasks now.
+
+### What didn't work
+
+- My 66 goals of step 10 did not find this. They have a `catch/3` in a `findall/3`, but each one gives a single answer in front of the error, and that answer fails. The random programs did not find it either.
+
+### What I learned
+
+- Two features that share one area of memory need a test in which each is inside the other, with several answers on both sides.

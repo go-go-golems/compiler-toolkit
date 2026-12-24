@@ -19,6 +19,7 @@ const OPS: Record<string, (...a: number[]) => number> = {
   sqrt: Math.sqrt,
   abs: Math.abs,
   max: Math.max,
+  div: (a, b) => a / b,
   lt: (a, b) => +(a < b),
   le: (a, b) => +(a <= b),
   select: (c, a, b) => (c ? a : b),
@@ -146,14 +147,20 @@ export class Calculus<N> {
     );
     return { v, d: this.scale(d, r) };
   }
-  /** x to a whole number: products, right for negative x too */
+  /** products, by squares: x to the n for a whole n of at least 1 */
+  product(x: N, n: number): N {
+    if (n === 1) return x;
+    const half = this.product(x, Math.floor(n / 2));
+    const square = this.s.mul(half, half);
+    return n % 2 ? this.s.mul(square, x) : square;
+  }
+  /** x to a whole number, right for negative x too */
   whole(x: Dual<N>, n: number): Dual<N> {
     if (n === 0) return this.k(1);
     if (n < 0) return this.div(this.k(1), this.whole(x, -n));
     if (n === 1) return x;
     const { s } = this;
-    let below = x.v;
-    for (let i = 2; i < n; i++) below = s.mul(below, x.v);
+    const below = this.product(x.v, n - 1);
     return this.chain(
       s.mul(below, x.v),
       () => s.mul(s.k(n), below),

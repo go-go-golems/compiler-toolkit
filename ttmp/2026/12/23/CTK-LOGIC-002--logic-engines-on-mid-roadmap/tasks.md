@@ -37,8 +37,9 @@
 - [x] P6 Clauses that change (CTK-PROLOG-003)
 - [x] Vault report for CTK-DATALOG-004
 - [x] Vault report for CTK-PROLOG-003 part A
-- [ ] Vault reports for CTK-PROLOG-003 part B and phase 3 as a whole
-- [ ] Before the big round: a few random programs as machine code in `npm test` of apps/prolog, for AArch64
+- [x] Vault report for CTK-PROLOG-003 part B
+- [ ] Vault report for phase 3 as a whole
+- [x] Before the big round: a few random programs as machine code in `npm test` of apps/prolog, for AArch64
 - [ ] Big testing of phases 2 and 3 on the merged tree, then one pull request
 - [x] Decide whether phase 4 is worth it: yes, the user, 2026-12-24 ("continue all the way to phase 4")
 

@@ -1,0 +1,95 @@
+// Programs of apps/prolog with tables, beside sets in JavaScript that grow until nothing changes, for the review of CTK-PROLOG-004.
+// Random rules for predicates that all may call each other, first goal included, so most programs would run forever without tables.
+// The rows are asked in several ways: all at once, one after another with other questions before, with an error in between, and
+// with tables that are forgotten while they are read.
+// node --conditions=ctk-source --stack-size=4000 17-tables-beside-a-fixpoint.mjs WORKTREE SEED SECONDS [ENGINE…]
+import { pathToFileURL } from 'node:url';
+const [root, seed = '1', seconds = '60', ...named] = process.argv.slice(2);
+const { prolog } = await import(pathToFileURL(`${root}/apps/prolog/src/index.ts`).href);
+let state = Number(seed) * 7919 + 17;
+const random = n => { state = Math.imul(state ^ state >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; return ((state ^ state >>> 13) >>> 0) % n; };
+const pick = xs => xs[random(xs.length)];
+const NAMES = ['p0', 'p1', 'p2', 'p3'], VARS = ['X', 'Y', 'Z', 'W'];
+
+/** A rule: a head and goals. A goal is [name, x, y] or a test. Numbers are 0 to N - 1. */
+function program() {
+  const n = 2 + random(4), edges = [], rules = [], tabled = NAMES.slice(0, 2 + random(3));
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (random(3) === 0) edges.push([a, b]);
+  for (const p of tabled) for (let k = 1 + random(3); k--;) {
+    const goals = [], known = new Set();
+    for (let g = 1 + random(3); g--;) {
+      const from = known.size && random(5) ? pick([...known]) : pick(VARS), to = random(8) ? pick(VARS) : random(n);
+      goals.push([random(5) < 2 ? 'edge' : pick(tabled), ...random(2) ? [from, to] : [to, from]]);
+      for (const x of [from, to]) if (typeof x === 'string') known.add(x);
+    }
+    const bound = [...known], head = [0, 0].map(() => random(8) ? pick(bound) : random(n));
+    const [a, b] = [pick(bound), pick(bound)], kind = random(6);
+    if (kind === 0) goals.push(['<', a, b]); else if (kind === 1) goals.push(['\\==', a, b]); else if (kind === 2) goals.push(['or', a, b, random(n)]);
+    else if (kind === 3) goals.push(['next', a, b]); else if (kind === 4) goals.push(['none', a, b]);
+    rules.push({ p, head, goals });
+  }
+  return { n, edges, rules, tabled };
+}
+const TEXT = { '<': (a, b) => `${a} < ${b}`, '\\==': (a, b) => `${a} \\== ${b}`, or: (a, b, k) => `( ${a} = ${k} ; ${b} = ${k} )`, next: (a, b) => `${b} =:= (${a} + 1) mod 2`, none: (a, b) => `\\+ edge(${a}, ${b})` };
+const goal = ([name, ...xs]) => TEXT[name] ? TEXT[name](...xs) : `${name}(${xs.join(', ')})`;
+
+/** the rows: rounds over all rules until no set has grown */
+function solve({ edges, rules, tabled }) {
+  const sets = new Map([['edge', new Map(edges.map(e => [e.join(), e]))], ...tabled.map(p => [p, new Map()])]);
+  const holds = (g, e) => { const [a, b] = [g[1], g[2]].map(x => typeof x === 'string' ? e[x] : x); return { '<': a < b, '\\==': a !== b, or: a === g[3] || b === g[3], next: b === (a + 1) % 2, none: !sets.get('edge').has([a, b].join()) }[g[0]]; };
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const { p, head, goals } of rules) {
+      let envs = [{}];
+      for (const g of goals) {
+        if (TEXT[g[0]]) { envs = envs.filter(e => holds(g, e)); continue; }
+        const next = [];
+        for (const e of envs) for (const row of sets.get(g[0]).values()) {
+          let f = e;
+          for (const i of [0, 1]) { const x = g[i + 1], old = typeof x === 'string' ? f?.[x] : x; if (f && old === undefined) f = { ...f, [x]: row[i] }; else if (old !== row[i]) f = undefined; }
+          if (f) next.push(f);
+        }
+        envs = next;
+      }
+      for (const e of envs) { const row = head.map(x => typeof x === 'string' ? e[x] : x), key = row.join(); if (!sets.get(p).has(key)) { sets.get(p).set(key, row); grown = true; } }
+    }
+  }
+  return sets;
+}
+
+const engines = named.length ? named : ['mid', 'wasm', 'native'], options = [{}, { collect: 'stress' }, { first: 8 }, { heapTop: 'global' }, { index: false }];
+const made = { programs: 0, questions: 0, rows: 0, empty: 0, errors: 0 }, until = performance.now() + Number(seconds) * 1000;
+while (performance.now() < until) {
+  const t = program(), sets = solve(t), { n, edges, rules, tabled } = t;
+  const text = `:- table ${tabled.map(p => p + '/2').join(', ')}.\n:- dynamic((fuel/1, edge/2)).\nfuel(0).\n${edges.map(e => `edge(${e.join(', ')}).`).join(' ')}
+${tabled.map(p => rules.filter(r => r.p === p).map(({ head, goals }) => `${p}(${head.join(', ')}) :- ${goals.map(goal).join(', ')}.`).join('\n')).join('\n')}
+burn :- retract(fuel(N)), M is N - 1, assertz(fuel(M)), ( M =:= 0 -> throw(empty) ; true ).
+fill(N) :- retract(fuel(_)), assertz(fuel(N)).
+pairs(G, X, Y, L) :- findall(X-Y, G, L).
+after_error(N, G, X, Y, L) :- fill(N), ( catch(broken(_), empty, true) -> true ; true ), fill(0), findall(X-Y, G, L).
+:- table broken/1.
+broken(X) :- ${pick(tabled)}(X, _), burn.
+broken(X) :- broken(Y), burn, ${pick(tabled)}(Y, X), burn.
+while_read(G, X, Y, L) :- findall(X-Y, ( G, abolish_all_tables, ( ${pick(tabled)}(_, _) -> true ; true ) ), L).\n`;
+  const engine = pick(engines), compile = pick(options), questions = [];
+  for (let k = 0; k < 6; k++) {
+    const p = pick(tabled), [a, b] = [0, 1].map(() => random(3) ? undefined : random(n)), [x, y] = [a ?? 'X', b ?? 'Y'], same = a === undefined && b === undefined && random(4) === 0;
+    const g = `${p}(${x}, ${same ? 'X' : y})`, way = pick(['pairs(', 'pairs(', `after_error(${1 + random(9)}, `, 'while_read(']);
+    questions.push([`${way}${g}, ${x}, ${same ? 'X' : y}, L${k})`, [...sets.get(p).values()].filter(r => (a === undefined || r[0] === a) && (b === undefined || r[1] === b) && (!same || r[0] === r[1])).map(r => r.join('-')).sort()]);
+  }
+  const shown = `${engine} ${JSON.stringify(compile)}\n${text}?- ${questions.map(q => q[0]).join(', ')}.`;
+  let answer;
+  try {
+    const opened = prolog.open(text, { engine, compile: { heapBytes: 1 << 20, storeBytes: 1 << 18, ...compile } });
+    const all = opened.query(questions.map(q => q[0].replace(/\bX\b/g, `X${q[0].match(/L(\d)\)$/)[1]}`).replace(/\bY\b/g, `Y${q[0].match(/L(\d)\)$/)[1]}`)).join(', '));
+    for (const a of all) { answer = a; break; }
+  } catch (e) { console.log(`FAIL ${e.message}\n${shown}`); process.exit(1); }
+  if (!answer) { console.log(`FAIL no answer\n${shown}`); process.exit(1); }
+  questions.forEach(([q, want], k) => {
+    const found = String(answer.text ?? answer).match(new RegExp(`L${k} = (\\[[^\\]]*\\])`))?.[1].slice(1, -1).split(',').filter(Boolean).map(s => s.replace(/\s/g, '')).sort();
+    if (JSON.stringify(found) !== JSON.stringify(want)) { console.log(`DIFFERENT ${q}\nfound ${JSON.stringify(found)}\nwant  ${JSON.stringify(want)}\n${shown}`); process.exit(1); }
+    made.questions++; made.rows += want.length; if (!want.length) made.empty++; if (q.startsWith('after')) made.errors++;
+  });
+  made.programs++;
+}
+console.log(`seed ${seed}: no difference`, JSON.stringify(made));

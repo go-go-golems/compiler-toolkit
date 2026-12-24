@@ -568,3 +568,24 @@ The built-in predicates are finished, with a published report and a guide as bui
 
 - Each package was right alone. Both problems come from an assumption that was true when the code was written: that no goal runs between two steps of the library. Whoever adds a place where goals can run has to look for all code that relies on this.
 
+## Step 27: Phase 3 is in one branch, and the big round begins
+
+CTK-PROLOG-003 part B is finished (`82fd20c`) and merged as `1267400`. With it, all code of phases 2 and 3 is in `ctk/logic-phase-2`. The report "Which calls can still read a clause that has been removed" is in the vault (`bc6ffd8`), and guide 02 as built is on the reMarkable.
+
+### What I did
+
+- Asked in the review of `6aa9280` whether anything of one question stays for the next one, now that one program answers many of them. The agent found that something did: the tests put the number of the next free row back, and `start` uses it to find the entries it has to clear. Only the tests were wrong.
+- Put random programs as machine code back into `npm test` of apps/prolog (`2f7cc4f`): ten without and ten with goals that are terms. The gate expects 130 and 122 tests now.
+- Wrote `scripts/16-long-random.ts` and `gate/56-long-random.ts`: 358 comparisons with fixed seeds, each about a minute, as a suite that runs only by name, on both machines. One of each kind on the laptop first, all without a difference.
+- Submitted `r12472`: `long/logic`, the tests of both apps and of the textbook, on x86-64 and AArch64.
+- Began to read the tables (CTK-PROLOG-004) at `9d94516`, and wrote `scripts/17-tables-beside-a-fixpoint.mjs`.
+
+### What I found in the tables
+
+- **A rest of a goal loses its barrier as a row of a table.** The mark for a barrier is number 0 of the kind of cell that also stands for numbered variables, and the function that brings a row to the heap looks only at the kind. A cut in the rest then sets the newest choice point to a wrong address, and the program does not end. Reported to the agent with a program.
+- **The design has settled one of the two clashes with goals that wait**: a table is evaluated on its own copy of the question.
+
+### What didn't work
+
+- The first version of script 17 had two mistakes of mine: `catch/3` around a table without rows fails, and a placeholder fact that the model did not know. Both looked like defects of the engine until I read the program.
+

@@ -47,7 +47,10 @@ export interface Part {
    * rail to rail over a few steps. 0 or absent without feedback
    */
   lag?: number;
-  /** where a saturating op amp's output is before the first step */
+  /**
+   * where a saturating op amp's output is before the first step.
+   * Default: halfway between the rails
+   */
   start?: number;
 }
 export interface Net {

@@ -239,7 +239,7 @@ The planner preview used npm run -s gate -- plan checkpoint --base 1c3b9de. For 
 
 **Inferred user intent:** The same as in step 2.
 
-**Commits:** af8be6d, b15ea5c, a9cd3de
+**Commits:** af8be6d, b15ea5c, a9cd3de, 98a71f8
 
 ### What I did
 
@@ -256,6 +256,8 @@ The planner preview used npm run -s gate -- plan checkpoint --base 1c3b9de. For 
 - Two triodes in a row were off by 2.7·10⁻⁵ over frequency. The compiler gave a plate a trace of 1 nS, which helps Newton's method and which `slopesOf` passed on. It is 1 pS now, as for diodes. What was left came from the reference, which had such a trace between grid and plate, where the tube multiplies it by its gain.
 - In 32 bits a volume control at zero is off by up to 1 %. The output is what two numbers differ by that are 10⁵ times larger. No single order of elimination is right for both ends of the knob, so the test compares nothing with less than a thousandth of the loudest setting, and the README says so.
 - The README's new program first gave zeros. It asked for a kernel over time with `plane: undefined`, and the compiler only looked whether the key was there. It looks at the value now.
+- The automated review of pull request 140 found that `startOf(parts)` gave `undefined` for an op amp with rails and no `start`. An exclamation mark had hidden it from the type checker, and every netlist in the tests says where its op amps start. A test compares `startOf` with the kernel's own beginning now.
+- Looking for more of the same kind, I left things out of netlists. A transistor without `va` gave NaN over frequency, one without `g` was a different circuit in the two kernels, a transformer without `m` ended in an error of the compiler, and a part of an unknown kind was passed over. All of these are refused by name now.
 
 ### What a reviewer should look at
 

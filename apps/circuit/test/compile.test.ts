@@ -93,6 +93,59 @@ test('a transistor: its values are knobs, its wiring is not', () => {
   );
 });
 
+test('without voltages, a run starts where its kernel would', () => {
+  const rails: [number, number] = [-2, 9];
+  const net: Net = {
+    names: ['0', 'in', 'a', 'b', 'c'],
+    parts: [
+      { kind: 'V', a: 1, b: 0, v: 'signal' },
+      { kind: 'R', a: 1, b: 2, v: 1e3 },
+      { kind: 'C', a: 2, b: 0, v: 1e-7, v0: 1.5 },
+      { kind: 'C', a: 1, b: 2, v: 1e-7 },
+      { kind: 'L', a: 2, b: 0, v: 1, i0: 1e-3 },
+      { kind: 'D', a: 2, b: 0, v: { Is: 1e-9, n: 1.8 } },
+      { kind: 'Q', a: 2, b: 0, g: 1, v: DEVICES.npn },
+      // halfway between its rails, and where it says
+      { kind: 'OA', a: 3, b: 0, p: 2, m: 3, rails },
+      { kind: 'OA', a: 4, b: 0, p: 2, m: 3, rails, lag: 1, start: 1 },
+    ],
+  };
+  const g = ck.compiler({ net, opts: { probe: ['c'] } });
+  const { state, guess } = g.get('opt').kernel.shape;
+  assert.deepEqual(state, [1.5, 0, 0, 0, 0, 1e-3, 1]);
+  assert.deepEqual(guess, [0, 0, 0, 3.5, 1]);
+  assert.deepEqual(ck.startOf(net.parts), { state, guess });
+});
+
+test('what a netlist lacks is refused by name', () => {
+  const { npn } = DEVICES;
+  const { va, ...rest } = npn;
+  const [a, b] = [2, 0];
+  for (const [part, why] of [
+    [{ kind: 'M', a, b, v: 1 }, 'M3: there is no part of kind M'],
+    [{ kind: 'R', a, b: 7, v: 1 }, 'R3: its end b is at no node'],
+    [{ kind: 'R', a, b }, 'R3: it lacks its value v'],
+    [{ kind: 'X', a, b, p: 1, v: 2 }, 'X3: its end m is at no node'],
+    [{ kind: 'Q', a, b, v: npn }, 'Q3: its end g is at no node'],
+    [
+      { kind: 'Q', a, b, g: 1, v: rest },
+      'Q3: it lacks the number va (Early voltage)',
+    ],
+    [
+      { kind: 'D', a, b, v: { Is: 1e-9 } },
+      'D3: it lacks the number n (ideality)',
+    ],
+    [{ kind: 'R', a, b, v: 1, probe: 'x' }, 'no node is called x'],
+  ] as [any, string][])
+    for (const plane of [false, true] as any[]) {
+      const net = filter(1e3, 1e-7);
+      net.parts.push(part);
+      const opts = { probe: [part.probe ?? 'out'] };
+      const g = ck.compiler({ net, opts, plane });
+      assert.throws(() => g.get('kernel'), { message: why });
+    }
+});
+
 test('for a small signal, a stage is linear around its rest', () => {
   const fs = 48000;
   const n = fs / 10;

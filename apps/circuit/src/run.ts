@@ -87,7 +87,7 @@ export function startOf(
     if (e.rails) {
       const [lo, hi] = e.rails;
       const o = Math.max(lo + 1e-6, Math.min(hi - 1e-6, v));
-      guess.push(volts ? o : e.start!);
+      guess.push(volts ? o : (e.start ?? (lo + hi) / 2));
       if (e.lag) state.push(guess.at(-1)!);
     }
   });

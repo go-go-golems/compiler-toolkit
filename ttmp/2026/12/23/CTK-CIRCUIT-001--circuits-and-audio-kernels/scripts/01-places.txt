@@ -411,3 +411,15 @@ src/compile.ts the key plane asks for a plane kernel, whatever it holds
         : s.plane
 --
         : 'plane' in s
+====
+src/run.ts a saturating op amp starts nowhere unless it says where
+--
+      guess.push(volts ? o : (e.start ?? (lo + hi) / 2));
+--
+      guess.push(volts ? o : e.start!);
+====
+src/netlist.ts a part may lack its numbers
+--
+      if (!number(e.v?.[k]))
+--
+      if (false)

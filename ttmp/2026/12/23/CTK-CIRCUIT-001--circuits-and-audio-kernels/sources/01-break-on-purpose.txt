@@ -61,4 +61,6 @@ noticed src/passes.ts: signs pile up until the next round. 1 tests fail, first: 
 noticed src/netlist.ts: a small signal finds no way into the control. 6 tests fail, first: a transistor that clips in its own feedback, over frequency
 noticed src/run.ts: a diode at rest has the slope of 0 V. 3 tests fail, first: a gate: diodes that a current opens, over frequency
 noticed src/compile.ts: the key plane asks for a plane kernel, whatever it holds. 1 tests fail, first: a kernel over time, unless plane is true
-63 places, 0 not noticed
+noticed src/run.ts: a saturating op amp starts nowhere unless it says where. 1 tests fail, first: without voltages, a run starts where its kernel would
+noticed src/netlist.ts: a part may lack its numbers. 1 tests fail, first: what a netlist lacks is refused by name
+65 places, 0 not noticed

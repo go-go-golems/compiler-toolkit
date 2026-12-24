@@ -94,7 +94,7 @@ For the shaders, whose numbers have 24 bits, resistor currents are unknowns of t
 
 ## Transistors, JFETs and tubes
 
-A part with three ends takes a control `g` beside its ends `a` and `b`, and its numbers in `v`: `{ kind: 'Q', a: collector, b: emitter, g: base, v: { Is: 1e-14, bf: 200, br: 2, va: 75 } }`. With `p: true` all voltages and currents are turned around, for a PNP transistor or a P-channel JFET. Each number is a knob of its own (`Q3.bf`), so another transistor of the same polarity compiles nothing.
+A part with three ends takes a control `g` beside its ends `a` and `b`, and its numbers in `v`: `{ kind: 'Q', a: collector, b: emitter, g: base, v: { Is: 1e-14, bf: 200, br: 2, va: 75 } }`. With `p: true` all voltages and currents are turned around, for a PNP transistor or a P-channel JFET. Each number is a knob of its own (`Q3.bf`), so another transistor of the same polarity compiles nothing. A netlist that lacks one is refused: `Q3: it lacks the number va (Early voltage)`.
 
 [`devices.ts`](src/devices.ts) has the laws: Ebers and Moll with the Early effect, the square law, Koren's triode, and his pentode with a screen at a fixed voltage and a simpler knee. A law gives up to three currents and how fast each of them grows with the two voltages from the control. In the loop, every current is the plane that touches it at the last guess.
 

@@ -361,6 +361,42 @@ const label = (net: Net, e: Part): string => {
   return `${e.kind} ${node(e.a)}–${node(e.b)}`;
 };
 
+/**
+ * A netlist in JavaScript meets no type checker, and what it lacks
+ * would come out as NaN or as silence. So it is refused here, by
+ * the name of the part
+ */
+function check(net: Net, opts: NetOptions): void {
+  const refuse = (why: string): never => {
+    throw new Error(why);
+  };
+  const number = (x: unknown) =>
+    typeof x === 'number' && !Number.isNaN(x);
+  for (const p of opts.probe)
+    if (!net.names.includes(p)) refuse(`no node is called ${p}`);
+  net.parts.forEach((e, i) => {
+    const name = keyOf(e, i, opts.named);
+    if (!KINDS.includes(e.kind))
+      refuse(`${name}: there is no part of kind ${e.kind}`);
+    const law = VALUES[e.kind];
+    const more = law ? ['g'] : e.kind === 'X' ? ['p', 'm'] : [];
+    for (const end of ['a', 'b', ...more])
+      if (net.names[(e as any)[end]] === undefined)
+        refuse(`${name}: its end ${end} is at no node`);
+    const inside = law ?? (e.kind === 'D' ? DIODE : {});
+    for (const [k, what] of Object.entries(inside))
+      if (!number(e.v?.[k]))
+        refuse(`${name}: it lacks the number ${k} (${what})`);
+    const own = !law && e.kind !== 'D' && e.kind !== 'OA';
+    if (own && !number(e.v) && !isSignal(e.v))
+      refuse(`${name}: it lacks its value v`);
+  });
+}
+const KINDS = [
+  'R', 'C', 'L', 'V', 'I', 'D', 'OA', 'X', 'Q', 'J', 'T', 'P',
+];
+const DIODE = { Is: 'saturation current', n: 'ideality' };
+
 function unknowns(
   net: Net,
   currents: (e: Part) => boolean = () => false
@@ -430,6 +466,7 @@ export interface NetKernel extends Kernel {
  * with time
  */
 export function timeKernel(net: Net, opts: NetOptions): NetKernel {
+  check(net, opts);
   const { n, branch, names } = unknowns(net);
   const order: string[] = [];
   const trace: Step[] = [];
@@ -965,6 +1002,7 @@ export function planeKernel(
   net: Net,
   opts: PlaneOptions
 ): NetKernel {
+  check(net, opts);
   const { n, branch, names } = unknowns(
     net,
     opts.currents ?? ((e) => e.kind === 'R')

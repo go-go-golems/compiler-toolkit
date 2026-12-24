@@ -29,6 +29,21 @@ export const engines: Record<string, EngineFactory> = {
   },
   native(program, bytes) {
     const vm = nativeInstance(program), call = (name: string, ...xs: number[]) => vm.invoke(name, xs, { params: xs.map(() => 'i32' as const), results: ['i32'] } as any)[0] as number;
-    return { start: () => call('start'), redo: () => call('redo'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => vm.snapshot(0, bytes), close: () => vm.close() };
+    return { start: () => call('start'), redo: () => call('redo'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => paged(bytes, (offset, length) => vm.snapshot(offset, length)), close: () => vm.close() };
   },
 };
+
+const PAGE = 65536;
+/** The memory of another process at this moment. A page of it is copied when it is read for the first time: an answer needs two or three of a thousand. */
+function paged(bytes: number, copy: (offset: number, length: number) => DataView): DataView {
+  const view = new DataView(new ArrayBuffer(bytes)), here = new Set<number>();
+  const need = (page: number) => {
+    if (here.has(page) || page * PAGE >= bytes) return;
+    here.add(page);
+    new Uint8Array(view.buffer).set(new Uint8Array(copy(page * PAGE, PAGE).buffer), page * PAGE);
+  };
+  return new Proxy(view, { get(_, key) {
+    const value = Reflect.get(view, key, view);
+    return typeof value !== 'function' ? value : (at: number, ...rest: unknown[]) => { need(at >>> 16); need(at + 7 >>> 16); return value.call(view, at, ...rest); };
+  } });
+}

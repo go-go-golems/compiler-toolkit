@@ -56,6 +56,7 @@ Open `apps/workbench/dist/workbench-languages.html` directly. Choose **Halide ·
 
 | If you want to… | Start here | Follow the implementation |
 | --- | --- | --- |
+| Compile a clocked circuit | [Extract shared gates and remove unused registers](packages/toolkit/README.md#which-gates-and-writes-survive) | [Lower a four-bit counter to wires and check its outputs](packages/toolkit/docs/circuits.md) |
 | Define a language with its own execution model | [Regular languages](apps/automata/README.md) | Token expressions → automata → a recognizer |
 | Experiment with competing optimizations | [Equality saturation](apps/egraph/README.md) | Compare rewrite orders and extract a low-cost expression |
 | Reuse machine targets | [C](apps/c/README.md) or [WebAssembly](apps/wasm/README.md) | Frontend → [Mid](packages/mid/README.md) → [backend](packages/backend/README.md) → [runtime](packages/run/README.md) |

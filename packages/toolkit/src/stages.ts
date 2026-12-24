@@ -72,19 +72,24 @@ class Node {
   declare name: string;
   declare deps: string[];
   declare f: (...a: any[]) => unknown;
+  declare same: ((old: any, now: any) => boolean) | undefined;
   declare value: unknown;
   version = 0;
   seen: number[] | null = null;
   fixed = false;
   runs = 0;
 
-  constructor(graph: StageGraph<any>, name: string, deps: string[], f: (...a: any[]) => unknown) {
+  constructor(graph: StageGraph<any>, name: string, deps: string[], f: (...a: any[]) => unknown, same?: (old: any, now: any) => boolean) {
     this.name = name;
     this.deps = deps.slice();
     this.f = f;
+    this.same = same;
     this.info = new Stage(graph, this);
   }
 }
+
+/** `same(old, now)`: true when a stage's new value is as good as the one it had; the stages after it then keep theirs */
+export type NodeOptions<R> = { same?: (old: R, now: R) => boolean };
 
 type DepValues<N, D extends readonly unknown[]> = { -readonly [I in keyof D]: D[I] extends keyof N ? N[D[I]] : never };
 
@@ -97,16 +102,19 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
     this._nodes = new Map();
     return strict(this, t => `stage graph ${t.name}`);
   }
-  /** node(name, f) or node(name, [deps], (…depValues) => value) */
-  node<const K extends string, R>(name: K, f: () => R): StageGraph<N & { [P in K]: R }>;
+  /** node(name, f) or node(name, [deps], (…depValues) => value), and as a last argument { same } */
+  node<const K extends string, R>(name: K, f: () => R, options?: NodeOptions<R>): StageGraph<N & { [P in K]: R }>;
   node<const K extends string, const D extends readonly (keyof N & string)[], R>(
     name: K,
     deps: D,
     f: (...values: DepValues<N, D>) => R,
+    options?: NodeOptions<R>,
   ): StageGraph<N & { [P in K]: R }>;
-  node(name: string, deps: unknown, f?: unknown): unknown {
-    if (typeof deps === 'function') [f, deps] = [deps, []];
+  node(name: string, deps: unknown, f?: unknown, options?: unknown): unknown {
+    if (typeof deps === 'function') [options, f, deps] = [f, deps, []];
     if (typeof f !== 'function') throw new TypeError(`node('${name}', …) needs a function, got ${describe(f)}`);
+    const same = (options as NodeOptions<unknown> | undefined)?.same;
+    if (same !== undefined && typeof same !== 'function') throw new TypeError(`node('${name}', …): same needs a function, got ${describe(same)}`);
     for (const d of deps as string[]) this._get(d, name);
     const inputs = deps as string[];
     const compute = f as (...a: any[]) => unknown;
@@ -116,8 +124,9 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
       // public handle alive when replacing the computation behind a name.
       existing.deps = inputs.slice();
       existing.f = compute;
+      existing.same = same;
       this.invalidate(name);
-    } else this._nodes.set(name, new Node(this, name, inputs, compute));
+    } else this._nodes.set(name, new Node(this, name, inputs, compute, same));
     return this;
   }
   /** Live handles in declaration order, without invoking computations or documentation callbacks. */
@@ -167,9 +176,15 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
     const now = n.deps.map(d => this._nodes.get(d)!.version);
     if (n.seen && now.every((v, i) => v === n.seen![i])) return;
     // a step instruments see (time per stage), but not an actor: what a node builds is 'build', what it runs is its passes'
-    n.value = stageStep(n.name, () => n.f(...n.deps.map(d => this._nodes.get(d)!.value)), null, false);
-    n.version++;
+    const value = stageStep(n.name, () => n.f(...n.deps.map(d => this._nodes.get(d)!.value)), null, false);
     n.runs++;
+    // the value it had is as good: the stages after this one have nothing to do
+    if (n.seen && n.same && n.same(n.value, value)) {
+      n.seen = now;
+      return;
+    }
+    n.value = value;
+    n.version++;
     n.seen = now;
   }
 }

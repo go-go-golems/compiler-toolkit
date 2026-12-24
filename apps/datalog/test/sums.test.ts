@@ -111,6 +111,24 @@ test('one new edge visits one row and changes one key, however many rows the key
   assert.deepEqual(d.memory[1].report.groups![0].repair, { matches: 1, searches: 0, searched: 1, out: 0, back: 0 });
 });
 
+test('it can give up when it has taken some matches away, and then it adds up the others from the start', () => {
+  const source = Array.from({ length: 60 }, (_, i) => `w(${'ab'[i % 2]}, n${i}, ${i}). `).join('') + 't(X, sum(C)) :- w(X, Y, C).', g = withMid(compile(source), { rows: 128, repairs: true }), program = g.get('program');
+  const modes = new Set<string>();
+  for (let share = 0; share <= 1; share += .05) {
+    const db = datalog.open(program, { repair: share }), memory = open(g.get('mid'), { repair: share });
+    for (const d of [db, memory] as Opened[]) {
+      d.apply(b => { for (let i = 0; i < 40; i++) b.remove('w', 'ab'[i % 2], 'n' + i, BigInt(i)); });
+      const { added, removed } = d.changes('t');
+      assert.deepEqual([d.relation('t').rows(), added, removed].map(text), ['a490 b500', 'a490 b500', 'a870 b900'], `share ${share}`);
+    }
+    assert.deepEqual([[...remembered(db, program)], [...rememberedInMemory(memory, program)]], [[], []]);
+    const [work] = db.report.components, [group] = memory.report.groups!, matches = work.repair?.matches;
+    assert.deepEqual([group.mode, group.repair?.matches], [work.mode, matches]);
+    modes.add(work.mode === 'repair' ? 'all' : matches ? 'some' : 'none');
+  }
+  assert.deepEqual([...modes], ['none', 'some', 'all']);
+});
+
 test('only the sum itself has to fit into linear memory, and a batch that fails changes nothing', () => {
   const d = all(`w(a, x, ${MOST}). w(b, y, 1). t(X, sum(C)) :- w(X, Y, C). u(X, min(C + C)) :- w(X, y, C). n(count(X)) :- t(X, C), u(X, D).`);
   d.apply(b => b.insert('w', 'a', 'z', 5n).insert('w', 'a', 'v', -10n));

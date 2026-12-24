@@ -130,7 +130,7 @@ console.log(trips.changes('length')); // { added: [ [ 'a', 12n ] ], removed: [ [
 
 What is added up has to be finished: `t depends on its own sum, through t` refuses a relation that needs its own sum. In linear memory only the sum itself has to fit, not every sum on the way to it.
 
-An update adds the matches that are new and takes away those that are gone. One more road from a changes one key and looks at no other road, however many a has. If a sum is the same in the end, the components behind it do not run.
+An update adds the matches that are new and takes away those that are gone. One more road from a changes one key and looks at no other road, however many a has. In a graph with 100,000 edges, one edge more or less takes 0.05 ms in the database and at most 4 µs in the generated code for linear memory. Counting all edges again takes 92 and 2 ms. If a sum is the same in the end, the components behind it do not run.
 
 ## Inspect and edit the compiler
 

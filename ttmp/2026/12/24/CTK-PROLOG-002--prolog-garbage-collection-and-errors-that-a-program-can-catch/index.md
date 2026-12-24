@@ -49,13 +49,18 @@ A compiled Prolog program in `apps/prolog` gets memory back only when it goes ba
 | [10-size.txt](sources/10-size.txt) | Bytes of the seven programs |
 | [11-rv32.txt](sources/11-rv32.txt) | RV32: random programs and cycles |
 | [12-random.txt](sources/12-random.txt) | Random programs against the reference |
-| [13-planted-mistakes.txt](sources/13-planted-mistakes.txt) | Which tests notice which mistake |
-| [14-cost-native.txt](sources/14-cost-native.txt) | Cycles of the seven programs as machine code, for the design and for the patch |
-| [15-cost-wasm.txt](sources/15-cost-wasm.txt) | Instructions of the seven programs as WebAssembly |
+| [13-planted-mistakes.txt](sources/13-planted-mistakes.txt) | Which tests noticed which mistake in the prototype |
+| [14-cost-native.txt](sources/14-cost-native.txt) | The prototype: cycles of the seven programs as machine code, for the design and for the patch |
+| [15-cost-wasm.txt](sources/15-cost-wasm.txt) | The prototype: instructions of the seven programs as WebAssembly |
+| [16-cost.txt](sources/16-cost.txt) | The finished code: size, instructions and RV32 cycles of five versions |
+| [17-planted-in-the-app.txt](sources/17-planted-in-the-app.txt) | Which of the app's tests notice which mistake |
+| [prolog-002-speed.md](sources/prolog-002-speed.md) | Times on uu, before and now (r12444) |
+| [18-iso-errors-and-long-runs.txt](sources/18-iso-errors-and-long-runs.txt) | The coordinator's check of the finished code |
+| [versions](sources/versions) | The app before the ticket (`0fcee33`) and with the collector alone (`4a5192a`), for `16-before-and-after.ts` |
 
 ## Scripts
 
-`scripts/00-prototype.sh DIR` makes a copy of the repository with the prototype. The others run in that copy, in the folder `p7`: `node --conditions=ctk-source --stack-size=4000 p7/08-example.ts`.
+Most scripts run in the ticket's folder and measure the checkout: `node --conditions=ctk-source --stack-size=4000 scripts/08-example.ts`. `scripts/00-prototype.sh DIR` makes a copy of the repository with the prototype, for `05`, `07`, `13` and `14`, which were written for it and run there in the folder `p7`. With `BASE=HEAD PATCH=none` it copies the finished code, for `15`.
 
 | Script | Question |
 |---|---|
@@ -68,8 +73,13 @@ A compiled Prolog program in `apps/prolog` gets memory back only when it goes ba
 | `07-planted-mistakes.ts COUNT` | Do the tests notice when a part of the collector is missing? |
 | `08-example.ts` | The memory of the guide's examples |
 | `09-depth.ts` | How deep may a term be for the functions that call themselves? |
-| `10-rv32.ts` | Does the prototype work as RISC-V code, and how many cycles does it need? (only by hand) |
+| `10-rv32.ts` | Does the app work as RISC-V code, and how many cycles does it need? (only by hand) |
 | `11-returns.ts` | What happens when many clauses write terms without a call between them? |
 | `12-first.ts` | How many cells before the first collection? |
 | `13-reference-endless-list.ts [textbook]` | `findall/3` of the reference runs forever on a list that contains itself |
 | `14-cost-wasm.ts [PROGRAM,…]` | How many more instructions does V8 execute? |
+| `15-planted-in-the-app.ts [COUNT] [PART/PARTS] [NAME]` | Do the app's own tests notice when a part is missing or wrong? |
+| `16-before-and-after.ts size\|native\|wasm\|rv32\|time` | What do the seven programs pay for the collector, and what for the errors? |
+| `17-errors-inside-findall.mjs WORKTREE` | Does an error keep the answers of the `findall/3` around it? (the coordinator's) |
+
+`gate/75-speed.ts` runs `16-before-and-after.ts time` on uu; the commands are in its first lines.

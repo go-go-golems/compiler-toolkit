@@ -1,17 +1,17 @@
-// The prototype as RISC-V code on the emulator: random programs with a collection at every call, some limits, and the cycles of
-// the ESP32-P4's model before and after. Only by hand, never in npm test. In the copy that 00-prototype.sh makes:
-//   node --conditions=ctk-source --stack-size=4000 p7/10-rv32.ts
-import * as base from '../apps/prolog-base/src/index.ts';
-import { rv32Model as baseModel } from '../apps/prolog-base/src/rv32.ts';
-import * as proto from '../apps/prolog/src/index.ts';
-import { rv32, rv32Model } from '../apps/prolog/src/rv32.ts';
-import { compare, compareGoals } from '../apps/prolog/test/random.ts';
-import { load } from '../apps/prolog/test/reference.ts';
-import { PROGRAMS } from '../apps/prolog/bench/programs.mjs';
+// The app as RISC-V code on the emulator: random programs with a collection at every call, some limits, and the cycles of
+// the ESP32-P4's model before and after. Only by hand, never in npm test.
+//   node --conditions=ctk-source --stack-size=4000 scripts/10-rv32.ts
+import * as base from '../sources/versions/before/index.ts';
+import { rv32Model as baseModel } from '../sources/versions/before/rv32.ts';
+import * as proto from '../../../../../../apps/prolog/src/index.ts';
+import { rv32, rv32Model } from '../../../../../../apps/prolog/src/rv32.ts';
+import { compare, compareGoals } from '../../../../../../apps/prolog/test/random.ts';
+import { load } from '../../../../../../apps/prolog/test/reference.ts';
+import { PROGRAMS } from '../../../../../../apps/prolog/bench/programs.mjs';
 
-proto.engines.rv32 = rv32;
-const plain = compare('rv32', 301, 40, { collect: 'stress' }), goals = compareGoals('rv32', 302, 40, { collect: 'stress' });
-console.log(`a collection at every call: ${plain} of 40 programs with clauses and ${goals.compared} of 40 with goals as terms agree (${goals.answers} answers, ${goals.errors} errors)\n`);
+(proto.engines as any).rv32 = rv32;
+const plain = compare('rv32' as any, 301, 40, { collect: 'stress' }), goals = compareGoals('rv32', 302, 40, { collect: 'stress' });
+console.log(`a collection at every call: ${plain.compared} of 40 programs with clauses and ${goals.compared} of 40 with goals as terms agree (${goals.answers} answers, ${goals.errors} errors)\n`);
 
 const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, sideBytes: 1 << 18 };
 const run = (p: string, q: string) => { const { clauses, goals } = load(p, q), c = proto.compile(clauses.map(({ head, body }) => ({ head, body })), goals, small); proto.optimize(c); const e = rv32(c.program, c.at.end); let out: string; try { out = proto.answers(c, e, 1).length ? 'yes' : 'no'; } catch (x) { out = x instanceof proto.Uncaught ? 'error ' + proto.writeq(x.term) : (x as Error).message; } return `${out} (${e.memory().getInt32(c.at.collections, true)} collections)`; };

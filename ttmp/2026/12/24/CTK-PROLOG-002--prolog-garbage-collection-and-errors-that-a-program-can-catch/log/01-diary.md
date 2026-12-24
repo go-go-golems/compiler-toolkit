@@ -620,3 +620,100 @@ An error for full memory was written behind the side area, also when another one
 
 ### Technical details
 - `node --conditions=ctk-source --stack-size=4000 --test test/errors.test.ts`: 13 pass, 0 fail.
+
+## Step 13: Measurements of the finished code, cut short, and one request on uu
+
+The user asked for no more tests than needed. So the campaigns of the design step were not repeated in full: the planted mistakes ended after 20 of 34, and the speed was measured once on uu.
+
+### Prompt Context
+**User prompt (verbatim):** "New instruction from the user: test no more than needed, move ahead, and do the big testing once at the end. Please finish CTK-PROLOG-002 on that basis now. […] **Stop** the run of planted mistakes that is going on (your own jobs), and do not repeat the campaigns of the design step on the finished code. […] Say in the guide which numbers come from the prototype. […] **Do:** one `npm test` of `apps/prolog` with checks off and on, one minute of random programs, the conformance table, the README, the test counts in `.gate.d`. Fix what these show. […] **Speed:** one `timing` request on uu, the seven programs before and after, without variants of code placement. If a program is more than 5% slower, write it down with your best explanation. Do not chase it now." (from the coordinator)
+
+**Assistant interpretation:** Use what already ran, mark the rest as the prototype's, and finish.
+
+**Inferred user intent:** Reach the later phases sooner, with one large verdict at the end.
+
+**Commit (code):** with step 14
+
+### What I did
+- Stopped my run of planted mistakes. The random run had already ended: 2,100 programs, 2,087 compared, 0 differences (`sources/12-random.txt`).
+- Simplified `time` in `scripts/16-before-and-after.ts` to two versions, and sent `npm run -s gate -- timing --label prolog-002-speed --detach` (r12444, passed). A detached request does not fetch its results, so I copied the two files from `uu:ctk-uu/results/` into `sources/`.
+- Guide: Sections 8.2, 13, 15.2, 20.1, 21.2, 21.3, 23; README: errors, memory, sizes, RV32 cycles.
+
+### Why
+- (see the prompt)
+
+### What worked
+- Counting instructions first. For `tak` and `primes` the times on uu follow the counts.
+
+### What didn't work
+- For `queens` on WebAssembly they do not: +14% time, +2.7% instructions. I counted without V8's first tier, and in normal use V8 inlines by that tier's counts. That is my best explanation, and I did not test it.
+
+### What I learned
+- `gate timing --detach` leaves the results on uu.
+
+### What was tricky to build
+- (nothing)
+
+### What warrants a second pair of eyes
+- The explanations in Section 15.2 for `queens` and `qsort`. They are guesses, and the text says so.
+
+### What should be done in the future
+- A loop in Mid for a predicate whose last goal calls the predicate itself. It would make `nrev` independent of V8's limit.
+- For the backends: values that live only across cold calls should not cost a frame on the hot path (Step 6).
+
+### Code review instructions
+- `sources/prolog-002-speed.md`, `sources/16-cost.txt`, and Section 15.2 of the guide.
+
+### Technical details
+- Over 5% on uu: WebAssembly `nrev` +21.1%, `queens` +14.3%, `primes` +7.8%, `tak` +6.2%; machine code `qsort` +8.1%, `primes` +5.8%.
+
+## Step 14: An error removed the answers of the `findall/3` around it
+
+`findall(X, catch((X = 1 ; X = 2 ; throw(oops)), oops, X = 3), L)` gave `[3]`. The coordinator found this by reading the code. My tests, 2,100 random programs and the planted mistakes had not.
+
+### Prompt Context
+**User prompt (verbatim):** "I found a defect in CTK-PROLOG-002: an error that is caught inside findall/3 throws away the answers collected so far. Please fix it before you finish the ticket. […] `catch/3` notes the end of the side area when it begins (`$top(S)`), and `$ball(E, S)` sets the end back to S. The goal of the catch can have answers, and an outer findall/3 stores them behind S. […] A way to fix it, for you to check […] The random generator evidently never puts a catch with several answers into a findall. Add that shape, and see it fail on `4609b34` first." (from the coordinator)
+
+**Assistant interpretation:** Correct it, with the nine goals, a loop of abandoned `findall/3` goals, and a generator that finds the defect.
+
+**Inferred user intent:** The same mistake must not come back, and the generator should find its relatives.
+
+**Commit (code):** 8e57483 — "prolog: an error keeps the answers of the findall/3 around its catch/3"
+
+### What I did
+- Reproduced it with the coordinator's script (`scripts/17-errors-inside-findall.mjs`): 48 of 54 runs are wrong at 4609b34, 0 now.
+- Changed the generator first and ran it on the old code: a difference in each of 10 runs of 40 programs. On the corrected code: 0 in 5 runs of 40.
+- Each `findall/3` in the side area has four words now: the one around it, the end of its answers, the end of its list, the list. `WORDS.findall` is the one that runs. `catch/3` notes that instead of the end of the area.
+- A test with nine goals on three engines, normal and with a collection at every call, and three programs after which the side area has to be empty: a loop of 100,000 errors in a `findall/3`, such a loop inside of a `findall/3`, and answers for which the heap has no room.
+
+### Why
+- The coordinator proposed to look for a `findall/3` in the chain of continuations between the error and the `catch/3`. The chain has one only while its goal runs. `'$ask'(S)` in the second clause of `'$findall'` can end with full memory when all answers are there, and then the chain does not have it. The words in the side area do.
+- What a `catch/3` notes must stay true for as long as it can be entered again. The end of the area does not, and the `findall/3` around it does.
+
+### What worked
+- Running the new generator on the defect before I corrected it, because the first version did not find it.
+
+### What didn't work
+- My first shape stood where a `findall/3` already stood in the generator: 0 differences in 10 runs of 40. Its list seldom reached an answer of the program. Now each program has `s(L) :- findall(…)`, and the query is `( s(A) ; p3(…) )`.
+- After that, `scripts/10-rv32.ts` stopped with `Error: unification was stopped after 50,000 pairs: it is going round a cyclic term`, from the reference. The comparison counts this now as "a term that contains itself".
+- I planted the simple alternative, the area ends where the thrown term begins. The loop fails then: `loop(100000) wasm`, `2 !== 1`.
+
+### What I learned
+- A generator that contains two constructs does not test them together. For each pair that shares state there has to be a place where the result is visible.
+
+### What was tricky to build
+- (nothing)
+
+### What warrants a second pair of eyes
+- Invariant 11 of the guide: `WORDS.findall` is the innermost `findall/3` in the chain, except while a term is thrown. A cut cannot leave a `findall/3` early, because its goal runs in `call/1` and nothing outside runs before it has ended.
+
+### What should be done in the future
+- `bagof/3` and `setof/3` (P5) should use `findall/3`, not these words.
+
+### Code review instructions
+- `git show 8e57483 -- apps/prolog/src`, then Section 11 of the guide.
+
+### Technical details
+- `npm test -w apps/prolog`, on 8e57483: 101 pass, 0 fail, with checks off and on. Of the 210 questions of the conformance table 132 have the right outcome.
+- `scripts/06-random.ts watch 400 40`: 39 and 39 of 40 compared, 2,050 collections, 0 differences (47 s).
+- `scripts/10-rv32.ts`: 79 of 80 programs compared, 0 differences.

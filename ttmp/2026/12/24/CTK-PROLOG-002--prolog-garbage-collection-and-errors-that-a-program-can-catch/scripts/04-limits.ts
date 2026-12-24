@@ -1,9 +1,9 @@
-// The programs of 02-trial-defects.ts and some larger ones on the prototype: what happens at the limits of the memory, and with
-// terms that are long, deep, or contain themselves. Run it in the copy that 00-prototype.sh makes:
-//   node --conditions=ctk-source --stack-size=4000 p7/04-limits.ts [wasm|native|mid|rv32]
-import { answers, compile, engines, optimize, readGoal, readProgram, Uncaught, writeq } from '../apps/prolog/src/index.ts';
-import { rv32 } from '../apps/prolog/src/rv32.ts';
-import { conjuncts } from '../apps/prolog/src/reader.ts';
+// The programs of 02-trial-defects.ts and some larger ones: what happens at the limits of the memory, and with
+// terms that are long, deep, or contain themselves.
+//   node --conditions=ctk-source --stack-size=4000 scripts/04-limits.ts [wasm|native|mid|rv32]
+import { answers, compile, engines, optimize, readGoal, readProgram, Uncaught, writeq } from '../../../../../../apps/prolog/src/index.ts';
+import { rv32 } from '../../../../../../apps/prolog/src/rv32.ts';
+import { conjuncts } from '../../../../../../apps/prolog/src/reader.ts';
 
 const engine = process.argv[2] ?? 'wasm', MB = 1 << 20, make = engine === 'rv32' ? rv32 : engines[engine];
 function run(p: string, q: string, options: object): string {
@@ -40,7 +40,7 @@ const rows: [string, string, string, object?][] = [
   ['findall/3 whose result is a list that contains itself', 't(E) :- L = [a|L], catch(findall(_, true, L), error(type_error(E, _), _), true).', 't(E)'],
   ['a term that is shared 40 times over', 'twice(0, a) :- !. twice(N, f(X, X)) :- M is N - 1, twice(M, X). t :- twice(40, T), findall(T, true, [U]), U = f(_, _).', 't'],
   ['a goal with a million parts', build + "goal(0, true) :- !. goal(N, (true , G)) :- M is N - 1, goal(M, G). t :- goal(1000000, G), G.", 't'],
-  ['a goal that needs a collection', build + "goal(0, true) :- !. goal(N, (true , G)) :- M is N - 1, goal(M, G). t :- goal(20000, G), trash(900), G.", 't', { heapBytes: MB, first: 1 << 18 }],
+  ['a goal that needs a collection', build + "goal(0, true) :- !. goal(N, (true , G)) :- M is N - 1, goal(M, G). t :- goal(20000, G), trash(700), G.", 't', { heapBytes: MB, first: 1 << 18 }],
   ['a million steps with a cut', 'p(1). p(2). f(_, _). loop(0) :- !. loop(N) :- p(Y), !, f(X, Y), g(X), M is N - 1, loop(M). g(1).', 'loop(1000000)', { heapBytes: MB }],
   ['a million steps with catch/3', 'loop(0) :- !. loop(N) :- catch(true, _, true), M is N - 1, loop(M).', 'loop(1000000)', { heapBytes: MB, envBytes: MB >> 2, choiceBytes: MB >> 2, sideBytes: MB >> 2 }],
   ['300,000 steps with throw/1', 'loop(0) :- !. loop(N) :- catch(throw(a), a, true), M is N - 1, loop(M).', 'loop(300000)', { heapBytes: MB, envBytes: MB >> 2, choiceBytes: MB >> 2, sideBytes: MB >> 2 }],

@@ -1,10 +1,10 @@
-// The seven programs before the ticket (apps/prolog-base) and with the prototype (apps/prolog): bytes of optimized WebAssembly,
-// where they come from, and the tables of live words. Run it in the copy that 00-prototype.sh makes:
-//   node --conditions=ctk-source --stack-size=4000 p7/03-size.ts
-import * as base from '../apps/prolog-base/src/index.ts';
-import * as proto from '../apps/prolog/src/index.ts';
-import { PROGRAMS } from '../apps/prolog/bench/programs.mjs';
-import { load } from '../apps/prolog/test/reference.ts';
+// The seven programs before the ticket (sources/versions/before) and now: bytes of optimized WebAssembly,
+// where they come from, and the tables of live words.
+//   node --conditions=ctk-source --stack-size=4000 scripts/03-size.ts
+import * as base from '../sources/versions/before/index.ts';
+import * as proto from '../../../../../../apps/prolog/src/index.ts';
+import { PROGRAMS } from '../../../../../../apps/prolog/bench/programs.mjs';
+import { load } from '../../../../../../apps/prolog/test/reference.ts';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 
 /** bytes of the body of each function, by its name */
@@ -18,7 +18,7 @@ function bodies(w: Uint8Array, names: readonly string[]): Map<string, number> {
   }
   return out;
 }
-const goalsToo = process.argv[2] === 'goals', group = (name: string) => /^\$(set|mark|forward|moved|mark_frames|move_frames|collect)$/.test(name) ? 'collector' : /^\$(copy|throw|full|error|push|fetch|partial|eval|overflow|indicator|row|body|extend)$/.test(name) ? 'errors, goals' : 'program';
+const goalsToo = process.argv[2] === 'goals', group = (name: string) => /^\$(set|mark|forward|moved|mark_frames|move_frames|collect|collect\/\d+)$/.test(name) ? 'collector' : /^\$(no_room|too_large|copy|throw|full|error|push|fetch|partial|eval|overflow|indicator|row|body|extend)$/.test(name) ? 'errors, goals' : 'program';
 console.log(`| Program | Before | Without a collector | With it | its predicates, before | now | collector | errors, goals | slot table | live words |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|`);
 for (const [name, { p, q }] of Object.entries(PROGRAMS) as [string, { p: string; q: string }][]) {
   const { clauses, goals } = load(p, q), plain = clauses.map(c => ({ head: c.head, body: c.body })), more = goalsToo ? proto.readProgram('q :- ( true ; call(_) ).').clauses[0].body : [];

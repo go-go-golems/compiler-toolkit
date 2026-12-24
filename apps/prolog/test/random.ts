@@ -167,7 +167,8 @@ const most = 30;
 export function expected(p: Program): string[] | string {
   const system = new Prolog.System({ limit: 20000 }), goals = collected(p.goals), lines = written({ ...p, goals }).split('\n?- ');
   try { system.load(p.clauses.length ? lines[0] : ''); } catch { return 'refused by the reference'; }
-  const run = system.ask(lines.at(-1)!, { answers: most });
+  let run: ReturnType<typeof system.ask>;
+  try { run = system.ask(lines.at(-1)!, { answers: most }); } catch (e) { if (!/cyclic term/.test((e as Error).message)) throw e; return 'a term that contains itself'; }
   if (run.end === 'stopped') return 'no end';
   const values = run.answers.map(a => a.filter(([name]) => name === 'R').map(([, t]) => t));
   if (values.flat().some(hasCycle)) return 'a term that contains itself';

@@ -8,6 +8,8 @@
 //
 // The book's layout (lib/06.js) is value << 3 | tag with word addresses. Both have true tags on every word, which a
 // marking collector needs.
+import { SourceError } from './errors.ts';
+
 export const REF = 0, STR = 1, LIS = 2, IMM = 3;
 export const ATOM = 0b0011, INT = 0b0111, FUN = 0b1011;
 export const SMALL = 2 ** 27;
@@ -37,12 +39,12 @@ export class Symbols {
   atom(name: string): number { return this.intern(name) << 4 | ATOM; }
   /** The arity is in the cell itself, so unification needs no table. */
   functor(name: string, arity: number): number {
-    if (arity > 255) throw Error(`${name}/${arity}: at most 255 arguments`);
+    if (arity > 255) throw new SourceError(`${name}/${arity}: at most 255 arguments`);
     return (this.intern(name, arity) << 8 | arity) << 4 | FUN;
   }
   constant(value: string | number): number {
     if (typeof value === 'string') return this.atom(value);
-    if (!Number.isInteger(value) || value < -SMALL || value >= SMALL) throw Error(`${value}: only 28-bit integers here`);
+    if (!Number.isInteger(value) || value < -SMALL || value >= SMALL) throw new SourceError(`${value}: only 28-bit integers here`);
     return value << 4 | INT;
   }
 

@@ -1,15 +1,18 @@
 // What the code generator needs to know about a clause: where its calls are, and which variables outlive one.
 import { cmp, con } from './cells.ts';
-import type { Clause, Term, Var } from './cells.ts';
+import type { Clause, Position, Term, Var } from './cells.ts';
 import { SourceError } from './errors.ts';
+import { SUMMARIES } from './library.ts';
 
 export const COMPARE: Readonly<Record<string, string>> = {
   '<': 'i32.lt_s', '>': 'i32.gt_s', '=<': 'i32.le_s', '>=': 'i32.ge_s', '=:=': 'i32.eq', '=\\=': 'i32.ne',
 };
 /** goals that only look */
 export const TESTS = new Set(['var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
-/** goals that are not calls */
-const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0']);
+/** goals that are not calls, for programs and for the library */
+const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$throw/1']);
+/** functions of compiled arithmetic */
+const FUNCTIONS = new Set(['-/1', '+/2', '-/2', '*/2', '///2', 'mod/2']);
 
 export const keyOf = (t: Term) => t.type === 'cmp' ? `${t.name}/${t.args.length}` : t.type === 'con' ? `${t.value}/0` : 'call/1';
 export const args = (t: Term): Term[] => t.type === 'cmp' ? t.args : [];
@@ -22,10 +25,41 @@ export function* vars(t: Term): Generator<Var> {
 export const cells = (t: Term): number =>
   t.type !== 'cmp' ? 0 : t.args.length + (isList(t) ? 0 : 1) + t.args.reduce((n, a) => n + cells(a), 0);
 
+/** Why a program cannot define this predicate, or undefined. */
+export const refusal = (key: string): string | undefined =>
+  key.startsWith('$') ? 'names that begin with $ belong to the compiler'
+    : key in SUMMARIES || key === ':-/2' ? 'is built in and cannot be defined again' : undefined;
+
 /** Refuse, with its place, a clause that a program cannot have. */
 export function check(clauses: readonly Clause[]): void {
-  for (const { head, at } of clauses) if (keyOf(head).startsWith('$')) throw new SourceError(`${keyOf(head)}: names that begin with $ belong to the compiler`, at);
+  for (const { head, body, at } of clauses) {
+    const key = keyOf(head), why = refusal(key);
+    if (!isBody(head) || head.type === 'var') throw new SourceError('the head of a clause has to be an atom or a structure', at);
+    if (why) throw new SourceError(`${key}: ${why}`, at);
+    checkGoals(body, at);
+  }
 }
+/** Refuse goals that no value of their variables can make right, and names that belong to the compiler. */
+export function checkGoals(goals: readonly Term[], at?: Position): void {
+  for (const g of goals) {
+    if (!isBody(g)) throw new SourceError('a number cannot be a goal', at);
+    for (const inner of inside(g)) if (inner.type !== 'var' && keyOf(inner).startsWith('$')) throw new SourceError(`${keyOf(inner)}: ${refusal('$')}`, at);
+  }
+}
+/** Refuse arithmetic that has no code. */
+export function checkArithmetic({ body }: Clause): void {
+  const expression = (t: Term): void => {
+    if (t.type === 'cmp' ? !FUNCTIONS.has(keyOf(t)) : typeof (t as { value?: unknown }).value === 'string') throw new SourceError(keyOf(t) + ' is not a function here');
+    args(t).forEach(expression);
+  };
+  for (const g of body) if (keyOf(g) === 'is/2') expression(args(g)[1]); else if (g.type === 'cmp' && g.args.length === 2 && COMPARE[g.name]) g.args.forEach(expression);
+}
+/** the constructs that a cut reaches through, up to the clause around them */
+const OPEN = new Set([',/2', ';/2', '->/2']);
+/** Can the term be run as a goal? A number inside a control construct is found here, a variable is a goal for later. */
+const isBody = (t: Term): boolean => t.type === 'var' || (OPEN.has(keyOf(t)) ? args(t).every(isBody) : t.type === 'cmp' || typeof t.value === 'string');
+/** the goals that a goal can run, also those that `plain` takes out of the argument of a predicate */
+const inside = (g: Term): Term[] => OPEN.has(keyOf(g)) || ['\\+/1', 'once/1', 'call/1'].includes(keyOf(g)) ? args(g).flatMap(inside) : [g];
 
 export interface Rule extends Clause {
   /** its position among the clauses of its predicate */

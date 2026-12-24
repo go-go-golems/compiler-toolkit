@@ -10,10 +10,12 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
-import { ATOM, cmp, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
+import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
-import { analyse, args, cells, check, COMPARE, isCall, isList, keyOf, plain, TESTS, vars } from './clauses.ts';
+import { analyse, args, cells, check, checkArithmetic, checkGoals, COMPARE, isCall, isList, keyOf, refusal, TESTS, vars } from './clauses.ts';
 import type { Rule } from './clauses.ts';
+import { SourceError } from './errors.ts';
+import { link, split } from './link.ts';
 import { areas, CHOICE, Emit, ENV, G, integer, MARGIN, program } from './machine.ts';
 import type { Options } from './machine.ts';
 
@@ -35,34 +37,35 @@ export interface Compiled {
   readonly symbols: Symbols;
   /** the query's variables, whose values stand at `at.heap` in this order */
   readonly query: readonly Var[];
+  /** called predicates that do not exist, such as `p/2`. A call to one of them ends the run with an error */
+  readonly unknown: readonly string[];
   /** where the areas of memory begin */
   readonly at: ReturnType<typeof areas>;
 }
 
 export function compile(clauses: readonly Clause[], goals: Term[], options: Options = {}): Compiled {
-  const { heapTop = 'argument', index = true, shallow = true, dynamic = [], library = [] } = options;
+  const { heapTop = 'argument', index = true, shallow = true } = options;
+  check(clauses);
+  checkGoals(goals);
+  for (const key of options.dynamic ?? []) if (refusal(key)) throw new SourceError(`${key}: ${refusal(key)}`);
+  const { predicates, query, unknown } = link(clauses, goals, options);
   const { p, at, rt } = program(options), symbols = new Symbols(), preds = new Map<string, Predicate>();
   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
 
-  // The query is a clause, and its variables are the arguments of `$query`.
-  const query = [...new Set(goals.flatMap(g => [...vars(g)]))].filter(v => !v.name.startsWith('_'));
-  const $query = cmp('$query', ...query);
-  let auxiliaries = 0;
-  check(clauses);
-  const declare = (key: string, arity: number): Predicate => {
-    let pred = preds.get(key);
-    if (!pred) preds.set(key, pred = { key, arity, rules: [], retries: new Map(), func: p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']) });
-    return pred;
-  };
-  for (const key of dynamic) declare(key, Number(key.slice(key.lastIndexOf('/') + 1)));
-  for (const c of [...clauses, { head: $query, body: goals }, ...library]) {
-    const more: Clause[] = [], own = { head: c.head, body: plain(c.body, more, () => '$or' + ++auxiliaries) };
-    for (const c of [own, ...more]) {
-      const key = keyOf(c.head), pred = declare(key, args(c.head).length);
-      const terms = [c.head, ...c.body], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
-      if (4 * words > MARGIN) throw Error(`a clause of ${key} can write ${words} cells: more than the heap test keeps free`);
-      pred.rules.push(analyse(c, pred.rules.length));
-    }
+  for (const [key, clauses] of predicates) {
+    const { arity } = split(key);
+    preds.set(key, { key, arity, rules: clauses.map(prepare), retries: new Map(), func: p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']) });
+  }
+  /** Everything that can be wrong with a clause is found here, because here its place in the text is known. */
+  function prepare(c: Clause, n: number): Rule {
+    const terms = [c.head, ...c.body], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
+    const intern = (t: Term): void => { if (t.type === 'con') constant(t); else if (t.type === 'cmp') { functor(t); t.args.forEach(intern); } };
+    try {
+      if (4 * words > MARGIN) throw new SourceError(`a clause of ${keyOf(c.head)} can write ${words} cells: more than the heap test keeps free`);
+      terms.flatMap(args).forEach(intern);
+      checkArithmetic(c);
+    } catch (e) { throw e instanceof SourceError && c.at ? new SourceError(e.message, c.at) : e; }
+    return analyse(c, n);
   }
   const continuation = (pred: Predicate, r: Rule, k: number) => `${pred.key} ${r.n + 1}.${k}`;
   for (const pred of preds.values()) for (const r of pred.rules) for (let k = 1; k < r.chunks.length; k++) {
@@ -92,8 +95,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   }
 
   // -------------------------------------------------------------------------------------------------- terms
-  const constant = (t: Term) => symbols.constant((t as { value: string | number }).value);
-  const functor = (t: Term) => symbols.functor((t as { name: string }).name, args(t).length);
+  function constant(t: Term) { return symbols.constant((t as { value: string | number }).value); }
+  function functor(t: Term) { return symbols.functor((t as { name: string }).name, args(t).length); }
   /** a variable that occurs once: nobody will ask for its value */
   const unused = (r: Rule, t: Term) => t.type === 'var' && r.uses.get(t) === 1;
 
@@ -184,7 +187,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   // -------------------------------------------------------------------------------------------------- goals in line
   function number(c: Emit, s: At, t: Term, wrong: Label): V {
     const b = c.b;
-    if (t.type === 'con' && typeof t.value === 'number') { constant(t); return c.i(t.value); }
+    if (t.type === 'con' && typeof t.value === 'number') return c.i(t.value);
     if (t.type === 'var') return integer(c, build(c, s, t), wrong);
     const [x, y] = args(t).map(a => number(c, s, a, wrong));
     // Intermediate results may have 32 bits. The optimizer drops the tests that the operands' ranges answer.
@@ -257,6 +260,13 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const end = () => { c.bind(wrong); c.b.unreachable(); };
     for (const g of (call ? chunk.slice(0, -1) : chunk).slice(from)) {
       if (keyOf(g) === 'fail/0') { c.goto(fail); return end(); }          // nothing behind it is ever reached
+      if (keyOf(g) === '$throw/1') {                      // every call is a tail transfer, so this returns to the host
+        c.store(c.i(at.error), build(c, s, args(g)[0]));
+        c.set(G.h, s.h);
+        c.set(G.b, c.i(at.choice));
+        c.ret(c.i(2));
+        return end();
+      }
       inline(c, s, r, g, fail, wrong);
     }
     const xs = args(call ?? { type: 'con', value: '' }).map(a => build(c, s, a));
@@ -280,11 +290,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     }
     if (!threaded) c.set(G.h, s.h);
     if (!call) jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
-    else {
-      const target = preds.get(keyOf(call));
-      if (!target) throw Error('no clauses for ' + keyOf(call));
-      jump(c, target.func, ...lead(s.h), ...xs);
-    }
+    else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...xs);
     end();
   }
   const continuations = (pred: Predicate) => pred.rules.forEach(r => r.next.forEach((_, i) => {
@@ -439,7 +445,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
     for (const x of xs) c.store(x, x);
     c.set(G.h, h);
-    return c.call(preds.get(keyOf($query))!.func, ...lead(h), ...xs);
+    return c.call(preds.get('$query/' + query.length)!.func, ...lead(h), ...xs);
   });
   exported('redo', [], c => c.b.call_indirect(c.load(c.get(G.b), CHOICE.alt), { sig: retrySig, table: 0, ty: 'i32' }));
   exported('heap', [], c => c.b['i32.sub'](c.get(G.h), c.i(at.heap)));
@@ -457,5 +463,5 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
 
   const { module, ir, features } = p.finish();
   ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
-  return { program: { module, ir, features }, symbols, query, at };
+  return { program: { module, ir, features }, symbols, query, unknown: [...unknown], at };
 }

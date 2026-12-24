@@ -14,7 +14,7 @@ test('the next answer is searched when it is asked for', () => {
 });
 test('a call to a dynamic predicate without clauses fails', () => {
   const { clauses, goals } = load('p(X) :- q(X). p(3).', 'p(X)');
-  assert.throws(() => compile(clauses, goals, small), /no clauses for q\/1/);
+  assert.deepEqual(compile(clauses, goals, small).unknown, ['q/1']);
   const c = compile(clauses, goals, { ...small, dynamic: ['q/1'] });
   for (const engine of ['mid', 'wasm']) assert.equal(answers(c, engines[engine](c.program, c.at.end)).map(text).join(), '3');
 });

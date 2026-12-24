@@ -476,3 +476,40 @@ pull request it now contains today's `main` and the two entries that a new works
 
 ### Code review instructions
 - Outside of `apps/infer` and `ttmp`: `git diff main...HEAD -- . ':!apps/infer' ':!ttmp'`.
+
+## Step 10: The three findings of the review of pull request 147
+
+The automatic review found three faults. All three were real: each example from the review failed on the branch as described. The first two sit in
+code that the book prints, so listings and text changed with them.
+
+### Prompt Context
+**User prompt (verbatim):** "Ok, now address the comments in #147"
+**Assistant interpretation:** Check each of the three review comments, repair what is wrong, with a check for each, and push to the branch.
+**Inferred user intent:** The pull request can be merged without open findings.
+
+### What I did
+- `lib/protobuf.js`: `varint` stops after ten bytes or at the end of the bytes, with an error. Before, `varint(Uint8Array.of(128), 0)` never
+  returned, and a cut file froze the page. `fields` now also refuses a field that says it is longer than the bytes that are left; it used to
+  return the shorter piece. Chapter 2 says why the limit is there.
+- `lib/printers.js`: in WGSL, a product or quotient on the right of `*` or `/`, or under a minus sign, keeps its parentheses.
+  `a[i] / (b[i] * c[i])` was printed as `a[i] / b[i] * c[i]`.
+- `src/net.ts`: `qmatmul` adds in 32-bit integers. It shared the loop of `matmul`, which rounds to f32 after every addition.
+- Checks: `checks/02-engine.js` cuts digits.onnx at every byte; `checks/06-loops.js` evaluates the printed JavaScript and WGSL for nine
+  expressions and compares with the interpreter of the loops; `test/net.test.ts` has the example of the review. The gate now expects 11 tests.
+
+### What didn't work
+- `-(-a[i])` was printed as `--a[i]` by both printers. In JavaScript that changes the input array. The review did not mention it. My first repair wrote every
+  negation as `-(x)`, and `checks/09-conv.js` failed: Chapter 9 prints `s0 = f(s0 + -t0);`. Now only an operand that starts with a sign gets
+  parentheses, in WGSL also a product or quotient.
+- The new check of Chapter 6 first used arrays of one element and stopped with `mark at least one outer loop with :thread`: the generator leaves out a
+  loop that runs once.
+
+### What worked
+- Before the repair, the new checks failed: Chapter 2 did not end within 20 s, Chapter 6 stopped at `WGSL for a[i] / (b[i] * c[i])`, the test of
+  `qmatmul` gave 0 instead of 1.
+- After it: the check scripts of Chapters 2, 4, 6, 7, 9, 13 and 17, `test/net.test.ts` with toolkit checks off and on, the type-check, `build.js`, and the
+  checker on Chapters 2 and 6 (0 errors, 0 warnings).
+
+### What should be done in the future
+- Not run: the other 13 check scripts, `test/tactics.test.ts`, the gate on uu and bling, the browser tests. No WebGPU device has compiled the
+  changed WGSL. The PDF that is online has the old listings.

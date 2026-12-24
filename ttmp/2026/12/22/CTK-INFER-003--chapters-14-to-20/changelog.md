@@ -34,3 +34,5 @@ WhenToUse: ""
 - Student review of Chapters 14 to 20 and one revision: sections reordered, attention by hand, batches of pictures, a server (`lib/server.js`), a map with the run phase, folded reasons in exercises. PDF with 359 pages.
 
 - Merged `main`, registered `apps/infer` in the gate and in the guide of the apps, corrected the preface, for the pull request.
+
+- Review of the pull request: the reader of ONNX files refuses numbers and fields that are cut off, WGSL keeps the grouping of quotients, `qmatmul` adds in 32-bit integers. A check for each.

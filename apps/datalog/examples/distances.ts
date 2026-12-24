@@ -1,6 +1,6 @@
 // Shortest distances and unreachable nodes, in the database and in linear memory. Each edge changes only what depends on it.
 import { datalog } from '../src/index.ts';
-import type { Insertions, Row } from '../src/index.ts';
+import type { Batch, Row } from '../src/index.ts';
 import { open, withMid } from '../src/mid.ts';
 
 const graph = withMid(datalog.compiler(`
@@ -26,7 +26,7 @@ function report(what: string) {
   }
   console.log('  ran: ' + db.report.components.map(c => `${c.predicates} (${c.mode}, ${c.attempts} matches)`).join(', '));
 }
-const apply = (edit: (batch: Insertions) => void) => { db.apply(edit); linear.apply(edit); };
+const apply = (edit: (batch: Batch) => void) => { db.apply(edit); linear.apply(edit); };
 
 report('version 0');
 apply(b => b.insert('edge', 'a', 'd', 1n));
@@ -35,6 +35,8 @@ apply(b => b.insert('edge', 'd', 'e', 3n));
 report('an edge to e: reach gets a row, and alone loses one');
 apply(b => b.insert('edge', 'a', 'b', 2n).insert('edge', 'c', 'd', -1n));
 report('two better edges, one with a negative weight');
+apply(b => b.remove('edge', 'c', 'd', -1n));
+report('the negative one goes again, and d and e get their old values from the matches that are left');
 
 console.log('\nan edge from d to c closes a circle that gets shorter each time');
 for (const d of [db, linear]) try { d.apply(b => b.insert('edge', 'd', 'c', 0n)); } catch (error) { console.log('  ' + (error as Error).message); }

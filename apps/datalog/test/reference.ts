@@ -15,7 +15,8 @@ const { Strata } = globalThis as unknown as { Strata: {
 export const sorted = (rows: Iterable<Row>): string[] => Array.from(rows, tupleKey).sort();
 const read = (rules: string, facts: readonly Edit[] = []) => Strata.program([
   ...facts.map(({ name, row }) => `${name}(${row.map(v => typeof v === 'object' ? 'text_' + v.text : String(v))}).`),
-  rules.replaceAll('not ', '\\+ '),
+  // The textbook does not mix the two in one relation (random.ts).
+  rules.replaceAll('not ', '\\+ ').replace(/^(v\(.*)count\(\w+\)(?=\) :-)/gm, '$1sum(1)'),
 ].join('\n'));
 
 /**

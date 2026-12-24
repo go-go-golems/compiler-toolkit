@@ -12,7 +12,7 @@ export function numbers(seed: number): () => number {
 }
 
 /** `number`: the last column holds an integer. */
-export interface Relation { readonly arity: number; readonly number?: boolean; readonly best?: 'min' | 'max' }
+export interface Relation { readonly arity: number; readonly number?: boolean; readonly best?: 'min' | 'max'; readonly sum?: boolean }
 export interface Edit { readonly name: string; readonly row: Row }
 /** The integers of `up` are not negative and those of `down` not positive. So a min or max that adds the right one ends. */
 export const INPUTS: Readonly<Record<string, Relation>> = {
@@ -26,6 +26,8 @@ export const print = (facts: Iterable<Edit>): string =>
 export interface Features {
   readonly not?: boolean;
   readonly best?: boolean;
+  /** `u` counts, and `v` has rules that count and others that add up. */
+  readonly sums?: boolean;
   /** Rules use a value that can still change in any way, with integers of any sign. Some are refused, some never end. */
   readonly wild?: boolean;
 }
@@ -38,19 +40,19 @@ export function random(seed: number) {
   const shuffled = <T>(xs: readonly T[]): T[] => xs.map(x => [next(), x] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   const weight = (sign: 'up' | 'down') => sign === 'up' ? int(7) : -int(7);
 
-  function program({ not = false, best = false, wild = false }: Features = {}) {
+  function program({ not = false, best = false, sums = false, wild = false }: Features = {}) {
     const constants = ['a', 'b', 'c', 'd', 'h', 'i'].slice(0, 2 + int(4)), relations: Record<string, Relation> = { ...INPUTS };
     const facts: Edit[] = Object.entries(INPUTS).flatMap(([name, { arity, number }]) => list(number ? 4 + int(10) : 2 + int(6),
       () => ({ name, row: number ? [...list(arity - 1, () => pick(constants)), BigInt(weight(name as 'up'))] : list(arity, () => pick(constants)) })));
     const rules: string[] = [], count = { negated: 0, best: 0, repeated: 0 };
     // A group with `not` nearly always starts again. So some programs have none, and some very little.
     const absent = not ? pick([0, .4, 1]) : 0;
-    const names = shuffled(best ? ['p', 'q', 's', 'm', 'n'] : not ? ['p', 'q', 's', 't', 'r'] : ['p', 'q', 's']);
+    const names = shuffled([...best ? ['p', 'q', 's', 'm', 'n'] : not ? ['p', 'q', 's', 't', 'r'] : ['p', 'q', 's'], ...sums ? ['u', 'v'] : []]);
     while (names.length) {                                           // relations of one layer may need each other
       const layer = names.splice(0, 1 + int(not ? 2 : 3)), below = Object.keys(relations), derived = below.filter(n => !(n in INPUTS));
       const lower = () => pick(derived.length && chance(.5) ? derived : below);
-      for (const n of layer) relations[n] = n === 'm' || n === 'n' ? { arity: 1 + int(3), number: true, best: pick(['min', 'max']) } : { arity: pick([1, 2, 2, 3]), number: best && chance(.4) };
-      if (!wild) for (const n of layer) if (chance(relations[n].best ? .6 : .3)) walk(n);
+      for (const n of layer) relations[n] = n === 'u' || n === 'v' ? { arity: 1 + int(3), number: true, sum: true } : n === 'm' || n === 'n' ? { arity: 1 + int(3), number: true, best: pick(['min', 'max']) } : { arity: pick([1, 2, 2, 3]), number: best && chance(.4) };
+      if (!wild) for (const n of layer) if (!relations[n].sum && chance(relations[n].best ? .6 : .3)) walk(n);
       for (const n of layer) for (let k = 0; k < 1 + int(3);) if (rule(n, k > 0)) k++;
 
       /** What can be reached along edges. So most best values improve in many rounds, and restarts have many rounds, too. */
@@ -67,9 +69,9 @@ export function random(seed: number) {
       }
       /** `more`: not the first rule, so it may read its own layer. Otherwise too many relations stay empty. */
       function rule(n: string, more: boolean): boolean {
-        const mine = relations[n], letters = new Set<string>(), known = new Set<string>(), changing = new Map<string, Relation>();
+        const mine = relations[n], adds = mine.sum, letters = new Set<string>(), known = new Set<string>(), changing = new Map<string, Relation>();
         const goals = list(1 + int(chance(.2) ? 3 : 2), () => {
-          const name = more && chance(.5) ? pick(layer) : lower(), { arity, number, best } = relations[name], still = best && layer.includes(name);
+          const name = more && !adds && chance(.5) ? pick(layer) : lower(), { arity, number, best } = relations[name], still = best && layer.includes(name);
           const order = chance(.8) ? shuffled(LETTERS.slice(0, 3)) : [], args = list(number ? arity - 1 : arity, () => chance(.92) ? order.pop() ?? pick(LETTERS) : pick(constants));
           for (const x of args) if (isVariable(x)) letters.add(x);
           if (number) {
@@ -100,7 +102,8 @@ export function random(seed: number) {
           const sum = [...passed, ...others, ...chance(.3) || !passed.length && !others.length ? [String(weight(sign))] : []];
           args.push(`${mine.best}(${sum.join(' + ')})`);
           count.best++;
-        } else if (mine.number) args.push(value());
+        } else if (adds) args.push(n === 'u' || chance(.3) ? `count(${pick([...letters])})` : `sum(${known.size && chance(.85) ? [...known].slice(0, 1 + int(2)).join(' + ') : pick(['0', '1', '-2'])})`);
+        else if (mine.number) args.push(value());
         const show = (no: string) => ({ name, args }: { name: string; args: readonly string[] }) => `${no}${name}(${args})`;
         const ground = !mine.number && missing.length && chance(.1);   // nothing but negated goals, without variables
         const text = ground ? `${n}(${args.map(x => isVariable(x) ? constants[0] : x)}) :- ${missing.map(show('not ')).join(', ').replace(/\b[X-ZU]\b/g, () => pick(constants)).replace(/\b[IJK]\b/g, '1')}.`

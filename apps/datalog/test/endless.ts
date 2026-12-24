@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { datalog } from '../src/index.ts';
 import type { Database, Program, Row } from '../src/index.ts';
 import { instantiate } from '@go-go-golems/ctk-run';
-import type { Insertions } from '../src/batch.ts';
+import type { Batch } from '../src/batch.ts';
 import { Constants } from '../src/constants.ts';
 import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase } from '../src/mid.ts';
@@ -45,7 +45,7 @@ function naive({ bound, plans }: Program, constants: number) {
   };
   for (const { predicate, row } of bound.facts) put(all, predicate.id, row);
   for (const { component: { predicates, rules } } of plans) {
-    const keys = predicates.reduce((n, p) => n + constants ** (p.best ? p.arity - 1 : p.arity), 0), text = () => predicates.map(p => sorted(all.get(p.id)!.values()).join('|')).join('\n');
+    const keys = predicates.reduce((n, p) => n + constants ** (p.aggregate ? p.arity - 1 : p.arity), 0), text = () => predicates.map(p => sorted(all.get(p.id)!.values()).join('|')).join('\n');
     for (let round = 0, before: string | undefined; before !== (before = text()); round++) {
       if (round > 2 * keys + 2) return;
       const then: Rows = new Map(all);
@@ -56,7 +56,7 @@ function naive({ bound, plans }: Program, constants: number) {
           if (k === body.length) {
             const result = slots.slice();
             if (sum) result[sum.slot] = sum.of.reduce((n: bigint, x) => n + read(x), 0n);
-            put(then, head.predicate.id, head.args.map(x => typeof x === 'number' ? result[x] : x), head.predicate.best);
+            put(then, head.predicate.id, head.args.map(x => typeof x === 'number' ? result[x] : x), head.predicate.aggregate);
           } else for (const row of all.get(body[k].predicate.id)!.values()) {
             const more = slots.slice();
             if (body[k].args.every((x, i) => typeof x !== 'number' ? x === row[i] : (more[x] ??= row[i]) === row[i])) visit(k + 1, more);
@@ -180,7 +180,7 @@ export function lines(seed: number, graphs: number) {
       }
       const ends = round <= turns * nodes, about = () => `graph ${i}, ${nodes} nodes, ${turns} relations, batch ${batch}`;
       for (const db of dbs) {
-        const change = () => db.apply((b: Insertions) => {
+        const change = () => db.apply((b: Batch) => {
           if (!batch) { b.insert('s', BigInt(names[0]), 0n); for (const n of names) b.insert('node', BigInt(n)); }
           for (const e of added) b.insert('w', ...row(e));
         });

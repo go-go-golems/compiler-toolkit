@@ -53,7 +53,7 @@ const TESTS: TestSpec[] = [
   // CTK-DATALOG-003: negated goals (8), best values (18), both in random programs (4), dead rows (1), questions (3); the
   // random ones also against the logic textbook's evaluator
   // CTK-DATALOG-004: taking rows out by height (8)
-  { ws: 'apps/datalog', expect: { 'checks-off': at(83), 'checks-on': at(83) }, arch: ['x64', 'arm64'], minutes: 2 },
+  { ws: 'apps/datalog', expect: { 'checks-off': at(107), 'checks-on': at(107) }, arch: ['x64', 'arm64'], minutes: 2 },
   // all answers and errors against the logic textbook's systems, on Mid, as Wasm and natively; CTK-PROLOG-002: garbage collection, catch/3 and findall/3 (18);
   // CTK-PROLOG-003: built-in predicates and output (17), clauses that change (13). A compiled program answers many questions: 9 minutes of a laptop's
   // CPU for both modes with a process for each file (5 minutes with two at a time), 8 with one for all (`npm test`). Five tests that

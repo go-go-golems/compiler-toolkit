@@ -1,0 +1,167 @@
+# npm run -s fuzz -w apps/datalog -- 71 500, with the code of part A (90b84d9)
+
+plain programs
+updated databases beside new ones: {
+  programs: 500,
+  refused: 0,
+  endless: 0,
+  failed: 0,
+  batches: 2000,
+  rows: 107186,
+  added: 6415,
+  removed: 1955,
+  repaired: 2003,
+  'gave up': 1354,
+  'started again': 0,
+  improved: 0,
+  'not in the textbook': 0,
+  memory: 1000,
+  'memory repaired': 352,
+  'memory gave up': 113,
+  'memory restarts': 31
+}
+linear memory beside both: {
+  programs: 500,
+  batches: 2000,
+  added: 6332,
+  removed: 0,
+  matches: 24956,
+  'more matches': 0,
+  'only gained': 0,
+  'negated and lost': 0,
+  restarts: 1009,
+  snapshots: 40000,
+  endless: 0,
+  failed: 0,
+  'too large': 0
+}
+questions: { programs: 500, asked: 1000, answered: 681 }
+
+plain programs with not
+updated databases beside new ones: {
+  programs: 500,
+  refused: 0,
+  endless: 0,
+  failed: 0,
+  batches: 2000,
+  rows: 115285,
+  added: 7342,
+  removed: 2328,
+  repaired: 5401,
+  'gave up': 3122,
+  'started again': 0,
+  improved: 0,
+  'not in the textbook': 0,
+  memory: 1000,
+  'memory repaired': 943,
+  'memory gave up': 273,
+  'memory restarts': 31
+}
+linear memory beside both: {
+  programs: 500,
+  batches: 2000,
+  added: 6832,
+  removed: 228,
+  matches: 35977,
+  'more matches': 67,
+  'only gained': 232,
+  'negated and lost': 24,
+  restarts: 1377,
+  snapshots: 50000,
+  endless: 0,
+  failed: 0,
+  'too large': 0
+}
+questions: { programs: 500, asked: 1000, answered: 532 }
+
+plain programs with best
+updated databases beside new ones: {
+  programs: 467,
+  refused: 19,
+  endless: 14,
+  failed: 68,
+  batches: 1800,
+  rows: 116531,
+  added: 7973,
+  removed: 2859,
+  repaired: 3548,
+  'gave up': 2057,
+  'started again': 188,
+  improved: 642,
+  'not in the textbook': 0,
+  memory: 854,
+  'memory repaired': 561,
+  'memory gave up': 205,
+  'memory restarts': 19
+}
+linear memory beside both: {
+  programs: 498,
+  batches: 1782,
+  added: 6513,
+  removed: 593,
+  matches: 60298,
+  'more matches': 10,
+  'only gained': 37,
+  'negated and lost': 0,
+  restarts: 1248,
+  snapshots: 45600,
+  endless: 2,
+  failed: 129,
+  'too large': 47
+}
+questions: { programs: 492, asked: 984, answered: 617 }
+
+plain programs with not with best
+updated databases beside new ones: {
+  programs: 474,
+  refused: 21,
+  endless: 5,
+  failed: 62,
+  batches: 1834,
+  rows: 105774,
+  added: 7657,
+  removed: 2925,
+  repaired: 5916,
+  'gave up': 3174,
+  'started again': 192,
+  improved: 417,
+  'not in the textbook': 3,
+  memory: 869,
+  'memory repaired': 851,
+  'memory gave up': 279,
+  'memory restarts': 48
+}
+linear memory beside both: {
+  programs: 489,
+  batches: 1776,
+  added: 6222,
+  removed: 670,
+  matches: 62817,
+  'more matches': 42,
+  'only gained': 193,
+  'negated and lost': 15,
+  restarts: 1428,
+  snapshots: 45300,
+  endless: 11,
+  failed: 110,
+  'too large': 42
+}
+questions: { programs: 494, asked: 988, answered: 555 }
+
+weights of any sign beside a naive evaluation: { programs: 500, endless: 138, rows: 5454 }
+distances beside three loops: {
+  graphs: 500,
+  batches: 4000,
+  rows: 58823,
+  'negative weights': 2245,
+  better: 2316,
+  removed: 10159
+}
+hundreds of rounds, beside Bellman and Ford: {
+  graphs: 500,
+  batches: 1967,
+  endless: 207,
+  'over 64 rounds': 574,
+  'over 128': 287,
+  longest: 455
+}

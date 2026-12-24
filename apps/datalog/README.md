@@ -100,11 +100,37 @@ A batch in which a rule fails changes nothing: rows, `changes`, version and repo
 
 To take rows out, a component looks at each row that has lost a match. The row stays if other rows still give it, and rows in a circle do not count for each other. When this costs more than computing the component again would, it gives up and starts again. This is likely when a large part of the rows goes, and for very small components. `datalog.open(program, { repair })` sets the limit as a share of the cost of starting again: 0.6 unless given, 0 to start again always, `Infinity` never. It changes only the time, never a result.
 
-For example, one edge less in a graph with 1,000 nodes and 2,000 edges takes 49 ms, and 3.1 s with `repair: 0`. The first removal takes 0.46 s, because the heights and indexes are made then. A repair that gives up makes the batch about twice as slow as starting again, and 2.5 times in the worst case that we found for one edge. The limit is a share of what the rows from before the batch cost. So a batch that removes half of the facts can take 10 times as long as with `repair: 0`, and one that removes all of them 18 times. Use `repair: 0` if most of your batches are like that.
+For example, one edge less in a graph with 1,000 nodes and 2,000 edges takes 12 ms in the middle and 69 ms on average, and 3.1 s with `repair: 0`. The first removal takes 0.4 s, because the heights and indexes are made then. A repair that gives up makes the batch 1.1 to 2.6 times as slow as starting again. The limit is a share of what the rows from before the batch cost. So the worst case that we found is a batch that removes half of the facts from rules with two recursive goals. It takes 4.4 times as long as with `repair: 0`.
 
 Two kinds of components start again more often. One with a rule that ignores a best value of its own component always does. One with several relations that need each other, among them one with best values, does so the first time that it loses a row.
 
 `npm run -s example:distances -w apps/datalog` runs these rules in both databases and shows what each batch changes and which components run.
+
+## Count and add up
+
+```js
+const trips = datalog.open(datalog.compiler(`
+  node(a). node(b). node(z). road(a,b,5). road(a,c,5). road(b,c,1).
+  length(X, sum(W))   :- road(X, Y, W).
+  degree(X, count(Y)) :- road(X, Y, W).
+  degree(X, sum(0))   :- node(X).
+`).get('program'));
+console.log(trips.relation('length').rows()); // [ [ 'a', 10n ], [ 'b', 1n ] ]
+console.log(trips.relation('degree').rows()); // [ [ 'a', 2n ], [ 'b', 1n ], [ 'z', 0n ] ]
+trips.apply(b => b.insert('road', 'a', 'd', 2n).remove('road', 'b', 'c', 1n));
+console.log(trips.changes('length')); // { added: [ [ 'a', 12n ] ], removed: [ [ 'b', 1n ], [ 'a', 10n ] ] }
+```
+
+**`sum(C + W)`** and **`count(Y)`** stand in the last column of a head, too. The relation keeps one row for each combination of the other columns, the key. Its value is the sum over all matches of all rules that give this key. A match is one way to choose a row for each goal that is not negated. `count(Y)` adds 1 for each match, and `Y` has to have a value. Four things follow:
+
+- Equal values count each time: `length` of a is 5 + 5. To count different values, write a relation that has each of them once: `to(X, Y) :- road(X, Y, W).` and `next(X, count(Y)) :- to(X, Y).`
+- A join multiplies. `tagged(X, count(Y)) :- road(X, Y, W), tag(Y, T).` counts a road once for each tag of its end, so two roads to a place with three tags give 6. Write the pairs first: `goes(X, Y) :- road(X, Y, W), tag(Y, T).` and `tagged(X, count(Y)) :- goes(X, Y).` give the places that a leads to and that have a tag.
+- A key without a match has no row. A second rule with `sum(0)` gives it one, as for `z` above.
+- Rules of one relation add up, and they may mix `count` and `sum`, but not with `min` or `max`.
+
+What is added up has to be finished: `t depends on its own sum, through t` refuses a relation that needs its own sum. In linear memory only the sum itself has to fit, not every sum on the way to it.
+
+An update adds the matches that are new and takes away those that are gone. One more road from a changes one key and looks at no other road, however many a has. In a graph with 100,000 edges, one edge more or less takes 0.05 ms in the database and at most 4 µs in the generated code for linear memory. Counting all edges again takes 92 and 2 ms. If a sum is the same in the end, the components behind it do not run.
 
 ## Inspect and edit the compiler
 
@@ -159,11 +185,11 @@ some.apply(b => b.insert('question', 'x'));
 console.log(some.changes(answersOf(question)).added); // [ [ 'x', 'y' ] ]
 ```
 
-A negated relation and one with best values are derived completely, with everything that they read. A question saves work only in front of them.
+A negated relation and one with best values or sums are derived completely, with everything that they read. A question saves work only in front of them.
 
 ## Updates in linear memory
 
-`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as [Mid](../../packages/mid/README.md) functions over relations in linear memory. `open(graph.get('mid'))` runs them as WebAssembly. What it returns works like the database of `datalog.open`, except that facts can only be added. Derived rows can disappear all the same, because of `not` and better values. Then the component starts again.
+`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as [Mid](../../packages/mid/README.md) functions over relations in linear memory. `open(graph.get('mid'))` runs them as WebAssembly. What it returns works like the database of `datalog.open`.
 
 ```js
 import { open, withMid } from '@go-go-golems/ctk-datalog/mid';
@@ -172,10 +198,13 @@ const compiled = withMid(datalog.compiler('edge(a,b). edge(b,c). edge(c,d). path
 const linear = open(compiled.get('mid'));
 linear.apply(b => b.insert('edge', 'd', 'a'));
 console.log(linear.relation('path').size, linear.changes('path').added.length); // 16 10
+linear.apply(b => b.remove('edge', 'b', 'c'));
+console.log(linear.relation('path').size, linear.changes('path').removed.length); // 6 10
 console.table(linear.report.relations); // name, rows, dead, room
 ```
 
-- **Batches.** `apply` records and checks the rows, then the generated code derives what follows from them. If a row is refused or the callback throws, nothing has happened. A piece of a batch that is typed `Insertions` fits both databases, one typed `Batch` can also remove.
+- **Batches.** `apply` records and checks the rows, then the generated code derives what follows from them. If a row is refused or the callback throws, nothing has happened. A piece of a batch fits both databases.
+- **Removals.** The first batch with a removal makes a second module, with the functions that take rows out one by one, and computes the version before it once more there. From then on `report.groups` says what was done for each component, with the modes and repairs of the other database, and `open(lowered, { repair })` sets the same limit. Without a removal nobody pays for this. `withMid(graph, { repairs: true })` makes the second module at once. Then rows that are lost because of `not` or a better value are taken out one by one, too. In the first module, their component starts again. The second module needs 1.7 times the memory, and its first evaluation takes 1.2 to 1.7 times as long.
 - **Room.** A relation has room for 2^20 rows. `withMid(graph, { rows: { path: 2 ** 22 } })` gives one relation more or less, and `rows: 1024` all of them. Memory that is not used costs address space only. When a relation is full, the database builds the program with twice the room, copies its rows and runs the batch again. This happens inside `apply`, and only `report.restarts` and the time show it.
 - **Dead rows.** Rows that no longer hold stay where they are until there is a reason to leave them behind: the relation is full, or more than 65,536 of its rows are dead, and more than half. Then the next batch begins in a new instance with the valid rows. `report.relations[k].dead` counts them.
 - **Integers.** A word has 32 bits, so rules can add integers from -2^30 to 2^30 - 1. A sum that leaves this range is an error, and so is a larger integer in a sum. Such integers can still be stored, joined and negated. The database of `datalog.open` has no limit. So a few programs work there and fail here, but no result is ever wrong.
@@ -183,7 +212,7 @@ console.table(linear.report.relations); // name, rows, dead, room
 - **Snapshots** read their rows from linear memory when `rows()` is called. A snapshot that you keep also keeps the memory it reads from, even after a growth.
 - **Options.** `open(lowered, { engine: 'mid' })` runs on Mid's interpreter. `plan` takes passes such as `mid.standard`. They made no measurable difference to WebAssembly here.
 
-`npm run -s speed -w apps/datalog` compares the two databases on four programs. One example is reachability in a graph with 1,000 nodes and 2,000 edges, which has 671,577 rows. On one CPU of an AMD Ryzen 9 3950X, the first evaluation takes 2.5 s in the database and 0.05 s in generated code. After that, one more edge takes 1 ms and 0.1 ms. Building the module and reading all rows back as strings costs more than the evaluation: with them, linear memory takes 0.63 s. So it pays off for large results and for many updates. The same holds for best values: all distances between 400 nodes with 4,000 edges are 4.1 million matches, and take 4.8 s in the database and 0.08 s in generated code.
+`npm run -s speed -w apps/datalog` compares the two databases on four programs. One example is reachability in a graph with 1,000 nodes and 2,000 edges, which has 671,577 rows. On one CPU of an AMD Ryzen 9 3950X, the first evaluation takes 2.5 s in the database and 0.05 s in generated code. After that, one more edge takes 1 ms and 0.1 ms, and one edge less 12 ms and 0.7 ms. The first removal takes 0.4 s in both. Building the module and reading all rows back as strings costs more than the evaluation: with them, linear memory takes 0.63 s. So it pays off for large results and for many updates. The same holds for best values: all distances between 400 nodes with 4,000 edges are 4.1 million matches, and take 4.8 s in the database and 0.08 s in generated code.
 
 `npm run -s fuzz -w apps/datalog -- [seed] [programs]` compares random programs and batches with new databases: rows, changes and the number of matches.
 
@@ -192,8 +221,8 @@ console.table(linear.report.relations); // name, rows, dead, room
 ```text
 fact   = groundAtom "."
 rule   = head ":-" goal { "," goal } "."
-head   = atom | predicate "(" { term "," } best ")"
-best   = ( "min" | "max" ) "(" term { "+" term } ")"
+head   = atom | predicate "(" { term "," } last ")"
+last   = ( "min" | "max" | "sum" ) "(" term { "+" term } ")" | "count" "(" term ")"
 goal   = [ "not" ] atom
 atom   = predicate "(" term { "," term } ")"
 term   = Variable | symbol | signedInteger | quotedString
@@ -202,8 +231,8 @@ term   = Variable | symbol | signedInteger | quotedString
 - Predicates and symbols begin with a lowercase ASCII letter. Variables start with uppercase. Remaining characters are letters, digits or underscores. `%` introduces a line comment.
 - Symbols are bare JavaScript strings. Quoted strings use JSON escaping in Datalog and `datalog.string(text)` in JavaScript. Signed decimal integers use `bigint` or `datalog.integer(decimalText)`. These three domains stay distinct in joins.
 - Predicate arities must be consistent and positive. Each variable of a rule must occur in a goal that is not negated. A repeated variable constrains all its occurrences to the same value.
-- `not`, `min` and `max` are ordinary names everywhere else: `not(X)` is an atom.
-- Rules are function-free. Apart from the sums in `min` and `max` there is no arithmetic, and there are no comparisons, other aggregates or term constructors. Facts define inputs, and derived predicates start from the conclusions of rules. The keys of all relations stay finite within a batch.
+- `not`, `min`, `max`, `sum` and `count` are ordinary names everywhere else: `not(X)` is an atom.
+- Rules are function-free. Apart from the operands of `min`, `max` and `sum` there is no arithmetic, and there are no comparisons, other aggregates or term constructors. Facts define inputs, and derived predicates start from the conclusions of rules. The keys of all relations stay finite within a batch.
 
 ## What the executor does
 
@@ -213,6 +242,8 @@ term   = Variable | symbol | signedInteger | quotedString
 
 Read `db.report` for the version, materialized row count, peak logical rows and per-component work. Peak rows include both old and replacement tables during a rebuild. This is a tuple count, not a memory estimate. Each component reports its mode (`initial`, `insert`, `repair` or `rebuild`), recursive rounds, scans, probes, index builds, candidates visited, head tuples attempted and novel tuples. During a rebuild novel tuples include previously supported rows that were rederived. After a repair, and after one that gave up, `repair` holds the matches that were lost, the rows that were searched for and read, and the rows taken out and put back. Use `changes` for the observable difference.
 
-In linear memory a component that starts again leaves its rows behind, and a better value is a new row that the old one points to. [The comment in mid.ts](src/mid.ts) shows the marks between them.
+For a relation with sums the database also keeps the number of matches behind each row, because a sum of 0 and a key without a match are different things. New matches are added and lost ones subtracted, both before the new rows are made. Nothing has to be searched for: a match that is gone takes away exactly what it has brought.
+
+In linear memory nobody overwrites a row. A component that starts again leaves its rows behind, and each other row that dies has a word that says for which versions. So a repair that gives up and a batch that fails have nothing to undo. [The comment in mid.ts](src/mid.ts) shows this and the marks between the rows.
 
 [Tests](test/incremental.test.ts) compare fresh and maintained results with breadth-first search over every directed graph on three vertices, with both single and repeated recursive occurrences, and random programs with the evaluator of the [logic textbook](../../logic/textbook/README.md). After each batch, [a naive search](test/heights.ts) checks what the database keeps for the next repair, because rows stay right for a while after that has gone wrong. [The tests in linear memory](test/linear.test.ts) also count matches, because a view that is too large repeats work and leaves the result right. [Another test](test/endless.ts) asks a naive evaluation whether a program ends.

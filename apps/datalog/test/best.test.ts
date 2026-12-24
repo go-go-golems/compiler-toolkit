@@ -80,7 +80,7 @@ const said = (db: Database | LinearDatabase) => ['dist', 'reach', 'alone'].map(n
 
 test('distances: a better one takes the place of another, and what does not depend on it stays', () => {
   const batches: [W[], string[], string[]][] = [
-    [[['a', 'd', 1n]], ['d1-d4', '-', '-'], ['dist insert 1/1', 'reach rebuild 4/4']],
+    [[['a', 'd', 1n]], ['d1-d4', '-', '-'], ['dist insert 1/1', 'reach repair 1/0']],
     [[['d', 'e', 3n]], ['e4-', 'e-', '-e'], ['dist insert 1/1', 'reach insert 1/1', 'alone rebuild 0/0']],
     [[['a', 'b', 2n], ['c', 'd', -1n]], ['b2 d0 e3-b3 d1 e4', '-', '-'], ['dist insert 4/3', 'reach rebuild 5/5']],
   ];

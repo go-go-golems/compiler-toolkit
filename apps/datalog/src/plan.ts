@@ -39,7 +39,7 @@ export interface JoinStep extends Candidate {
 }
 export interface Plan {
   readonly rule: Rule;
-  readonly phase: 'seed' | 'insert' | 'round';
+  readonly phase: 'seed' | 'insert' | 'round' | 'check';
   readonly pivot?: BoundAtom;
   /** Negated goals without variables, to test before the first step. */
   readonly absent: readonly BoundAtom[];
@@ -50,22 +50,26 @@ export interface Plan {
 export interface Schedule {
   readonly component: Component;
   readonly variants: readonly Plan[];
+  /** For each negated goal, a variant that begins with rows of its relation: new ones take matches away, and lost ones make some. */
+  readonly negated: readonly Plan[];
+  /** For each rule, a plan that knows a row of the head from the start, except its best value: which matches give it? */
+  readonly checks: readonly Plan[];
 }
 
-function variants(rule: Rule, component: Component, strategy: Strategy): Plan[] {
+function variants(rule: Rule, component: Component, strategy: Strategy) {
   const internal = (a: BoundAtom) => component.predicates.includes(a.predicate);
   const plain = rule.body.filter(a => !a.negated);
-  function compile(pivot?: BoundAtom): Plan {
-    const phase = !pivot ? 'seed' : internal(pivot) ? 'round' : 'insert';
+  function compile(pivot?: BoundAtom, check = false): Plan {
+    const phase = check ? 'check' : !pivot ? 'seed' : internal(pivot) ? 'round' : 'insert';
     // Partition witnesses in logical order, before choosing a physical order.
     function view(atom: BoundAtom): View {
       if (!pivot || internal(atom) !== internal(pivot)) return 'current';
       if (atom === pivot) return 'delta';
       return atom.occurrence < pivot.occurrence ? 'old' : 'current';
     }
-    const remaining = plain.slice();
-    const bound = new Set<number>();
-    const waiting = new Set(rule.body.filter(a => a.negated));
+    const remaining = pivot?.negated ? [...plain, pivot] : plain.slice();
+    const bound = new Set<number>(check ? rule.head.args.filter(x => typeof x === 'number' && x !== rule.sum?.slot) as number[] : []);
+    const waiting = new Set(rule.body.filter(a => a.negated && a !== pivot));
     const ready = () => {
       const now = [...waiting].filter(a => a.args.every(x => typeof x !== 'number' || bound.has(x)));
       for (const a of now) waiting.delete(a);
@@ -93,18 +97,22 @@ function variants(rule: Rule, component: Component, strategy: Strategy): Plan[] 
     return Object.freeze({ rule, phase, pivot, absent, steps: Object.freeze(steps), passes: Object.freeze(pivot && passes.includes(pivot) ? [pivot] : passes) });
   }
   // Seed rules run once for initial builds and recomputations. Each body
-  // occurrence supplies a distinct insertion or recursive delta variant, except the negated ones: their new rows take
-  // matches away, and then the group is computed again.
-  const plans = plain.map(compile);
+  // occurrence supplies a distinct insertion or recursive delta variant.
+  const plans = plain.map(a => compile(a));
   if (!rule.body.some(internal)) plans.unshift(compile());
-  return plans;
+  return { plans, negated: rule.body.filter(a => a.negated).map(a => compile(a)), check: compile(undefined, true) };
 }
 
 export function plan(components: readonly Component[], strategy: Strategy): readonly Schedule[] {
-  return Object.freeze(components.filter(c => c.rules.length).map(component => Object.freeze({
-    component,
-    variants: Object.freeze(component.rules.flatMap(r => variants(r, component, strategy))),
-  })));
+  return Object.freeze(components.filter(c => c.rules.length).map(component => {
+    const made = component.rules.map(r => variants(r, component, strategy));
+    return Object.freeze({
+      component,
+      variants: Object.freeze(made.flatMap(m => m.plans)),
+      negated: Object.freeze(made.flatMap(m => m.negated)),
+      checks: Object.freeze(made.map(m => m.check)),
+    });
+  }));
 }
 
 export interface Program {

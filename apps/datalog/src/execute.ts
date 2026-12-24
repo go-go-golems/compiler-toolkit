@@ -18,17 +18,39 @@ export function relationOf(frontier: Frontier, id: number, best?: Best): Relatio
   return relation;
 }
 
-function equal(left: Value, right: Value) {
+export function equal(left: Value, right: Value) {
   return left === right || (typeof left === 'object' && typeof right === 'object' && left.text === right.text);
+}
+
+/** The new and the lost rows of the relations that have changed so far in a batch. */
+export interface Change { readonly added: Frontier; readonly removed: Frontier }
+/** Rows that a repair has taken out and that have another match, with their keys. */
+export type Back = readonly { readonly id: number; readonly row: Row; readonly key: string }[];
+
+/** What a group remembers between batches, for a repair. */
+export interface Past {
+  /** how many matches give its rows */
+  matches: number;
+  /**
+   * How the tables tell in which order the rows came. `rows`: the group has one relation, so it is the order of the rows.
+   * Otherwise the sizes of all relations after each round. Undefined: they do not tell.
+   */
+  order?: 'rows' | number[][];
+  /** From the first repair on: a number for each row. Some match gives it from rows with smaller numbers. */
+  heights?: Map<Row, number>;
+  /** the highest one */
+  top: number;
 }
 
 // A slot has a unique first writer in this plan. After backtracking, another
 // candidate overwrites every newly bound slot before any downstream read.
-function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, work: Work, origins?: Map<Row, Origin>) {
+// Goals in front of a pivot from another group read the version before the batch. `dropped` has what a negated relation has lost since.
+function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, work: Work, dropped?: Frontier, origins?: Map<Row, Origin>) {
   const slots: Value[] = [];
   const read = (op: Operand) => typeof op === 'number' ? slots[op] : op;
   const { head: { predicate, args }, sum } = plan.rule, { id: target, best } = predicate;
-  const free = (absent: readonly BoundAtom[]) => absent.every(a => !current[a.predicate.id].has(a.args.map(read)));
+  const wasThere = (a: BoundAtom, row: Row) => !!dropped && !!plan.pivot && a.occurrence < plan.pivot.occurrence && !!dropped.get(a.predicate.id)?.has(row);
+  const free = (absent: readonly BoundAtom[]) => absent.every(a => { const row = a.args.map(read); return !current[a.predicate.id].has(row) && !wasThere(a, row); });
   // A row of a delta is the same object as in its table. So a set of objects finds it, and no text key is built per candidate.
   const recent = new Map<number, ReadonlySet<Row>>();
   for (const { atom, view } of plan.steps) if (view === 'old') recent.set(atom.predicate.id, new Set(delta.get(atom.predicate.id)?.rows()));
@@ -51,7 +73,7 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, 
     }
     const { atom, view, key, writes, absent } = plan.steps[pc], passing = origins ? plan.passes.indexOf(atom) : -1;
     const id = atom.predicate.id;
-    const source = view === 'delta' ? delta.get(id)! : current[id];
+    const source = view === 'delta' ? (atom.negated ? dropped! : delta).get(id)! : current[id];
     const except = view === 'old' ? recent.get(id) : undefined;
     if (key.length) work.probes++;
     else work.scans++;
@@ -73,27 +95,45 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, 
   if (free(plan.absent)) visit(0);
 }
 
-export type Mode = 'initial' | 'insert' | 'rebuild';
+export type Mode = 'initial' | 'insert' | 'repair' | 'rebuild';
 export interface ComponentWork extends Work {
   readonly predicates: readonly string[];
   readonly mode: Mode;
   readonly rounds: number;
+  /** What was done to take rows out. In a group with the mode `rebuild`, it was given up. */
+  readonly repair?: Repair;
+}
+export interface Repair {
+  /** matches that are gone */
+  readonly matches: number;
+  /** rows for which another match was looked for, and the rows read for that and for the matches that are gone */
+  readonly searches: number;
+  readonly searched: number;
+  /** rows taken out, and those of them that came back from other matches */
+  readonly out: number;
+  readonly back: number;
 }
 
 // Tables contain the completed prior round. Only next is writable while one
 // round runs. An old view is current minus that predicate's delta. A rule can fail in any round. So `added` and `lost`
 // belong to the caller, who can then take back what has been done.
-export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, inserted: Frontier, added: Frontier, lost: Frontier): ComponentWork {
-  const work = emptyWork(), { improves, recursive, predicates } = schedule.component;
+// With `past`, it keeps what a repair will need. `back` are more rows for the first round.
+export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, change: Change, added: Frontier, lost: Frontier, past?: Past, back: Back = []): ComponentWork {
+  const work = emptyWork(), { improves, recursive, predicates, negated } = schedule.component, log = Array.isArray(past?.order) ? past.order : undefined;
   let origins: Map<Row, Origin> | undefined, patience = PATIENCE;
-  let delta = inserted, rounds = 0;
-  let phase: Plan['phase'] = mode === 'insert' ? 'insert' : 'seed';
+  let delta = change.added, rounds = 0;
+  let phase: Plan['phase'] = mode === 'insert' || mode === 'repair' ? 'insert' : 'seed';
+  const dropped = phase === 'insert' && negated.some(p => change.removed.has(p.id)) ? change.removed : undefined;
   for (;;) {
     const next: Frontier = new Map();
     for (const variant of schedule.variants) {
       if (variant.phase !== phase) continue;
       if (variant.pivot && !delta.get(variant.pivot.predicate.id)?.size) continue;
-      join(variant, tables, delta, next, work, origins);
+      join(variant, tables, delta, next, work, phase === 'insert' ? dropped : undefined, origins);
+    }
+    if (phase === 'insert') {
+      if (dropped) for (const variant of schedule.negated) if (dropped.get(variant.pivot!.predicate.id)?.size) join(variant, tables, delta, next, work, dropped);
+      for (const { id, row, key } of back) relationOf(next, id, tables[id].best).add(row, key);
     }
     if (phase === 'round') rounds++;
     if (!next.size) break;
@@ -103,16 +143,19 @@ export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, ins
       if (error) throw error;
       patience *= 2;
     }
+    if (past) past.top++;
     for (const [id, rows] of next) {
       const table = tables[id], all = relationOf(added, id, table.best);
       for (const [key, row] of rows.entries()) {
         // For everybody who has read the relation before this batch, a row that a better one replaces is lost.
         const holder = table.holder(key);
-        if (holder && !all.has(holder, key)) relationOf(lost, id).add(holder);
+        if (holder) if (!all.has(holder, key)) relationOf(lost, id).add(holder); else past?.heights?.delete(holder);
         table.add(row, key);
+        past?.heights?.set(row, past.top);
         all.add(row, key);
       }
     }
+    log?.push(predicates.map(p => tables[p.id].size));
     if (!recursive) break;
     delta = next;
     phase = 'round';

@@ -69,7 +69,7 @@ test('an insertion removes rows, and a group that finds its old rows again wakes
 });
 
 test('the work of an update of negated relations: what starts again, and what does not run', () => {
-  const db = datalog.open(compile(alone).get('program')), modes = () => db.report.components.map(c => `${c.predicates} ${c.mode} ${c.attempts}`);
+  const db = datalog.open(compile(alone).get('program'), { repair: 0 }), modes = () => db.report.components.map(c => `${c.predicates} ${c.mode} ${c.attempts}`);
   db.apply(b => b.insert('node', 'd'));
   assert.deepEqual(modes(), ['alone insert 1', 'any insert 1']);
   db.apply(b => b.insert('edge', 'b', 'c'));

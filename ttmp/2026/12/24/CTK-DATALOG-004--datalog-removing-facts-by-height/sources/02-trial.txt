@@ -1,0 +1,15 @@
+1. random programs of our generator, batches with removals: the updated database of the trial beside a new one of the trial
+  {} {"programs":300,"refused":0,"batches":1500,"repairs":2316,"wrong rows":0,"wrong changes":0,"wrong count":0,"peak below rows":59,"fails, but a new one does not":0} 
+  {"not":true} {"programs":300,"refused":0,"batches":1500,"repairs":2305,"wrong rows":0,"wrong changes":0,"wrong count":0,"peak below rows":22,"fails, but a new one does not":0} 
+  {"best":true} {"programs":296,"refused":4,"batches":1480,"repairs":2154,"wrong rows":0,"wrong changes":0,"wrong count":0,"peak below rows":8,"fails, but a new one does not":0} 
+  {"not":true,"best":true} {"programs":293,"refused":7,"batches":1465,"repairs":1541,"wrong rows":0,"wrong changes":0,"wrong count":0,"peak below rows":6,"fails, but a new one does not":0} 
+
+2. the middle edge of a chain, by height and by starting again
+  one recursive goal, 400 edges: by height 664 ms, 40200 matches, 200600 rows read; again 278 ms, 40000 matches, 80000 rows read; 40200 paths lost
+  two recursive goals, 120 edges: by height 1019 ms, 217771 matches, 1136224 rows read; again 85 ms, 70329 matches, 90169 rows read; 3660 paths lost
+
+3. one edge less, 400 nodes, 800 edges, ten removals: matches and rows read with three strategies
+  source       3046.4 matches, 577153.6 rows read, 646.8 ms for each
+  indexed      3046.4 matches, 577153.6 rows read, 650.3 ms for each
+  delta first  3034.8 matches, 12400.6 rows read, 36.6 ms for each
+timeout 110 batch node --conditions=ctk-source $T4/scripts/01-trial.ts  30.58s user 0.40s system 113% cpu 27.192 total

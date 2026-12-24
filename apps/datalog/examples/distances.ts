@@ -30,7 +30,7 @@ const apply = (edit: (batch: Insertions) => void) => { db.apply(edit); linear.ap
 
 report('version 0');
 apply(b => b.insert('edge', 'a', 'd', 1n));
-report('a shorter way to d: reach is computed again, finds the same rows, and alone does not run');
+report('a shorter way to d: the old row for d is gone, reach finds d again from the new one, and alone does not run');
 apply(b => b.insert('edge', 'd', 'e', 3n));
 report('an edge to e: reach gets a row, and alone loses one');
 apply(b => b.insert('edge', 'a', 'b', 2n).insert('edge', 'c', 'd', -1n));

@@ -10,6 +10,7 @@ import type { Changes, Database, Insertions, Snapshot, Value } from '../src/inde
 import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase, Lowered } from '../src/mid.ts';
 import { tupleKey } from '../src/relation.ts';
+import { limits, remembered } from './heights.ts';
 import { INPUTS, inputs, print, random } from './random.ts';
 import type { Edit, Features } from './random.ts';
 import { reference, refuses, sorted } from './reference.ts';
@@ -60,15 +61,16 @@ export function refused(compile: () => unknown, rules: string): boolean {
   }
 }
 
-/** With every strategy: batches with insertions and removals. */
+/** With every strategy: batches with insertions and removals. Some databases never give up a repair, and some do so soon. */
 export function maintain(seed: number, programs: number, features: Features = {}) {
-  const r = random(seed), done = { programs: 0, refused: 0, endless: 0, failed: 0, batches: 0, rows: 0, added: 0, removed: 0, 'started again': 0, improved: 0, 'not in the textbook': 0 };
+  const r = random(seed), done = { programs: 0, refused: 0, endless: 0, failed: 0, batches: 0, rows: 0, added: 0, removed: 0, repaired: 0, 'gave up': 0, 'started again': 0, improved: 0, 'not in the textbook': 0 };
   for (let i = 0; i < programs; i++) {
     const { source, rules, facts, constants } = r.program({ ...features, wild: features.best && i % 5 === 0 }), g = datalog.compiler(source, inputs);
     if (refused(() => g.get('program'), rules)) { done.refused++; continue; }
     const names = g.get('bound').predicates.map(p => p.name), compiled = Object.values(datalog.strategies).map(s => g.set('strategy', s).get('program'));
     const evaluate = (facts: Iterable<Edit>): Database | Error => attempt(() => datalog.open(datalog.compiler(print(facts) + rules, inputs).get('program')));
-    const first = evaluate(facts), databases = compiled.map(p => attempt(() => datalog.open(p)));
+    const shares = compiled.map((_, j) => [Infinity, .6, .2][(i + j) % 3]);
+    const first = evaluate(facts), databases = compiled.map((p, j) => attempt(() => datalog.open(p, { repair: shares[j] })));
     if (first instanceof Error) {
       assert.ok(databases.every(db => db instanceof Error), source);
       done.endless++;
@@ -93,7 +95,7 @@ export function maintain(seed: number, programs: number, features: Features = {}
         if (k) done.batches++;
       } else done.failed++;
       for (const [j, db] of (databases as Database[]).entries()) {
-        const { version } = db.report;
+        const { version } = db.report, late = limits(db, compiled[j], shares[j]);
         if (k) {
           const error = attempt(() => db.apply(b => { for (const { name, row, present } of batch) b[present ? 'insert' : 'remove'](name, ...row); }));
           assert.equal(error instanceof Error, fresh instanceof Error, `${error} ${what}`);
@@ -101,13 +103,17 @@ export function maintain(seed: number, programs: number, features: Features = {}
         assert.equal(db.report.version, version + (k && !(fresh instanceof Error) ? 1 : 0));
         assert.deepEqual(stateOf(db, names), state, `strategy ${j} ${what}`);
         assert.equal(db.report.rows, Object.values(state).reduce((n, [rows]) => n + rows.length, 0));
+        assert.ok(db.report.peakLiveRows >= db.report.rows);
+        assert.deepEqual([...remembered(db, compiled[j])], [], `strategy ${j} ${what}`);
+        if (!k || fresh instanceof Error) continue;
+        assert.deepEqual([...late()], [], `strategy ${j} ${what}`);
+        for (const { mode, predicates, repair } of db.report.components) {
+          if (mode === 'repair') done.repaired++;
+          else if (mode === 'rebuild') done[repair ? 'gave up' : 'started again']++;
+          else if (predicates.some(p => state[p][2].length)) done.improved++;
+        }
       }
       for (const [rows, added, removed] of Object.values(state)) { done.rows += rows.length; if (k) { done.added += added.length; done.removed += removed.length; } }
-      const { components } = (databases[0] as Database).report;
-      if (k) for (const { mode, predicates } of components) {
-        if (mode === 'rebuild') done['started again']++;
-        else if (predicates.some(p => state[p][2].length)) done.improved++;
-      }
     }
   }
   return done;
@@ -115,14 +121,15 @@ export function maintain(seed: number, programs: number, features: Features = {}
 
 /** Linear memory after batches of insertions, on both engines, and with so little room that relations grow. */
 export function compare(seed: number, programs: number, features: Features = {}) {
-  const r = random(seed), done = { programs: 0, batches: 0, added: 0, removed: 0, matches: 0, 'more matches': 0, 'only gained': 0, restarts: 0, snapshots: 0, endless: 0, failed: 0, 'too large': 0 };
+  const r = random(seed), done = { programs: 0, batches: 0, added: 0, removed: 0, matches: 0, 'more matches': 0, 'only gained': 0, 'negated and lost': 0, restarts: 0, snapshots: 0, endless: 0, failed: 0, 'too large': 0 };
   for (let i = 0; i < programs; i++) {
     const { source, rules, facts, constants } = r.program(features), strategy = r.pick(Object.values(datalog.strategies));
     const g = withMid(datalog.compiler(source, inputs), { rows: 1024 }).set('strategy', strategy);
+    // Linear memory computes a group again when it loses rows. So the database does the same here.
     const program = g.get('program'), lowered = g.get('mid'), names = program.bound.predicates.map(p => p.name);
     // Making a WebAssembly module takes longer than running all batches. `small` makes one for each growth.
     const options = { engine: i % 4 ? 'mid' : 'wasm', plan: i % 8 > 3 && i % 4 < 2 ? mid.standard : undefined } as const;
-    const first = attempt(() => datalog.open(program)), linear = attempt(() => open(lowered, options)), small = attempt(() => open(lowered.resized(8), i % 16 ? { engine: 'mid' } : options));
+    const first = attempt(() => datalog.open(program, { repair: 0 })), linear = attempt(() => open(lowered, options)), small = attempt(() => open(lowered.resized(8), i % 16 ? { engine: 'mid' } : options));
     if (first instanceof Error || linear instanceof Error || small instanceof Error) {
       for (const error of [first, linear, small]) assert.match(String(error), /without end/, source);
       done.endless++;
@@ -151,10 +158,13 @@ export function compare(seed: number, programs: number, features: Features = {})
         done.batches++;
       }
       state = change(state, stateOf(datalog.open(datalog.compiler(print(all) + rules, inputs).get('program')), names));
-      // The one case with more matches: a relation has started again and only gained rows. Its readers take all of it as new.
+      // Two cases with more matches. A relation has started again and only gained rows: its readers take all of it as new.
+      // And a negated relation has only lost rows: the database takes that as an insertion.
       const n = count(batch), m = attempts(updated), gained = updated.report.components.some(c => c.mode === 'rebuild' && c.predicates.some(p => state[p][1].length && !state[p][2].length));
+      const { components } = updated.report, turned = program.plans.some(({ component: { predicates, negated } }) => negated.some(p => state[p.name][2].length) && components.some(c => c.mode === 'insert' && c.predicates[0] === predicates[0].name));
       if (gained) done['only gained']++;
-      if (n !== m) { assert.ok(n > m && gained, `${n} matches, not ${m} ${what}`); done['more matches']++; }
+      if (turned) done['negated and lost']++;
+      if (n !== m) { assert.ok(n > m && (gained || turned), `${n} matches, not ${m} ${what}`); done['more matches']++; }
       done.matches += n;
       done.restarts += small.report.restarts;
       assert.deepEqual(stateOf(linear, names), state, what);

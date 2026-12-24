@@ -49,8 +49,10 @@ export function areas(o: Options, terms: boolean) {
   if (end > 2 ** 30) throw Error('the areas are larger than 1 GB together');        // see `boxed`
   return { ...WORDS, symbols, heap, env, choice, log, trail, end };
 }
-/** what may be written between two tests of an area. The trail lies at the end of memory, where a store traps. */
-export const MARGIN = 65536;
+/** the most bytes that one clause may write */
+export const CLAUSE = 60 << 10;
+/** What may be written between two tests of the heap: two clauses, one that is called and the rest of one, and what the machine's own functions add. */
+export const MARGIN = 128 << 10;
 
 export class Emit extends MidControl {
   readonly rt: Runtime;

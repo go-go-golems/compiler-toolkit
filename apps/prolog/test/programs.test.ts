@@ -48,6 +48,21 @@ test('an area that is full stops the run and does not reach the next one', () =>
   assert.throws(() => run('p(N) :- q(N), p(N).\nq(_).\nq(_).', 'p(1)').wasm.start(), full);
 });
 
+test('clauses that end one after the other do not write over the end of the heap', () => {
+  /** N clauses that each build a term behind their last call, so that no predicate is entered while the heap grows */
+  const returns = (numbers: number, n: number, options: Options) => {
+    const ns = Array(numbers).fill('N').join(', ');
+    return run(`f(0, a) :- !.\nf(N, X) :- M is N - 1, f(M, Y), X = g(Y, ${ns}).\nok(a, _) :- !.\nok(g(Y, ${ns}), N) :- M is N - 1, ok(Y, M).`, `f(${n}, X), ok(X, ${n})`, options).wasm;
+  };
+  const heap: Options = { envBytes: 1 << 21, choiceBytes: 1 << 20, trailBytes: 1 << 20 };                    // of 1 MB
+  assert.equal(returns(5, 20_000, heap).start(), 1);
+  for (const n of [31_000, 35_000, 40_000, 60_000]) assert.throws(() => returns(5, n, heap).start(), /unreachable/, String(n));
+  // With the default sizes: 800,000 terms of 88 bytes are 6 MB more than the heap has, and the first environments lie behind it.
+  const standard: Options = { heapBytes: undefined, envBytes: undefined, choiceBytes: undefined, trailBytes: undefined };
+  assert.equal(returns(20, 500_000, standard).start(), 1);
+  assert.throws(() => returns(20, 800_000, standard).start(), /unreachable/);
+});
+
 test('a long list in a head is matched, bound and compared', () => {
   const numbers = Array.from({ length: 1000 }, (_, i) => i), list = (xs: (number | string)[], end = '') => `[${xs}${end}]`;
   const program = `data(${list(numbers)}).\nlast([X], X).\nlast([_|T], X) :- last(T, X).`;

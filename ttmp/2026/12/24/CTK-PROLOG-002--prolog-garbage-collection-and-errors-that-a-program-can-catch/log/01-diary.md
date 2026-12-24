@@ -273,3 +273,52 @@ I repeated the measurements on the final prototype and put them into the guide. 
 
 ### Technical details
 - `14-cost-wasm.ts nrev,tak`: instructions before, without and with the collector: `nrev` 29,630, 32,283, 33,285. `tak` 9,350,816, 9,710,053, 9,733,943. The counts of one version lie at most 0.29% apart.
+
+## Step 6: The heap at returns (design step 1)
+
+The build begins. The first change corrects a defect that `main` has had since the first version of the app: clauses that end one after the other can write behind the end of the heap. It stands alone in its commit.
+
+### Prompt Context
+**User prompt (verbatim):** "The design of CTK-PROLOG-002 is accepted: build it (step 2 of the brief), in the steps of Section 20, P7 before P4. […] The heap fix is step 1 of this ticket and gets a commit of its own. #141 stays as it was verified, and lists the defect as known. Add a test with the default sizes, or explain why one with small areas is enough. […] No special code in the app. I propose a backend ticket to the user. `packages/backend/src/rv32/wrapsplit.ts` already keeps some paths free of a frame. Write down in the diary why it does not help here; that is where such a ticket starts. […] When it is finished, report back before you write the vault report. I review the code first." (from the coordinator)
+
+**Assistant interpretation:** Build the thirteen steps of the guide, each with tests, a diary entry and a commit.
+
+**Inferred user intent:** A Prolog that runs long programs in constant memory and lets them catch their errors, with evidence that can be repeated.
+
+**Commit (code):** with this step
+
+### What I did
+- `test/programs.test.ts`: a program whose clauses each build a term behind their last call. With a heap of 1 MB (20,000 to 60,000 levels), and with the default sizes (500,000 and 800,000 levels).
+- Ran it on the code before the change, then changed `src/machine.ts` (`CLAUSE` 60 KB, `MARGIN` 128 KB) and `src/compile.ts` (`body`: a chunk behind a call that has written cells tests the heap before it returns).
+- The tests of the environments and of the choice points use `CLAUSE`: one clause makes one environment and one choice point.
+
+### Why
+- The test at the entry of a predicate is a promise about what can be written until the next one. Returns enter no predicate.
+
+### What worked
+- The new test fails on the old code and passes on the new one. `programs`, `link`, `control`, `errors` and `trace`: 34 pass, 0 fail.
+
+### What didn't work
+- On the old code the test did not fail at its first number: at 31,000 levels the run ends with `unreachable`, which is also the message for a full heap. It was luck; the overwritten environment led to a trap. 35,000 gives `table index is out of bounds`. So the test has four numbers and not one.
+
+### What I learned
+- **Why the shrink-wrapping of the backends does not help with cold blocks.** I read `packages/backend/src/rv32/wrapsplit.ts`, the part "shrink-wrapping" of `rv32/emit.ts`, and `x64/shrink.ts`. There are three reasons, and each of them is enough:
+  1. All three look for a path that ends in `ret` (`returns` in `wrapsplit.ts`, `wrap` in `emit.ts`, `shape` in `shrink.ts`, which also accepts `trapc`). A predicate of this app never returns: every path ends in `tailjmp` or `tailjmpr`.
+  2. In `emit.ts` a block that can be reached from a block with a frame has the frame as well. A cold block of an arithmetic goal goes back to the fast path. So everything behind the first such goal has a frame, although only the cold block needs it. The pass knows "the frame from here on", not "the frame around this block".
+  3. `splitEntryRanges` splits only the values of the entry block, at the entry's branch. Our cold blocks hang on later blocks, and the values that must survive the cold call are made in between.
+- The ticket for the backends would therefore need: a tail transfer counts as a path without a frame; a cold block that makes the frame and gives it up again before it goes back; and values that live across calls in cold blocks only are stored in those blocks. The a64 backend has no shrink-wrapping at all.
+
+### What was tricky to build
+- Nothing at this step. The state at the new test is that of a call without arguments, because `cp` and `e` belong to the clause outside already. Steps 2 and 4 make use of that.
+
+### What warrants a second pair of eyes
+- `s.h !== h0` in `body` compares SSA values and not numbers: a chunk that writes nothing keeps the same value, and only such a chunk goes without the test.
+
+### What should be done in the future
+- Check the three reasons with the finished code (step 13), by counting the functions with a frame.
+
+### Code review instructions
+- `git show` of this commit; the test is `clauses that end one after the other do not write over the end of the heap`.
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 --test --test-name-pattern='one after the other' test/programs.test.ts` on the old code: `AssertionError: 35000`, `RuntimeError: table index is out of bounds at f/2 2.1`.

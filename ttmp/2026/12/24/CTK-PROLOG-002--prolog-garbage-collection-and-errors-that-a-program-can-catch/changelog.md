@@ -8,3 +8,4 @@
 - A defect of `main` found: many returns in a row overrun the heap, and the answer can be wrong
 - Three mistakes of the reference system found, and a comparison that left out programs in silence
 - Design guide
+- The design is accepted. Step 1: a clause that ends behind a call tests the heap, too

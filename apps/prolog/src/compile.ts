@@ -19,7 +19,7 @@ import { arityOf, goals as goalFunctions, SYM, table } from './goals.ts';
 import type { Goals } from './goals.ts';
 import { BOUND } from './library.ts';
 import { link, split } from './link.ts';
-import { areas, boxed, CHOICE, Emit, ENV, G, integer, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
+import { areas, boxed, CHOICE, CLAUSE, Emit, ENV, G, integer, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
 import type { Options } from './machine.ts';
 
 interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
@@ -67,7 +67,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   function prepare(c: Clause, n: number): Rule {
     const terms = [c.head, ...c.body], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
     try {
-      if (4 * words > MARGIN) throw new SourceError(`a clause of ${keyOf(c.head)} can write ${words} cells: more than the heap test keeps free`);
+      if (4 * words > CLAUSE) throw new SourceError(`a clause of ${keyOf(c.head)} can write ${words} cells: more than the heap test keeps free`);
       for (const t of terms.flatMap(args)) for (const x of parts(t)) if (x.type === 'con') constant(x); else if (x.type === 'cmp') functor(x);
       checkArithmetic(c);
     } catch (e) { throw e instanceof SourceError && c.at ? new SourceError(e.message, c.at) : e; }
@@ -319,7 +319,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
 
   /** the goals of chunk k from number `from` on, and the transfer at its end */
   function body(c: Emit, s: At, r: Rule, k: number, fail: Label, full: Label, from = 0) {
-    const chunk = r.chunks[k], last = k === r.chunks.length - 1, wrong = c.cold(() => c.label('error'));
+    const chunk = r.chunks[k], last = k === r.chunks.length - 1, h0 = s.h, wrong = c.cold(() => c.label('error'));
     const goal = chunk.at(-1), call = goal && isCall(goal) ? goal : undefined;
     const end = () => { c.bind(wrong); c.b.unreachable(); };
     for (const g of (call ? chunk.slice(0, -1) : chunk).slice(from)) {
@@ -337,7 +337,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     if (!last) {
       if (k === 0) {                                      // the environment is made as late as possible
         const e = c.add(room(c), 4 * r.size);
-        c.branchOut(c.b['i32.gt_u'](e, c.i(at.choice - MARGIN)), full);
+        c.branchOut(c.b['i32.gt_u'](e, c.i(at.choice - CLAUSE)), full);
         c.store(e, c.get(G.e), ENV.prev);
         c.store(e, c.get(G.cp), ENV.cp);
         c.set(G.e, e);
@@ -353,8 +353,12 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       c.set(G.e, c.load(e, ENV.prev));
     }
     if (!threaded) c.set(G.h, s.h);
-    if (!call) jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
-    else if (keyOf(call) === '$run/1') {
+    if (!call) {
+      // Many clauses can end one after the other without a call between them. So one that went on behind a call tests the heap
+      // for the cells that it has written.
+      if (k > 0 && s.h !== h0) c.branchOut(c.b['i32.gt_u'](s.h, c.i(at.env - MARGIN)), full);
+      jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
+    } else if (keyOf(call) === '$run/1') {
       const goal = c.deref(xs[0]);
       c.set(G.goal, goal);
       jumpTo(c, c.load(c.call(lib.row, goal), SYM.slot), contSig, ...lead(s.h));
@@ -426,7 +430,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   }
   function save(c: Emit, { pred, xs, h }: Call, alt: V, full: Label) {
     const b = c.add(c.get(G.b), CHOICE.size + 4 * pred.arity), env = room(c);
-    c.branchOut(c.b['i32.gt_u'](b, c.i(at.log - MARGIN)), full);
+    c.branchOut(c.b['i32.gt_u'](b, c.i(at.log - CLAUSE)), full);
     xs.forEach((x, k) => c.store(b, x, -4 * (k + 1)));
     c.store(b, alt, CHOICE.alt);
     c.store(b, c.get(G.e), CHOICE.e);

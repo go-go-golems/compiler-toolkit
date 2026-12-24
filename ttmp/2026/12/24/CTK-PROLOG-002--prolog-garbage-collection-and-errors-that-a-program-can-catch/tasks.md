@@ -8,11 +8,11 @@ The steps are described in Section 20 of the design guide.
 - [x] Defects of the trial and of the reference
 - [x] Prototype of P7 and P4, with experiments in `scripts/`
 - [x] Design guide
-- [ ] Review by the coordinator
+- [x] Review by the coordinator
 
 ## P7: garbage collection
 
-- [ ] 1 The heap test at returns: a defect of `main`
+- [x] 1 The heap test at returns: a defect of `main`
 - [ ] 2 Room for errors: the side area, full memory as `resource_error(memory)`
 - [ ] 3 The table of live words
 - [ ] 4 Marking alone, compared with the host's collector
@@ -29,8 +29,8 @@ The steps are described in Section 20 of the design guide.
 - [ ] 12 Random generator, conformance table
 - [ ] 13 Size and speed, planted mistakes on the finished code, README, number of tests in `.gate.d`, the parent ticket
 
-## Decisions that the review has to make
+## Decisions of the review, 2026-12-24
 
-- [ ] A ticket for the backends: frames and saved registers for cold blocks (guide, Section 22)
-- [ ] The three mistakes of `logic/textbook/lib/05.js` (guide, Section 17.2)
-- [ ] Whether step 1 goes into the pull request of phase 1
+- [x] The frames of cold blocks: no special code in the app; the coordinator proposes a ticket for the backends. Why the present shrink-wrapping does not help is in the diary, step 6
+- [ ] The three mistakes of `logic/textbook/lib/05.js` are corrected here, in a commit of their own, with tests
+- [x] Step 1 is a commit of this ticket; pull request 141 stays as it was verified

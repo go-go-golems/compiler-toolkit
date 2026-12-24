@@ -14,12 +14,14 @@ const SOURCE = `path(X,Y) :- edge(X,Y,W). path(X,Z) :- path(X,Y), edge(Y,Z,W).
   near(X, min(W)) :- edge(X,Y,W).
   all(sum(W)) :- near(X,W).
   big(X) :- weight(X,W), reach(X,W).
-  most(max(W)) :- weight(X,W).`;
-const NAMES = ['weight', 'tagged', 'both', 'reach', 'near', 'all', 'big', 'most'];
+  most(max(W)) :- weight(X,W).
+  open(X, sum(W)) :- tag(X,T), not closed(X), edge(X,Y,W).`;
+const NAMES = ['weight', 'tagged', 'both', 'reach', 'near', 'all', 'big', 'most', 'open'];
 function expected({ n, edges, tags, closed }) {
   const out = Object.fromEntries(NAMES.map(x => [x, new Map()])), es = [...edges.values()], ts = [...tags.values()], add = (name, key, v) => out[name].set(key, (out[name].get(key) ?? 0) + v);
   for (const [x, y, w] of es) {
     if (!closed.has(y)) add('weight', x, w);
+    if (!closed.has(x)) for (const [t] of ts) if (t === x) add('open', x, w);
     for (const [t] of ts) if (t === y) add('tagged', x, 1);
     for (const [y2, , v] of es) if (y2 === y) add('both', x, w + v);
     out.near.set(x, Math.min(out.near.get(x) ?? Infinity, w));

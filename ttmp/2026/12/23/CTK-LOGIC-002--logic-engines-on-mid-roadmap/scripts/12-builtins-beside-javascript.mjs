@@ -84,6 +84,10 @@ const KINDS = {
   rebuild() { const t = term(2); return Array.isArray(t) ? [`T = ${show(t)}, functor(T, N, A), functor(R, N, A), ( between(1, A, I), arg(I, T, X), \\+ arg(I, R, X) -> true ; findall(X, ( between(1, A, I), arg(I, T, X) ), L), S =.. [N|L], copy_term(T, C), copy_term(S, D), \\+ \\+ C = D, R = S ), R = T`, t] : KINDS.rebuild(); },
   chars() { const s = pick(ATOMS) + pick(ATOMS); return [`atom_chars(${quote(s)}, L), atom_chars(A, L), A == ${quote(s)}, atom_codes(A, M), R = L - M`, ['-', chars(s), codes(s)]]; },
   concat() { const s = pick(ATOMS) + pick(ATOMS), all = [...s]; return [`findall(X - Y, atom_concat(X, Y, ${quote(s)}), R)`, list(Array.from({ length: all.length + 1 }, (_, i) => ['-', all.slice(0, i).join(''), all.slice(i).join('')]))]; },
+  names() {                                                // a name that the program does not contain is made in two ways, and has to be one name
+    const a = pick(ATOMS), b = `x${random(1e6)}`;
+    return [`atom_concat(${quote(a)}, ${quote(b)}, X), atom_codes(Y, ${show(codes(a + b))}), ( X == Y -> P = yes ; P = no ), functor(S, X, 3), T =.. [Y, 1, 2, 3], ( S = T -> Q = yes ; Q = no ), R = P - Q`, ['-', 'yes', 'yes']];
+  },
   sub() {
     const s = [...pick(ATOMS), ...pick(ATOMS), ...pick(ATOMS)], part = s.slice(random(s.length + 1)).slice(0, random(3)).join(''), n = [...part].length, found = [];
     for (let b = 0; b + n <= s.length; b++) if (s.slice(b, b + n).join('') === part) found.push(['-', b, s.length - b - n]);

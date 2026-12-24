@@ -307,7 +307,9 @@ All walks keep what is left to do on one **work stack** in linear memory. It sta
 
 It needs no area of its own. The area of the trail has 4/3 of the heap's size, because it must have an entry for each heap cell and the collector's mark stack. A real trail is short. The collector and `$copy` use the space behind the trail as well, but never at the same time as a walk: a walk calls no function that collects or copies, except as its very last act, when it throws an error.
 
-Each push tests that at least 64 bytes stay free between `sp` and `G.tr`. If not, the function throws `resource_error(memory)`. So a term that is too deep, or one that contains itself, is an error that a program can catch. How deep a term may be follows from the sizes: an entry has 12 bytes, and a heap of 64 MB comes with 85 MB for trail and work stack, about 7 million levels. A structure with two arguments takes 12 bytes, so two different terms can be nested as deep as the heap has room for them.
+Each push tests that at least 64 bytes stay free between `sp` and `G.tr`. If not, the function throws `resource_error(memory)`. So a term that is too deep is an error that a program can catch. How deep a term may be follows from the sizes: an entry has 12 bytes, and a heap of 64 MB comes with 85 MB for trail and work stack, about 7 million levels. A structure with two arguments takes 12 bytes, so two different terms can be nested as deep as the heap has room for them.
+
+A term that contains itself is another matter. A walk through it ends with this error only if each turn leaves an entry on the work stack. The last argument of a structure leaves none, so a walk whose cycle goes through last arguments never ends. Examples are `X = f(X), Y = f(Y), X = Y`, the same with `X == Y`, and `X = [a|X], ground(X)`. The standard leaves the result of such a unification open. A program that must not make such terms uses `unify_with_occurs_check/2`, which fails instead.
 
 ### 5.3 The walk through two terms
 
@@ -339,7 +341,7 @@ What `leaf` does:
 | different constants | no | no | by the order of Section 7 |
 | different functors | no | no | by number of arguments, then by name |
 
-`$unify` puts entries on the trail during the walk, so the trail grows towards the work stack. The test at each binding of the walk is the same as at each push.
+`$unify` puts entries on the trail during the walk, so the trail grows towards the work stack. A binding needs no test of its own. For each entry of 12 bytes that the walk takes from the work stack it writes at most one entry of 4 bytes, and one more for the argument that it has in hand, and the last push has left 64 bytes free. With an empty work stack the whole area belongs to the trail, and it is larger than the heap.
 
 ### 5.4 The walk through one term
 
@@ -521,7 +523,7 @@ The seven programs of the benchmark, now against before this ticket. Times on a 
 1. **A name has one row.** Every way to a new row looks for the name first. If this is broken, two equal atoms are different.
 2. **No in-line goal holds an address over a call.** A Mid function returns before the chunk ends.
 3. **The work stack is empty between two functions.** `sp` is a value of one activation and is stored nowhere.
-4. **Between `G.tr` and `sp` there are always 64 bytes behind a push.** The test is made before each push. It is also made before each entry of the trail during a walk, for safety. That second test is not needed, as far as I can see: a walk makes at most one entry of 4 bytes before it takes 12 bytes from the work stack or pushes again.
+4. **Between `G.tr` and `sp` there are always 64 bytes behind a push.** The test is made before each push. An entry of the trail during a walk needs none, for the reason in Section 5.3. The same holds for `$note`, whose entries on the work stack have 8 bytes.
 5. **A function that has thrown an error writes nothing on the heap afterwards and returns 0 or 2.** The newest choice point is the catcher's by then.
 6. **A cell that the host reads during a pause is not moved before `resume`.**
 7. **The free text record is only used between `'$text'` and `'$atom'`,** and no goal of a program runs in between.
@@ -532,7 +534,7 @@ The seven programs of the benchmark, now against before this ticket. Times on a 
 |---|---|
 | wrong type, unknown argument, wrong value | the error of the standard, in the order of the standard |
 | the rows, the texts, the heap or the work stack are full | `resource_error(memory)`, which can be caught |
-| a comparison of two terms that contain themselves | it may go on without end, or `resource_error(memory)`. The standard does not define such terms |
+| a unification, a comparison or `ground/1` with terms that contain themselves | it may go on without end, or `resource_error(memory)` (Section 5.2). The standard does not define such terms |
 | `write/1` of a term that contains itself | the host's error "a term that contains itself cannot be printed" ends the run |
 | a user's `write` function throws | its error leaves the query, and the engine is closed |
 
@@ -570,11 +572,12 @@ Step 6 was added by the coordinator after the first version of this guide. Steps
 ### 15.1 Tests
 
 - **The conformance table.** `test/conform.test.ts` lists the rows that are not right yet. Each step takes its rows off the list.
-- **Agreement with the reference.** `agree(program, goals)` runs a goal on the textbook's system and on ours and compares answers, errors and output.
+- **Agreement with the reference.** `agree(program, goals)` runs goals on the textbook's system and on ours and compares answers, errors and output.
+- **One program for many questions.** A program that makes names and calls terms takes seconds to compile and milliseconds to run. So the goals of a test become clauses of one program (`test/together.ts`). The query is a tree of `( write(host) -> Left ; Right )`. In each pause the host chooses a side: `resume` goes on behind `write/1`, and `redo` makes it fail. Each question is a run of its own from `start` on, so errors, endless answers and clauses that change do not disturb the next one. `start` leaves the names that a run has made in the tables, so the host puts the tables back first. It can do that on Wasm and on the interpreter, but not in the process of machine code. Goals that fill a table therefore run on Wasm.
 - **Random programs.** `test/random.ts` makes programs with goals of all kinds. Every predicate that the reference has goes into it. Terms that are compared are ground, for the reason in Section 7.
 - **A collection at every call.** With `collect: 'stress'` each entry collects and overwrites what it gives up. Each new predicate runs in this mode.
 - **Room.** Lists and terms that are longer than the heap, tables that are full, terms nested a million levels deep, on WebAssembly and native code.
-- **Planted mistakes** at the end (`scripts/04-planted-mistakes.mjs`): eleven, one at a time. The tests saw six of them at first. For four of the other five a case was missing: two functors made from the same new name, a goal that is a new name without arguments, a list that is greater than a structure, and `term_variables/2` in a heap that is nearly full. The fifth is the second test of invariant 4.
+- **Planted mistakes** at the end (`scripts/04-planted-mistakes.mjs`): one at a time. The tests saw five of eleven at first. One more did not compile, because Mid's verifier refused it, and it is planted in another form now. For four of the other five a case was missing: two functors made from the same new name, a goal that is a new name without arguments, a list that is greater than a structure, and `term_variables/2` in a heap that is nearly full. The fifth was a test at each binding, which turned out to be superfluous (invariant 4) and is gone. Two mistakes at the pushes of the walks took its place.
 
 ### 15.2 References
 

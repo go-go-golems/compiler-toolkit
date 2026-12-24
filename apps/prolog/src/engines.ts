@@ -9,6 +9,7 @@ import type { Compiled } from './compile.ts';
 /** A compiled program that can run. `start`, `redo` and `resume` return 1 for an answer, 0 at the end, 2 for an uncaught error, and 3 if the program writes a term. */
 export interface Engine {
   start(): number;
+  /** The next answer. After a 3: go on as if the goal that has written had failed. */
   redo(): number;
   /** Go on behind a goal that has written. Only in programs that can write. */
   resume?(): number;

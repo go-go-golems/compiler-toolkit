@@ -717,3 +717,47 @@ The user asked for no more tests than needed. So the campaigns of the design ste
 - `npm test -w apps/prolog`, on 8e57483: 101 pass, 0 fail, with checks off and on. Of the 210 questions of the conformance table 132 have the right outcome.
 - `scripts/06-random.ts watch 400 40`: 39 and 39 of 40 compared, 2,050 collections, 0 differences (47 s).
 - `scripts/10-rv32.ts`: 79 of 80 programs compared, 0 differences.
+
+## Step 15: The project report
+
+I wrote the report for the Obsidian vault. It follows one question through failure, collection and errors: who can still read a cell? The defect of Step 14 is its example for the second half.
+
+### Prompt Context
+**User prompt (verbatim):** "Then write the vault report as for CTK-PROLOG-001: textbook style, no analogies, not committed in the vault. It may be shorter than the last one. I review code and report together, and nothing waits for that." (from the coordinator)
+
+**Assistant interpretation:** A draft in the vault with numbers from committed outputs only.
+
+**Inferred user intent:** A text from which a programmer learns what a collector and an error handler have to know in Prolog.
+
+**Commit (code):** 3952b8e (script and output for the report), and the commit that contains this entry
+
+### What I did
+- `Projects/2026/12/24/PROJECT REPORT - CTK-PROLOG-002 - What a Prolog program still needs when its memory is taken back.md` in the vault, 6,400 words. Not committed there.
+- `scripts/18-report-values.ts`: the side area when the goal of a `catch/3` in a `findall/3` throws. I ran it with the code before 8e57483, too (`sources/19-report-values.txt`).
+
+### Why
+- The report says how the answer `[3]` came about, and the memory shows it: the third answer stands where the first one was.
+
+### What worked
+- All links to files point to files that exist at revision 3952b8e. They work on GitHub when this branch is pushed.
+
+### What didn't work
+- `mmdc` could not start its browser (`No usable sandbox!`), so I have not seen the one Mermaid diagram rendered.
+
+### What I learned
+- The report of CTK-PROLOG-001 announced that `throw/1` would walk along the choice points and look for a mark. That would have been wrong (guide, Section 10.2), and the new report says so.
+
+### What was tricky to build
+- (nothing)
+
+### What warrants a second pair of eyes
+- Section 9 of the report: the explanations for `queens` and `qsort` are guesses, and it says so.
+
+### What should be done in the future
+- (nothing)
+
+### Code review instructions
+- Sections 7.2 and 7.3 of the report next to `sources/19-report-values.txt`.
+
+### Technical details
+- The times in the report are from r12444, at 4609b34.

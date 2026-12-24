@@ -12,19 +12,27 @@ Owners: []
 RelatedFiles:
     - Path: repo://apps/prolog/src/compile.ts
       Note: Goals in line, the end of a chunk, the exports
+    - Path: repo://apps/prolog/src/arithmetic.ts
+      Note: The functions of arithmetic, each in one place
+    - Path: repo://apps/prolog/src/direct.ts
+      Note: Which goal calls which function of the machine
     - Path: repo://apps/prolog/src/goals.ts
-      Note: Goals as terms, arithmetic, and the symbol table
+      Note: Goals as terms, and the errors of arithmetic
+    - Path: repo://apps/prolog/src/names.ts
+      Note: The rows and texts of names, and how a name is made
+    - Path: repo://apps/prolog/src/walk.ts
+      Note: The work stack, and every walk through terms
     - Path: repo://apps/prolog/src/library.ts
       Note: The library, where most of the new predicates are clauses
     - Path: repo://apps/prolog/src/machine.ts
-      Note: Areas of memory, the words of the first page, $unify
+      Note: Areas of memory, the words of the first page
     - Path: repo://apps/prolog/src/writer.ts
       Note: The writer of the host, which formats all output
     - Path: repo://logic/textbook/lib/05.js
       Note: The reference system and its conformance table
 ExternalSources: []
 Summary: The design of package P5. Which built-in predicates are clauses and which are functions of the machine, one work stack for all walks through terms, a symbol table that grows, lists of any length under the collector, the order of terms, and output by a pause of the run.
-LastUpdated: 2026-12-24T09:30:00-05:00
+LastUpdated: 2026-12-24T10:25:00-05:00
 WhatFor: To understand and extend the built-in predicates of apps/prolog.
 WhenToUse: Before adding a built-in predicate, and before P6 (clauses that change).
 ---
@@ -128,22 +136,27 @@ The first clause is the common case. Its head has different variables only, and 
 
 ### 3.1 Goals that call a function
 
-`'$length'(N, A)` is an in-line goal. There will be about 25 of them, and writing a case for each in the code generator would be 25 pieces of similar code. So they are described by a table:
+`'$length'(N, A)` is an in-line goal. There are 25 of them, and writing a case for each in the code generator would be 25 pieces of similar code. So they are described by a table in `direct.ts`:
 
 ```ts
-/** A goal in line that is a call of the machine's function of the same name. */
+/** A goal in line that is a call of one function of the machine. */
 export interface Direct {
-  /** test: the goal holds if the result is 1. value: the result is a cell, which is made equal to the first argument */
-  readonly kind: 'test' | 'value';
+  /** test: it holds if the result is 1. act: the same, but it changes something. value: the result is a cell, which is made equal to the first argument */
+  readonly kind: 'test' | 'act' | 'value';
+  /** the function that is called */
+  readonly func: Func;
   /** does the function write on the heap? */
   readonly writes?: true;
   /** what it reads: the rows of the symbol table, or the texts of the names, too */
   readonly needs?: 'rows' | 'texts';
+  …
 }
 export const DIRECT: Readonly<Record<string, Direct>> = {
-  '$length/2': { kind: 'value', needs: 'texts' }, …
+  '$length/2': { kind: 'value', func: 'length', needs: 'texts' }, …
 };
 ```
+
+Only a `test` can stand in front of a cut without a choice point, because an `act` leaves something behind when a later test fails.
 
 The code for a goal `'$f'(R, A, B)` of the kind `value` is:
 
@@ -164,6 +177,31 @@ A result of 0 is never a cell of a term here: 0 would be the address of the firs
 
 `X == Y`, `X \== Y`, `X @< Y`, `X @=< Y`, `X @> Y`, `X @>= Y` are tests. A program uses them in front of a cut, and then a clause needs no choice point. So they are goals in line for programs too, as `X < Y` is. The library has a clause for each, for `call/N`: `X == Y :- X == Y.` The same is true of `compound/1`, `callable/1`, `number/1` and `float/1` (which is never true).
 
+### 3.3 Predicates that a program can define itself
+
+The standard has no `append/3`, `member/2`, `length/2` or `maplist/3`, and nearly every program uses them. Many programs therefore contain their own definition. So the library has two groups. A predicate of the standard cannot be defined again. The others are in the table `EXTRAS` of `library.ts`, and a definition in the program takes the place of the one in the library, for the whole program and without a message.
+
+This has one consequence for the library's own clauses. `bagof/3` must not call `append/3`, because the program's `append/3` may do something else. A clause of the library calls only goals in line, predicates whose names begin with `$`, and predicates of the standard. The clauses of `append/3` call `append/3`, which is right, since they are replaced together. A test checks this for all clauses.
+
+`EXTRAS` are `append/3`, `member/2`, `memberchk/2`, `length/2`, `reverse/2`, `nth0/3`, `nth1/3`, `last/2`, `select/3`, `delete/3`, `include/3`, `exclude/3`, `foldl/4`, `maplist/2` to `maplist/5`, `sum_list/2`, `max_list/2`, `min_list/2`, `between/3`, `forall/2`, `msort/2` and `print/1`.
+
+### 3.4 `bagof/3` and `setof/3`
+
+`bagof(X, word(X, N), L)` collects the values of `X` for each value of `N` separately. `N` is a **free variable** of the goal: it occurs neither in the first argument nor in front of a `^`.
+
+```text
+bagof(T, V^G, L):
+    B := variables of T and V;  W := the list of the other variables of G
+    if W = []:  findall(T, G, L), and fail if L = []
+    otherwise:  findall(W-T, G, S);  keysort(S, P)
+    for each group of P whose W are the same except for the names of variables:
+        make these W equal, and equal to the program's W;  L := the T of the group
+```
+
+`term_variables/2` gives the free variables without a new function: the variables of `B-G` begin with those of `B`, so as many are dropped as `B` has. If the first `W` of a group is ground, its group is what follows it in the sorted list. If it has variables, the order says little, and the whole rest is searched. Two `W` are the same except for names if they are equal after the variables of both have been replaced by `'$v'(0)`, `'$v'(1)`, …, inside of `\+ \+`, which takes the change back.
+
+The groups come in the order of the values of `W`, as in most systems. `setof/3` sorts each list with `sort/2` at the end.
+
 ## 4. Names that are made while the program runs
 
 ### 4.1 The rows today
@@ -178,6 +216,8 @@ The compiler gives every name and every functor of the program a row of 16 bytes
 | 12 | the atom's cell again | the functor cell |
 
 The functors of one name form a chain that begins at the atom's row. `call/N` uses it to find `word/2` from `word/1`.
+
+**Who writes word 0.** The compiler writes it for the names of the program: the slot of the function `word/2 *` if the program can call `word/2` as a term, and otherwise the slot of `$none/1 *`, which throws the error for a missing predicate. A row that is made at run time gets the slot of `$none/1 *` as well (`take` in `names.ts`). Nobody changes the word afterwards in this part. Only `'$run'` reads it. It enters the function with the heap's top as its one parameter and the goal in the global `G.goal`, so one function can serve many rows. Part B, clauses that change, may put the slot of such a function there when a predicate gets its first clause. It must know two things. A call that the compiler has seen goes to the predicate directly and does not read the row. And a second `start` of the same engine keeps all rows, so it keeps this word, too.
 
 ### 4.2 Two ways to a new row
 
@@ -224,7 +264,7 @@ The state between two of these goals is in the text area and not on the heap, so
 
 ### 4.5 When the tables are full
 
-Rows and texts are never given back. A name that nobody needs any more keeps its row until the engine is closed. When an area is full, the error is `resource_error(memory)`, like everywhere else, and a program can catch it. The sizes are options: `symbolBytes` (1 MB, 65,536 rows) and `textBytes` (4 MB). A row number has 20 bits, so `symbolBytes` cannot be more than 16 MB.
+Rows and texts are never given back. A name that nobody needs any more keeps its row until the engine is closed. When an area is full, the error is `resource_error(memory)`, like everywhere else, and a program can catch it. The sizes are options: `symbolBytes` (1 MB, 65,536 rows) and `textBytes` (4 MB). A row number has 20 bits, so `symbolBytes` cannot be more than 16 MB. A new text must leave 4 KB of its area free. So when the area is full, an old name of up to 1000 characters can still be written there and found.
 
 Collecting names would need a mark for each row, and the compiled code contains atoms as constants. No program of the table or the benchmark makes many names, so this stays out.
 
@@ -236,7 +276,18 @@ The host prints answers and turns cells into names. For the program's own names 
 
 A program with `call(G)` contains every predicate whose name occurs in one of its terms. The argument in CTK-PROLOG-001 was: nothing makes a new name while the program runs. This is no longer true. `atom_codes(P, "word"), call(P, X)` calls `word/1`.
 
-Functors are harmless. `functor/3` and `=..` put a number of arguments behind a name that exists already, and the linker offers a name with all numbers of arguments. So only a program that contains both `'$run'` (a goal that is a term) and `'$atom'` or `'$char'` (a new name) is different. There, every predicate of the program and every public predicate of the library is compiled. Section 14 says how large that is.
+Functors are harmless. `functor/3` and `=..` put a number of arguments behind a name that exists already, and the linker offers a name with all numbers of arguments. So only a program that contains both `'$run'` (a goal that is a term) and `'$atom'` or `'$char'` (a new name) is different. There, every predicate of the program and every public predicate of the library is compiled.
+
+What that costs, for a program of two facts (`scripts/03-sizes.mjs`, medians of five on a laptop that did other work):
+
+| Query | Functions | Wasm bytes, optimized | Until the first answer |
+|---|---:|---:|---:|
+| `G = word(X, 2), G` | 49 | 11,479 | 0.2 s |
+| `atom_codes(A, [0'a])` | 61 | 13,672 | 0.2 s |
+| `atom_codes(A, …), call(A, X, 2)`, steps 1 to 5 | 406 | 93,846 | 0.9 s |
+| the same with step 6 | 570 | 139,617 | 1.3 s |
+
+The time is spent once for each query, and a run is not slower afterwards. A second is acceptable for a program that runs, and too much for somebody who asks many small questions. The remedy would be to compile the library once and link it, which the compiler cannot do today. Leaving predicates out is no remedy: `call(P, X)` with a name that was just made has to find all of them.
 
 ## 5. Terms that are nested deeply
 
@@ -375,7 +426,7 @@ The consequences:
 - **It works on every engine.** WebAssembly could call a function of the host instead, but the native engine runs in another process and answers only when a call returns. An import would need another protocol there and on the RISC-V emulator.
 - **The collector is not concerned.** It cannot run during the pause. In the engine the goal is the end of a chunk, so its live words are in the table like those of a call.
 
-A pause costs one return and one call, some nanoseconds. Reading the term and formatting it costs much more. On the native engine, reading memory needs messages between two processes. Its view of the memory allocates a new buffer for each answer today. That is too slow for a program that writes 10,000 times, so the view gets one buffer for the whole run and smaller pages.
+A pause costs one return and one call, some nanoseconds. Reading the term and formatting it costs much more. On the native engine, reading memory needs messages between two processes. Its view of the memory allocates a new buffer for each answer today. That is too slow for a program that writes 10,000 times, so the view gets one buffer for the whole run and pages of 4 KB. A piece of output then takes 81 µs on the native engine and 7 µs on WebAssembly.
 
 ### 8.3 In the compiler
 
@@ -397,16 +448,22 @@ prolog.open(text, {
   /** what a program writes, one piece for each goal that writes. Default: process.stdout.write */
   write?: (text: string) => void,
 });
-solutions(compiled, engine, tell?: (how: string, term: Term) => void)
+solutions(compiled, engine, tell?: (how: string, term: Term) => boolean | void)
 ```
 
-The default is what a user of a Prolog system expects. `solutions` is the lower level: it gives the term and the name of the predicate, and has no writer. Without `tell`, a program that writes is an error there, so that no text is lost in silence.
+The default is what a user of a Prolog system expects. `solutions` is the lower level: it gives the term and the name of the predicate, and has no writer. Without `tell`, a program that writes is an error there, so that no text is lost in silence. If `tell` returns `false`, the run ends.
 
 An unbound variable is written as `_G` and its address in cells. The same variable has the same name in two goals that write, unless a collection was in between.
 
+### 8.5 A run that is given up during a pause
+
+The function `write` can throw an error, or it can close the answers for which the program runs. Then nobody calls `resume`. That is no special case. The state of the run stays in memory until the engine is closed, and nothing of it is on a stack. With `prolog.open(…).query(…)` every question has its own compiled program and its own engine, so the next question knows nothing of the old one. An error in `write` goes to the caller who asked for the answer, and the engine is closed.
+
+Whoever uses `compile` and an engine directly can call `start` again on the same engine. `start` sets all registers and all words of the first page that belong to a run, as it does after an answer. Three things stay: the rows, the texts, and the word that says whether the texts are in their buckets. They belong together, and a name that exists is found again.
+
 ## 9. Arithmetic
 
-Today four places know the functions of arithmetic: a set of names, a `switch` with their ranges, a `switch` for fast code, and a chain of tests in `$eval`. New functions would be added four times. They become one table in a new file `arithmetic.ts`:
+Before this ticket four places knew the functions of arithmetic: a set of names, a `switch` with their ranges, a `switch` for fast code, and a chain of tests in `$eval`. New functions would have been added four times. They are one table in `arithmetic.ts` now:
 
 ```ts
 interface Fn {
@@ -414,8 +471,10 @@ interface Fn {
   code(c: Emit, on: Problems, x: V, y: V): V;
   /** the smallest and the greatest result for these operands. Default: 32 bits */
   range?(x: Range, y: Range): Range;
-  /** only $eval has code for it: a loop, or many cases */
-  slow?: true;
+  /** Can it go wrong, although its range has 32 bits? `n`: the second operand, if it is a number in the program */
+  partial?(n?: number): boolean;
+  /** Is there code for it in line? Otherwise only $eval has it: a loop, or many cases */
+  inline?(n?: number): boolean;
 }
 const FUNCTIONS: Readonly<Record<string, Fn>> = { '+/2': …, 'max/2': …, … };
 ```
@@ -426,21 +485,35 @@ A power with a negative exponent is an integer only for the bases 1 and -1. For 
 
 ## 10. What each program pays
 
-- A program that uses none of the new predicates contains none of their code. Its `$unify` changes from a recursive function to the walk of Section 5.3. That is measured with the seven programs of the benchmark, before and after.
+- A program that uses none of the new predicates contains none of their code. Its `$unify` changes from a recursive function to the walk of Section 5.3.
 - The texts are in memory only if something needs them.
 - A program that makes atoms and calls goals that are terms gets the whole library (Section 4.7).
+
+The seven programs of the benchmark, now against before this ticket. Times on a timing CPU of uu (`sources/prolog-003-speed.md`), instructions counted by the processor (`sources/05-instructions.txt`), both from `scripts/05-speed.ts`:
+
+| Program | Time, native | Time, Wasm | Instructions, native | Instructions, Wasm |
+|---|---:|---:|---:|---:|
+| nrev | 1.010 | 0.985 | 0.993 | 0.877 |
+| tak | 1.079 | 1.203 | 0.970 | 0.985 |
+| qsort | 1.013 | 1.013 | 0.993 | 0.990 |
+| queens | 1.023 | 1.008 | 0.994 | 1.019 |
+| deriv | 0.968 | 1.134 | 0.969 | 0.954 |
+| zebra | 1.002 | 0.922 | 1.017 | 0.970 |
+| primes | 0.995 | 0.974 | 1.000 | 0.979 |
+
+`tak` and `deriv` take longer and execute fewer instructions. The Mid code of their predicates is the same as before, except for the number of another function. What is different is the order of the functions in the module, and so their place in memory. That is the best explanation, and it was not tested.
 
 ## 11. What stays out, and why
 
 | What | Reason |
 |---|---|
 | Floats, and with them `/`, `float/1` as a function, `truncate/1`, … | The user decides about them after phase 3. 14 rows |
-| Modules, `library(lists)` | No package has them. 9 rows |
+| Escapes in a character as a number: `number_chars(X, ['0', '\'', '\\', n])` | It gives a syntax error instead of 10. The text of a program can have them |
+| Modules, and the directive `use_module/1` | No package has them. 9 rows. The predicates of `library(lists)` are there without it (Section 3.3) |
 | `op/3` while a program runs | The program has been read by then. It would only change how later goals write. As a directive it works |
 | Files, streams, `read/1` | They need the reader in the running system and a design for handles |
 | `current_op/3`, `current_prolog_flag/2` | They need values that survive going back, which is P6 |
 | `set_prolog_flag(unknown, fail)` | Calls of missing predicates are compiled to the error. The flag has only the value `error` here, and another one is a `domain_error` |
-| `bagof/3`, `setof/3` | The reference has none, so there is nothing to compare with |
 | Giving rows of names back | Section 4.5 |
 
 ## 12. Invariants
@@ -448,7 +521,7 @@ A power with a negative exponent is an integer only for the bases 1 and -1. For 
 1. **A name has one row.** Every way to a new row looks for the name first. If this is broken, two equal atoms are different.
 2. **No in-line goal holds an address over a call.** A Mid function returns before the chunk ends.
 3. **The work stack is empty between two functions.** `sp` is a value of one activation and is stored nowhere.
-4. **Between `G.tr` and `sp` there are always 64 bytes.** The test is made before each push and before each entry of the trail during a walk.
+4. **Between `G.tr` and `sp` there are always 64 bytes behind a push.** The test is made before each push. It is also made before each entry of the trail during a walk, for safety. That second test is not needed, as far as I can see: a walk makes at most one entry of 4 bytes before it takes 12 bytes from the work stack or pushes again.
 5. **A function that has thrown an error writes nothing on the heap afterwards and returns 0 or 2.** The newest choice point is the catcher's by then.
 6. **A cell that the host reads during a pause is not moved before `resume`.**
 7. **The free text record is only used between `'$text'` and `'$atom'`,** and no goal of a program runs in between.
@@ -476,6 +549,8 @@ A power with a negative exponent is an integer only for the bases 1 and -1. For 
 | The run pauses for output | an import that the engine calls | The native engine is another process |
 | | a buffer in memory that the host reads at the next answer | It must be emptied when it is full, which is the pause again. And text would come after a trap or not at all |
 | Whole library for programs that make names and call terms | an error for a predicate that was not compiled | `write/1` exists, so `existence_error` would be wrong |
+| A program's definition replaces what is not in the standard | an error, as for the standard's predicates | Programs that define their own `append/3` would have to be changed |
+| | the program's definition and a warning | There is nothing that the author should do about it |
 
 ## 15. Steps
 
@@ -484,10 +559,13 @@ Each step ends with a commit, the entry in the diary, and tests on one engine. T
 | Step | What | Files | Rows |
 |---|---|---|---:|
 | 1 | The work stack; `$unify`, `$same`, `$compare`; the table `DIRECT`; comparisons; texts of the names as data; type tests; `$eval` and `$body` without recursion | `walk.ts`, `direct.ts`, `goals.ts`, `compile.ts` | 146 |
-| 2 | Rows that grow: `functor/3`, `arg/3`, `=..`, `copy_term/2`, `term_variables/2`; `sort/2`, `msort/2`, `keysort/2` | `goals.ts`, `library.ts` | 167 |
-| 3 | Atoms: `atom_length/2`, `atom_chars/2`, `atom_codes/2`, `char_code/2`, `number_chars/2`, `number_codes/2`, `atom_concat/3`, `sub_atom/5` | `text.ts`, `cells.ts` | 180 |
+| 2 | Rows that grow: `functor/3`, `arg/3`, `=..`, `copy_term/2`, `term_variables/2`; `sort/2`, `msort/2`, `keysort/2` | `names.ts`, `terms.ts`, `library.ts` | 167 |
+| 3 | Atoms: `atom_length/2`, `atom_chars/2`, `atom_codes/2`, `char_code/2`, `number_chars/2`, `number_codes/2`, `atom_concat/3`, `sub_atom/5` | `names.ts`, `cells.ts` | 180 |
 | 4 | Output: the pause, `resume`, the writer without recursion, the interface | `run.ts`, `engines.ts`, `writer.ts` | 183 |
 | 5 | Arithmetic from one table; `set_prolog_flag/2` | `arithmetic.ts` | 187 |
+| 6 | `bagof/3`, `setof/3`, `forall/2`, `between/3`, and the predicates on lists; a program's definition replaces what is not in the standard | `library.ts`, `clauses.ts` | 187 |
+
+Step 6 was added by the coordinator after the first version of this guide. Steps 1, 2, 3 and the arithmetic of step 5 were built together, because the first clauses worth testing need all of them.
 
 ### 15.1 Tests
 
@@ -496,7 +574,7 @@ Each step ends with a commit, the entry in the diary, and tests on one engine. T
 - **Random programs.** `test/random.ts` makes programs with goals of all kinds. Every predicate that the reference has goes into it. Terms that are compared are ground, for the reason in Section 7.
 - **A collection at every call.** With `collect: 'stress'` each entry collects and overwrites what it gives up. Each new predicate runs in this mode.
 - **Room.** Lists and terms that are longer than the heap, tables that are full, terms nested a million levels deep, on WebAssembly and native code.
-- **Planted mistakes** at the end: a push without its test, a hash bucket that is not linked, a comparison that takes the address of an atom for its text, a list that is built without the test of the heap. Each must be found by a test.
+- **Planted mistakes** at the end (`scripts/04-planted-mistakes.mjs`): eleven, one at a time. The tests saw six of them at first. For four of the other five a case was missing: two functors made from the same new name, a goal that is a new name without arguments, a list that is greater than a structure, and `term_variables/2` in a heap that is nearly full. The fifth is the second test of invariant 4.
 
 ### 15.2 References
 

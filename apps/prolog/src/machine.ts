@@ -4,7 +4,7 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { mid, MidControl } from '@go-go-golems/ctk-mid';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { IMM, INT, LIS, REF, STR } from './cells.ts';
+import { INT } from './cells.ts';
 import type { Clause } from './cells.ts';
 
 const PAGE = 65536;
@@ -28,8 +28,10 @@ export interface Options {
   index?: boolean;
   /** run the tests in front of a cut before a choice point is made */
   shallow?: boolean;
-  /** room for the symbol table, if a goal can be a term: 16 bytes for each name with each number of arguments */
+  /** room for the symbol table, if the program needs it: 16 bytes for each name with each number of arguments */
   symbolBytes?: number;
+  /** room for the characters of the names, if the program compares names or takes them apart: 4 bytes for each character, and 12 for each name */
+  textBytes?: number;
   /** predicates such as `p/2` that may have no clauses: a call to them fails */
   dynamic?: readonly string[];
   /** note this many calls, for `trace` */
@@ -47,10 +49,11 @@ export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
 
 /**
  * Words of the first page: the term that is thrown, or 0; the end of the notes in the log; the end of the side area; the
- * bytes that the next collection has to make free; how many collections there were; the findall/3 that runs and began last;
- * and up to 255 arguments of a call.
+ * bytes that the next collection has to make free; how many collections there were; the findall/3 that
+ * runs and began last; the next free row of the symbol table and the next free text (names.ts); whether the texts are in their
+ * buckets; and up to 255 arguments of a call.
  */
-export const WORDS = { error: 16, noted: 20, side: 24, want: 28, collections: 32, findall: 36, args: 64 };
+export const WORDS = { error: 16, noted: 20, side: 24, want: 28, collections: 32, findall: 36, nextRow: 40, nextText: 44, indexed: 48, args: 64 };
 /**
  * A findall/3 that runs, in the side area: the one around it; the end of its answers; where the end of their list has to be
  * written; and the list. The area begins with the first two words for the program itself.
@@ -59,19 +62,24 @@ export const FINDALL = { around: 0, end: 4, last: 8, list: 12, size: 16 };
 /** bytes of a note: the number of the function, E, CP, B, TR and H */
 export const NOTE = 24;
 
-/** `terms`: can a goal be a term? `changes`: does the program change or read clauses while it runs? */
-export function areas(o: Options, terms: boolean, changes: boolean) {
+/** what a program reads of its names: nothing, the rows of the symbol table, or the characters, too */
+export type Needs = 'rows' | 'texts' | undefined;
+/** `changes`: does the program change or read clauses while it runs? */
+export function areas(o: Options, needs: Needs, changes: boolean) {
   const round = (n: number) => Math.ceil(n / PAGE) * PAGE, heapBytes = round(o.heapBytes ?? 64 << 20);
-  const symbols = PAGE, heap = symbols + (terms ? round(o.symbolBytes ?? 1 << 20) : 0), env = heap + heapBytes, choice = env + round(o.envBytes ?? 16 << 20);
+  const symbols = PAGE, texts = symbols + (needs ? round(o.symbolBytes ?? 1 << 20) : 0), textBytes = needs === 'texts' ? round(o.textBytes ?? 4 << 20) : 0, heap = texts + textBytes;
+  if (texts - symbols > 16 << 20) throw Error('symbolBytes can be 16 MB at most: a cell has 20 bits for the number of a row');
+  /** The buckets of the texts are as many as the greatest power of 2 that takes no more than a 64th of the area. */
+  const records = texts + (textBytes && 4 << 29 - Math.clz32(textBytes >>> 6)), env = heap + heapBytes, choice = env + round(o.envBytes ?? 16 << 20);
   const log = choice + round(o.choiceBytes ?? 16 << 20);
   // For store.ts: 16 bytes for each row of the symbol table; the clauses; and the calls that read, each of which has a choice point that is larger than its entry.
-  const procs = log + round(NOTE * (o.trace ?? 0)), store = procs + (changes ? heap - symbols : 0), readers = store + (changes ? round(o.storeBytes ?? 64 << 20) : 0), sides = readers + (changes ? log - choice + PAGE : 0);
+  const procs = log + round(NOTE * (o.trace ?? 0)), store = procs + (changes ? texts - symbols : 0), readers = store + (changes ? round(o.storeBytes ?? 64 << 20) : 0), sides = readers + (changes ? log - choice + PAGE : 0);
   // For the collector: a bit for each word of the heap and of the environments, and for each 32 of the heap the number of marked ones in front.
   const bits = sides + round(o.sideBytes ?? 16 << 20), counts = bits + (choice - heap >>> 5) + 4, trail = round(counts + (heapBytes >>> 5) + 4);
   // Each entry of the trail is another cell of the heap. The marking stack stands above it (collect.ts).
   const end = trail + round(heapBytes + heapBytes / 3 + 64);
   if (end > 2 ** 30) throw Error('the areas are larger than 1 GB together');        // see `boxed`
-  return { ...WORDS, symbols, heap, env, choice, log, procs, store, readers, sides, bits, counts, trail, info: end, end };
+  return { ...WORDS, symbols, texts, records, heap, env, choice, log, procs, store, readers, sides, bits, counts, trail, info: end, end };
 }
 /** the most bytes that one clause may write */
 export const CLAUSE = 60 << 10;
@@ -118,12 +126,13 @@ export class Emit extends MidControl {
     this.goto(done, this.call(this.rt.deref, x));
     return this.bind(done)[0];
   }
-  /** r is the address of a variable without a value. Older than the newest choice point: note it. */
-  assign(r: V, x: V) {
+  /** r is the address of a variable without a value. Older than the newest choice point: note it, after `room` has tested the trail. */
+  assign(r: V, x: V, room = () => {}) {
     this.store(r, x);
     const old = this.label('old'), done = this.label('bound');
     this.branch(this.b['i32.lt_u'](r, this.get(G.hb)), old, done);
     this.bind(old);
+    room();
     const tr = this.get(G.tr);
     this.store(tr, r);
     this.set(G.tr, this.add(tr, 4));
@@ -136,10 +145,11 @@ export class Emit extends MidControl {
 export const boxed = (c: Emit, a: V): V => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(INT));
 export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, c.i(2)), c.i(-4));
 
+/** `unify` is defined in walk.ts */
 export interface Runtime { deref: number; unify: number; undo: number }
 
-export function program(o: Options, terms: boolean, changes: boolean) {
-  const at = areas(o, terms, changes), mems = [{ limits: { min: 0, max: 0 } }];
+export function program(o: Options, needs: Needs, changes: boolean) {
+  const at = areas(o, needs, changes), mems = [{ limits: { min: 0, max: 0 } }];
   const zero = { type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const', value: 0 }] };
   const p = mid.program({
     mems,
@@ -173,51 +183,6 @@ function runtime(p: ProgramBuilder): Runtime {
     c.ret(c.bind(out)[0]);
   });
 
-  p.define(rt.unify, (b, a0, b0) => {
-    const c = new Emit(b, rt), i = (n: number) => c.i(n);
-    const loop = c.label('pair', ['i32', 'i32'], true), yes = c.label('yes'), no = c.label('no');
-    c.goto(loop, a0, b0);
-    const [l, r] = c.bind(loop), x = c.deref(l), y = c.deref(r);
-    c.branchOut(c.eq(x, y), yes);
-    const xv = c.label('left_var'), yv = c.label('right_var'), both = c.label('both'), xOnly = c.label('bind_left', ['i32', 'i32']);
-    c.branchOut(c.eq(c.tag(x), REF), xv);
-    c.branchOut(c.eq(c.tag(y), REF), yv);
-    c.need(c.eq(c.tag(x), c.tag(y)), no);
-    c.branchOut(c.eq(c.tag(x), IMM), no);
-    const list = c.label('list'), str = c.label('structure');
-    c.branch(c.eq(c.tag(x), LIS), list, str);
-    c.bind(list);
-    c.need(c.call(rt.unify, c.load(x, -LIS), c.load(y, -LIS)), no);
-    c.goto(loop, c.load(x, 4 - LIS), c.load(y, 4 - LIS));
-    c.bind(str);
-    const f = c.load(x, -STR);
-    c.need(c.eq(f, c.load(y, -STR)), no);
-    const last = b['i32.shl'](b['i32.and'](b['i32.shr_u'](f, i(4)), i(255)), i(2));
-    const args = c.label('args', ['i32'], true), rest = c.label('last'), arg = c.label('arg');
-    c.goto(args, i(4));
-    const [k] = c.bind(args);
-    c.branch(b['i32.ge_u'](k, last), rest, arg);
-    c.bind(arg);
-    c.need(c.call(rt.unify, c.load(c.add(x, k), -STR), c.load(c.add(y, k), -STR)), no);
-    c.goto(args, c.add(k, 4));
-    c.seal(args);
-    c.bind(rest);
-    c.goto(loop, c.load(c.add(x, last), -STR), c.load(c.add(y, last), -STR));
-    c.seal(loop);
-    c.bind(xv);
-    c.branch(c.eq(c.tag(y), REF), both, xOnly.types.length ? hop(c, xOnly, x, y) : xOnly);
-    c.bind(both);                                         // the younger variable refers to the older one
-    const [p1, q1] = [b.select(x, y, b['i32.gt_u'](x, y)), b.select(y, x, b['i32.gt_u'](x, y))];
-    c.goto(xOnly, p1, q1);
-    c.bind(yv);
-    c.goto(xOnly, y, x);
-    const [v, t] = c.bind(xOnly);
-    c.assign(v, t);
-    c.goto(yes);
-    c.bind(yes); c.ret(i(1));
-    c.bind(no); c.ret(i(0));
-  });
-
   // Reset the variables noted since the trail had this length.
   p.define(rt.undo, (b, mark) => {
     const c = new Emit(b, rt), loop = c.label('entry', ['i32'], true), out = c.label('done');
@@ -244,18 +209,13 @@ export function hop(c: MidControl, to: Label, ...args: V[]): Label {
   return l;
 }
 
+export const arityOf = (c: Emit, functor: V): V => c.b['i32.and'](c.b['i32.shr_u'](functor, c.i(4)), c.i(255));
 /** Continue with the untagged value of an integer. */
 export function integer(c: Emit, x: V, otherwise: Label): V {
   const y = c.deref(x);
   c.need(c.eq(c.b['i32.and'](y, c.i(15)), INT), otherwise);
   return c.b['i32.shr_s'](y, c.i(4));
 }
-/** The remainder with the sign of the divisor, which is not 0. */
-export function modulo(c: Emit, x: V, y: V): V {
-  const { b } = c, m = b['i32.rem_s'](x, y), other = b['i32.lt_s'](b['i32.xor'](m, y), c.i(0));
-  return b.select(b['i32.add'](m, y), m, b['i32.and'](b['i32.ne'](m, c.i(0)), other));
-}
-
 /** Functions of the machine that a program contains only if something calls them: the first use of a number builds the function. */
 export function library<T extends object>(p: ProgramBuilder, rt: Runtime, functions: { [K in keyof T]: [name: string, params: number] }) {
   const f = {} as { readonly [K in keyof T]: number }, bodies = new Map<keyof T, (c: Emit, ...xs: V[]) => void>();

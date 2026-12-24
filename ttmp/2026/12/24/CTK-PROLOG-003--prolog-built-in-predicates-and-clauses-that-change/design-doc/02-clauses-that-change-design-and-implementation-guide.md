@@ -33,7 +33,7 @@ WhenToUse: Before changing the store, and before P9 (tables), which will use it.
 
 Analysis, design and implementation guide for part B of ticket CTK-PROLOG-003 (package P6 of the roadmap CTK-LOGIC-002).
 
-This guide is written for somebody who knows TypeScript and has seen neither Prolog nor this repository. Sections 1 to 3 say what is to be built and repeat what is needed from the earlier guides. Sections 4 to 9 are the design. Sections 10 to 16 are for the person who builds it: what it needs from part A, invariants, failures, decisions, interfaces, steps and tests.
+This guide is written for somebody who knows TypeScript and has seen neither Prolog nor this repository. Sections 1 to 3 say what is to be built and repeat what is needed from the earlier guides. Sections 4 to 9 are the design. Sections 10 to 16 are for the person who builds it: how it fits together with part A, invariants, failures, decisions, interfaces, steps and tests.
 
 ## 1. The task
 
@@ -119,11 +119,15 @@ link(clauses, goals):
     return reach(dynamic and unknown predicates are stored)
 ```
 
+**A program that makes names.** Part A compiles every predicate, the library's included, if a program makes names and also runs terms as goals, because it can put together the name of any of them. `assertz/1` is one of them, so such a program has a store, and its dynamic predicates are stored.
+
 The second pass reaches everything that the first one reaches. A stored body can call whatever its names say, so all names in the clauses of dynamic predicates count as mentioned, and `$run` is there. A program without these goals has no store, no areas for it and no function of it. `scripts/33-programs-without-changes.ts` compared the seven programs of the last ticket once, byte for byte, as a check while building; it is no test of the suite. Two are the same, and five have seven bytes more, because `$copy` has a second parameter now, and errors of arithmetic use it.
 
 ### 4.3 A predicate that no compiled clause mentions
 
-CTK-PROLOG-001 compiles the static predicates whose names occur in some term of the compiled clauses, because a goal can only be made of such names. A stored body is such a term. So if its predicate exists, it is compiled. The names in the store's first clauses are counted, too. Part A adds goals that make new names, and its rule for them (every predicate of the program is compiled) covers stored bodies as well.
+CTK-PROLOG-001 compiles the static predicates whose names occur in some term of the compiled clauses, because a goal can only be made of such names. A stored body is such a term. So if its predicate exists, it is compiled. The names in the store's first clauses are counted, too. With goals that make new names, every predicate of the program is compiled, and this covers stored bodies as well.
+
+**Functions, too.** `$eval` contains only the arithmetic functions whose names occur in the program. `f(max(1, 2)).` in a dynamic predicate can be the only place with `max`. So the compiler writes the image of the store before it makes any code, and the symbols of stored clauses are known then.
 
 `assertz(new(1))`, where nobody has declared `new/1`, finds the row of `new/1`, because the functor is in the term. It makes the predicate dynamic. A compiled clause that calls `new(X)` contains `'$stored'(new(X))`, so it finds the clause. Before the `assertz/1` the same call throws `existence_error`.
 
@@ -138,7 +142,7 @@ PROC   0 kind     0: unknown, 1: dynamic, 2: static
       12 reader   the newest call that can still come back for more clauses, or 0
 ```
 
-An entry of zeros is a predicate that nobody knows, so a new row needs no work. The compiler writes `kind` 2 for every predicate that the program defines without `dynamic`, and for every one of the library. Each of them gets a row for this, also if no term of the program has its name: `dynamic(atom/1)` has to find out that it may not do that.
+An entry of zeros is a predicate that nobody knows, so a new row needs no work. The rows that a run has made stay in the symbol table when the same engine begins again, because names are never given back. What the store knows about them must go: `start` copies the first entries back, and writes zeros over all behind them. The compiler writes `kind` 2 for every predicate that the program defines without `dynamic`, and for every one of the library. Each of them gets a row for this, also if no term of the program has its name: `dynamic(atom/1)` has to find out that it may not do that.
 
 ## 5. The store
 
@@ -332,18 +336,18 @@ It does not save the walk. A predicate with 10,000 facts and a call with a known
 ## 8. The predicates
 
 ```prolog
-clause(H, B) :- integer(B), !, '$head'(H), throw(error(type_error(callable, B), _)).
+clause(H, B) :- integer(B), !, '$head'(H), '$may'(callable, B).
 clause(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, _).
 clause(H, _) :- '$head'(H), '$static'(H), '$fixed'(access, private_procedure, H).
 
-asserta(C) :- '$parts'(C, H, B), '$add_clause'(B, H, 0).
-assertz(C) :- '$parts'(C, H, B), '$add_clause'(B, H, 1).
+asserta(C) :- '$clause'(C, H, B), '$add_clause'(B, H, 0).
+assertz(C) :- '$clause'(C, H, B), '$add_clause'(B, H, 1).
 '$add_clause'(B, H, Z) :- '$body'(G, B), '$put_clause'(G, H, Z).
 '$put_clause'('$wrong'(G), _, _) :- !, throw(error(type_error(callable, G), _)).
 '$put_clause'(_, H, _) :- '$static'(H), !, '$fixed'(modify, static_procedure, H).
 '$put_clause'(G, H, Z) :- '$insert'(H, G, Z).
 
-retract(C) :- '$parts'(C, H, B), '$retract'(H, B).
+retract(C) :- '$clause'(C, H, B), '$retract'(H, B).
 '$retract'(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F), '$erase'(F).
 '$retract'(H, _) :- '$static'(H), '$fixed'(modify, static_procedure, H).
 
@@ -352,7 +356,7 @@ retractall(H) :- '$head'(H), '$retractall'(H).
 '$retractall'(H) :- '$declare'(H).
 ```
 
-`'$parts'(C, H, B)` takes a clause apart, gives the body `true` to a fact, and throws the errors of a head that is a variable or a number. `'$fixed'(Action, Type, H)` throws the `permission_error`.
+`'$clause'(C, H, B)` takes a clause apart, gives the body `true` to a fact, and throws the errors of a head that is a variable or a number. `'$fixed'(Action, Type, H)` throws the `permission_error`.
 
 **When is a body converted?** Once, in `$add_clause`, by the same `$body` that `call/1` uses. It copies the control constructs, writes `call(X)` for a variable, and finds a number in the place of a goal. The store has the converted body. So a call of a stored clause goes directly to `$goal`, and `clause/2` gives back the converted body. The standard asks for the same. The bodies of the program text are converted by the compiler when it writes the image. There is one difference: the reader of the text makes a list of the goals of a clause, so for `p :- (a, b), c.` in the text `clause(p, B)` gives `(a, (b, c))`. A clause that `assertz/1` adds keeps the form of its body.
 
@@ -360,7 +364,7 @@ retractall(H) :- '$head'(H), '$retractall'(H).
 
 **`abolish(p/1)`** removes each clause with `$erase` and sets `kind` to 0. Calls that are still reading keep what they see.
 
-**`dynamic/1` as a goal** and `abolish/1` take `Name/Arity`; `dynamic/1` also takes a conjunction or a list of them. They have to find the row of a name with a number of arguments, and `dynamic/1` has to make one if there is none. The function for this is `$symbol` of part A (Section 10).
+**`dynamic/1` as a goal** and `abolish/1` take `Name/Arity`; `dynamic/1` also takes a conjunction or a list of them. `functor/3` of part A makes a goal with this name and new variables from them, and a row if there is none. It also throws the errors for the number.
 
 ## 9. Questions from outside
 
@@ -370,18 +374,23 @@ retractall(H) :- '$head'(H), '$retractall'(H).
 
 A user who wants to keep a database from one query to the next asks one query that does everything, or reads the clauses out at the end with `findall(H-B, clause(H, B), L)`. A Prolog prompt, in which `assertz(p(1)).` works on the next line, needs one compiled program that takes goals as terms from the host. That is possible with the pieces of this ticket and part A (`call/1` on a term that the host writes into the heap), and it is not part of the ticket.
 
-## 10. What this part needs from part A
+## 10. How this part fits together with part A
 
-Part A lets rows appear while a program runs, with `$symbol(name, arity)` and a table of texts. Its code was read on its branch at `36bbcff`; nothing of it is used here. The two designs fit together. These are the places where they touch:
+The two halves of this ticket were built at the same time, and then merged. These are the places where they touch. The tests are in `test/store.test.ts`.
 
-| Place | What has to hold after the merge |
-| --- | --- |
-| The slot in a new row | Part A writes the slot of `$none/1`. In a program with a store it has to be the slot of `$stored/1`. Both come from the same set `callable`, so this is one line |
-| The entry `PROC` of a new row | Its memory is zero, which means "unknown". Nothing to do. But a second `start` of the same engine must clear the entries of rows that the first one made. `start` of part A sets the end of the rows back, and the loop that clears them stands next to it |
-| `dynamic/1` and `abolish/1` with a name that is computed | They call `$symbol`. Until the merge the goal `'$skeleton'(Goal, Name, Arity)` makes a goal with new variables. It walks the chain and finds only rows that the program's text makes necessary. `foo/3` written in the program counts as a mention of the predicate `foo/3` |
-| Names at run time and permission errors | `kind` 2 is written for each static name that has a row. Part A compiles every predicate of a program that makes names, so all of them have rows |
-| `$body` | It uses the work stack in part A. The code behind "no room" in `compile.ts` calls `call/1` again. This ticket makes it call the predicate that is being compiled, whatever it is |
-| `DIRECT`, the table of goals that are functions | The goals of the store are functions of the machine with cells as arguments, and most could be rows of that table. This is a clean-up after the merge |
+| Place | What holds | Test |
+| --- | --- | --- |
+| The slot in a new row | `$symbol` and `$atom` write one slot into every new row. `compile.ts` chooses it: that of `$stored/1` in a program with a store, otherwise that of `$none/1` | a run forgets … |
+| The entry `PROC` of a new row | Zero means "unknown", and the memory is zero when a run begins for the first time. A second `start` finds the rows of the first one, and writes zeros over their entries (Section 4.4) | a run forgets … |
+| `dynamic/1` and `abolish/1` with a name that is computed | They use `functor/3` | a clause with names … |
+| A stored clause with a name that the run has made | An atom is the number of its row, and rows do not move. So a copy needs no change when texts are added | a clause with names … |
+| Names at run time and permission errors | `kind` 2 is written for each static predicate, and each has a row, so `$symbol` finds it and makes no second one | a stored clause and … |
+| A predicate that a program can define itself, such as `append/3` | With `:- dynamic(append/3)` it belongs to the program, and the library's clauses are left out. Otherwise it is static like all others | a stored clause and … |
+| Goals that are code in line, `DIRECT` | A stored body has the goal as it was written, because the image is made from the clauses of the text and not from what the linker makes of them. `$run` calls the library's predicate of the same name | a stored clause and … |
+| Arithmetic functions | The image is made first (Section 4.3) | a stored clause and … |
+| `$body` | It uses the work stack. If the heap has no room, the predicate that is being compiled is called again, whatever it is | a large clause … |
+
+**The goals of the store are not rows of `DIRECT`.** `$first`, `$next` and `$fetch` give several results or ask for room, so they need code of their own in any case. For the others a row each and two more functions would take the place of five lines.
 
 `current_op/3` and `current_prolog_flag/2`, which part A leaves to this one, can be written with `$first` and `$read_clause` over a table that the compiler puts into the store. They are not built here.
 
@@ -397,6 +406,8 @@ Part A lets rows appear while a program runs, with `$symbol(name, arity)` and a 
 8. The area of the readers cannot run over: an entry has 40 bytes, and the frame of the loop's choice point has 44 or 48.
 9. `$erase` looks at `died` before it calls `settle`. In `retract(p(X)), retract(p(3)), fail` the first goal comes back and arrives at `p(3)`, which the second one has removed. The record waits only for the reader of this very call, and that has just ended. `settle` gives it back, and `died` would then be read in a free block.
 10. The loop finds N before anything of R is used, and `$open` runs before the body of R. What protects N while the body runs is the entry of this call. The code runs `$open` before `$fetch`, too, but nothing depends on that: between the two nothing is given back, and if `$fetch` fails, no goal has run when the call comes back.
+
+11. When a run begins, the entry `PROC` of a row that is not in the image is zero.
 
 A function of the tests, `test/store.ts`, reads the memory of an engine and checks 1 to 6.
 
@@ -471,7 +482,7 @@ The hash table belongs to P9, and it should then serve the calls of dynamic pred
 | `src/store.ts` (new) | `PROC`, `REC`, `READER`; the functions `$first_clause`, `$next_clause`, `$open`, `$bring`, `$insert`, `$erase`, `$settle`, `$allocate`, `$release` and their helpers; the image |
 | `src/link.ts` | the second pass; which predicates are stored |
 | `src/library.ts` | the clauses of Section 8 |
-| `src/compile.ts` | the goals in line, one group; `start` |
+| `src/compile.ts` | the goals in line, one group; `start`; the slot for names without a compiled predicate |
 | `src/machine.ts` | three areas and the option `storeBytes` |
 | `src/side.ts` | `$copy` takes the second cell of its list as an argument |
 | `test/store.ts`, `test/store.test.ts` (new) | the check of the memory, and the directed tests |

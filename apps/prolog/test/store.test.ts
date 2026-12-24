@@ -1,7 +1,7 @@
 // Clauses that change: what the predicates do, what a running call sees, when a clause is given back, and a store that is full.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answers, engines, prolog, solutions } from '../src/index.ts';
+import { answers, engines, prolog, solutions, writeq } from '../src/index.ts';
 import type { OpenOptions, Options } from '../src/index.ts';
 import { ask, large, small } from './conform.ts';
 import { compareChanges } from './random.ts';
@@ -121,6 +121,44 @@ test('a program that changes no clauses has no store, and a run begins with the 
   const program = prolog.open(P), one = program.query('p(X), retract(p(3))'), two = program.query('p(X)');
   assert.deepEqual([one.first()?.toString(), two.all().map(String).join()], ['X = 1', 'X = 1,X = 2,X = 3']);
   assert.throws(() => prolog.open(P, { compile: { storeBytes: 1 << 16 } }).compile(`assertz(p([${Array.from({ length: 40 }, (_, i) => i)}])), p(X)`) && prolog.open(`:- dynamic(q/1).\n${'q([1, 2, 3, 4, 5, 6, 7, 8]). '.repeat(900)}`, { compile: { storeBytes: 1 << 16 } }).compile('retract(q(X))'), /more than storeBytes/);
+});
+
+test('a run forgets the predicates that the last one made and named', () => {
+  const make = "atom_concat(foo_, '1', N), G =.. [N, a], catch(( call(G), R = known ), error(R, _), true), assertz(G), H =.. [N, X], call(H)", missing = 'existence_error(procedure,foo_1/1)';
+  for (const engine of ['mid', 'wasm', 'native']) {
+    const { c, e } = run(P, make, {}, engine), R = c.query.findIndex(v => v.name === 'R');
+    for (let i = 0; i < 3; i++) assert.deepEqual(answers(c, e).map(values => writeq(values[R])), [missing], `${engine}, run ${i + 1}`);
+    e.close();
+  }
+  const program = prolog.open(P);
+  assert.equal(program.query(make).all().length, 1);
+  assert.throws(() => program.query("atom_concat(foo_, '1', N), G =.. [N, X], call(G)").all(), /existence_error.*foo_1/);
+});
+
+test('a clause with names that the run has made is read back, also after more names, at a collection at every call', () => {
+  const program = `:- dynamic(name/2).  name(N, K) :- N < 0, atom_concat(minus_, x, K).
+    all(L) :- findall(N-K, name(N, K), L).  make(0) :- !.  make(N) :- key(N, K), assertz(name(N, K)), M is N - 1, make(M).
+    key(N, K) :- number_codes(N, C), atom_codes(A, C), atom_concat(a_name_that_is_longer_than_a_block_, A, K).
+    right(0) :- !.  right(N) :- name(N, K), key(N, J), K == J, M is N - 1, right(M).`;
+  for (const engine of ['mid', 'wasm'] as const) for (const [goal, want] of [['make(30), right(30), key(77, _), retract(name(7, K)), \\+ name(7, _), key(7, K), name(-1, X)', 'K = a_name_that_is_longer_than_a_block_7, X = minus_x'],
+    ["atom_concat(foo_, '1', N), assertz((bar(X) :- ( X = N ; X = f(N) ))), key(1, _), bar(Y)", 'N = foo_1, Y = foo_1 ; N = foo_1, Y = f(foo_1)'], ["atom_concat(foo_, '1', N), dynamic(N/1), G =.. [N, X], \\+ G, assertz((G :- X = b)), G", 'N = foo_1, G = foo_1(b), X = b']])
+    assert.equal(ask(program, goal, { engine, compile: { ...small, collect: 'stress' } }).got, want, `${goal} ${engine}`);
+});
+
+test('a stored clause and the built-in predicates', () => {
+  const program = `:- dynamic(p/1).  p(1).  p(2).  p(3).  all(L) :- findall(X, p(X), L).  :- dynamic(append/3).  append(a, b, c).
+    :- dynamic(f/1).  f(max(1, 2)).  f(X) :- X is min(7, 4) + 1.
+    :- dynamic(foo/1).  foo(X) :- X == 1, atom_length(abc, N), N @> 2, X =.. L, L = [_|_].`;
+  const body = 'A==1,atom_length(abc,_A),_A@>2,A=.._B,_B=[_C|_D]';
+  // a stored clause is the only place with these functions: they are compiled for it
+  for (const [goal, want] of [['f(E), X is E', 'E = max(1,2), X = 2 ; E = 5, X = 5'],
+    // goals of the clause that would be code in line if it were compiled
+    ['clause(foo(A), B)', `B = (${body})`], ['retract((foo(A) :- B)), \\+ foo(1)', `B = (${body})`], ['foo(1)', 'yes'], ['foo(2)', 'no'],
+    ['assertz((g(X) :- X @< b, functor(X, N, 0), atom_length(N, 1))), g(a), clause(g(Y), B)', 'B = (Y@<b,functor(Y,_A,0),atom_length(_A,1))'],
+    // one of the predicates that a program can define itself: this one does
+    ['append(X, Y, Z), retract(append(X, Y, Z)), assertz(append(1)), \\+ append(_, _, _)', 'X = a, Y = b, Z = c'], ['assertz(member(1, 2))', 'error permission_error(modify,static_procedure,member/2)'],
+    ['p(X), write(X), assertz(p(9)), fail ; all(L)', 'writes 123 ; L = [1,2,3,9,9,9]'], ['setof(X, p(X), L), retract(p(2)), bagof(X, p(X), M)', 'L = [1,2,3], M = [1,3]'], ['forall(p(X), retract(p(X))), all(L)', 'L = []'],
+    ['p(X), copy_term(p(X), G), assertz(G), all(L)', 'X = 1, G = p(1), L = [1,2,3,1] ; X = 2, G = p(2), L = [1,2,3,1,2] ; X = 3, G = p(3), L = [1,2,3,1,2,3]']]) for (const engine of ['mid', 'wasm'] as const) assert.equal(ask(program, goal, { engine }).got, want, `${goal} ${engine}`);
 });
 
 for (const [engine, seed, count] of [['mid', 1, 100], ['wasm', 2, 20], ['native', 3, 20]] as const)

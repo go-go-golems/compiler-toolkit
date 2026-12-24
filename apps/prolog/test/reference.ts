@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import type { Clause, Term, Var } from '../src/index.ts';
 
 createRequire(import.meta.url)('@go-go-golems/ctk-logic-textbook/engines')(9);
-interface System { load(text: string): void; ask(goal: string, opts: { answers: number }): { answers: [string, Term][][]; end: 'stopped' | 'error' | 'no'; error: Term } }
+interface System { load(text: string): void; ask(goal: string, opts: { answers: number }): { answers: [string, Term][][]; end: 'stopped' | 'error' | 'no'; error: Term; output: string } }
 interface Machine { next(): boolean; values(vars: Var[]): Term[] }
 interface Loaded { clauses: Clause[]; goals: Term[]; vars: Var[]; machine: Machine }
 export interface Row { group: string; goal: string; expect: string; program?: string }

@@ -42,9 +42,12 @@ const MISTAKES: [string, Change[]][] = [
   ['room: only a larger class is looked at', [['store.ts', '    c.branchOut(fits(first), take, first);\n', ''], ['store.ts', "c.loop('block', [first], ([x], out) => { c.need(x, out); c.branchOut(fits(x), take, x);", "c.loop('block', [first], ([x], out) => { c.branchOut(c.i(1), out);"]]],
   // the beginning
   ['start: the predicates keep what the last run knew', [['compile.ts', "    images.forEach((bytes, i) => {\n", "    images.slice(0, 1).forEach((bytes, i) => {\n"]]],
+  ['merge: a run keeps what the last one knew about the names that it had made', [['compile.ts', "c.branchOut(c.eq(a, known), out); c.store(a, c.i(0));", "c.branchOut(c.i(1), out); c.store(a, c.i(0));"]]],
+  ['merge: the image of the store is made last', [['compile.ts', "  const begin = changing && image(changing, fixed, symbols, at);\n", ''], ['compile.ts', "  if (needs) p.datas.push(...tables(", "  const begin = changing && image(changing, fixed, symbols, at);\n  if (needs) p.datas.push(...tables("]]],
+  ['merge: a new name has the slot of `$none/1` also if there is a store', [['compile.ts', "const none = slots.get('$stored/1') ?? slots", "const none = slots"]]],
 ];
 /** the app's tests whose programs are fixed */
-const TESTS = ['a stored body', 'a call sees', 'no clause is kept', 'a loop that changes', 'a full store', 'a large clause', 'a program that changes no'];
+const TESTS = ['a stored body', 'a call sees', 'no clause is kept', 'a loop that changes', 'a full store', 'a large clause', 'a program that changes no', 'a run forgets', 'names that the run', 'a stored clause and'];
 type Result = 'right' | 'wrong' | 'stopped';
 const [count = '200', part = '0/1', only = ''] = process.argv.slice(2);
 if (process.env['PLANTED']) await one(process.env['PLANTED'], process.argv[2], +process.argv[3], +process.argv[4]);

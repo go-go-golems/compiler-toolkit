@@ -2,7 +2,8 @@
 // about the code that is made from them.
 import { cmp, con, variable } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
-import { args, asBody, isCall, keyOf, parts, plain, STORED, vars } from './clauses.ts';
+import { args, asBody, isCall, keyOf, LEAVES, parts, plain, STORED, vars } from './clauses.ts';
+import { NAMING } from './direct.ts';
 import { LIBRARY, SUMMARIES } from './library.ts';
 import type { Options } from './machine.ts';
 import { readProgram } from './reader.ts';
@@ -42,12 +43,14 @@ function reached(clauses: readonly Clause[], goals: readonly Term[], { library: 
   source({ head: $query, body: [...goals] });
   const stored = changes ? new Map(dynamic.map(key => [key, sources.get(key)!])) : undefined;
   stored?.forEach((_, key) => sources.delete(key));
-  const fixed = new Set([...Object.keys(SUMMARIES), ':-/2', ...sources.keys()].filter(key => !key.startsWith('$')));
+  const fixed = new Set([...Object.keys(SUMMARIES), ':-/2', ...sources.keys()].filter(key => !key.startsWith('$') && !stored?.has(key)));
 
   const predicates = new Map<string, Clause[]>(), unknown = new Set<string>(), work: string[] = [];
   const reach = (key: string) => { if (!predicates.has(key)) { predicates.set(key, []); work.push(key); } };
-  // `$run` calls a predicate that has the name of a term. Nothing makes a new name while a program runs, so the name is in
-  // some term of the clauses that are compiled or stored. The number of arguments may be another one, because call/N adds some.
+  // `$run` calls a predicate that has the name of a term. If no goal of the program makes new names, the name is in some term of
+  // the clauses that are compiled or stored. The number of arguments may be another one, because call/N, functor/3 and =.. choose it. A
+  // program that does make names can call every predicate.
+  let naming = false;
   const callable = new Set<string>(), named = new Set<string>(), keys = new Map<string, string[]>();
   for (const key of sources.keys()) { const { name } = split(key); keys.set(name, [...keys.get(name) ?? [], key]); }
   const offer = (name: string) => { if (callable.size && !name.startsWith('$')) for (const key of keys.get(name) ?? []) { callable.add(key); reach(key); } };
@@ -65,8 +68,10 @@ function reached(clauses: readonly Clause[], goals: readonly Term[], { library: 
     if (key === '$run/1' && !callable.size) {
       for (const key of [none, 'call/1']) { callable.add(key); reach(key); }
       named.forEach(offer);
+      if (naming) keys.forEach((_, name) => offer(name));
     }
-    if (!isCall(g) || key === '$run/1') return g;
+    if (NAMING.has(key) && !naming) { naming = true; keys.forEach((_, name) => offer(name)); }
+    if (!isCall(g) || LEAVES.has(key)) return g;
     if (sources.has(key)) { reach(key); return g; }
     if (!stored?.has(key)) unknown.add(key);
     if (changes) { reach(none); return cmp('$stored', g); }

@@ -398,3 +398,67 @@ Removals by height are built (`2bea4a2`), reviewed and merged. The report on pha
 ### What I learned
 
 - Before a pull request is called ready, its review comments have to be read, not only its checks.
+
+## Step 18: CTK-PROLOG-002 is accepted, and phase 4 begins
+
+Phase 2 is built: CTK-PROLOG-002 is merged into `ctk/logic-phase-2` (`8bd2c17`). Three agents go on with P5, P6 and D6, and a fourth writes the report on phase 2.
+
+### What I did
+
+- Read the correction of `findall/3` (`8e57483`). Each running `findall/3` has a header now, and `catch/3` notes which one it runs in. It is better than my proposal: the chain of continuations no longer contains a `findall/3` whose answers are being fetched.
+- Reran `scripts/07` (66 goals, 7 long runs, 5 with a collection at every call, on Wasm and x86-64) and `scripts/10`: no differences.
+- Merged. Three conflicts: the test counts (83 and 101), the README of `apps/prolog`, and the tasks.
+- Published the report on CTK-PROLOG-002, and uploaded its guide and the design of the built-in predicates.
+- Accepted the design of the built-in predicates (`2d0052e`) with one more step: `bagof/3`, `setof/3`, and the usual predicates on lists, which a program can define itself. No package had them.
+- Created CTK-DATALOG-005 with its brief (`3a58896`), and the brief for part B of CTK-PROLOG-003 (`c36d120`).
+
+### What I did not run
+
+- The app tests on the merged tree. The two halves of the merge share no file under `apps/` except the README, so each half has its own run. The big round at the end covers the merge.
+- Any check on AArch64 or in CI for the code of phases 2 and 3.
+
+### What should be done later
+
+- The proposals at the end of `tasks.md` are for the user.
+
+## Step 19: The design for clauses that change is accepted
+
+The store of P6 keeps a stack of the calls that can still read a clause (`e79aeb4`). A removed clause goes when the oldest of them is gone. I agreed to it without changes.
+
+### What I did
+
+- Went through the places where a clause could be given back too early: `retract/1` on the last clause, `$open` with entries above it, the record that is noted one step ahead, and the test that recognizes a lost choice point. All hold. I asked for two of the reasons as invariants with planted mistakes.
+- Uploaded the guide.
+
+### What I decided
+
+- Each run has its own database, as the design says. A Prolog prompt that keeps its clauses between two queries is a proposal for later.
+- The hash table for a known first argument belongs to P9, which needs one for its tables.
+
+## Step 20: Phase 2 has its report
+
+The report on phase 2 as a whole is published in the vault: "How long a note about memory stays true". Its author checked the numbers against the sources again.
+
+### What it corrects
+
+- The random programs of CTK-PROLOG-002: 2,082 of 2,100 were compared, and not 2,087. The guide and the diary of that ticket have the wrong sum.
+- Planted mistakes in the finished Prolog code: the recorded run covers 20 of 34. The full run is part of the big round.
+- The slowdown of the JavaScript database before its correction was 6, 13 and 16% (medians of three runs). I had written 6 to 19%, from one run.
+
+### What I learned
+
+- For each word in memory, a design should say what it states, when that becomes false, and who reads it. I ask for this in the reviews of phase 4.
+
+## Step 21: The design for removals in linear memory is accepted
+
+D6 (CTK-DATALOG-005, `b70f6ee`) keeps the old version readable during a repair: a row that goes out gets a number that is dead for all later views and alive for the version before. Giving up then needs no undoing. I accepted it with one open point.
+
+### What I found
+
+- The number for "came back unchanged" (`end + 2`) can also be written by a better value in a batch that loses nothing. It can also become false, if a still better value is found later in the batch. I asked that `settle` decides from the state at the end of the group, and for a test of each case.
+- One sentence about negated goals was the wrong way round. The JavaScript code has it right.
+- A failed batch leaves words behind, but the next batch moves to a fresh instance (`#clean` in `linear.ts`), so nobody reads them as current.
+
+### The rule for large batches
+
+`246a1f5` counts work as soon as it is certain to come. The same repairs give up as before, only sooner. Removing all edges of a random graph costs 3 to 4 times a restart instead of 14 to 16 (laptop, the ticket's own measurement). The timing on uu comes at the end of the ticket.

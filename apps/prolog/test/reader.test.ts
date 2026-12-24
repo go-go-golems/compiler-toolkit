@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Operators, readGoal, readProgram, tokenize } from '../src/reader.ts';
 import { SourceError } from '../src/index.ts';
 import { LIBRARY } from '../src/library.ts';
+import { library } from '../src/link.ts';
 import type { Position, Term } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
 import { numbers } from './random.ts';
@@ -46,7 +47,7 @@ test('tokens with their places', () => {
 
 test('the clauses of the textbook\'s reader, for every program', () => {
   for (const source of programs.filter(p => !/module/.test(p))) assert.deepEqual(ours(source), theirs(source).clauses, source);
-  assert.equal(ours(LIBRARY).length, 111);
+  assert.equal(ours(LIBRARY).length, library().length);
 });
 
 /** floats, and what only a larger subset can read */

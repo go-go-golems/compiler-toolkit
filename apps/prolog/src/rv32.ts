@@ -23,7 +23,7 @@ function load(program: MidProgram, rt: EmuRuntime): Engine & { codeBytes: number
     return Number(BigInt.asIntN(32, rt.call(f.value, xs.map(x => BigInt(x >>> 0)))[0]!));
   };
   return {
-    start: () => call('start'), redo: () => call('redo'), bench: n => call('bench', n), heap: () => call('heap'), close() {},
+    start: () => call('start'), redo: () => call('redo'), resume: () => call('resume'), bench: n => call('bench', n), heap: () => call('heap'), close() {},
     memory: () => { const { buffer, byteOffset, byteLength } = mem!.region.bytes; return new DataView(buffer, byteOffset, byteLength); },
     codeBytes: assembled.bytes.length,
   };

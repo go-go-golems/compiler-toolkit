@@ -30,6 +30,9 @@ export const variable = (name: string): Var => ({ type: 'var', name, ref: null }
 export class Symbols {
   readonly names: { name: string; arity: number }[] = [];
   readonly #index = new Map<string, number>();
+  /** where the rows of the symbol table stand, for the names that a run has made */
+  rows = 0;
+  has(name: string, arity = 0): boolean { return this.#index.has(name + '/' + arity); }
   intern(name: string, arity = 0): number {
     const key = name + '/' + arity;
     let n = this.#index.get(key);
@@ -48,6 +51,14 @@ export class Symbols {
     return value << 4 | INT;
   }
 
+  /** The name of row n. Those of the program are here, and one that the run has made is in its memory (names.ts). */
+  #nameOf(dv: DataView, n: number): string {
+    if (n < this.names.length) return this.names[n].name;
+    const load = (a: number) => dv.getInt32(a, true), row = this.rows + 16 * n, atom = load(row + 4) >>> 4;
+    if (atom !== n) return this.#nameOf(dv, atom);
+    const text = load(row + 12);
+    return Array.from({ length: load(text + 8) }, (_, i) => String.fromCodePoint(load(text + 12 + 4 * i))).join('');
+  }
   /** A term back from memory. Unbound variables keep their address as a name. A list may be as long as the heap, so this does not call itself. */
   read(dv: DataView, cell: number): Term {
     const load = (a: number) => dv.getInt32(a, true);
@@ -56,12 +67,12 @@ export class Symbols {
     for (let x = cell; ;) {
       let term: Term | undefined;
       while ((x & 3) === REF && !term) { const y = load(x); if (y === x) term = { type: 'var', name: '_G' + x, ref: null }; x = y; }
-      if (!term && (x & 3) === IMM) term = con((x & 15) === INT ? x >> 4 : this.names[x >>> 4].name);
+      if (!term && (x & 3) === IMM) term = con((x & 15) === INT ? x >> 4 : this.#nameOf(dv, x >>> 4));
       if (!term) {
         const list = (x & 3) === LIS, f = list ? 0 : load(x - STR);
         if (around.has(x)) throw Error('a term that contains itself cannot be printed');
         around.add(x);
-        open.push({ cell: x, term: { type: 'cmp', name: list ? '.' : this.names[f >>> 12].name, args: [] }, from: list ? x - LIS : x - STR + 4, arity: list ? 2 : f >>> 4 & 255 });
+        open.push({ cell: x, term: { type: 'cmp', name: list ? '.' : this.#nameOf(dv, f >>> 12), args: [] }, from: list ? x - LIS : x - STR + 4, arity: list ? 2 : f >>> 4 & 255 });
       }
       for (; term; ) {                                    // a complete term is an argument of the innermost open one
         const last = open.at(-1);

@@ -252,3 +252,23 @@ Pull request #141 has a passing `pr` verdict and a green GitHub run on the same 
 ### What should be done in the future
 
 - Phase 2 gets one pull request for both tickets, after #141 is merged.
+
+## Step 10: The design of CTK-PROLOG-002 is accepted, and `main` has a defect that is older than phase 1
+
+The guide for garbage collection and catchable errors is reviewed, and the agent builds it. While designing the collector it found that the heap can be overrun without a test. I reproduced this on `main` as it was before phase 1, so pull request #141 stays as it is and names the defect.
+
+### What I did
+
+- `scripts/08-heap-overrun-by-returns.mjs` (`sources/07-heap-overrun-by-returns.txt`): with the default sizes, a recursion of 800,000 levels whose clauses write `g/21` after their recursive call answers `no`. The right answer is `yes`, or an error for full memory. Same outcome before and after phase 1.
+- `scripts/07-iso-errors-and-long-runs.mjs` (`sources/06-iso-errors-and-long-runs.txt`): 66 goals from the standard and 12 long programs whose results are computed in JavaScript, on the prototype, Wasm and native. No difference.
+- Decided the four questions of the guide (Section 22 there).
+
+### What didn't work
+
+- In the first run 17 of my goals "differed". The app shows an uncaught `error(E, _)` as `E`, as it does since phase 1, and my expectations had the whole term. One difference was real: `rem` does not exist yet.
+- The interpreter did not finish the long programs in 200 seconds. The script leaves them out there.
+
+### What should be done in the future
+
+- Proposal for a ticket of its own, to be decided by the user: the backends save registers at the entry of a function even if only a cold block needs them. On RV32 this makes `primes` 17% slower with the prototype.
+- `rem` belongs to P5.

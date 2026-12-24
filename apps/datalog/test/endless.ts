@@ -111,3 +111,36 @@ export function origins(seed: number, graphs: number) {
   }
   return done;
 }
+/**
+ * All distances of random graphs beside three loops, through batches that add edges, and then ones that also remove some.
+ * A height for each node makes many weights negative, and leaves the length of every circle as it was: not below 0.
+ */
+export function shortest(seed: number, graphs: number) {
+  const { int, list, pick } = random(seed), done = { graphs: 0, batches: 0, rows: 0, 'negative weights': 0, better: 0, removed: 0 };
+  const compiled = (['min', 'max'] as const).map(best => withMid(datalog.compiler(
+    `d(X, Y, ${best}(W)) :- w(X, Y, W). d(X, Z, ${best}(C + W)) :- d(X, Y, C), w(Y, Z, W).`, s => s.input('w', 3)), { rows: 16 }));
+  for (let i = 0; i < graphs; i++) {
+    const k = i % 2, sign = k ? -1 : 1, nodes = 3 + int(6), height = list(nodes, () => int(20)), now = new Map<string, readonly number[]>();
+    const db = datalog.open(compiled[k].get('program')), linear = open(compiled[k].get('mid'), { engine: 'mid' });
+    for (let batch = 0; batch < 8; batch++) {
+      const added = list(1 + int(4), () => { const [a, b] = [int(nodes), int(nodes)]; return [a, b, int(10) + height[b] - height[a]]; });
+      const removed = batch < 5 ? [] : list(1 + int(3), () => pick([...now.values()]));
+      for (const e of removed) now.delete(e.join());
+      for (const e of added) now.set(e.join(), e);
+      const row = ([a, b, w]: readonly number[]) => [a, b, sign * w].map(BigInt);
+      db.apply(b => { for (const e of removed) b.remove('w', ...row(e)); for (const e of added) b.insert('w', ...row(e)); });
+      if (batch < 5) linear.apply(b => { for (const e of added) b.insert('w', ...row(e)); });
+      const d = list(nodes, () => Array<number>(nodes).fill(Infinity));
+      for (const [a, b, w] of now.values()) d[a][b] = Math.min(d[a][b], w);
+      for (let v = 0; v < nodes; v++) for (let a = 0; a < nodes; a++) for (let b = 0; b < nodes; b++) d[a][b] = Math.min(d[a][b], d[a][v] + d[v][b]);
+      const want = sorted(d.flatMap((to, a) => to.flatMap((w, b) => w === Infinity ? [] : [row([a, b, w])])));
+      for (const x of batch < 5 ? [db, linear] : [db]) assert.deepEqual(sorted(x.relation('d').rows()), want, `graph ${i} after batch ${batch}`);
+      done.batches++;
+      done.rows += want.length;
+      done['negative weights'] += added.filter(e => e[2] < 0).length;
+      if (batch < 5) done.better += db.changes('d').removed.length; else done.removed += db.changes('d').removed.length;
+    }
+    done.graphs++;
+  }
+  return done;
+}

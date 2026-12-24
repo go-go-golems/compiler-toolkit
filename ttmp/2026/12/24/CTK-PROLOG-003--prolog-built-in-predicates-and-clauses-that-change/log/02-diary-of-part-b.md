@@ -284,16 +284,21 @@ Both halves are in one program now. Section 10 of the guide had listed where the
 - One value `none` in `compile.ts` is the slot for all names without a compiled predicate.
 - `'$skeleton'` is gone. `dynamic/1` and `abolish/1` use `functor/3`, and with it most of my own checks of names and numbers went, too.
 - Three tests in `test/store.test.ts`, and three mistakes for them in `scripts/34-planted-mistakes.ts`.
+- The earlier rows of the planted mistakes again, first their random programs and then their fixed tests.
 
 ### Why
 - The goals of the store did not become rows of `DIRECT`: `$first`, `$next` and `$fetch` need code of their own in any case, and for the other goals the table would be longer than the five lines that they have now.
 
 ### What worked
-- The three tests passed at their first run.
+- `scripts/37-random.ts 9000 60` on the merged code: 68 programs agree, 2 do not end in the reference (`sources/37-random.txt`).
+- The conformance table: 187 of 210, as in part A.
 
 ### What didn't work
 - `src/goals.ts(33,47): error TS2741: Property 'skeleton' is missing in type …`: git had kept the declaration of a function that both sides no longer had. The type check found it.
 - The timing request was sent with `--detach` and the configuration unlinked afterwards, so `gate -- wait` did not fetch the results. They are copied from `uu:ctk-uu/results/`.
+
+- The three tests passed at their first run, and one of them did not test what it was for. The mistake "the image of the store is made last" passed everything. The query `f(E), X is E` changes nothing, so the program has no store and `f/1` is compiled. With `f(E), X is E, retractall(p(0))` the mistake gives `error type_error(evaluable,max/2)`, and the merged code gives `X = 2`.
+- I wanted to keep the fixed tests of the earlier rows from the first script. Three of these rows ran again, and one had named a test that does not fail ("a full store keeps the side area" and "a call sees"): the old limit was three times the normal time and five seconds, on a laptop that got busier. So I ran the fixed tests of the other nine again, too.
 
 ### What I learned
 - Section 10 said that `start` of part A sets the end of the rows back. It does not, and must not: terms of the program's text do not depend on it, but the rows are linked into chains and buckets. So the rows stay, and only what the store knows about them goes.

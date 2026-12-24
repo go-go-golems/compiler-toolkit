@@ -151,10 +151,10 @@ test('a stored clause and the built-in predicates', () => {
     :- dynamic(f/1).  f(max(1, 2)).  f(X) :- X is min(7, 4) + 1.
     :- dynamic(foo/1).  foo(X) :- X == 1, atom_length(abc, N), N @> 2, X =.. L, L = [_|_].`;
   const body = 'A==1,atom_length(abc,_A),_A@>2,A=.._B,_B=[_C|_D]';
-  // a stored clause is the only place with these functions: they are compiled for it
-  for (const [goal, want] of [['f(E), X is E', 'E = max(1,2), X = 2 ; E = 5, X = 5'],
+  // A stored clause is the only place with these functions: they are compiled for it. Without `retractall/1` the program would have no store
+  for (const [goal, want] of [['f(E), X is E, retractall(p(0))', 'E = max(1,2), X = 2 ; E = 5, X = 5'],
     // goals of the clause that would be code in line if it were compiled
-    ['clause(foo(A), B)', `B = (${body})`], ['retract((foo(A) :- B)), \\+ foo(1)', `B = (${body})`], ['foo(1)', 'yes'], ['foo(2)', 'no'],
+    ['clause(foo(A), B)', `B = (${body})`], ['retract((foo(A) :- B)), \\+ foo(1)', `B = (${body})`], ['foo(1), retractall(p(0))', 'yes'], ['foo(2), retractall(p(0))', 'no'],
     ['assertz((g(X) :- X @< b, functor(X, N, 0), atom_length(N, 1))), g(a), clause(g(Y), B)', 'B = (Y@<b,functor(Y,_A,0),atom_length(_A,1))'],
     // one of the predicates that a program can define itself: this one does
     ['append(X, Y, Z), retract(append(X, Y, Z)), assertz(append(1)), \\+ append(_, _, _)', 'X = a, Y = b, Z = c'], ['assertz(member(1, 2))', 'error permission_error(modify,static_procedure,member/2)'],

@@ -1,3 +1,9 @@
 mid                              46 programs agree, 99 answers, 5 errors, 27 clauses were waiting at an answer; 4 do not end in the reference; 19 s
 mid  a collection at every call  15 programs agree, 61 answers, 1 errors, 2 clauses were waiting at an answer; 0 do not end in the reference; 22 s
 wasm                             25 programs agree, 62 answers, 2 errors, 28 clauses were waiting at an answer; 0 do not end in the reference; 20 s
+
+After the merge with part A (`6aa9280`), seeds from 9000:
+
+mid                              35 programs agree, 107 answers, 1 errors, 19 clauses were waiting at an answer; 0 do not end in the reference; 18 s
+mid  a collection at every call  15 programs agree, 35 answers, 2 errors, 11 clauses were waiting at an answer; 0 do not end in the reference; 23 s
+wasm                             18 programs agree, 43 answers, 0 errors, 0 clauses were waiting at an answer; 2 do not end in the reference; 22 s

@@ -411,13 +411,14 @@ The two halves of this ticket were built at the same time, and then merged. Thes
 
 A function of the tests, `test/store.ts`, reads the memory of an engine and checks 1 to 6.
 
-**A mistake for each of the last two.** `scripts/34-planted-mistakes.ts` changes one thing at a time in a copy of the app. Its output is `sources/34-planted-mistakes.txt`.
+**A mistake for each of the last three.** `scripts/34-planted-mistakes.ts` changes one thing at a time in a copy of the app. Its output is `sources/34-planted-mistakes.txt`.
 
 | Mistake | First random program of 200 that shows it | Tests that fail |
 | --- | --- | --- |
 | 9: `$erase` begins with `settle` | none; with a collection at every call the sixth one | a call sees … |
-| 10: `$next` runs when the call comes back | 47 | a call sees …, no clause is kept … |
+| 10: `$next` runs when the call comes back | 47 | a call sees …, no clause is kept …, a large clause … |
 | 10: `$open` runs when the call comes back | 34 | a call sees …, no clause is kept …, a loop that changes … |
+| 11: `start` leaves the entries of names that the last run has made | none, because these programs make no names | a run forgets … |
 | `$open` runs after `$fetch` | none | none, and it is no mistake |
 
 The mistake of 9 passed all tests at first. The memory of a block keeps its contents after it was given back, so `died` was right by accident. With `collect: 'stress'`, `$release` and `$pop` overwrite what they give back with -1, which means "never removed" in the place of `died`. Then the mistake destroys the lists of the store.

@@ -1,6 +1,6 @@
 // Each part of the store on which the answers or the memory depend is left out or done in the wrong order, one at a time, in a copy of
 // the app. Which random program is the first one that shows it, and which of the app's own tests fail?
-//   node --conditions=ctk-source --stack-size=4000 34-planted-mistakes.ts [COUNT] [PART/PARTS] [NAME,…]
+//   node --conditions=ctk-source --stack-size=4000 34-planted-mistakes.ts [COUNT] [PART/PARTS] [NAME,…] [TEST,…]
 // The app comes from a commit (COMMIT, by default HEAD), once, at the start. So the worktree can change while this runs. First the app
 // runs without a mistake, and if anything fails then, nothing else is run.
 // If none of COUNT programs shows a mistake, a fifth of them runs again with a collection at every call, where the store also
@@ -47,9 +47,9 @@ const MISTAKES: [string, Change[]][] = [
   ['merge: a new name has the slot of `$none/1` also if there is a store', [['compile.ts', "const none = slots.get('$stored/1') ?? slots", "const none = slots"]]],
 ];
 /** the app's tests whose programs are fixed */
-const TESTS = ['a stored body', 'a call sees', 'no clause is kept', 'a loop that changes', 'a full store', 'a large clause', 'a program that changes no', 'a run forgets', 'names that the run', 'a stored clause and'];
+const ALL = ['a stored body', 'a call sees', 'no clause is kept', 'a loop that changes', 'a full store', 'a large clause', 'a program that changes no', 'a run forgets', 'names that the run', 'a stored clause and'];
 type Result = 'right' | 'wrong' | 'stopped';
-const [count = '200', part = '0/1', only = ''] = process.argv.slice(2);
+const [count = '200', part = '0/1', only = '', tests = ''] = process.argv.slice(2), TESTS = ALL.filter(t => tests.split(',').some(x => t.includes(x)));
 if (process.env['PLANTED']) await one(process.env['PLANTED'], process.argv[2], +process.argv[3], +process.argv[4]);
 else {
   const app = fileURLToPath(new URL('../../../../../../apps/prolog/', import.meta.url)), git = (...args: string[]) => execFileSync('git', ['-C', app, ...args], { encoding: 'utf8' }).trim();
@@ -59,7 +59,8 @@ else {
   mkdirSync(clean);
   execFileSync('bash', ['-c', 'git -C "$1" archive "$2:apps/prolog" src test bench | tar -x -C "$3"', 'bash', git('rev-parse', '--show-toplevel'), commit, clean]);
   cpSync(fileURLToPath(import.meta.url), self);
-  for (const [name, changes] of MISTAKES) for (const [file, from] of changes) { const n = readFileSync(`${clean}src/${file}`, 'utf8').split(from).length - 1; if (n !== 1) throw Error(`${name}: ${n} times ${from}`); }
+  const chosen = MISTAKES.filter(([name]) => only.split(',').some(x => name.includes(x)));
+  for (const [name, changes] of chosen) for (const [file, from] of changes) { const n = readFileSync(`${clean}src/${file}`, 'utf8').split(from).length - 1; if (n !== 1) throw Error(`${name}: ${n} times ${from}`); }
 
   const test = (t: string) => (dir: string, limit: number) => node(['--test-name-pattern=' + t, `${dir}test/store.test.ts`], limit, { NODE_TEST_CONTEXT: undefined, TK_CHECKS: '0' });          // without `--test`, whose own process would go on when it is stopped
   const program = (kind: string, i: number) => (dir: string, limit: number) => node([self, kind, String(i), String(i + 1)], limit, { PLANTED: dir });
@@ -75,8 +76,8 @@ else {
   if (!k) console.log(`apps/prolog at ${commit}\n\n| Left out or changed | The first of ${count} random programs that shows it | Tests that fail |\n|---|---|---|`);
   console.error(`${commit} without a mistake: everything is right, in ${((performance.now() - start) / 1000).toFixed(0)} s; the tests took ${normal.map(t => (t / 1000).toFixed(0)).join(', ')} s`);
 
-  for (const [i, [name, changes]] of MISTAKES.entries()) {
-    if (i % parts !== k || !only.split(',').some(x => name.includes(x))) continue;
+  for (const [i, [name, changes]] of chosen.entries()) {
+    if (i % parts !== k) continue;
     const copy = `${folder}${i}/`;
     cpSync(clean, copy, { recursive: true });
     for (const [file, from, to] of changes) { const s = readFileSync(`${copy}src/${file}`, 'utf8'); writeFileSync(`${copy}src/${file}`, s.replace(from, () => to)); }

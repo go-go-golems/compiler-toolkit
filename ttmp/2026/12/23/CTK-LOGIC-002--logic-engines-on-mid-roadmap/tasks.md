@@ -16,7 +16,7 @@
 - [x] P1 RV32 engine (CTK-PROLOG-001)
 - [x] P2 Reader, writer, programs as text (CTK-PROLOG-001)
 - [x] P3 Library, cuts in control constructs, call/N (CTK-PROLOG-001)
-- [ ] Pull request for phase 1: verdict `pr`, GitHub CI
+- [x] Pull request for phase 1: verdict `pr`, GitHub CI ([#141](https://github.com/go-go-golems/compiler-toolkit/pull/141), r12294)
 - [x] Vault reports for CTK-DATALOG-002 and CTK-PROLOG-001
 
 ## Phase 2: robust core

@@ -233,3 +233,22 @@ Both agents wrote their project reports for the vault. I read them against the c
 ### What should be done in the future
 
 - Find out why native `tak` is 3.6% slower.
+
+## Step 9: Phase 1 is ready to merge, and the design of CTK-DATALOG-003 is accepted
+
+Pull request #141 has a passing `pr` verdict and a green GitHub run on the same commit, so it is ready for the user to merge. Phase 2 continues on `ctk/logic-phase-2`, which starts from it.
+
+### What I did
+
+- r12118 passed on tree d4579255d88fdb34, with six recommended items left out for lack of time. Two commits with documents followed, so I asked again for the final tree: r12294 passed after 26 minutes, with all recommended items.
+- Reviewed the design of negation and best values. `scripts/06-naive-negation-best.mjs` compares both databases with a naive evaluator: 1,681 programs and 9,712 batches on the prototype, no difference (`sources/05-naive-negation-best.txt`, on `ctk/datalog-003`).
+
+### What didn't work
+
+- `p(min(C)) :- s(X, C).` stops `lower` in the prototype: `verify-ssa: insert p: 1 problem %21 (i32.add) in other6 uses %1, which does not dominate it`. It goes back to the agent as a test and a fix.
+- My generator missed a planted mistake at first (`settle` without the comparison of values). It rarely negated the very row that another goal had read. After that change, seed 1 finds it.
+- One of my commands contained `cat >> /dev/null` without input and waited forever. I first took it for an endless program.
+
+### What should be done in the future
+
+- Phase 2 gets one pull request for both tickets, after #141 is merged.

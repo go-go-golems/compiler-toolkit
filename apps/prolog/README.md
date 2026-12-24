@@ -12,7 +12,7 @@ X = [1], Y = [2]
 X = [1,2], Y = []
 ```
 
-It is the start of a compiler. A Prolog system also has `assert/1`, large integers, floats, many more built-in predicates and woken goals, and these are missing here.
+It is the start of a compiler. A Prolog system also has large integers, floats, many more built-in predicates and woken goals, and these are missing here.
 
 - A number outside the subset is refused when the text is read. Integers have 28 bits, and an intermediate result may have 32.
 - A mistake at run time is an error of the standard, which [`catch/3` takes](#errors).
@@ -61,7 +61,7 @@ It prints an answer on each line, `...` if the limit has stopped it, and `no` if
 - **One test at each predicate's entry** compares the heap's top with its limit. The collector starts there, and woken goals and an interrupt can share it. A continuation that has written cells tests before it returns.
 - **Tests in front of a cut** run before a choice point is made, if the head binds nothing.
 
-[reader.ts](src/reader.ts) makes clauses from a text, [link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref`, `$unify` and `$undo`, and [collect.ts](src/collect.ts) and [side.ts](src/side.ts) are the collector and the copies outside of the heap.
+[reader.ts](src/reader.ts) makes clauses from a text, [link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref`, `$unify` and `$undo`, [collect.ts](src/collect.ts) and [side.ts](src/side.ts) are the collector and the copies outside of the heap, and [store.ts](src/store.ts) has the clauses that change.
 
 ## Goals as terms
 
@@ -103,13 +103,31 @@ Each of them is the first argument of `error/2`, whose second one is a variable.
 - **The machine finds the `catch/3` that is still running along the chain of continuations.** There is no list of catchers, so a goal that has been left needs no clean-up.
 - **Arithmetic is compiled to the fast case.** When an operand is no integer, or a result has no room, the expression is computed again as a term by `$eval` in [goals.ts](src/goals.ts), which knows all errors and their order.
 
+## Clauses that change
+
+`assertz/1`, `asserta/1`, `retract/1`, `retractall/1`, `abolish/1`, `clause/2` and `dynamic/1` follow the standard. **Each run has a database of its own.** It begins with the clauses of the text, and what it changes is gone when the query is closed. In other systems `assertz/1` changes the program for all later queries, here it does not: two queries of one program never see each other's changes, and a query that is asked again gives the same answers. The next answer of the same query does see the changes, because going back does not undo them.
+
+```prolog
+:- dynamic(count/1).
+count(0).
+next(N) :- retract(count(M)), !, N is M + 1, assertz(count(N)).
+```
+
+- **A call sees the clauses that were there when it began.** `p(X), assertz(p(9))` ends, and a clause that is removed while a call reads its predicate is still tried by that call.
+- **A clause is a copy in the store**, an area outside of the heap ([store.ts](src/store.ts)). The collector never looks at it. Nothing is compiled for a predicate that can change: a call of it unifies the copies of its clauses one by one and runs their bodies as goals.
+- **A clause that is removed is given back as soon as no call can read it.** A second stack has the calls that can come back for more clauses, and a removed clause waits for the oldest of them that can still see it. So `next/1` in a loop of a million steps has one clause in the store at any time.
+- **The kind of the first argument** is noted with each clause. Clauses that it rules out are passed over, so a call whose other clauses cannot match leaves no choice point.
+- `dynamic/1` makes a predicate that can change, in the text or as a goal, and so do `assertz/1`, `asserta/1` and `retractall/1` for a predicate that does not exist. Any other predicate is fixed: `assertz/1` and `retract/1` throw `permission_error(modify, static_procedure, Name/Arity)`, and `clause/2` throws `permission_error(access, private_procedure, Name/Arity)`.
+- The option `storeBytes` (64 MB) is the size of the store. A full store is a `resource_error(memory)` that a program can catch, and nothing is half added.
+- A program that calls none of these predicates has no store and no code for it.
+
 ## Memory
 
 [collect.ts](src/collect.ts) collects the heap when it is full. It marks the cells that the run can still read, and slides them together. The cells keep their order, because an address says how old a variable is, and where the heap ended when a choice point was made.
 
 - The registers of a call, the query's variables, the environments and the choice points are the roots. For each table slot the program has a list of the words that the code behind it still reads. A variable that no goal needs any more keeps nothing.
 - A variable that got its value after a choice point, and that only this value would keep, loses it, and its entry on the trail goes. So a loop with a cut in every step has a short trail.
-- `prolog.open(text, { compile: options })` sets the sizes: `heapBytes` (64 MB), `envBytes`, `choiceBytes` and `sideBytes`. `first` is how many cells a program may write before its first collection. `collect: false` leaves the collector out, which saves 3 KB of Wasm.
+- `prolog.open(text, { compile: options })` sets the sizes: `heapBytes` (64 MB), `envBytes`, `choiceBytes`, `sideBytes` and `storeBytes`. `first` is how many cells a program may write before its first collection. `collect: false` leaves the collector out, which saves 3 KB of Wasm.
 - `collect: 'stress'` is for tests: it collects at every call, and overwrites everything that is given up. A mistake shows at once then. With `watch: true` the import `prolog.watch` is called around each collection, and [collector.ts](test/collector.ts) compares what is left with a simple walk in JavaScript.
 
 ## Evidence

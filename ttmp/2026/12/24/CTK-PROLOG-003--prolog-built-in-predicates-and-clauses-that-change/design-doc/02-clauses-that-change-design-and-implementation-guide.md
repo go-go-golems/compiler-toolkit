@@ -96,8 +96,9 @@ Two facts matter for the design below. First, the choice stack is in the order o
 The implementation guide of the roadmap (its Section 14) gives each dynamic predicate a compiled clause, `n(X) :- '$barrier'(B), clause(n(X), Body), '$goal'(Body, B)`. This design does without it. The linker replaces the call `n(X)` in a compiled clause by `'$stored'(n(X))`, and one library predicate serves all of them:
 
 ```prolog
-'$stored'(G) :- '$first'(G, R, T), !, '$barrier'(B), '$clauses'(R, T, G, Body, _), '$goal'(Body, B).
-'$stored'(G) :- '$kind'(0, G), '$indicator'(I, G), throw(error(existence_error(procedure, I), _)).
+'$stored'(G) :- '$first'(G, R, T), !, '$barrier'(B), '$next'(R, T, G, N), '$run_clause'(N, R, T, G, B).
+'$stored'(G) :- '$changes'(G), !, fail.                           % it can change, and has no clause for this goal
+'$stored'(G) :- '$none'(G).                                       % throws the existence_error
 ```
 
 The compiled clause would build the term `n(X)` as well, so nothing is lost. The gain is that a predicate which appears at run time is no special case. `$run(G)` finds the slot of `$stored/1` in the row of every name that is not static, and the goal is there already.
@@ -118,7 +119,7 @@ link(clauses, goals):
     return reach(dynamic and unknown predicates are stored)
 ```
 
-The second pass reaches everything that the first one reaches. A stored body can call whatever its names say, so all names in the clauses of dynamic predicates count as mentioned, and `$run` is there. A program without these goals pays nothing: the code of the seven programs of the last ticket has to stay the same, byte for byte, which is a cheap check here and no rule.
+The second pass reaches everything that the first one reaches. A stored body can call whatever its names say, so all names in the clauses of dynamic predicates count as mentioned, and `$run` is there. A program without these goals has no store, no areas for it and no function of it. `scripts/33-programs-without-changes.ts` compared the seven programs of the last ticket once, byte for byte, as a check while building; it is no test of the suite. Two are the same, and five have seven bytes more, because `$copy` has a second parameter now, and errors of arithmetic use it.
 
 ### 4.3 A predicate that no compiled clause mentions
 
@@ -137,7 +138,7 @@ PROC   0 kind     0: unknown, 1: dynamic, 2: static
       12 reader   the newest call that can still come back for more clauses, or 0
 ```
 
-An entry of zeros is a predicate that nobody knows, so a new row needs no work. The compiler writes `kind` 2 for every name that the program defines without `dynamic`, and for every name of the library.
+An entry of zeros is a predicate that nobody knows, so a new row needs no work. The compiler writes `kind` 2 for every predicate that the program defines without `dynamic`, and for every one of the library. Each of them gets a row for this, also if no term of the program has its name: `dynamic(atom/1)` has to find out that it may not do that.
 
 ## 5. The store
 
@@ -167,18 +168,19 @@ From word 48 on the record is what `$copy` makes: every address in it leads into
 
 ```
 $insert(head, body, atEnd):                     // head is callable, body has been through $body
-    proc = the PROC of the head's row
-    if proc.kind = 2: throw permission_error(modify, static_procedure, Name/Arity)
     s = $copy([head | body])                    // at the end of the side area; full: resource_error
     n = its size; the side area ends at s again
-    r = $allocate(48 + n)                       // no room: resource_error
+    r = $allocate(48 + n)
+    if there is no room: settle(), and once more; still none: resource_error
     move the copy to r + 48 and add the distance to each address
-    proc.kind = 1
+    proc = the PROC of the head's row;  proc.kind = 1
     now += 1;  r.born = now;  r.died = never;  r.key = key(head)
     link r into the list
 ```
 
 The copy goes through the side area because its size is not known before. Moving it costs one addition for each cell. Everything that can fail comes before the first change of the predicate, so a clause is there completely or not at all. After an error the side area ends where it ended before, and the answers of a `findall/3` that is running are not touched.
+
+The library asks before it whether the predicate is static.
 
 `asserta/1` puts the record directly in front of `proc.first`. `assertz/1` puts it behind `proc.last`. Section 6.3 says why these two places are right.
 
@@ -217,22 +219,20 @@ A counter `now` grows by one with each change. A clause notes the change that ad
 ### 6.2 The library's loop
 
 ```prolog
-'$clauses'(R, T, H, B, F) :- '$next'(R, T, H, N), '$pick'(N, R, T, H, B, F).
-
-'$pick'(0, R, _, H, B, R) :- !, '$fetch'(R, H, B).
-'$pick'(_, R, T, H, B, R) :- '$open'(T), '$fetch'(R, H, B).
-'$pick'(N, _, T, H, B, F) :- '$clauses'(N, T, H, B, F).
+'$run_clause'(0, R, _, G, B) :- !, '$fetch'(R, G, Body), '$goal'(Body, B).
+'$run_clause'(_, R, T, G, B) :- '$open'(T), '$fetch'(R, G, Body), '$goal'(Body, B).
+'$run_clause'(R, _, T, G, B) :- '$next'(R, T, G, N), '$run_clause'(N, R, T, G, B).
 ```
 
-R is the record that is used now, and N the next one that the call can use, or 0. The loop looks for N before it uses R. So behind the last clause there is no choice point: `$pick(0, …)` chooses its first clause by the first argument. T is the entry of the reader.
+The arguments are the next record that the call can use, or 0; the record that is used now, R; the entry of the reader, T; the goal; and the barrier for a cut in the body. The loop looks for the next record before it uses R. So behind the last clause there is no choice point: the first argument 0 chooses the first clause of the loop. `clause/2` and `retract/1` have the same loop with the name `$read_clause`. It gives the body and the record to its caller and runs nothing.
 
-`$next` also asks for room in the heap for the copy of R. The call of `$pick` that follows is where the collection runs, if one is needed (Section 8.3 of the guide of CTK-PROLOG-002). `$fetch(R, H, B)` then moves the copy into the heap and unifies its two cells with H and B.
+`$next` also asks for room in the heap for the copy of R. The call of the loop that follows is where the collection runs, if one is needed (Section 8.3 of the guide of CTK-PROLOG-002). `$fetch(R, H, B)` then moves the copy into the heap and unifies its two cells with H and B.
 
 ### 6.3 Which calls are still reading?
 
 A removed clause must stay as long as a call can come back for it. The hard part is to know when that has ended, because a choice point can vanish without a word: by a cut, by an error, or because the host stops asking. Walking through all choice points finds the calls, but it costs time for each frame of the stack.
 
-This design keeps a second stack, the **readers**. Each entry is a call that has left a choice point in `$pick`:
+This design keeps a second stack, the **readers**. Each entry is a call that has left a choice point in the library's loop:
 
 ```
 READER  0 now      64 bits: the counter when the call began
@@ -256,7 +256,7 @@ settle():
         for each record r in e.waiting: take r out of its list; $release(r)
 ```
 
-`$first` and `$erase` call `settle`, and so does `$allocate` before it gives up. The other goals of the loop:
+`$first` and `$erase` call `settle`, and so does `$insert` when it finds no room. The other goals of the loop:
 
 ```
 $first(goal) -> record, T:
@@ -274,7 +274,7 @@ $open(T):                                       // the newest choice point is th
     T.choice = B;  T.alt = the word alt of that choice point
 ```
 
-If the call goes on with its next clause, it keeps its entry. This is not only faster. The record that it reads next may be in the list `waiting` of this very entry. `settle` would give it back just before `$fetch` reads it. Between the moment when `$pick` leaves its choice point and `$open` or `$fetch`, nothing calls `settle`.
+If the call goes on with its next clause, it keeps its entry. This is not only faster. The record that it reads next may be in the list `waiting` of this very entry. `settle` would give it back just before `$fetch` reads it. Between the moment when the loop leaves its choice point and the `$fetch` behind it, nothing calls `settle`.
 
 ### 6.4 Removing a clause
 
@@ -332,26 +332,31 @@ It does not save the walk. A predicate with 10,000 facts and a call with a known
 ## 8. The predicates
 
 ```prolog
-clause(H, B) :- '$first'(H, R, T), '$no_number'(B), !, '$clauses'(R, T, H, B, _).
-clause(H, B) :- '$readable'(H, B), fail.                                          % the errors
+clause(H, B) :- integer(B), !, '$head'(H), throw(error(type_error(callable, B), _)).
+clause(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, _).
+clause(H, _) :- '$head'(H), '$static'(H), '$fixed'(access, private_procedure, H).
 
 asserta(C) :- '$parts'(C, H, B), '$add_clause'(B, H, 0).
 assertz(C) :- '$parts'(C, H, B), '$add_clause'(B, H, 1).
-'$add_clause'(B, H, Z) :- '$body'(G, B), '$insert'(H, G, Z).
+'$add_clause'(B, H, Z) :- '$body'(G, B), '$put_clause'(G, H, Z).
+'$put_clause'('$wrong'(G), _, _) :- !, throw(error(type_error(callable, G), _)).
+'$put_clause'(_, H, _) :- '$static'(H), !, '$fixed'(modify, static_procedure, H).
+'$put_clause'(G, H, Z) :- '$insert'(H, G, Z).
 
 retract(C) :- '$parts'(C, H, B), '$retract'(H, B).
-'$retract'(H, B) :- '$first'(H, R, T), !, '$clauses'(R, T, H, B, F), '$erase'(F).
-'$retract'(H, _) :- '$changeable'(H), fail.                                       % the errors
+'$retract'(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F), '$erase'(F).
+'$retract'(H, _) :- '$static'(H), '$fixed'(modify, static_procedure, H).
 
-retractall(H) :- '$parts'(H, H, _), '$declare'(H), '$clauses of H', '$erase'(F), fail.
-retractall(_).
+retractall(H) :- '$head'(H), '$retractall'(H).
+'$retractall'(H) :- '$retract'(H, _), fail.
+'$retractall'(H) :- '$declare'(H).
 ```
 
-This is a sketch: the exact text is in `library.ts`. `'$parts'(C, H, B)` takes a clause apart, gives the body `true` to a fact, and throws the errors of a head that is a variable or a number.
+`'$parts'(C, H, B)` takes a clause apart, gives the body `true` to a fact, and throws the errors of a head that is a variable or a number. `'$fixed'(Action, Type, H)` throws the `permission_error`.
 
-**When is a body converted?** Once, in `$add_clause`, by the same `$body` that `call/1` uses. It copies the control constructs, writes `call(X)` for a variable, and finds a number in the place of a goal. The store has the converted body. So a call of a stored clause goes directly to `$goal`, and `clause/2` gives back the converted body. The standard asks for the same. The bodies of the program text are converted by the compiler when it writes the image.
+**When is a body converted?** Once, in `$add_clause`, by the same `$body` that `call/1` uses. It copies the control constructs, writes `call(X)` for a variable, and finds a number in the place of a goal. The store has the converted body. So a call of a stored clause goes directly to `$goal`, and `clause/2` gives back the converted body. The standard asks for the same. The bodies of the program text are converted by the compiler when it writes the image. There is one difference: the reader of the text makes a list of the goals of a clause, so for `p :- (a, b), c.` in the text `clause(p, B)` gives `(a, (b, c))`. A clause that `assertz/1` adds keeps the form of its body.
 
-**A cut** in a stored body arrives at `$goal(!, B)` with the barrier that `$stored` took at its beginning. That is the choice point in front of the call, so the cut removes the choice point of `$pick`, and with it the other clauses of this predicate and nothing else.
+**A cut** in a stored body arrives at `$goal(!, B)` with the barrier that `$stored` took at its beginning. That is the choice point in front of the call, so the cut removes the choice point of the loop, and with it the other clauses of this predicate and nothing else.
 
 **`abolish(p/1)`** removes each clause with `$erase` and sets `kind` to 0. Calls that are still reading keep what they see.
 
@@ -373,12 +378,12 @@ Part A lets rows appear while a program runs, with `$symbol(name, arity)` and a 
 | --- | --- |
 | The slot in a new row | Part A writes the slot of `$none/1`. In a program with a store it has to be the slot of `$stored/1`. Both come from the same set `callable`, so this is one line |
 | The entry `PROC` of a new row | Its memory is zero, which means "unknown". Nothing to do. But a second `start` of the same engine must clear the entries of rows that the first one made. `start` of part A sets the end of the rows back, and the loop that clears them stands next to it |
-| `dynamic/1` and `abolish/1` with a name that is computed | They call `$symbol`. Until the merge a function `$row_of(name, arity)` walks the chain and finds only rows that the program's text makes necessary. `foo/3` written in the program counts as a mention of the predicate `foo/3` |
+| `dynamic/1` and `abolish/1` with a name that is computed | They call `$symbol`. Until the merge the goal `'$skeleton'(Goal, Name, Arity)` makes a goal with new variables. It walks the chain and finds only rows that the program's text makes necessary. `foo/3` written in the program counts as a mention of the predicate `foo/3` |
 | Names at run time and permission errors | `kind` 2 is written for each static name that has a row. Part A compiles every predicate of a program that makes names, so all of them have rows |
 | `$body` | It uses the work stack in part A. The code behind "no room" in `compile.ts` calls `call/1` again. This ticket makes it call the predicate that is being compiled, whatever it is |
 | `DIRECT`, the table of goals that are functions | The goals of the store are functions of the machine with cells as arguments, and most could be rows of that table. This is a clean-up after the merge |
 
-`current_op/3` and `current_prolog_flag/2`, which part A leaves to this one, can be written with `$first` and `$clauses` over a table that the compiler puts into the store. They are not built here.
+`current_op/3` and `current_prolog_flag/2`, which part A leaves to this one, can be written with `$first` and `$read_clause` over a table that the compiler puts into the store. They are not built here.
 
 ## 11. Invariants
 
@@ -388,8 +393,8 @@ Part A lets rows appear while a program runs, with `$symbol(name, arity)` and a 
 4. Entries of the readers that are over stand only at the top, and `settle` removes them (with the one accident of Section 6.3).
 5. For each predicate, `reader` and the links `before` lead through exactly its entries, from new to old, and `now` never grows on the way.
 6. A record with `died` is in exactly one list `waiting`, or it is being given back.
-7. Between the choice point of `$pick` and the `$fetch` behind it, nothing calls `settle`.
-8. The area of the readers cannot run over: an entry has 40 bytes, and the frame of `$pick`'s choice point has 48.
+7. Between the choice point of the loop and the `$fetch` behind it, nothing calls `settle`.
+8. The area of the readers cannot run over: an entry has 40 bytes, and the frame of the loop's choice point has 44 or 48.
 
 A function of the tests, `test/store.ts`, reads the memory of an engine and checks 1 to 6.
 
@@ -444,11 +449,13 @@ A table of P9 keeps the answers of a goal and has to add an answer, to find whet
 
 Two things are missing for tables: finding a record by a whole term, which needs a hash table, and a call that does see what is added behind it. The latter is `next` with a counter of "always".
 
+The hash table belongs to P9, and it should then serve the calls of dynamic predicates, too. Today a call with a known first argument walks over all records of its predicate (Section 7), 10,000 of them if there are 10,000 facts. Whoever builds the table for P9 should choose its key such that `$first` and `$next` can use it with the kind of the first argument: a chain of the records with the same `key`, in the order of the clauses, and one for the records whose `key` is 0.
+
 ## 15. Files, steps and tests
 
 | File | What changes |
 | --- | --- |
-| `src/store.ts` (new) | `PROC`, `REC`, `READER`; the functions `$first`, `$next`, `$open`, `$bring`, `$insert`, `$erase`, `$settle`, `$allocate`, `$release`; the image |
+| `src/store.ts` (new) | `PROC`, `REC`, `READER`; the functions `$first_clause`, `$next_clause`, `$open`, `$bring`, `$insert`, `$erase`, `$settle`, `$allocate`, `$release` and their helpers; the image |
 | `src/link.ts` | the second pass; which predicates are stored |
 | `src/library.ts` | the clauses of Section 8 |
 | `src/compile.ts` | the goals in line, one group; `start` |
@@ -469,6 +476,6 @@ Steps, each with a commit:
 
 ## 16. Open points
 
-- A call with a known first argument walks over all records of its predicate (Section 7).
+- A call with a known first argument walks over all records of its predicate (Sections 7 and 14).
 - Unlike `call/N` in compiled code, a goal of a stored body is looked at by `$goal` each time it runs. P10, an interpreter for clauses, would change that.
 - The trial's numbers, 170 µs and 65 µs, are for its own clauses and one engine. What this design takes is measured in step 5.

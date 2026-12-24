@@ -34,7 +34,7 @@
 
 - [x] D5 Removal by height, in the database (CTK-DATALOG-004)
 - [ ] P5 Built-in predicates (CTK-PROLOG-003)
-- [ ] P6 Clauses that change (CTK-PROLOG-003)
+- [x] P6 Clauses that change (CTK-PROLOG-003)
 - [x] Vault report for CTK-DATALOG-004
 - [ ] Vault reports for CTK-PROLOG-003 (two parts) and phase 3 as a whole
 - [ ] Big testing of phases 2 and 3 on the merged tree, then one pull request

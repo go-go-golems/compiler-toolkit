@@ -124,11 +124,11 @@ function places(text: string): (pos: number) => Position {
 }
 
 const ESCAPES: Readonly<Record<string, string>> = { n: '\n', t: '\t', a: '\x07', b: '\b', f: '\f', v: '\v', '\\': '\\', "'": "'", '"': '"', '`': '`', '\n': '' };
-/** the characters of a quoted text */
-const unquote = (s: string, fail: (message: string) => never) =>
+/** the characters of a quoted text. The quotation mark around it stands twice in it, the other one is a character like all others */
+const unquote = (s: string, mark: string, fail: (message: string) => never) =>
   s.replace(/''|""|\\(?:x([\da-fA-F]+)\\|([0-7]+)\\|([^]))/gu, (all, hex?: string, octal?: string, c?: string) => {
     if (c !== undefined) return ESCAPES[c] ?? fail(`\\${c} is not an escape`);
-    if (hex === undefined && octal === undefined) return all[0];
+    if (hex === undefined && octal === undefined) return all[0] === mark ? mark : all;
     const code = hex === undefined ? parseInt(octal!, 8) : parseInt(hex, 16);
     return code > 0x10ffff ? fail(`${all} is not a character`) : String.fromCodePoint(code);
   });
@@ -230,10 +230,10 @@ class Reader {
     return v;
   }
   /** the name or the text that a token stands for */
-  #value(t: Token): string { return t.text[0] === "'" || t.text[0] === '"' ? unquote(t.text.slice(1, -1), m => this.fail(m, t)) : t.text; }
+  #value(t: Token): string { return t.text[0] === "'" || t.text[0] === '"' ? unquote(t.text.slice(1, -1), t.text[0], m => this.fail(m, t)) : t.text; }
   #number(t: Token, sign: number): Term {
     const s = t.text;
-    if (s.startsWith("0'")) return con(sign * (unquote(s.slice(2), m => this.fail(m, t)).codePointAt(0) ?? this.fail("0' needs a character", t)));
+    if (s.startsWith("0'")) return con(sign * (unquote(s.slice(2), "'", m => this.fail(m, t)).codePointAt(0) ?? this.fail("0' needs a character", t)));
     if (s.includes('.')) this.fail(`${s} is a float, and this engine has none`, t);
     const value = sign * Number(s) || 0;
     if (value < -SMALL || value >= SMALL) this.fail(`${s}: only 28-bit integers here`, t);

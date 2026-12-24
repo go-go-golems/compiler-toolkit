@@ -42,6 +42,19 @@ test('4000 random terms with random operators: the text of the textbook, which r
   }
 });
 
+test('names and texts of quotation marks and backslashes: written, or quoted by hand, they are read as they were', () => {
+  const texts = [''];
+  for (let i = 0; i < 1 + 4 + 16 + 64; i++) texts.push(...[...`'"\\a`].map(c => texts[i] + c));       // all with up to four characters
+  assert.equal(new Set(texts).size, 341);
+  const value = (source: string) => { const t = readGoal(source, { operators: new Operators(), flags: { double_quotes: 'atom' } }); return t.type === 'con' ? t.value : t; };
+  for (const s of texts) {
+    assert.equal(value(writeq(con(s))), s);
+    const chars = [...s].reduceRight<Term>((rest, c) => cmp('.', con(c), rest), con('[]'));
+    assert.deepEqual(readGoal(writeq(chars)), chars);
+    for (const mark of [`'`, `"`]) assert.equal(value(mark + s.replaceAll('\\', '\\\\').replaceAll(mark, mark + mark) + mark), s, mark + s);
+  }
+});
+
 test('blanks, brackets and quotes only where they are needed', () => {
   for (const [source, want] of [
     ['a- (-1)', 'a- -1'], ['-(1)', '- (1)'], ['-(-(1))', '- - (1)'], ['-(1^2)', '- (1^2)'], ['1-2-3', '1-2-3'], ['1-(2-3)', '1-(2-3)'], ['-(-)', '- (-)'], ['-((a,b))', '- (a,b)'], ['f((a,b),(c:-d),-)', 'f((a,b),(c:-d),-)'],

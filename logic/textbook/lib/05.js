@@ -75,8 +75,8 @@ function tokenize(text) {
 const problemAt = (text, pos) => text[pos] === "'" ? 'a quoted name is not closed on its line' : text[pos] === '"' ? 'a quoted text is not closed on its line' : `unexpected character ${text[pos]}`;
 
 const ESCAPES = { n: '\n', t: '\t', a: '\x07', b: '\b', f: '\f', v: '\v', '\\': '\\', "'": "'", '"': '"', '`': '`', '\n': '' };
-function unquote(s, fail) {                         // the characters between the quotes
-  return s.slice(1, -1).replace(/''|""|\\(?:x([\da-fA-F]+)\\|([0-7]+)\\|([^]))/g, (m, hex, oct, c) => hex ? String.fromCodePoint(parseInt(hex, 16)) : oct ? String.fromCodePoint(parseInt(oct, 8)) : c === undefined ? m[0] : ESCAPES[c] ?? fail(`\\${c} is not an escape`));
+function unquote(s, fail) {                         // the characters between the quotes. Only the mark around them stands twice
+  return s.slice(1, -1).replace(/''|""|\\(?:x([\da-fA-F]+)\\|([0-7]+)\\|([^]))/g, (m, hex, oct, c) => hex ? String.fromCodePoint(parseInt(hex, 16)) : oct ? String.fromCodePoint(parseInt(oct, 8)) : c === undefined ? (m[0] === s[0] ? m[0] : m) : ESCAPES[c] ?? fail(`\\${c} is not an escape`));
 }
 const escape = (s, q) => s.replace(/[\\\n\t\x07\b\f\v]/g, (c) => '\\' + { '\\': '\\', '\n': 'n', '\t': 't', '\x07': 'a', '\b': 'b', '\f': 'f', '\v': 'v' }[c]).replace(new RegExp(q, 'g'), `\\${q}`);
 function numberOf(s) {

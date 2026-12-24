@@ -92,7 +92,7 @@ export class Pass<V = AnyValue, N extends Record<string, AnalysisLike> = {}, P e
   with(values: Partial<Settings<P>>): Pass<V, N, P> {
     const settings = { ...this._settings };
     for (const [key, value] of Object.entries(values)) {
-      const param = Object.hasOwn(this.definitions, key) ? this.definitions[key] : undefined;
+      const param = Object.prototype.hasOwnProperty.call(this.definitions, key) ? this.definitions[key] : undefined;
       if (!param) throw new TypeError(`pass ${this.name} has no parameter '${key}'${didYouMean(key, Object.keys(this.definitions))}`);
       Object.assign(settings, { [key]: param.read(value) });
     }

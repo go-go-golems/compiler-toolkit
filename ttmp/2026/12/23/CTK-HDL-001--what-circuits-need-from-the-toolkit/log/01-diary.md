@@ -114,7 +114,7 @@ On x86-64 Linux with Node 22.24.0, on the tree of the pull request:
   from `dist/` (102 after step 6).
 - `npm run check` in all 44 workspaces that have it: every type-check passes.
 - `npm run test:quickjs` with the QuickJS of the Python package `quickjs` 1.19.4 in place of `qjs-run`: the new tests pass.
-  Three tests fail, and the same three fail on 7bb25562, because this older engine has no `Array.prototype.with`:
+  Three tests fail, and the same three fail on 7bb25562, with an error in Pass.with (see step 8 for the cause):
   *binding parameters and deriving a pipeline …*, *parameters type the body …* and *replay seals checkpoints …*.
 - The tests of the 41 other workspaces, on the commit of step 6: 35 pass. `apps/sqlite`, `apps/c`, `apps/wasm`, `apps/qjs`
   and `apps/workbench` need sources that this machine cannot fetch (SQLite, wasi-libc, QuickJS), and the same tests fail
@@ -134,3 +134,99 @@ The automatic review of the pull request named three errors. Each is real: the t
 - `.same('br')` passed the attributes where the builder expects the target block. `.same` now makes the op itself, with
   the matching blocks as targets and with the arguments of each edge. A phi has no case; the lowering carries it over with
   its inputs, as before.
+
+## Step 7: Verify the review fixes and introduce the circuit example
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> create a nice README, address the code review issues, then tell me and i'll merge #139, while you can already unify both.
+
+The review and documentation belong on #139. Integrate the second client on a separate branch. The merge belongs to the owner.
+
+### What I did
+
+Checked all three review threads against `8d0ca40d` and the regressions in `circuits.test.ts`. Commit `b85efadb` adds an executable README example with visible outputs and unobserved state, connects it from the root and makes the longer counter tutorial executable in order.
+
+### Why
+
+The fixes were already on the head. Repeating them would add no coverage. The missing piece for readers was an example small enough to check exhaustively.
+
+### What worked
+
+Both source modes passed 102 tests, as did the distribution suite and type check via the local gate. Ran the README and the counter JavaScript examples with checks off and on. One AND survives. The counter shrinks from 55 gates to 19 and the incorrect rewrite is detected.
+
+### What didn’t work
+
+`npm run -s gate -- plan test --base 7bb25562` initially printed `error: unable to create temporary file: Operation not permitted` in the sandbox. It succeeded with worktree index access. `npm run -s gate -- hosts` reported `ssh: Could not resolve hostname uu: nodename nor servname provided, or not known`. The local command below initially reported `gate: laptop is x64, this machine arm64`. With the correct architecture the logs showed `taskset: spawn taskset ENOENT`. Stopped the stalled local request and disabled Linux affinity on Darwin only for the local run. No scheduler or host changes in the PR.
+
+### What I learned
+
+The register identity is an input to the write. Marking the expression root before traversing such inputs matters when the root is itself a conditional effect.
+
+### What was tricky to build
+
+The negative example in the counter tutorial used to stop execution before the graph chapter. It now fails the example if the bad rewrite escapes verification.
+
+### What warrants a second pair of eyes
+
+Check the observed state and the role of `into`. A full remote gate is still outstanding.
+
+### What should be done in the future
+
+Check the integration with nested bodies separately. Leave the merge to the owner.
+
+### Code review instructions
+
+Read the new README example, then the three regressions added by `8d0ca40d`. The loop test executes both lowering modes and inspects carried block arguments.
+
+### Technical details
+
+`npm run -s gate -- test --here --base 7bb25562 --suites test/packages/toolkit,typecheck/packages/toolkit,local/dist` ran 20 items on local ARM64 with the existing source and type checks and a local suite invoking `npm run test:dist`. This narrowed check excludes the remote jobs. Removed the temporary local configuration and restored the runner before committing.
+
+## Step 8: Check the QuickJS failure on the reviewed code
+
+### Prompt Context
+
+See step 7. The existing review record reported three QuickJS failures. The local engine reproduced them.
+
+### What I did
+
+Traced `not a function` in `Pass.with` to `Object.hasOwn`. Used the same own-property check as the toolkit’s parameter definitions. Corrected the earlier diagnosis.
+
+### Why
+
+The method name in a QuickJS stack trace is not the name of the missing built-in. The toolkit needs to distinguish own parameter names from inherited properties on older engines too.
+
+### What worked
+
+The installed Python QuickJS engine returned `undefined` for `typeof Object.hasOwn`. After the one-line change the entire toolkit passed QuickJS, Node with checks disabled and enabled, type checking and the distribution build.
+
+### What didn’t work
+
+`git push origin HEAD:refs/heads/ctk/hdl-001` failed with `Permission to go-go-golems/compiler-toolkit.git denied` for the terminal account. The connected GitHub app reported write access. Verified the base revision and compared the Git tree of the documentation with its local counterpart before publication.
+
+### What I learned
+
+The earlier three failures arose in pass parameter binding. The pass was looking up a parameter by name.
+
+### What was tricky to build
+
+Keep shared tests unmodified. The local QuickJS adapter supplies only a script loader and print.
+
+### What warrants a second pair of eyes
+
+The local run uses the installed QuickJS library rather than the embedded target, with no stack budget qualification.
+
+### What should be done in the future
+
+The coordinator’s remote gate remains outstanding.
+
+### Code review instructions
+
+Compare the property check in `src/pass.ts` with `src/docs.ts`. Read the binding tests in definitions, replay and types.
+
+### Technical details
+
+The previous local command plus `local/quickjs` ran all 21 selected items successfully. Used `npm run test:quickjs` with a local runner backed by Python QuickJS. The temporary Darwin host and affinity adjustments are absent from the commit.

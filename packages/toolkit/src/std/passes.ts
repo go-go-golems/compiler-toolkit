@@ -37,27 +37,22 @@ export const dce: Pass = new Pass('dce').doc({ summary: 'erase pure values and p
   }
 });
 
-/** a number for every object, so that attributes that are objects compare by identity */
-const objects = new WeakMap<object, number>();
-let objectCount = 0;
-function attrKey(x: unknown): string {
-  if (typeof x === 'function' || (typeof x === 'object' && x !== null)) {
-    let n = objects.get(x);
-    if (n === undefined) objects.set(x, (n = objectCount++));
-    return `#${n}`;
-  }
-  return typeof x === 'number' ? String(Object.is(x, -0) ? '-0' : x) : JSON.stringify(x) + typeof x;
-}
-
 /** replace a pure value by an equal one that dominates it: the same op, attributes and arguments (in either order, if the op is commutative) */
 export const cse: Pass = new Pass('cse')
   .doc({ summary: 'compute every pure value once: reuse an equal value that dominates it' })
   .run(fn => {
-    const ids = new Map<Value<any>, number>();
-    const id = (v: Value<any>): number => {
-      let n = ids.get(v);
-      if (n === undefined) ids.set(v, (n = ids.size));
+    // values, and attributes that are objects, functions or symbols, compare by identity: a number for each
+    const ids = new Map<unknown, number>();
+    const id = (x: unknown): number => {
+      let n = ids.get(x);
+      if (n === undefined) ids.set(x, (n = ids.size));
       return n;
+    };
+    const attr = (x: unknown): string => {
+      if (typeof x === 'string') return JSON.stringify(x);
+      if (typeof x === 'bigint') return `${x}n`;
+      if ((typeof x === 'object' && x !== null) || typeof x === 'function' || typeof x === 'symbol') return `#${id(x)}`;
+      return Object.is(x, -0) ? '-0' : String(x);
     };
     const seen = new Map<string, Value<any>>();
     let count = 0;
@@ -68,7 +63,7 @@ export const cse: Pass = new Pass('cse')
         if (!v.pure || !v.hasResult || v === fn.root) continue;
         const args = v.args.map(id);
         if (v.spec.commutative) args.sort((a, b) => a - b);
-        const key = `${v.kind}(${args})${v.op.attrNames.map(k => attrKey(v.attrs[k])).join('|')}`;
+        const key = `${v.kind}(${args})${v.op.attrNames.map(k => attr(v.attrs[k])).join('|')}`;
         const w = seen.get(key);
         if (w) {
           v.replaceWith(w);
@@ -112,10 +107,11 @@ export const sweep: Pass = new Pass('sweep')
       live.add(v);
       work.push(v);
     };
+    if (fn.root) mark(fn.root);
     for (const v of all) {
       const at = v.spec.into;
       if (at !== undefined && v.args[at]) into.set(v.args[at], [...(into.get(v.args[at]) ?? []), v]);
-      else if (v === fn.root || (!v.pure && v.kind !== 'phi')) mark(v);
+      else if (!v.pure && v.kind !== 'phi') mark(v);
     }
     while (work.length) {
       const v = work.pop()!;

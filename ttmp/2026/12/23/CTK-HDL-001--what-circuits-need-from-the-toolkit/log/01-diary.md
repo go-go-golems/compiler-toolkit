@@ -111,7 +111,7 @@ in the same commit as the code. The type tests of the lowering to lists were add
 On x86-64 Linux with Node 22.24.0, on the tree of the pull request:
 
 - `npm test` and `npm run test:dist` in `packages/toolkit`: 99 tests pass with checks off and on, from the sources and
-  from `dist/`.
+  from `dist/` (102 after step 6).
 - `npm run check` in all 44 workspaces that have it: every type-check passes.
 - `npm run test:quickjs` with the QuickJS of the Python package `quickjs` 1.19.4 in place of `qjs-run`: the new tests pass.
   Three tests fail, and the same three fail on 7bb25562, because this older engine has no `Array.prototype.with`:
@@ -120,3 +120,15 @@ On x86-64 Linux with Node 22.24.0, on the tree of the pull request:
 
 Not run: `npm run gate -- pr`, anything on AArch64, and `npm run gate -- test --here`, whose plan has 54 items and about
 287 core-minutes.
+
+## Step 6: What the review found
+
+The automatic review of the pull request named three errors. Each is real: the three new tests fail without the fix.
+
+- `cse` stopped with `Do not know how to serialize a BigInt` if an attribute of type `any` was a bigint, and it took two
+  different symbols for the same value. The key of a value now writes bigints as `1n` and numbers symbols like objects, by
+  identity.
+- `sweep` erased the root of an expression if the root has `into`. The root is marked first now.
+- `.same('br')` passed the attributes where the builder expects the target block. `.same` now makes the op itself, with
+  the matching blocks as targets and with the arguments of each edge. A phi has no case; the lowering carries it over with
+  its inputs, as before.

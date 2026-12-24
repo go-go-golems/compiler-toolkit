@@ -58,19 +58,30 @@ export class Lowering<F extends Shape = any, T extends Shape = any, M extends bo
     this.cases.set(kind, f);
     return this;
   }
-  /** ops that both IRs have, such as those of a fragment they share: each lowers to the same op with the same attributes */
+  /**
+   * ops that both IRs have, such as those of a fragment they share: each lowers to the same op with the same attributes,
+   * a terminator with the matching blocks as its targets
+   */
   same<K extends OpNames<F> & OpNames<T>>(...kinds: K[]): this {
     for (const kind of kinds) {
       this.from.ops().get(kind);
-      this.to.ops().get(kind);
-      this.cases.set(kind, ((v: Value<any>, b: any, args: any[]) => {
+      const op = this.to.ops().get(kind);
+      // without a case of their own, phis carry over with their inputs
+      if (kind === 'phi') {
+        this.cases.delete(kind);
+        continue;
+      }
+      this.cases.set(kind, ((v: Value<any>, b: any, args: any[], bmap: Map<Block<F>, Block<T>>) => {
         const one = args.map((a, i) => {
           if (!Array.isArray(a)) return a;
           if (a.length !== 1)
             throw new TkError(`${this.name}: argument ${i} of ${v.ref} (${kind}) stands for ${a.length} values: '${kind}' needs a case of its own`);
           return a[0];
         });
-        return b[kind](...one, { ...v.attrs });
+        return b._make(op, [...one, { ...v.attrs }], {
+          targets: v.targets?.map(t => bmap.get(t)!),
+          edgeArgc: v.edgeArgc ? [...v.edgeArgc] : undefined,
+        });
       }) as LowerCase<F, T, any, M>);
     }
     return this;

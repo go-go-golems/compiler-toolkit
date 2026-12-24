@@ -112,6 +112,26 @@ test('sweep: phis that only use each other', () => {
   assert.equal(f.values('add').length, 1);
 });
 
+test('sweep: the root of an expression stays, also when it writes into another value', () => {
+  const E: any = tk.ir('e').op('in', { attrs: { pin: 'str' } }).op('reg').op('set', { args: 2, into: 0, effect: 'write' });
+  const b = E.builder(), root = b.set(b.reg(), b.in('x'));
+  assert.equal(root.apply(tk.std.sweep), root);
+  assert.deepEqual([root, ...root.args].map(v => v.erased), [false, false, false]);
+});
+
+test('cse: attributes of every primitive type, objects and symbols by identity', () => {
+  const E: any = tk.ir('e').op('k', { attrs: { v: 'any' } }).op('list', { args: '*' });
+  const kept = (...xs: unknown[]) => {
+    const b = E.builder();
+    return new Set(b.list(...xs.map(v => b.k({ v }))).apply(tk.std.cse).args).size;
+  };
+  const s = Symbol('s'), o = {};
+  for (const x of [1n, s, o, 'a', 1, -0, true, null, NaN]) assert.equal(kept(x, x), 1, `${String(x)} is the same value twice`);
+  assert.equal(kept(1n, 1, '1', '1n', true, 'true', null, 'null', 0, -0), 10);
+  assert.equal(kept(s, Symbol('s'), Symbol.for('s'), 'Symbol(s)'), 4);
+  assert.equal(kept(o, {}, '#0', '#1', '#2'), 5);
+});
+
 test('cse: equal values once, in either order when the op is commutative, and only below their definition', () => {
   const IR: any = tk.ir('g').use(tk.frag.cfg).op('const', { attrs: { value: 'i32' } }).op('and', { args: 2, commutative: true }).op('sub', { args: 2 });
   const f = IR.module().fn('f', ['x', 'y'], (b: any, x: any, y: any) => {
@@ -209,6 +229,42 @@ test('same: the ops of a shared fragment carry over', () => {
   assert.equal(again.fn('count').size, bits.fn('count').size);
   assert.throws(() => tk.lower(Words, Gates, 'no').same('mux' as any), /has no op 'mux'/);
   assert.throws(() => toBits('narrow').same('output').run(counter()), /stands for 4 values: 'output' needs a case of its own/);
+});
+
+test('same: terminators keep their targets and phis their inputs', () => {
+  const Mini: any = tk.ir('m').use(tk.frag.cfg, tk.frag.ssa).op('const', { attrs: { value: 'i32' }, eval: (_: any, v: any) => v.value }).op('add', { args: 2, eval: ([a, b]: any) => a + b }).op('lt', { args: 2, eval: ([a, b]: any) => +(a < b) });
+  const mod = Mini.module();
+  mod.fn('sum', ['n'], (b: any, n: any) => {
+    const entry = b.current, head = b.block('head'), body = b.block('body'), exit = b.block('exit'), zero = b.const(0);
+    b.br(head).at(head);
+    const i = b.phi(), s = b.phi();
+    b.cbr(b.lt(i, n), body, exit).at(body);
+    const i1 = b.add(i, b.const(1)), s1 = b.add(s, i);
+    b.br(head).at(exit).ret(s);
+    i.incoming(entry, zero).incoming(body, i1);
+    s.incoming(entry, zero).incoming(body, s1);
+  });
+  for (const many of [false, true]) {
+    const copy = (tk.lower as any)(Mini, Mini, 'copy', { many }).same('const', 'add', 'lt', 'phi', 'br', 'cbr', 'ret').run(mod);
+    copy.fn('sum').apply(tk.std.verifySSA);
+    assert.equal(copy.run('sum', [10]), 45);
+    assert.equal(String(copy.fn('sum')), String(mod.fn('sum')));
+  }
+  // edges that carry arguments, and block parameters
+  const Args: any = tk.ir('a').use(tk.frag.edges).op('const', { attrs: { value: 'i32' }, eval: (_: any, v: any) => v.value }).op('add', { args: 2, eval: ([a, b]: any) => a + b }).op('lt', { args: 2, eval: ([a, b]: any) => +(a < b) });
+  const loop = Args.module();
+  loop.fn('sum', ['n'], (b: any, n: any) => {
+    const head = b.block('head'), body = b.block('body'), exit = b.block('exit'), [i, s] = b.params(head, 2), [r] = b.params(exit, 1);
+    b.jump(head.to(b.const(0), b.const(0))).at(head).br(b.lt(i, n), body.to(), exit.to(s)).at(body).jump(head.to(b.add(i, b.const(1)), b.add(s, i))).at(exit);
+    b.switch(r, [[45, exit.to(b.const(-1))]], body.to());
+  });
+  const again = tk.lower(Args, Args, 'copy').same('const', 'add', 'lt', 'arg', 'jump', 'br', 'switch').run(loop);
+  /** the text of a function, its values numbered in the order in which they appear */
+  const text = (m: any) => {
+    const names = new Map<string, string>();
+    return String(m.fn('sum')).replace(/%\d+/g, r => names.get(r) ?? names.set(r, `%${names.size}`).get(r)!);
+  };
+  assert.equal(text(again), text(loop));
 });
 
 test('fixpoint: a second pass is a mistake, not an option', () => {

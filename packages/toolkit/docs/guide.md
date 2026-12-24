@@ -1261,7 +1261,7 @@ mod.apply(select); // TypeError: select makes a new rv32 module: call .run(modul
 ```
 
 When both IRs have the same op, for example from a fragment they share, `.same(...kinds)` copies it with its attributes
-and saves the case.
+and saves the case. A terminator gets the matching blocks as its targets.
 
 ### One value for several: `{ many: true }`
 

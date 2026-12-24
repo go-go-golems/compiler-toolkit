@@ -12,3 +12,8 @@ limit of rule firings grows with the function.
 ## 2026-12-23
 
 `docs/circuits.md`, and the pull request.
+
+## 2026-12-24
+
+Three fixes after the review: `cse` with bigints and symbols as attributes, `sweep` with a root that writes into another
+value, `.same` for terminators and phis.

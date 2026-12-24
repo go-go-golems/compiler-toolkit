@@ -110,3 +110,23 @@ The Datalog lane delivered its guide with a prototype and measurements. I read a
 ### Consequence for the final check
 
 - The change reaches `apps/sqlite` and `apps/hm`, so the checkpoint of phase 1 includes their suites.
+
+## Step 4: The design of CTK-PROLOG-001 is reviewed, and two agents build it
+
+The Prolog lane delivered its guide with a prototype of P3. I read all of it, approved it, and uploaded it to reMarkable (`/ai/2026/12/24/CTK-PROLOG-001`). Then I committed its shared starting patch and gave the two parts to two agents in worktrees of their own.
+
+### What I did
+
+- Applied `sources/03-shared-start.patch`: type check clean, 19 of 19 tests with checks off and on. Committed as `f3a8abb` on `ctk/prolog-001`.
+- Created `ctk/prolog-001-reader` for part A (P1, P2). Part B (P3) stays on `ctk/prolog-001`.
+- Decided the three open questions: no reset of the trail at the bottom choice point, since P7 shortens the trail; an early `SourceError` for a goal that cannot be one; goals in line are listed in `prolog.library`.
+- Corrected P1, P2 and P3 in the work packages.
+
+### What I learned
+
+- The trial's `call/N` has seven defects that its README does not list. My reruns could not show them: its random programs never contain such goals.
+- The design itself had one error of the same kind. It expanded `once(G)` although a variable inside `G` can hold a cut. More than 2,000 random programs passed before one showed it. How often a generator produces a case matters more than the number of programs.
+
+### What warrants a second pair of eyes
+
+- qsort on Wasm was slower in all three laptop runs of the prototype (1, 7 and 11 percent). It has to be measured on uu before the pull request.

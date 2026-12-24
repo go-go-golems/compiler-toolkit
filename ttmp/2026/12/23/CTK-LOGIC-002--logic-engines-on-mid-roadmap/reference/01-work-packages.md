@@ -236,9 +236,9 @@ To brief an agent, give it the package below, the guide sections it names, the r
 | --- | --- | --- | --- | --- |
 | Small | 1 | nothing | §12 | Yes: six programs and 59 random ones |
 
-**Goal.** `engines.rv32` runs every compiled program on the emulator.
+**Goal.** An engine `rv32`, in a module of its own (`@go-go-golems/ctk-prolog/rv32`), runs every compiled program on the emulator. In the record `engines` it would make every user load the backend and the emulator.
 
-**Files.** `apps/prolog/src/index.ts`, `bench/targets.mjs`, `packages/backend/src/rv32/emu.ts` and `wrapsplit.ts`
+**Files.** New `apps/prolog/src/rv32.ts`, `bench/targets.mjs`, `packages/backend/src/rv32/emu.ts` and `wrapsplit.ts`
 
 **Do**
 
@@ -272,18 +272,16 @@ To brief an agent, give it the package below, the guide sections it names, the r
 1. Write the `conform(ask)` adapter first.
 2. Port `tokenize`, `Operators`, `Reader` and `Writer`, and keep the names.
 3. Turn a term into clauses, and handle `op/3` and `dynamic/1`. Refuse other directives with a message.
-4. Give an unknown predicate a clause that raises an existence error.
-5. Add `open`, `query` and a small terminal command.
+4. Add `open`, `query` and a small terminal command.
 
 **Watch out**
 
-- The existence error needs P4 to be catchable. Until then it stops the run with a message.
 - Follow `packages/toolkit/docs/api-design.md` for the public interface.
 - Keep the textbook’s reader in the tests as the reference.
 
 **Done when**
 
-- 51 of 51 rows of the groups tokens, operators and minus pass, or each other row has a reason.
+- 48 of the 51 rows of the groups tokens, operators and minus pass. The other three need floats, `^` and `compound/1`. Rows that only write a term are run by the host and counted apart.
 - Random terms survive writing and reading.
 - `test/programs.test.ts` gives the same answers with the new reader.
 
@@ -291,7 +289,7 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 | Size | Phase | Needs | Guide | Tried by the guide's author |
 | --- | --- | --- | --- | --- |
-| Medium | 1 | nothing | §13, pieces 1 and 2 | Yes, except for the check of the whole goal |
+| Medium | 1 | nothing | §13, pieces 1 and 2 | In part: the trial has seven defects, listed in the diary of CTK-PROLOG-001 |
 
 **Goal.** `p :- ( q, ! ; r ).` compiles, and `call/1` to `call/8` run any goal.
 
@@ -304,13 +302,16 @@ To brief an agent, give it the package below, the guide sections it names, the r
 3. Write a symbol table from functors to slots into a data segment.
 4. Generate `p/n *` for each predicate, and `$run`.
 5. Write `$goal` and its helpers in Prolog.
-6. Check the whole goal before any part of it runs.
+6. Check and convert the whole goal before any part of it runs. A variable in the place of a goal becomes `call(X)` then, not while the goal runs as in the guide.
+7. Link: compile only what the query can reach, and turn a call to an unknown predicate into an existence error.
+8. Let `throw/1` end the run and give the host the term. P4 puts the search for a catcher in front of this.
 
 **Watch out**
 
 - A cut in the condition of `->` or inside `\+` ends only the choices of that condition.
 - `call((fail, 1))` is a type error although `fail` comes first.
-- The type error needs P4 to be catchable, as in P2.
+- Expand `once(G)`, `\+ G` and `call(G)` at compile time only if no part of G that is a goal is a variable.
+- The textbook's Chapter 9 machine does not check the argument of `once/1` and `\+/1`. Compare goals as terms with `Prolog.System`.
 
 **Done when**
 

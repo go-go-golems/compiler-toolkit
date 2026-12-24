@@ -118,6 +118,7 @@ This differs from the guide's §18 on purpose:
 | --- | --- |
 | P9 also needs P6 | The brief names P4 and P7. Its step 2 keeps tables "in the store of Section 14", which P6 builds |
 | P5 also needs P4 | Built-ins throw catchable errors, and `copy_term/2` is P4's `$copy` with the heap as target |
+| Unknown predicates and an uncatchable `throw/1` are in P3 | `call/N` has to raise errors before `catch/3` exists |
 | P7 before P4 | The guide allows P3 and P7 in either order. This order puts later packages under the stress test |
 | D4 before D5 and D6 | D5 has a special case for lost `min` rows, and D6 uses D4's word for dead rows |
 

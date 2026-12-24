@@ -1,0 +1,50 @@
+1. One question on a circle of three nodes. write/1 pauses the run each time that the waiting goal has got a row and followed an edge.
+
+pause path(a,#0), open: rows b; 1 waiting
+pause path(a,#0), open: rows b c; 1 waiting
+  table at 34668688, 96 bytes: state 0, vars 1, rows 2, first 34668784, end 34668896, waiting 34668808, turn 34668808, agenda 1, below 0, order 1, outer 0, base 17891328, around 0, goal 34668773
+  row at 34668784: hash 2f740f73 next 34668880 cell 63
+  row at 34668880: hash 12ebaa83 next 0 cell 73
+  waiting goal at 34668808, 72 bytes: next 0, cursor 34668896, into 34668688, cells 211012a 2110132 211013a 2110128 93 2110141 93 2110138 93 1703b 17 2110138 2110128
+pause path(a,#0), open: rows b c a; 1 waiting
+answer path(a,#0), complete: rows b c a; 0 waiting
+answer path(a,#0), complete: rows b c a; 0 waiting
+answer path(a,#0), complete: rows b c a; 0 waiting
+
+2. A circle of n nodes, one question path(0, _).
+
+| form | n | tables | goals that waited | rows handed over | goals brought back | goals looked at | bytes at the end |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| path, edge | 4 | 1 | 1 | 4 | 1 | 2 | 200 |
+| path, edge | 8 | 1 | 1 | 8 | 1 | 2 | 296 |
+| path, edge | 16 | 1 | 1 | 16 | 1 | 2 | 488 |
+| path, edge | 32 | 1 | 1 | 32 | 1 | 2 | 872 |
+| path, edge | 64 | 1 | 1 | 64 | 1 | 2 | 1640 |
+| edge, path | 4 | 4 | 4 | 16 | 10 | 20 | 800 |
+| edge, path | 8 | 8 | 8 | 64 | 36 | 72 | 2368 |
+| edge, path | 16 | 16 | 16 | 256 | 136 | 272 | 7944 |
+| edge, path | 32 | 32 | 32 | 1024 | 528 | 1056 | 28040 |
+| edge, path | 64 | 64 | 64 | 4096 | 2080 | 4160 | 105096 |
+| path, path | 4 | 4 | 20 | 80 | 30 | 84 | 800 |
+| path, path | 8 | 8 | 72 | 576 | 108 | 454 | 2368 |
+| path, path | 16 | 16 | 272 | 4352 | 408 | 2826 | 7944 |
+| path, path | 32 | 32 | 1056 | 33792 | 1584 | 19474 | 28040 |
+| path, path | 64 | 64 | 4160 | 266240 | 6240 | 143394 | 105096 |
+
+3. The order in which tables are asked on the circle a, b, c with `edge(X, Z), path(Z, Y)`: each pause is a row that a goal has got.
+
+"a-b-c"  path(c,#0): a; path(b,#0): c; path(a,#0): b
+"b-c-a"  path(c,#0): a; path(b,#0): c; path(a,#0): b c
+"a-b-a"  path(c,#0): a; path(b,#0): c a; path(a,#0): b c
+"c-a-b"  path(c,#0): a; path(b,#0): c a; path(a,#0): b c a
+"c-a-c"  path(c,#0): a b; path(b,#0): c a; path(a,#0): b c a
+"c-a-a"  path(c,#0): a b c; path(b,#0): c a; path(a,#0): b c a
+"b-c-b"  path(c,#0): a b c; path(b,#0): c a; path(a,#0): b c a
+"b-c-c"  path(c,#0): a b c; path(b,#0): c a b; path(a,#0): b c a
+"a-b-b"  path(c,#0): a b c; path(b,#0): c a b; path(a,#0): b c a
+
+4. What is refused.
+
+win(X) :- move(X, Y), \+ win(Y). move(a, b). move(b, a).   ?- win(a).   uncaught error: incomplete_table(win(a),win(b))
+win(X) :- move(X, Y), \+ win(Y). move(a, b). move(b, a). move(b, c).   ?- win(X).   uncaught error: incomplete_table(win(b),win(a))
+p(X) :- p(X), !. p(1).   ?- p(X).   uncaught error: incomplete_table(p(_A),p(_B))

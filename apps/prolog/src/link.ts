@@ -29,11 +29,11 @@ export const library = (): readonly Clause[] => read ??= readProgram(LIBRARY).cl
 export const split = (key: string) => { const i = key.lastIndexOf('/'); return { name: key.slice(0, i), arity: Number(key.slice(i + 1)) }; };
 
 /** Without a goal that changes clauses, a predicate that may change is compiled like any other. */
-export function link(clauses: readonly Clause[], goals: readonly Term[], options: Pick<Options, 'library' | 'dynamic'> = {}): Linked {
+export function link(clauses: readonly Clause[], goals: readonly Term[], options: Pick<Options, 'library' | 'dynamic' | 'tabled'> = {}): Linked {
   const linked = reached(clauses, goals, options, false), uses = [...linked.predicates.values()].some(clauses => clauses.some(({ body }) => body.some(g => STORED.has(keyOf(g)))));
   return uses ? reached(clauses, goals, options, true) : linked;
 }
-function reached(clauses: readonly Clause[], goals: readonly Term[], { library: standard = library(), dynamic = [] }: Pick<Options, 'library' | 'dynamic'>, changes: boolean): Linked {
+function reached(clauses: readonly Clause[], goals: readonly Term[], { library: standard = library(), dynamic = [], tabled = [] }: Pick<Options, 'library' | 'dynamic' | 'tabled'>, changes: boolean): Linked {
   const query = [...new Set(goals.flatMap(g => [...vars(g)]))].filter(v => !v.name.startsWith('_'));
   const $query = cmp('$query', ...query), sources = new Map<string, Clause[]>(dynamic.map(key => [key, []]));
   const source = (c: Clause) => { const key = keyOf(c.head), list = sources.get(key); if (list) list.push(c); else sources.set(key, [c]); };
@@ -41,6 +41,16 @@ function reached(clauses: readonly Clause[], goals: readonly Term[], { library: 
   const program = new Set(sources.keys());                // a definition of the program replaces that of the library
   standard.filter(c => !program.has(keyOf(c.head))).forEach(source);
   source({ head: $query, body: [...goals] });
+  // A predicate with tables asks for the table of its goal, and its own clauses have another name, by which '$asked'/3 enters them.
+  const evaluate = new Map<string, Clause>();
+  if (tabled.length) sources.set('$enter/1', []);
+  for (const key of tabled) {
+    const { name, arity } = split(key), own = sources.get(key) ?? [], inner = `$clauses ${key}`, at = own[0]?.at, [S, T, V] = ['S', 'T', 'V'].map(variable), xs = Array.from({ length: arity }, () => variable('X'));
+    const goal = (name: string, xs: Term[]) => xs.length ? cmp(name, ...xs) : con(name);
+    sources.set(`${inner}/${arity}`, own.map(c => ({ ...c, head: goal(inner, args(c.head)) })));
+    sources.set(key, [{ head: goal(name, xs), body: [cmp('$table', S, T, V, goal(name, xs)), cmp('$asked', S, T, V)], at }]);
+    evaluate.set(key, { head: cmp('$enter', goal(name, xs)), body: [goal(inner, xs)], at });
+  }
   const stored = changes ? new Map(dynamic.map(key => [key, sources.get(key)!])) : undefined;
   stored?.forEach((_, key) => sources.delete(key));
   const fixed = new Set([...Object.keys(SUMMARIES), ':-/2', ...sources.keys()].filter(key => !key.startsWith('$') && !stored?.has(key)));
@@ -71,6 +81,8 @@ function reached(clauses: readonly Clause[], goals: readonly Term[], { library: 
       if (naming) keys.forEach((_, name) => offer(name));
     }
     if (NAMING.has(key) && !naming) { naming = true; keys.forEach((_, name) => offer(name)); }
+    if (key === '$resume/1') resumes = true;
+    if (key === '$shift/1') mention(con('call_continuation'));       // the name of what it makes
     if (!isCall(g) || LEAVES.has(key)) return g;
     if (sources.has(key)) { reach(key); return g; }
     if (!stored?.has(key)) unknown.add(key);
@@ -79,10 +91,13 @@ function reached(clauses: readonly Clause[], goals: readonly Term[], { library: 
     return cmp('$throw', cmp('error', cmp('existence_error', con('procedure'), cmp('/', con(name), con(arity))), variable('_')));
   };
   stored?.forEach(clauses => clauses.forEach(({ head, body }) => [head, asBody(body)].forEach(mention)));
-  let auxiliaries = 0;
+  let auxiliaries = 0, resumes = false;
   reach(keyOf($query));
-  for (let key = work.shift(); key !== undefined; key = work.shift()) for (const { head, body, at } of sources.get(key)!) {
+  /** What `$resume` puts back may have been inside of a catch/3, which is called again then. */
+  const guard = () => { if (resumes && predicates.has('$catch/4') && !predicates.has('$guarded/1')) { callable.add('$again/1'); ['$again/1', '$guarded/1'].forEach(reach); } };
+  for (let key = work.shift(); key !== undefined; guard(), key = work.shift()) for (const { head, body, at } of [...sources.get(key)!, ...evaluate.has(key) ? [evaluate.get(key)!] : []]) {
     const more: Clause[] = [], all = [{ head, body: plain(body, more, () => '$or' + ++auxiliaries) }, ...more];
+    if (keyOf(head) === '$enter/1') reach('$enter/1');
     for (const c of more) predicates.set(keyOf(c.head), []);
     for (const { head, body } of all) {
       const goals = body.map(g => predicates.has(keyOf(g)) ? g : follow(g));

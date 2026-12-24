@@ -40,7 +40,7 @@ for (const answer of program.query('Who likes tea')) console.log(String(answer))
 - `open(text, { write })` gets [what the program writes](#output). The default is the standard output of the process.
 - `open(text, { engine, plan, compile })` replaces the parts: another engine or a function that makes one, one of Mid's plans or `false`, and the sizes of the areas. `program.compile(goal)`, `optimize`, `engines` and `solutions` are the steps of `query` one by one.
 
-The reader follows the standard's syntax, except for what the engine has no values for: floats, strings and integers beyond 28 bits are refused. A text in double quotes is a list of characters. `op/3`, `dynamic/1` and `set_prolog_flag(double_quotes, chars | codes | atom)` are the directives. `write`, `writeq` and `writeCanonical` give the text of a term, `readProgram` and `readGoal` read.
+The reader follows the standard's syntax, except for what the engine has no values for: floats, strings and integers beyond 28 bits are refused. A text in double quotes is a list of characters. `op/3`, `dynamic/1`, `table/1` and `set_prolog_flag(double_quotes, chars | codes | atom)` are the directives. `write`, `writeq` and `writeCanonical` give the text of a term, `readProgram` and `readGoal` read.
 
 In the terminal, from this directory:
 
@@ -63,7 +63,7 @@ It prints an answer on each line, `...` if the limit has stopped it, and `no` if
 - **One test at each predicate's entry** compares the heap's top with its limit. The collector starts there, and woken goals and an interrupt can share it. A continuation that has written cells tests before it returns.
 - **Tests in front of a cut** run before a choice point is made, if the head binds nothing.
 
-[reader.ts](src/reader.ts) makes clauses from a text, [link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref` and `$undo`, [collect.ts](src/collect.ts) and [side.ts](src/side.ts) are the collector and the copies outside of the heap, and [store.ts](src/store.ts) has the clauses that change. The functions behind the built-in predicates are in [walk.ts](src/walk.ts) (unification, order, and what else walks through terms), [names.ts](src/names.ts), [terms.ts](src/terms.ts) and [arithmetic.ts](src/arithmetic.ts), and [direct.ts](src/direct.ts) says which goal calls which function.
+[reader.ts](src/reader.ts) makes clauses from a text, [link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref` and `$undo`, [collect.ts](src/collect.ts) and [side.ts](src/side.ts) are the collector and the copies outside of the heap, [store.ts](src/store.ts) has the clauses that change, [tables.ts](src/tables.ts) the tables of answers, and [capture.ts](src/capture.ts) takes the rest of a goal out of the stacks. The functions behind the built-in predicates are in [walk.ts](src/walk.ts) (unification, order, and what else walks through terms), [names.ts](src/names.ts), [terms.ts](src/terms.ts) and [arithmetic.ts](src/arithmetic.ts), and [direct.ts](src/direct.ts) says which goal calls which function.
 
 ## Goals as terms
 
@@ -90,8 +90,8 @@ console.table(trace(c, e));
 
 | For | Predicates |
 | --- | --- |
-| control | `call/1` to `call/8`, `once/1`, `\+/1`, `catch/3`, `throw/1`, `true/0`, `fail/0`, `false/0`, `forall/2`, `between/3` |
-| all answers | `findall/3`, `bagof/3`, `setof/3` |
+| control | `call/1` to `call/8`, `once/1`, `\+/1`, `catch/3`, `throw/1`, `true/0`, `fail/0`, `false/0`, `forall/2`, `between/3`, `reset/3`, `shift/1`, `call_continuation/1` |
+| all answers | `findall/3`, `bagof/3`, `setof/3`, and `abolish_all_tables/0` for [tables](#tables-of-answers) |
 | [clauses that change](#clauses-that-change) | `assertz/1`, `asserta/1`, `retract/1`, `retractall/1`, `abolish/1`, `clause/2`, `dynamic/1` |
 | kinds of terms | `var/1`, `nonvar/1`, `atom/1`, `number/1`, `integer/1`, `float/1`, `atomic/1`, `compound/1`, `callable/1`, `ground/1` |
 | terms | `=/2`, `\=/2`, `unify_with_occurs_check/2`, `functor/3`, `arg/3`, `=../2`, `copy_term/2`, `term_variables/2` |
@@ -101,7 +101,7 @@ console.table(trace(c, e));
 | output | `write/1`, `print/1`, `writeq/1`, `write_canonical/1`, `nl/0`, `put_char/1` |
 | lists | `append/3`, `member/2`, `memberchk/2`, `length/2`, `reverse/2`, `nth0/3`, `nth1/3`, `last/2`, `select/3`, `delete/3`, `include/3`, `exclude/3`, `foldl/4`, `maplist/2` to `maplist/5`, `sum_list/2`, `max_list/2`, `min_list/2` |
 
-**A program can define itself what is not in the standard.** These are all predicates on lists, `between/3`, `forall/2`, `msort/2` and `print/1`. The program's definition then takes the place of the one here, without a message, and the other predicates of the library keep working. All others are refused with "is built in and cannot be defined again".
+**A program can define itself what is not in the standard.** These are all predicates on lists, `between/3`, `forall/2`, `msort/2`, `print/1`, `reset/3`, `shift/1`, `call_continuation/1` and `abolish_all_tables/0`. The program's definition then takes the place of the one here, without a message, and the other predicates of the library keep working. All others are refused with "is built in and cannot be defined again".
 
 - **Names that a program makes** get a row in the symbol table while it runs, and their characters stand in an area of their own (`symbolBytes`, `textBytes`). A name has one row, so two atoms are the same exactly if their cells are. Rows are never given back.
 - **The order of variables is their age**, which the collector keeps.
@@ -160,6 +160,37 @@ next(N) :- retract(count(M)), !, N is M + 1, assertz(count(N)).
 
 A step of `next/1` takes 0.16 µs as machine code and 0.19 as Wasm on the timing machine, the last of a million like the first. Stored clauses are slower than compiled ones: reversing 30 elements takes 30 µs instead of 1.9.
 
+## Tables of answers
+
+```prolog
+:- table path/2.
+path(X, Y) :- path(X, Z), edge(Z, Y).
+path(X, Y) :- edge(X, Y).
+```
+
+Without the first line `path(a, Q)` never ends, because it asks itself the same question. With it each question is evaluated once, and its answers are the rows of a table: each one is there once, however many ways lead to it. The order of the clauses and goals does not matter for the end, and a second call with the same question reads the table.
+
+- **Two goals ask the same question** if they are equal but for the names of their variables. A row can be any term, also one with variables.
+- **A goal that asks for a table that is not complete waits.** What is left to do behind it is copied out of the stacks, and runs again for each row. Tables that need each other are completed together, by the oldest one of them.
+- **A caller gets answers only when the table is complete.** So `path(a, Q), !` finds all of them first.
+- **`\+`, `->`, `once/1`, a cut behind the call and `findall/3` need a complete table.** If the table is still waiting for the goal that asks, as in `win(X) :- move(X, Y), \+ win(Y)` with moves in a circle, the error is `incomplete_table(win(a), win(b))`: the first question is not complete, and the second one asks for it. The logic textbook's machine has the same limit.
+- **An error gives up the tables that were not complete**, and the memory of them. After `catch/3` the same question is evaluated again.
+- **Each run has tables of its own**, in the store (`storeBytes`). They stay until its end or until `abolish_all_tables/0`. They do not follow clauses that change: call it after an `assertz/1` that matters. A table that a call still reads when it is forgotten keeps its memory until the next `abolish_all_tables/0`. A predicate cannot be both `dynamic` and `table`.
+- It ends if there are finitely many different questions and answers. `n(X) :- n(Y), X is Y + 1` still runs until the store is full.
+- `:- table path(_, _)` says the same as `path/2`. Modes such as `min` are refused. For best values and for data that changes see [apps/datalog](../datalog/README.md).
+
+`:- table edge/2` for a predicate with many facts is also an index: a call with a new first argument tries the facts one after the other, and each later one finds its table by a hash.
+
+The mechanism behind it can be used by programs. `reset(Goal, Ball, Rest)` runs a goal. If it calls `shift(Term)`, the run goes on behind the `reset/3`, and Rest is a term that stands for everything that was left of Goal. `call(Rest)` does it, as often as you like:
+
+```prolog
+price(Y) :- shift(number(X)), Y is X * 3.
+bill(T) :- price(Y), T is Y + 1.
+?- reset(bill(T), number(N), Rest), ( N = 2 ; N = 5 ), call(Rest).      % T = 7, then T = 16
+```
+
+A cut that is still to come in Rest removes only choices that Rest itself has left open. A `shift/1` inside of `findall/3` or of the evaluation of a table is a `permission_error`.
+
 ## Memory
 
 [collect.ts](src/collect.ts) collects the heap when it is full. It marks the cells that the run can still read, and slides them together. The cells keep their order, because an address says how old a variable is, and where the heap ended when a choice point was made.
@@ -171,7 +202,7 @@ A step of `next/1` takes 0.16 µs as machine code and 0.19 as Wasm on the timing
 
 ## Evidence
 
-`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 90 random ones. Another 30 random programs have goals that are terms, cuts in them, built-in predicates, output, missing predicates, arithmetic with errors, `catch/3`, `throw/1` and `findall/3`, and are compared with the book's complete system. In 30 more, a collection runs at every call or after a few cells, and each one is compared with the simple walk of [collector.ts](test/collector.ts). 140 programs that add, remove and read their own clauses are compared with the machine of the book's Chapter 9, and after each answer [store.ts](test/store.ts) checks the memory of the store. Of the 210 questions in the book's conformance table 187 have the right outcome. [conform.test.ts](test/conform.test.ts) lists the others by what they need: floats (14) and modules (9). [builtins.test.ts](test/builtins.test.ts) has more than 300 goals for the built-in predicates, also on terms that are nested a million deep and with tables that are full. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares as many random programs as one likes, and makes a program that fails small before it prints it.
+`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 90 random ones. Another 30 random programs have goals that are terms, cuts in them, built-in predicates, output, missing predicates, arithmetic with errors, `catch/3`, `throw/1` and `findall/3`, and are compared with the book's complete system. In 30 more, a collection runs at every call or after a few cells, and each one is compared with the simple walk of [collector.ts](test/collector.ts). 140 programs that add, remove and read their own clauses are compared with the machine of the book's Chapter 9, and after each answer [store.ts](test/store.ts) checks the memory of the store. Of the 210 questions in the book's conformance table 187 have the right outcome. Tables are compared with `apps/datalog` on random graphs and with the machine of Chapter 16 on random programs, and [tables.ts](test/tables.ts) checks each word of all tables after each answer. [conform.test.ts](test/conform.test.ts) lists the others by what they need: floats (14) and modules (9). [builtins.test.ts](test/builtins.test.ts) has more than 300 goals for the built-in predicates, also on terms that are nested a million deep and with tables that are full. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares as many random programs as one likes, and makes a program that fails small before it prints it.
 
 The tests run twice, with the checks of the toolkit off and on, and each question has one engine in each run. Those about clauses that change run on Wasm and natively in the first one. Compiling a program takes much longer than running it, so the tests put many questions into one compiled program ([together.ts](test/together.ts)): `ask(program, goals)` gives the outcomes of all goals, and `questions(program)` joins those of several tests. Each question is still a run of its own, from an empty heap.
 
@@ -191,7 +222,18 @@ SWI-Prolog does everything that the first section lists as missing, and this pro
 
 The table is older than the collector and the errors of arithmetic. On the reserved CPU of another x86-64 machine these added up to 8% to the time of the native code, and up to 8% as Wasm, except for queens (14%) and nrev (21%): V8 inlines a function only up to 500 bytes, and `app/3` has 513 now.
 
-The same script turns the design decisions off one at a time. The switch on A1 makes the derivatives five times, nrev three times and qsort one and a half times faster. Tests in front of a cut take a quarter off tak's time. Whether the heap's top travels as an argument or lives in a global makes no difference that this machine can show.
+All paths in random graphs, in milliseconds as Wasm on the reserved CPU of that other machine. [apps/datalog](../datalog/README.md) computes the relation at once, for the same rules and edges. The two columns of Prolog ask one question for all pairs, or one for each node:
+
+| Recursive rule | Nodes | Paths | apps/datalog | `path(_, _)` | `node(X), path(X, _)` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `path(X, Y), edge(Y, Z)` | 400 | 105,376 | 20.6 | 31.2 | 26.3 |
+| `path(X, Y), edge(Y, Z)` | 1,000 | 671,577 | 62.9 | 485 | 360 |
+| `edge(X, Y), path(Y, Z)` | 1,000 | 671,577 | 53.4 | 215 | 92.8 |
+| `path(X, Y), path(Y, Z)` | 200 | 23,417 | 23.8 | 233 | 130 |
+
+With `:- table edge/2` the 360 in the second row become 149: the switch on A1 compares one constant after the other, and there are 1,000 of them. The seven programs above, which have no tables, took between 3% less and 3% more time than before there were tables.
+
+`speed` also turns the design decisions off one at a time. The switch on A1 makes the derivatives five times, nrev three times and qsort one and a half times faster. Tests in front of a cut take a quarter off tak's time. Whether the heap's top travels as an argument or lives in a global makes no difference that this machine can show.
 
 `npm run -s targets -w apps/prolog` prints sizes and build times: less than a second for each program and target, 7 to 26 KB of Wasm and 15 to 62 KB of RISC-V code. The collector is 3 KB of the Wasm. AArch64 assembly is generated by the same command. The tests run it on an AArch64 machine, where the native engine is AArch64 code.
 

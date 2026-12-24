@@ -4,14 +4,17 @@
 //   ..00  REF   byte address of a cell. A variable without a value refers to itself.
 //   ..01  STR   byte address of a functor cell, whose arguments follow it
 //   ..10  LIS   byte address of the first of two cells
-//   ..11  a constant: bits 2 and 3 say which. 00 atom, 01 integer (28 bits), 10 functor cell
+//   ..11  a constant: bits 2 and 3 say which. 00 atom, 01 integer (28 bits), 10 functor cell, 11 a word that no program
+//         sees as a value: `isBarrier` in machine.ts says which ones there are
 //
 // The book's layout (lib/06.js) is value << 3 | tag with word addresses. Both have true tags on every word, which a
 // marking collector needs.
 import { SourceError } from './errors.ts';
 
 export const REF = 0, STR = 1, LIS = 2, IMM = 3;
-export const ATOM = 0b0011, INT = 0b0111, FUN = 0b1011;
+export const ATOM = 0b0011, INT = 0b0111, FUN = 0b1011, BAR = 0b1111;
+/** a barrier in the frame of a goal that has been taken out of the stacks: when it runs, it is the newest choice point there is then */
+export const CUT = BAR;
 export const SMALL = 2 ** 27;
 
 export interface Var { type: 'var'; name: string; ref: Term | null }
@@ -67,7 +70,7 @@ export class Symbols {
     for (let x = cell; ;) {
       let term: Term | undefined;
       while ((x & 3) === REF && !term) { const y = load(x); if (y === x) term = { type: 'var', name: '_G' + x, ref: null }; x = y; }
-      if (!term && (x & 3) === IMM) term = con((x & 15) === INT ? x >> 4 : this.#nameOf(dv, x >>> 4));
+      if (!term && (x & 3) === IMM) term = con((x & 15) === INT ? x >> 4 : (x & 15) === BAR ? '$cut' : this.#nameOf(dv, x >>> 4));
       if (!term) {
         const list = (x & 3) === LIS, f = list ? 0 : load(x - STR);
         if (around.has(x)) throw Error('a term that contains itself cannot be printed');

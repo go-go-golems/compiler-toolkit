@@ -121,8 +121,8 @@ test('a long list is read back, written, and read as a goal', () => {
 
 test('looking at a program compiles nothing', () => {
   const { count, engine } = counted(), program = prolog.open(LIKES, { engine, compile: small });
-  assert.deepEqual(program.predicates.get('likes/2'), { key: 'likes/2', clauses: 3, dynamic: false, at: { line: 3, column: 3 } });
-  assert.deepEqual(program.predicates.get('hates/2'), { key: 'hates/2', clauses: 0, dynamic: true, at: { line: 6, column: 3 } });
+  assert.deepEqual(program.predicates.get('likes/2'), { key: 'likes/2', clauses: 3, dynamic: false, tabled: false, at: { line: 3, column: 3 } });
+  assert.deepEqual(program.predicates.get('hates/2'), { key: 'hates/2', clauses: 0, dynamic: true, tabled: false, at: { line: 6, column: 3 } });
   assert.deepEqual([...program.predicates.keys()], ['likes/2', 'both/2', 'app/3', 'hates/2']);
   assert.deepEqual(program.operators, [{ priority: 700, type: 'xfx', name: 'likes' }]);
   assert.equal(program.clauses.length, 6);

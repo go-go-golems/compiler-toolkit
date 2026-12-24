@@ -1,0 +1,33 @@
+b38e112 without a mistake: every test passes, in 2.3, 2.4, 4.6, 3.8, 5.1, 4.6, 5.4, 16.8, 16.5 s
+apps/prolog at b38e112
+
+| Left out or changed | The first test that fails |
+|---|---|
+| rows: an equal row is not looked for | is refused |
+| rows: larger buckets are not filled from the smaller ones | the work on a circle |
+| rows: a row with variables is given as it stands in the store | any term |
+| waiting: `turn` stays where it is if the table is on the agenda | the work on a circle |
+| waiting: the rows that are there already are not given | the work on a circle |
+| waiting: the groups in between stay apart | the work on a circle |
+| waiting: a goal behind a barrier is not refused | is refused |
+| end: a table completes without asking whether it leads | the work on a circle |
+| end: a member of a group gives its rows at once | the work on a circle |
+| end: a leader takes work for older tables too | is refused |
+| end: the goals that waited stay | the work on a circle |
+| errors: the tables of the evaluation stay open | is refused |
+| errors: the leader stays | is refused |
+| errors: older tables keep the goals that worked for the ones that go | is refused |
+| errors: the agenda keeps what goes | is refused |
+| forget: a table that a call reads goes at once | are forgotten |
+| forget: also open tables | are forgotten |
+| room: a goal comes back without a look at the heap | large questions |
+| room: nobody looks whether there is room for its second row | large questions |
+| room: nobody looks whether there is room for a row of a complete table | large questions |
+| room: nobody looks whether there is room for the copy of the question | large questions |
+
+apps/prolog at 7e65759, `02-planted-mistakes.ts 0/1 cut:`
+
+| Left out or changed | The first test that fails |
+|---|---|
+| cut: in a table it is taken for a variable with a number | goal with a cut |
+| cut: a goal of this kind is taken for a name | goal with a cut |

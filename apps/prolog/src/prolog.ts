@@ -22,7 +22,7 @@ export interface OpenOptions {
   /** the plan that optimizes the program, or false for none. Default: mid.standard */
   plan?: MidPlan | false;
   /** sizes of the areas and switches of the compiler */
-  compile?: Omit<Options, 'dynamic' | 'library'>;
+  compile?: Omit<Options, 'dynamic' | 'tabled' | 'library'>;
   /** Gets what a program writes, one text for each goal that writes, before the next goal runs. Default: the standard output of the process */
   write?: (text: string) => void;
 }
@@ -30,7 +30,9 @@ export interface PredicateInfo {
   readonly key: string;
   readonly clauses: number;
   readonly dynamic: boolean;
-  /** the first clause, or the dynamic directive */
+  /** it keeps its answers in tables */
+  readonly tabled: boolean;
+  /** the first clause, or the directive in front of it */
   readonly at: Position;
 }
 export interface Program {
@@ -72,14 +74,14 @@ export const prolog = {
   open(text: string, { engine = 'wasm', plan, compile: options = {}, write: put = text => { process.stdout.write(text); } }: OpenOptions = {}): Program {
     const make = typeof engine === 'string' ? engines[engine] : engine;
     if (!make) throw Error(`no engine ${engine}: ${Object.keys(engines).join(', ')}`);
-    const source = readProgram(text), { clauses, operators } = source, dynamic = [...new Set(source.dynamic.map(d => d.key))];
-    check([...source.dynamic.map(({ key, at }) => ({ head: skeleton(key), body: [], at })), ...clauses]);
+    const source = readProgram(text), { clauses, operators } = source, dynamic = [...new Set(source.dynamic.map(d => d.key))], tabled = [...new Set(source.tabled.map(d => d.key))];
+    check([...[...source.dynamic, ...source.tabled].map(({ key, at }) => ({ head: skeleton(key), body: [], at })), ...clauses]);
     const read = (goal: string): Term[] => {
       const goals = conjuncts(readGoal(goal, source));
       check([{ head: con('goal'), body: goals, at: { line: 1, column: 1 } }]);
       return goals;
     };
-    const build = (goals: Term[]) => compile(clauses, goals, { ...options, dynamic });
+    const build = (goals: Term[]) => compile(clauses, goals, { ...options, dynamic, tabled });
     return {
       clauses, operators: operators.changed(), predicates: predicates(source),
       compile: goal => build(read(goal)),
@@ -99,13 +101,14 @@ function skeleton(key: string): Term {
   const slash = key.lastIndexOf('/'), name = key.slice(0, slash), arity = Number(key.slice(slash + 1));
   return arity ? { type: 'cmp', name, args: Array.from({ length: arity }, () => variable('_')) } : con(name);
 }
-function predicates({ clauses, dynamic }: ReturnType<typeof readProgram>): Map<string, PredicateInfo> {
-  const out = new Map<string, PredicateInfo>(), add = (key: string, at: Position, n: number, declared: boolean) => {
+function predicates({ clauses, dynamic, tabled }: ReturnType<typeof readProgram>): Map<string, PredicateInfo> {
+  const out = new Map<string, PredicateInfo>(), add = (key: string, at: Position, n: number, declared?: 'dynamic' | 'tabled') => {
     const old = out.get(key);
-    out.set(key, { key, clauses: (old?.clauses ?? 0) + n, dynamic: declared || (old?.dynamic ?? false), at: old?.at ?? at });
+    out.set(key, { key, clauses: (old?.clauses ?? 0) + n, dynamic: declared === 'dynamic' || (old?.dynamic ?? false), tabled: declared === 'tabled' || (old?.tabled ?? false), at: old?.at ?? at });
   };
-  for (const { head, at } of clauses) add(keyOf(head), at!, 1, false);
-  for (const { key, at } of dynamic) add(key, at, 0, true);
+  for (const { head, at } of clauses) add(keyOf(head), at!, 1);
+  for (const { key, at } of dynamic) add(key, at, 0, 'dynamic');
+  for (const { key, at } of tabled) add(key, at, 0, 'tabled');
   return out;
 }
 

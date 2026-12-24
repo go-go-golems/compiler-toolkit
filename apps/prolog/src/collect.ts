@@ -3,6 +3,8 @@
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { IMM, LIS, STR } from './cells.ts';
+import { FRAME } from './capture.ts';
+import type { Frame } from './capture.ts';
 import { CHOICE, Emit, ENV, G, hop, MARGIN } from './machine.ts';
 import type { areas, Runtime } from './machine.ts';
 
@@ -14,16 +16,20 @@ export interface Slot {
   live: number[];
   /** words below E that it can read and that are no cells */
   raw: number[];
+  /** what stands in front of the record if the program can take goals out of the stacks (capture.ts) */
+  frame?: Frame;
 }
 /**
  * The slots as they stand in memory: for each one the address of a record with the bytes of its arguments, its live words,
- * and 0. Equal records are stored once. In the stress mode a record also has the raw words, as odd numbers.
+ * and 0. Equal records are stored once. In the stress mode a record also has the raw words, as odd numbers. `frames`: the words of
+ * FRAME stand in front of each record.
  */
-export function slotTable(slots: ReadonlyMap<number, Slot>, count: number, base: number, stress: boolean): Uint8Array {
+export function slotTable(slots: ReadonlyMap<number, Slot>, count: number, base: number, stress: boolean, frames: boolean): Uint8Array {
   const words: number[] = Array(count).fill(0), known = new Map<string, number>();
-  for (const [slot, { arity, live, raw }] of slots) {
-    const list = [4 * arity, ...live, ...stress ? raw.map(x => x | 1) : [], 0], key = list.join();
-    if (!known.has(key)) { known.set(key, base + 4 * words.length); words.push(...list); }
+  const names = (frames ? Object.keys(FRAME) : []) as (keyof Frame)[];
+  for (const [slot, { arity, live, raw, frame }] of slots) {
+    const list = [...names.map(name => frame?.[name] ?? 0), 4 * arity, ...live, ...stress ? raw.map(x => x | 1) : [], 0], key = list.join();
+    if (!known.has(key)) { known.set(key, base + 4 * (words.length + names.length)); words.push(...list); }
     words[slot] = known.get(key)!;
   }
   return new Uint8Array(new Int32Array(words).buffer);

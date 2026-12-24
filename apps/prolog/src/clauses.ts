@@ -11,12 +11,14 @@ export const COMPARE: Readonly<Record<string, string>> = {
 /** what kind of term it is */
 const KINDS = ['var/1', 'nonvar/1', 'atom/1', 'number/1', 'integer/1', 'float/1', 'atomic/1', 'compound/1', 'callable/1'];
 /** goals that only look. `$first` begins a call that reads clauses, and nobody sees that if a goal behind it fails */
-export const TESTS = new Set([...KINDS, '$static/1', '$changes/1', '$first/3', ...Object.keys(COMPARE).map(o => o + '/2'), ...Object.keys(DIRECT).filter(key => DIRECT[key].kind === 'test')]);
+export const TESTS = new Set([...KINDS, '$static/1', '$changes/1', '$first/3', '$more/1', '$leads/1', '$last_row/1', '$left/1', ...Object.keys(COMPARE).map(o => o + '/2'), ...Object.keys(DIRECT).filter(key => DIRECT[key].kind === 'test')]);
 /** goals that read or change clauses while the program runs (store.ts). A program that can reach none of them has no store */
 export const STORED = new Set(['$first/3', '$next/4', '$open/1', '$fetch/3', '$erase/1', '$insert/3', '$static/1', '$changes/1', '$declare/1', '$forget/1']);
+/** goals that work with tables (tables.ts) */
+export const TABLED = new Set(['$table/4', '$question/3', '$answer/2', '$suspend/2', '$behind/2', '$more/1', '$leads/1', '$join/1', '$complete/1', '$waiting/5', '$give/2', '$left/1', '$first_row/2', '$last_row/1', '$row_after/2', '$take/2', '$abolish/0']);
 /** goals that are not calls, for programs and for the library. `$add` has one argument more than the call/N that it is for */
-const INLINE = new Set([...TESTS, ...STORED, ...Object.keys(DIRECT), '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2',
-  '$throw/1', '$leave/2', '$thrown/0', '$in_findall/1', '$ask/0', '$ball/2', '$side/1', '$push/2', '$ask/1', '$room/1', '$answers/2',
+const INLINE = new Set([...TESTS, ...STORED, ...TABLED, ...Object.keys(DIRECT), '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2',
+  '$throw/1', '$leave/2', '$thrown/0', '$in_findall/1', '$ask/0', '$ball/2', '$side/1', '$push/2', '$ask/1', '$room/1', '$answers/2', '$needs/1',
   ...[2, 3, 4, 5, 6, 7, 8].map(n => `$add/${n + 1}`)]);
 /** the expressions of a goal that computes */
 export const expressions = (g: Term): Term[] => keyOf(g) === 'is/2' ? args(g).slice(1) : g.type === 'cmp' && g.args.length === 2 && COMPARE[g.name] ? g.args : [];
@@ -25,8 +27,11 @@ export const keyOf = (t: Term) => t.type === 'cmp' ? `${t.name}/${t.args.length}
 export const args = (t: Term): Term[] => t.type === 'cmp' ? t.args : [];
 export const isList = (t: Term) => t.type === 'cmp' && t.name === '.' && t.args.length === 2;
 export const isCall = (g: Term) => !INLINE.has(keyOf(g));
-/** Calls that enter no predicate of their own: `$run` runs the goal in its argument, and `$tell` ends the run with 3, until the host resumes it. */
-export const LEAVES = new Set(['$run/1', '$tell/2']);
+/**
+ * Calls that enter no predicate of their own: `$run` runs the goal in its argument, `$tell` ends the run with 3, until the host resumes
+ * it, `$shift` goes on behind a reset/3, and `$resume` with the frames of a goal that has been taken out.
+ */
+export const LEAVES = new Set(['$run/1', '$tell/2', '$shift/1', '$resume/1']);
 /** the term itself and everything inside it, from left to right */
 export function* parts(t: Term): Generator<Term> {
   for (const rest = [t]; rest.length;) {

@@ -442,3 +442,37 @@ number of pictures (§17.7), attention as 13 lines of JavaScript (§19.3), and a
 
 ### Technical details
 - 2,775 sketch settings, 20 playgrounds, 20 check scripts and all pages without a problem. The page has 5.4 MB.
+
+## Step 9: Bring the branch up to main for its pull request
+
+The branch had never left the machine it was written on. The first push, on 22 December, was refused, and a zip file went out instead. For the
+pull request it now contains today's `main` and the two entries that a new workspace needs here.
+
+### Prompt Context
+**User prompt (verbatim):** "open a PR for the textbook branch"
+**Assistant interpretation:** Push `textbook/inference-compiler` and open a pull request against `main`.
+**Inferred user intent:** The book lives in this repository and not only as a copy in another one.
+**Commit (code):** 3e03b23c2 merges `main` (a5b081ae); 13663faf2 registers the app; beac88035 corrects the preface
+
+### What I did
+- Merged `main` in a worktree of its own. No conflict.
+- `.gate.d/10-suites-packages.ts`: `apps/infer`, 10 tests with checks on. `npm run -w tools/gate plans:update` for the recorded plans.
+- `apps/README.md`: one line, which leads to the preface.
+- Removed the sentence "Chapters 1 to 13 are written. The others are planned" from the preface.
+
+### What worked
+- On Node 22.24, on the merged tree: `apps/infer` 10 of 10 with checks off and on, `apps/workbench/test/languages.test.ts` 9 of 9, the type-checks
+  of `apps/infer`, `apps/tensor` and `apps/workbench`, the gate's tests of the recorded plans and of the suites' declarations.
+- The book: `npm run build`, `npm run check` (0 errors, 0 warnings), `npm run claims` (all 20 scripts, 1 min 53 s).
+
+### What didn't work
+- No failures in these runs. The sentence in the preface was not updated when Chapters 14 to 20 were written, and no check looks for such a
+  thing.
+
+### What should be done in the future
+- Not run: the full suites (the pull request's CI does that), `tools/shoot.py`, `tools/play-test.py`, a new PDF. The PDF and the page that is
+  online still have the old sentence.
+- Chapter 10 ranks kernels that are timed alone. Measurements on a GPU have since shown that this can choose the wrong one.
+
+### Code review instructions
+- Outside of `apps/infer` and `ttmp`: `git diff main...HEAD -- . ':!apps/infer' ':!ttmp'`.

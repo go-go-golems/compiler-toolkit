@@ -32,3 +32,5 @@ WhenToUse: ""
 - Chapter 20 drafted: debugging from the outside, fair comparison, the report, what is missing; `minirt debug`; playground *Find the mistake*.
 
 - Student review of Chapters 14 to 20 and one revision: sections reordered, attention by hand, batches of pictures, a server (`lib/server.js`), a map with the run phase, folded reasons in exercises. PDF with 359 pages.
+
+- Merged `main`, registered `apps/infer` in the gate and in the guide of the apps, corrected the preface, for the pull request.

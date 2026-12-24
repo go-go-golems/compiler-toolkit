@@ -106,7 +106,7 @@ export interface ComponentWork extends Work {
 export interface Repair {
   /** matches that are gone */
   readonly matches: number;
-  /** rows for which another match was looked for, and the rows read for that and for the matches that are gone */
+  /** searches for another match of a row, also those that were left when it was given up, and the rows read for that and for the matches that are gone */
   readonly searches: number;
   readonly searched: number;
   /** rows taken out, and those of them that came back from other matches */

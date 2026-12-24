@@ -73,14 +73,15 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
   // `out` has the rows of `gone`, and `followed` those of them whose matches have been followed.
   const out = new Set<Row>(), followed = new Set<Row>(), gone: Held[] = [], first: Held[] = [];
   const waiting = new Map<number, Held[]>(), known = new Set<Row>(), heap = new Heap();
-  let searches = 0, matches = 0, heights: Map<Row, number> | undefined;
-  /** So many rows may be read, from the start on. */
-  const budget = () => limit / HERE - ROW * (searches + gone.length);
-  const result = (rest: { gone?: readonly Held[]; back?: Back } = {}) => ({ matches, searches, searched: work.visited, ...rest });
+  const most = limit / HERE;
+  // What is certain is spent at once: each row in doubt is searched for, and each one that goes out for a second time. So
+  // a repair that gives up would have done so in any case.
+  let spent = 0, matches = 0, heights: Map<Row, number> | undefined;
+  const result = (rest: { gone?: readonly Held[]; back?: Back } = {}) => ({ matches, searches: known.size + gone.length, searched: work.visited, ...rest });
 
-  /** Every match of a plan, until `found` or the budget ends it. A slot has a unique first writer, as in `join`. */
+  /** Every match of a plan, until `found` or the limit ends it. A slot has a unique first writer, as in `join`. */
   function search({ rule: { head: { predicate, args }, sum }, steps, absent }: Plan, { reads, isAbsent, asked, found }: Search): boolean {
-    const slots: Value[] = [], most = budget();
+    const slots: Value[] = [];
     const read = (op: Operand) => typeof op === 'number' ? slots[op] : op;
     const free = (goals: readonly BoundAtom[]) => goals.every(a => isAbsent(a, a.args.map(read)));
     function visit(pc: number): boolean {
@@ -97,7 +98,8 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
         // With all columns known, or all but a best value, no index is needed. It would cost a text key for each row.
         const columns = atom.args.length - (table.best ? 1 : 0), one = key[columns - 1] === columns - 1 ? table.starting(values, columns) : null;
         rows: for (const row of one ? [one] : one === undefined ? [] : key.length ? table.probe(key, values, work) : table.rows()) {
-          if (work.visited >= most) return true;
+          if (spent >= most) return true;
+          spent++;
           work.visited++;
           if (except?.has(row)) continue;
           for (let i = 0; i < row.length; i++) {
@@ -141,15 +143,14 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
       },
     });
   }
+  function doubt(row: Row) { known.add(row); spent += ROW; }
   function wait(held: Held) {
-    known.add(held.row);
     let same = waiting.get(held.height);
     if (!same) { waiting.set(held.height, same = []); heap.push(held.height); }
     same.push(held);
   }
   /** The matches that give this row, or its key, and use only rows that are not out and lower than `height`. */
   function find({ id, row }: Held, height: number, found: Search['found']) {
-    searches++;
     const except = { has: (r: Row) => out.has(r) || height < Infinity && heights!.get(r)! >= height };
     const isAbsent = (a: BoundAtom, row: Row) => !tables[a.predicate.id].has(row);
     for (const plan of checks) if (plan.rule.head.predicate.id === id) {
@@ -165,25 +166,25 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
     return yes;
   };
 
-  const start = (held: Omit<Held, 'height'>) => { known.add(held.row); first.push({ ...held, height: 0 }); };
+  const start = (held: Omit<Held, 'height'>) => { doubt(held.row); first.push({ ...held, height: 0 }); };
   for (const plan of variants) if (plan.phase === 'insert' && removed.get(plan.pivot!.predicate.id)?.size) follow(plan, removed, start);
   for (const plan of negated) if (added.get(plan.pivot!.predicate.id)?.size) follow(plan, added, start);
-  if (work.visited >= budget()) return result();
+  if (spent >= most) return result();
   heights = ranks();
   for (const held of first) wait(heights ? { ...held, height: heights.get(held.row)! } : held);
   while (heap.size) {
     const height = heap.pop(), delta: Frontier = new Map(), rows = waiting.get(height)!;
     waiting.delete(height);
     for (const held of rows) {
-      if (!stays(held)) { gone.push(held); out.add(held.row); relationOf(delta, held.id, tables[held.id].best).add(held.row, held.key); }
-      if (work.visited >= budget()) return result();
+      if (!stays(held)) { gone.push(held); spent += 2 * ROW; out.add(held.row); relationOf(delta, held.id, tables[held.id].best).add(held.row, held.key); }
+      if (spent >= most) return result();
     }
     if (!heights || !delta.size) continue;
     for (const plan of variants) if (plan.phase === 'round' && delta.has(plan.pivot!.predicate.id)) follow(plan, delta, held => {
       const at = heights!.get(held.row)!;
-      if (at > height) wait({ ...held, height: at });                     // a lower row stands on other matches
+      if (at > height) { doubt(held.row); wait({ ...held, height: at }); }  // a lower row stands on other matches
     });
-    if (work.visited >= budget()) return result();
+    if (spent >= most) return result();
     for (const rows of delta.values()) for (const row of rows.rows()) followed.add(row);
   }
   const back: Back[number][] = [];
@@ -194,7 +195,7 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
       if (!row || (best === 'min' ? last(made) < last(row) : last(made) > last(row))) row = made;
       return !best;
     });
-    if (work.visited >= budget()) return result();
+    if (spent >= most) return result();
     if (row) back.push({ id: held.id, row, key: held.key });
   }
   return result({ gone, back });

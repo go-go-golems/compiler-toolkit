@@ -122,6 +122,7 @@ See step 1. During this step the coordinator passed on a new instruction of the 
 - The limit was only checked between two heights. Removing all edges took 11 times as long as starting again, although the limit was a tenth.
 - `04-long-life.ts` did not end on uu. It asked for 6,400 different edges between 80 nodes, and there are 6,320. I cancelled my request (`npm run gate -- cancel r12425`).
 - Three commands waited in `batch` until their time limits ended, because all four slots were taken. I also started `06-fallback.ts` without `batch`, and stopped it after three minutes.
+- I used a folder `keep` in the scratchpad for copies of the prototype. The Prolog lane had a folder of that name already, with two files. None of them was overwritten (my files were created there, at 07:57:12), but one of theirs, `compile-before-bounds.ts`, got into my prototype and into commits 21afe66 and 6fe6c25. It is removed again. My copies now go into `datalog-004/`.
 - Five planted mistakes were not noticed. Two need a failed insertion followed by a removal, and the generator had a removal in almost every batch. Two concern the limit, which nothing checked. The fifth only costs time: lower rows are searched for and found again. The generator and `12-directed.ts` cover the four now.
 
 ### What I learned

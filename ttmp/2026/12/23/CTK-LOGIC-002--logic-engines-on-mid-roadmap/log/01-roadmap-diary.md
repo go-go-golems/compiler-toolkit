@@ -323,3 +323,19 @@ The user asked for the merge of #141. It is merge commit `55c61fb`, and its file
 
 - Merged #141 with a merge commit, because the published reports link to its commits. Merged `main` back into `ctk/logic-phase-2`.
 - Deleted three leftover copies of `apps/datalog` from the worktree `logic-datalog`, and stopped two old headless Chrome processes that held two of the laptop's four slots. The user allowed both. The copies were commit `a1f730d` with one planted mistake.
+
+## Step 14: Three lanes, and the big testing at the end
+
+The user, 2026-12-24: "alright, please make sure we don't tst any more than needed, and instead plow ahead, we can do big testing at the end." Phases 2 and 3 now share one pull request and one round of big testing.
+
+### What I did
+
+- Told both agents to stop repeated campaigns. A ticket ends with one `npm test`, one minute of random programs and one timing request.
+- Guides are still written first, but building starts as soon as a guide is committed. I review while the work goes on.
+- CTK-PROLOG-002 is being finished. Its agent goes on with P6 afterwards.
+- Created CTK-PROLOG-003 for P5 and P6, on `ctk/prolog-003-builtins`. A third agent builds P5 now, on top of `4609b34`.
+- Changed rule 3 of the roadmap and the tasks accordingly.
+
+### What warrants a second pair of eyes
+
+- P5 starts from a branch that is not reviewed yet. If the review of CTK-PROLOG-002 changes the interfaces for memory, P5 has to follow.

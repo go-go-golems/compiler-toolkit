@@ -417,6 +417,7 @@ I drafted the report for the vault. For its numbers I ran the example, the compa
 
 ### What didn't work
 - My explanation for 17,561 visited rows in the program with two recursive goals was a guess. I counted: 17,271 of them lead to matches, so it was right. The same count for `path` showed 327 matches and **no new row** for the median edge. Of the 30 edges in the 10 ms condition, 19 add nothing.
+- The draft said that every value of the small example was printed by the script. The matches per round were not: I had worked them out by hand, and only their sums were printed. The script now counts them for each call of a rule, and all of them were right. The rows visited per loop in Section 4 of the report are still divided by hand (the totals 20 and 9 are printed), and the report says so.
 - `mmdc` could not start its browser here. Mermaid's parser accepts both diagrams, but I have not seen them drawn.
 
 ### What I learned

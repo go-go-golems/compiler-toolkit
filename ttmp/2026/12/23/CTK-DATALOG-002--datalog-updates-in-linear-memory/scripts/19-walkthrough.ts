@@ -95,6 +95,29 @@ console.log('matches', m.batch(first));
 heading('marks (start lo hi n) after each function: edge(d,e)');
 console.log('matches', m.batch([['d', 'e']]));
 
+// Matches and new rows of every call of a rule, counted in the generated code. Room for 64 rows, so that nothing grows.
+function perCall(p: Program, batches: readonly (readonly string[][])[]) {
+  const l = lower(p, { rows: 64 }), vm = instantiate({ ...l.program, ir: l.program.ir.clone() }), dv = vm.mem0().dv, path = l.relations.find(r => r.name === 'path')!;
+  const words = [...l.constants, ...['a', 'b', 'c', 'd', 'e'].filter(x => !l.constants.includes(x))], size = () => vm.globals[4 * path.id + 3].value as number;
+  const call = vm.call.bind(vm); let matches = 0;
+  vm.call = (f, args) => {
+    const { name } = l.program.ir.fns[f], before = matches, n = size();
+    if (name.startsWith('insert')) matches++;
+    const r = call(f, args);
+    if (name.startsWith('rule')) console.log(`    ${name.padEnd(18)}${matches - before} matches, new: ${Array.from({ length: size() - n }, (_, k) => [0, 1].map(c => words[dv.getInt32(path.rows + 8 * (n + k) + 4 * c, true)]).join('')).join(' ') || 'none'}`);
+    return r;
+  };
+  for (const rows of batches) {
+    vm.invoke('begin', []);
+    for (const row of rows) vm.invoke('insert edge', row.map(x => words.indexOf(x)));
+    console.log(`  batch ${text(rows)}`); matches = 0; vm.invoke('update', []); console.log(`    all: ${matches} matches`);
+  }
+}
+heading('matches of every call of a rule');
+console.log('one recursive goal'); perCall(programOf(linear), [first, [['d', 'e']], [['e', 'a']]]);
+console.log('two recursive goals'); perCall(programOf(double), [first]);
+console.log('two recursive goals, old reads current'); perCall(wrong(programOf(double)), [first]);
+
 heading('memory after edge(d,e)');
 const [edge, path] = lowered.relations, W = 4, room = 16;
 const slots = { edge: edge.rows + W * 2 * room, path: path.rows + W * 2 * room }, end = slots.path + W * 2 * room;

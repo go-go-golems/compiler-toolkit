@@ -1,6 +1,5 @@
 // Random programs with goals that wait, beside the textbook's machine of Chapter 11, which can stop between any two instructions.
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { engines, readGoal, readProgram, waiting, writeq } from '../src/index.ts';
 import type { Clause, Options, Term, Var } from '../src/index.ts';
 import { cmp } from '../src/cells.ts';
@@ -9,16 +8,9 @@ import { conjuncts } from '../src/reader.ts';
 import { watched } from './collector.ts';
 import type { Seen } from './collector.ts';
 import { CHECKS, stress } from './conform.ts';
+import { Attend, L, Prolog } from './reference.ts';
 import { smaller } from './smaller.ts';
 import { renamed, together } from './together.ts';
-
-createRequire(import.meta.url)('@go-go-golems/ctk-logic-textbook/engines')(11);
-interface Loaded { vars: Var[]; machine: { next(): boolean } }
-const { Attend, Prolog, L } = globalThis as unknown as {
-  Attend: { load(source: string, query: string, opts: { limit: number }): Loaded; Left: new (m: object) => { value(v: Var): Term; goals(): Term[] } };
-  Prolog: { Stopped: new () => Error };
-  L: { hasCycle(t: Term): boolean; deref(t: Term): Term };
-};
 
 /** mulberry32, as in random.ts */
 export const numbers = (seed: number) => () => {

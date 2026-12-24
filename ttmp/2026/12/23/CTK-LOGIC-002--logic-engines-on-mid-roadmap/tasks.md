@@ -5,8 +5,8 @@
 - [x] Import the implementation guide unchanged
 - [x] Write the roadmap, the work packages and the experiments page
 - [x] Record the baseline of both apps, and measure D1's effect
-- [ ] Receive the author's experiments and import them ([list](reference/02-experiments.md#what-to-ask-for))
-- [ ] Reproduce the claimed results and update the work packages
+- [x] Receive the author's trials and import them
+- [x] Reproduce the claimed results ([table](reference/02-experiments.md#what-we-reproduced))
 
 ## Phase 1: foundations
 

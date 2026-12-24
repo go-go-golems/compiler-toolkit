@@ -11,44 +11,58 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "What the guide's author tried, what to ask for, and how to use it here."
+Summary: "What the guide's author tried, what we reproduced, the known gaps, and how to use the trials."
 LastUpdated: 2026-12-23T23:55:00-05:00
-WhatFor: "Requesting, importing and judging the trial code"
-WhenToUse: "When the experiments arrive, and before starting a package that was tried"
+WhatFor: "Finding and judging the trial code"
+WhenToUse: "Before starting a package that was tried"
 ---
 
 # Experiments behind the guide
 
-The guide reports experiments made in a scratch copy of the repository. Their code is not here. The user is asking the author for all of it.
+The guide's author sent the trial code on 2026-12-24. It is stored unchanged in [sources/trials](../sources/trials/README.md): eleven patches on `7bb25562` and a README, with checksums. Applied in order, they give exactly the tree of the zip (sha256 of the zip: `a5ed540045dd64e31e3c6c1ea82ab60b3f1e35b0b24201af02ad6d899922035d`).
 
-**State on 2026-12-23: requested, nothing received.** Phase 1 does not have to wait. D1 is a small change we have measured, and P1's code is printed in the guide.
+## Run them
 
-## What to ask for
+```sh
+git worktree add --detach ../logic-trials 7bb25562 && cd ../logic-trials
+git am …/CTK-LOGIC-002…/sources/trials/patches/*.patch && npm ci
+…/CTK-LOGIC-002…/scripts/02-run-trials.sh "$PWD" /tmp/trial-out     # all scripts, about 7 minutes
+```
 
-For everything: the commit it was based on, one patch or branch for each experiment, the test and generator changes, the commands with their seeds, and the raw output.
+## What we reproduced
 
-| Package | Wanted | Results claimed by the guide |
+We ran 20 of the scripts on 2026-12-24 with Node 24.18.0. All ended with exit status 0. Up to four ran at once beside other work, so the times below only show orders of magnitude.
+
+| Package | Result of our run | Status |
 | --- | --- | --- |
-| D1, D2 | `lower` with `start`, `begin` and `update`; the batch test; the timing script | 1,600 batches agree; 1.69 to 0.20 ms per insertion as Wasm |
-| D3 | The change to all eight files, the generator with `not` | 1,500 programs, 8,925 negated goals, 4,500 updates |
-| D4 | Database and Mid parts, the graph test | 300 graphs, 1,500 updates; 13.3 s against 0.15 s |
-| D5 | `retract`, check plans, the test on cyclic graphs, the timing script | 1,800 batches; 6.3 s against 0.21 s |
-| P1 | The engine and its run | Six programs, 59 random ones, and all of §13 and §15 |
-| P3, P4, P6 | `library.ts`, changes to `compile.ts` and `machine.ts`, the generator, the `conform` adapter and the list of failing rows | About 500 lines; more than 4,000 programs; 83 of 210 rows |
-| P7 | The collector, the stress option, the generator | Seven programs, 1,472 and 596 random ones |
-| Tools | The call trace and the program shrinker | Used for the tables in §10 and §11 |
+| D1 | A new edge visits 654 rows with the delta first | Reproduced |
+| D2 | 400 batches with 813 added rows agree. 30 insertions into 682,323 paths: 0.215 ms each as Wasm, 17.7 ms in the database | Reproduced |
+| D3 | 1,500 programs, 8,925 negated goals and 4,500 updates agree | Reproduced |
+| D4 | 1,500 updates of 300 graphs agree, and Mid agrees on 400 graphs. 400 nodes and 4,000 edges: 143 ms as Wasm, 17.0 s in the database | Reproduced |
+| D5 | 1,800 batches agree. 1,000 nodes: 7,442 matches instead of 1,332,686, and 0.27 s instead of 9.6 s | Reproduced |
+| P1 | Six programs and 59 of 60 random ones agree on the emulator, also with a collection at every call | Reproduced |
+| P3, P4, P6 | 199 of 200 random programs agree, 106 of them ending with an error | Reproduced on fewer programs than the guide's 4,000 |
+| P7 | 247 of 250 random programs agree with a collection at every call; a loop runs in 1 MB with 5,865 collections | Reproduced |
 
-Also useful: notes on what failed. The guide mentions the trail that a cut leaves behind, and a culprit kept in a global while the collector ran.
+The comparisons skip programs that the reference cannot run (one of the 200 used up its stack), so "199 of 200" does not mean one difference.
 
-Never tried, so nothing to ask for: growing a full relation (D2), questions on `min` relations (D4), the fallback of D5, D6, D7, P2, P5, P8, P9, P10.
+## Known gaps
 
-## When they arrive
+From the author's README. Each is part of the package here.
 
-1. Put each experiment into `sources/experiments/<package>/` unchanged, with a note of its origin, base commit and checksums.
-2. Read the code before running it. Run it in a scratch worktree at its base commit, never in this checkout.
-3. Repeat the claimed result with the author's seeds, then with new ones. Record both in the diary.
-4. Update the "Tried" column in the [work packages](01-work-packages.md): reproduced, partly, or not.
+| Package | Gap |
+| --- | --- |
+| D1 | The strategy is only in the script |
+| D2 | A full relation stops the program |
+| D4 | Questions on such a relation are refused. In Mid, no update when a later group has read a value that then improves |
+| D5 | No limit after which it starts again |
+| P3 | `call/1` to `call/3` only. `call(1)` and `call((fail, 1))` are not type errors |
+| P4 | Copying a term that contains itself stops the program |
+| P6 | No `asserta/1`. Initial clauses do not reach the store. Removed clauses stay in the list: a million additions and removals do not take constant time per step |
+| P7 | Fixed marking stack, no resource error, and `findall/3` and stored clauses copy without collecting first |
 
-## How a package uses its experiment
+The trials add no tests to the apps, and three existing tests fail with them on purpose: two expect a removal to be a `rebuild` (D5 makes it a `repair`), and one expects a cut inside `( ; )` to be refused (P3 compiles it). D6, D7, P2, P5, P8, P9 and P10 have no trial.
 
-It is a source to learn from, not a patch to merge. The child ticket sets up its comparison first, then ports what is good into code that fits the repository, and adds what the trial left out. Its tests decide. If the trial and the guide disagree, find out which is right with a small program and correct the text here.
+## How a package uses its trial
+
+It is a source to learn from, not a patch to merge. The child ticket sets up its comparison first, then ports what is good into code that fits the repository, and closes the gaps. Its tests decide. If the trial and the guide disagree, find out which is right with a small program and correct the text here.

@@ -56,3 +56,40 @@ WhenToUse: "Before changing the plan"
 
 - The collector before `catch/3` (P7 before P4). It delays error handling to have the stress test early.
 - The open decisions at the end of the roadmap.
+
+## Step 2: The trials arrive, and phase 1 starts
+
+The guide's author sent a zip with the trial code. I checked that it is what it says, reran it, and set up two lanes for phase 1. Nothing in the reruns contradicts the guide.
+
+### Prompt Context
+
+**User prompt (verbatim, without the pasted note)**
+
+> Ok look at @~/Downloads/logic-engine-trials.zip and here's a note as well: […]
+>
+> Then, create the first couple of tickets and for each Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> Then, implement them, in subagents if appropriate, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each milestone,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+>
+> Create and fill out new tickets as you progress and check them off in the parent ticket.
+
+The note said that the patches apply to `main`, that three of the apps' tests fail on purpose, and which packages have no trial.
+
+### What I did
+
+- Applied the eleven patches to `7bb25562` in a detached worktree and compared it with the zipped tree: no difference.
+- Stored patches, README and checksums in `sources/trials`, and wrote `scripts/02-run-trials.sh`, which holds the command I had first typed by hand.
+- Ran 20 trial scripts and recorded the results in [the experiments page](../reference/02-experiments.md).
+- Created CTK-DATALOG-002 and CTK-PROLOG-001 with a brief each, on branches of their own from `ctk/logic-002`.
+
+### What I learned
+
+- The trial raises the errors of `call/N` with `throw`, which the roadmap plans for phase 2 (P4). The design of CTK-PROLOG-001 has to say what an error is before `catch/3` exists.
+- Two tickets of one phase share a pull request. The roadmap said one each; the user prefers fewer pull requests and one final check for work that is merged together.
+
+### What warrants a second pair of eyes
+
+- P3, P4 and P6 were compared on 200 programs here, not on the guide's 4,000.

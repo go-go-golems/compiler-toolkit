@@ -21,7 +21,7 @@ WhenToUse: "When a child ticket starts or ends"
 
 Each package is one unit of work for an agent. The [guide](../sources/01-logic-engines-on-mid-implementation-guide.md) explains the design; this file adds the order, the traps and what we checked. The guide's §18 has a shorter brief for each package that can be pasted. Where the two disagree, this file and the [roadmap](../ROADMAP.md) apply.
 
-"Tried" means the guide's author built it in a scratch copy and reported the result. We have not reproduced those results, except for D1's effect. "Planned after" is our order, not a technical need.
+"Tried" means the guide's author built it in a scratch copy. We have the code and [reproduced its main results](02-experiments.md#what-we-reproduced); the known gaps are listed there too. "Planned after" is our order, not a technical need.
 
 To brief an agent, give it the package below, the guide sections it names, the roadmap's rules, and its part of the [experiments](02-experiments.md).
 
@@ -31,7 +31,7 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 | Size | Phase | Needs | Guide | Tried by the guide's author |
 | --- | --- | --- | --- | --- |
-| Small | 1 | nothing | §3, §6 | Yes. We measured it too: 423 to 1.47 ms |
+| Small | 1 | nothing | §3, §6 | Yes: 423 to 1.47 ms in our run |
 
 **Goal.** After an insertion a rule starts at the new rows, not at the whole relation.
 

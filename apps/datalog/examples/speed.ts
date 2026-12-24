@@ -1,33 +1,37 @@
-// The same plans on the executor and as Wasm: npm run -s speed -w apps/datalog
-// The best of five runs. The executor's time includes loading the facts. For Wasm the first number is the evaluation
-// alone, and the second one adds the optimizer, the module, loading the facts and reading all rows back.
+// The same plans in the database and in linear memory as Wasm: npm run -s speed -w apps/datalog
+// `first` is the first evaluation, the best of three. The database's includes loading the facts. For Wasm it is the time
+// in generated code, and `with everything` adds the optimizer, the module, loading the facts and reading all rows back.
+// `one edge` is the median of 30 batches with one new edge each.
 import { mid } from '@go-go-golems/ctk-mid';
 import { datalog } from '../src/index.ts';
+import type { Insertions } from '../src/index.ts';
 import { open, withMid } from '../src/mid.ts';
 import { numbers } from '../test/random.ts';
 
 function graph(nodes: number, edges: number) {
-  const next = numbers(1);
-  const found = new Set<string>();
-  while (found.size < edges) {
-    const a = Math.floor(next() * nodes), b = Math.floor(next() * nodes);
-    if (a !== b) found.add(`edge(n${a},n${b}).`);
-  }
-  return [...found].join('\n') + '\n';
+  const next = numbers(1), node = () => 'n' + Math.floor(next() * nodes), found = new Map<string, [string, string]>();
+  while (found.size < edges + 30) { const a = node(), b = node(); if (a !== b) found.set(a + ',' + b, [a, b]); }
+  const all = [...found.values()];
+  return { facts: all.slice(0, edges).map(e => `edge(${e}).`).join('\n') + '\n', later: all.slice(edges) };
 }
-const path = 'path(X,Y) :- edge(X,Y).', cousins = 'sg(X,Y) :- edge(P,X), edge(P,Y). sg(X,Y) :- edge(P,X), sg(P,Q), edge(Q,Y).';
-for (const [name, rules, nodes, edges] of [
-  ['path, linear', path + ' path(X,Z) :- path(X,Y), edge(Y,Z).', 400, 800],
-  ['path, linear', path + ' path(X,Z) :- path(X,Y), edge(Y,Z).', 1000, 2000],
-  ['path, two recursive goals', path + ' path(X,Z) :- path(X,Y), path(Y,Z).', 200, 400],
-  ['same generation', cousins, 400, 800],
+const now = () => performance.now(), timed = (run: () => void) => { const t = now(); run(); return now() - t; };
+const best = (run: () => number) => Math.min(...Array.from({ length: 3 }, run)), ms = (x: number) => x.toFixed(x < 10 ? 2 : 0) + ' ms';
+const path = 'path(X,Y) :- edge(X,Y).', cousins = 'sg(X,Y) :- edge(P,X), edge(P,Y). sg(X,Y) :- edge(P,X), sg(P,Q), edge(Q,Y).', table = [];
+for (const [name, rules, nodes] of [
+  ['path, linear', path + ' path(X,Z) :- path(X,Y), edge(Y,Z).', 400],
+  ['path, linear', path + ' path(X,Z) :- path(X,Y), edge(Y,Z).', 1000],
+  ['path, two recursive goals', path + ' path(X,Z) :- path(X,Y), path(Y,Z).', 200],
+  ['same generation', cousins, 400],
 ] as const) {
-  const g = withMid(datalog.compiler(graph(nodes, edges) + rules)), program = g.get('program'), relation = rules.slice(0, rules.indexOf('('));
-  const best = (run: () => number) => Math.min(...Array.from({ length: 5 }, run)), now = () => performance.now();
-  let size = 0, rows = 0;
-  const executor = best(() => { const t = now(); size = datalog.open(program).relation(relation).size; return now() - t; });
-  const lowered = g.get('mid'), wasm = best(() => open(lowered, { plan: mid.standard }).report.ms);
-  const total = best(() => { const t = now(); rows = open(lowered, { plan: mid.standard }).relation(relation).rows().length; return now() - t; });
-  if (rows !== size) throw Error('different sizes');
-  console.log(`${name}, ${nodes} nodes, ${edges} edges: ${size} rows, executor ${executor.toFixed(0)} ms, Wasm ${wasm.toFixed(1)} ms, with everything around it ${total.toFixed(0)} ms`);
+  const { facts, later } = graph(nodes, 2 * nodes), g = withMid(datalog.compiler(facts + rules)), relation = rules.slice(0, rules.indexOf('('));
+  const program = g.get('program'), lowered = g.get('mid'), plan = mid.standard;
+  let db = datalog.open(program), linear = open(lowered, { plan });
+  const first = best(() => timed(() => { db = datalog.open(program); })), wasm = best(() => (linear = open(lowered, { plan })).report.ms);
+  const everything = best(() => timed(() => open(lowered, { plan }).relation(relation).rows())), { size } = db.relation(relation);
+  const each = (db: { apply(edit: (b: Insertions) => void): unknown }) => later.map(e => timed(() => db.apply(b => b.insert('edge', ...e)))).sort((a, b) => a - b);
+  const updates = each(db), inserts = each(linear);
+  if (db.relation(relation).size !== linear.relation(relation).size) throw Error('different sizes');
+  table.push({ program: name, nodes, edges: 2 * nodes, rows: size, 'database, first': ms(first), 'Wasm, first': ms(wasm), 'with everything': ms(everything),
+    'database, one edge': ms(updates[15]), 'Wasm, one edge': ms(inserts[15]), 'Wasm, all 30': ms(inserts.reduce((a, b) => a + b)) });
 }
+console.table(table);

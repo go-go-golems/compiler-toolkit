@@ -5,7 +5,8 @@ import { answers, engines, prolog } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
 import { watched } from './collector.ts';
 import type { Seen } from './collector.ts';
-import { ask, CHECKS, large, questions, small } from './conform.ts';
+import { ask, CHECKS, how, large, questions, small } from './conform.ts';
+import { compareWaiting, numbers } from './waiting.ts';
 
 const PROGRAM = `
 step(N, X) :- X is N + 1, !, note(N, X).
@@ -171,6 +172,26 @@ test('a program without these names has no code for them', () => {
   assert.deepEqual(names('step(4, X), p(X), call(p(Y)), copy_term(Y, _)'), [false, false]);
   assert.deepEqual(names('freeze(X, true), step(4, X)'), [true, true]);
   assert.deepEqual(names('atom_codes(A, "p"), call(A, X)'), [false, false]);
+});
+
+test('dif/2 in front of other goals has the answers of a test behind them', () => {
+  const next = numbers(3), pick = <T>(xs: readonly T[]): T => xs[Math.floor(next() * xs.length)], vs = ['A', 'B', 'C', 'D'];
+  const term = (d: number): string => { const x = next(); return x < .6 ? pick(vs) : x < .8 || !d ? pick(['1', '2', 'a']) : `${pick(['f', 'g', "'.'"])}(${term(d - 1)}, ${term(d - 1)})`; };
+  const goal = () => next() < .3 ? `${term(1)} = ${term(1)}` : `${pick(['e', 'f'])}(${pick(vs)}, ${pick(vs)})`, pairs: [string, string][] = [];
+  for (let i = 0; i < 60; i++) {
+    const x = term(2), y = term(2), body = [goal(), goal(), goal(), 'each([A, B, C, D])'].join(', '), all = 'length([A, B, C, D], 4)';
+    pairs.push([`${all}, dif(${x}, ${y}), ${body}`, `${all}, ${body}, ${x} \\== ${y}`]);
+  }
+  const got = ask("each([]). each([X|L]) :- e(X, _), each(L). e(1, 2). e(2, a). e(a, 1). e(f(X, Y), g(Y, X)) :- X = 1, Y = 2. f(X, f(X, X)) :- X = 1. f(X, X). f(2, 1).", pairs.flat(), how()).map(o => o.got);
+  pairs.forEach(([goal], i) => assert.equal(got[2 * i], got[2 * i + 1], goal));
+  assert.ok(got.filter(x => x !== 'no').length > 40, `${got.filter(x => x !== 'no').length}`);
+});
+
+test('random programs beside the textbook: the same answers in the same order, and the same goals left over', () => {
+  for (const [engine, seed, count, options] of CHECKS ? [['mid', 12, 40, {}]] as const : [['wasm', 11, 20, {}], ['wasm', 13, 10, { watch: true }], ['mid', 14, 60, { collect: true, first: 8 }]] as const) {
+    const { compared, answers, left, skipped } = compareWaiting(engine, seed, count, options);
+    assert.ok(compared >= .8 * count && answers > count && left > count / 2, JSON.stringify({ engine, compared, answers, left, skipped }));
+  }
 });
 
 const GOALS = ['freeze(X, X =\\= 5), step(4, X)', 'freeze(X, p(Y)), kept(X, R)', 'freeze(X, p(A)), freeze(Y, p(B)), freeze(Z, B > 1), three(X, Y, Z, R)', 'freeze(X, A = 1), ( freeze(X, B = 2), freeze(X, C = 3), X = a ; freeze(X, B = 4), X = b ; X = c )',

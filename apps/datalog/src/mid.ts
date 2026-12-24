@@ -26,6 +26,7 @@ import { Constants, fits, tooLarge } from './constants.ts';
 import { Emit } from './emit.ts';
 import type { Value } from './parser.ts';
 import type { JoinStep, Plan, Program, Schedule } from './plan.ts';
+import { HERE, ROW } from './repair.ts';
 import type { BoundAtom, Fact, Operand, Predicate } from './resolve.ts';
 
 export { open } from './linear.ts';
@@ -109,8 +110,6 @@ interface Use {
 
 /** `insert` variants over empty relations do the work of `seed` variants, unless a rule has nothing but negated goals. */
 const needed = (v: Plan) => v.phase !== 'seed' || !v.steps.length;
-/** To look for a row or to take one out costs about as much as to read so many rows, and a row that a repair reads so much as in a full computation. */
-export const ROW = 8, HERE = 2;
 const MOST = 2 ** 31 - 1, MARK = 0xc0000000;
 
 export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repairs = false }: LowerOptions = {}): Lowered {
@@ -603,7 +602,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     const stop = () => c.rarely(b['i32.ge_u'](c.get(SPENT), c.get(ALLOWED)), () => c.ret(c.i(0)));
     const long = (v: V) => b['i64.extend_i32_u'](v), sum = (xs: V[]) => xs.reduce((x, y) => b['i64.add'](x, y), b['i64.const'](0n));
     const whole = b['i64.add'](sum([told(c, g, 'matches'), ...read.map(d => valid(c, d))].map(long)), b['i64.mul'](sum(own.map(t => long(valid(c, t)))), b['i64.const'](BigInt(ROW))));
-    const part = b['i64.div_u'](b['i64.mul'](whole, long(share)), b['i64.const'](BigInt(1024 * HERE))), most = b['i64.const'](BigInt(MOST));
+    const part = b['i64.div_u'](b['i64.add'](b['i64.mul'](whole, long(share)), b['i64.const'](BigInt(1024 * HERE - 1))), b['i64.const'](BigInt(1024 * HERE))), most = b['i64.const'](BigInt(MOST));
     c.set(ALLOWED, b['i32.wrap_i64'](b.select(most, part, b['i32.or'](b['i32.eq'](share, c.i(-1)), b['i64.gt_u'](part, most)))));
     c.set(SPENT, c.i(0));
     c.set(WAITING, c.i(0));

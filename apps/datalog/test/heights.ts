@@ -71,11 +71,11 @@ function* wrong(db: Finished, { plans }: Program, kept: readonly Kept[]): Genera
 }
 
 /** Call it before a batch, and the result after it: has each repair stopped at the limit, and not before it? */
-export function limits(db: Database, { plans }: Program, share: number): () => Generator<string> {
+export function limits(db: Database | LinearDatabase, { plans }: Program, share: number): () => Generator<string> {
   const names = plans.map(p => String(p.component.predicates.map(q => q.name))), size = (ps: readonly { name: string }[]) => ps.reduce((n, p) => n + db.relation(p.name).size, 0);
-  const before = plans.map(({ component }, i) => db.past[i].matches + 8 * size(component.predicates));
+  const before = plans.map(({ component }, i) => db.past[i]?.matches + 8 * size(component.predicates));
   return function* () {
-    for (const { mode, predicates, repair } of db.report.components) if (repair) {
+    for (const { mode, predicates, repair } of 'components' in db.report ? db.report.components : db.report.groups ?? []) if (repair) {
       const i = names.indexOf(String(predicates)), limit = share * (before[i] + size(plans[i].component.read));
       const cost = 2 * (repair.searched + 8 * (repair.searches + repair.out));
       if (cost > limit + 32) yield `the repair of ${predicates} costs ${cost}, and its limit is ${limit}`;

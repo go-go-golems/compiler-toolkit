@@ -8,10 +8,12 @@ import type { Relation } from './relation.ts';
 import { emptyWork, equal, relationOf } from './execute.ts';
 import type { Back, Change, Frontier, Past } from './execute.ts';
 
+// The weights are about right for both databases: a repair was between 1.2 and 4.9 times as expensive as its estimate
+// without HERE in linear memory, and about twice in the middle.
 /** To look for a row, take one out or compute one costs about as much as to read so many rows. */
 export const ROW = 8;
-/** To read a row costs more here than in a full computation: each one is also looked up among the heights. */
-const HERE = 2;
+/** To read a row costs more here than in a full computation: its height is looked at, too, and most rows do not fit. */
+export const HERE = 2;
 
 /**
  * The heights of all rows, read from the order of the tables: a map keeps its rows in the order in which they came, and

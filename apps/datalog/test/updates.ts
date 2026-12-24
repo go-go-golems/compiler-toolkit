@@ -63,8 +63,8 @@ export function refused(compile: () => unknown, rules: string): boolean {
 
 /**
  * With every strategy: batches with insertions and removals. Some databases never give up a repair, and some do so soon.
- * Beside them two in linear memory. One has so little room that relations grow in the middle of a repair, and begins
- * without the functions for removals.
+ * Beside every second program one in linear memory. Half of these have so little room that relations grow in the middle of a repair, and
+ * begin without the functions for removals.
  */
 export function maintain(seed: number, programs: number, features: Features = {}) {
   const r = random(seed), done = { programs: 0, refused: 0, endless: 0, failed: 0, batches: 0, rows: 0, added: 0, removed: 0, repaired: 0, 'gave up': 0, 'started again': 0, improved: 0, 'not in the textbook': 0, memory: 0, 'memory repaired': 0, 'memory gave up': 0, 'memory restarts': 0 };
@@ -81,10 +81,11 @@ export function maintain(seed: number, programs: number, features: Features = {}
       continue;
     }
     done.programs++;
-    // Making a WebAssembly module takes longer than running all batches.
-    const chosen = Object.values(datalog.strategies)[i % 3], share = [Infinity, .6, .2, 0][i % 4], engine = i % 16 ? 'mid' : 'wasm';
-    const lowered = withMid(datalog.compiler(source, inputs), { rows: 1024, repairs: true }).set('strategy', chosen).get('mid');
-    let memory: LinearDatabase[] = [lowered, withMid(datalog.compiler(source, inputs), { rows: 8 }).set('strategy', chosen).get('mid')].flatMap(l => { const db = attempt(() => open(l, { engine, repair: share })); return db instanceof Error ? [] : [db]; });
+    // Making a module takes longer than running all batches, and WebAssembly still longer.
+    const half = i >> 1, chosen = Object.values(datalog.strategies)[half % 3], share = [Infinity, .6, Infinity, .2, Infinity, Infinity, .6, 0][half % 8], engine = half % 16 ? 'mid' : 'wasm';
+    const lowered = withMid(datalog.compiler(source, inputs), half % 2 ? { rows: 1024, repairs: true } : { rows: 16 }).set('strategy', chosen);
+    const opened = i % 2 ? undefined : attempt(() => open(lowered.get('mid'), { engine, repair: share }));
+    let memory = opened instanceof Error ? undefined : opened;       // a sum can be too large
     const snapshots: { snapshot: Snapshot; rows: string[]; what: string }[] = [];
     let now = new Map(facts.map(f => [keyOf(f), f])), state = change({}, stateOf(first, names));
     for (let k = 0; k < 5; k++) {
@@ -123,20 +124,21 @@ export function maintain(seed: number, programs: number, features: Features = {}
         }
       }
       const apply = (b: Batch) => { for (const { name, row, present } of batch) b[present ? 'insert' : 'remove'](name, ...row); };
-      for (const [j, db] of memory.entries()) {
-        const told = `linear memory ${j}, share ${share} ${what}`, { version } = db.report, error = k ? attempt(() => db.apply(apply)) : undefined;
+      if (memory) {
+        const db = memory, told = `linear memory, share ${share} ${what}`, program = g.set('strategy', chosen).get('program'), { version } = db.report, late = db.past.length ? limits(db, program, share) : () => [], error = k ? attempt(() => db.apply(apply)) : undefined;
         if (error instanceof Error && !(fresh instanceof Error)) {
           assert.match(error.message, /too large/, told);
-          memory = memory.filter(x => x !== db);
-          continue;
+          memory = undefined;
+          break;
         }
         assert.equal(error instanceof Error, fresh instanceof Error, `${error} ${told}`);
         assert.equal(db.report.version, version + (k && !(fresh instanceof Error) ? 1 : 0));
         assert.deepEqual(stateOf(db, names), state, told);
-        if (db.past.length) assert.deepEqual([...rememberedInMemory(db, g.set('strategy', chosen).get('program'))], [], told);
+        if (db.past.length) assert.deepEqual([...rememberedInMemory(db, program)], [], told);
         for (const name of names) snapshots.push({ snapshot: db.relation(name), rows: state[name][0], what: name + ' ' + told });
         if (!k || fresh instanceof Error) continue;
         done.memory++;
+        assert.deepEqual([...late()], [], told);
         done['memory restarts'] += db.report.restarts;
         for (const { mode, repair } of db.report.groups ?? []) if (repair) done[mode === 'repair' ? 'memory repaired' : 'memory gave up']++;
       }

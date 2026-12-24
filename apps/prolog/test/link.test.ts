@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check, compile, SourceError } from '../src/index.ts';
-import { refusal } from '../src/clauses.ts';
+import type { Clause } from '../src/index.ts';
+import { keyOf, refusal } from '../src/clauses.ts';
+import { SUMMARIES } from '../src/library.ts';
 import { link } from '../src/link.ts';
-import { read, small, solve } from './solve.ts';
+import { library, read, small, solve } from './solve.ts';
 
 const goals = (text: string) => read(`goal :- ${text}.`).clauses[0].body;
-const linked = (text: string, goal: string) => { const { clauses, dynamic } = read(text); return link(clauses, goals(goal), { dynamic }); };
+const linked = (text: string, goal: string, library: Clause[] = []) => { const { clauses, dynamic } = read(text); return link(clauses, goals(goal), { dynamic, library }); };
 
 test('only what the query can reach is linked, in the order in which it is reached', () => {
   const text = 'a(X) :- b(X), ( c(X) ; \\+ d(X) ).\nb(1).\nc(2).\nd(X) :- a(X).\ne(X) :- a(X).\nf.';
@@ -27,8 +29,24 @@ test('a call to a predicate that does not exist ends the run with its error, aft
   assert.equal(solve(text, 'fail, nosuch'), 'no');
 });
 
+test('a goal that is a term can reach the predicates whose names occur in terms, with every number of arguments', () => {
+  const text = 'p(q).\np(X) :- X = r(1).\nq.\nq(_).\nq(_, _) :- s.\nr(_).\ns.\nt.\nu(t).\nv(X) :- X.';
+  const own = (goal: string) => { const { predicates, callable } = linked(text, goal, library); return [[...predicates.keys()].filter(k => /^[a-z]\//.test(k)), [...callable]].map(x => x.sort().join(' ')); };
+  assert.deepEqual(own('p(X)'), ['p/1', '']);
+  assert.deepEqual(own('p(X), call(X)'), ['p/1 q/0 q/1 q/2 r/1 s/0', '$none/1 call/1 q/0 q/1 q/2 r/1']);
+  assert.deepEqual(own('v(w)'), ['v/1', '$none/1 call/1']);
+  assert.deepEqual(own('v(true), X = (v ; u)'), ['t/0 u/1 v/1', '$none/1 call/1 t/0 true/0 u/1 v/1']);
+});
+
+test('the library is complete, and calls nothing that a program can define', () => {
+  const heads = new Set(library.map(c => keyOf(c.head))), syntax = [',/2', ';/2', '->/2', '!/0'];
+  assert.deepEqual([...heads].filter(k => !k.startsWith('$')).sort(), Object.keys(SUMMARIES).filter(k => !syntax.includes(k)).sort());
+  for (const { body } of library) for (const g of body) assert.ok(refusal(keyOf(g)), keyOf(g));
+});
+
 test('a dynamic predicate without clauses fails', () => {
   assert.equal(solve(':- dynamic(q/1).\np(X) :- q(X).\np(3).', 'p(X)'), 'X = 3');
+  assert.equal(solve(':- dynamic(q/1).\np(X) :- G = q(X), G.\np(3).', 'p(X)'), 'X = 3');
   assert.throws(() => compile([], goals('true'), { ...small, dynamic: ['is/2'] }), /is\/2: is built in/);
 });
 
@@ -37,7 +55,7 @@ test('what a program cannot define or call is refused with its place', () => {
   for (const [text, message] of [
     ['(a , b).', /line 7, column 3: ,\/2: is built in/], ['(a ; b).', /built in/], ['(a -> b).', /built in/], ["':-'(1, 2, 3) :- a.\n!.", /!\/0: is built in/],
     ['X = X.', /=\/2: is built in/], ['true.', /built in/], ['X < Y :- X = Y.', /built in/], ['once(_).', /built in/], ['call(_, _).', /call\/2: is built in/], ['throw(_).', /built in/],
-    ["'$run'(_).", /belong to the compiler/], ["p :- '$cut'(5).", /\$cut\/1: names that begin with \$/], ["p :- q ; \\+ once(( r, '$x' )).", /belong to the compiler/],
+    ["'$run'(_).", /belong to the compiler/], ["p :- '$cut'(5).", /\$cut\/1: names that begin with \$/], ["p(X) :- X is '$eval'(1) + 1.", /\$eval\/1: names/], ["p :- q ; \\+ once(( r, '$x' )).", /belong to the compiler/],
     ['p :- q, 1.', /a number cannot be a goal/], ['p :- ( q -> 1 ; true ).', /a number cannot be a goal/],
   ] as [string, RegExp][]) assert.throws(() => check(read(text).clauses.map(c => ({ ...c, at }))), place(message), text);
   for (const text of ["p('$cut'(1)).", 'append([], L, L).', 'call(1, 2, 3, 4, 5, 6, 7, 8, 9).', 'p :- \\+ 1.', 'true(1).']) check(read(text).clauses);

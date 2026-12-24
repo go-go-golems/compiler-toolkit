@@ -30,7 +30,54 @@ export const SUMMARIES: Readonly<Record<string, string>> = {
   'atomic/1': 'Is the term an atom or a number?',
 };
 
+/** predicates of the library whose first argument always has a value, because `$body` has made it */
+export const BOUND: ReadonlySet<string> = new Set(['$goal/2', '$or/3']);
+
 export const LIBRARY = String.raw`
+call(G) :- nonvar(G), !, '$barrier'(B), '$body'(H, G), '$goal'(H, B).
+call(_) :- throw(error(instantiation_error, _)).
+call(F, A) :- '$add'(G, F, A), call(G).
+call(F, A, B) :- '$add'(G, F, A, B), call(G).
+call(F, A, B, C) :- '$add'(G, F, A, B, C), call(G).
+call(F, A, B, C, D) :- '$add'(G, F, A, B, C, D), call(G).
+call(F, A, B, C, D, E) :- '$add'(G, F, A, B, C, D, E), call(G).
+call(F, A, B, C, D, E, H) :- '$add'(G, F, A, B, C, D, E, H), call(G).
+call(F, A, B, C, D, E, H, I) :- '$add'(G, F, A, B, C, D, E, H, I), call(G).
+once(G) :- call(G), !.
+\+ G :- call(G), !, fail.
+\+ _.
+
+'$goal'(!, B) :- !, '$cut'(B).
+'$goal'((X , Y), B) :- !, '$goal'(X, B), '$goal'(Y, B).
+'$goal'((X ; Y), B) :- !, '$or'(X, Y, B).
+'$goal'((C -> T), B) :- !, '$once'(C), '$goal'(T, B).
+'$goal'('$unknown'(I), _) :- !, throw(error(existence_error(procedure, I), _)).
+'$goal'('$wrong'(G), _) :- !, throw(error(type_error(callable, G), _)).
+'$goal'(G, _) :- '$run'(G).
+'$once'(C) :- '$barrier'(B), '$goal'(C, B), !.
+'$or'((C -> T), E, B) :- !, '$ite'(C, T, E, B).
+'$or'(X, _, B) :- '$goal'(X, B).
+'$or'(_, Y, B) :- '$goal'(Y, B).
+'$ite'(C, T, _, B) :- '$once'(C), !, '$goal'(T, B).
+'$ite'(_, _, E, B) :- '$goal'(E, B).
+'$none'(G) :- '$indicator'(I, G), throw(error(existence_error(procedure, I), _)).
+
 throw(E) :- nonvar(E), !, '$throw'(E).
 throw(_) :- '$throw'(error(instantiation_error, _)).
+
+X = X.
+true.
+fail :- fail.
+X is E :- X is '$eval'(E).
+X < Y :- '$eval'(X) < '$eval'(Y).
+X > Y :- '$eval'(X) > '$eval'(Y).
+X =< Y :- '$eval'(X) =< '$eval'(Y).
+X >= Y :- '$eval'(X) >= '$eval'(Y).
+X =:= Y :- '$eval'(X) =:= '$eval'(Y).
+X =\= Y :- '$eval'(X) =\= '$eval'(Y).
+var(X) :- var(X).
+nonvar(X) :- nonvar(X).
+atom(X) :- atom(X).
+integer(X) :- integer(X).
+atomic(X) :- atomic(X).
 `;

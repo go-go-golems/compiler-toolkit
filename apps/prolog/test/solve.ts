@@ -1,13 +1,17 @@
 // A program and a goal as texts, read by the textbook's reader, and the outcome as a text.
+import assert from 'node:assert/strict';
 import { answers, compile, engines, optimize, Uncaught } from '../src/index.ts';
 import type { Clause, Compiled, Options, Term, Var } from '../src/index.ts';
 import { LIBRARY } from '../src/library.ts';
 import './reference.ts';
 
 interface Reader { ops: { add(p: number, type: string, name: string): void }; clause(): { term: any } | null; query(): { term: Term } }
+interface System { load(text: string): void; ask(goal: string, opts: { answers: number }): { answers: [string, Term][][]; end: 'stopped' | 'error' | 'no'; error: Term } }
 export const { Prolog } = globalThis as unknown as { Prolog: {
   Reader: new (text: string, opts?: object) => Reader;
   Writer: new (opts: object) => { operand(t: Term, most: number): string };
+  System: new (opts: { limit: number }) => System;
+  writeq(t: Term, opts: { name(v: Var): string }): string;
   /** the outcome of a goal on the textbook's complete system, such as `X = 1 ; X = 2` or `error a` */
   runner(): (program: string, goal: string) => string;
 } };
@@ -45,4 +49,13 @@ export function solve(text: string, goal: string, { engine = 'wasm', optimized =
     seen.clear();
     return [...x.found.map(show), 'error ' + new Prolog.Writer({ name, ops }).operand(x.term, 1200)].join(' ; ');
   } finally { e.close(); }
+}
+
+/** the outcome as the textbook writes it: it leaves out the second argument of error/2 and numbers variables in its own way */
+const same = (s: string) => s.replace(/error error\((.*),_\w*\)$/, 'error $1').replace(/_\w+/g, '_');
+/** The outcomes are those of the textbook's system: on the interpreter, optimized on Wasm, and in turns in three other ways. */
+export function agree(program: string, goals: readonly string[]): void {
+  const reference = Prolog.runner(), turns = [{ optimized: true, engine: 'native' }, { options: { heapTop: 'global' } as Options }, {}];
+  goals.forEach((goal, i) => { for (const how of [{ engine: 'mid' }, { optimized: true }, turns[i % 3]])
+    assert.equal(same(solve(program, goal, { limit: 6, ...how })), same(reference(program, goal)), `${goal} ${JSON.stringify(how)}`); });
 }

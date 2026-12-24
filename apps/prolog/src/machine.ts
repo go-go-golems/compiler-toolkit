@@ -19,28 +19,35 @@ export interface Options {
   index?: boolean;
   /** run the tests in front of a cut before a choice point is made */
   shallow?: boolean;
+  /** room for the symbol table, if a goal can be a term: 16 bytes for each name with each number of arguments */
+  symbolBytes?: number;
   /** predicates such as `p/2` that may have no clauses: a call to them fails */
   dynamic?: readonly string[];
+  /** note this many calls, for `trace` */
+  trace?: number;
   /** clauses that are compiled with the program, whose names may begin with $ */
   library?: readonly Clause[];
 }
 
 // Machine registers that stay in globals.
-export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5 };
+export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5, goal: 6 };
 /** An environment: its Yi below, two words at E. */
 export const ENV = { prev: 0, cp: 4, size: 8 };
 /** A choice point: the arguments below, these words at B. */
 export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
 
-/** the word of the first page that holds the term of an uncaught error */
-export const ERROR = 16;
+/** Words of the first page: the term of an uncaught error, and the end of the notes in the log. */
+export const WORDS = { error: 16, noted: 20 };
+/** bytes of a note: the number of the function, E, CP, B, TR and H */
+export const NOTE = 24;
 
-export function areas(o: Options) {
+/** `terms`: can a goal be a term? */
+export function areas(o: Options, terms: boolean) {
   const round = (n: number) => Math.ceil(n / PAGE) * PAGE;
-  const heap = PAGE, env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
-  const trail = choice + round(o.choiceBytes ?? 16 << 20), end = trail + round(o.trailBytes ?? 8 << 20);
+  const symbols = PAGE, heap = symbols + (terms ? round(o.symbolBytes ?? 1 << 20) : 0), env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
+  const log = choice + round(o.choiceBytes ?? 16 << 20), trail = log + round(NOTE * (o.trace ?? 0)), end = trail + round(o.trailBytes ?? 8 << 20);
   if (end > 2 ** 30) throw Error('the areas are larger than 1 GB together');        // see `boxed`
-  return { error: ERROR, heap, env, choice, trail, end };
+  return { ...WORDS, symbols, heap, env, choice, log, trail, end };
 }
 /** what may be written between two tests of an area. The trail lies at the end of memory, where a store traps. */
 export const MARGIN = 65536;
@@ -92,8 +99,8 @@ export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, 
 
 export interface Runtime { deref: number; unify: number; undo: number }
 
-export function program(o: Options) {
-  const at = areas(o);
+export function program(o: Options, terms: boolean) {
+  const at = areas(o, terms);
   const zero = { type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const', value: 0 }] };
   const p = mid.program({
     mems: [{ limits: { min: at.end / PAGE, max: at.end / PAGE } }],
@@ -194,4 +201,9 @@ export function integer(c: Emit, x: V, otherwise: Label): V {
   const y = c.deref(x);
   c.need(c.eq(c.b['i32.and'](y, c.i(15)), INT), otherwise);
   return c.b['i32.shr_s'](y, c.i(4));
+}
+/** The remainder with the sign of the divisor, which is not 0. */
+export function modulo(c: Emit, x: V, y: V): V {
+  const { b } = c, m = b['i32.rem_s'](x, y), other = b['i32.lt_s'](b['i32.xor'](m, y), c.i(0));
+  return b.select(b['i32.add'](m, y), m, b['i32.and'](b['i32.ne'](m, c.i(0)), other));
 }

@@ -384,3 +384,45 @@ The new `plain` replaces the one that refused inner cuts. A barrier is now a val
 
 ### Technical details
 - N/A
+
+## Step 9: Errors (B3)
+
+`throw/1` came into the library, and `Symbols.read` lost its recursion.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Step B3 of the guide.
+**Inferred user intent:** see Step 1
+**Commit (code):** "prolog: throw/1 ends a run with its term; reading a term back needs no stack"
+
+### What I did
+- `LIBRARY` in `src/library.ts` with the two clauses of `throw/1`. The tests read it with the textbook's reader and pass it as `Options.library`.
+- `Symbols.read` keeps the structures that it is inside of in an array, with a set of their cells. A cell that is met again inside itself is reported as `a term that contains itself cannot be printed`.
+- `test/errors.test.ts`: the results 1, 2, 0, 0, 1 of `start` and `redo` on three engines and both places of the heap's top; a list of 200,000 elements and a term with 200,000 levels in its first argument; four terms that contain themselves.
+
+### Why
+- The guide asked only for a better message. But the limit of 100,000 levels also refused long lists, which a program may well have as an answer, so the limit had to go and not only its message.
+
+### What worked
+- `test/errors.test.ts` and `test/link.test.ts`: 8 of 8.
+
+### What didn't work
+- The first run of the two test files "did not complete within its 120s timeout". I looked for an endless loop and found none: each test took at most 2.4 s. `batch` had waited for its turn on the busy laptop. Later calls get a longer limit.
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- The same term twice, as in `X = f(Y, Y)`, is not a circle. A cell therefore leaves the set when its structure is complete.
+
+### What warrants a second pair of eyes
+- A term that is shared many times over (`X = f(A, A), A = f(B, B), ...`) is still written out in full, with a size of 2 to the depth. This was so before.
+
+### What should be done in the future
+- Part A's writer calls itself for each level, so a very deep term can be read back and still fail when it is printed.
+
+### Code review instructions
+- `Symbols.read` in `src/cells.ts`.
+
+### Technical details
+- N/A

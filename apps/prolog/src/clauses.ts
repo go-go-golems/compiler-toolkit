@@ -9,10 +9,13 @@ export const COMPARE: Readonly<Record<string, string>> = {
 };
 /** goals that only look */
 export const TESTS = new Set(['var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
-/** goals that are not calls, for programs and for the library */
-const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$throw/1']);
-/** functions of compiled arithmetic */
-const FUNCTIONS = new Set(['-/1', '+/2', '-/2', '*/2', '///2', 'mod/2']);
+/** goals that are not calls, for programs and for the library. `$add` has one argument more than the call/N that it is for */
+const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2', '$throw/1',
+  ...[2, 3, 4, 5, 6, 7, 8].map(n => `$add/${n + 1}`)]);
+/** functions of compiled arithmetic. `$eval` gives the value of an expression that is a term, in the library */
+const FUNCTIONS = new Set(['-/1', '+/2', '-/2', '*/2', '///2', 'mod/2', '$eval/1']);
+/** the expressions of a goal that computes */
+const expressions = (g: Term): Term[] => keyOf(g) === 'is/2' ? args(g).slice(1) : g.type === 'cmp' && g.args.length === 2 && COMPARE[g.name] ? g.args : [];
 
 export const keyOf = (t: Term) => t.type === 'cmp' ? `${t.name}/${t.args.length}` : t.type === 'con' ? `${t.value}/0` : 'call/1';
 export const args = (t: Term): Term[] => t.type === 'cmp' ? t.args : [];
@@ -43,17 +46,18 @@ export function check(clauses: readonly Clause[]): void {
 export function checkGoals(goals: readonly Term[], at?: Position): void {
   for (const g of goals) {
     if (!isBody(g)) throw new SourceError('a number cannot be a goal', at);
-    for (const inner of inside(g)) if (inner.type !== 'var' && keyOf(inner).startsWith('$')) throw new SourceError(`${keyOf(inner)}: ${refusal('$')}`, at);
+    for (const t of inside(g).flatMap(g => [g, ...expressions(g).flatMap(parts)])) if (keyOf(t).startsWith('$')) throw new SourceError(`${keyOf(t)}: ${refusal('$')}`, at);
   }
 }
 /** Refuse arithmetic that has no code. */
 export function checkArithmetic({ body }: Clause): void {
   const expression = (t: Term): void => {
     if (t.type === 'cmp' ? !FUNCTIONS.has(keyOf(t)) : typeof (t as { value?: unknown }).value === 'string') throw new SourceError(keyOf(t) + ' is not a function here');
-    args(t).forEach(expression);
+    if (keyOf(t) !== '$eval/1') args(t).forEach(expression);
   };
-  for (const g of body) if (keyOf(g) === 'is/2') expression(args(g)[1]); else if (g.type === 'cmp' && g.args.length === 2 && COMPARE[g.name]) g.args.forEach(expression);
+  body.flatMap(expressions).forEach(expression);
 }
+const parts = (t: Term): Term[] => [t, ...args(t).flatMap(parts)];
 /** the constructs that a cut reaches through, up to the clause around them */
 const OPEN = new Set([',/2', ';/2', '->/2']);
 /** Can the term be run as a goal? A number inside a control construct is found here, a variable is a goal for later. */

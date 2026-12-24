@@ -2,12 +2,14 @@
 // about the code that is made from them.
 import { cmp, con, variable } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
-import { isCall, keyOf, plain, vars } from './clauses.ts';
+import { args, isCall, keyOf, plain, vars } from './clauses.ts';
 import type { Options } from './machine.ts';
 
 export interface Linked {
   /** the query as a clause `$query`, what it calls, and so on, in the order in which they were reached. No body has a control construct */
   readonly predicates: ReadonlyMap<string, readonly Clause[]>;
+  /** the predicates that a goal can reach which is a term. Empty if there is no such goal */
+  readonly callable: ReadonlySet<string>;
   /** the variables of the query, which are the arguments of `$query` */
   readonly query: readonly Var[];
   /** predicates that do not exist. A call to one of them throws the error for it */
@@ -27,10 +29,24 @@ export function link(clauses: readonly Clause[], goals: readonly Term[], { libra
 
   const predicates = new Map<string, Clause[]>(), unknown = new Set<string>(), work: string[] = [];
   const reach = (key: string) => { if (!predicates.has(key)) { predicates.set(key, []); work.push(key); } };
+  // `$run` calls a predicate that has the name of a term. Nothing makes a new name while a program runs, so the name is in
+  // some term of the clauses that are compiled. The number of arguments may be another one, because call/N adds some.
+  const callable = new Set<string>(), named = new Set<string>(), keys = new Map<string, string[]>();
+  for (const key of sources.keys()) { const { name } = split(key); keys.set(name, [...keys.get(name) ?? [], key]); }
+  const offer = (name: string) => { if (callable.size && !name.startsWith('$')) for (const key of keys.get(name) ?? []) { callable.add(key); reach(key); } };
+  const mention = (t: Term): void => {
+    const name = t.type === 'cmp' ? t.name : t.type === 'con' && typeof t.value === 'string' ? t.value : undefined;
+    if (name !== undefined && !named.has(name)) { named.add(name); offer(name); }
+    args(t).forEach(mention);
+  };
   /** the goal as it is compiled */
   const follow = (g: Term): Term => {
     const key = keyOf(g);
-    if (!isCall(g)) return g;
+    if (key === '$run/1' && !callable.size) {
+      for (const key of ['$none/1', 'call/1']) { callable.add(key); reach(key); }
+      named.forEach(offer);
+    }
+    if (!isCall(g) || key === '$run/1') return g;
     if (sources.has(key)) { reach(key); return g; }
     const { name, arity } = split(key);
     unknown.add(key);
@@ -41,7 +57,11 @@ export function link(clauses: readonly Clause[], goals: readonly Term[], { libra
   for (let key = work.shift(); key !== undefined; key = work.shift()) for (const { head, body, at } of sources.get(key)!) {
     const more: Clause[] = [], all = [{ head, body: plain(body, more, () => '$or' + ++auxiliaries) }, ...more];
     for (const c of more) predicates.set(keyOf(c.head), []);
-    for (const c of all) predicates.get(keyOf(c.head))!.push({ head: c.head, body: c.body.map(g => predicates.has(keyOf(g)) ? g : follow(g)), at });
+    for (const { head, body } of all) {
+      const goals = body.map(g => predicates.has(keyOf(g)) ? g : follow(g));
+      predicates.get(keyOf(head))!.push({ head, body: goals, at });
+      [head, ...goals].flatMap(args).forEach(mention);
+    }
   }
-  return { predicates, query, unknown };
+  return { predicates, callable, query, unknown };
 }

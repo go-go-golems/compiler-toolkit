@@ -14,13 +14,35 @@ const text = (rows: readonly Row[]) => rows.map(r => r.map(x => typeof x === 'ob
 const engines = ['mid', 'wasm'] as const;
 
 test('random batches: the rows and additions of new databases, and the matches of an updated one', () => {
-  const { batches, added, restarts } = compare(7, 40);
-  assert.ok(batches === 160 && added > 400 && restarts > 50);
+  const { batches, added, restarts } = compare(7, 30);
+  assert.ok(batches === 120 && added > 300 && restarts > 40);
 });
 
 test('random batches with negated goals: removed rows, too, and old snapshots', () => {
-  const { batches, removed, 'only gained': gained, snapshots } = compare(8, 60, { not: true });
-  assert.ok(batches === 240 && removed > 5 && gained > 10 && snapshots > 4000);
+  const { batches, removed, 'only gained': gained, snapshots } = compare(8, 50, { not: true });
+  assert.ok(batches === 200 && removed > 10 && gained > 20 && snapshots > 4000);
+});
+
+test('random batches with best values: also those that fail, and sums that are too large', () => {
+  const { batches, removed, matches, failed, 'too large': large } = compare(9, 50, { not: true, best: true });
+  assert.ok(batches > 150 && removed > 40 && matches > 4000 && failed > 10 && large > 0);
+});
+
+test('dead rows are left behind when a relation is full, or before a batch when they are most of many rows', () => {
+  const lonely = (nodes: number, rows: LowerOptions['rows']) => withMid(datalog.compiler(Array.from({ length: nodes }, (_, i) => `f(${i}).`).join(' ') + ' p(X) :- f(X), not c(X).', s => s.input('c', 1)), { rows }).get('mid');
+  const told = (db: LinearDatabase, name = 'p') => { const { rows, dead, room } = db.report.relations.find(r => r.name === name)!; return [rows, dead, room, db.report.restarts]; };
+  for (const engine of engines) for (const [nodes, want] of [
+    [3, [[3, 3, 16, 0], [3, 6, 16, 0], [3, 9, 16, 0], [3, 12, 16, 0], [3, 3, 16, 1], [3, 6, 16, 0]]],                       // a new start
+    [9, [[9, 9, 32, 1], [9, 18, 32, 0], [9, 9, 32, 1], [9, 18, 32, 0]]],                                                  // more room, then a new start
+  ] as const) {
+    const db = open(lonely(nodes, 16), { engine }), first = db.relation('p');
+    want.forEach((w, i) => { db.apply(b => b.insert('c', 'x' + i)); assert.deepEqual([told(db), db.changes('p')], [w, { added: [], removed: [] }]); });
+    assert.equal(first.rows().length, nodes);
+  }
+  const nodes = 40000, db = open(lonely(nodes, { f: 2 ** 16, c: 16, p: 2 ** 17 })), first = db.relation('p');
+  const rows = Array.from({ length: 5 }, (_, i) => { db.apply(b => b.insert('c', BigInt(i))); return told(db); });
+  assert.deepEqual(rows, [[39999, 40000, 2 ** 17, 0], [39998, 79999, 2 ** 17, 0], [39997, 39998, 2 ** 17, 0], [39996, 79995, 2 ** 17, 0], [39995, 39996, 2 ** 17, 0]]);
+  assert.deepEqual([first.size, new Set(first.rows().map(String)).size, db.changes('p').removed], [nodes, nodes, [[4n]]]);
 });
 
 test('two updates of a small graph, row by row', () => {

@@ -45,9 +45,9 @@ export function random(seed: number) {
     const rules: string[] = [], count = { negated: 0, best: 0, repeated: 0 };
     // A group with `not` nearly always starts again. So some programs have none, and some very little.
     const absent = not ? pick([0, .4, 1]) : 0;
-    const names = shuffled(best ? ['p', 'q', 's', 'm', 'n'] : ['p', 'q', 's']);
+    const names = shuffled(best ? ['p', 'q', 's', 'm', 'n'] : not ? ['p', 'q', 's', 't', 'r'] : ['p', 'q', 's']);
     while (names.length) {                                           // relations of one layer may need each other
-      const layer = names.splice(0, 1 + int(3)), below = Object.keys(relations), derived = below.filter(n => !(n in INPUTS));
+      const layer = names.splice(0, 1 + int(not ? 2 : 3)), below = Object.keys(relations), derived = below.filter(n => !(n in INPUTS));
       const lower = () => pick(derived.length && chance(.5) ? derived : below);
       for (const n of layer) relations[n] = n === 'm' || n === 'n' ? { arity: 1 + int(3), number: true, best: pick(['min', 'max']) } : { arity: pick([1, 2, 2, 3]), number: best && chance(.4) };
       if (!wild) for (const n of layer) if (chance(relations[n].best ? .6 : .3)) walk(n);

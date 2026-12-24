@@ -5,10 +5,13 @@ import { instantiate } from '@go-go-golems/ctk-run';
 import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 import { Editor } from './batch.ts';
 import type { Insertions } from './batch.ts';
-import { Constants } from './constants.ts';
+import { Constants, tooLarge } from './constants.ts';
 import type { Changes, Snapshot } from './incremental.ts';
 import type { Area, Lowered } from './mid.ts';
 import type { Row } from './parser.ts';
+import { PATIENCE, endless } from './origins.ts';
+import type { Origin } from './origins.ts';
+import { noInteger } from './resolve.ts';
 import type { Fact } from './resolve.ts';
 
 export interface LinearOptions {
@@ -93,10 +96,13 @@ export class LinearDatabase {
     return Object.freeze({ name, size: now.size, rows: () => rows ??= this.#read(memory, area, valid(memory, area, now)) });
   }
   changes(name: string): Changes {
-    const { area, before, now, memory } = this.#area(name), { heirs } = area, kept = new Set<number>(), removed: number[] = [];
+    const { area, before, now, memory } = this.#area(name), { heirs, rows, arity } = area, kept = new Set<number>(), removed: number[] = [];
+    // The last heir of a row has the same columns, but for a best value.
+    const value = (r: number) => word(memory, rows, arity * r + arity - 1);
     if (heirs !== undefined) for (const r of valid(memory, area, before)) {
-      const heir = word(memory, heirs, r), last = heir && heir <= now.end ? heir - 1 : r;
-      if (last >= now.base) kept.add(last); else removed.push(r);
+      let last = r;
+      for (let heir; (heir = word(memory, heirs, last)) && heir <= now.end;) last = heir - 1;
+      if (last >= now.base && value(last) === value(r)) kept.add(last); else removed.push(r);
     }
     const added = [...valid(memory, area, now, Math.max(now.base, before.end))].filter(r => !kept.has(r));
     return Object.freeze({ added: this.#read(memory, area, added), removed: this.#read(memory, area, removed) });
@@ -131,6 +137,28 @@ export class LinearDatabase {
     }
     return next;
   }
+  /** Has a rule failed, and why? The messages are those of the database, where both can fail. */
+  #failure({ lowered: { relations }, call }: Instance): Error | undefined {
+    const code = relations.some(r => r.best) ? call('fault') : 0;
+    if (!code) return;
+    const relation = relations[(code >> 1) - 1], value = this.#constants.value(call('word'));
+    if (code & 1) return tooLarge(relation.name, 'a sum');
+    return typeof value === 'bigint' ? tooLarge(relation.name, value) : noInteger(relation, value);
+  }
+  /** Look for an endless line behind the newest row of each relation whose values improve each other. */
+  #endless({ lowered: { relations }, memory, call }: Instance): Error | undefined {
+    const line = function* (this: LinearDatabase, at: number): Generator<Pick<Origin, 'predicate' | 'row'>> {
+      while (at) {
+        const area = relations.find(({ rows, arity, room }) => at >= rows && at < rows + 4 * arity * room)!, r = (at - area.rows) / (4 * area.arity);
+        yield { predicate: area, row: this.#read(memory, area, [r])[0] };
+        at = word(memory, area.origins!, r);
+      }
+    };
+    for (const { name, rows, arity, origins } of relations) {
+      const size = origins === undefined ? 0 : call('size of ' + name), error = size && endless(line.call(this, rows + 4 * arity * (size - 1)));
+      if (error) return error;
+    }
+  }
   // The rows of the last version stay where they are until the batch is complete, whatever happens to the instance.
   #materialize(version: number, facts: readonly Fact[]): LinearReport {
     const batch = facts.map(({ predicate, row }) => ['insert ' + predicate.name, row.map(v => this.#constants.word(v))] as const);
@@ -142,10 +170,15 @@ export class LinearDatabase {
       next.call('begin', version ? 0 : 1);
       for (const [insert, words] of batch) next.call(insert, ...words);
       const t = performance.now();
-      next.call('update');
+      for (let patience = PATIENCE; next.call('update', patience); patience *= 2) {
+        const error = this.#endless(next);
+        if (error) throw error;
+      }
       ms = performance.now() - t;
       break;
     } catch (error) {
+      const failure = this.#failure(next);                           // a sum may be too large because its line is endless
+      if (failure) throw this.#endless(next) ?? failure;
       const { lowered } = next, full = lowered.relations.filter(r => next.call('size of ' + r.name) === r.room);
       if (!full.length) throw error;
       // Without its dead rows a relation may fit. If it had none, or few, it gets twice the room.
@@ -158,8 +191,8 @@ export class LinearDatabase {
     this.#clean = true;
     this.#before = before;
     this.#now = relations.map(({ name, heirs }) => {
-      const end = next.call('size of ' + name), base = heirs === undefined ? 0 : next.call('base of ' + name);
-      return { base, end, size: end - base };
+      const end = next.call('size of ' + name);
+      return heirs === undefined ? { base: 0, end, size: end } : { base: next.call('base of ' + name), end, size: next.call('valid of ' + name) };
     });
     return Object.freeze({
       version, bytes, ms, restarts, rows: this.#now.reduce((sum, { size }) => sum + size, 0),

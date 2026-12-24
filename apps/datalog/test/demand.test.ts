@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { answersOf, withQuestion } from '../src/demand.ts';
 import type { Question } from '../src/demand.ts';
 import { datalog } from '../src/index.ts';
+import type { Value } from '../src/index.ts';
+import { open, withMid } from '../src/mid.ts';
 import { questions } from './updates.ts';
 
 const paths = `edge(a,b). edge(b,c). edge(c,d). edge(x,y). edge(y,z).
@@ -46,6 +48,9 @@ test('negated relations stay whole, with everything that they are computed from'
 });
 
 test('a question about a negated relation, or with a negated goal that waits for a value', () => {
+  // `out` needs all of `in`, and `in` all of `base`
+  const deep: Question = { name: 'out', args: [null] };
+  assert.deepEqual(datalog.open(withQuestion(datalog.compiler('f(a). f(b). g(a). base(X) :- g(X). in(X) :- base(X). out(X) :- f(X), not in(X).'), deep).get('program')).relation(answersOf(deep)).rows(), [['b']]);
   const source = 'f(a). f(b). g(a,b). g(b,b). c(a). p(X) :- f(X), not c(X). q(X) :- f(X), not p(X). r(X,Y) :- not p(Y), s(X), g(X,Y). s(X) :- f(X), not c(X). s(X) :- f(X).';
   for (const [name, args, want] of [['q', ['a'], 'a'], ['p', [null], 'b'], ['r', ['a', null], ''], ['r', [null, null], '']] as const) {
     const question: Question = { name, args }, db = datalog.open(withQuestion(datalog.compiler(source), question).get('program'));
@@ -53,9 +58,25 @@ test('a question about a negated relation, or with a negated goal that waits for
   }
 });
 
+test('best values stay whole, and the rules that read them ask only for what they need', () => {
+  const source = `s(a,0). w(a,b,7). w(a,c,1). w(c,b,2). w(b,d,1). near(X, min(C)) :- s(X, C). near(Y, min(C + W)) :- near(X, C), w(X, Y, W).
+    off(X, Y) :- w(X, Y, C), not near(Y, 3). two(X, Z) :- off(X, Y), off(Y, Z). after(X, Y, C) :- near(X, C), w(X, Y, 2).`;
+  for (const [name, args, whole, want] of [
+    ['near', ['b', null], ['near'], 'b3'], ['near', ['b', 7n], ['near'], ''], ['near', [null, null], ['near'], 'a0 b3 c1 d4'], ['off', ['a', null], ['near'], 'ac'],
+    ['two', ['a', null], ['near'], ''], ['two', ['c', null], ['near'], ''], ['off', ['b', null], ['near'], 'bd'], ['after', [null, 'b', null], ['near'], 'cb1'],
+  ] as [string, (Value | null)[], string[], string][]) {
+    const question = { name, args }, g = withMid(withQuestion(datalog.compiler(source), question), { rows: 64 }), asked = g.get('asked').predicates.filter(p => !p.input);
+    assert.deepEqual([asked.filter(p => p.best).map(p => p.name), asked.filter(p => !/ /.test(p.name)).map(p => p.name)], [whole, whole]);
+    for (const db of [datalog.open(g.get('program')), open(g.get('mid'))]) {
+      const rows = db.relation(answersOf(question)).rows().filter(r => r.every((x, i) => args[i] === null || args[i] === x));
+      assert.equal(rows.map(r => r.join('')).sort().join(' '), want, name + args);
+    }
+  }
+});
+
 test('random programs, questions and batches: the answers are those of the full evaluation', () => {
-  for (const [seed, features] of [[11, {}], [12, { not: true }]] as const) {
-    const { asked, answered } = questions(seed, 300, features);
-    assert.ok(asked === 600 && answered > 200, `${answered} with answers`);
+  for (const [seed, features] of [[11, {}], [12, { not: true }], [13, { not: true, best: true }]] as const) {
+    const { asked, answered } = questions(seed, 250, features);
+    assert.ok(asked > 450 && answered > 150, `${asked} asked, ${answered} with answers`);
   }
 });

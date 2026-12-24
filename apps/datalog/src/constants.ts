@@ -4,6 +4,8 @@ import { tupleKey } from './relation.ts';
 /** The integers that linear memory can compute with: a word has 32 bits, and one of them says that it is an integer. */
 export const LEAST = -(2n ** 30n), MOST = 2n ** 30n - 1n;
 export const fits = (n: bigint) => n >= LEAST && n <= MOST;
+export const tooLarge = (relation: string, what: string | bigint) =>
+  Error(`${relation}: ${what} is too large for linear memory, which computes with integers from ${LEAST} to ${MOST}`);
 
 /**
  * Constants as 32-bit words. Equal values have equal words. The word of an integer n that fits is 2n + 1, so odd words

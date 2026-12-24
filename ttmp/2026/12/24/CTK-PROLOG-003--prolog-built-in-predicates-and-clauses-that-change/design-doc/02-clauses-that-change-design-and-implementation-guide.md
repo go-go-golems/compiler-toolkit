@@ -478,4 +478,31 @@ Steps, each with a commit:
 
 - A call with a known first argument walks over all records of its predicate (Sections 7 and 14).
 - Unlike `call/N` in compiled code, a goal of a stored body is looked at by `$goal` each time it runs. P10, an interpreter for clauses, would change that.
-- The trial's numbers, 170 µs and 65 µs, are for its own clauses and one engine. What this design takes is measured in step 5.
+- A stored clause runs about 15 times slower than a compiled one (Section 17). P10 is the package for that.
+
+## 17. Measurements
+
+`scripts/32-speed.ts` on a reserved CPU of uu (request r12459, output `sources/prolog-003-clauses.md`).
+
+**A million changes.** One step is `retract/1` and `assertz/1` of a counter. The first 100,000 steps as Wasm contain V8's compilation.
+
+| ns for one step | Native, steps 1 to 100,000 | the last 100,000 | Wasm, steps 100,001 to 200,000 | the last 100,000 |
+| --- | ---: | ---: | ---: | ---: |
+| no call is open | 162 | 157 | 187 | 187 |
+| a call of another predicate is open | 149 | 145 | 196 | 196 |
+| a call of the same predicate is open | 160 | 156 | 215 | 216 |
+
+**A call left open for each removed clause.** Adding and removing one clause takes 202 ns for 1,000 clauses, 292 for 10,000 and 371 for 100,000 as machine code, and 389 to 457 ns as Wasm. The number of steps for each clause is the same. The memory that is touched grows with the number, so caches are the likely reason. This was not examined.
+
+**Reversing 30 elements**, 496 calls:
+
+| µs | Native | Wasm |
+| --- | ---: | ---: |
+| compiled clauses | 1.9 | 2.2 |
+| stored clauses | 30.2 | 32.2 |
+| stored clauses, and the list is the second argument, so the kind of the first one says nothing | 82.6 | 93.5 |
+| stored clauses, run by an interpreter of three clauses with `clause/2` | 45.1 | 39.8 |
+
+The kind of the first argument makes this program 2.7 and 2.9 times faster. In the trial it was 2.6 times (170 to 65 µs, on another machine).
+
+**The seven programs** contain no goal of the store. They take the same time as at the end of CTK-PROLOG-002, within 4%: tak as Wasm 779 µs against 741 to 768 then, and the others closer.

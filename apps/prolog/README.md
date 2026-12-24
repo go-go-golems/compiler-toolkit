@@ -105,7 +105,7 @@ Each of them is the first argument of `error/2`, whose second one is a variable.
 
 ## Clauses that change
 
-`assertz/1`, `asserta/1`, `retract/1`, `retractall/1`, `abolish/1`, `clause/2` and `dynamic/1` follow the standard. **Each run has a database of its own.** It begins with the clauses of the text, and what it changes is gone when the query is closed. In other systems `assertz/1` changes the program for all later queries, here it does not: two queries of one program never see each other's changes, and a query that is asked again gives the same answers. The next answer of the same query does see the changes, because going back does not undo them.
+`assertz/1`, `asserta/1`, `retract/1`, `retractall/1`, `abolish/1`, `clause/2` and `dynamic/1` follow the standard. **Each run has a database of its own.** It begins with the clauses of the text, and what it changes is gone when the query is closed. In other systems `assertz/1` changes the program for all later queries, here it does not: two queries of one program never see each other's changes, a query that is asked again gives the same answers, and in the terminal each line begins with the clauses of the file. The next answer of the same query does see the changes, because going back does not undo them.
 
 ```prolog
 :- dynamic(count/1).
@@ -120,6 +120,8 @@ next(N) :- retract(count(M)), !, N is M + 1, assertz(count(N)).
 - `dynamic/1` makes a predicate that can change, in the text or as a goal, and so do `assertz/1`, `asserta/1` and `retractall/1` for a predicate that does not exist. Any other predicate is fixed: `assertz/1` and `retract/1` throw `permission_error(modify, static_procedure, Name/Arity)`, and `clause/2` throws `permission_error(access, private_procedure, Name/Arity)`.
 - The option `storeBytes` (64 MB) is the size of the store. A full store is a `resource_error(memory)` that a program can catch, and nothing is half added.
 - A program that calls none of these predicates has no store and no code for it.
+
+A step of `next/1` takes 0.16 µs as machine code and 0.19 as Wasm on the timing machine, the last of a million like the first. Stored clauses are slower than compiled ones: reversing 30 elements takes 30 µs instead of 1.9.
 
 ## Memory
 

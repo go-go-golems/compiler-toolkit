@@ -15,11 +15,11 @@
 ## Part B: clauses that change (P6), after CTK-PROLOG-002
 
 - [x] Guide: `design-doc/02-clauses-that-change-design-and-implementation-guide.md`
-- [ ] Review by the coordinator, while the work goes on
-- [ ] Step 1: reading. The linker's second pass, the image of the store, the readers, `clause/2`
-- [ ] Step 2: adding. Blocks, `asserta/1`, `assertz/1`, a full store
-- [ ] Step 3: removing. `retract/1`, `retractall/1`, `abolish/1`, `dynamic/1` as a goal, all errors
-- [ ] Step 4: random programs that change themselves, against the textbook's machine of Chapter 9
-- [ ] Step 5: speed. The kind of the first argument, measurements
+- [x] Review by the coordinator, while the work goes on
+- [x] Step 1: reading. The linker's second pass, the image of the store, the readers, `clause/2`
+- [x] Step 2: adding. Blocks, `asserta/1`, `assertz/1`, a full store
+- [x] Step 3: removing. `retract/1`, `retractall/1`, `abolish/1`, `dynamic/1` as a goal, all errors
+- [x] Step 4: random programs that change themselves, against the textbook's machine of Chapter 9
+- [x] Step 5: speed. The kind of the first argument, measurements
 - [ ] The round at the end: `npm test`, random programs for a minute, planted mistakes, README, test counts, timing on uu
 - [ ] Report for the vault

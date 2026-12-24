@@ -1,0 +1,3 @@
+mid                              62 programs agree, 167 answers, 4 errors, 22 clauses were waiting at an answer; 3 do not end in the reference; 20 s
+mid  a collection at every call  23 programs agree, 56 answers, 2 errors, 19 clauses were waiting at an answer; 2 do not end in the reference; 20 s
+wasm                             37 programs agree, 113 answers, 1 errors, 15 clauses were waiting at an answer; 3 do not end in the reference; 21 s

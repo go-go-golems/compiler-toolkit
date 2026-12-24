@@ -165,3 +165,52 @@ The directed tests compare 93 goals with the reference and have the outcome writ
 
 ### Technical details
 - `scripts/33-programs-without-changes.ts`: of the seven programs without a store, `nrev` and `zebra` are the same as before, byte for byte. The other five have seven bytes more: the second parameter of `$copy`.
+
+## Step 4: Speed, the emulator, and planted mistakes
+
+The million changes take the same time per step from the first to the last, and the kind of the first argument makes stored clauses 2.7 to 2.9 times faster. The planted mistakes showed that one of the two rules of order was not covered by any test.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** One `timing` request, a handful of planted mistakes, and the two rules of order that the coordinator named, each with a mistake.
+
+**Inferred user intent:** (see Step 1)
+
+**Commit (code):** `8c3d20f` — "prolog: test that retract/1 meets a clause that only its own call has kept"
+
+### What I did
+- `scripts/32-speed.ts` with `gate/80-clauses-speed.ts`: `npm run gate -- timing --label prolog-003-clauses`, request r12459, 31 seconds. Output: `sources/prolog-003-clauses.md`.
+- `scripts/34-planted-mistakes.ts`: 23 mistakes, one at a time, in a copy of the app. Output: `sources/34-planted-mistakes.txt`.
+- `scripts/36-rv32.ts`, once by hand: five goals as on the interpreter, a loop of 20,000 changes, and 17 of 20 random programs on the RV32 emulator without a difference (the other three do not end in the reference). A change takes 3,029 cycles on the model of the ESP32-P4. Output: `sources/36-rv32.txt`.
+- `scripts/35-report-values.ts`: the store and the readers of small queries, for the report.
+
+### Why
+- The coordinator asked for a planted mistake for each of the two rules of order, "because the correctness hangs on them and a later change could break them without a visible error".
+
+### What worked
+- Times on uu: 157 to 162 ns for each step of the million as machine code, 186 to 187 ns as Wasm after the first 100,000. Reversing 30 elements: 30.2 µs and 32.2 µs with stored clauses.
+
+### What didn't work
+- The first version of the script ran 24 random programs and 12 with a collection at every call, for each mistake. It needed three minutes for each one, and the random programs showed almost nothing. Now it looks for the first one of 200 that shows the mistake, and runs the programs with collections only if there is none.
+- The row "nothing is wrong" had one hit: a program that needs 119 s with a collection at every call, and was stopped. The seeds begin behind it now.
+- The mistake "`$erase` calls `settle` before it looks at `died`" passed all directed tests. The memory of a record keeps its contents after it was given back, so `died` was still right. With `collect: 'stress'` the store overwrites it, and one random program showed the mistake. Two goals for exactly this case are in the tests now, and the test "a call sees …" runs on the interpreter in stress mode.
+- I stopped two runs. The copies of the app stayed behind, because the script was waiting in `spawnSync` and could not clean up. I removed them by name. The script waits without blocking now.
+
+### What I learned
+- The mistake "`$open` runs after `$fetch`" cannot be seen, and it is none: nothing gives memory back between the two, and if `$fetch` fails, no goal has run in the meantime. What has to hold is that `$open` runs before the body. The guide says it in this form, and the mistake "`$open` runs only when the call comes back" is found by three tests.
+
+### What was tricky to build
+- A mistake can make a program run forever, so each one runs in a process with a limit.
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `sources/34-planted-mistakes.txt` next to Section 11 of the guide.
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 scripts/34-planted-mistakes.ts 200 0/2`, and `1/2` beside it.

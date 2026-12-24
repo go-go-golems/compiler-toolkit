@@ -62,6 +62,11 @@ test('no clause is kept longer than a call can read it', () => {
   assert.deepEqual([first.waiting, first.readers], [1, 1], 'the call p(_) can come back for p(2)');
   assert.deepEqual([second.waiting, second.readers], [0, 0]);
   e.close();
+  // the call p(_) has been cut off, and other choice points stand where its own was
+  const { c: c2, e: e2 } = run(P, 'once(p(_)), m(_), m(_), m(_), retract(p(1)), retract(p(2)), retract(p(3))');
+  assert.equal(e2.start(), 1);
+  assert.deepEqual(contents(c2, e2), { clauses: 3, waiting: 0, readers: 0, used: contents(c2, e2).used });
+  e2.close();
 });
 
 test('a loop that changes a clause needs the same memory at every step, also inside of a call that stays open', () => {
@@ -98,9 +103,9 @@ test('a full store is an error that a program can catch, and nothing is half add
 });
 
 test('a large clause gets room in the heap before it is copied', () => {
-  const program = `:- dynamic(p/1).  list(0, []) :- !.  list(N, [N|L]) :- M is N - 1, list(M, L).  long([], 0).  long([_|T], N) :- long(T, M), N is M + 1.
+  const program = `:- dynamic(p/1).  list(0, []) :- !.  list(N, [N|L]) :- M is N - 1, list(M, L).
     again(0).  again(N) :- N > 0, p([X|_]), X > 0, M is N - 1, again(M).`;
-  const { c, e } = run(program, 'list(30000, L0), assertz(p(L0)), again(60), p(L), long(L, N), N =:= 30000', { heapBytes: 1 << 20, storeBytes: 1 << 20, envBytes: 1 << 20, collect: true });
+  const { c, e } = run(program, 'list(30000, L0), assertz(p(L0)), again(60), p(L), L = L0', { heapBytes: 640 << 10, storeBytes: 1 << 20, envBytes: 1 << 20, collect: true });
   assert.equal(e.start(), 1);
   assert.ok(e.memory().getInt32(c.at.collections, true) >= 10);
   e.close();

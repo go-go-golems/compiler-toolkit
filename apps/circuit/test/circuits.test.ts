@@ -37,18 +37,7 @@ const off = (a: ArrayLike<number>, b: ArrayLike<number>) => {
 
 const at = (net: ck.Net) => ({
   knobs: ck.knobsOf(net.parts),
-  from: {
-    state: net.parts.flatMap((e) =>
-      e.kind === 'C' || e.kind === 'L'
-        ? [0, 0]
-        : e.lag
-          ? [e.start!]
-          : []
-    ),
-    guess: net.parts.flatMap((e) =>
-      e.rails ? [e.start!] : e.kind === 'D' ? [0] : []
-    ),
-  },
+  from: ck.startOf(net.parts),
 });
 
 const wasm = (e: ck.Engine, nets: ck.Net[], n = N, over = 1) => {
@@ -104,7 +93,7 @@ for (const [name, example] of Object.entries(EXAMPLES)) {
   });
   const opts = { probe: [all[0].out] };
   const linear = all[0].net.parts.every(
-    (e) => e.kind !== 'D' && !e.rails
+    (e) => e.kind !== 'D' && e.g === undefined && !e.rails
   );
 
   test(`${name}, over time`, () => {

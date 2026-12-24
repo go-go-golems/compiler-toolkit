@@ -31,10 +31,73 @@ export interface RunOptions {
   method?: 'trap' | 'be';
 }
 
-const at = (v: Value, t: number) =>
+const now = (v: Value, t: number) =>
   typeof v === 'function' ? v(t) : v;
 
-const ohms = (v: Value) => 1 / Math.max(1e-3, at(v, 0));
+const ohms = (v: Value) => 1 / Math.max(1e-3, now(v, 0));
+
+/**
+ * parts with three ends, by their currents alone: from a to b, from
+ * the control to b, and from the control to a, for the voltages u
+ * (control to b) and w (control to a). Slopes come from differences
+ */
+const LAWS: Record<string, (v: any, u: number, w: number) => number[]> =
+  {
+    Q({ Is, bf, br, va }, u, w) {
+      const f = Is * (Math.exp(u / VT) - 1);
+      const b = Is * (Math.exp(w / VT) - 1);
+      return [(f - b) * (1 - w / va), f / bf, b / br];
+    },
+    J({ Idss, Vp, la, Is }, u, w) {
+      const half = (x: number) =>
+        x > Vp ? Idss * (1 - x / Vp) ** 2 : 0;
+      return [
+        (half(u) - half(w)) * (1 + la * Math.abs(u - w)),
+        Is * (Math.exp(u / VT) - 1),
+        Is * (Math.exp(w / VT) - 1),
+      ];
+    },
+    T({ mu, ex, kg, kp, kvb, rgi }, u, w) {
+      const ln1 = (z: number) =>
+        z > 34 ? z : Math.log1p(Math.exp(z));
+      const plate = Math.max(0, u - w);
+      const drive =
+        (plate / kp)
+        * ln1(kp * (1 / mu + u / Math.sqrt(kvb + plate * plate)));
+      const on = VT * Math.log(VT / (1e-9 * rgi));
+      return [
+        (2 * drive ** ex) / kg,
+        (VT / rgi) * ln1((u - on) / VT),
+        0,
+      ];
+    },
+    P({ mu, ex, kg, kp, kvb, rgi, vs }, u, w) {
+      const ln1 = (z: number) =>
+        z > 34 ? z : Math.log1p(Math.exp(z));
+      const x = Math.max(0, u - w) / kvb;
+      const drive = (vs / kp) * ln1(kp * (1 / mu + u / vs));
+      const on = VT * Math.log(VT / (1e-9 * rgi));
+      return [
+        ((2 * drive ** ex) / kg)
+          * (x / Math.hypot(1, (2 * x) / Math.PI)),
+        (VT / rgi) * ln1((u - on) / VT),
+        0,
+      ];
+    },
+  };
+
+export const DEVICES = {
+  npn: { Is: 1e-14, bf: 200, br: 2, va: 75 },
+  germanium: { Is: 5e-7, bf: 90, br: 6, va: 40, p: true },
+  jfet: { Idss: 3e-3, Vp: -1.5, la: 0.01, Is: 1e-14 },
+  triode: {
+    mu: 100, ex: 1.4, kg: 1060, kp: 600, kvb: 300, rgi: 2000,
+  },
+  pentode: {
+    mu: 7.9, ex: 1.35, kg: 890, kp: 60, kvb: 24, rgi: 1000,
+    vs: 300,
+  },
+};
 
 /** dense, column by column; null when a pivot vanishes */
 function solve(A: Float64Array, b: Float64Array, n: number) {
@@ -85,7 +148,7 @@ export function circuit() {
   const layout = () => {
     let k = names.length - 1;
     for (const e of parts)
-      e.k = ['V', 'L', 'OA'].includes(e.kind) ? k++ : -1;
+      e.k = ['V', 'L', 'OA', 'X'].includes(e.kind) ? k++ : -1;
     return k;
   };
 
@@ -115,6 +178,13 @@ export function circuit() {
     }
     if (e.a) M[e.k * n + e.a - 1]++;
     if (e.b) M[e.k * n + e.b - 1]--;
+    if (e.kind !== 'X') return;
+    // the other winding of a transformer
+    for (const [node, turns] of [[e.p, -e.v], [e.m, e.v]]) {
+      if (!node) continue;
+      M[(node - 1) * n + e.k] += turns;
+      M[e.k * n + node - 1] += turns;
+    }
   };
 
   /**
@@ -155,6 +225,21 @@ export function circuit() {
     I: (a: string, b: string, v: number) => add('I', a, b, v),
     D: (a: string, b: string, t: keyof typeof DIODES = 'silicon') =>
       add('D', a, b, DIODES[t]),
+    /** a transistor: collector, base, emitter */
+    Q: (c: string, g: string, e: string, v: any = DEVICES.npn) =>
+      add('Q', c, e, v, { g: node(g) }),
+    /** a JFET: drain, gate, source */
+    J: (d: string, g: string, e: string, v: any = DEVICES.jfet) =>
+      add('J', d, e, v, { g: node(g) }),
+    /** a triode: plate, grid, cathode */
+    T: (p: string, g: string, k: string, v: any = DEVICES.triode) =>
+      add('T', p, k, v, { g: node(g) }),
+    /** a pentode with its screen at v.vs: plate, grid, cathode */
+    P: (p: string, g: string, k: string, v: any = DEVICES.pentode) =>
+      add('P', p, k, v, { g: node(g) }),
+    /** an ideal transformer: n turns a–b for one turn c–d */
+    X: (a: string, b: string, c: string, d: string, n: number) =>
+      add('X', a, b, n, { p: node(c), m: node(d) }),
     /** an op amp: inputs + and −, output; ideal without rails */
     OA: (
       p: string,
@@ -199,12 +284,15 @@ export function circuit() {
       let stuck = 0;
       let rule = 0;
       const V = (i: number) => (i ? x[i - 1] : 0);
-      const bent = parts.filter((e) => e.kind === 'D' || e.rails);
+      const three = (e: any) => e.kind in LAWS;
+      const bent = parts.filter(
+        (e) => e.kind === 'D' || e.rails || three(e)
+      );
       for (const e of parts) {
         e.x = 0; // a capacitor's voltage or a coil's current
         e.y = 0; // the other one of the two
-        e.g = e.start ?? 0; // the last guess
-        e.last = e.g;
+        e.at = three(e) ? [0, 0] : (e.start ?? 0); // the last guess
+        e.last = e.at;
       }
 
       const A = new Float64Array(n * n);
@@ -232,7 +320,7 @@ export function circuit() {
         if (q !== rule) fill((rule = q));
         z.fill(0);
         for (const e of parts) {
-          if (e.kind === 'V') z[e.k] = at(e.v, t);
+          if (e.kind === 'V') z[e.k] = now(e.v, t);
           if (e.kind === 'I') {
             into(z, e.a, -e.v);
             into(z, e.b, e.v);
@@ -248,21 +336,50 @@ export function circuit() {
           M.set(A);
           b.set(z);
           for (const e of bent)
-            if (e.kind === 'D') {
+            if (three(e)) {
+              const [u, w] = e.at;
+              const sign = e.v.p ? -1 : 1;
+              const I = (u: number, w: number) =>
+                LAWS[e.kind](e.v, u, w);
+              const d = 1e-6;
+              const mid = I(u, w);
+              const [u0, u1] = [I(u - d, w), I(u + d, w)];
+              const [w0, w1] = [I(u, w - d), I(u, w + d)];
+              const ways = [
+                [e.a, e.b], [e.g, e.b], [e.g, e.a],
+              ];
+              ways.forEach(([from, to], k) => {
+                // a junction keeps a trace of slope, as a diode does
+                const trace = (own: number) => (k === own ? 1e-12 : 0);
+                const du = (u1[k] - u0[k]) / 2 / d + trace(1);
+                const dw = (w1[k] - w0[k]) / 2 / d + trace(2);
+                const rest = sign * (mid[k] - du * u - dw * w);
+                for (const [node, out] of [
+                  [from, 1], [to, -1],
+                ]) {
+                  if (!node) continue;
+                  const r = (node - 1) * n - 1;
+                  if (e.g) M[r + e.g] += out * (du + dw);
+                  if (e.b) M[r + e.b] -= out * du;
+                  if (e.a) M[r + e.a] -= out * dw;
+                  into(b, node, -out * rest);
+                }
+              });
+            } else if (e.kind === 'D') {
               const vt = e.v.n * VT;
-              const i = e.v.Is * Math.exp(e.g / vt);
+              const i = e.v.Is * Math.exp(e.at / vt);
               const G = i / vt + 1e-12;
               between(M, n, e.a, e.b, G);
-              into(b, e.a, -(i - e.v.Is - G * e.g));
-              into(b, e.b, i - e.v.Is - G * e.g);
+              into(b, e.a, -(i - e.v.Is - G * e.at));
+              into(b, e.b, i - e.v.Is - G * e.at);
             } else {
               const [lo, hi] = e.rails;
               const s = (hi - lo) / 2;
-              const u = (e.g - (hi + lo) / 2) / s;
+              const u = (e.at - (hi + lo) / 2) / s;
               const d = 1 / e.A / (1 - u * u);
               M[e.k * n + e.a - 1] -= d + e.lag;
               b[e.k] +=
-                (s / e.A) * Math.atanh(u) - d * e.g - e.lag * e.last;
+                (s / e.A) * Math.atanh(u) - d * e.at - e.lag * e.last;
             }
           const y = solve(M, b, n);
           if (!y) throw new Error('no unique solution');
@@ -276,17 +393,45 @@ export function circuit() {
           x = y;
           tries++;
           for (const e of bent) {
-            const was = e.g;
-            if (e.kind === 'D') {
-              // a step up along the line that touches the curve
-              // goes far too high: take the current there, and the
-              // voltage at which the diode carries it
-              const vt = e.v.n * VT;
+            const was = e.at;
+            // a step up along the line that touches the curve goes
+            // far too high: take the current there, and the voltage
+            // at which the junction carries it
+            const climb = (v: number, old: number, vt: number) => {
+              const from = Math.max(old, 0);
+              return v > from
+                ? from + vt * Math.log(1 + (v - from) / vt)
+                : v;
+            };
+            if (three(e)) {
+              const sign = e.v.p ? -1 : 1;
+              const at = [e.b, e.a].map(
+                (node) => sign * (V(e.g) - V(node))
+              );
+              let to = at;
+              if (e.kind === 'Q' || e.kind === 'J')
+                to = at.map((v, j) => climb(v, was[j], VT));
+              if (e.kind === 'P' || e.kind === 'T') {
+                // not too far across the knee in one step
+                const old = was[0] - was[1];
+                let v = at[0] - at[1];
+                if (old > 2e-3) v = Math.max(v, old / 4 - 2, 1e-3);
+                v = Math.min(v, 4 * Math.max(old, 0) + 40);
+                to = [at[0], at[0] - v];
+              }
+              to.forEach((next, j) => {
+                if (
+                  Math.abs(next - at[j]) > 1e-7 * (1 + Math.abs(next))
+                  || Math.abs(next - was[j])
+                    > 1e-6 * (1 + Math.abs(next))
+                )
+                  ok = false;
+              });
+              e.at = to;
+            } else if (e.kind === 'D') {
               const v = V(e.a) - V(e.b);
-              const from = Math.max(was, 0);
-              e.g =
-                v > from ? from + vt * Math.log(1 + (v - from) / vt) : v;
-              if (Math.abs(e.g - v) > 1e-7) ok = false;
+              e.at = climb(v, was, e.v.n * VT);
+              if (Math.abs(e.at - v) > 1e-7) ok = false;
             } else {
               const [lo, hi] = e.rails;
               const m = (hi + lo) / 2;
@@ -300,8 +445,8 @@ export function circuit() {
                 v = s * Math.tanh((e.A * (V(e.p) - V(e.m))) / s);
                 v = Math.max(-lim, Math.min(lim, v));
               }
-              e.g = v + m;
-              if (e.g !== was && slope * Math.abs(V(e.a) - was) > 1e-8)
+              e.at = v + m;
+              if (e.at !== was && slope * Math.abs(V(e.a) - was) > 1e-8)
                 ok = false;
             }
           }
@@ -319,7 +464,7 @@ export function circuit() {
             e.x = x[e.k];
             e.y = V(e.a) - V(e.b);
           }
-          if (e.rails) e.last = e.g;
+          if (e.rails) e.last = e.at;
         }
       };
 

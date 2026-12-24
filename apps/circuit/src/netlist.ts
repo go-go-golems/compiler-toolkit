@@ -31,6 +31,8 @@ import type { Kernel, Knob, Roots, Shape } from './kernel.ts';
 
 export * from './net.ts';
 import { VT, isSignal, keyOf } from './net.ts';
+import { PLACES, VALUES, flows } from './devices.ts';
+import type { Flow } from './devices.ts';
 import type {
   Net, NetOptions, Part, PlaneOptions,
 } from './net.ts';
@@ -351,6 +353,8 @@ function solve<E extends object>(
   return value;
 }
 
+const tube = (e: Part) => e.kind === 'T' || e.kind === 'P';
+
 const label = (net: Net, e: Part): string => {
   const node = (i: number) =>
     net.names[i] === '0' ? 'ground' : net.names[i];
@@ -368,6 +372,7 @@ function unknowns(
       e.kind !== 'V'
       && e.kind !== 'L'
       && e.kind !== 'OA'
+      && e.kind !== 'X'
       && !currents(e)
     )
       return -1;
@@ -429,11 +434,12 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
         key: string,
         value: number,
         lab: string,
-        name = key
+        name = key,
+        at = around(s, value)
       ): V => {
         if (!shape.knobs.some((q) => q.key === key))
           shape.knobs.push({ key, value, label: lab } as Knob);
-        return s.leaf('knob', key, around(s, value), name);
+        return s.leaf('knob', key, at, name);
       };
       const state = (name: string, value: number): V => {
         shape.state.push(value);
@@ -491,12 +497,35 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
           : e.a === 0
             ? s.neg(V_(e.b))
             : s.sub(V_(e.a), V_(e.b));
-      const tol = (next: V, old: V) =>
+      const tol = (next: V, old: V, part = 1e-6) =>
         s.op(
           'le',
           s.op('abs', s.sub(next, old)),
-          s.add(s.k(1e-6), s.mul(s.k(1e-6), s.op('abs', next)))
+          s.add(s.k(1e-6), s.mul(s.k(part), s.op('abs', next)))
         );
+
+      /**
+       * the next guess for a junction whose current grows by e for
+       * each vt. Where its curve is about to rise, the line that
+       * touches it is still flat, and a step up along it goes far
+       * too high. The current on the line is the better guide: go
+       * to where the junction carries it. Below 0 V the curve has
+       * no rise to follow
+       */
+      const climb = (v: V, old: V, vt: number): V => {
+        const from = s.op('max', old, s.k(0));
+        const steps = s.mul(s.sub(v, from), s.k(1 / vt));
+        const rise = s.mul(
+          s.k(vt),
+          s.op('log', s.add(one, steps))
+        );
+        return s.op(
+          'select',
+          s.op('lt', from, v),
+          s.add(from, rise),
+          v
+        );
+      };
 
       net.parts.forEach((e, i) => {
         const key = keyOf(e, i, opts.named);
@@ -589,6 +618,19 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
             put(S, row, e.b - 1, s.k(-1));
             S.rhs[row].push(value(e.v, () => 1));
             return;
+          case 'X': {
+            // the voltages stand in the ratio of the turns, the
+            // currents the other way round
+            const n = value(e.v, around(s, e.v));
+            kcl();
+            put(S, e.p! - 1, row, s.neg(n));
+            put(S, e.m! - 1, row, n);
+            put(S, row, e.a - 1, one);
+            put(S, row, e.b - 1, s.k(-1));
+            put(S, row, e.p! - 1, s.neg(n));
+            put(S, row, e.m! - 1, n);
+            return;
+          }
           case 'I': {
             const v = value(e.v, () => 1e-3);
             inject(e.a, s.neg(v));
@@ -633,27 +675,123 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
             inject(e.b, c);
             late.push(() => {
               const v = s.name(across(e), `v_${nm}`);
-              // where the curve is about to rise, the line that
-              // touches it is still flat, and a step up along it
-              // goes far too high. The current on the line is the
-              // better guide: go to where the diode carries it.
-              // Below 0 V the curve has no rise to follow
-              const from = s.op('max', v0, s.k(0));
-              const steps = s.mul(s.sub(v, from), s.k(1 / vt));
-              const rise = s.mul(
-                s.k(vt),
-                s.op('log', s.add(one, steps))
+              const next = s.name(climb(v, v0, vt), `v1_${nm}`);
+              guessUpdates[at] = { next, ok: tol(next, v0) };
+            });
+            return;
+          }
+          case 'Q':
+          case 'J':
+          case 'T':
+          case 'P': {
+            const c = e.g!;
+            const turn = (x: V) => (e.v.p ? s.neg(x) : x);
+            const par = (name: string): V =>
+              live
+                ? knob(
+                    `${key}.${name}`,
+                    e.v[name],
+                    VALUES[e.kind][name],
+                    `${name}_${nm}`,
+                    () => e.v[name]
+                  )
+                : s.k(e.v[name]);
+            const at = shape.guess.length;
+            shape.guess.push(0, 0);
+            const at0 = ['u', 'w'].map((q, j) =>
+              s.leaf(
+                'guess',
+                at + j,
+                (t) => PLACES[e.kind][t][j],
+                `${q}0_${nm}`
+              )
+            );
+            const [u0, w0] = at0;
+            // each current as the plane that touches it at the
+            // guess
+            const line = (from: number, to: number, f: Flow<V>) => {
+              const [i, du, dw] = f;
+              const start = s.sum([
+                i,
+                ...(du ? [s.neg(s.mul(du, u0))] : []),
+                ...(dw ? [s.neg(s.mul(dw, w0))] : []),
+              ])!;
+              for (const [node, out] of [
+                [from, true],
+                [to, false],
+              ] as const) {
+                if (!node) continue;
+                const add = (x: number, g: V) =>
+                  x && put(S, node - 1, x - 1, out ? g : s.neg(g));
+                if (du) {
+                  add(c, du);
+                  add(e.b, s.neg(du));
+                }
+                if (dw) {
+                  add(c, dw);
+                  add(e.a, s.neg(dw));
+                }
+                inject(node, turn(out ? s.neg(start) : start));
+              }
+            };
+            /**
+             * from the plate to the cathode of a tube: below the
+             * knee of a pentode, or of a triode whose grid is
+             * positive, the current falls to zero within a few
+             * volts, and above it hardly changes. A full step from
+             * one side would land far out on the other. Below 0 V
+             * the curve is flat, so the last stop on the way down is
+             * just above, where it still has its slope
+             */
+            const knee = (u: V, w: V): V => {
+              const old = s.sub(u0, w0);
+              const v = s.sub(u, w);
+              const low = s.op(
+                'max',
+                s.sub(s.mul(old, s.k(0.25)), s.k(2)),
+                s.k(1e-3)
               );
-              const next = s.name(
+              const high = s.add(
+                s.mul(s.op('max', old, s.k(0)), s.k(4)),
+                s.k(40)
+              );
+              return s.op(
+                'min',
+                high,
                 s.op(
                   'select',
-                  s.op('lt', from, v),
-                  s.add(from, rise),
+                  // well above that stop, so that rounding cannot
+                  // hold the search there
+                  s.op('lt', s.k(2e-3), old),
+                  s.op('max', low, v),
                   v
-                ),
-                `v1_${nm}`
+                )
               );
-              guessUpdates[at] = { next, ok: tol(next, v0) };
+            };
+            const f = flows(e.kind, s, par, u0, w0, nm);
+            line(e.a, e.b, f[0]);
+            line(c, e.b, f[1]);
+            if (f[2]) line(c, e.a, f[2]);
+            late.push(() => {
+              const [u, w] = [e.b, e.a].map((node, j) =>
+                s.name(
+                  turn(s.sub(V_(c), V_(node))),
+                  `${'uw'[j]}_${nm}′`
+                )
+              );
+              // the current of a tube grows no faster than a power
+              // of its grid voltage, so that one needs no help
+              const next = tube(e)
+                ? [u, s.sub(u, knee(u, w))]
+                : [climb(u, u0, VT), climb(w, w0, VT)];
+              next.forEach((v, j) => {
+                const name = s.name(v, `${'uw'[j]}1_${nm}`);
+                guessUpdates[at + j] = {
+                  next: name,
+                  // hundreds of volts, and a knee of a few
+                  ok: tol(name, at0[j], tube(e) ? 1e-8 : 1e-6),
+                };
+              });
             });
             return;
           }
@@ -949,6 +1087,44 @@ export function planeKernel(
               'slope of the diode at its resting voltage'
             );
             conduct(S, e.a, e.b, re(g), re(s.neg(g)));
+            return;
+          }
+          case 'X': {
+            const n = value(e.v);
+            const less = re(s.neg(n));
+            put(S, e.a - 1, row, one);
+            put(S, e.b - 1, row, minus);
+            put(S, e.p! - 1, row, less);
+            put(S, e.m! - 1, row, re(n));
+            put(S, row, e.a - 1, one);
+            put(S, row, e.b - 1, minus);
+            put(S, row, e.p! - 1, less);
+            put(S, row, e.m! - 1, re(n));
+            return;
+          }
+          case 'Q':
+          case 'J':
+          case 'T':
+          case 'P': {
+            // three currents, straight around where the part rests
+            const c = e.g!;
+            const ways: [string, string, number, number, number][] = [
+              ['u', 'a to b, by the control and b', e.a, e.b, e.b],
+              ['w', 'a to b, by the control and a', e.a, e.b, e.a],
+              ['gb', 'control to b', c, e.b, e.b],
+              ['ga', 'control to a', c, e.a, e.a],
+            ];
+            for (const [k, what, from, to, low] of ways) {
+              if (tube(e) && k === 'ga') continue;
+              const g = re(knob(`${key}.${k}`, 1e-4, `slope: ${what}`));
+              for (const [node, q] of [
+                [from, g],
+                [to, neg(g)],
+              ] as const) {
+                put(S, node - 1, c - 1, q);
+                put(S, node - 1, low - 1, neg(q));
+              }
+            }
             return;
           }
           case 'I':

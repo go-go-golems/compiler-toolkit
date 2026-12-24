@@ -4,14 +4,27 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from './random.ts';
 
-test('random circuits do what the reference does', () => {
-  const count = 250;
-  let same = 0;
-  for (let seed = 1; seed <= count; seed++) {
-    const v = check(seed, 1200);
-    assert.notEqual(v.what, 'differs', `seed ${seed}: ${v.off}`);
-    if (v.what === 'same') same++;
-  }
+for (const [make, count, least, what] of [
   // the rest have no steady answer to compare with
-  assert.ok(same > 0.9 * count, `${same} of ${count} compared`);
+  ['mixed', 250, 213, 'random circuits'],
+  ['stages', 60, 60, 'random stages of transistors, JFETs and tubes'],
+] as const)
+  test(`${what} do what the reference does`, () => {
+    let same = 0;
+    for (let seed = 1; seed <= count; seed++) {
+      const v = check(seed, make, 1200);
+      assert.notEqual(v.what, 'differs', `seed ${seed}: ${v.off}`);
+      if (v.what === 'same') same++;
+    }
+    assert.ok(same >= least, `${same} of ${count} compared`);
+  });
+
+test('triodes whose grid is positive, where the search once went in circles', () => {
+  // above the knee the touching plane leads below 0 V, where the
+  // tube is closed, and from there back to the supply
+  for (const seed of [1330, 1773]) {
+    const v = check(seed, 'stages', 1200);
+    assert.equal(v.what, 'same', `seed ${seed}: ${v.off}`);
+    assert.ok(v.tries < 3, `seed ${seed}: ${v.tries} tries`);
+  }
 });

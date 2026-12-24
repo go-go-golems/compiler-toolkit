@@ -2,7 +2,7 @@
 // circuit every time, so a failure can be made again. `check` runs
 // one of them compiled and on the reference.
 import * as ck from '../src/index.ts';
-import { circuit } from './reference.ts';
+import { DEVICES, circuit } from './reference.ts';
 
 function generator(start: number) {
   let seed = start | 0;
@@ -58,6 +58,59 @@ export function randomCircuit(seed: number) {
   return c;
 }
 
+/**
+ * transistors, JFETs and tubes between a supply and ground, wired at
+ * random: some amplify, some are upside down or shorted
+ */
+export function randomStages(seed: number) {
+  const r = generator(seed * 104729 + 7);
+  const pick = <T,>(xs: T[]): T => xs[Math.floor(r() * xs.length)];
+  const log = (a: number, b: number) => a * (b / a) ** r();
+  const c = circuit();
+  const f = log(60, 2000);
+  const tubes = r() < 0.3;
+  const level = log(0.01, tubes ? 20 : 3);
+  c.V('in', '0', (t) => level * Math.sin(2 * Math.PI * f * t));
+  c.V('top', '0', tubes ? log(100, 350) : log(3, 20));
+  const at = ['in'];
+  const count = 1 + Math.floor(r() * 4);
+  const size = tubes ? 10 : 1;
+  for (let i = 0; i < count; i++) {
+    const [x, g, y] = [`x${i}`, `g${i}`, `y${i}`];
+    // the control gets a signal through a resistor or a capacitor
+    if (r() < 0.6) c.R(pick(at), g, log(1e3, 1e6));
+    else c.C(pick(at), g, log(1e-9, 1e-6));
+    c.R(g, pick(['0', '0', 'top', x]), log(1e4, 2e6));
+    const n = r();
+    const bjt = { ...DEVICES.npn, bf: log(30, 800) };
+    const flip = !tubes && r() < 0.4;
+    const [up, down] = flip ? ['0', 'top'] : ['top', '0'];
+    c.R(up, x, log(500, 5e4) * size);
+    if (r() < 0.7) c.R(y, down, log(10, 5e3) * size);
+    else c.R(y, down, 1);
+    if (r() < 0.3) c.C(y, down, log(1e-7, 1e-5));
+    if (tubes && r() < 0.4) c.P(x, g, y);
+    else if (tubes) c.T(x, g, y);
+    else if (n < 0.6) c.Q(x, g, y, { ...bjt, p: flip });
+    else if (n < 0.7) c.Q(x, g, y, { ...DEVICES.germanium, p: flip });
+    else c.J(x, g, y, { ...DEVICES.jfet, p: flip });
+    if (r() < 0.25) c.C(x, g, log(1e-12, 1e-9));
+    if (r() < 0.2) {
+      c.D(x, g);
+      c.D(g, x);
+    }
+    at.push(r() < 0.8 ? x : y);
+  }
+  // the last one, without its steady voltage or with it
+  const last = at.at(-1)!;
+  if (r() < 0.6) c.C(last, 'out', log(1e-8, 1e-5));
+  else c.R(last, 'out', log(100, 1e5));
+  c.R('out', '0', log(1e3, 1e6));
+  return c;
+}
+
+export const MAKERS = { mixed: randomCircuit, stages: randomStages };
+
 export interface Verdict {
   /**
    * 'unsettled': the reference itself finds no answer, because
@@ -69,8 +122,12 @@ export interface Verdict {
   tries: number;
 }
 
-export function check(seed: number, n = 2400): Verdict {
-  const c = randomCircuit(seed);
+export function check(
+  seed: number,
+  make: keyof typeof MAKERS = 'mixed',
+  n = 2400
+): Verdict {
+  const c = MAKERS[make](seed);
   const net = c.net();
   let kernel: ck.Kernel;
   let low: ck.Lowered;

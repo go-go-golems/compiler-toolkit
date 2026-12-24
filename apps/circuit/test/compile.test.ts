@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as ck from '../src/index.ts';
 import type { Net } from '../src/index.ts';
+import { DEVICES, circuit } from './reference.ts';
+import { EXAMPLES, settings } from './circuits.ts';
 
 const filter = (R: number, C: number): Net => ({
   names: ['0', 'in', 'out'],
@@ -63,6 +65,73 @@ test('another diode, or the other way round, needs its own', () => {
   };
   const keys = [key(2, 0, 1.8), key(0, 2, 1.8), key(2, 0, 1.1)];
   assert.equal(new Set(keys).size, 3);
+});
+
+test('a transistor: its values are knobs, its wiring is not', () => {
+  const key = (g: number, v: object, o = {}) => {
+    const net = filter(1e3, 1e-7);
+    net.parts.push({ kind: 'Q', a: 2, b: 0, g, v });
+    return ck.structure(net, { ...opts, ...o });
+  };
+  const { npn } = DEVICES;
+  assert.equal(key(1, npn), key(1, { ...npn, bf: 90 }));
+  assert.notEqual(key(1, npn), key(2, npn));
+  assert.notEqual(key(1, npn), key(1, { ...npn, p: true }));
+  const folded = { live: () => false };
+  assert.notEqual(
+    key(1, npn, folded),
+    key(1, { ...npn, bf: 90 }, folded)
+  );
+});
+
+test('for a small signal, a stage is linear around its rest', () => {
+  const fs = 48000;
+  const n = fs / 10;
+  const w = 2 * Math.PI * 1000;
+  const size = 1e-4;
+  for (const name of [
+    'diodes in the feedback of an op amp',
+    'a transistor that clips in its own feedback',
+    'a fuzz of two germanium transistors',
+    'a pair with a mirror',
+    'a field-effect transistor as a resistor',
+    'two field-effect stages',
+    'two triodes in a row',
+    'two pentodes in turn',
+  ]) {
+    const c = circuit();
+    c.V('in', '0', () => 0);
+    const out = EXAMPLES[name].build(c, settings(EXAMPLES[name])[0]);
+    const net = c.net();
+    const at = net.names.indexOf(out);
+    const knobs = ck.knobsOf(net.parts);
+    const opts = { probe: net.names.slice(1) };
+    const g = ck.compiler({ net, opts });
+    const slow = new ck.Engine(g.get('opt').kernel, g.get('wasm'));
+    const run = (V0: (t: number) => number, o: ck.SimOptions) =>
+      ck.simulate(slow, [knobs], { V0 }, o).out[0];
+    // steps of 1000 s, for the voltages at which it rests
+    const o = { fs: 1e-3, n: 60, method: 'be' } as const;
+    const rest = [0, ...run(() => 0, o).map((y) => y.at(-1)!)];
+    const from = [ck.startOf(net.parts, rest)];
+    const y = run((t) => size * Math.sin(w * t), { fs, n, from })[at - 1];
+    // the last fifty periods against a sine and a cosine
+    const seen = [Math.sin, Math.cos].map((wave) => {
+      let sum = 0;
+      for (let i = n / 2; i < n; i++)
+        sum += (y[i] - rest[at]) * wave((w * i) / fs);
+      return (4 * sum) / n / size;
+    });
+    const p = ck.compiler({ net, opts: { probe: [out] }, plane: true });
+    const plane = new ck.Engine(p.get('opt').kernel, p.get('wasm'));
+    const slopes = ck.slopesOf(net.parts, rest);
+    // steps of the trapezoidal rule stand for a higher frequency
+    const im = [2 * fs * Math.tan(w / fs / 2)];
+    const all = { ...knobs, ...slopes };
+    const [H] = ck.respond(plane, [all], { re: [0], im });
+    const miss = Math.hypot(seen[0] - H[0][0], seen[1] - H[1][0]);
+    assert.ok(miss < 1e-3 * Math.hypot(...seen), `${name}: ${miss}`);
+  }
 });
 
 test('what is folded in is part of the key', () => {
@@ -143,6 +212,17 @@ test('a request and its answer cross to a worker', () => {
   // one backward Euler step towards 1 V
   const h = 1 / 48000;
   assert.ok(Math.abs(e.output(0)[0] - h / (h + 1e-4)) < 1e-9);
+});
+
+test('a request keeps all that its kernel depends on', () => {
+  for (const [name, example] of Object.entries(EXAMPLES)) {
+    const c = circuit();
+    c.V('in', '0', () => 0);
+    const o = { probe: [example.build(c, settings(example)[0])] };
+    const net = c.net();
+    const sent = structuredClone(ck.portable(net));
+    assert.equal(ck.structure(sent, o), ck.structure(net, o), name);
+  }
 });
 
 test('two sources that disagree are refused', () => {

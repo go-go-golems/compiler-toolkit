@@ -4,7 +4,8 @@
 
 import { Engine } from './host.ts';
 import type { Part } from './net.ts';
-import { keyOf } from './net.ts';
+import { VT, keyOf } from './net.ts';
+import { slopesAt } from './devices.ts';
 
 /**
  * the knob values of a netlist, for a kernel compiled from one of
@@ -18,6 +19,9 @@ export function knobsOf(
   parts.forEach((e, i) => {
     const key = keyOf(e, i, named);
     if (typeof e.v === 'number') out[key] = e.v;
+    if (e.g !== undefined)
+      for (const [k, x] of Object.entries(e.v))
+        if (typeof x === 'number') out[`${key}.${k}`] = x;
     if (e.rails) {
       out[`${key}.lo`] = e.rails[0];
       out[`${key}.hi`] = e.rails[1];
@@ -26,6 +30,68 @@ export function knobsOf(
     if (e.gbw) out[`${key}.gbw`] = e.gbw;
   });
   return out;
+}
+
+/**
+ * what a small signal sees of diodes, transistors, JFETs and
+ * triodes: their slopes at the voltages where the circuit rests,
+ * one per node. They are further knobs of a plane kernel
+ */
+export function slopesOf(
+  parts: Part[],
+  volts: ArrayLike<number>,
+  named = false
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  parts.forEach((e, i) => {
+    const key = keyOf(e, i, named);
+    const v = (node: number) => (node ? volts[node] : 0);
+    if (e.kind === 'D') {
+      const vt = e.v.n * VT;
+      const rise = Math.exp((v(e.a) - v(e.b)) / vt);
+      out[`${key}.g`] = (e.v.Is / vt) * rise + 1e-12;
+    }
+    if (e.g === undefined) return;
+    const c = v(e.g);
+    const at = slopesAt(e.kind, e.v, c - v(e.b), c - v(e.a));
+    for (const [k, x] of Object.entries(at)) out[`${key}.${k}`] = x;
+  });
+  return out;
+}
+
+/**
+ * where a run begins: the state and the guesses of a time kernel.
+ * With `volts`, one per node, the circuit starts at these voltages,
+ * with the current amps(i) in the coil that is part i. Without
+ * them nothing is charged
+ */
+export function startOf(
+  parts: Part[],
+  volts?: ArrayLike<number>,
+  amps: (i: number) => number = () => 0
+): { state: number[]; guess: number[] } {
+  const state: number[] = [];
+  const guess: number[] = [];
+  const at = (a: number, b: number) =>
+    volts ? (a && volts[a]) - (b && volts[b]) : 0;
+  // no junction starts so far up that its current overflows
+  const junction = (v: number, n: number) => Math.min(v, 1.2 * n);
+  parts.forEach((e, i) => {
+    const v = at(e.a, e.b);
+    if (e.kind === 'C') state.push(volts ? v : (e.v0 ?? 0), 0);
+    if (e.kind === 'L') state.push(0, volts ? amps(i) : (e.i0 ?? 0));
+    if (e.kind === 'D') guess.push(junction(v, e.v.n));
+    if (e.g !== undefined)
+      for (const end of [e.b, e.a])
+        guess.push(junction((e.v.p ? -1 : 1) * at(e.g, end), 1));
+    if (e.rails) {
+      const [lo, hi] = e.rails;
+      const o = Math.max(lo + 1e-6, Math.min(hi - 1e-6, v));
+      guess.push(volts ? o : e.start!);
+      if (e.lag) state.push(guess.at(-1)!);
+    }
+  });
+  return { state, guess };
 }
 
 export interface SimOptions {

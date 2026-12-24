@@ -3,7 +3,12 @@
 // that it already has the right kernel without loading one.
 
 export const VT = 0.025693;
-export type Kind = 'R' | 'C' | 'L' | 'V' | 'I' | 'D' | 'OA';
+export type Kind =
+  | 'R' | 'C' | 'L' | 'V' | 'I' | 'D' | 'OA'
+  // an ideal transformer: v turns from a to b for one from p to m
+  | 'X'
+  // three ends: a, b and the control g (devices.ts)
+  | 'Q' | 'J' | 'T' | 'P';
 /** a part between the nodes a and b, by number: 0 is ground */
 export interface Part {
   kind: Kind;
@@ -11,9 +16,12 @@ export interface Part {
   b: number;
   p?: number;
   m?: number;
+  /** the control of a part with three ends: base, gate, grid */
+  g?: number;
   /**
    * a number, a function of time or 'signal' for a value that
-   * arrives sample by sample, or a diode's { Is, n }
+   * arrives sample by sample, a diode's { Is, n }, or the values
+   * of a part with three ends
    */
   v?: any;
   /**
@@ -108,10 +116,13 @@ export function structure(net: Net, opts: PlaneOptions): string {
       e.b,
       e.p,
       e.m,
+      e.g,
       sig ? 'f' : '',
       e.kind === 'D'
         ? `${e.v.Is},${e.v.n}`
-        : live || sig || e.kind === 'OA'
+        : e.g !== undefined
+          ? (e.v.p ? 'p' : 'n') + (live ? '' : JSON.stringify(e.v))
+          : live || sig || e.kind === 'OA'
           ? ''
           : e.v,
       e.rails ? (live ? 'r' : e.rails.join()) : '',
@@ -148,11 +159,11 @@ export const portable = (net: Net): Net => ({
   names: net.names.slice(),
   parts: net.parts.map((e) => {
     const {
-      kind, a, b, p, m, v, as, lo, v0, i0, ac, rails, A, finite,
-      gbw, lag, start,
+      kind, a, b, p, m, g, v, as, lo, v0, i0, ac, rails, A,
+      finite, gbw, lag, start,
     } = e;
     return {
-      kind, a, b, p, m,
+      kind, a, b, p, m, g,
       v: isSignal(v) ? 'signal' : v,
       as, lo, v0, i0, ac, rails, A, finite, gbw, lag, start,
     };

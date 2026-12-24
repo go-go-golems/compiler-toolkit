@@ -170,9 +170,11 @@ test('negated goals and best values are refused, as bytecode and as SQL', () => 
   const only = 'apps/sqlite compiles positive rules only, and ';
   const refused = [
     ['p(X) :- link(X, Y), not closed(Y).', 'a rule for p negates closed'],
-    ['p(X, min(C)) :- link(X, C).', 'p keeps the min of its last column'],
+    ['p(X, min(C)) :- link(X, C).', 'p has the min of its last column'],
     // also where the answer itself is an ordinary relation
-    ['p(X, max(C)) :- link(X, C). q(X) :- p(X, C).', 'p keeps the max of its last column'],
+    ['p(X, max(C)) :- link(X, C). q(X) :- p(X, C).', 'p has the max of its last column'],
+    ['p(X, sum(C)) :- link(X, C).', 'p has the sum of its last column'],
+    ['p(X, count(C)) :- link(X, C).', 'p has the sum of its last column'],
   ] as const;
   for (const [source, why] of refused) {
     const g = rules({ access: clustered }, source);

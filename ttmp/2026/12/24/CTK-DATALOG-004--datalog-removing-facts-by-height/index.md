@@ -1,0 +1,27 @@
+---
+Title: 'Datalog: removing facts by height'
+Ticket: CTK-DATALOG-004
+Status: active
+Topics:
+    - frontend
+    - backend
+    - testing
+DocType: index
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: 'D5 of the logic engines roadmap: removing a fact costs about what it changes, by following the lost rows and their heights.'
+LastUpdated: 2026-12-24T07:12:42.26706322-05:00
+WhatFor: Finding the documents of this ticket
+WhenToUse: At the start of a review or of the implementation
+---
+
+# Datalog: removing facts by height
+
+This ticket builds package D5 of the [roadmap](../../23/CTK-LOGIC-002--logic-engines-on-mid-roadmap/ROADMAP.md). When a fact is removed today, the database computes every group again that reads it. For one edge of a graph with 1,000 nodes and 2,000 edges that is 1.3 million matches, and the trial of this package needed 7,442.
+
+**Status:** the design is being written.
+
+- [Brief](sources/01-brief.md)
+- [Tasks](tasks.md) and [changelog](changelog.md)

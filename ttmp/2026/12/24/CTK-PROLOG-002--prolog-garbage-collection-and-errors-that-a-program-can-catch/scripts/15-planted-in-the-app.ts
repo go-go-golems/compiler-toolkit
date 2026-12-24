@@ -42,6 +42,7 @@ const MISTAKES: [string, Change[]][] = [
   ['catch/3: nobody asks for room for the term', [['library.ts', "'$thrown', '$ask', '$caught'", "'$thrown', '$caught'"]]],
   ['findall/3: nobody asks for room for the answers', [['library.ts', "'$ask'(S), '$collected'", "'$collected'"]]],
   ['the side area is not given back', [['side.ts', '    c.setWord(at.side, s);\n    c.ret(to);', '    c.ret(to);']]],
+  ['an error for full memory is written behind the term that is being thrown', [['side.ts', 's = c.b.select(thrown, c.word(at.side), thrown)', 's = c.word(at.side)']]],
   ['a copy leaves its marks in the term', [['side.ts', "    back(notes);\n    c.setWord(at.side, end);", "    c.setWord(at.side, end);"]]],
   ['a copy does not see that a term stands twice in it', [['side.ts', "      c.store(from, to);\n", '']]],
   ['arithmetic: an error in a test tries the next clause', [['compile.ts', 'inline(c, s, r, t, next, fail, full);', 'inline(c, s, r, t, next, next, full);']]],
@@ -50,18 +51,19 @@ const MISTAKES: [string, Change[]][] = [
 ];
 /** the app's tests whose programs are fixed: file, and a part of the name */
 const TESTS: [string, string][] = [['collect', 'each place'], ['collect', 'benchmark'], ['collect', 'long and deep'], ['collect', 'long loop'], ['collect', 'heap whose'], ['programs', 'one after the other'], ['programs', 'arithmetic gives'],
-  ['errors', 'takes an error only'], ['errors', 'takes all values'], ['errors', 'the arguments of'], ['errors', 'findall/3$'], ['errors', 'arithmetic without'], ['errors', 'constant memory'], ['errors', 'outside of the heap'], ['errors', 'full memory'], ['errors', 'errors and collections'], ['goals', 'terms']];
+  ['errors', 'takes an error only'], ['errors', 'takes all values'], ['errors', 'the arguments of'], ['errors', 'findall/3$'], ['errors', 'arithmetic without'], ['errors', 'constant memory'], ['errors', 'outside of the heap'], ['errors', 'full memory is an'], ['errors', 'pile up'], ['errors', 'errors and collections'], ['goals', 'terms']];
 const root = fileURLToPath(new URL('../apps/prolog/', import.meta.url)), [count = '25', part = '0/1', only = ''] = process.argv.slice(2), KINDS = ['plain', 'goals', 'compared'];
 if (process.env['PLANTED']) await one(process.env['PLANTED'], process.argv[2], +process.argv[3], +process.argv[4]);
 else {
   const [k, parts] = part.split('/').map(Number);
   if (!k) console.log(`| Left out or changed | Random programs of ${count} without goals as terms | of ${count} with them | the same, each collection compared with the host's | Tests that fail |\n|---|---:|---:|---:|---|`);
+  for (const [name, changes] of MISTAKES) for (const [file, from] of changes) { const n = readFileSync(`${root}src/${file}`, 'utf8').split(from).length - 1; if (n !== 1) throw Error(`${name}: ${n} times ${from}`); }
   const normal = TESTS.map(t => { const start = performance.now(); if (!passes(root, t, 120000)) throw Error(`${t} fails without a mistake`); return performance.now() - start; });
   for (const [i, [name, changes]] of MISTAKES.entries()) {
     if (i % parts !== k || !name.includes(only)) continue;
     const copy = `${root}planted-${process.pid}-${i}/`;
     for (const dir of ['src', 'test', 'bench']) cpSync(root + dir, copy + dir, { recursive: true });
-    for (const [file, from, to] of changes) { const s = readFileSync(`${copy}src/${file}`, 'utf8'); if (s.split(from).length !== 2) throw Error(`${name}: ${s.split(from).length - 1} times ${from}`); writeFileSync(`${copy}src/${file}`, s.replace(from, () => to)); }
+    for (const [file, from, to] of changes) { const s = readFileSync(`${copy}src/${file}`, 'utf8'); writeFileSync(`${copy}src/${file}`, s.replace(from, () => to)); }
     const row: string[] = [];
     for (const kind of KINDS) {
       const shown: number[] = [];
@@ -69,7 +71,7 @@ else {
       for (let runs = 0; next < +count && runs < 3; runs++) next = await run(copy, kind, next, +count, shown);
       row.push(next < +count ? `${shown.length} of ${next}` : String(shown.length));
     }
-    const failed = TESTS.filter((t, k) => !passes(copy, t, 3 * normal[k] + 5000));
+    const failed = TESTS.filter((t, k) => !passes(copy, t, Math.ceil(3 * normal[k] + 5000)));
     row.push(failed.map(([file, pattern]) => `${file}: ${pattern.replace('$', '')}`).join(', ') || 'none');
     rmSync(copy, { recursive: true, force: true });
     console.log(`| ${name} | ${row.join(' | ')} |`);

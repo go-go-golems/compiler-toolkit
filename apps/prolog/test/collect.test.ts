@@ -100,7 +100,7 @@ const LARGE: [string, string, Options, number][] = [
   ['a term nested a million deep in its last argument', 'right(1000000, T), trash(20000), T = f(g(1000000), _)', {}, 5],
   ['a list of 100,000 elements in a heap of 1 MB', 'build(100000, L), trash(1000), L = [100000|_]', { heapBytes: MB }, 5],
   ['a goal with a million parts', 'goal(1000000, G), G', {}, 5],
-  ['a goal for which the heap has no room before a collection', 'goal(20000, G), trash(900), G', { heapBytes: MB, first: 1 << 18 }, 1],
+  ['a goal for which the heap has no room before a collection', 'goal(20000, G), trash(700), G', { heapBytes: MB, first: 1 << 18 }, 1],
 ];
 test('long and deep terms, and goals that need much room, on machine code too', () => {
   for (const engine of ['wasm', 'native']) for (const [what, goal, options, least] of LARGE) {

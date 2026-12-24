@@ -28,7 +28,7 @@
 - [x] P4 throw, catch/3, arithmetic errors, findall/3 (CTK-PROLOG-002)
 - [x] Vault report for CTK-DATALOG-003
 - [x] Vault report for CTK-PROLOG-002
-- [ ] Vault report for phase 2 as a whole
+- [x] Vault report for phase 2 as a whole
 
 ## Phase 3: usable languages
 
@@ -58,4 +58,5 @@ Phase 4 ends with a report for each ticket and one for the phase, too.
 - A predicate whose last goal calls itself becomes a loop in Mid. `nrev` as Wasm lost 21% because V8 no longer inlines `app/3` (513 bytes, and the limit is 500).
 - Registers that only a rare error path needs are saved there and not at the beginning of the function (`packages/backend/src/rv32/wrapsplit.ts` is a start for RV32). `primes` lost 5.8% as native code.
 - Floating-point numbers in Prolog: 14 rows of the conformance table.
+- A Prolog prompt that keeps its clauses from one query to the next. Each query has a database of its own now (Section 9 of the guide on clauses that change).
 - P10, an interpreter for stored clauses, if a real program needs it.

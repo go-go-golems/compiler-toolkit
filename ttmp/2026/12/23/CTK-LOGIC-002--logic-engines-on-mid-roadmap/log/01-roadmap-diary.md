@@ -434,3 +434,17 @@ The store of P6 keeps a stack of the calls that can still read a clause (`e79aeb
 
 - Each run has its own database, as the design says. A Prolog prompt that keeps its clauses between two queries is a proposal for later.
 - The hash table for a known first argument belongs to P9, which needs one for its tables.
+
+## Step 20: Phase 2 has its report
+
+The report on phase 2 as a whole is published in the vault: "How long a note about memory stays true". Its author checked the numbers against the sources again.
+
+### What it corrects
+
+- The random programs of CTK-PROLOG-002: 2,082 of 2,100 were compared, and not 2,087. The guide and the diary of that ticket have the wrong sum.
+- Planted mistakes in the finished Prolog code: the recorded run covers 20 of 34. The full run is part of the big round.
+- The slowdown of the JavaScript database before its correction was 6, 13 and 16% (medians of three runs). I had written 6 to 19%, from one run.
+
+### What I learned
+
+- For each word in memory, a design should say what it states, when that becomes false, and who reads it. I ask for this in the reviews of phase 4.

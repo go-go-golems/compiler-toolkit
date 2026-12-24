@@ -56,6 +56,7 @@ A compiled Prolog program in `apps/prolog` gets memory back only when it goes ba
 | [17-planted-in-the-app.txt](sources/17-planted-in-the-app.txt) | Which of the app's tests notice which mistake |
 | [prolog-002-speed.md](sources/prolog-002-speed.md) | Times on uu, before and now (r12444) |
 | [18-iso-errors-and-long-runs.txt](sources/18-iso-errors-and-long-runs.txt) | The coordinator's check of the finished code |
+| [19-report-values.txt](sources/19-report-values.txt) | The side area when an error is caught inside of a `findall/3`, now and before 8e57483 |
 | [versions](sources/versions) | The app before the ticket (`0fcee33`) and with the collector alone (`4a5192a`), for `16-before-and-after.ts` |
 
 ## Scripts
@@ -81,5 +82,6 @@ Most scripts run in the ticket's folder and measure the checkout: `node --condit
 | `15-planted-in-the-app.ts [COUNT] [PART/PARTS] [NAME]` | Do the app's own tests notice when a part is missing or wrong? |
 | `16-before-and-after.ts size\|native\|wasm\|rv32\|time` | What do the seven programs pay for the collector, and what for the errors? |
 | `17-errors-inside-findall.mjs WORKTREE` | Does an error keep the answers of the `findall/3` around it? (the coordinator's) |
+| `18-report-values.ts` | What does the side area hold when the goal of a `catch/3` throws? (for the project report) |
 
 `gate/75-speed.ts` runs `16-before-and-after.ts time` on uu; the commands are in its first lines.

@@ -332,6 +332,8 @@ Part A had changed its tests: one compiled program answers many questions. This 
 
 **Inferred user intent:** A tree on which the large round for phases 2 and 3 can start.
 
+**Commit (code):** `d2d9f60` — "Merge ctk/logic-phase-2 (tests in which one program answers many questions) into ctk/prolog-003-clauses"
+
 ### What I did
 - `git merge --no-commit --no-ff origin/ctk/logic-phase-2`. Conflicts: `.gate.d/10-suites-packages.ts`, `README.md`, `test/random.ts`, `changelog.md`.
 - `foundChanges` in `test/random.ts` takes a group of programs, like `found`. `d/1`, `e/2` and `c/0` are declared as dynamic also under the names that they have in a group (`d_3/1`).

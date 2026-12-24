@@ -32,7 +32,7 @@
 - [ ] P5 Built-in predicates (CTK-PROLOG-003)
 - [ ] P6 Clauses that change (CTK-PROLOG-003)
 - [ ] Big testing of phases 2 and 3 on the merged tree, then one pull request
-- [ ] Decide whether phase 4 is worth it
+- [x] Decide whether phase 4 is worth it: yes, the user, 2026-12-24 ("continue all the way to phase 4")
 
 ## Phase 4: untried features
 

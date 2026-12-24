@@ -339,3 +339,5 @@ The user, 2026-12-24: "alright, please make sure we don't tst any more than need
 ### What warrants a second pair of eyes
 
 - P5 starts from a branch that is not reviewed yet. If the review of CTK-PROLOG-002 changes the interfaces for memory, P5 has to follow.
+
+The user, later the same day: "ok, continue all the way to phase 4, i'm taking of." I read this as the decision for phase 4, D6, D7, P9 and P8. It is not a permission to merge: the pull request of phases 2 and 3 waits for the user, and phase 4 is built on top of its branch. Floats and the backend ticket stay open.

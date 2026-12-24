@@ -50,9 +50,9 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/hm', expect: { 'checks-off': at(33), 'checks-on': at(33) }, arch: ['x64', 'arm64'] },
   // CTK-DATALOG-002: the default strategy and updates (3), a database in linear memory (9)
-  // CTK-DATALOG-003: negated goals (8), best values (17), both in random programs (4), dead rows (1), questions (3); the
+  // CTK-DATALOG-003: negated goals (8), best values (18), both in random programs (4), dead rows (1), questions (3); the
   // random ones also against the logic textbook's evaluator
-  { ws: 'apps/datalog', expect: { 'checks-off': at(73), 'checks-on': at(73) }, arch: ['x64', 'arm64'], minutes: 2 },
+  { ws: 'apps/datalog', expect: { 'checks-off': at(74), 'checks-on': at(74) }, arch: ['x64', 'arm64'], minutes: 2 },
   // all answers and errors against the logic textbook's systems, on Mid, as Wasm and natively
   { ws: 'apps/prolog', expect: { 'checks-off': at(82), 'checks-on': at(82) }, arch: ['x64', 'arm64'], minutes: 3, inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },

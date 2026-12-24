@@ -420,3 +420,17 @@ Phase 2 is built: CTK-PROLOG-002 is merged into `ctk/logic-phase-2` (`8bd2c17`).
 ### What should be done later
 
 - The proposals at the end of `tasks.md` are for the user.
+
+## Step 19: The design for clauses that change is accepted
+
+The store of P6 keeps a stack of the calls that can still read a clause (`e79aeb4`). A removed clause goes when the oldest of them is gone. I agreed to it without changes.
+
+### What I did
+
+- Went through the places where a clause could be given back too early: `retract/1` on the last clause, `$open` with entries above it, the record that is noted one step ahead, and the test that recognizes a lost choice point. All hold. I asked for two of the reasons as invariants with planted mistakes.
+- Uploaded the guide.
+
+### What I decided
+
+- Each run has its own database, as the design says. A Prolog prompt that keeps its clauses between two queries is a proposal for later.
+- The hash table for a known first argument belongs to P9, which needs one for its tables.

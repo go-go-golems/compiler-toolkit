@@ -116,7 +116,9 @@ On x86-64 Linux with Node 22.24.0, on the tree of the pull request:
 - `npm run test:quickjs` with the QuickJS of the Python package `quickjs` 1.19.4 in place of `qjs-run`: the new tests pass.
   Three tests fail, and the same three fail on 7bb25562, because this older engine has no `Array.prototype.with`:
   *binding parameters and deriving a pipeline …*, *parameters type the body …* and *replay seals checkpoints …*.
-- The tests of the other workspaces: see the pull request.
+- The tests of the 41 other workspaces, on the commit of step 6: 35 pass. `apps/sqlite`, `apps/c`, `apps/wasm`, `apps/qjs`
+  and `apps/workbench` need sources that this machine cannot fetch (SQLite, wasi-libc, QuickJS), and the same tests fail
+  on 7bb25562. `apps/js` had not finished after 20 minutes on two cores.
 
 Not run: `npm run gate -- pr`, anything on AArch64, and `npm run gate -- test --here`, whose plan has 54 items and about
 287 core-minutes.

@@ -217,3 +217,58 @@ The coordinator merged CTK-PROLOG-003 into `ctk/logic-phase-2`, and I merged tha
 
 ### Technical details
 - **A mistake of mine outside of the ticket.** Before the merge commit I ran `rm -rf` on the folder `keep` in the scratchpad, which all agents share. It had two files of the agent that builds the tables. I put both back, `aside.diff` from a copy and `compile-before-bounds.ts` from commit `21afe66`, and told the coordinator. My files are in a folder of their own now.
+
+## Step 5: Planted mistakes, costs, and tests that disturbed each other
+
+The planted mistakes showed one missing test and one piece of code that nobody needs. The times on uu are in the guide. The first run of all test files in one process then failed in 14 old tests, because of the way in which my new tests load the textbook.
+
+The user asked in the meantime that agents test less, so the whole suite was not run again after the correction.
+
+### Prompt Context
+
+**User prompt (verbatim, passed on by the coordinator):**
+
+> tell the agents to not over test, no need to run full test suites, only what they care about
+
+**Assistant interpretation:** Stop the full run, run only what the last change touches, write down what was not run, and finish. The coordinator runs the full suites once, on the combined code.
+**Inferred user intent:** Less load on the laptop, and no waiting for the same tests twice.
+
+**Commit (code):** `8318758` — "prolog: a clause that goes on behind woken goals needs no heap test at its end, and the times on uu"; `2b880f2` — "prolog tests: one load of the textbook for all files of a process, and the counts for the gate"
+
+### What I did
+- `scripts/04-planted-mistakes.ts 20`, in two parts, at `3010e96`: 19 changes, `sources/04-planted-mistakes.txt`. After the new test once more for one change, at `8318758`.
+- The one `timing` request, `r12483`: `sources/prolog-005-waiting.md`, and the table in Section 12 of the guide.
+- `bench/fuzz.mjs native 5000 100 waits` at `8318758`: 96 of 100 compared, no difference, 230 answers, 200 of them with goals left.
+- `npm test`, checks off: 145 tests, 131 passed, 14 failed. The run ended there, so the second mode did not start.
+- After the correction, checks off: `programs`, `random`, `store`, `conform` and `wait` in one process, 54 of 54. The one failure in `collect.test.ts` alone, 1 of 1. `tsc` is clean.
+- A second `npm test` was running when the message came. I stopped it before it had a result.
+
+### Why
+- Three changes were noticed by nothing. Going back without a reset of the link to the next record is a real mistake: the collector follows a link into memory that was given up. The heap test at the end of `@j` was not needed, because `'$wake'` tests shortly before. The direction between two variables only saves work.
+
+### What worked
+- With the new goal in "a collection leaves what the host's collector leaves", the missing reset is noticed.
+
+### What didn't work
+- `npm test`: `TypeError: Cannot read properties of undefined (reading 'name')`, and `{"compared":0,"answers":0,"errors":0,"skipped":{"refused by the reference":80},"waiting":0}`. `test/waiting.ts` loaded the textbook's chapters again, up to 11, and replaced the globals that `test/reference.ts` had. Now `reference.ts` loads up to 11 once, and `waiting.ts` imports from it.
+- `npm run gate -- timing --detach` followed by `unlink` did not copy the results back. I fetched them with `scp`.
+
+### What I learned
+- Running a new test file alone does not show what it does to the others in the same process.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The count for the checks-on mode in `.gate.d/10-suites-packages.ts`, 139, is calculated from 122 and the 17 new tests, which are declared in both modes.
+
+### What should be done in the future
+- **Not run on the final code:** the whole suite in either mode; anything with `TK_CHECKS=1`; the random programs on Mid and as WebAssembly with the long seeds (473 of 500 and 237 of 250 compared, no difference, before `8318758`); the planted mistakes other than the one; RV32.
+- Together with tables: Section 11 of the guide.
+
+### Code review instructions
+- `git diff 1267400..2b880f2 -- apps/prolog/src`, beginning with `wait.ts`.
+- `node --conditions=ctk-source --stack-size=4000 --test test/wait.test.ts` in `apps/prolog`.
+
+### Technical details
+- The report is in the vault, `Projects/2026/12/24/PROJECT REPORT - CTK-PROLOG-005 - How a compiled clause stops for a goal that it does not contain.md`, not committed there.

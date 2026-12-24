@@ -8,7 +8,15 @@ Topics:
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/prolog/src/compile.ts
+      Note: The test behind heads and goals in line, and the functions that go on
+    - Path: repo://apps/prolog/src/wait.ts
+      Note: Variables with goals, going back, woken goals
+    - Path: repo://apps/prolog/test/wait.test.ts
+      Note: The tests
+    - Path: repo://apps/prolog/test/waiting.ts
+      Note: Random programs beside the textbook
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-24T12:10:26.09000876-05:00
@@ -24,8 +32,9 @@ With `freeze/2`, `dif/2` and `when/2` a goal waits until a variable has a value,
 
 ## Key Links
 
-- **Related Files**: See frontmatter RelatedFiles field
-- **External Sources**: See frontmatter ExternalSources field
+- [Design guide](./design-doc/01-goals-that-wait-design-and-implementation-guide.md), as built
+- [Diary](./log/01-diary.md)
+- [Planted mistakes](./sources/04-planted-mistakes.txt), [times on uu](./sources/prolog-005-waiting.md), [`dif/2` on long terms](./sources/03-many-dif.txt)
 
 ## Status
 

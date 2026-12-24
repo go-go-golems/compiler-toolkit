@@ -544,6 +544,8 @@ Goals in line for the library: `$wait/2`, `$waiting/2`, `$unifier/3`, and `$now/
 - **The collector**: all of these with a collection at every call, and compared with the simple collector in `test/collector.ts`. A long run of a producer and a consumer that wait for each other has to stay small.
 - **Programs without the names**: their Mid has no function of `wait.ts`.
 
+`sources/04-planted-mistakes.txt` says which tests notice which mistake. The order of the goals of `freeze/2` and `dif/2` on one variable is not compared with the textbook, which keeps them in two lists. The whole suite has run once with this code, with `TK_CHECKS` off: 14 of 145 tests failed, because two loads of the textbook in one process replaced each other's globals. After the correction only the tests that had failed were run again, in the same mode. With `TK_CHECKS=1` the whole suite has not run on this code. RV32 has not run at all.
+
 ## 18. References
 
 - `logic/textbook/lib/11.js` and chapter 11: `deref`, `bind`, `wake`, `unifiable`, and the library.

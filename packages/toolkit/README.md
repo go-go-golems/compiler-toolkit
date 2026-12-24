@@ -1,6 +1,6 @@
 # Compiler Toolkit
 
-[Quick start](#quick-start) · [Concepts](#concepts) · [Circuit example](#which-gates-and-writes-survive) · [API overview](#api-overview) · [Manual](docs/guide.md) · [Reference](docs/guide.md#19-reference) · [Version notes](#status)
+[Quick start](#quick-start) · [Concepts](#concepts) · [Circuit example](#which-gates-and-writes-survive) · [Loops](#who-runs-the-loop-body) · [API overview](#api-overview) · [Manual](docs/guide.md) · [Reference](docs/guide.md#19-reference) · [Version notes](#status)
 
 `@go-go-golems/compiler-toolkit` is a dependency-free library for writing compilers in TypeScript and JavaScript. Define an intermediate representation (IR) by declaring its operations. Each declaration adds a typed builder method. Supply an `eval` function to interpret the operation, then compare the results of a program before and after a pass.
 
@@ -83,7 +83,8 @@ Append the JavaScript blocks to `scale.mjs` in order. Each one builds on the pre
 |---|---|
 | `args` | the number of arguments, or `'*'` for any number (default 0) |
 | `attrs` | `{ name: type }`, with the types `i32`, `i12`, `i8`, `u8`, `u5`, `u16`, `int`, `num`, `str`, `bool` and `any`; a trailing `?` makes an attribute optional |
-| `eval(args, attrs, ctx, value)` | the operation’s meaning. The fourth argument is the value being executed |
+| `eval(args, attrs, ctx, value, bodies)` | the operation’s meaning. The fourth argument is the value being executed |
+| `regions`, `type` | declare nested bodies and a result type ([guide](docs/guide.md#20-regions-types-and-text)) |
 | `commutative` | allow rules and common subexpression elimination to exchange the two arguments |
 | `into` | argument index naming the destination of a write, for `sweep` |
 | `effect` | any truthy value: the op has a side effect, so it is not pure (`dce` keeps it, `fold` leaves it) |
@@ -573,6 +574,27 @@ The four counts show how the implementation changes.
 [Compile a four-bit counter](docs/circuits.md) to see how a single word becomes a list of wires
 and how to compare the outputs over many cycles.
 
+## Who runs the loop body?
+
+Consider the sum of the first `n` entries of an array. The compiler constructs a load once.
+The interpreter must execute it `n` times, including zero times when the array is empty.
+A **region** gives an operation a body with local parameters. The operation decides when to
+execute that body.
+
+```text
+prefix(n, t)                 visible in the function
+  sum n
+    body(i)                  i belongs to this body
+      item = load t, i       t comes from the enclosing function
+      yield item
+  return the sum
+```
+
+The [runnable example](docs/guide.md#20-regions-types-and-text) builds this program, copies it
+with `.same()`, specializes it for four entries and emits a JavaScript loop. The circuit example
+and the sum use the same lowering and optimization passes. Sharing a gate and sharing an
+array index both require the first result to be available wherever the second one is used.
+
 ## API overview
 
 | Call | Makes | Its main members |
@@ -583,13 +605,14 @@ and how to compare the outputs over many cycles.
 | a builder (`body`'s `b`, `IR.builder()`) | values | one method per op, `block`, `at`, `before`, `current`, `loc`, `id` |
 | a builder call | a value | `kind`, `args`, `arg`, `attrs`, `uses`, `is`, `pure`, `ref`, `named`, the mutations, `history`, `origin`, `trace` |
 | `tk.fragment(name)` | a fragment | `op`, `builder`, `define` |
-| `tk.frag` | the built-in fragments | `cfg`, `ssa`, `edges`, `machine` |
+| `tk.frag` | the built-in fragments | `cfg`, `ssa`, `edges`, `machine`, `regions` |
 | `tk.rules(name, IR)` | a rule set | `rule`, `match`, `when`, `to`, `rules().get`, `names`, `without`, `with` |
 | `tk.pass(name)` | a pass | `each`, `run`, `module`, `rules`, `needs`, `params`, `with`, `controls`, `doc`, `help` |
 | `tk.pipeline(name)` | an editable sequence of passes | `use`, `step`, `steps().get`, `derive`, `seal` |
 | `tk.replay(input)` | checkpoints for a module and its pipeline | `run`, `clear` |
 | `tk.analysis(name, f, { on })` | an analysis | used with `fn.get(analysis)` |
 | `tk.seq`, `tk.fixpoint`, `tk.when`, `tk.choose`, `tk.ifChanged` | a combined pass | `applyTo` |
+| `tk.emit(IR, name?)` | a structured text emitter | `op`, `declaring`, `inline`, `run` |
 | `tk.lower(from, to, name?, options?)` | a lowering, optionally to several values per input | `op`, `same`, `params`, `run` |
 | `tk.instrument(inst, f)`, `tk.stage(name, f)` | `f()`, instrumented; `f()` as a named step | |
 | `tk.instruments` | the built-in instruments | `trace`, `time`, `verify`, `skip`, `only`, `fuel` |
@@ -626,7 +649,7 @@ and how to compare the outputs over many cycles.
 | `src/std/graph.ts` | `depthFirst`, `dominators`, `loops`, `scc` |
 | `src/std/dataflow.ts` | the worklist solver |
 | `src/std/lattice.ts` | `sets`, `constants` |
-| `src/std/passes.ts` | `fold`, `dce`, `sweep`, `cse`, `verifySSA` |
+| `src/std/passes.ts` | `fold`, `dce`, `sweep`, `cse`, `hoist`, `verifySSA` |
 | `src/std/asm.ts` | assembly text from a machine IR, with traceable lines |
 | `dist/` | built by `npm run build` (and before packing): the JavaScript and the declarations; not in git |
 | `test/examples.test.ts` | the design doc's examples, as tests |
@@ -668,7 +691,9 @@ The commands below describe the package scripts, run from `packages/toolkit`. Fo
 
 The API can change between 0.x minor versions. The [manual](docs/guide.md) describes the sources in this checkout.
 
-**Unreleased changes.** `eval` receives the value as its fourth argument. Ops can be `commutative` (rules match both orders) and can name the object of their effect (`into`). `tk.std.cse` and `tk.std.sweep` are new. A lowering made with `{ many: true }` turns a value into a list of values, and `.same(...)` copies ops that both IRs have. A stage with `{ same }` can keep its old value. See [Compiling circuits](docs/circuits.md).
+**Unreleased changes.** Shared operations copy nested bodies through `.same()`. A lowering case receives an `inner` argument for lowering bodies. The [guide](docs/guide.md#20-regions-types-and-text) covers result types, hoisting and structured text emission.
+
+`eval` receives the value as its fourth argument. Ops can be `commutative` (rules match both orders) and can name the object of their effect (`into`). `tk.std.cse` and `tk.std.sweep` are new. A lowering made with `{ many: true }` turns a value into a list of values, and `.same(...)` copies ops that both IRs have. A stage with `{ same }` can keep its old value. See [Compiling circuits](docs/circuits.md).
 
 Two mistakes are errors now. An op cannot be called like a method of the builder (`at`, `before`, `block`, `id`, `loc`,
 `origin`), because `b.before(…)` would not make it: rename the op. And `tk.fixpoint(a, b)`, which never ran `b`, asks for

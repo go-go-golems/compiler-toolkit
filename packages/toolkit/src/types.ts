@@ -19,7 +19,7 @@ export type AttrDecl = { readonly [name: string]: AttrType };
  * them). IR.op refuses them at run time as well.
  */
 export type ReservedAttr =
-  | keyof Value<any>
+  | Exclude<keyof Value<any>, 'type'>
   | 'id'
   | 'op'
   | 'args'
@@ -28,6 +28,7 @@ export type ReservedAttr =
   | 'block'
   | 'fn'
   | 'targets'
+  | 'regions'
   | 'incomingBlocks'
   | 'edgeArgc'
   | 'name'
@@ -54,6 +55,8 @@ export type AttrValues<A> = Simplify<
 export interface OpDef {
   readonly args: number | '*';
   readonly attrs: AttrDecl;
+  /** true for an op with regions: functions after its arguments and attributes build them */
+  readonly regions?: boolean;
   readonly members?: object;
 }
 export type OpMap = { readonly [name: string]: OpDef };
@@ -142,11 +145,17 @@ type AttrTail<A> = [AttrKeys<A>] extends [never]
       ? [AttrValues<A>]
       : [AttrJs<A[AttrKeys<A>]>] | [AttrValues<A>];
 /** the parameters of op definition D's builder method */
-export type OpArgs<S extends Shape, D> = D extends { args: infer C; attrs: infer A }
+export type OpArgs<S extends Shape, D> = D extends { args: infer C; attrs: infer A; regions: true }
+  ? C extends number
+    ? [...Tuple<C, Val<S>>, ...AttrTail<A>, ...RegionBody<S>[]]
+    : any[]
+  : D extends { args: infer C; attrs: infer A }
   ? C extends number
     ? [...Tuple<C, Val<S>>, ...AttrTail<A>]
     : [...Val<S>[], ...AttrTail<A>]
   : never;
+/** builds a region: gets a builder in it and its parameters, returns what it yields */
+export type RegionBody<S extends Shape> = (b: BuilderOf<S>, ...params: Val<S>[]) => Value<S> | Value<S>[] | void;
 type OpMethods<S extends Shape> = {
   [K in Exclude<OpNames<S>, 'param'>]: (...a: OpArgs<S, S['ops'][K]>) => ValOf<S, K>;
 };
@@ -184,13 +193,28 @@ export interface Edge<S extends Shape = any> {
 export type Control = Block<any> | number | { ret: unknown } | null | undefined;
 
 /** An op's definition: IR.op(name, spec). Fields beyond these are kept (IR.extend adds such fields, as `cost`). */
-export interface OpSpec<A extends AttrDecl = AttrDecl, C extends number | '*' = number | '*'> {
+export interface OpSpec<A extends AttrDecl = AttrDecl, C extends number | '*' = number | '*', Declaring extends boolean = false> {
   /** the number of arguments, or '*' for any number (default 0) */
   args?: C;
   /** the attributes and their types */
   attrs?: A;
-  /** the op's meaning: its result from its arguments' values and its attributes (fold and run use it); `v` is the value itself (code that calls `eval` directly may leave it out) */
-  eval?: (args: any[], attrs: AttrValues<A>, ctx: any, v?: any) => any;
+  /** the op's meaning: its result from its arguments' values and its attributes (fold and run use it) */
+  eval?: (args: any[], attrs: AttrValues<A>, ctx: any, ...extra: Declaring extends true
+    ? [value: AnyValue, bodies: ((...params: any[]) => any[])[]]
+    : [value?: any, bodies?: ((...params: any[]) => any[])[]]) => any;
+  /**
+   * the op owns regions (tk.frag.regions): for each one, the types of its parameters. eval gets each region as a
+   * function that runs it once and gives what it yields, as often as the op's meaning needs.
+   */
+  regions?: (args: AnyValue[], attrs: AttrValues<A>) => unknown[][];
+  /** the type of the result, or how to find it for a value; it may throw for arguments that do not fit together */
+  type?: string | ((v: AnyValue) => unknown);
+  /** false: std.hoist leaves the op where it is, because it may only be computed where the program says so */
+  speculate?: boolean;
+  /** the result depends on something besides the arguments, such as memory: std.fold leaves the op alone */
+  ambient?: boolean;
+  /** true if the regions of this value run at least once whenever the value is computed (std.hoist asks) */
+  runs?: (v: AnyValue) => boolean;
   /** a terminator's meaning: where control goes */
   control?: (args: any[], targets: Block<any>[], ctx: any, v: AnyValue) => Control;
   terminator?: boolean;

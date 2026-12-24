@@ -15,7 +15,20 @@ import type { Block } from './function.ts';
 import { withBy } from './context.ts';
 import { step } from './instrument.ts';
 import { depthFirst } from './std/graph.ts';
-import type { BuilderOf, OpNames, Shape, Val, ValOf } from './types.ts';
+import type { AnyBuilder, BuilderOf, OpNames, Shape, Val, ValOf } from './types.ts';
+
+/** what a lowering of an op with regions can do: lower a region where it wants, as often as it wants */
+export interface Inner {
+  /**
+   * lower the body of a region at the builder's place, with these values for its parameters; gives what it yields. Each
+   * call lowers it anew, so an unrolled loop calls it once per iteration.
+   */
+  body(region: Block<any>, b: AnyBuilder, params?: unknown[]): any[];
+  /** what a source value was lowered to */
+  get(v: Value<any>): any;
+  /** what a source value counts as from here on (a parameter that a body has not been called with, for example) */
+  set(v: Value<any>, x: unknown): void;
+}
 
 /**
  * how one source op lowers: the source value, a builder of the target IR, the lowered arguments, the block map. In a
@@ -26,7 +39,8 @@ export type LowerCase<F extends Shape, T extends Shape, K extends PropertyKey, M
   b: BuilderOf<T>,
   args: M extends true ? Val<T>[][] : Val<T>[],
   bmap: Map<Block<F>, Block<T>>,
-) => (M extends true ? readonly Value<T>[] : never) | Value<T> | void | undefined | null;
+  inner: Inner,
+) => (M extends true ? readonly Value<T>[] : Record<string, unknown>) | Value<T> | void | undefined | null;
 
 const always = (): boolean => true;
 
@@ -50,12 +64,14 @@ export class Lowering<F extends Shape = any, T extends Shape = any, M extends bo
     this._count = () => 1;
     return strict(this, t => `lowering ${t.name}`);
   }
-  /** how one source op lowers: (value, builder, loweredArgs) => target value (or nothing, for an op without result) */
-  op<K extends OpNames<F>>(kind: K, f: LowerCase<F, T, K, M>): this {
-    this.from.ops().get(kind);
-    if (typeof f !== 'function')
-      throw new TypeError(`${this.name}: .op('${kind}', f) takes (value, builder, args) => value, got ${describe(f)}`);
-    this.cases.set(kind, f);
+  /** how one source op, or each of several, lowers: (value, builder, loweredArgs) => target value (or nothing, for an op without result) */
+  op<K extends OpNames<F>>(kinds: K | readonly K[], f: LowerCase<F, T, K, M>): this {
+    for (const kind of ([] as K[]).concat(kinds as K[])) {
+      this.from.ops().get(kind);
+      if (typeof f !== 'function')
+        throw new TypeError(`${this.name}: .op('${kind}', f) takes (value, builder, args) => value, got ${describe(f)}`);
+      this.cases.set(kind, f);
+    }
     return this;
   }
   /**
@@ -71,14 +87,16 @@ export class Lowering<F extends Shape = any, T extends Shape = any, M extends bo
         this.cases.delete(kind);
         continue;
       }
-      this.cases.set(kind, ((v: Value<any>, b: any, args: any[], bmap: Map<Block<F>, Block<T>>) => {
-        const one = args.map((a, i) => {
+      this.cases.set(kind, ((v: Value<any>, b: any, args: any[], bmap: Map<Block<F>, Block<T>>, inner: Inner) => {
+        const one = (a: any, i: number) => {
           if (!Array.isArray(a)) return a;
           if (a.length !== 1)
             throw new TkError(`${this.name}: argument ${i} of ${v.ref} (${kind}) stands for ${a.length} values: '${kind}' needs a case of its own`);
           return a[0];
-        });
-        return b._make(op, [...one, { ...v.attrs }], {
+        };
+        const bodies = (v.regions ?? []).map(r => (rb: AnyBuilder, ...params: Value<T>[]) =>
+          inner.body(r, rb, params).map(one));
+        return b._make(op, [...args.map(one), { ...v.attrs }, ...bodies], {
           targets: v.targets?.map(t => bmap.get(t)!),
           edgeArgc: v.edgeArgc ? [...v.edgeArgc] : undefined,
         });
@@ -109,7 +127,7 @@ export class Lowering<F extends Shape = any, T extends Shape = any, M extends bo
   _fn(f: Fn<F>, out: Module<T>): Fn<T> {
     const g = new Fn<T>(out, f.name, this.to, false);
     // what each source value stands for: a target value, or a list of them
-    const map = new Map<Value<any>, Val<T> | Val<T>[]>();
+    const map = new Map<Value<any>, unknown>();
     let index = 0;
     const bmap = new Map<Block<F>, Block<T>>();
     return withBy(this.name, () => {
@@ -123,7 +141,7 @@ export class Lowering<F extends Shape = any, T extends Shape = any, M extends bo
       g.params = f.params.flatMap(p => {
         const n = this.many ? this._count(p as Val<F>) : 1;
         const qs = Array.from({ length: n }, (_, k) =>
-          g._create(this.to.ops().get('param'), [], { index: index++ }, { origin: [p] }).named(p.name && n > 1 ? `${p.name}.${k}` : p.name),
+          g._create(this.to.ops().get('param'), [], { index: index++ }, { origin: [p] }).named(p.name && n > 1 ? `${p.name}.${k}` : p.name).typed(n === 1 ? p._type : undefined),
         ) as Val<T>[];
         map.set(p, this.many ? qs : qs[0]);
         return qs;
@@ -131,38 +149,61 @@ export class Lowering<F extends Shape = any, T extends Shape = any, M extends bo
       const { rpo } = depthFirst(f.graph);
       const order = [...rpo, ...f.blocks.filter(b => !rpo.includes(b))];
       const phis: [Value<any>, any[]][] = [];
-      for (const blk of order) {
-        const b = makeBuilder(this.to, g, bmap.get(blk)!, { by: this.name }) as any;
-        for (const v of blk.values()) {
-          b._origin = [v];
-          if (v.kind === 'phi' && this.to.ops().has('phi') && !this.cases.has('phi')) {
-            const q = b.phi();
-            if (v.name) q.name = v.name;
-            map.set(v, this.many ? [q] : q);
-            phis.push([v, [q]]);
-            continue;
-          }
-          // in a lowering to many values the inputs of a phi are connected at the end: its case only makes the phis
-          const phi = this.many && v.kind === 'phi';
-          const args = (phi ? [] : v.args).map(a => {
-            if (!map.has(a))
-              throw new TkError(`${this.name}: ${v.ref} (${v.kind}) in ${blk.name} uses ${a.ref} before it is lowered`);
-            return map.get(a)!;
-          });
-          const r = this._case(v, f)(v as any, b, args as any, bmap);
-          if (r instanceof Value) {
-            if (v.name && !r.name) r.name = v.name;
-            map.set(v, this.many ? [r as Val<T>] : (r as Val<T>));
-          } else if (Array.isArray(r)) {
-            if (!this.many) throw new TypeError(`${this.name}: the case for ${v.kind} returned a list: make the lowering with { many: true }`);
-            r.forEach((x, k) => {
-              if (!(x instanceof Value)) throw new TypeError(`${this.name}: the case for ${v.kind} returned a list with ${describe(x)} at ${k}`);
-              if (v.name && !x.name) x.name = r.length > 1 ? `${v.name}.${k}` : v.name;
-            });
-            map.set(v, r.slice() as Val<T>[]);
-          }
-          if (phi) phis.push([v, ([] as any[]).concat(map.get(v) ?? [])]);
+      const get = (a: Value<any>, v?: Value<any>): any => {
+        if (!map.has(a))
+          throw new TkError(`${this.name}: ${v ? `${v.ref} (${v.kind}) in ${v.block?.name}` : 'a case'} uses ${a.ref} before it is lowered`);
+        return map.get(a);
+      };
+      // Ordinary blocks and nested bodies use the same cases, value mapping and provenance.
+      const lower = (v: Value<any>, b: AnyBuilder): void => {
+        b._origin = [v];
+        if (v.kind === 'phi' && this.to.ops().has('phi') && !this.cases.has('phi')) {
+          const q = b.phi();
+          if (v.name) q.name = v.name;
+          map.set(v, this.many ? [q] : q);
+          phis.push([v, [q]]);
+          return;
         }
+        // in a lowering to many values the inputs of a phi are connected at the end: its case only makes the phis
+        const phi = this.many && v.kind === 'phi';
+        const args = (phi ? [] : v.args).map(a => get(a, v));
+        const r = this._case(v, f)(v as any, b as BuilderOf<T>, args as any, bmap, inner);
+        if (r instanceof Value) {
+          if (v.name && !r.name && r.kind !== 'param') r.name = v.name;
+          map.set(v, this.many ? [r as Val<T>] : (r as Val<T>));
+        } else if (Array.isArray(r)) {
+          if (!this.many) throw new TypeError(`${this.name}: the case for ${v.kind} returned a list: make the lowering with { many: true }`);
+          r.forEach((x, k) => {
+            if (!(x instanceof Value)) throw new TypeError(`${this.name}: the case for ${v.kind} returned a list with ${describe(x)} at ${k}`);
+            if (v.name && !x.name) x.name = r.length > 1 ? `${v.name}.${k}` : v.name;
+          });
+          map.set(v, r.slice() as Val<T>[]);
+        } else if (!this.many && r != null) map.set(v, r);
+        if (phi) phis.push([v, ([] as any[]).concat(map.get(v) ?? [])]);
+      };
+      const inner: Inner = {
+        body: (region, b, params = []) => {
+          if (params.length !== region.params.length)
+            throw new TkError(`${this.name}: a region of ${region.owner?.ref} has ${region.params.length} parameters, got ${params.length}`);
+          region.params.forEach((p, i) => map.set(p, this.many && !Array.isArray(params[i]) ? [params[i]] : params[i]));
+          const origin = b._origin;
+          try {
+            for (const v of region.values()) {
+              if (v.kind === 'arg') continue;
+              if (v.kind === 'yield') return v.args.map(a => get(a, v));
+              lower(v, b);
+            }
+            throw new TkError(`${this.name}: a region of ${region.owner?.ref} does not end with yield`);
+          } finally {
+            b._origin = origin;
+          }
+        },
+        get: v => get(v),
+        set: (v, x) => void map.set(v, x),
+      };
+      for (const blk of order) {
+        const b = makeBuilder(this.to, g, bmap.get(blk)!, { by: this.name }) as AnyBuilder;
+        for (const v of blk.values()) lower(v, b);
       }
       for (const [v, qs] of phis)
         v.args.forEach((a, i) => {

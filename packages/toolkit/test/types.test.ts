@@ -414,3 +414,35 @@ test('application collections preserve typed live members and select ordered sub
   // @ts-expect-error: named membership
   assert.throws(() => view.get('B'), /no member/);
 });
+
+test('region builders and emission use the declared IR, with passive help', () => {
+  let builds = 0;
+  const R = tk.ir('r').use(tk.frag.cfg, tk.frag.regions)
+    .op('twice', { args: 1, eval: ([x]) => x * 2 })
+    .op('bind', { args: 1, regions: () => [['number']], eval: ([x], _, _ctx, _v, [body]) => body(x)[0] });
+  const print = tk.emit(R).doc({ summary: 'Print a binding.' })
+    .op('twice', (v, [x]) => {
+      expect<Equal<typeof v, ValueOfOp<typeof R, 'twice'>>>();
+      return x + ' * 2';
+    })
+    .op('bind', (v, [x], out) => out.body(v.regions![0], [x])[0])
+    .op('ret', (_, [s], out) => out.line(s));
+  assert.equal(print.help().summary, 'Print a binding.');
+  const m = R.module();
+  const f = m.fn('f', ['x'], (b, x) => b.ret(b.bind(x, (sub, y) => {
+    builds++;
+    expect<Equal<typeof sub, BuilderOfIR<typeof R>>>();
+    expect<Equal<typeof y, ValueOf<typeof R>>>();
+    return sub.twice(y);
+  })));
+  assert.equal(builds, 1);
+  assert.equal(m.run('f', [3]), 6);
+  assert.match(print.run(f), /x \* 2/);
+  assert.equal(builds, 1);
+  // @ts-expect-error only declared operations can have an emission case
+  assert.throws(() => print.op('missing', () => ''));
+  if (false) {
+    // @ts-expect-error an ordinary operation cannot take a body
+    f.builder().twice(f.params[0], () => undefined);
+  }
+});

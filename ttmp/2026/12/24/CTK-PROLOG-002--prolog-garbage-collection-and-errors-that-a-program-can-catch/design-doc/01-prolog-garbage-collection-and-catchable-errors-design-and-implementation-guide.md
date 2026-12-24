@@ -1212,7 +1212,9 @@ On the prototype, 11 of the app's tests fail. I looked at each failure: all of t
 - `$copy` changes the source while it runs. An engine that is stopped in the middle, by a signal or by `close`, leaves it changed. Today nothing interrupts a run.
 - The native numbers come from a laptop. The timing machine has to repeat them (`gate/`, as in CTK-PROLOG-001).
 
-**Open questions for the review**
+**Decided in the review, 2026-12-24.** (1) The app gets no special code for frames. A ticket for the backends is proposed to the user, and its author starts from `packages/backend/src/rv32/wrapsplit.ts`, which already keeps some paths free of a frame. (2) The textbook is corrected in a commit of its own, with tests. (3) Together with P5. (4) First in this ticket: `main` has had the defect since before phase 1, with the default sizes, too (`sources/07-heap-overrun-by-returns.txt` of CTK-LOGIC-002).
+
+**Questions that were open for the review**
 
 1. **The frame for cold blocks.** On RV32, `primes` is 17% slower. Proposal: a ticket for the backends (Section 15.2), and no special code in `apps/prolog`.
 2. **The three mistakes of the textbook** (Section 17.2). Proposal: correct `logic/textbook/lib/05.js` in a commit of its own.

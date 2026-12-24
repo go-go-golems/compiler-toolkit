@@ -244,7 +244,7 @@ A group that starts again may end with exactly the rows that it had. Then its re
 
 ### One row for each key
 
-A rule may end its head with `min(…)` or `max(…)`. Inside is a sum of variables and integers. The other columns are the *key*. The relation keeps one row for each key, the one with the best value. We call such a relation a *best relation*. For everybody who reads it, it is an ordinary relation with an integer in the last column.
+A rule may end its head with `min(…)` or `max(…)`. Inside is a sum of variables and integers. The other columns are the *key*. The relation keeps one row for each key, the one with the best value. There may be no other column: `cheapest(min(C)) :- source(X, C).` has at most one row. We call such a relation a *best relation*. For everybody who reads it, it is an ordinary relation with an integer in the last column.
 
 The parser reads the sum, `resolve` gives the result a slot of its own, and later stages see an ordinary variable in the head:
 
@@ -1195,6 +1195,7 @@ We planted 45 mistakes in the prototype, one at a time (`12-mistakes.py`). All a
 | T11 | Dead rows | A new instance is made when there are more than 65,536, and not for every batch. Counted, not timed |
 | T12 | Programs without the new features | The plans that existing tests pin, and the matches of the four workloads |
 | T13 | `apps/sqlite` | Both refusals, in both ways to compile |
+| T14 | A best relation without a key, `p(min(C)) :- s(X, C).` | Rows, a better value, a restart, growth, in both engines. The random programs contain it, too. The prototype makes an invalid module for it: without key columns, nothing leads to the block `other` of `search` |
 
 Following AGENTS.md, all tests run with toolkit checks off and on.
 
@@ -1240,7 +1241,7 @@ Following AGENTS.md, all tests run with toolkit checks off and on.
 - *The database is slow for all pairs.* 4 million matches take 17.6 s. The reference is not meant for this size. The README should send such programs to linear memory.
 - *The check for circles needs memory in the database.* From round 32 on, it keeps an object for each new row of an improving group until the batch ends.
 
-**Questions for the review.**
+**Questions for the review.** All four proposals were accepted on 2026-12-24.
 
 1. `LinearReport.relations[].added` is replaced by `dead`. Is this acceptable?
 2. The limit for dead rows, 65,536, is a constant. It could be an option of `open`. The proposal is no option until somebody needs one.

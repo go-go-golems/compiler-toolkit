@@ -1138,13 +1138,13 @@ They must not pay, in what they compute and in time.
 
 **The same work.** `11-unchanged.ts` compares the finished code with the app before it for 303 programs: the plans, the reports, the rows and their order, the changes, and the generated functions. All are the same, except for the fields that are new, the numbers of global variables, the words of symbols (2k instead of k), and the functions `begin` and `update`, which have an argument now. The modules are 3% larger, because there are nine globals for a relation instead of four, and some empty blocks.
 
-**The same time.** This was not true at first. The first version of this package made the database 7 to 17% slower for programs that use nothing of it. The coordinator found it on uu. The laptop could not show it, and we had only compared what is computed, not how long it takes. Medians in milliseconds, the middle one of three runs for each version (`18-without-the-new-features.txt`):
+**The same time.** This was not true at first. The first version of this package made the database 6 to 17% slower for programs that use nothing of it. The coordinator found it on uu. The laptop could not show it, and we had only compared what is computed, not how long it takes. Medians in milliseconds with the default strategy, the middle one of three runs for each version (`18-without-the-new-features.txt`). With `indexed` they are almost the same, 7 to 17% and 9 to 33%:
 
 | First evaluation in the database | Phase 1 | First version | Now |
 | --- | --: | --: | --: |
-| Path with two recursive goals, 200 nodes | 1,366 | 1,463 | 1,237 |
-| Same generation, 400 nodes | 672 | 759 | 507 |
-| Path, linear, 400 nodes | 461 | 538 | 311 |
+| Path with two recursive goals, 200 nodes | 1,436 | 1,527 | 1,302 |
+| Same generation, 400 nodes | 692 | 785 | 526 |
+| Path, linear, 400 nodes | 459 | 534 | 313 |
 
 The reason was the text key of a new row. In phase 1, `join` and `evaluate` built it four times. `add` then began to ask `covers`, which builds a key, before it built one again to store the row, and it became seven times:
 
@@ -1152,7 +1152,7 @@ The reason was the text key of a new row. In phase 1, `join` and `evaluate` buil
 | --- | --: | --: | --: |
 | Path, linear: 211,485 results of rules, 105,376 of them new | 644,952 | 961,880 | 317,661 |
 
-Now each result of a rule needs one key, and each use of an index one more: 211,485 + 105,376 + 800 for the facts. So the package has made all programs faster than they were in phase 1, by 9 to 33%. Batches gain as much: insertions need 32% fewer instructions, removals 34% (`18-without-the-new-features.py` counts them). A relation with best values gains more, because its key has one column less and there is one map instead of two. All distances between 400 nodes took 13.1 s and now take 4.8 s.
+Now each result of a rule needs one key, and each use of an index one more: 211,485 + 105,376 + 800 for the facts. So the package has made all programs faster than they were in phase 1, by 9 to 32%. Batches gain as much: insertions need 32% fewer instructions, removals 34% (`18-without-the-new-features.py` counts them). A relation with best values gains more, because its key has one column less and there is one map instead of two. All distances between 400 nodes took 13.1 s and now take 4.8 s.
 
 Generated code has not changed in speed: 30 insertions into a graph with 1,000 nodes take 3.67 ms (3.80 in phase 1), with the host around it 3.91 ms (4.07). One run had shown 4.19 ms, but six runs of the two versions in turns lie between 3.93 and 4.09 ms, without an order. To make a plan needs 11% more instructions, 0.62 million instead of 0.56, which is less than a tenth of a millisecond.
 
@@ -1207,7 +1207,7 @@ In 3,884 batches the comparison with the prototype counted matches. They are equ
 
 ### What random programs do not find
 
-We planted 45 mistakes in the prototype, one at a time (`12-mistakes.py`), and 72 in the finished code (`14-mistakes-in-the-app.py`). All are noticed now. The way there says something about the tests:
+We planted 45 mistakes in the prototype, one at a time (`12-mistakes.py`), and 72 in the finished code (`14-mistakes-in-the-app.py`). All are noticed now, four of them only since new tests were written. After the last change of `relation.ts` and `execute.ts`, the 21 that concern these files, the origins and the pauses ran again (`15-mistakes-in-the-app.txt`). The way there says something about the tests:
 
 - *The first generator was too weak.* It passed more than 1,100 programs while one of the planted mistakes was a real one, `settle` for the first relation only. Nearly every group had a negated goal, so it started again in any case. Values rarely improved twice. The generator now varies how much of `not` a program has, and most best relations get rules that walk along weighted edges.
 - *A time limit is no proof.* In one run, five mistakes were "noticed" because the machine was busy and a script did not end in 45 seconds.

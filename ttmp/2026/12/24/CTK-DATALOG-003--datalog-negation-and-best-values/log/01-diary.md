@@ -542,3 +542,30 @@ See step 17, parts 2 and 3.
 
 ### Code review instructions
 - `lines` in `test/endless.ts`, and Section 17 of the guide.
+
+## Step 19: The report for the vault
+
+The article explains both packages for a reader who has not seen the app. Its main line is one question: which rows belong to a version, if rows are only ever appended. The two mistakes of this ticket each have a section, because both passed checks that looked sufficient.
+
+### Prompt Context
+See step 17, part 4.
+**Commit (code):** the commit that adds this entry
+
+### What I did
+- `PROJECT REPORT - CTK-DATALOG-003 - When a new fact makes an old row wrong.md` in `Projects/2026/12/24` of the vault, with three figures in `_assets/`, drawn by `22-figures.py`. Not committed there.
+- Compared the numbers in the text with the files in `sources/`. The table of Section 10 has the times with the default strategy, `delta`. The guide had those with `indexed`. It has the same ones as the article now.
+- `JOBS=2 python3 scripts/14-mistakes-in-the-app.py unchanged database: origin pause 'endless line' both:` on commit 245ce78: 21 mistakes, all noticed, and the unchanged app passes. The other 51 were not planted again. The files that they change are the same as in the full run (`git diff --stat 9279e87 HEAD -- apps/datalog/src` names only `execute.ts` and `relation.ts`).
+- `npm test -w apps/hm`: 33 of 33, with checks off and on.
+- Removed the worktree `datalog-003-before`.
+
+### What was tricky to build
+- The run of the mistakes took a little over 20 minutes. `database: no origin if the value of the pivot is ignored` makes a program endless. It ended at the time limit of 400 s in the first run. This time the output names whole test files instead of tests. I did not look into why.
+
+### What I learned
+- Writing Section 7 of the article showed exactly where the old argument breaks. Each sentence of it is true. It proves that endless programs are found, and says nothing about programs that end.
+
+### What warrants a second pair of eyes
+- The links in the article point to a commit of this branch. They work once the branch is pushed.
+
+### Code review instructions
+- The article beside `sources/10-example.txt`, `21-one-origin.txt` and `18-without-the-new-features.txt`.

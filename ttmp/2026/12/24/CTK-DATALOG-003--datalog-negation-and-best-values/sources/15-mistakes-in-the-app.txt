@@ -153,3 +153,50 @@ after a pause, the groups before it run again
     random programs: - | directed tests: an update with many rounds: linear memory pauses in the grou
 the same room again, whatever is in it
     random programs: - | directed tests: dead rows are left behind when a relation is full, or before
+
+# Again for the lines that changed after the review, and for origins and pauses: app of commit 245ce78
+# JOBS=2 python3 scripts/14-mistakes-in-the-app.py unchanged database: origin pause 'endless line' both:
+the unchanged app
+    NOT NOTICED random programs: - | directed tests: -
+no origin if the value of the pivot is ignored
+    random programs: does not end | directed tests: does not end
+a better value in place keeps the first origin
+    random programs: random graphs: each value is the sum of the value it comes f; random graphs that improve for hundreds of rounds in relatio | directed tests: a value that is improved in the same step has the origin of 
+an old row as the origin
+    random programs: - | directed tests: does not end
+after a pause, the group begins again
+    random programs: random graphs that improve for hundreds of rounds in relatio | directed tests: an update with many rounds: linear memory pauses in the grou
+after a pause, the groups before it run again
+    random programs: - | directed tests: an update with many rounds: linear memory pauses in the grou
+an endless line that ends in a sum that is too large
+    random programs: random groups with weights of any sign: the error comes exac | directed tests: -
+database: a change of a negated relation is no reason
+    random programs: random graphs that improve for hundreds of rounds in relatio; the same with negated goals; the same with best values, too: some programs never end, and; random batches with negated goals: removed rows, too, and ol; random batches with best values: also those that fail, and s | directed tests: distances: a better one takes the place of another, and what; a better value of a key that is new, one that i
+database: negated goals without variables are forgotten
+    random programs: random programs, questions and batches: the answers are thos; the same with negated goals; the same with best values, too: some programs never end, and; random batches with negated goals: removed rows, too, and ol; random batches with best values: also those that fail, and s | directed tests: a rule with nothing but negated goals holds until one of the
+database: not asks for this row or a better one
+    random programs: the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: one best value of all, without a key: a better one, a new st; a negated goal on a best relation asks for exactly the row; best values stay whole, and the rules that read them ask onl
+database: a replaced row is not lost
+    random programs: random graphs, all distances: those of three loops, through ; random graphs that improve for hundreds of rounds in relatio; random programs, questions and batches: the answers are thos; the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: distances: a better one takes the place of another, and what; a better value
+database: a row that was new in this batch is lost
+    random programs: random graphs that improve for hundreds of rounds in relatio; the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: distances: a better one takes the place of another, and what; one best value of all, without a key: a better one, a new st; a batch in which a rule fails changes nothing, and the next 
+database: no origin if the value of the pivot is ignored
+    random programs: /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/log | directed tests: /home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/log
+database: replaced rows are not passed on
+    random programs: random graphs, all distances: those of three loops, through ; random programs, questions and batches: the answers are thos; the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: distances: a better one takes the place of another, and what; a better value of a key that is new, one that is not, and on; one best value
+database: a failed batch leaves its rows
+    random programs: random graphs that improve for hundreds of rounds in relatio; the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: one best value of all, without a key: a better one, a new st; a batch in which a rule fails changes nothing, and the next 
+database: a failed batch leaves an empty group
+    random programs: the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: a batch in which a rule fails changes nothing, and the next 
+database: a failed batch leaves its inputs
+    random programs: the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: a batch in which a rule fails changes nothing, and the next 
+database: a failed batch leaves what a group has found
+    random programs: random graphs that improve for hundreds of rounds in relatio; the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: one best value of all, without a key: a better one, a new st; a batch in which a rule fails changes nothing, and the next 
+database: an equal value is better
+    random programs: does not end | directed tests: two goals on a best relation of the same group: a row that a
+database: a row with another value for the same key is this row
+    random programs: random programs, questions and batches: the answers are thos; the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: a better value of a key that is new, one that is not, and on; one best value of all, without a key: a better one, a new st; a negated goal on a best relation asks for exactly the row; best values stay
+database: a replaced row stays in the indexes
+    random programs: random programs, questions and batches: the answers are thos; the same with best values, too: some programs never end, and; random batches with best values: also those that fail, and s | directed tests: distances: a better one takes the place of another, and what; a batch in which a rule fails changes nothing, and the next ; two goals on a best relation of the same group: a row that a
+both: the same key once more is no circle if the relation has another name
+    random programs: random graphs that improve for hundreds of rounds in relatio | directed tests: values that improve without end are an error, with the circl

@@ -35,5 +35,6 @@ The numbers are those of the guide's Section 18, the tests those of Section 19.
 - [x] Programs without the new features are not slower than in phase 1, measured on uu
 - [x] The times in the README and the guide come from uu
 - [x] Random graphs with hundreds of rounds, in relations that take turns, in `npm test` and `npm run fuzz`
-- [ ] The affected mistakes planted again
-- [ ] The report for the vault, reviewed by the coordinator
+- [x] The affected mistakes planted again
+- [x] The report for the vault written
+- [ ] The report reviewed by the coordinator, committed and pushed in the vault

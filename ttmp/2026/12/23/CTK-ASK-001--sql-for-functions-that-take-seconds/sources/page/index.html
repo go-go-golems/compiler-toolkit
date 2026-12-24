@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SQL that can wait</title>
+<meta name="claude:search" content="An interactive explainer of a SQL engine for functions that take seconds, such as questions to Claude. You run queries over shop reviews, see every question on a timeline, pause, save and continue, answer yourself or let Claude answer, and follow one row through each stage of the compiler. Sky blue band, white panels, orange for yes. Also known as: LLM functions in SQL, query engine demo, compiler explorer, WebAssembly coroutines.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--sky:light-dark(#4fb3e8,#0f3d5c);--bg:light-dark(#fff,#0b1726);--panel:light-dark(#fff,#0f1d2e);--soft:light-dark(#edf6fc,#182c42);
+--ink:light-dark(#10223a,#e9f2f9);--dim:light-dark(#45586f,#a5b8ca);--line:light-dark(#cfdce6,#28405a);
+--yes:#ff7a1a;--no:light-dark(#c3d1dc,#34506a);--text:#4fb3e8;--mark:light-dark(#ffe3cd,#5a3416)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(16px,calc(50vw - 620px),5vw)}
+.sky{background:var(--sky)}.soft{background:var(--soft)}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;font-weight:600;line-height:1.08;margin-block:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,52px);max-width:1000px}h2{font-size:clamp(26px,3vw,36px)}h3{font-size:19px;line-height:1.25}
+p{max-width:68ch;margin:12px 0}.lead{font-size:18px;max-width:74ch}small,.small{font-size:14px;line-height:1.5}.dim{color:var(--dim)}
+a{color:inherit;text-underline-offset:3px}code,pre,textarea.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}code{font-size:.92em;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;background:transparent;cursor:pointer}
+button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--yes);outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.tool{background:var(--panel);border-radius:14px;padding:clamp(14px,2vw,24px);margin-top:26px;box-shadow:0 10px 0 color-mix(in srgb,var(--ink) 14%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{flex:none;min-height:40px;border-color:var(--line);padding:0 11px;font-size:15px}.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.work{display:grid;grid-template:'ed res' auto 'ctl ctl' auto/minmax(0,5fr) minmax(0,6fr);gap:16px 28px;margin-top:12px}.work>:first-child{grid-area:ed}.res{grid-area:res}.ctl{grid-area:ctl}
+.ed{display:grid;background:var(--soft);border-radius:8px;min-height:158px}.ed>*{grid-area:1/1;margin:0;padding:14px 16px;border:0;font:16px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;tab-size:2}
+.ed textarea{background:none;color:transparent;caret-color:var(--ink);resize:none;border-radius:8px}.ed pre b{font-weight:600}.ed pre i{font-style:normal;color:light-dark(#b34700,#ffa45c)}.ed pre u{text-decoration:none;color:var(--dim)}
+.ed mark,.st mark{background:var(--mark);color:inherit;border-radius:3px;box-shadow:0 0 0 2px var(--mark)}.ed .bad{text-decoration:underline wavy #e02020;text-underline-offset:4px}
+.say{margin:8px 0 0;min-height:24px;font-size:15px;line-height:1.5}.say.bad{color:light-dark(#b3261e,#ff9d94)}
+table{border-collapse:collapse;width:100%}th{font-weight:500;font-size:14px;color:var(--dim);text-align:left}td,th{padding:7px 14px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}td.d{white-space:nowrap}
+.res{height:246px;overflow:auto}.res .open td{color:var(--dim)}.res .open div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:0;min-width:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:end}.ctl .main{display:flex;gap:10px}.go{background:var(--yes);border-color:var(--yes);color:#10223a;font-weight:600;min-width:132px}.go:hover{background:#ff9242}
+fieldset{border:0;padding:0;margin:0}legend{font-size:14px;color:var(--dim);padding:0 0 3px}.seg{display:flex;border:1.5px solid var(--line);border-radius:8px;overflow:hidden}.seg label{display:block;cursor:pointer}.seg input{position:absolute;opacity:0;width:1px;height:1px}.seg span{display:block;padding:9px 13px;min-height:41px;white-space:nowrap}.seg input:checked+span{background:var(--ink);color:var(--panel)}.seg input:focus-visible+span{outline:3px solid var(--yes);outline-offset:-3px}.seg input:disabled+span{opacity:.45;cursor:default}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 24px;margin:22px 0 6px}.nums div{border-top:3px solid var(--ink);padding-top:8px}.nums dt{font-size:14px;line-height:1.4;color:var(--dim)}.nums dd{margin:0;font:600 clamp(26px,3.2vw,40px)/1.1 Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl{position:relative;margin-top:14px}.tl svg{display:block;width:100%;touch-action:pan-y}.tl text{font:13px Inter,system-ui,sans-serif;fill:var(--ink)}.tl .on{paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}.tl .ax{fill:var(--dim)}.tl .fn{font-weight:600;font-size:14px}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 12px;font-size:14px;line-height:1.45;width:min(320px,90%);z-index:2}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;margin:6px 0 0;max-width:none}.key i{display:inline-block;width:22px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.cards[hidden]{display:none}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px;margin:16px 0 4px}.cards>div{background:var(--soft);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.45}.cards p{margin:0;flex:1}.cards span{display:flex;gap:8px}.cards button{flex:1;background:var(--panel)}
+details{border-top:1px solid var(--line);margin-top:16px}summary{cursor:pointer;padding:12px 0;min-height:44px;font-weight:500}details label{display:block;font-size:14px;color:var(--dim)}details p:has(button){display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.in,textarea.in{width:100%;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);padding:9px 12px;min-height:44px}
+.fns{display:grid;gap:10px}.fns>div{display:grid;grid-template-columns:150px minmax(0,1fr) 130px;gap:8px 12px;align-items:center}
+@media(max-width:760px){.chips{flex-wrap:nowrap;scrollbar-width:none;margin-inline:-14px;padding-inline:14px}.chips button{min-height:44px;font-size:16px}.work{grid-template:'ed' auto 'ctl' auto 'res' auto/minmax(0,1fr)}.res{height:auto;min-height:120px;max-height:300px}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.fns>div{grid-template-columns:minmax(0,1fr) 116px}.fns>div>:nth-child(2){grid-row:2;grid-column:1/3}.seg span{padding:9px 11px}.ctl .main{width:100%}.ctl .main button{flex:1}}
+</style>
+<header class="band sky">
+<h1>This query asks 22 questions instead of 155, and it can stop after any of them</h1>
+<p class="lead">It is SQL with functions that take seconds, such as a question to Claude. The query is compiled to WebAssembly that is at rest whenever it waits. This one ran in Node until nine answers were there, then it was saved, all of it in <b id="bytes0">a few kilobytes</b>. Continue it here.</p>
+
+<div class="tool">
+  <div class="chips scroll" id="examples" role="group" aria-label="Example queries"></div>
+  <div class="work">
+    <div>
+      <div class="ed"><pre id="hl" aria-hidden="true"></pre><textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL query" aria-describedby="say"></textarea></div>
+      <p class="say" id="say" role="status"></p>
+    </div>
+  <div class="ctl">
+    <div class="main"><button class="go" id="go" disabled>Continue</button><button id="over" hidden>Start over</button></div>
+    <fieldset><legend>Who answers</legend><div class="seg" id="who">
+      <label><input type="radio" name="who" value="list" checked><span>A list</span></label>
+      <label><input type="radio" name="who" value="me"><span>You</span></label>
+      <label><input type="radio" name="who" value="claude" disabled><span>Claude</span></label></div></fieldset>
+    <fieldset><legend>Ask ahead of need</legend><div class="seg" id="ahead">
+      <label><input type="radio" name="ahead" value="0" checked><span>Never</span></label>
+      <label><input type="radio" name="ahead" value="likely"><span>If likely</span></label>
+      <label><input type="radio" name="ahead" value="8"><span>8 rows</span></label></div></fieldset>
+  </div>
+    <div class="res" id="rows" aria-label="Result" tabindex="0"></div>
+  </div>
+  <div class="cards" id="asks" hidden></div>
+  <dl class="nums">
+    <div><dd id="n-asked">9</dd><dt id="n-asked-t">questions so far</dt></div>
+    <div><dd id="n-time">0 s</dd><dt>since the start, most of it waiting</dt></div>
+    <div><dd id="n-work">0 ms</dd><dt>of that spent computing</dt></div>
+    <div><dd id="n-bytes">0</dd><dt>bytes, if it is saved now</dt></div>
+  </dl>
+  <div class="tl"><svg id="tl" role="img" aria-label="The questions over time"></svg><div id="tip" hidden></div></div>
+  <p class="key dim"><span><i style="background:var(--yes)"></i>yes</span><span><i style="background:var(--no)"></i>no</span><span><i style="background:var(--text)"></i>a text or number</span><span><i style="border:1.5px dashed var(--ink)"></i>on its way</span></p>
+  <details id="more"><summary>Change what the functions ask, or bring your own rows</summary>
+    <p class="small dim">With Claude as the one who answers, each function is a question about a text. Change it, or add one of your own, and use it in the query by its name.</p>
+    <div class="fns" id="fns"></div>
+    <p><button id="addfn">Add a function</button></p>
+    <label for="own">Your own rows as CSV, with a line of column names. They become the table <code>mine</code> and stay in this browser, unless Claude has to read them for an answer.</label>
+    <textarea class="in code" id="own" rows="4" spellcheck="false" placeholder="name,text&#10;Ada,The delivery was two weeks late and nobody called."></textarea>
+    <p><button id="useown">Use these rows</button> <span class="small" id="own-say" role="status"></span></p>
+    <label for="paste">A paused query that somebody copied</label>
+    <input class="in code" id="paste" spellcheck="false" autocomplete="off">
+    <p><button id="usepaste">Continue it</button> <button id="copy">Copy this one</button> <span class="small" id="paste-say" role="status"></span></p>
+  </details>
+</div>
+</header>
+
+<style>
+.led{max-height:436px;overflow:auto;border-top:3px solid var(--ink)}.led div{display:grid;grid-template-columns:34px 150px minmax(0,1fr) auto;gap:4px 12px;padding:7px 4px 7px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}.led div>:first-child{color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}.led .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.led code{color:var(--dim);font-size:13px;padding-top:2px}.led b{font-weight:500;white-space:nowrap}.led b::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--no)}.led .asks b::before{background:none;border:2px solid var(--ink)}.led .kept b::before{background:var(--yes)}.led .out{color:var(--dim)}
+.parts{display:grid;gap:9px;margin:14px 0 0}.parts div{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:15px;gap:3px 12px}.parts i{grid-column:1/3;height:14px;border-radius:0 4px 4px 0;background:var(--text);min-width:2px}.parts b{font-weight:500;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.led div{grid-template-columns:28px auto minmax(0,1fr)}.led code{text-align:right}.led .tx{grid-column:2/4;grid-row:2}}
+</style>
+<section class="band">
+<h2>A row that waits is a line in a ledger, not a frame on a stack</h2>
+<div class="two" style="margin-top:18px">
+  <div>
+    <p>The compiler writes down what happens to one row, and cuts that function wherever the row has to wait. The first half ends by noting what the second will need: a row number, an answer, and which function goes on.</p>
+    <p>Lines stay in the order of the rows, so answers may come back in any order without changing the result. And between two answers nothing is anywhere else. The paused query is one range of memory, and a copy of it goes on in another tab, or in another process.</p>
+    <h3 style="margin-top:22px">What would be saved now</h3>
+    <div class="parts" id="parts"></div>
+  </div>
+  <div>
+    <h3>The ledger of the query above</h3>
+    <div class="led" id="led" style="margin-top:12px" tabindex="0" aria-label="Ledger"></div>
+  </div>
+</div>
+</section>
+
+<style>
+.tabs{display:none;margin-top:16px}.tabs .seg{width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.st{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-top:18px}.st>div{grid-column:span 2;background:var(--panel);border-radius:10px;padding:14px 0 8px;display:flex;flex-direction:column}.st>.half{grid-column:span 3}.st h3,.st p{padding-inline:16px}.st p{margin:4px 0 10px;font-size:14px;line-height:1.45;color:var(--dim)}
+.st .code{overflow:auto;height:500px;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding-bottom:8px}.st .half .code{height:auto;max-height:340px}.st .code div{white-space:pre;padding:0 16px;width:max-content;min-width:100%}.st .code [data-at]{cursor:pointer}.st .code [data-at]:hover{background:var(--soft)}.st .code .h{font-weight:600;padding-top:10px}.st .code .h small{font:400 13px Inter,system-ui,sans-serif;color:var(--dim)}.st .code .on,.st .code .on:hover{background:var(--mark)}.st .code u{text-decoration:none;color:var(--dim)}
+@media(max-width:1020px){.tabs{display:block}.st{grid-template-columns:minmax(0,1fr)}.st>div,.st>.half{display:none;grid-column:auto}.st>.see{display:flex}.st .code{height:460px}}
+</style>
+<section class="band soft">
+<h2>The same row at every stage of the compiler</h2>
+<p>Tap a line. Everything that was made from the same piece of SQL lights up, from the query to the instruction that loads the answer.</p>
+<div class="tabs"><div class="seg" id="tabs"></div></div>
+<div class="st" id="st">
+  <div class="half" data-t="As written"><h3>Plan, as written</h3><p>What stands below is done first. A question stands directly below the first operator that reads its answer.</p><div class="code" id="c-plan" tabindex="0"></div></div>
+  <div class="half" data-t="Plan"><h3>Plan with fewer questions</h3><p>After four passes. Whatever is free goes below the questions, and seats decide who may ask.</p><div class="code" id="c-late" tabindex="0"></div></div>
+  <div data-t="Row"><h3>One row</h3><p>What happens to a row, with the answer to a question on the spot.</p><div class="code" id="c-rows" tabindex="0"></div></div>
+  <div data-t="Cut"><h3>One row, cut</h3><p>The same, but no function waits. A name with a number goes on after a stop.</p><div class="code" id="c-cut" tabindex="0"></div></div>
+  <div data-t="Mid"><h3>Mid</h3><p>Instructions, in the form that all back ends of the toolkit share. <span id="mid-t"></span></p><div class="code" id="c-mid" tabindex="0"></div></div>
+</div>
+</section>
+
+<style>
+.cmp{display:grid;gap:22px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));margin-top:22px}.cmp section{border-top:3px solid var(--ink);padding-top:10px}.cmp h3{font-size:18px}.cmp p{margin:3px 0 10px;font-size:14px;line-height:1.45;color:var(--dim)}
+.cmp .note{border-color:var(--line)}.cmp .note p{max-width:62ch;font-size:15px}.bars{display:grid;grid-template-columns:92px minmax(0,1fr);gap:5px 10px;font-size:14px;align-items:center}.bars i{display:block;height:16px;border-radius:0 4px 4px 0;background:var(--no)}.bars .us{background:var(--yes)}.bars span{display:flex;align-items:center;gap:8px;white-space:nowrap}
+</style>
+<section class="band">
+<h2>A question is asked only when a row is certain to need the answer</h2>
+<div class="two"><p><code>LIMIT 5</code> hands out five seats. A row takes one before it asks and gives it back if it is out. So five rows ask at the same time, and never one for nothing. <code>DISTINCT</code> has a seat for each value.</p>
+<p>Sorting comes first where it is free. Where it is not, only ties are asked about. And the latest angry review of a product is the first one that passes in the order of the dates.</p></div>
+<div class="cmp" id="cmp"><section class="note"><h3>How this was measured</h3><p>Questions for the 150 reviews of this page, and the time at 0.4 to 2.2 seconds for each. SQLite 3.54 calls a function for one row after the other. <a href="https://github.com/hyparam/squirreling">Squirreling</a> 0.17.17 is an engine made for slow functions. It asks many at once while rows stream, and one at a time in a WHERE below a sort, a DISTINCT or an aggregate. This engine never asked ahead, and had at most eight calls of a function out at once. Node 22, with pauses ten times shorter and times scaled back. All three gave the same rows.</p></section></div>
+</section>
+
+<section class="band soft">
+<div class="two">
+<div><h2>What was checked</h2>
+<ul class="chk" id="chk"></ul></div>
+<div><h2>What it does not do</h2>
+<ul class="chk">
+<li>No subquery inside an expression, no UNION, no window functions, no recursive WITH.</li>
+<li>Joins happen in the order in which they are written.</li>
+<li>If a question comes before a join that finds several rows, and another question after it, the first loop ends before the second begins. A LIMIT above does not save questions of the first.</li>
+<li>One text is asked about once. That suits a function that always gives the same answer.</li>
+<li>INTEGER is exact up to 2<sup>53</sup>, and a larger result ends the query with an error.</li>
+<li>A saved query goes on only with the same tables and the same version of the compiler.</li>
+</ul></div>
+</div>
+</section>
+<style>.chk{padding-left:20px;margin:16px 0 0}.chk li{margin:0 0 10px;max-width:64ch}</style>
+
+<style>
+.src{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px 28px;margin-top:18px}.src nav{display:grid;align-content:start;grid-auto-rows:max-content}.src nav button{display:grid;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 10px;min-height:44px;font-size:14px;line-height:1.35}.src nav button[aria-pressed=true]{background:var(--soft)}.src nav code{font-weight:600}
+pre.box{background:var(--soft);border-radius:10px;padding:16px;margin:0;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.src>div{display:flex;flex-direction:column}.src pre{flex:1;height:0;min-height:560px;overflow:auto}
+@media(max-width:760px){.src{grid-template-columns:minmax(0,1fr)}.src nav{max-height:236px;overflow:auto;border-top:1px solid var(--line)}}
+</style>
+<section class="band">
+<h2>In your code</h2>
+<div class="two" style="margin-top:16px"><pre class="box" id="use"></pre>
+<div><p style="margin-top:0">This is <code>apps/ask</code>, a workspace for <a href="https://github.com/go-go-golems/compiler-toolkit">compiler-toolkit</a>: a front end, two IRs made with the toolkit, and a lowering to Mid. What this page runs are the same files without their types.</p>
+<p>A run is plain data between two answers, so <code>save()</code> can be called at any time. If a call fails, the query pauses with everything it knows, and <code>resume()</code> asks that one question again.</p></div></div>
+<div class="src"><nav id="files" aria-label="Files"></nav><div><p style="margin:0 0 8px"><button id="copycode">Copy</button> <span class="small dim" id="file-t"></span></p><pre class="box" id="file" tabindex="0"></pre></div></div>
+</section>
+
+<footer class="band sky small"><p style="max-width:100ch;margin-block:0">The shop and its reviews are made up. The starting point was <a href="https://arxiv.org/abs/2605.27785">A Query Engine for the Agents</a> by Kenny Daniel (2026), the paper behind Squirreling: a costly cell is computed only when an operator needs it. December 23, 2026.</p></footer>
+
+<script type="module" src="page.js"></script>
+</body>
+</html>

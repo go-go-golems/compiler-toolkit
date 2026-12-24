@@ -58,7 +58,7 @@ const TESTS: TestSpec[] = [
   // CTK-PROLOG-003: built-in predicates and output (17), clauses that change (13). A compiled program answers many questions: 9 minutes of a laptop's
   // CPU for both modes with a process for each file (5 minutes with two at a time), 8 with one for all (`npm test`). Five tests that
   // TK_CHECKS cannot change run once
-  { ws: 'apps/prolog', expect: { 'checks-off': at(128), 'checks-on': at(122) }, arch: ['x64', 'arm64'], minutes: 5, inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/prolog', expect: { 'checks-off': at(130), 'checks-on': at(122) }, arch: ['x64', 'arm64'], minutes: 5, inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
   // CTK-CIRCUIT-001: every target against a reference simulator, and the interpreter, the JavaScript text, Wasm and SIMD

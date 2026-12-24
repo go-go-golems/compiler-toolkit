@@ -5,8 +5,8 @@ import { CHECKS } from './conform.ts';
 import { compareGoals, expected, found, written } from './random.ts';
 import { smaller } from './smaller.ts';
 
-// A collection at every call on Wasm. In the second run of `npm test`, without that, the interpreter.
-for (const [engine, seed, count, options] of CHECKS ? [['mid', 1, 10, { collect: true }]] as const : [['wasm', 2, 20, {}]] as const)
+// WebAssembly and machine code. In the second run of `npm test`, the interpreter.
+for (const [engine, seed, count, options] of CHECKS ? [['mid', 1, 10, { collect: true }]] as const : [['wasm', 2, 20, {}], ['native', 3, 10, {}]] as const)
   test(`${count} random programs with goals that are terms on ${engine}: all answers in order, and the error`, () => {
     const { compared, answers, errors, skipped } = compareGoals(engine, seed, count, options);
     assert.ok(compared > .9 * count && answers > .6 * count && errors > .05 * count, JSON.stringify({ compared, answers, errors, skipped }));

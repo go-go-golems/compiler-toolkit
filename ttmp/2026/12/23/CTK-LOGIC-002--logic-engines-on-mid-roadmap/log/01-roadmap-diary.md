@@ -190,3 +190,26 @@ So the condition of D2 is met by the median, and the new default order costs up 
 ### What should be done in the future
 
 - `gate/55-logic-timing.local.ts` is linked in this worktree. It has to be unlinked before the final request.
+
+## Step 7: CTK-PROLOG-001 is reviewed, merged and timed
+
+Part B and the merge of both Prolog parts came back finished. I read the compiler, the linker, the library and the goal functions, tried goals of my own, and merged the branch. Phase 1 is now one tree.
+
+### What I did
+
+- `scripts/05-iso-goals.mjs`: 58 goals whose outcome follows from the standard, on the interpreter, Wasm and native code. No difference.
+- Merged `ctk/prolog-001` (`efb4b95`). One conflict, in the test counts of `.gate.d/10-suites-packages.ts`: both new counts are kept.
+- On the merged tree: Prolog's type check and 82 of 82 with checks off, Datalog 40 of 40 in both modes, `npm run rv32` 11 of 11, `tools/gate` 292 of 292. Prolog with checks on ran in the lane before the merge, and runs again in the gate.
+
+### What worked
+
+- Request r12116 on uu: the seven programs take between 0.996 and 1.009 of the time before on Wasm, and between 0.988 and 1.036 natively. The slowdown of qsort that the prototype showed on the laptop is gone (1.002).
+
+### What warrants a second pair of eyes
+
+- Native `tak` is 3.6% slower in all three builds. The cause is not known.
+- `packages/backend` lost two unused names. That is a change to shared code for the gate, so phase 1 gets the full `pr` verdict.
+
+### What should be done in the future
+
+- Phase 2: CTK-DATALOG-003 (D3, D4) and CTK-PROLOG-002 (P7, P4).

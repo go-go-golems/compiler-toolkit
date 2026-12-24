@@ -10,12 +10,14 @@
 
 ## Phase 1: foundations
 
-- [ ] Test tools: conformance adapter, program shrinker, call trace (CTK-PROLOG-001)
-- [ ] D1 Begin insert variants with the delta (CTK-DATALOG-002)
-- [ ] D2 Updates in the Mid version (CTK-DATALOG-002)
-- [ ] P1 RV32 engine (CTK-PROLOG-001)
-- [ ] P2 Reader, writer, programs as text (CTK-PROLOG-001)
-- [ ] P3 Library, cuts in control constructs, call/N (CTK-PROLOG-001)
+- [x] Test tools: conformance adapter, program shrinker, call trace (CTK-PROLOG-001)
+- [x] D1 Begin insert variants with the delta (CTK-DATALOG-002)
+- [x] D2 Updates in the Mid version (CTK-DATALOG-002)
+- [x] P1 RV32 engine (CTK-PROLOG-001)
+- [x] P2 Reader, writer, programs as text (CTK-PROLOG-001)
+- [x] P3 Library, cuts in control constructs, call/N (CTK-PROLOG-001)
+- [ ] Pull request for phase 1: verdict `pr`, GitHub CI
+- [ ] Vault reports for CTK-DATALOG-002 and CTK-PROLOG-001
 
 ## Phase 2: robust core
 

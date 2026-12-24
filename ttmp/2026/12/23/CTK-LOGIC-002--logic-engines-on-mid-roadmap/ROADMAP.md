@@ -72,6 +72,18 @@ First build what every later package is tested with: the conformance adapter for
 - `prolog.open(text).query(goal)` works without the textbook's reader.
 - `call/1` to `call/8` and cuts inside control constructs agree with the textbook's machine.
 
+#### Results of phase 1
+
+| Condition | Result |
+| --- | --- |
+| 1,000 random insertion batches in the Mid program | 7,604 batches of 1,901 programs agree with a naive evaluator that shares no code with the app ([script](scripts/03-naive-check.mjs)) |
+| 30 insertions in the graph with 1,000 nodes, less than 10 ms | Median 3.95 ms on uu, 44 of 45 runs below 10 ms ([output](sources/timing/logic-datalog-1.md)) |
+| `prolog.open(text).query(goal)` | Works on the interpreter, Wasm, native code and RV32 |
+| `call/1` to `call/8`, cuts in control constructs | 2,843 random programs agree with the textbook's system, and 58 goals with the standard ([script](scripts/05-iso-goals.mjs)) |
+| Conformance table | 114 of 210 rows, 66 of them on the engine |
+| Speed of the seven Prolog programs on uu | Wasm between 0.996 and 1.009 of the time before; native between 0.988 and 1.036, the largest for `tak` |
+| Tests | Datalog 28 → 40, Prolog 16 → 82, both with checks off and on |
+
 ### Phase 2: robust core
 
 The collector comes before `catch/3` and `findall/3`. Then P4, P5 and P6 are each tested with a collection at every call, where a forgotten root shows at once. The cost is that error handling arrives later.
@@ -147,8 +159,8 @@ The guide's "Rules for every brief" (§18) applies, together with [AGENTS.md](..
 
 1. **Comparison first.** Connect the reference and see it fail before writing the feature. Add the feature to the random generator, so it occurs together with the others.
 2. **Look at the trial first**, if there is one for the package ([how](reference/02-experiments.md)). The patches are in [sources/trials](sources/trials/README.md).
-3. **Final verdict.** Work inside the two apps reaches no shared compiler code, so it ends with a narrowed checkpoint on x86-64 and AArch64. P1 is the exception: it removes two unused names in `packages/backend`. Run `npm run gate -- plan checkpoint --base origin/main` to see what that reaches.
-4. **Test counts** in `.gate.d/10-suites-packages.ts` rise with the tests: 28 for Datalog and 16 for Prolog today.
+3. **Final verdict.** Work inside the two apps reaches no shared compiler code, so it ends with a narrowed checkpoint on x86-64 and AArch64. P1 is the exception: it removes two unused names in `packages/backend`, so phase 1 gets the full `pr` verdict. Run `npm run gate -- plan checkpoint --base origin/main` to see what that reaches.
+4. **Test counts** in `.gate.d/10-suites-packages.ts` rise with the tests: 40 for Datalog and 82 for Prolog after phase 1.
 5. **RV32 emulator tests** are a command of their own, never part of `npm test`.
 6. **Speed** is reported, not gated. Programs that do not use a new feature are measured before and after, alternately, in one process.
 7. **At the end**, update the package's row in [tasks](tasks.md) and correct the package text here if the work showed it wrong.
@@ -161,6 +173,7 @@ The guide's "Rules for every brief" (§18) applies, together with [AGENTS.md](..
 | Do two equal values count once or twice in `count` and `sum`? | Undecided. Write the choice and examples into the design | D7 |
 | Where do Prolog's tables live? | In P6's store, as the guide says. CTK-LOGIC-001 proposed Datalog's relations. Compare both in the design, because sharing would move relations into `packages/` | P9 |
 | Is phase 4 worth it? | Decide after phase 3 | Phase 4 |
+| Floats? | 14 rows of the conformance table need them, and no package has them | End of phase 3 |
 
 One more point where the guide replaces the older design: CTK-LOGIC-001 expected `packages/meaning` to generate the clause interpreter. The guide says it cannot, because those instructions read and write memory. P10 therefore plans handlers written by hand.
 

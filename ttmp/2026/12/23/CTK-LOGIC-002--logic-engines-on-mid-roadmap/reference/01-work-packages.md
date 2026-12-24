@@ -164,6 +164,7 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 **Watch out**
 
+- The database finds a delta's rows by identity: a row is the same object in the table and in the delta (`join` in `execute.ts`). A height must not lead to copies of rows.
 - A match can have used two lost rows, so they must be in their tables while they are followed.
 - A row that goes out and comes back is not reported.
 - A lost `min` row may be better than the current one. Put it back without comparing.
@@ -339,6 +340,8 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 **Watch out**
 
+- The entry of a predicate loads the arguments behind the seventh from fixed words (`WORDS.args`). It must do so before the heap test, where a collection runs.
+- `$body` and `$add` take cells from the heap inside a clause, and `$body` can leave words that were never written.
 - Cells must keep their order, because `r < HB` and going back rely on it. A copying collector is wrong here.
 - A cut leaves trail entries behind, so the trail must shrink too, before the old values of H are replaced.
 - No cell may wait in a global while a predicate is entered.
@@ -372,6 +375,7 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 **Watch out**
 
+- `throw/1` exists. It stores the term, sets `b` to the bottom choice point and returns 2 to the host. Put the search for a catcher in front of that.
 - A `catch/3` that has been left must not catch, even while its choice point exists.
 - A throw out of a `findall/3` leaves answers in the side area. `catch/3` must set it back.
 - `findall/3` may copy more to the heap than one entry test leaves free: ask for the room first.

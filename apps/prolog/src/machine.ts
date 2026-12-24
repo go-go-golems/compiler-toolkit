@@ -268,11 +268,13 @@ export function integer(c: Emit, x: V, otherwise: Label): V {
 }
 /** Functions of the machine that a program contains only if something calls them: the first use of a number builds the function. */
 export function library<T extends object>(p: ProgramBuilder, rt: Runtime, functions: { [K in keyof T]: [name: string, params: number] }) {
-  const f = {} as { readonly [K in keyof T]: number }, bodies = new Map<keyof T, (c: Emit, ...xs: V[]) => void>();
+  const f = {} as { readonly [K in keyof T]: number }, bodies = new Map<keyof T, (c: Emit, ...xs: V[]) => void>(), made = new Map<keyof T, number>();
   for (const key of Object.keys(functions) as (keyof T)[]) Object.defineProperty(f, key, { get() {
-    const [name, params] = functions[key];
-    if (p.has(name)) return p.index(name);
+    const [name, params] = functions[key], known = made.get(key);
+    if (known !== undefined) return known;
+    if (p.has(name)) throw Error(`two functions with the name ${name}`);          // `declare` would give the other one
     const func = p.declare(name, Array(params).fill('i32'), ['i32']);
+    made.set(key, func);
     p.define(func, (b, ...xs) => bodies.get(key)!(new Emit(b, rt), ...xs));
     return func;
   } });

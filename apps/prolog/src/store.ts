@@ -1,6 +1,6 @@
 // Clauses that a program can change. They are terms in an area of their own, the store: copies that lead to nothing outside of
 // themselves, so the collector does not look at them. A call sees the clauses that were there when it began. A clause that is
-// removed is given back as soon as no call can read it any more. Which calls still read is known from a stack of readers
+// removed is given back when no call can read it any more, by the next call or removal. Which calls still read is known from a stack of readers
 // (Section 6 of the guide in CTK-PROLOG-003).
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';

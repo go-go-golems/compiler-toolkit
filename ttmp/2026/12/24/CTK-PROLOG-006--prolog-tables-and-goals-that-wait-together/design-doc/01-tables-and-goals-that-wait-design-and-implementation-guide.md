@@ -236,6 +236,10 @@ No new word is stored. One word gets a new place:
 
 ## 13. Tests
 
-- `scripts/01-cases.mjs`: 14 questions, each aimed at one place of Section 3, on two engines, with and without a collection at every call. They become a test of the app.
-- **Random programs with a filter.** A condition can stand in front of the goals of a tabled clause as `freeze/2` or `dif/2`, or behind them as a test. If all answers are ground, the rows are the same. This compares the combination with tables alone, which are compared with `apps/datalog` and the textbook elsewhere.
-- **Planted mistakes**: each of the seven places is broken again, and a test has to fail.
+- `test/tables-wait.test.ts` has 18 questions, each aimed at one place of Section 3, on all engines and with a collection at every call. It has the refused answers, a look at the words of waiting goals while their table is open, and 24 random graphs. There a condition stands in front of the goals of a tabled clause, as `freeze/2`, `dif/2` or `when/2`, and in a second table behind them, as a test. Both have the same rows.
+- `scripts/02-planted-mistakes.py` breaks eleven places, one at a time, in copies of the app. The tests notice all of them. Three needed questions of their own (`on/1`, `via/1`, `body/1`): a goal that a row wakes has to wait for a table that is **still open**. Only then is something copied out of the stacks that no other program copies.
+- `WAITS=1 scripts/17-tables-beside-a-fixpoint.mjs` of CTK-LOGIC-002 writes random programs whose tests and goals wait, and compares their rows with sets that grow in JavaScript. It found the stored clause of Section 6, which this guide did not have at first.
+
+## 14. Names of the runtime's functions
+
+Each part of the runtime declares its functions with `library` (`src/machine.ts`). `ProgramBuilder.declare` returns the function that is there if the name is known. So two parts with a function `$hash` got one of the two, and each program with a table and `atom_codes/2` was refused by the verifier. `library` now throws if another part has the name.

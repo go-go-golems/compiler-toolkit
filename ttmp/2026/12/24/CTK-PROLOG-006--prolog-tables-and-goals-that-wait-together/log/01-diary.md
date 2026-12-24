@@ -19,12 +19,51 @@ WhenToUse: ""
 
 # Diary
 
-<!-- Log entries in reverse chronological order (newest first) -->
+## Step 1: What the merge of the two halves left open
 
-## 2026-12-24 - Entry Title
+The tables of CTK-PROLOG-004 and the waiting goals of CTK-PROLOG-005 were built side by side. Their merge (`17fc56c`) passed the type check. I wrote 14 small programs that use both, each with the answers it must have, before changing anything.
 
-<!-- Log entry content -->
+### Prompt Context
 
-## 2026-12-24 - Entry Title
+**User prompt (verbatim):** "ok, continue all the way to phase 4, i'm taking of."
 
-<!-- Previous log entry -->
+### What didn't work
+
+- All 14 programs were wrong or crashed. `freeze(Q, Q \== b), path(a, Q)` gave `Q = '$cut'`, `late(X)` also gave c and d, and with a collection at every call the run ended with `memory access out of bounds`.
+- Both halves had a goal `'$wait'/2` and a function `$waiting`. In the merge the tables have `'$await'/2` and `$waiting_goal`.
+
+### What I did
+
+- I read both halves for the places where one assumes something that the other makes false. There were seven. The guide has one section for each decision, and was written before the code.
+
+## Step 2: The combination
+
+All ten changes of the guide went in at once, since most programs need several of them. After that 12 of the 14 programs were right. The other two had wrong expectations: my reading of the answers left out unnamed variables, and `cut(X)` with `freeze(X, X = 2)` has no answer at all.
+
+**Commits:** `3353e19` (combination), `b7764e4` (stored clauses).
+
+### What didn't work
+
+- Script 17 with `WAITS=1` failed for three seeds of three: `uncaught error: incomplete_table(r3(_A,2),p3(_B,_C))`. A stored clause whose head wakes goals has its body in the environment, as a term, and the frame of a term must say whether it has cuts. The two functions `'$run_clause/5 1.0@2'` and `2.0@2` now have the rule that the first goal of a conjunction already had.
+- After that a run of 35 seconds ended without a result for two seeds. The programs took 3 seconds each on Wasm. With a collection at every call on the interpreter that is minutes. Script 17 no longer combines these two.
+- With this, four seeds had no difference: 35 programs, 1,050 questions, 2,036 rows.
+
+## Step 3: A name with two functions
+
+To see which environments can hold an address, I compiled a program that uses nearly everything. The verifier refused it: `verify-mid: $index: 1 problem, %5 (call) in ok3: 1 arguments, the callee takes 2`.
+
+- `src/names.ts` and `src/walk.ts` both had a function `$hash`, and `src/names.ts` and `src/tables.ts` a function `$begin`. A program with a table and `atom_codes/2`, without any goal that waits, already failed. So CTK-PROLOG-004 had this mistake, and its tests had no such program.
+- The functions have names of their own now, and `library` throws if a name is taken. `text/1` in the new test is such a program.
+
+### What was tricky to build
+
+- `$retract/2` keeps the address of the clause that it removes while goals can run. I took that for a mistake. It is none: `$first` and `$next` hand out addresses as integers (`boxed`), which any copy leaves alone. A program with `retract/1`, a woken goal and an open table is in the tests.
+
+## Step 4: Tests, and mistakes on purpose
+
+`test/tables-wait.test.ts` has four tests. I broke eleven places of the combination, one at a time. Eight were noticed at first. The other three need a woken goal that waits for an open table; three questions more, and all eleven are noticed.
+
+### Code review instructions
+
+- Begin with Section 3 of the guide, then `copies` in `src/side.ts` and `moved` in `src/tables.ts`.
+- `TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/tables-wait.test.ts` in `apps/prolog`, and `python3 -I scripts/02-planted-mistakes.py APP`.

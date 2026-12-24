@@ -60,7 +60,7 @@ const TESTS: TestSpec[] = [
   // CPU for both modes with a process for each file (5 minutes with two at a time), 8 with one for all (`npm test`). Five tests that
   // TK_CHECKS cannot change run once
   // CTK-PROLOG-004: the rest of a goal as a term (4), tables of answers (12)
-  { ws: 'apps/prolog', expect: { 'checks-off': at(163), 'checks-on': at(155) }, arch: ['x64', 'arm64'], minutes: 5, inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/prolog', expect: { 'checks-off': at(167), 'checks-on': at(159) }, arch: ['x64', 'arm64'], minutes: 5, inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
   // CTK-CIRCUIT-001: every target against a reference simulator, and the interpreter, the JavaScript text, Wasm and SIMD

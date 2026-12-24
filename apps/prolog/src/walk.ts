@@ -57,7 +57,7 @@ export interface Walks {
 export function walks(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, out: { readonly full: number }, text: { readonly order: number }): Walks {
   const { f, define } = library<Walks>(p, rt, {
     same: ['$same', 2], compare: ['$compare', 2], order: ['$order', 2], ground: ['$ground', 1], occurs: ['$occurs', 3],
-    unify_checked: ['$unify_checked', 2], note: ['$note', 1], free: ['$free', 1], variables: ['$variables', 1], number: ['$number', 1], hash: ['$hash', 2],
+    unify_checked: ['$unify_checked', 2], note: ['$note', 1], free: ['$free', 1], variables: ['$variables', 1], number: ['$number', 1], hash: ['$hash_form', 2],
   });
 
   /**

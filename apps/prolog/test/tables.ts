@@ -12,7 +12,8 @@ import { numbers } from './random.ts';
 import { Tabling } from './reference.ts';
 import { contents } from './store.ts';
 
-export interface Table { goal: string; state: 'open' | 'complete'; rows: string[]; waiting: number }
+/** `records`: variables with goals in the goals that wait for the table */
+export interface Table { goal: string; state: 'open' | 'complete'; rows: string[]; waiting: number; records: number }
 export interface Tables {
   tables: Table[];
   /** goals that began to wait, rows that were handed to them, goals that were brought back, goals that were looked at for that */
@@ -30,7 +31,7 @@ export function tablesOf(compiled: Compiled, engine: Engine): Tables {
   const blocks = new Set<number>(), block = (x: number, what: string) => { assert(x >= at.store && x < at.readers && !blocks.has(x), `${what} at ${x}`); blocks.add(x); return x + (word(x) & ~1); };
   /** a term in the block that ends at `end` */
   const term = (cell: number, from: number, end: number): Term => {
-    if ((cell & 15) === BAR && cell !== CUT) return variable(`#${(cell >>> 4) - 1}`);
+    if ((cell & 15) === BAR && cell !== CUT) { assert((cell >>> 4) * 4 < at.heap, 'a question or a row has a variable with goals'); return variable(`#${(cell >>> 4) - 1}`); }
     if ((cell & 3) === IMM) { const t = symbols.read(dv, cell); return t; }
     const a = cell & ~3, tag = cell & 3;
     assert(tag !== 0, 'a variable in a table is a number');
@@ -66,18 +67,22 @@ export function tablesOf(compiled: Compiled, engine: Engine): Tables {
     if (isOpen) assert.deepEqual(hashed(t + TABLE.rows, `rows of ${goal}`), rows); else assert.equal(word(t + TABLE.rows + HASHED.mask), 0);
     const list = [...rows].map(r => Array.from({ length: n }, (_, i) => text(term(word(r + ROW.cells + 4 * i), r + ROW.cells, r + (word(r) & ~1)))).join());
     assert.equal(new Set(list).size, list.length, `a row of ${goal} is there twice`);
-    let waiting = 0, turn = !agenda.has(t) || word(t + TABLE.turn) === 0;
+    let waiting = 0, records = 0, turn = !agenda.has(t) || word(t + TABLE.turn) === 0;
     for (let w = word(t + TABLE.waiting), seen = false; w; w = word(w + WAIT.next), waiting++) {
       const end = block(w, `a goal that waits for ${goal}`), cursor = word(w + WAIT.cursor), into = word(w + WAIT.into), behind = word(cursor) !== 0;
       assert(cursor === t + TABLE.first || rows.has(cursor - ROW.next), 'a cursor stands at a row');
       assert(open.includes(into), 'a goal works for an open table');
       if (w === word(t + TABLE.turn)) seen = turn = true;
       if (behind) assert(agenda.has(t) && seen, `a goal that has not seen all rows of ${goal} will be found`);
-      for (let a = w + WAIT.cells; a < end; a += 4) { const v = word(a); assert((v & 3) === IMM || (v & ~3) >= w + WAIT.cells && (v & ~3) < end, 'a waiting goal leads out of its block'); }
+      for (let a = w + WAIT.cells; a < end; a += 4) {
+        const v = word(a), home = (v >>> 4) * 4;
+        if ((v & 15) === BAR && home >= at.heap) { assert.equal(home, a, 'a variable with goals stands only in its own cell'); assert.equal(symbols.names[word(a - 4) >>> 12].name, '$woken'); records++; }
+        assert((v & 3) === IMM || (v & ~3) >= w + WAIT.cells && (v & ~3) < end, 'a waiting goal leads out of its block');
+      }
     }
     assert(turn, 'the turn is a goal that waits');
     if (!isOpen) assert.equal(waiting, 0, `nobody waits for ${goal}, which is complete`);
-    return { goal, state: isOpen ? 'open' as const : 'complete' as const, rows: list, waiting };
+    return { goal, state: isOpen ? 'open' as const : 'complete' as const, rows: list, waiting, records };
   };
   for (const t of all) { const x = read(t); assert(!questions.has(x.goal), `two tables for ${x.goal}`); questions.add(x.goal); out.push(x); }
   let old = 0;

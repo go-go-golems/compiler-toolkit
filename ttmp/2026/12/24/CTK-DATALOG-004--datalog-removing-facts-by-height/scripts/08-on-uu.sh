@@ -9,7 +9,7 @@ run=(node --expose-gc --conditions=ctk-source --stack-size=4000)
 case ${1:?items|measure} in
   items) shift; if [ $# -gt 0 ]; then printf '%s\n' "$@"; else printf '%s\n' without-removals one-edge-less one-edge-less-large long-life fallback share three-ways; fi ;;
   without-removals)
-    for what in ${CASES:-linear pairs generation both distances insertions}; do for k in 1 2 3; do for v in ${VARIANTS:-app lazy clock match key}; do
+    for what in ${CASES:-linear pairs generation both distances insertions compile}; do for k in 1 2 3; do for v in ${VARIANTS:-app new}; do
       "${run[@]}" $here/05-without-removals.ts "$v" "$what"
     done; done; done ;;
   measure)

@@ -7,6 +7,8 @@ export interface Component {
   readonly dependencies: readonly Predicate[];
   /** Those that a rule negates. Any change of them can take rows away here. */
   readonly negated: readonly Predicate[];
+  /** Those that a rule reads. A lost row of them can take rows away here. */
+  readonly read: readonly Predicate[];
   readonly rules: readonly Rule[];
   readonly recursive: boolean;
   /** A rule adds to a best value of its own group. So a cycle can improve it without end. */
@@ -36,11 +38,11 @@ export function components(bound: Bound): readonly Component[] {
   return Object.freeze(tk.std.scc(graph).map(predicates => {
     const members = new Set(predicates);
     const local = predicates.flatMap(p => rules[p.id]);
-    const external = new Set<Predicate>(), negated = new Set<Predicate>();
+    const external = new Set<Predicate>(), read = new Set<Predicate>(), negated = new Set<Predicate>();
     let recursive = false, improves = false, repairable = true;
     for (const rule of local) for (const atom of rule.body) {
       if (atom.negated) negated.add(atom.predicate);
-      if (!members.has(atom.predicate)) { external.add(atom.predicate); continue; }
+      if (!members.has(atom.predicate)) { external.add(atom.predicate); if (!atom.negated) read.add(atom.predicate); continue; }
       if (atom.negated) throw Error(`${rule.head.predicate.name} depends on its own negation, through not ${atom.predicate.name}`);
       recursive = true;
       if (!atom.predicate.best) continue;
@@ -49,6 +51,6 @@ export function components(bound: Bound): readonly Component[] {
       if (rule.sum && rule.sum.of.length > 1 && rule.sum.of.includes(atom.args.at(-1)!)) improves = true;
     }
     return Object.freeze({ predicates: Object.freeze(predicates), rules: Object.freeze(local),
-      dependencies: Object.freeze([...external]), negated: Object.freeze([...negated]), recursive, improves, repairable });
+      dependencies: Object.freeze([...external]), negated: Object.freeze([...negated]), read: Object.freeze([...read]), recursive, improves, repairable });
   }));
 }

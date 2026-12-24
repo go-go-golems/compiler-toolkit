@@ -1,10 +1,11 @@
 import { Editor } from './batch.ts';
 import type { Batch } from './batch.ts';
 import type { Row } from './parser.ts';
-import type { Program } from './plan.ts';
+import type { Component } from './components.ts';
+import type { Program, Schedule } from './plan.ts';
 import { Relation, difference, tupleKey } from './relation.ts';
-import { evaluate, relationOf, tune } from './execute.ts';
-import type { Back, ComponentWork, Frontier, Mode, Past } from './execute.ts';
+import { evaluate, relationOf } from './execute.ts';
+import type { Back, Change, ComponentWork, Frontier, Mode, Past, Repair } from './execute.ts';
 import { ROW, rank, retract } from './repair.ts';
 
 export interface Snapshot {
@@ -23,7 +24,22 @@ export interface Report {
   readonly rows: number;
 }
 
+export interface Options {
+  /**
+   * How much a repair may cost, as a share of computing the group again. Then it gives up, and the group is computed
+   * again. 0: never repair. Infinity: never give up.
+   */
+  readonly repair?: number;
+}
+
 type Edits = Map<number, Map<string, { present: boolean; row: Row }>>;
+
+/** Before the first row. Heights are only made for a repair: most of the time, the order of the rows in the tables is enough. */
+function begin({ predicates, recursive, repairable }: Component): Past {
+  const order = !recursive || !repairable ? undefined : predicates.length === 1 ? 'rows' : predicates.some(p => p.best) ? undefined : [];
+  return { matches: 0, top: 0, order };
+}
+const empty = new Relation();
 
 export class Database {
   readonly #program: Program;
@@ -32,21 +48,21 @@ export class Database {
   #inserted: Frontier = new Map();
   #removed: Frontier = new Map();
   #report: Report;
+  readonly #repair: number;
+  /** for each group of the program */
   readonly #past: Past[];
-  /** A repair may cost this share of what computing the group again would cost. */
-  readonly #share: number;
 
-  constructor(program: Program, { repair = .4 }: { repair?: number } = {}) {
+  constructor(program: Program, { repair = .4 }: Options = {}) {
     this.#program = program;
-    this.#share = repair;
-    this.#past = program.plans.map(() => ({ matches: 0, top: 0 }));
+    this.#repair = repair;
+    this.#past = program.plans.map(({ component }) => begin(component));
     this.#editor = new Editor(program.bound.predicates);
     this.#tables = program.bound.predicates.map(p => new Relation(p.best));
     for (const { predicate, row } of program.bound.facts) this.#tables[predicate.id].add(row);
     this.#report = this.#materialize(0);
   }
   /** for the experiments */
-  get past() { return this.#past; }
+  get past(): readonly Past[] { return this.#past; }
   get report() { return this.#report; }
   relation(name: string): Snapshot {
     const rows = Object.freeze([...this.#tables[this.#editor.lookup(name).id].rows()]);
@@ -115,68 +131,55 @@ export class Database {
     const components: ComponentWork[] = [], leave: (() => void)[] = [];
     for (const [i, schedule] of plans.entries()) {
       if (edits && !pending.has(i)) continue;
-      const { predicates, dependencies, negated, rules, recursive, repairable } = schedule.component;
-      let was = this.#past[i];
-      const before = predicates.reduce((n, p) => n + tables[p.id].size, 0);
-      const read = new Set(rules.flatMap(r => r.body.filter(a => !a.negated).map(a => a.predicate)));
+      const { component, component: { predicates, negated, read } } = schedule;
+      const found: Frontier = new Map(), lost: Frontier = new Map(), prior = new Map<number, Relation>();
+      const size = predicates.reduce((sum, { id }) => sum + tables[id].size, 0);
+      let past = this.#past[i], mode: Mode = edits ? 'insert' : 'initial', back: Back | undefined, repair: Repair | undefined;
       // Rows that are gone take matches away, and so do new ones that a rule negates.
-      const loses = !!edits && (dependencies.some(p => removed.has(p.id) && read.has(p)) || negated.some(p => added.has(p.id)));
-      const orderly = predicates.every(p => !p.best) && (predicates.length > 1 || tune.first === 'rounds');
-      let past: Past = { ...was }, mode: Mode = !edits ? 'initial' : loses ? 'rebuild' : 'insert', back: Back = [];
-      let tried: { followed?: number; searches?: number; searched?: number; limit?: number; out?: number; back?: number } = {};
-      const found: Frontier = new Map(), lost: Frontier = new Map();
-      if (loses && repairable && this.#share > 0) {
-        // The heights belong to the version before the batch. So they stay if the batch fails.
-        const ranks = () => {
-          if (recursive && !past.heights) { Object.assign(past, rank(schedule, tables, past)); this.#past[i] = was = { ...past }; }
-          return past.heights;
-        };
-        if (!recursive || past.heights || past.order || predicates.length === 1 && !past.broken) {
-          const { matches, searches, gone, back: again, work } = retract(schedule, tables, { added, removed }, ranks, (was.matches + ROW * before) * this.#share);
-          tried = { followed: matches, searches, searched: work.visited, limit: (was.matches + ROW * before) * this.#share, out: gone?.length, back: again?.length };
-          if (gone) {
-            mode = 'repair';
-            back = again;
-            restore(found, lost);
-            for (const { id, row, key } of gone) { tables[id].remove(row, key); relationOf(lost, id).add(row); }
-            past.matches -= matches;
-          }
+      if (edits && (read.some(p => removed.has(p.id)) || negated.some(p => added.has(p.id)))) {
+        const tried = this.#retract(schedule, past, { added, removed }, (past.matches + ROW * size) * this.#repair);
+        repair = tried?.report;
+        mode = tried?.gone ? 'repair' : 'rebuild';
+        back = tried?.back;
+        for (const { id, row, key } of tried?.gone ?? []) { tables[id].remove(row, key); relationOf(lost, id).add(row); }
+      }
+      if (mode === 'rebuild') {
+        // Clear every member of the affected SCC together. Keeping even one
+        // stale relation could supply a seed for a cycle with no external proof.
+        for (const { id, best } of predicates) {
+          const table = tables[id];
+          prior.set(id, table);
+          undo.push(() => { tables[id] = table; });
+          tables[id] = new Relation(best);
         }
+        past = begin(component);
+        if (component.recursive && component.repairable && !past.order) past.heights = new Map();
+      } else {
+        restore(found, lost);
+        past = { ...past };
       }
-      // Clear every member of the affected SCC together. Keeping even one
-      // stale relation could supply a seed for a cycle with no external proof.
-      const prior = new Map<number, Relation>();
-      if (mode === 'rebuild') for (const { id } of predicates) {
-        const table = tables[id];
-        prior.set(id, table);
-        undo.push(() => { tables[id] = table; });
-        tables[id] = new Relation(table.best);
-      }
-      if (mode === 'rebuild' || mode === 'initial') {
-        past = { matches: 0, top: 0, ...recursive && repairable && (tune.eager || mode === 'rebuild' && predicates.length > 1 && !orderly) ? { heights: new Map() } : orderly && recursive && repairable ? { order: [] } : {} };
-      }
-      const size = past.order?.length ?? 0;
-      undo.push(() => {
-        if (past.order) past.order.length = size;
-        // A row that a better one had replaced comes back behind the rows that it gave. So the order says nothing any more.
-        this.#past[i] = !was.heights && mode === 'insert' && [...lost.values()].some(r => r.size) ? { ...was, order: undefined, broken: true } : was;
-        if (past.heights) for (const rows of found.values()) for (const row of rows.rows()) past.heights.delete(row);
-      });
-      if (mode === 'insert') restore(found, lost);
-      // Only when the batch has succeeded: until then the rows can come back.
-      leave.push(() => { for (const rows of lost.values()) for (const row of rows.rows()) past.heights?.delete(row); });
-      const dropped = negated.some(p => removed.has(p.id)) ? removed : undefined;
-      const { rounds, ...work } = evaluate(schedule, tables, mode, added, found, lost, recursive ? past : undefined, mode === 'insert' || mode === 'repair' ? dropped : undefined, back);
-      past.matches += work.attempts;
+      const was = this.#past[i], rounds = was.order?.length ?? 0;
       this.#past[i] = past;
-      components.push(Object.freeze({ ...work, mode, rounds, ...tried, predicates: Object.freeze(predicates.map(p => p.name)) }));
-      const now = predicates.reduce((n, p) => n + tables[p.id].size, 0);
-      peak = Math.max(peak, count + now - (mode === 'rebuild' ? 0 : before));
-      count += now - before;
+      undo.push(() => {
+        this.#past[i] = was;
+        if (Array.isArray(was.order)) was.order.length = rounds;
+        // A row that a better one had replaced comes back behind the rows that it gave.
+        else if (mode === 'insert' && [...lost.values()].some(rows => rows.size)) was.order = undefined;
+        if (mode !== 'rebuild') for (const rows of found.values()) for (const row of rows.rows()) was.heights?.delete(row);
+      });
+      const work = evaluate(schedule, tables, mode, { added, removed }, found, lost, past, back);
+      past.matches += work.attempts - (mode === 'repair' ? repair!.matches : 0);
+      components.push(repair ? Object.freeze({ ...work, repair }) : work);
+      // Only at the end of a batch: until then the rows can come back.
+      if (past.heights) leave.push(() => { for (const rows of lost.values()) for (const row of rows.rows()) past.heights!.delete(row); });
+      count += [...found.values()].reduce((sum, rows) => sum + rows.size, 0) - [...lost.values()].reduce((sum, rows) => sum + rows.size, 0);
+      peak = Math.max(peak, count);
+      if (mode === 'rebuild') count -= size;
       for (const { id } of predicates) {
         const old = prior.get(id);
-        const plus = old ? difference(tables[id], old) : mode === 'repair' ? difference(found.get(id) ?? new Relation(), lost.get(id) ?? new Relation()) : found.get(id);
-        const minus = old ? difference(old, tables[id]) : mode === 'repair' ? difference(lost.get(id) ?? new Relation(), tables[id]) : lost.get(id);
+        // A row that a repair took out and put back has not changed.
+        const plus = old ? difference(tables[id], old) : mode === 'repair' ? difference(found.get(id) ?? empty, lost.get(id) ?? empty) : found.get(id);
+        const minus = old ? difference(old, tables[id]) : mode === 'repair' ? difference(lost.get(id) ?? empty, tables[id]) : lost.get(id);
         if (plus?.size) added.set(id, plus);
         if (minus?.size) removed.set(id, minus);
         if (added.has(id) || removed.has(id)) changes(id);
@@ -186,5 +189,18 @@ export class Database {
     this.#inserted = added;
     this.#removed = removed;
     return Object.freeze({ version, components: Object.freeze(components), peakLiveRows: peak, rows: count });
+  }
+
+  /** The rows of a group that have to go. Undefined if the group cannot be repaired. Without `gone`, it would cost too much. */
+  #retract(schedule: Schedule, past: Past, change: Change, limit: number) {
+    const { recursive, repairable } = schedule.component;
+    if (!repairable || !limit || recursive && !past.heights && !past.order) return undefined;
+    // The heights belong to the version before the batch. So they stay if the batch fails.
+    const ranks = () => {
+      if (recursive && !past.heights) Object.assign(past, rank(schedule, this.#tables, past.order!), { order: undefined });
+      return past.heights;
+    };
+    const { gone, back, ...work } = retract(schedule, this.#tables, change, ranks, limit);
+    return { gone, back, report: Object.freeze({ ...work, out: gone?.length ?? 0, back: back?.length ?? 0 }) };
   }
 }

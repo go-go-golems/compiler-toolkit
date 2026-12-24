@@ -3,18 +3,16 @@
 // From the repository root: node --conditions=ctk-source <this file> [batches in one part]
 import { datalog } from './prototype/index.ts';
 import type { Database } from './prototype/index.ts';
-import { tune } from './prototype/execute.ts';
 import { numbers } from '../../../../../../apps/datalog/test/random.ts';
 import { RULES, edges, facts, mean, median, ms, time } from './graphs.ts';
 import type { Edge } from './graphs.ts';
 
-const part = Number(process.argv[2] ?? 500);
-for (const [name, nodes, count] of [['linear', 200, 400], ['pairs', 80, 160]] as const) for (const heights of ['match', 'clock'] as const) {
-  tune.heights = heights;
-  const pool = edges(nodes, count * 40, 3), next = numbers(9);
+const part = Number(process.argv[2] ?? 300);
+for (const [name, nodes, count] of [['linear', 200, 400], ['pairs', 80, 160]] as const) {
+  const pool = edges(nodes, count * 20, 3), next = numbers(9);
   const live = pool.slice(0, count), spare = pool.slice(count), make = (list: readonly Edge[]) => datalog.open(datalog.compiler(facts(list) + RULES[name]).get('program'), { repair: Infinity });
-  const db = make(live), work = (db: Database) => { const [c] = db.report.components; return [c?.followed ?? 0, c?.out ?? 0, c?.back ?? 0]; };
-  console.log(`${name}, ${nodes} nodes, ${count} edges, heights by ${heights}: means of ${part} batches`);
+  const db = make(live), work = (db: Database) => { const [c] = db.report.components; return [c?.repair?.matches ?? 0, c?.repair?.out ?? 0, c?.repair?.back ?? 0]; };
+  console.log(`${name}, ${nodes} nodes, ${count} edges: means of ${part} batches`);
   for (let p = 0; p < 5; p++) {
     const times: number[] = [], sum = [0, 0, 0], other = [0, 0, 0];
     let fresh = 0;

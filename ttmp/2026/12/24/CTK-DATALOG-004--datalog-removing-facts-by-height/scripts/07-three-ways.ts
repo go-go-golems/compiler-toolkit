@@ -13,7 +13,7 @@ function run(what: string, text: string, batches: readonly (readonly Edit[])[]) 
   const dbs = [app.open(app.compiler(text).get('program')), datalog.open(datalog.compiler(text).get('program'))] as const, times: number[][] = [[], []], modes = new Map<string, number>();
   for (const batch of batches) {
     dbs.forEach((db, i) => times[i].push(time(() => db.apply(b => { for (const [name, row, present] of batch) b[present ? 'insert' : 'remove'](name, ...row); }))));
-    for (const c of dbs[1].report.components) { const m = `${c.predicates} ${c.mode}${c.mode === 'rebuild' && c.followed !== undefined ? ' (gave up)' : ''}`; modes.set(m, (modes.get(m) ?? 0) + 1); }
+    for (const c of dbs[1].report.components) { const m = `${c.predicates} ${c.mode}${c.mode === 'rebuild' && c.repair ? ' (gave up)' : ''}`; modes.set(m, (modes.get(m) ?? 0) + 1); }
     if (dbs[0].report.rows !== dbs[1].report.rows) throw Error('other rows');
   }
   const [a, b] = times.map(median);

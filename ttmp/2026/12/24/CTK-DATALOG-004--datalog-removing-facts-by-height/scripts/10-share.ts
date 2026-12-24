@@ -24,7 +24,7 @@ for (const [name, rules, nodes, count, each, weighted] of cases) {
     for (let k = 0; k < batches; k++) {
       const out = Array.from({ length: each }, () => list.splice(Math.floor(next() * list.length), 1)[0]), into = fresh.slice(k * each, (k + 1) * each);
       total += time(() => db.apply(b => { for (const e of out) b.remove('edge', ...e); }));
-      for (const c of db.report.components) if (c.mode === 'rebuild' && c.followed !== undefined) gave++;
+      for (const c of db.report.components) if (c.mode === 'rebuild' && c.repair) gave++;
       total += time(() => db.apply(b => { for (const e of into) b.insert('edge', ...e); }));
       list.push(...into);
     }

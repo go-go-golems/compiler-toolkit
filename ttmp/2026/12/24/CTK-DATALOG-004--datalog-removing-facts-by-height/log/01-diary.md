@@ -101,15 +101,43 @@ See step 1.
 ### Technical details
 - One search per row is enough, because a row is looked at only when all lower rows are decided.
 
-## Step 3: Measurements
+## Step 3: Measurements, and a simpler prototype
 
 ### Prompt Context
-See step 1.
+See step 1. During this step the coordinator passed on a new instruction of the user: "test no more than needed, move ahead, and do the big testing once at the end". So the comparison of variants ends here.
 
 ### What I did
-- `03-one-edge-less.ts`, `04-long-life.ts`, `05-without-removals.ts`, `06-fallback.ts`, `07-three-ways.ts`, and `08-on-uu.sh` with `gate/57-datalog-removals.ts` for uu.
+- `03-…` to `07-…`, `10-share.ts`, and `08-on-uu.sh` with `gate/57-datalog-removals.ts`. On uu: `npm run gate -- timing --label d5-design-1 --out DIR`, then `d5-design-2` and `d5-design-3` → `sources/03-…`, `04-…`, `06-…`.
+- `09-instructions.py`: instructions of the same work in the app and in the prototype.
+- Commit 21afe66 has the prototype with all variants of heights. After it, only heights from the order of the tables and from the number of the round are left.
+- `11-mistakes.py` plants 44 mistakes. `12-directed.ts` has the cases that random programs do not reach.
+
+### What worked
+- Programs without removals: no difference on uu, neither in time nor in memory. A batch that inserts takes 39.91 million instructions, and 39.99 in the app.
+- The naive check found a mistake that I made while simplifying: `matches of s: 51, not 48`. The plan for a negated goal used the lost rows of that relation as the delta of all goals. All rows were right.
 
 ### What didn't work
-- The first removal in the graph with 1,000 nodes took 1.7 s, and I had expected 0.1 s for 663,000 heights. The search asks for `path(X,Y)` with both columns known, so `Relation.probe` built an index over all columns, with a text key for each row. The table itself is that index. `probe` now uses it.
-- Three commands waited in `batch` until their time limits ended, with no output. All four slots were taken: two by headless Chromium processes that are ten days old, and two by the Prolog lane. I left them alone. Heavy scripts go to uu, or wait in the background with the time limit inside `batch`.
-- I started `06-fallback.ts` without `batch`, because I took it for a short one. It ran for three minutes. I stopped it and sent it to uu.
+- The first removal in the graph with 1,000 nodes took 1.7 s. The search asks for `path(X,Y)` with both columns known, and `Relation.probe` built an index over all columns for that. Now the table itself answers.
+- One search for insertions and repairs, with a callback per match: +1.7 % instructions in `distances`, with a noise of 0.2 %. The app's `join` stays.
+- The limit was only checked between two heights. Removing all edges took 11 times as long as starting again, although the limit was a tenth.
+- `04-long-life.ts` did not end on uu. It asked for 6,400 different edges between 80 nodes, and there are 6,320. I cancelled my request (`npm run gate -- cancel r12425`).
+- Three commands waited in `batch` until their time limits ended, because all four slots were taken. I also started `06-fallback.ts` without `batch`, and stopped it after three minutes.
+- Five planted mistakes were not noticed. Two need a failed insertion followed by a removal, and the generator had a removal in almost every batch. Two concern the limit, which nothing checked. The fifth only costs time: lower rows are searched for and found again. The generator and `12-directed.ts` cover the four now.
+
+### What I learned
+- The limit of 1.5 on the chain and the gain on random graphs exclude each other. With a share of 0.2 the chain costs 1.56 and 1.68 times a restart, and 25 batches in nine programs take 19.3 s. With 0.6 they take 10.4 s. The default is 0.4 until the coordinator has decided.
+
+### What was tricky to build
+- What a goal reads depends on four things: its group, its place before or after the pivot, the phase, and whether it is negated. The table in §6 of the guide is the result.
+
+### What warrants a second pair of eyes
+- The proof in §7 of the guide, and the default share.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- The guide first, then `scripts/prototype/repair.ts`.
+
+### Technical details
+- `sources/05-…` has the planted mistakes before the generator was changed.

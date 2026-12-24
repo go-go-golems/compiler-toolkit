@@ -29,7 +29,7 @@ export function demand(bound: Bound, question: Question): Bound {
   const asked = (p: Predicate, ad: string) => predicate(`ask ${p.name} ${ad}`, Math.max(1, given(Array(ad.length).fill(0), ad).length), false);
   const some = (xs: readonly Operand[]): readonly Operand[] => xs.length ? xs : ['yes'];
   const atom = (p: Predicate, args: readonly Operand[], occurrence: number, at: { start: number; end: number }): BoundAtom =>
-    Object.freeze({ predicate: p, args: Object.freeze([...args]), occurrence, start: at.start, end: at.end });
+    Object.freeze({ predicate: p, args: Object.freeze([...args]), occurrence, negated: false, start: at.start, end: at.end });
   const rule = (head: BoundAtom, body: BoundAtom[], variables: readonly string[]) => {
     if (body.length === 1 && body[0].predicate === head.predicate && body[0].args.every((a, i) => a === head.args[i])) return;      // ask p(X) :- ask p(X)
     rules.push(Object.freeze({ id: rules.length, head, body: Object.freeze(body.map((a, i) => Object.freeze({ ...a, occurrence: i }))), variables }));

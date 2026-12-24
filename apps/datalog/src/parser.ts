@@ -25,6 +25,7 @@ type Term = Value | { variable: string };
 interface Atom {
   name: string;
   terms: Term[];
+  negated: boolean;
   start: number;
   end: number;
 }
@@ -69,25 +70,28 @@ export function parse(source: string): Clause[] {
     read();
     return value;
   }
-  function atom(): Atom {
-    const at = start, name = token;
+  function atom(head = false): Atom {
+    const at = start;
+    let name = token, negated = false;
     if (!/^[a-z]/.test(name)) problem('expected predicate');
     read();
+    if (name === 'not' && /^[a-z]/.test(token)) {                    // `not(X)` is an ordinary relation
+      if (head) problem('a head cannot be negated');
+      [name, negated] = [token, true];
+      read();
+    }
     expect('(');
     const terms = [term()];
     while (take(',')) terms.push(term());
     const end = offset;
     expect(')');
-    return { name, terms, start: at, end };
+    return { name, terms, negated, start: at, end };
   }
   const clauses: Clause[] = [];
   read();
   while (token) {
-    const head = atom(), body: Atom[] = [];
-    if (take(':-')) {
-      body.push(atom());
-      while (take(',')) body.push(atom());
-    }
+    const head = atom(true), body: Atom[] = [];
+    if (take(':-')) do body.push(atom()); while (take(','));
     expect('.');
     clauses.push({ head, body });
   }

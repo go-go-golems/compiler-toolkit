@@ -19,7 +19,10 @@ export interface Predicate extends Declaration { readonly id: number; readonly i
 export type Operand = number | Value;
 export interface BoundAtom {
   readonly predicate: Predicate;
+  /** its place in the body, from 0 */
   readonly occurrence: number;
+  /** Holds if the row is absent. Such a goal gives no variable a value. */
+  readonly negated: boolean;
   readonly args: readonly Operand[];
   readonly start: number;
   readonly end: number;
@@ -64,19 +67,22 @@ export function resolve(clauses: Clause[], inputs: readonly Declaration[]): Boun
       continue;
     }
     const variables = new Map<string, number>();
-    function bind({ name, terms, start, end }: Clause['head'], occurrence: number): BoundAtom {
+    function bind({ name, terms, negated, start, end }: Clause['head'], occurrence: number): BoundAtom {
       const predicate = intern(name, terms.length);
       const args = terms.map(t => {
         if (typeof t !== 'object' || !('variable' in t)) return t;
         if (!variables.has(t.variable)) {
           if (occurrence < 0) throw Error('unbound head variable ' + t.variable);
+          if (negated) throw Error(`${t.variable} occurs only under not, in a rule of ${head.name}: another goal must give it a value`);
           variables.set(t.variable, variables.size);
         }
         return variables.get(t.variable)!;
       });
-      return Object.freeze({ predicate, args: Object.freeze(args), occurrence, start, end });
+      return Object.freeze({ predicate, args: Object.freeze(args), occurrence, negated, start, end });
     }
-    const atoms = body.map(bind);
+    // Plain goals first: they give the variables their values, wherever the negated ones stand.
+    const atoms: BoundAtom[] = [];
+    for (const negated of [false, true]) body.forEach((a, i) => { if (a.negated === negated) atoms[i] = bind(a, i); });
     rules.push(Object.freeze({ id: rules.length, head: bind(head, -1), body: Object.freeze(atoms),
       variables: Object.freeze([...variables.keys()]) }));
   }

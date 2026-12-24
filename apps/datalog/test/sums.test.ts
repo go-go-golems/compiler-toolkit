@@ -8,7 +8,7 @@ import { MOST } from '../src/constants.ts';
 import { compile, message, text } from './directed.ts';
 import { remembered, rememberedInMemory } from './heights.ts';
 
-interface Opened { apply(edit: (b: Batch) => void): unknown; changes(name: string): Changes; relation(name: string): { rows(): readonly any[] }; report: any }
+interface Opened { apply(edit: (b: Batch) => void): unknown; changes(name: string): Changes; relation(name: string): { readonly size: number; rows(): readonly any[] }; report: any }
 /** The database that adds the difference, one that starts again, and linear memory: the plain module, and the one that can lose rows, on both engines. */
 function all(source: string, rows = 64) {
   const g = withMid(compile(source), { rows }), program = g.get('program'), lowered = g.get('mid'), repair = Infinity;
@@ -20,6 +20,7 @@ function all(source: string, rows = 64) {
     says(name: string) {
       const [first, ...others] = every.map(d => { const { added, removed } = d.changes(name); return [d.relation(name).rows(), added, removed].map(text); });
       for (const other of others) assert.deepEqual(other, first);
+      for (const { size, rows } of every.map(d => d.relation(name)).map(r => ({ size: r.size, rows: r.rows() }))) assert.equal(size, rows.length);
       for (const d of [db, again]) assert.deepEqual([...remembered(d, program)], []);
       for (const d of memory) if (d.report.groups) assert.deepEqual([...rememberedInMemory(d, program)], []);
       return first;
@@ -87,6 +88,13 @@ test('a match that two new rows give, or a new row and one that has come back, c
   assert.deepEqual(rows(), ['a1 b1', 'a2 b1', 'a2 b1', 'a2 b2 c2']);
   d.apply(b => b.remove('w', 'a', 'x', 1n).insert('w', 'd', 'x', 1n).insert('f', 'z').remove('edge', 'a', 'b').insert('edge', 'x', 'y').remove('c', 'v').insert('w', 'a', 'v', 1n));
   assert.deepEqual(rows(), ['a2 b2 d2', 'a2 b1 d1', 'a2 b1 d1', 'a4 b4 c4 x2']);
+});
+
+test('without repairs, a relation that starts again has all its rows at the end: a sum over it must not add them once more', () => {
+  const d = all('w(a, x, 1). w(b, x, 1). w(b, y, 1). f(u). p(X) :- w(X, Y, C), not c(Y). n(X, count(Y)) :- p(X), f(Y).');
+  d.apply(b => b.insert('c', 'y').insert('w', 'd', 'x', 1n));                            // a and b stay in p, and d is new
+  assert.deepEqual([d.says('p'), d.says('n')], [['a b d', 'd', ''], ['a1 b1 d1', 'd1', '']]);
+  assert.equal(d.memory[0].report.groups, undefined);                                    // still the module without repairs
 });
 
 test('a sum over best values: in one batch, one of them improves and another one gets worse', () => {

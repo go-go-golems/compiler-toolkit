@@ -3,7 +3,7 @@
 // alone, and the second one adds the optimizer, the module, loading the facts and reading all rows back.
 import { mid } from '@go-go-golems/ctk-mid';
 import { datalog } from '../src/index.ts';
-import { evaluate, withMid } from '../src/mid.ts';
+import { open, withMid } from '../src/mid.ts';
 import { numbers } from '../test/random.ts';
 
 function graph(nodes: number, edges: number) {
@@ -26,8 +26,8 @@ for (const [name, rules, nodes, edges] of [
   const best = (run: () => number) => Math.min(...Array.from({ length: 5 }, run)), now = () => performance.now();
   let size = 0, rows = 0;
   const executor = best(() => { const t = now(); size = datalog.open(program).relation(relation).size; return now() - t; });
-  const lowered = g.get('mid'), wasm = best(() => evaluate(lowered, { plan: mid.standard }).ms);
-  const total = best(() => { const t = now(); rows = evaluate(lowered, { plan: mid.standard }).rows(relation).length; return now() - t; });
+  const lowered = g.get('mid'), wasm = best(() => open(lowered, { plan: mid.standard }).report.ms);
+  const total = best(() => { const t = now(); rows = open(lowered, { plan: mid.standard }).relation(relation).rows().length; return now() - t; });
   if (rows !== size) throw Error('different sizes');
   console.log(`${name}, ${nodes} nodes, ${edges} edges: ${size} rows, executor ${executor.toFixed(0)} ms, Wasm ${wasm.toFixed(1)} ms, with everything around it ${total.toFixed(0)} ms`);
 }

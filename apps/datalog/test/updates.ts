@@ -16,7 +16,7 @@ type Edit = { name: string; row: readonly Value[] };
 /** The module by itself on the interpreter. Each batch returns its number of matches: how often a rule called an `insert`. */
 export function matches({ program, relations, constants }: Lowered) {
   const vm = instantiate(program), words = new Constants(constants), call = vm.call.bind(vm);
-  const inserts = new Set(relations.map(r => program.exports.find(e => e.name === 'insert ' + r.name)!.index));
+  const inserts = new Set(relations.map(r => program.module.exports.find(e => e.name === 'insert ' + r.name)!.index));
   let n = 0;
   vm.call = (f, args) => { if (inserts.has(f)) n++; return call(f, args); };
   return (batch: readonly Edit[]) => {

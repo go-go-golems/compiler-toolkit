@@ -1,0 +1,7 @@
+the same  p(X), assertz(p(4)), p(Y), retract(p(2)), retract(p(4))   1, 1
+the same  retract(p(X)), retract(p(3)), fail ; findall(X, p(X), L)   _0, []
+the same  findall(X, retract(p(X)), L), assertz((p(Y) :- Y = 5, !)), p(Z)   _0, [1,2,3], _1, 5
+the same  catch(assertz((foo :- 4)), E, true)   error(type_error(callable,4),_0)
+the same  loop(20000), c(X)   20000
+a change (retract/1 and assertz/1): 3029 cycles, 45580 bytes of code
+{"compared":17,"answers":53,"errors":3,"skipped":{"no end":3},"seen":{"collections":0,"cells":0,"kept":0},"waiting":8}

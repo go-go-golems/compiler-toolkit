@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
-import { answers, engines, readProgram, Uncaught, write, writeCanonical, writeq } from '../src/index.ts';
+import { answers, engines, readProgram, solutions, Uncaught, write, writeCanonical, writeq } from '../src/index.ts';
 import type { Clause, Options, Tell, Term, Var } from '../src/index.ts';
 import { cmp, con } from '../src/cells.ts';
-import { vars } from '../src/clauses.ts';
+import { args, keyOf, vars } from '../src/clauses.ts';
 import { watched } from './collector.ts';
 import type { Seen } from './collector.ts';
-import { CHECKS, stress } from './conform.ts';
-import { hasCycle, Prolog, reference, show, text } from './reference.ts';
+import { CHECKS, large, stress } from './conform.ts';
+import { hasCycle, load, Prolog, reference, show, text } from './reference.ts';
 import { smaller } from './smaller.ts';
 import { renamed, shown, together } from './together.ts';
 import type { Program } from './smaller.ts';
+import { contents } from './store.ts';
 
 /** mulberry32. (seed * 1103515245 + 12345 in doubles loses low bits, and soon repeats 10,466 numbers.) */
 export function numbers(seed: number): () => number {
@@ -247,8 +248,11 @@ export function found(ps: readonly Program[], engine: string, options: Options, 
 /** the outcome without the second argument of error/2, which the standard leaves open */
 const same = (xs: string[]) => xs.map(x => x.replace(/^error error\((.*),[^,]*\)$/, 'error error($1)')).join(' ; ');
 
+/** a kind of random programs, and what the reference and the compiled program answer */
+interface Kind { sources: typeof sources; expected: typeof expected; found: typeof found }
 /** Compare `count` programs with the textbook's complete system: all answers in order, and the error. A difference is reported with a small program. */
-export function compareGoals(engine: string, seed: number, count: number, more: Options = {}): Compared {
+export const compareGoals = (engine: string, seed: number, count: number, more: Options = {}): Compared => compareWith({ sources, expected, found }, engine, seed, count, more);
+function compareWith({ sources, expected, found }: Kind, engine: string, seed: number, count: number, more: Options): Compared {
   const next = numbers(seed), program = sources(next), out = nothing();
   const programs = Array.from({ length: count }, (_, i) => {
     const { source, goal } = program(), p = renamed(readProgram(source).clauses, readProgram(`q :- ${goal}.`).clauses[0].body, `_${i}`);
@@ -274,4 +278,103 @@ export function compareGoals(engine: string, seed: number, count: number, more: 
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------------- programs that change themselves
+/** `d/1`, `e/2` and `c/0` can change, `n/1` appears while a program runs, `p/1` and `q/2` are fixed. One feature stands inside the other, with several answers on both sides. */
+const DYNAMIC = ['d/1', 'e/2', 'c/0'];
+/** also with the names that they have as one of many programs */
+const dynamic = (clauses: readonly Clause[]) => [...new Set([...DYNAMIC, ...clauses.map(c => keyOf(c.head)).filter(key => /^[cde]_/.test(key))])];
+function changing(next: () => number): () => { source: string; goal: string } {
+  const int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]): T => xs[int(xs.length)];
+  const list = (n: number, f: () => string) => Array.from({ length: n }, f), vs = ['X', 'Y', 'Z', 'U'];
+  const term = (d: number): string => {
+    const x = next();
+    if (x < .45) return pick(vs);
+    if (x < .8 || !d) return pick(['1', '2', '3', 'a']);
+    return x < .92 ? `f(${term(d - 1)})` : `[${term(d - 1)}|${term(d - 1)}]`;
+  };
+  const head = (d = 1): string => { const x = next(); return x < .5 ? `d(${term(d)})` : x < .87 ? `e(${term(d)}, ${term(d)})` : x < .93 ? `n(${term(d)})` : 'c'; };
+  /** what the body of a clause does that can change: mostly something that ends */
+  const small = (): string => pick([() => `${pick(vs)} = ${term(1)}`, () => '!', () => head(), () => head(), () => `( ${pick(vs)} = 1 ; ${pick(vs)} = 2 )`, () => `( ${pick(vs)} = 1, ! ; ${head()} )`, () => `assertz(${head(0)})`, () => `retract(${head(0)})`, () => 'fail', () => pick(vs)])();
+  const clause = (): string => next() < .65 ? head() : `( ${head()} :- ${list(1 + int(2), small).join(', ')} )`;
+  const goal = (d: number): string => {
+    const x = next(), g = () => goal(d - 1), gs = () => list(1 + int(2), g).join(', ');
+    if (x < .16) return `${next() < .7 ? 'assertz' : 'asserta'}(${clause()})`;
+    if (x < .28) return `retract(${next() < .8 ? head() : `( ${head()} :- ${pick([...vs, 'true'])} )`})`;
+    if (x < .31) return `retractall(${head()})`;
+    if (x < .38) return `clause(${head()}, ${pick(vs)})`;
+    if (x < .55 || !d && x < .8) return head();
+    if (!d) return pick([() => `${pick(vs)} = ${term(1)}`, () => '!', () => 'fail', () => 'throw(a)', () => `call(${pick(['d', 'e(X)', 'c', 'n'])}${next() < .8 ? ', ' + term(0) : ''})`, () => `integer(${pick(vs)})`])();
+    if (x < .65) return `findall(${term(1)}, ( ${gs()} ), ${pick([...vs, 'L'])})`;
+    if (x < .74) return `catch(( ${gs()}${next() < .5 ? ', throw(a)' : ''} ), ${pick(['a', '_', 'E'])}, ( ${gs()} ))`;
+    if (x < .79) return `( ${gs()} ; ${gs()} )`;
+    if (x < .84) return `( ${gs()} -> ${g()} ; ${g()} )`;
+    if (x < .87) return `\\+ ( ${gs()} )`;
+    if (x < .92) return `${pick(['once', 'call'])}(( ${gs()} ))`;
+    if (x < .94) return pick([() => 'dynamic(n/1)', () => 'assertz(p(1))', () => 'retract(q(X, Y))', () => 'clause(p(X), Y)', () => `assertz(${pick(vs)})`, () => `assertz(( c :- ${pick(['1', '( c, 1 )', 'X'])} ))`])();
+    return next() < .4 ? '!' : `q(${term(1)}, ${term(1)})`;
+  };
+  return () => {
+    const out: string[] = [];
+    for (let k = int(5); k > 0; k--) out.push(`d(${term(1)})${next() < .7 ? '' : ' :- ' + list(1 + int(2), small).join(', ')}.`);
+    for (let k = int(4); k > 0; k--) out.push(`e(${term(1)}, ${term(1)})${next() < .8 ? '' : ' :- ' + small()}.`);
+    if (next() < .5) out.push('c.');
+    for (let k = 1 + int(2); k > 0; k--) out.push(`q(${term(1)}, ${term(1)}) :- ${list(1 + int(3), () => goal(1)).join(', ').replace(/q\(/g, 'e(')}.`);
+    for (let k = 1 + int(3); k > 0; k--) out.push(`p(${term(1)}) :- ${list(1 + int(4), () => goal(2)).join(', ')}.`);
+    // At the end the answers are all clauses that there are.
+    const caught = (g: string, v: string) => next() < .85 ? `catch(( ${g} ), ${v}, true)` : g;
+    return { source: out.join('\n'), goal: `( ${caught('p(A)', 'F')} ; ${caught(pick(['p(B), q(A, B)', 'q(A, B), fail', 'q(A, B), p(B)']), 'G')} ; findall(X-B, clause(d(X), B), D), findall(X-Y-B, clause(e(X, Y), B), E), findall(X-B, clause(n(X), B), N), findall(B, clause(c, B), C) )` };
+  };
+}
+/** the reference takes conjunctions apart when it adds a clause, so `clause/2` gives (a, (b, c)) for ((a, b), c) there */
+const flat = (t: Term): Term => {
+  if (t.type !== 'cmp') return t;
+  if (keyOf(t) !== ',/2') return cmp(t.name, ...t.args.map(flat));
+  const goals = (t: Term): Term[] => keyOf(t) === ',/2' ? args(t).flatMap(goals) : [flat(t)];
+  return goals(t).reduceRight((rest, g) => cmp(',', g, rest));
+};
+/** what the textbook's machine of Chapter 9 answers */
+function expectedChanges(p: Program): string[] | string {
+  const lines = written({ ...p, goals: collected(p.goals) }).split('\n?- '), out: string[] = [];
+  try {
+    const { machine, vars } = load(`:- dynamic((${dynamic(p.clauses).join(', ')})).\n${p.clauses.length ? lines[0] : ''}`, lines.at(-1)!.replace(/\.$/, ''), { limit: 30000 }), at = vars.findIndex(v => v.name === 'R');
+    try {
+      while (out.length < most && machine.next()) {
+        const value = machine.values(vars)[at];
+        if (hasCycle(value)) return 'a term that contains itself';
+        out.push(text([flat(value)]));
+      }
+    } catch (e) {
+      const { term, message } = e as { term?: Term; message: string };
+      if (!term) return /cyclic term/.test(message) ? 'a term that contains itself' : 'no end';
+      if (hasCycle(term)) return 'a term that contains itself';
+      out.push('error ' + text([term]));
+    }
+  } catch (e) { return 'refused by the reference'; }
+  return out;
+}
+/** what the compiled programs answer. After each answer the store is looked at, and `waiting` counts clauses that wait for a call then */
+const foundChanges = (waiting: { count: number }) => (ps: readonly Program[], engine: string, options: Options, optimized: boolean): (string[] | string)[] => {
+  const clauses = ps.flatMap(p => p.clauses), { compiled: c, ask, values } = together(clauses, ps.map(p => collected(p.goals)), { ...large, storeBytes: 1 << 16, dynamic: dynamic(clauses), ...options }, optimized ? undefined : false);
+  const e = engines[engine](c.program, c.at.end), look = () => { if (c.at.readers > c.at.store) waiting.count += contents(c, e).waiting; };
+  try {
+    return ps.map((_, k) => {
+      const out: string[] = [];
+      try {
+        for (const answer of solutions(c, ask(e, k))) { look(); if (out.push(text([flat(values(answer).at(-1)!)])) === most) return out; }
+        look();
+        return out;
+      } catch (x) {
+        if (x instanceof Uncaught) { look(); return [...out, 'error ' + text([x.term])]; }
+        const { message } = x as Error;
+        return CYCLE.test(message) ? message : [...out, 'trap ' + message];
+      }
+    });
+  } finally { e.close(); }
+};
+/** Compare `count` programs that change themselves with the textbook's machine: all answers in order, the error, and the clauses at the end. */
+export function compareChanges(engine: string, seed: number, count: number, more: Options = {}): Compared & { waiting: number } {
+  const waiting = { count: 0 }, result = compareWith({ sources: changing, expected: expectedChanges, found: foundChanges(waiting) }, engine, seed, count, more);
+  return { ...result, waiting: waiting.count };
 }

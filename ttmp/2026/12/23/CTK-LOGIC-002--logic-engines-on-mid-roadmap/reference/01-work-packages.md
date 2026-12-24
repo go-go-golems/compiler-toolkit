@@ -421,23 +421,25 @@ To brief an agent, give it the package below, the guide sections it names, the r
 | --- | --- | --- | --- | --- |
 | Medium | 3 | P4 | §14, before "An interpreter for clauses" | Yes, but initial clauses and freeing removed ones were missing |
 
-**Goal.** `dynamic/1`, `assertz/1`, `asserta/1`, `retract/1` and `clause/2`.
+**Goal.** `dynamic/1`, `assertz/1`, `asserta/1`, `retract/1`, `abolish/1` and `clause/2`.
 
-**Files.** `library.ts`, `machine.ts`, `compile.ts`
+**Files.** `store.ts`, `library.ts`, `link.ts`, `machine.ts`, `compile.ts`
 
 **Do**
 
 1. Add the store, `born`, `died` and the counter.
 2. Add `$first`, `$next`, `$fetch` and `$erase`.
-3. Compile one clause for each dynamic predicate.
+3. Compile nothing for a dynamic predicate: `'$stored'(Goal)` in the library serves all of them, also those that appear at run time.
 4. Put the program’s own clauses of such a predicate into the store at the start.
 5. Keep the kind of the first argument in each record, and skip clauses that cannot match.
-6. Take removed clauses out of the list and use their memory again.
+6. Keep a stack of the calls that can come back for more clauses. A removed clause waits for the oldest one that can still read it, and its memory is used again.
 
 **Watch out**
 
 - A call sees the clauses that existed when it began.
-- A removed clause may go only when no running call has noted a counter below its `died`.
+- A removed clause may go when no running call has noted a counter from its `born` on. All of them have one below its `died`, so a rule with `died` alone keeps it for calls that never saw it.
+- `retract/1` that comes back can find that its clause has been removed in the meantime. It must see this before anything gives memory back.
+- The body `true` of a fact counts as mentioned when the linker looks for what a goal can call.
 - `clause/2` must ask for heap room before it copies.
 
 **Done when**
@@ -467,6 +469,7 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 **Watch out**
 
+- `apps/prolog/src/store.ts` has records of two cells, blocks and stamps that a table can use. What is missing is a hash table. It should also serve a call of a dynamic predicate with a known first argument, which looks at all records today.
 - A copied environment holds the variables that count for its slot. That list is P7’s table.
 - Rebuilding goes from the outermost environment inwards.
 

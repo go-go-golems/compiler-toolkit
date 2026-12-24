@@ -34,7 +34,7 @@
 
 - [x] D5 Removal by height, in the database (CTK-DATALOG-004)
 - [x] P5 Built-in predicates (CTK-PROLOG-003): 187 of 210 rows. Follow-ups done: `npm test` in 6 CPU minutes, terms that contain themselves
-- [ ] P6 Clauses that change (CTK-PROLOG-003)
+- [x] P6 Clauses that change (CTK-PROLOG-003)
 - [x] Vault report for CTK-DATALOG-004
 - [x] Vault report for CTK-PROLOG-003 part A
 - [ ] Vault reports for CTK-PROLOG-003 part B and phase 3 as a whole

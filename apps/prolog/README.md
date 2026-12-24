@@ -12,10 +12,11 @@ X = [1], Y = [2]
 X = [1,2], Y = []
 ```
 
-It is the start of a compiler, and what a Prolog system needs around it is missing: errors, `catch/3`, `findall/3`, `call/1`, `assert/1`, large integers, floats, garbage collection and woken goals.
+It is the start of a compiler, and what a Prolog system needs around it is missing: `catch/3`, `findall/3`, `assert/1`, large integers, floats, garbage collection and woken goals.
 
-- A goal or number outside the subset is refused when the program is compiled. Integers have 28 bits.
-- A run that would raise an error, or that fills an area of memory, stops with a trap.
+- A number or an arithmetic function outside the subset is refused when the program is compiled. Integers have 28 bits.
+- Arithmetic without a value, and an area of memory that is full, stop the run with a trap.
+- A cut that removes choice points leaves their entries on the trail, so a very long loop with such a cut fills it.
 - `$unify` calls itself for every argument but the last. Two terms that are nested very deeply in another argument can use up the host's stack.
 
 ## The shape of the code
@@ -31,11 +32,30 @@ It is the start of a compiler, and what a Prolog system needs around it is missi
 - **One test at each predicate's entry** compares the heap's top with its limit. A collection, woken goals and an interrupt can share it.
 - **Tests in front of a cut** run before a choice point is made, if the head binds nothing.
 
-[clauses.ts](src/clauses.ts) finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, and [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref`, `$unify` and `$undo`.
+[link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, and [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref`, `$unify` and `$undo`.
+
+## Goals as terms
+
+A goal can arrive in a variable: `map(G, [X|Xs], [Y|Ys]) :- call(G, X, Y), map(G, Xs, Ys)`. `call/1` to `call/8`, `once/1`, `\+/1` and a variable in the place of a goal run it. A cut in it stays inside, an unknown predicate or a number in it is an error, and it may contain any control construct.
+
+- **A cut is a value.** `;`, `->` and `\+` are predicates of their own, and a cut inside one has to reach the choice points of the clause around it. That clause passes the address of its choice point along, boxed as an integer. So all areas of memory together stay below 1 GB (`areas` checks it).
+- **A goal is checked and converted as a whole** before any part of it runs, by the Mid function `$body` in [goals.ts](src/goals.ts). A variable in it becomes `call(X)`. The walk through its control constructs is Prolog, in [library.ts](src/library.ts).
+- **A name leads to its predicate through a table.** Each name with each number of arguments has a row in memory, whose number is in the cell of the atom or functor. The row holds the table slot of a function that loads the arguments out of the term and enters the predicate. For a name without a predicate, that function raises the error, so nothing has to be asked first.
+- **Only what can be called is compiled.** If a goal can be a term, those are the predicates whose names occur in some term of the program, because nothing makes a new name at run time. A program without such goals contains none of this.
+
+`throw/1` ends the run: `answers` and `solutions` throw `Uncaught` with the term. A call to a predicate that does not exist raises `existence_error` when it runs, and `Compiled.unknown` lists these predicates. A program cannot define control constructs or the predicates of the library, and names that begin with `$` belong to the compiler.
+
+When an answer is wrong, compile with `trace: 1000` and look at the first calls. Each entry has the function, its continuation, and E, B, the trail and the heap in words:
+
+```ts
+const c = compile(clauses, goals, { trace: 1000 }), e = engines.mid(c.program, c.at.end);
+e.start();
+console.table(trace(c, e));
+```
 
 ## Evidence
 
-`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 240 random ones, on the three engines, with and without the optimizer. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares more.
+`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 240 random ones, on the three engines, with and without the optimizer. Another 220 random programs have goals that are terms, cuts in them, missing predicates and `throw/1`, and are compared with the book's complete system. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares more, and makes a program that fails small before it prints it.
 
 `npm run -s speed -w apps/prolog` measures. Microseconds for one run, on one shared x86-64 machine with Node 22:
 

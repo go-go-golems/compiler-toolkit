@@ -4,6 +4,8 @@ export type { Compiled } from './compile.ts';
 export { engines, optimize } from './engines.ts';
 export type { Engine } from './engines.ts';
 export { answers, solutions } from './run.ts';
+export { trace } from './trace.ts';
+export type { Call } from './trace.ts';
 export { SourceError, Uncaught } from './errors.ts';
 export type { Clause, Position, Term, Var } from './cells.ts';
 export type { Options } from './machine.ts';

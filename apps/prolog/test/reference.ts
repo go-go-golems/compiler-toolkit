@@ -21,6 +21,7 @@ export function text(terms: Term[]): string {
   };
   return terms.map(t => Prolog.canonical(t, { name })).join(', ');
 }
+export const hasCycle = (t: Term): boolean => L.hasCycle(t);
 export const load = (program: string, query: string) => Index.load(program, query, { limit: 1e8 });
 export const show = (clauses: Clause[]) => clauses.map(c => L.showClause(c)).join('\n');
 

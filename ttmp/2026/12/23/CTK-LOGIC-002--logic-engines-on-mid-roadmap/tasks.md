@@ -53,9 +53,10 @@
 - [x] P9 Tables of answers (CTK-PROLOG-004): `d78a89c`, with its vault report
 - [x] P8 Goals that wait for a value (CTK-PROLOG-005): `bbfc943`, with its vault report
 - [x] Tables and goals that wait, together (CTK-PROLOG-006): `af36b67` on `ctk/logic-phase-4`, where all parts of phase 4 are merged
-- [ ] Vault report for phase 4 as a whole
+- [x] Vault report for phase 4 as a whole
 - [x] What the long random round found (r12524: 11 of 208 items): two mistakes in the engines and two in the tests, `9c4372f`
-- [ ] The narrowed checkpoint on the final code of `ctk/logic-phase-4` (r12532), then its pull request
+- [x] The narrowed checkpoint on the final code of `ctk/logic-phase-4` (r12532: PASS, 177 items), then its pull request ([#146](https://github.com/go-go-golems/compiler-toolkit/pull/146), a draft on top of #144)
+- [ ] #146: after #144 is merged, merge `main` into the branch, GitHub's test job once, then ready. Merged only by the user's word
 
 ## Phase 5: on demand
 

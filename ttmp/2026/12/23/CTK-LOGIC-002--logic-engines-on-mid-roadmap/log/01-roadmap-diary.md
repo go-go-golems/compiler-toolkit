@@ -665,3 +665,9 @@ The two Prolog halves of phase 4 now work together (CTK-PROLOG-006). The work ha
 ### What was not run again
 
 I submitted the whole round a second time (`r12529`) and cancelled it after 40 of 208 items. The user: "only run the whole suite when necessary really." It was not necessary: the eleven items that failed pass with their seeds, and the other 197 had passed. The corrections change one condition in `follow` and one label in `shift/1`. So no long round has run on `9c4372f` as a whole.
+
+### How phase 4 ends
+
+- `r12532`, the narrowed checkpoint on `9c4372f`: PASS, 177 items on both machines. Only documents changed after it.
+- [#146](https://github.com/go-go-golems/compiler-toolkit/pull/146) is a draft on top of #144. Its last commits have `[skip ci]`: GitHub's test job takes about two hours, and has to run after `main` is merged into the branch, which is after #144.
+- The report "What a finished part takes for granted about the others" is in the vault, with a section on the long random round.

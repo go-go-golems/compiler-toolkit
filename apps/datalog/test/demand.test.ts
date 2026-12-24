@@ -3,8 +3,7 @@ import { test } from 'node:test';
 import { answersOf, withQuestion } from '../src/demand.ts';
 import type { Question } from '../src/demand.ts';
 import { datalog } from '../src/index.ts';
-import { tupleKey } from '../src/relation.ts';
-import { random } from './random.ts';
+import { questions } from './updates.ts';
 
 const paths = `edge(a,b). edge(b,c). edge(c,d). edge(x,y). edge(y,z).
   path(X,Y) :- edge(X,Y).
@@ -34,15 +33,29 @@ test('a question that cannot be asked is refused', () => {
   assert.throws(ask('question(a). p(X) :- question(X).', { name: 'p', args: [null] }), /another name/);
 });
 
-test('random programs and questions: the answers are those of the full evaluation', () => {
-  const r = random(11);
-  for (let i = 0; i < 300; i++) {
-    const { source, relations, constants } = r.program(), name = r.pick(['p', 'q', 's', 'p', 'q', 's', 'e', 'f', 'g']);
-    const question = { name, args: r.list(relations[name].arity, () => r.next() < .6 ? r.pick(constants) : null) };
-    const fits = (row: readonly unknown[]) => row.every((x, k) => question.args[k] === null || question.args[k] === x);
-    const rows = (program: Parameters<typeof datalog.open>[0], name: string) => datalog.open(program).relation(name).rows().filter(fits).map(tupleKey).sort();
-    const all = rows(datalog.compiler(source).get('program'), name);
-    const asked = rows(withQuestion(datalog.compiler(source), question).get('program'), answersOf(question));
-    assert.deepEqual(asked, all, JSON.stringify(question) + '\n' + source);
+test('negated relations stay whole, with everything that they are computed from', () => {
+  const source = `node(a). node(b). node(c). node(d). edge(a,b). edge(b,c). edge(c,d). closed(X) :- shut(X). closed(Y) :- closed(X), edge(X,Y). shut(c).
+    path(X,Y) :- edge(X,Y), not closed(Y). path(X,Z) :- path(X,Y), edge(Y,Z), not closed(Z). apart(X,Y) :- node(X), node(Y), not path(X,Y).`;
+  const names = (question: Question) => withQuestion(datalog.compiler(source), question).get('asked').predicates.filter(p => !p.input).map(p => p.name).sort();
+  assert.deepEqual(names({ name: 'path', args: ['a', null] }), ['ask path bf', 'closed', 'path bf']);
+  assert.deepEqual(names({ name: 'apart', args: ['a', null] }), ['apart bf', 'ask apart bf', 'closed', 'path']);
+  const question: Question = { name: 'apart', args: ['a', null] }, db = datalog.open(withQuestion(datalog.compiler(source), question).get('program'));
+  assert.deepEqual(db.relation(answersOf(question)).rows().map(r => r[1]).sort(), ['a', 'c', 'd']);
+  db.apply(b => b.insert('edge', 'b', 'a'));
+  assert.deepEqual(db.changes(answersOf(question)).removed, [['a', 'a']]);
+});
+
+test('a question about a negated relation, or with a negated goal that waits for a value', () => {
+  const source = 'f(a). f(b). g(a,b). g(b,b). c(a). p(X) :- f(X), not c(X). q(X) :- f(X), not p(X). r(X,Y) :- not p(Y), s(X), g(X,Y). s(X) :- f(X), not c(X). s(X) :- f(X).';
+  for (const [name, args, want] of [['q', ['a'], 'a'], ['p', [null], 'b'], ['r', ['a', null], ''], ['r', [null, null], '']] as const) {
+    const question: Question = { name, args }, db = datalog.open(withQuestion(datalog.compiler(source), question).get('program'));
+    assert.equal(db.relation(answersOf(question)).rows().filter(row => row.every((x, i) => args[i] === null || args[i] === x)).join(' '), want, name + args);
+  }
+});
+
+test('random programs, questions and batches: the answers are those of the full evaluation', () => {
+  for (const [seed, features] of [[11, {}], [12, { not: true }]] as const) {
+    const { asked, answered } = questions(seed, 300, features);
+    assert.ok(asked === 600 && answered > 200, `${answered} with answers`);
   }
 });

@@ -21,22 +21,34 @@ export function demand(bound: Bound, question: Question): Bound {
     if (!p) { predicates.push(p = Object.freeze({ id: predicates.length, name, arity, input })); seen.set(name, p); }
     return p;
   };
-  for (const p of bound.predicates) if (p.input) predicate(p.name, p.arity, true);
+  const rulesFor = (p: Predicate) => bound.rules.filter(r => r.head.predicate === p);
+  /** Add p and every relation that it is computed from. */
+  const include = (p: Predicate, to: Set<Predicate>): Set<Predicate> => {
+    if (!to.has(p)) { to.add(p); for (const r of rulesFor(p)) for (const a of r.body) include(a.predicate, to); }
+    return to;
+  };
+  // `not p(X)` needs all of p. So a negated relation keeps its own rules, unchanged, and so does everything that it is
+  // computed from. The other rules read these relations like inputs. None of them depends on what is asked, so negated
+  // relations are still finished before the rules that negate them.
+  const whole = new Set<Predicate>();
+  for (const p of include(target, new Set())) for (const r of rulesFor(p)) for (const a of r.body) if (a.negated) include(a.predicate, whole);
+  const stored = (p: Predicate) => p.input || whole.has(p), copy = (p: Predicate) => predicate(p.name, p.arity, p.input);
+  for (const p of bound.predicates) if (p.input) copy(p);
   const nowhere = { start: 0, end: 0 };
   const pattern = (args: readonly Operand[], known: ReadonlySet<Operand>) => args.map(a => typeof a !== 'number' || known.has(a) ? 'b' : 'f').join('');
   const given = (args: readonly Operand[], ad: string) => args.filter((_, i) => ad[i] === 'b');
   // A relation has at least one column here, so a question without a known value carries a constant.
   const asked = (p: Predicate, ad: string) => predicate(`ask ${p.name} ${ad}`, Math.max(1, given(Array(ad.length).fill(0), ad).length), false);
   const some = (xs: readonly Operand[]): readonly Operand[] => xs.length ? xs : ['yes'];
-  const atom = (p: Predicate, args: readonly Operand[], occurrence: number, at: { start: number; end: number }): BoundAtom =>
-    Object.freeze({ predicate: p, args: Object.freeze([...args]), occurrence, negated: false, start: at.start, end: at.end });
+  const atom = (p: Predicate, args: readonly Operand[], occurrence: number, at: { start: number; end: number; negated?: boolean }): BoundAtom =>
+    Object.freeze({ predicate: p, args: Object.freeze([...args]), occurrence, negated: !!at.negated, start: at.start, end: at.end });
   const rule = (head: BoundAtom, body: BoundAtom[], variables: readonly string[]) => {
     if (body.length === 1 && body[0].predicate === head.predicate && body[0].args.every((a, i) => a === head.args[i])) return;      // ask p(X) :- ask p(X)
     rules.push(Object.freeze({ id: rules.length, head, body: Object.freeze(body.map((a, i) => Object.freeze({ ...a, occurrence: i }))), variables }));
   };
-  /** An input relation is asked for only by the question itself. Its answers are then a copy of the rows that fit. */
+  /** A stored relation is asked for only by the question itself. Its answers are then a copy of the rows that fit. */
   const rulesOf = (p: Predicate): readonly Pick<Rule, 'head' | 'body' | 'variables'>[] => {
-    if (!p.input) return bound.rules.filter(r => r.head.predicate === p);
+    if (!stored(p)) return rulesFor(p);
     const row = atom(p, Array.from({ length: p.arity }, (_, i) => i), 0, nowhere);
     return [{ head: row, body: [row], variables: row.args.map(i => 'X' + i) }];
   };
@@ -53,17 +65,21 @@ export function demand(bound: Bound, question: Question): Bound {
     for (const r of rulesOf(p)) {
       const known = new Set<Operand>(given(r.head.args, ad)), body = [atom(asked(p, ad), some(given(r.head.args, ad)), 0, r.head)];
       for (const a of r.body) {
-        if (a.predicate.input) body.push(atom(predicate(a.predicate.name, a.predicate.arity, true), a.args, 0, a));
+        if (stored(a.predicate)) body.push(atom(copy(a.predicate), a.args, 0, a));
         else {
-          const inner = pattern(a.args, known), copy = want(a.predicate, inner);
-          rule(atom(asked(a.predicate, inner), some(given(a.args, inner)), -1, a), [...body], r.variables);
-          body.push(atom(copy, a.args, 0, a));
+          const inner = pattern(a.args, known), answers = want(a.predicate, inner);
+          // A negated goal whose variables are not all known yet cannot be tested here. Then a little too much is asked for.
+          const before = body.filter(g => !g.negated || g.args.every(x => typeof x !== 'number' || known.has(x)));
+          rule(atom(asked(a.predicate, inner), some(given(a.args, inner)), -1, a), before, r.variables);
+          body.push(atom(answers, a.args, 0, a));
         }
-        for (const x of a.args) known.add(x);
+        if (!a.negated) for (const x of a.args) known.add(x);
       }
       rule(atom(want(p, ad), r.head.args, -1, r.head), body, r.variables);
     }
   }
+  for (const p of whole) if (!p.input) for (const r of rulesFor(p))
+    rule(atom(copy(p), r.head.args, -1, r.head), r.body.map(a => atom(copy(a.predicate), a.args, 0, a)), r.variables);
   const facts: Fact[] = bound.facts.map(f => Object.freeze({ predicate: seen.get(f.predicate.name)!, row: f.row }));
   facts.push(Object.freeze({ predicate: input, row: Object.freeze(values.length ? [...values] : ['yes']) as Row }));
   return Object.freeze({ predicates: Object.freeze(predicates), rules: Object.freeze(rules), facts: Object.freeze(facts) });

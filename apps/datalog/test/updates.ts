@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import { mid } from '@go-go-golems/ctk-mid';
 import { instantiate } from '@go-go-golems/ctk-run';
 import { Constants } from '../src/constants.ts';
+import { answersOf, withQuestion } from '../src/demand.ts';
 import { datalog } from '../src/index.ts';
-import type { Changes, Database, Insertions, Snapshot } from '../src/index.ts';
+import type { Changes, Database, Insertions, Snapshot, Value } from '../src/index.ts';
 import { open, withMid } from '../src/mid.ts';
 import type { Lowered } from '../src/mid.ts';
 import { tupleKey } from '../src/relation.ts';
-import { inputs, print, random } from './random.ts';
+import { INPUTS, inputs, print, random } from './random.ts';
 import type { Edit, Features } from './random.ts';
 import { reference, refuses, sorted } from './reference.ts';
 
@@ -136,6 +137,34 @@ export function compare(seed: number, programs: number, features: Features = {})
         assert.deepEqual(small.relation(name).rows(), linear.relation(name).rows(), `${name} has another order ${what}`);
         assert.deepEqual(small.changes(name), linear.changes(name));
         if (k) done.added += state[name][1].length;
+      }
+    }
+  }
+  return done;
+}
+
+/** Two questions for each program, before and after a batch. The rows of the whole program that fit are the answers. */
+export function questions(seed: number, programs: number, features: Features = {}) {
+  const r = random(seed), done = { programs: 0, asked: 0, answered: 0 };
+  for (let i = 0; i < programs; i++) {
+    const { source, relations, constants } = r.program(features), all = datalog.open(datalog.compiler(source, inputs).get('program'));
+    const derived = Object.keys(relations).filter(n => !(n in INPUTS)), batch = r.batch(constants);
+    const open = r.list(2, () => {
+      const name = r.pick(r.next() < .9 ? derived : Object.keys(INPUTS)), { arity, number } = relations[name];
+      const args = r.list(arity, (): Value | null => r.next() < .6 ? r.pick(constants) : null);
+      if (number) args[arity - 1] = r.next() < .3 ? BigInt(r.int(5)) : null;
+      return { name, args, databases: [datalog.open(withQuestion(datalog.compiler(source, inputs), { name, args }).get('program'))] };
+    });
+    done.programs++;
+    for (const edit of [undefined, insert(batch)]) {
+      if (edit) all.apply(edit);
+      for (const { name, args, databases } of open) {
+        const answers = (db: Observed, name: string) => sorted(db.relation(name).rows().filter(row => row.every((x, k) => args[k] === null || args[k] === x))), want = answers(all, name);
+        for (const db of databases) {
+          if (edit) db.apply(edit);
+          assert.deepEqual(answers(db, answersOf({ name, args })), want, `${name}(${args.map(a => a ?? '?')})${edit ? ` after ${batch.map(keyOf)}` : ''}\n${source}`);
+        }
+        if (edit) { done.asked++; if (want.length) done.answered++; }
       }
     }
   }

@@ -133,8 +133,10 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
     c.bind(full);
     c.ret(c.call(f.full));
   });
-  define('full', c => {                                   // [error(resource_error(memory), _)], behind what is there
-    const s = c.word(at.side), words = [c.add(s, 8 + STR), c.i(NIL), c.i(symbols.functor('error', 2)), c.add(s, 20 + STR), c.add(s, 16), c.i(symbols.functor('resource_error', 1)), c.i(symbols.constant('memory'))];
+  // [error(resource_error(memory), _)] behind what is there, or in place of a term that is being thrown: if one catch/3 after
+  // the other has no room to take the error, that needs no more words than one of them.
+  define('full', c => {
+    const thrown = c.word(at.error), s = c.b.select(thrown, c.word(at.side), thrown), words = [c.add(s, 8 + STR), c.i(NIL), c.i(symbols.functor('error', 2)), c.add(s, 20 + STR), c.add(s, 16), c.i(symbols.functor('resource_error', 1)), c.i(symbols.constant('memory'))];
     words.forEach((x, i) => c.store(s, x, 4 * i));
     c.setWord(at.side, c.add(s, 4 * words.length));
     unwind(c, s);

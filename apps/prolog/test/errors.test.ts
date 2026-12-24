@@ -142,6 +142,20 @@ test('full memory is an error that a program can catch, and it goes on afterward
   assert.equal(ask(LOOPS, 'trash(1000), findall(X, many(X), L), L = [_|_], R = 1, fail ; R = 2', { compile: { ...large, sideBytes: 8 * MB, heapBytes: 4 * MB, first: 1 << 20 } }).got, 'R = 2');
 });
 
+test('errors for full memory do not pile up in the side area, when no catch/3 has room to take one', () => {
+  const P = `build(0, []) :- !.  build(N, [N|T]) :- M is N - 1, build(M, T).
+    down(0, _) :- throw(f(1, 2, 3, 4, 5, 6, 7)).  down(K, L) :- K > 0, M is K - 1, catch(down(M, L), other, true), keep(L).  keep(_).`;
+  let refused = 0;
+  for (let n = 8184; n < 8192; n++) {                     // for two of these the list leaves room for one more call, and not for an error
+    const { c, e } = run(P, `build(${n}, L), down(100, L)`, 'wasm', { heapBytes: 192 * KB });
+    assert.equal(e.start(), 2);
+    const m = e.memory(), used = m.getInt32(c.at.side, true) - c.at.sides;
+    assert.ok(used <= 40, `${n}: ${used} bytes`);
+    if (m.getInt32(c.at.collections, true) > 200) refused++;
+  }
+  assert.ok(refused > 0);
+});
+
 /** The states of a catch/3 and what a mistake in them would lose or keep: every collection is compared, and what is given up is overwritten */
 const STATES: [string, string, string][] = [
   ['its goal has been left with answers open', 'catch((catch(m(X), _, true), X > 1, throw(late)), E, true)', '_, late'],

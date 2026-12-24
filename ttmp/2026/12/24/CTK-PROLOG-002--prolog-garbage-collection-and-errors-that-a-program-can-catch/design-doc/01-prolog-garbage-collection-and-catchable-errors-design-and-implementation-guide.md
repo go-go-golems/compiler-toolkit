@@ -35,7 +35,7 @@ Analysis, design and implementation guide for ticket CTK-PROLOG-002 (packages P7
 
 This guide is written for somebody who knows TypeScript and has seen neither Prolog nor this repository. It stands alone: Sections 2 and 3 repeat what is needed from the guide of CTK-PROLOG-001. Sections 4 to 8 design the collector (P7). Sections 9 to 12 design `throw/1`, `catch/3`, `findall/3` and errors of arithmetic (P4). Sections 13 to 15 say what differs between the engines and what everything costs. Sections 16 to 22 are for the person who builds it: invariants, failures, decisions, interfaces, steps and tests.
 
-All addresses, cells and numbers were printed by scripts of this ticket. They run a **prototype** of the whole design, the patch `sources/01-prototype.patch`. `scripts/00-prototype.sh DIR` makes a copy of the repository with it.
+The design was tried on a **prototype** first, the patch `sources/01-prototype.patch`. After the code was finished, all addresses, cells and tables of this guide were produced again with it, by the script that is named beside each of them. Where a number is the prototype's, the text says so. Section 20.1 lists what the finished code does differently.
 
 ## 1. The task
 
@@ -218,27 +218,27 @@ end(Y, Y).
 ?- go(Z).        % Z = r(p(1, 2)) ; Z = none
 ```
 
-It is run with areas of a few pages. The heap begins at 131072, the environments at 327680, the choice points at 458752, the trail at 786432. "heap 12" means the word at 131072 + 4 · 12. This is the memory when `step` is called in the first clause of `pick`, before any collection (`scripts/08-example.ts`, output `sources/04-example.txt`):
+It is run with areas of a few pages. The heap begins at 65536, the environments at 262144, the choice points at 393216, the trail at 720896. "heap 12" means the word at 65536 + 4 · 12. This is the memory when `step` is called in the first clause of `pick`, before any collection (`scripts/08-example.ts`, output `sources/04-example.txt`):
 
 ```text
  heap            holds                      | environments
-   0     131133  STR heap 15   Z            |  0, 1  the outermost one, never read
-   1         43  p/2                        |  2     131136  REF heap 16   V of pick
-   2         23  1                          |  3     131104  REF heap 8    Y of pick
-   3         39  2                          |  4  E: 327680  the outermost environment
-   4     131093  STR heap 5    X            |  5     slot 5  $answer
+   0      65597  STR heap 15   Z            |  0, 1  the outermost one, never read
+   1         43  p/2                        |  2      65600  REF heap 16   V of pick
+   2         23  1                          |  3      65568  REF heap 8    Y of pick
+   3         39  2                          |  4  E: 262144  the outermost environment
+   4      65557  STR heap 5    X            |  5     slot 11 $answer
    5         43  p/2                        |
    6         39  2                          | choice points
    7         23  1                          |  0 … 5   the outermost one
-   8     131109  STR heap 9    Y            |  6     131072  REF heap 0    Z
-   9         43  p/2                        |  7     131120  REF heap 12   K
-  10         23  1                          |  8     131104  REF heap 8    Y
-  11         39  2                          |  9  B: slot 3  pick/3 or 2
-  12     131125  STR heap 13   K            | 10     E    environment 0
-  13       4123  tried/1                    | 11     CP   slot 5, $answer
-  14     131104  REF heap 8                 | 12     TR   trail 0
+   8      65573  STR heap 9    Y            |  6      65536  REF heap 0    Z
+   9         43  p/2                        |  7      65584  REF heap 12   K
+  10         23  1                          |  8      65568  REF heap 8    Y
+  11         39  2                          |  9  B: slot 6  pick/3 or 2
+  12      65589  STR heap 13   K            | 10     E    environment 0
+  13       4123  tried/1                    | 11     CP   slot 11, $answer
+  14      65568  REF heap 8                 | 12     TR   trail 0
   15       8219  r/1                        | 13     H    heap 13
-  16     131136  REF heap 16   V            | 14     free environments from word 2 on
+  16      65600  REF heap 16   V            | 14     free environments from word 2 on
                                             |
  h = heap 17   hb = heap 13                 | trail
  cp = slot 2, pick/3 1.1                    |  0     REF heap 12   K
@@ -265,13 +265,18 @@ p/n(h, A1 … An):
     … choose a clause …
 
 collect:                                           a cold block at the end of the function
+    tail call $collect/n(h, A1 … An, slot of p/n)
+
+$collect/n(h, A1 … An, slot):                      one function for all predicates with n arguments
     args[1 … n] := A1 … An                         WORDS.args in the first page
     H := h
     if $collect(n) = 0  goto fail                  the error is already thrown (Section 8)
-    tail call p/n(H, args[1 … n])                  the same call again, from its beginning
+    tail call slot(H, args[1 … n])                 the same call again, from its beginning
 ```
 
-The slow path does not go on behind the test. It calls the predicate again, with arguments that the collector has corrected. So no SSA value of the function that holds an address lives across the collection, and the function needs no table that says where its values are. The arguments behind the seventh stand in memory already (RV32 passes only eight arguments in registers). The entry loads them before the test and stores them again at their place among all arguments.
+The slow path does not go on behind the test. It calls the predicate again, with arguments that the collector has corrected. So no SSA value of the function that holds an address lives across the collection, and the function needs no table that says where its values are.
+
+The predicate itself contains only the transfer. In the first version of the code each predicate stored its arguments, called `$collect` and jumped to itself. That made the predicates larger, and V8 inlines only functions of up to 500 bytes. With one function for each number of arguments, `tak` on WebAssembly executes 2.8% more instructions than before the ticket instead of 12.8%. The arguments behind the seventh stand in memory already (RV32 passes only eight arguments in registers). The entry loads them before the test and stores them again at their place among all arguments.
 
 The trial saved the call as a choice point and added a function `p/n ^` for each predicate that calls it again. That works too. It needs a choice point's worth of code in every predicate, and the collector has to know that the newest choice point is not a real one.
 
@@ -284,9 +289,9 @@ f(0, a) :- !.
 f(N, X) :- M is N - 1, f(M, Y), X = g(Y, N, N, N, N, N).
 ```
 
-After `f(0, a)` all clauses end one after the other. Each writes a `g/6`, and none calls anything. **Today this overruns the heap.** With a heap of 1 MB (`scripts/11-returns.ts`, `sources/05-returns.txt`):
+After `f(0, a)` all clauses end one after the other. Each writes a `g/6`, and none calls anything. **Before this ticket, this overran the heap.** With a heap of 1 MB (`scripts/11-returns.ts`, `sources/05-returns.txt`):
 
-| `N` | Before this ticket | Prototype |
+| `N` | Before this ticket | Now |
 |---:|---|---|
 | 28,000 | yes | yes |
 | 31,000 | `unreachable` | `resource_error(memory)` |
@@ -300,8 +305,7 @@ The rule for the fix: a **continuation** whose last chunk ends without a call, a
     tail call slot[cp](h)
 
 collect':
-    H := h;  if $collect(0) = 0  goto fail
-    tail call slot[cp](H)
+    tail call $collect/0(h, cp)
 ```
 
 A fact or a first chunk needs no such test, because its own entry has just tested. The most that can be written between two tests is then one clause and the rest of another one. So `MARGIN` becomes 128 KB, and one clause may write 60 KB (`CLAUSE`); the 8 KB in between are for what `$add` and the errors build. None of the seven benchmark programs contains such a return in its inner loop.
@@ -370,16 +374,16 @@ live = arguments.filter(k => clauses.some(r => !unused(r, args(r.head)[k])))
 
 ### 6.2 The table in memory
 
-A function that waits in memory is known by its slot in the function table. The table of live words begins with one word for each slot: the address of its **record**. A record has the size of the arguments in bytes (0 for a continuation), the distances of the live words below `E` or `B`, and a 0. Equal records are stored once. This is the complete table for the example, at 1114112:
+A function that waits in memory is known by its slot in the function table. The table of live words begins with one word for each slot: the address of its **record**. A record has the size of the arguments in bytes (0 for a continuation), the distances of the live words below `E` or `B`, and a 0. Equal records are stored once. This is the complete table for the example, at 1048576:
 
 ```text
  slot                    record      its words
-  0  go/1 1.1            1114152     0, 4, 8, 0          Z and X
-  1  go/1 1.2            1114168     0, 4, 12, 0         Z and Y, not X at E - 8
-  2  pick/3 1.1          1114152     0, 4, 8, 0          the same record as slot 0
-  3  pick/3 or 2         1114136     12, 8, 12, 0        three arguments; K and Z
-  4  $no_more            0
-  5  $answer             1114184     0, 0                no live words
+  0  go/1 1.1            1048640     0, 4, 8, 0          Z and X
+  1  go/1 1.2            1048656     0, 4, 12, 0         Z and Y, not X at E - 8
+  2  pick/3 1.1          1048640     0, 4, 8, 0          the same record as slot 0
+  6  pick/3 or 2         1048624     12, 8, 12, 0        three arguments; K and Z
+ 11  $answer             1048672     0, 0                no live words
+  the others             0                               entries of predicates, and $no_more
 ```
 
 In a stress build a record also lists the words that are read and are no cells (the level of a cut), as their distance plus 1. The collector does not follow them, and the poison spares them.
@@ -388,15 +392,15 @@ In a stress build a record also lists the words that are read and are no cells (
 
 `scripts/03-size.ts` on the seven benchmark programs:
 
-| Program | Slots with live words | Live words | Bytes of the table | Bytes of the program before |
+| Program | Slots | Live words | Bytes of the table | Bytes of the program before |
 |---|---:|---:|---:|---:|
-| `nrev` | 5 | 8 | 84 | 3,548 |
-| `tak` | 5 | 17 | 120 | 1,985 |
-| `qsort` | 8 | 24 | 136 | 5,555 |
-| `queens` | 10 | 25 | 108 | 5,784 |
-| `deriv` | 36 | 77 | 232 | 19,745 |
-| `zebra` | 17 | 32 | 128 | 6,292 |
-| `primes` | 8 | 13 | 104 | 4,718 |
+| `nrev` | 8 | 8 | 96 | 3,548 |
+| `tak` | 7 | 17 | 128 | 1,985 |
+| `qsort` | 11 | 24 | 148 | 5,555 |
+| `queens` | 16 | 25 | 132 | 5,784 |
+| `deriv` | 42 | 77 | 256 | 19,745 |
+| `zebra` | 22 | 32 | 148 | 6,292 |
+| `primes` | 13 | 13 | 124 | 4,718 |
 
 The table is loaded as a data segment behind all areas. The code size does not depend on it.
 
@@ -495,17 +499,17 @@ This is the example after phases 2 and 3. A star means marked:
 
 ```text
  heap            holds                         new place
-   0 *   131133  STR heap 15   Z                 0
+   0 *    65597  STR heap 15   Z                 0
    1 … 7                       garbage
-   8 *   131109  STR heap 9    Y                 1
+   8 *    65573  STR heap 9    Y                 1
    9 *       43  p/2                             2       bits   = 11001111100000001
   10 *       23  1                               3       counts[0] = 0
   11 *       39  2                               4
-  12 *   131120  REF heap 12   K, reset          5       $forward(heap 12): 5 bits below
+  12 *    65584  REF heap 12   K, reset          5       $forward(heap 12): 5 bits below
   13       4123  tried/1       garbage                   $forward(heap 13), the choice
-  14     131104  REF heap 8    garbage                   point's H: 6 bits below
+  14      65568  REF heap 8    garbage                   point's H: 6 bits below
   15 *     8219  r/1                             6
-  16 *   131136  REF heap 16   V                 7
+  16 *    65600  REF heap 16   V                 7
 
  trail    0  entry of K: dropped, now 0          choice point: 1 entry stays behind its TR
           1  REF heap 0    Z: stays
@@ -521,14 +525,14 @@ This is the memory after the collection. Everything outside of the table is as b
 
 ```text
  heap            holds                      | environments
-   0     131097  STR heap 6    Z            |  2     131100  REF heap 7    V
-   1     131081  STR heap 2    Y            |  3     131076  REF heap 1    Y
+   0      65561  STR heap 6    Z            |  2      65564  REF heap 7    V
+   1      65545  STR heap 2    Y            |  3      65540  REF heap 1    Y
    2         43  p/2                        |
    3         23  1                          | choice points
-   4         39  2                          |  6     131072  REF heap 0    Z
-   5     131092  REF heap 5    K            |  7     131092  REF heap 5    K
-   6       8219  r/1                        |  8     131104  dead: the old address of Y
-   7     131100  REF heap 7    V            | 12     TR   trail 0
+   4         39  2                          |  6      65536  REF heap 0    Z
+   5      65556  REF heap 5    K            |  7      65556  REF heap 5    K
+   6       8219  r/1                        |  8      65568  dead: the old address of Y
+   7      65564  REF heap 7    V            | 12     TR   trail 0
                                             | 13     H    heap 6
  h = heap 8   hb = heap 6                   |
                                             | trail
@@ -575,9 +579,11 @@ A collector that copies live cells to a new heap in the order in which it meets 
 
 If less than a sixteenth of the heap is free after a collection, the program would collect every few cells and get almost nowhere. That counts as full. `$full` throws `error(resource_error(memory), _)`, which `catch/3` can catch like any other error. The run goes back to the start of the `catch/3`, which frees everything that its goal has built. Without `catch/3` the host gets the error as an exception `Uncaught`, as with any other error since CTK-PROLOG-001.
 
+A function whose test fails does not call `$full` itself. It ends with a transfer to `$no_room`, which calls `$full` and goes to the newest choice point. In the same way a result beyond 28 bits ends with a transfer to `$too_large`. A call in these places would have been in every predicate.
+
 The same error is thrown when the environments, the choice points or the side area have no room. Those three tests exist or are new; before the ticket they ended with `unreachable`. The areas are not extended while a program runs.
 
-The error needs room itself. `$full` writes its 28 bytes behind the side area, of which 64 bytes are always kept free.
+The error needs room itself. `$full` writes its 28 bytes behind the side area, of which 64 bytes are always kept free. A `catch/3` may have no room to take the error either. Then its call fails, and `$full` runs again for the next `catch/3` outside. The new error is written **in place of** the one that is being thrown, which nobody will read any more. So a thousand such levels need 28 bytes and not 28,000. The prototype wrote them one behind the other.
 
 ### 8.2 Large and deep terms
 
@@ -640,7 +646,7 @@ A goal that knows how much it needs asks **before the next call**:
 
 ```text
  $ask(bytes):                                                 in line, no call
-    if h + bytes > hard:  want := bytes;  max := 0
+    if h + bytes > hard:  want := bytes;  max := 0        collectNext(bytes) in the code
 ```
 
 `max = 0` makes the test of the next call fail, whatever the heap top is. That call collects, and `$collect` compares the room with `want`: either there is enough afterwards, or it throws the memory error. So the predicate behind `$ask` can write that many bytes. This is why the library has predicates that do nothing but the second half of a job:
@@ -815,7 +821,7 @@ A `findall/3` inside of the goal of another one writes behind the answers that t
 
 ### 12.1 Fast code, and one cold block for each expression
 
-`X is Y * 2 - Z` is compiled to code that expects integers. Today everything else is a jump to `unreachable`. Now the same jumps lead to a cold block, one for each expression:
+`X is Y * 2 - Z` is compiled to code that expects integers. Before this ticket everything else was a jump to `unreachable`. Now the same jumps lead to a cold block, one for each expression:
 
 ```text
    y := value of Y;   if it is no integer             goto slow
@@ -830,7 +836,7 @@ A `findall/3` inside of the goal of another one writes behind the answers that t
    n := $eval(t);     if WORDS.error ≠ 0              goto thrown
    goto have(n)
  too_large:                                                        cold
-   $overflow();  goto thrown
+   tail call $too_large()                          it throws the error and goes to the catcher
 ```
 
 `$eval` computes the value of a term. It also handles what is not an error: with `E = 2 * 3, X is E + 1` the variable `E` has a structure as its value. It evaluates from left to right, so that the first error counts, and throws the errors of Section 2.4.
@@ -838,7 +844,9 @@ A `findall/3` inside of the goal of another one writes behind the answers that t
 - The new variables of an expression are made **before** the fast code. Both ways then leave the same variables behind.
 - `thrown` is the function's real `fail`, not the next clause. A test in front of a cut, such as `p(X) :- X > 0, !, …`, tries the next clause when it is false, and must not when it throws.
 - The parts of an expression are known, so its bounds are too. `X - 1` cannot leave 32 bits when `X` has 28, and gets no test. `bounds(term)` computes this. For `queens` this halves the additional instructions of the arithmetic (from 4.9% to 2.6%).
-- An expression with a part that is no function, `X is foo + 1`, is compiled to `$eval` alone. Today the compiler refuses such a program; the standard wants an error at run time.
+- An expression with a part that is no function, `X is foo + 1`, is compiled to `$eval` alone. Before, the compiler refused such a program; the standard wants an error at run time.
+- An error of arithmetic can name any atom or functor of the program: `type_error(evaluable, foo / 0)`. So a program that computes has the symbol table, as a program in which a goal can be a term.
+- `rem` was missing before this ticket. It stands beside `mod`: `-7 rem 3` is -1, `-7 mod 3` is 2.
 - `-2147483648 // -1` is the one quotient that has no room in 32 bits. WebAssembly stops there. The fast code tests for it only if the bounds of the dividend allow it.
 
 ### 12.2 Errors of calls
@@ -853,7 +861,7 @@ The collector, the copies and the errors are functions in Mid. WebAssembly, x86-
 |---|---|
 | RV32 | `popcnt` is a call of `__popcountsi2`, because the ESP32-P4 has no such instruction: one call for each address that is corrected. The default areas have 213 MB (110 MB before) and do not fit into the 48 MB of the model. A caller sets smaller ones, as before. |
 | WebAssembly, native | The areas are address space. Pages that are never touched need no memory. |
-| All | A clause keeps its values in registers across the cold calls. The backends save registers at the entry of a function, also when only a cold block needs them. Section 15.2 has the cost. |
+| All | A clause keeps its values in registers across the call in the cold block of an expression. The backends save registers at the entry of a function, also when only a cold block needs them. Section 15.2 has the cost. |
 
 `scripts/10-rv32.ts` ran 80 random programs on the RV32 emulator with a collection at every call: 79 agree with the reference. One was skipped, as the comparison does with programs that the reference cannot finish or that build terms which contain themselves. It is run by hand and is not part of `npm test`.
 
@@ -883,17 +891,18 @@ Bytes of optimized WebAssembly (`scripts/03-size.ts`). "Predicates" are the prog
 
 | Program | Before | Now | Without the collector | Predicates before | Now |
 |---|---:|---:|---:|---:|---:|
-| `nrev` | 3,548 | 7,341 | 4,465 | 3,207 | 3,779 |
-| `tak` | 1,985 | 7,953 | 5,108 | 1,676 | 2,349 |
-| `qsort` | 5,555 | 11,565 | 8,659 | 5,129 | 5,825 |
-| `queens` | 5,784 | 12,630 | 9,574 | 5,300 | 6,867 |
-| `deriv` | 19,745 | 26,330 | 23,547 | 18,726 | 19,702 |
-| `zebra` | 6,292 | 10,647 | 7,625 | 5,717 | 6,359 |
-| `primes` | 4,718 | 11,098 | 8,114 | 4,280 | 5,387 |
+| `nrev` | 3,548 | 7,103 | 4,014 | 3,207 | 3,335 |
+| `tak` | 1,985 | 8,038 | 4,989 | 1,676 | 1,973 |
+| `qsort` | 5,555 | 11,575 | 8,418 | 5,129 | 5,374 |
+| `queens` | 5,784 | 12,040 | 8,868 | 5,300 | 5,736 |
+| `deriv` | 19,745 | 25,997 | 22,726 | 18,726 | 18,799 |
+| `zebra` | 6,292 | 9,739 | 6,651 | 5,717 | 5,711 |
+| `primes` | 4,718 | 10,839 | 7,686 | 4,280 | 4,593 |
 
-- The collector and what belongs to it are 2.8 to 3.1 KB. The option `collect: false` leaves it out, for programs that are known to be short.
+- The collector and what belongs to it are 2.9 to 3.1 KB. The option `collect: false` leaves it out, for programs that are known to be short.
 - `$copy`, `$throw`, `$eval` and the error functions are 1.7 KB, and are there only if the program has arithmetic, `throw/1` or `findall/3`.
-- The predicates grow by the cold blocks.
+- The predicates hardly grow. In a cold block they have a transfer and no code of their own, except for `$eval`.
+- Building an engine takes longer, because every program contains the collector: 1.5 ms more to compile and 8 ms more to make the WebAssembly of a small program.
 
 ### 15.2 Speed
 
@@ -954,7 +963,7 @@ This helps on RV32. On x86-64 the instructions change by at most 1%, in both dir
 ## 16. Invariants
 
 1. **Between two tests of the heap, at most `MARGIN` bytes are written.** Every entry of a predicate tests, and so does every return of a continuation that has written cells. `$ask` replaces the promise by one for a known size. Without it, terms overwrite environments, and answers are wrong.
-2. **No SSA value holds an address across a collection.** The slow path stores the arguments and enters the function again. A value that survives in a register would refer to the old place of a cell.
+2. **No SSA value holds an address across a collection.** The slow path passes the arguments to `$collect/n`, which stores them and enters the function again. A value that survives in a register would refer to the old place of a cell.
 3. **The live words of every slot are exact.** One missing: a cell that is needed is overwritten. One too many without a value: the collector follows a number.
 4. **Cells keep their order** (Section 7.7).
 5. **A bit in the table means: this word exists after the collection, and it has been or will be corrected exactly once.**
@@ -986,9 +995,7 @@ The random comparison found three mistakes in the textbook's system, `logic/text
 - `throw/1` copies its term, errors of built-in predicates are not copied. They lose the values of their variables when the run goes back: `catch((G = 1, \+ (X, G)), 1, true)` ends with `type_error(callable, (X, _))` instead of `(X, 1)`.
 - `findall/3` follows its third argument to the end of the list, and has no end if the list contains itself: `L = [a|L], findall(_, true, L)` runs forever (`scripts/13-reference-endless-list.ts`). One of about 1,150 random programs did this and blocked the whole run. The machine of this ticket answers `type_error(list, L)`.
 
-The prototype corrects the first two in its adapter `apps/prolog/test/reference.ts`. For the third, the adapter makes the reference give up, as it does for every other term that contains itself: it cannot copy one. Such programs are not compared.
-
-Correcting the textbook itself is a decision for the review: its text describes the right behaviour, and its tests do not cover these cases.
+All three are corrected in this ticket, in a commit of its own (`eca2379`), with tests in `logic/textbook/test`. The prototype had corrected the first two in its adapter `apps/prolog/test/reference.ts`; the adapter has no corrections any more. A term that contains itself is still nothing that the reference can copy, so such programs are not compared.
 
 ### 17.3 Defects of the trial
 
@@ -1013,7 +1020,8 @@ Correcting the textbook itself is a decision for the review: its text describes 
 |---|---|---|
 | Mark and slide in place | Copy live cells to a second heap | Loses the order (Section 7.7), needs twice the memory |
 | The slow path calls the predicate again | Save the call as a choice point (trial) | More code in every predicate, and a choice point that is not one |
-| | `p/n ^`, a function for each predicate that collects and calls it | Saves the frame on RV32: 1% there, nothing elsewhere. One more function for each predicate |
+| | `p/n ^`, a function for each predicate that collects and calls it | One more function for each predicate. `$collect/n` with the slot as a parameter needs one for each number of arguments |
+| | The code of `$collect/n` in each predicate | Built first. Larger predicates, which V8 does not inline (Section 15.2) |
 | Precise tables of live words | Treat every word of a frame as a root if it looks like an address | Words without a value look like addresses, and dead words keep garbage: a loop with a large dead list would fill the memory |
 | | Write a constant to every word of an environment when it is made | Costs a store for each word in each call. Dead words still keep garbage |
 | Marks beside the heap | A mark in each cell | No bit is free in 32 |
@@ -1065,9 +1073,9 @@ export function library<T>(p: ProgramBuilder, rt: Runtime, functions):
 export interface Slot { arity: number; live: number[]; raw: number[] }
 export function slotTable(slots: ReadonlyMap<number, Slot>, count: number, base: number,
                           stress: boolean): Uint8Array;
-/** `query`: number of the query's variables. `full`: the function $full. */
-export function collector(p, rt, at, collect: number, query: number, full: number,
-                          o: Options, watch?: number): void;
+/** collect: the function to define. query: number of the query's variables. full: $full */
+export interface CollectorOptions { collect; query; full; first; stress; watch? }
+export function collector(p, rt, at, options: CollectorOptions): void;
 
 // side.ts
 export interface Side { copy; throw; full; error; push; fetch; partial }   // functions
@@ -1081,17 +1089,17 @@ The import for tests has seven numbers: `prolog.watch(phase, n, e, cp, b, tr, hb
 
 ### 19.3 Files
 
-| File | Lines today | What changes |
+| File | Lines before | What changes |
 |---|---:|---|
-| `src/collect.ts` | new, 280 | The collector and the table |
-| `src/side.ts` | new, 200 | Copies, `$throw`, `$full` |
+| `src/collect.ts` | new, 265 | The collector and the table |
+| `src/side.ts` | new, 185 | Copies, `$throw`, `$full` |
 | `src/machine.ts` | 209 | Areas, options, `library` |
 | `src/compile.ts` | 539 | `entry`, returns, live words, new goals in line, arithmetic |
 | `src/goals.ts` | 154 | `$eval` with errors, `$body` asks for room |
 | `src/clauses.ts` | 163 | Names of the new goals in line, bounds. `checkArithmetic` goes |
 | `src/library.ts` | 83 | `catch/3`, `findall/3` |
 | `src/trace.ts` | 24 | The place of the log |
-| `test/collector.ts` | new, 75 | The collector once more, on the host's side |
+| `test/collector.ts` | new, 83 | The collector once more, on the host's side |
 | `test/random.ts`, `test/reference.ts` | | The generator makes the new predicates, and every program that is left out is counted with its reason; three corrections of the reference |
 
 ## 20. Steps
@@ -1117,6 +1125,21 @@ Each step ends with tests and a commit. P7 comes first, so that everything of P4
 12. **The generator** gets `catch/3`, `throw/1` with terms, `findall/3` and arithmetic with errors. The conformance table: 17 rows of P4, from 114 to 131 of 210.
 13. **Measure**, plant the mistakes of Section 21.3 again on the finished code, README, the count in `.gate.d/10-suites-packages.ts`, the packages P7 and P4 in the parent ticket.
 
+### 20.1 What the finished code does differently
+
+The steps were built in this order, with one commit each for steps 1 to 4, one for 5 and 6, and one for 8 to 11. These things differ from the prototype and from the design as it was reviewed:
+
+| Part | Design | Finished code |
+|---|---|---|
+| Slow path of the heap test | In each predicate | `$collect/n`, one function for each number of arguments (Section 4.1) |
+| Full memory, results beyond 28 bits | A call in a cold block, then `fail` | A transfer to `$no_room` or `$too_large` (Sections 8.1 and 12.1) |
+| Symbol table | Always there | Only if a goal can be a term or the program computes. The test for it stayed as it was |
+| `redo` after an error | Gives 2 again | `redo` and `start` clear the error first. After an error there are no more answers, as before the ticket |
+| `trailBytes` | An option | Gone. The trail and the marking stack have room for the worst case |
+| `rem` | Not in the design | One line in the fast code, one in `$eval`. It came up in the review |
+| Conformance table | 131 of 210 | 132: the 17 rows of P4, and `X is -7 rem 2` |
+| Parameters of `collector` | Eight, one after the other | One object, `CollectorOptions` |
+
 ## 21. Tests
 
 ### 21.1 What is compared with what
@@ -1134,7 +1157,7 @@ Each step ends with tests and a commit. P7 comes first, so that everything of P4
 
 `collect: 'stress'` collects at every call and at every return that has written cells. It also overwrites everything that the collector calls dead with `0x7ffffffc`, an address far outside of the memory: freed cells, dead words of environments, dead arguments of choice points, the free part of the trail, and the global `goal`. A program that reads such a word stops at once. Without this, a wrong table often stays unnoticed, because the old cell is still in its old place.
 
-`test/collector.ts` is 75 lines of TypeScript that do the same work with sets and maps on a copy of the memory: a cell is needed if it can be reached, the order is `sort`, the new address is the index. It shares only the table of live words with the collector, and that is what the stress mode tests.
+`test/collector.ts` is 83 lines of TypeScript that do the same work with sets and maps on a copy of the memory: a cell is needed if it can be reached, the order is `sort`, the new address is the index. It shares only the table of live words with the collector, and that is what the stress mode tests.
 
 **No program may be left out in silence.** Until now `test/random.ts` skipped a program without a word when the engine ended with `out of bounds`. In the stress mode this is exactly what a missing root leads to. The new comparison accepts one reason on the side of the engine, a term that contains itself, and counts every program that it leaves out with the reason.
 
@@ -1190,19 +1213,18 @@ Two things follow for the tests of this ticket:
 
 ### 21.4 Tests that change
 
-On the prototype, 11 of the app's tests fail. I looked at each failure: all of them expect behaviour that this ticket changes on purpose. They get the new expectation, and none is removed. A test ends at its first failed assertion, so what stands behind it has not been checked on the prototype.
+On the prototype, 11 of the app's tests failed. I looked at each failure: all of them expected behaviour that this ticket changes on purpose. They have the new expectation now, and none was removed. The app had 82 tests before the ticket and has 99.
 
-| Test | What it expects today |
+| Test | What it expected before |
 |---|---|
 | `conform`: the outcome of every question | The 17 rows of P4 are listed as missing |
 | `programs`: arithmetic; full areas. `goals`: arithmetic in terms. `prolog`: the engine is closed | `unreachable` for wrong arithmetic and full memory |
 | `link`: what the compiler has no code for. `programs`: what is refused | `foo/1 is not a function here` when the program is compiled |
-| `errors`: `throw/1` ends the run | After an error, asking for more answers gives 0. Now it gives 2 again, because the term stays thrown |
-| `control`: the symbols need their room only if a goal can be a term | The symbol table is left out in some programs. Now it is always there, because an error of arithmetic can name any functor |
+| `control`: the symbols need their room only if a goal can be a term | The symbol table is left out in some programs. It still is, but no longer in a program that computes, because an error of arithmetic can name any functor |
 | `reader`: the clauses of the textbook's reader | 43 clauses in the library, now 54 |
-| `random-goals`: 20 programs on native | More answers than programs. The new generator makes more errors, so 20 programs give 14 answers and 8 errors |
+| `random-goals`: 20 programs on native | More answers than programs. The new generator makes more errors, so there are fewer answers. The test now asks for 0.6 answers and 0.05 errors for each program |
 
-`trailBytes` is an option in six test files and in the message of `src/prolog.ts` for a run that was stopped.
+`trailBytes` was an option in six test files and in the message of `src/prolog.ts` for a run that was stopped.
 
 ## 22. Risks and open questions
 

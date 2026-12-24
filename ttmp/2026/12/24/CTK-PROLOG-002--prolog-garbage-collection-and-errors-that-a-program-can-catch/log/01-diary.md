@@ -517,3 +517,106 @@ The collector is complete. The second pass of `npm test`, with `TK_CHECKS=1`, no
 
 ### Technical details
 - `for t in errors control link; …`: 12, 6 and 8 tests pass, with and without `TK_CHECKS=1`.
+
+## Step 11: What the seven programs pay, and why (design step 13, first part)
+
+`nrev` on WebAssembly executed 12% more instructions than before the ticket, and by time it is about 18% slower. The cause is a limit in V8, and not what the code does. On the way, one change made the predicates smaller, which helps `tak` most.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 6)
+
+**Assistant interpretation:** The coordinator accepts a small cost, and wants the cause of everything that is more than 5% slower, or for `nrev` on WebAssembly more than its share.
+
+**Inferred user intent:** (see Step 6)
+
+**Commit (code):** ca1311e — "prolog: errors and collections that end a function are transfers"
+
+### What I did
+- `scripts/16-before-and-after.ts`: five versions of the seven programs. Before the ticket (`0fcee33`), the collector alone (`4a5192a`), and now, the last two also with `collect: false`. It measures size, instructions (native and WebAssembly), cycles of the ESP32-P4's model, and time. The sources of the two older versions are in `sources/versions`, so it runs in any checkout.
+- An error for full memory, and a result beyond 28 bits, end a function with a transfer to `$no_room` and `$too_large`. They were calls.
+- The slow path of the heap test is one function `$collect/n` for each number of arguments. It was code in every predicate and in every continuation that returns.
+- `gate/75-speed.ts` for the timing on uu.
+
+### Why
+- I compared the modules of `nrev` before and after with parts of V8's optimizer turned off (`--no-wasm-inlining`, `--no-wasm-loop-unrolling`, `--wasm-inlining-max-size`, `--wasm-inlining-factor`).
+
+### What worked
+- Instructions of one run of `nrev`, called as `bench`, in V8 of Node 24.18:
+
+| V8's options | Before | Collector alone, `collect: false` | Collector alone | Now, `collect: false` | Now |
+|---|---:|---:|---:|---:|---:|
+| none | 25,703 | 31,778 | 30,233 | 31,773 | 32,210 |
+| inline only functions up to 400 bytes (the default is 500) | 31,850 | 31,858 | 30,312 | 31,851 | 32,297 |
+| inline up to 2,000 bytes, with more room in the budget | 24,092 | 24,034 | 23,417 | 24,069 | 23,697 |
+
+- So all five versions are the same program for V8 if it inlines `app/3` into itself in all of them, or in none. Before the ticket `app/3` had 499 bytes, one less than the limit. Now it has 513. With the collector, the budget is a second limit: inlining up to 2,000 bytes alone does not help there.
+- `tak` as WebAssembly: 12.8% more instructions than before the ticket when each predicate had the slow path in it, 2.8% now. `primes`: 12.0% and 9.8%.
+
+### What didn't work
+- `meta.noinline` for `$full`, `$throw`, `$error`, `$overflow` and `$collect`. Mid's inliner copies a small function also into cold blocks, and `$full` was one. With this mark `nrev` had 6.2% more instructions than before the ticket instead of 12.2%. With a transfer in place of the call it has 4.4% and needs no mark, so I left the mark out. That Mid's inliner spends its budget on cold calls may be worth a look in a ticket of its own.
+- The first version of the script timed several instances of the same WebAssembly module in one process. V8 shares the code of equal modules, so these were not four builds. Two runs of one version differed by 13% in cycles with the same number of instructions. The counter `ld_blocks_partial.address_alias` was 65 million in one and 1,963 million in the other: loads that seem to depend on an earlier store because the low 12 bits of the addresses are equal. So it depends on where the memory lies. Each time of WebAssembly now comes from six processes.
+
+### What I learned
+- The rest of `primes` (5% native, 15% on RV32) is the frame for the call of `$eval` in a cold block. `remove/3` saved one register at its entry before, and saves four now. This is question 1 of the guide.
+
+### What was tricky to build
+- `$collect/n` gets the table slot of the code behind the collection as its last parameter. RV32 passes eight arguments in registers, and `h`, seven arguments and the slot are nine. So the seventh argument goes through memory there, as those behind the seventh do in every call.
+
+### What warrants a second pair of eyes
+- `collecting` in `src/compile.ts`: which arguments are parameters of `$collect/n`, and which are stored by the caller. The planted mistake "arguments from the eighth on" is about this line.
+- Every predicate has a table slot now, because `$collect/n` jumps to it. Before, only predicates that a goal as a term can call had one. The table of live words has a 0 for them.
+
+### What should be done in the future
+- A predicate whose last goal calls the predicate itself, such as `app/3`, could jump to its own first block. Then no engine has to inline anything to get a loop. I think this is worth more than what this ticket costs. It is not part of P7 or P4.
+
+### Code review instructions
+- `git show ca1311e -- apps/prolog/src/compile.ts`
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 scripts/16-before-and-after.ts size|native|wasm|rv32|time`
+- All tests, checks off: 99 pass, 0 fail (128 s).
+
+## Step 12: A defect that the review of my own code found
+
+An error for full memory was written behind the side area, also when another one was already being thrown. If many `catch/3`, one inside the other, all have no room to take the error, these errors use up the reserve and then the areas behind it.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 6)
+
+**Assistant interpretation:** I read the whole compiler, the collector and `src/side.ts` once more before the last measurements.
+
+**Inferred user intent:** (see Step 6)
+
+**Commit (code):** with this step
+
+### What I did
+- `$full` in `src/side.ts` writes at the place of the term that is being thrown, if there is one.
+- A test in `test/errors.test.ts`. Without the correction it says `8189: 2828 bytes`: 101 errors of 28 bytes.
+- I ran the coordinator's `07-iso-errors-and-long-runs.mjs` on this state: 66 goals, 7 long programs, 5 with a collection at every call, on WebAssembly and native: 0 differences (`sources/18-iso-errors-and-long-runs.txt`).
+
+### Why
+- `$copy` stops 64 bytes in front of the end of the side area. `$full` needs 28 of them. The design assumed that it writes once.
+
+### What worked
+- Reading `WORDS.side` after the run. With a heap of 1 MB, a list of 114,685 elements that stays, and 1,000 levels, the area had 28,028 bytes. Now it has 28.
+
+### What didn't work
+- My first three programs for this did not show it, because they looked at the answers only. The error that the program gets is right for a long time. With the default sizes the area is so large that the environments are full first.
+
+### What I learned
+- The window is small: the list has to leave room for one more call, and less than the 28 bytes of an error.
+
+### What was tricky to build
+- (nothing)
+
+### What warrants a second pair of eyes
+- Is the term that is being thrown always the last one in the side area? Between `$throw` and `'$ball'` only `'$thrown'` and `'$ask'` run, and neither writes there.
+
+### What should be done in the future
+- (nothing)
+
+### Code review instructions
+- `define('full', …)` in `src/side.ts`.
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 --test test/errors.test.ts`: 13 pass, 0 fail.

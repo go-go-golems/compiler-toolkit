@@ -213,3 +213,23 @@ Part B and the merge of both Prolog parts came back finished. I read the compile
 ### What should be done in the future
 
 - Phase 2: CTK-DATALOG-003 (D3, D4) and CTK-PROLOG-002 (P7, P4).
+
+## Step 8: The reports are published, and pull request #141 is open
+
+Both agents wrote their project reports for the vault. I read them against the code and the committed outputs, pinned their links to a commit, and published them. Phase 1 is pull request #141, a draft until the gate and GitHub Actions pass.
+
+### What I did
+
+- "What decides the cost of one new fact in a Datalog database" and "What a Prolog compiler needs when a goal can be a term", both in `Projects/2026/12/24` of go-go-parc.
+- Corrected a sentence that was wrong in the README, in `plan.ts` and in work package D2: an update does not cost what it adds. It costs the matches that its new rows take part in, and an edge with hundreds of matches can add nothing.
+- Corrected my own count in Step 7: 54 goals with a stated outcome, not 58.
+- `npm run gate -- pr`, request r12118. Its verdict is recorded in the pull request.
+- Opened the phase 2 tickets: CTK-DATALOG-003 on `ctk/datalog-003` and CTK-PROLOG-002 on `ctk/prolog-002`.
+
+### What was tricky to build
+
+- The reports link to files of this branch. The links name a commit, so they stay valid when the branch is merged or deleted.
+
+### What should be done in the future
+
+- Find out why native `tak` is 3.6% slower.

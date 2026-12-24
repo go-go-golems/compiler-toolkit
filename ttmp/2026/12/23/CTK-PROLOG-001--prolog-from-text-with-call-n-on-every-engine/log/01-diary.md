@@ -158,6 +158,8 @@ Three questions had numbers as answers: what to link, where to check a goal, and
 ### What I learned
 - The laptop is shared. Times of single runs differ by a fifth and more, so the guide draws conclusions only from large differences.
 
+- qsort on Wasm was slower than before in all three runs of `07-seven-programs.ts` (best times +7, +1 and +11 percent). The other programs change sign or stay within a few percent. The laptop cannot settle this.
+
 ### What was tricky to build
 - The memory map of the board has 48 MB for memories, so the cycle model needs small areas.
 

@@ -886,7 +886,7 @@ The middle part needs an argument. When `$run` is reachable, a goal can come fro
 
 An earlier version compiled every predicate as soon as `$run` was reachable. For the seven programs in one text that gave 215 functions and 59,813 bytes. With the names as the criterion and no other change it was 51 functions and 15,961 bytes. Moving the check of a goal from Prolog into a Mid function (Section 11.4) then gave the numbers of the table.
 
-The seven programs do not become slower. `scripts/07-seven-programs.ts` runs the app before this ticket and the prototype in turns. The best times differ by up to 7 percent in both directions, and the sign changes from one run of the script to the next.
+`scripts/07-seven-programs.ts` runs the app before this ticket and the prototype in turns. On the busy laptop the best times differ by up to 11 percent in both directions, and for most programs the sign changes between runs of the script. One case stands out: qsort on Wasm was slower in all three runs, by 1, 7 and 11 percent, although its code differs by 20 bytes. Whether the seven programs keep their speed is therefore open. Step B6 measures the finished code on the timing machine.
 
 ### 11.4 What a call through a term costs
 
@@ -1156,7 +1156,7 @@ Files: `src/clauses.ts`, `src/link.ts`, `src/library.ts`, `src/goals.ts`, `src/m
 - [ ] **B3. Errors.** `$throw` in `body`, `throw/1` in the library, `Uncaught` through all engines. `Symbols.read` reports a term that is too deep or contains itself (Section 13).
 - [ ] **B4. Goals as terms.** `goals.ts` with `$body`, `$row`, `$extend`, `$indicator`, `$eval`; the area of symbols and the table; `$run`, the starred functions, `$add`; the rest of the library; `$run` in `link.ts`.
 - [ ] **B5. Tools.** `trace.ts`, `test/smaller.ts` (Section 18.4), the generator of `scripts/03-random.ts` in `test/random.ts` and `bench/fuzz.mjs`.
-- [ ] **B6. Measure** size, build time and speed with the scripts of this ticket, on the finished code.
+- [ ] **B6. Measure** size, build time and speed with the scripts of this ticket, on the finished code. The speed of the seven programs needs the timing machine (`tools/bench/uu.sh`), qsort on Wasm first.
 
 The prototype is a starting point for B2 to B4, and the design differs from it in five points: `link.ts` and `goals.ts` are files of their own; the area of symbols is left out if no goal can be a term; `check` works with positions; the unknown predicates are listed in `Compiled.unknown`; and the prototype was written before the shared start, so its patch does not apply on top of it.
 

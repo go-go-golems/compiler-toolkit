@@ -470,7 +470,7 @@ P5 (`81c91c8`) is merged into `ctk/logic-phase-2` as `c2f26b7`. D6 (`7abf0a6`) s
 ### What I did
 
 - Read the code of both packages completely.
-- Wrote `scripts/12-builtins-beside-javascript.mjs`: 18 kinds of questions whose answers are computed in JavaScript (order, sorting, texts, `bagof/3`, lists, arithmetic). 1,020 questions on four ways to run, no difference.
+- Wrote `scripts/12-builtins-beside-javascript.mjs`: 18 kinds of questions whose answers are computed in JavaScript (order, sorting, texts, `bagof/3`, lists, arithmetic). 900 questions on four ways to run (this said 1,020 until step 28; `sources/11` has 180 + 300 + 420), no difference.
 - Ran scripts 07 and 10 on the new code: no difference.
 - Gave `scripts/11-larger-graphs-with-removals.mjs` the option `linear`. On the committed code: 418 batches with 828 repairs, 29 relations that grew in the middle, 360 old snapshots, nothing wrong. This is a small number, because each database compiles a module for seconds on the busy laptop. The big round runs it longer.
 
@@ -589,3 +589,30 @@ CTK-PROLOG-003 part B is finished (`82fd20c`) and merged as `1267400`. With it, 
 
 - The first version of script 17 had two mistakes of mine: `catch/3` around a table without rows fails, and a placeholder fact that the model did not know. Both looked like defects of the engine until I read the program.
 
+
+## Step 28: The big round has passed, and both halves of phase 4 are built
+
+All long random runs of phases 2 and 3 ended without a difference: 358 on x86-64 and 84 as machine code on AArch64. The report on phase 3 is in the vault. Tables (CTK-PROLOG-004) and goals that wait (CTK-PROLOG-005) are finished, each on its branch, and `ctk/logic-phase-4` has all of phase 4. Together they are wrong in a way that neither was alone, which is a ticket of its own, CTK-PROLOG-006.
+
+### Prompt Context
+
+**User prompt (verbatim):** "tell the agents to not over test, no need to run full test suites, only what they care about"
+
+**Assistant interpretation:** Agents run single tests by name for what they change. The full suites run once, on the combined code. My own planted-mistake runs for the big round end here, too.
+
+### What I did
+
+- Told both agents, who stopped their full runs, and stopped my own run of CTK-PROLOG-003 `scripts/34-planted-mistakes.ts` on the merged tree. It had 14 of 25 rows by then. Not repeated on the merged tree: the planted mistakes of CTK-PROLOG-002, CTK-DATALOG-003 and CTK-DATALOG-004.
+- bling gave the suite only 2 of its 10 cores for over half an hour. I cancelled `r12472` when all of x86-64 had passed (460 items) and made a suite for AArch64 of the 84 items that are machine code, because everything else gets the same input as on x86-64. `r12485`: 84 of 84 in 5 minutes on 8 cores. I did not find out why the first request stayed at 2.
+- Published "What must be certain before something is taken away" (phase 3), "When a question that asks itself has all its answers" (CTK-PROLOG-004) and "How a compiled clause stops for a goal that it does not contain" (CTK-PROLOG-005), and uploaded both guides as built.
+- Checked the correction of the cut in a table row (`7e65759`) with my program: the same output on both engines, with and without a collection at every call.
+- Submitted `r12487`, the final check of phases 2 and 3, as a narrowed checkpoint: no file in `packages/` changes, so AGENTS.md asks for the suites that the change reaches (apps/datalog, apps/prolog, apps/sqlite, apps/hm, tools/gate, logic/textbook) on both machines instead of `pr`.
+
+### Corrections of sources
+
+The author of the phase 3 report found these: step 22 said 1,020 questions, and the output has 900; the guide of CTK-DATALOG-004 had only the prototype's number for the chain that is cut (3.7), and the finished code has 3.35. In step 25, the list of what the scripts do not see lacks two of the eight mistakes: "copied twice" for script 07, and negated goals in front of the pivot for script 11, which script 13 sees. The README of apps/prolog and the head of `store.ts` say that a removed clause is given back "as soon as" no call can read it. It waits until `$settle` runs next. That is corrected on `ctk/logic-phase-4`, so that the tree under test does not change.
+
+### What didn't work
+
+- `sed 's/\bWAIT\b/BAR/g'` over all sources, to give the kind of cell one name in both halves, also renamed the layout `WAIT` of a waiting goal in `tables.ts`. The type check found it.
+- The merge of the two halves passes the type check, and 14 of my 14 small programs with both features were wrong or crashed. Both had a goal `'$wait'/2` and a function `$waiting` with different meanings.

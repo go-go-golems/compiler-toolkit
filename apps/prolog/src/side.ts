@@ -9,7 +9,7 @@ import { CHOICE, ENV, FINDALL, G, library, unboxed } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
 
 export interface Side {
-  /** (term) -> the address of a list cell [Copy], at the end of the side area; or 0 if there is no room */
+  /** (term, term) -> the address of two cells at the end of the side area, with copies of both terms; or 0 if there is no room */
   copy: number;
   /** (term) -> 0. The run goes on in the choice point that is the newest one then */
   throw: number;
@@ -27,19 +27,19 @@ const LAST = 64;
 
 /** `catcher`: the table slot of the code behind the goal of catch/3, and the word of its environment that has the choice point */
 export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, catcher?: { slot: number; word: number }): Side {
-  const { f, define } = library<Side>(p, rt, { copy: ['$copy', 1], throw: ['$throw', 1], full: ['$full', 0], error: ['$error', 1], push: ['$push', 2], fetch: ['$fetch', 2] });
+  const { f, define } = library<Side>(p, rt, { copy: ['$copy', 2], throw: ['$throw', 1], full: ['$full', 0], error: ['$error', 1], push: ['$push', 2], fetch: ['$fetch', 2] });
   const NIL = symbols.constant('[]');
 
   // Copy breadth first, without a stack: `scan` runs over the cells that are copied and not yet corrected. A block or a variable
   // that has been copied leads to its copy until the end, so what is there twice is copied once, and a term that contains itself
   // becomes one that contains itself. The notes behind the trail say what stood there.
-  define('copy', (c, x0) => {
+  define('copy', (c, x0, y0) => {
     const { b } = c, start = c.word(at.side), limit = c.i(at.bits - LAST), base = c.get(G.tr);
     const above = (x: V) => b['i32.ge_u'](x, c.i(at.sides)), isMoved = (x: V, tag: number) => b['i32.and'](c.eq(c.tag(x), tag), above(x));
     const full = c.cold(() => c.label('full', ['i32']));
     c.branchOut(b['i32.gt_u'](c.add(start, 8), limit), full, base);
     c.store(start, x0);
-    c.store(start, c.i(NIL), 4);
+    c.store(start, y0, 4);
     /** put back what stood there, the last note first */
     const back = (notes: V) => c.loop('note', [notes], ([n], out) => {
       c.branchOut(c.eq(n, base), out);
@@ -125,7 +125,7 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
     c.ret(c.i(0));
   };
   define('throw', (c, x) => {
-    const ball = c.call(f.copy, x), full = c.cold(() => c.label('full'));
+    const ball = c.call(f.copy, x, c.i(NIL)), full = c.cold(() => c.label('full'));
     c.need(ball, full);
     unwind(c, ball);
     c.bind(full);
@@ -148,7 +148,7 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
   });
 
   define('push', (c, x, s) => {
-    const cell = c.call(f.copy, x), full = c.cold(() => c.label('full'));
+    const cell = c.call(f.copy, x, c.i(NIL)), full = c.cold(() => c.label('full'));
     c.need(cell, full);
     c.store(c.load(s, FINDALL.last), c.add(cell, LIS));
     c.store(s, c.add(cell, 4), FINDALL.last);

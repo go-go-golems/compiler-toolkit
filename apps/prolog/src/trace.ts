@@ -16,7 +16,7 @@ export interface Call {
 }
 /** The first calls of the newest run of a program that was compiled with the option `trace`. */
 export function trace({ at, names }: Compiled, engine: Engine): Call[] {
-  if (at.log === at.sides) throw Error('there are no notes: compile the program with the option trace');
+  if (at.log === at.procs) throw Error('there are no notes: compile the program with the option trace');
   const dv = engine.memory(), word = (a: number) => dv.getInt32(a, true), calls: Call[] = [];
   for (let a = at.log; a < word(at.noted); a += NOTE)
     calls.push({ name: names.functions[word(a)], cp: names.slots[word(a + 8)], e: (word(a + 4) - at.env) / 4, b: (word(a + 12) - at.choice) / 4, tr: (word(a + 16) - at.trail) / 4, h: (word(a + 20) - at.heap) / 4 });

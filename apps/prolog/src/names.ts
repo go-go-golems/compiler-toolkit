@@ -54,7 +54,7 @@ export interface Names {
   found: number;
 }
 
-export function names(p: ProgramBuilder, rt: Runtime, at: Areas, symbols: Symbols, out: { readonly full: number }, none: () => number): Names {
+export function names(p: ProgramBuilder, rt: Runtime, at: Areas, symbols: Symbols, out: { readonly full: number }, none: number): Names {
   const { f, define } = library<Names>(p, rt, {
     text: ['$text_of', 1], order: ['$text_order', 2], symbol: ['$symbol', 2], hash: ['$hash', 1], index: ['$index', 0], atom: ['$atom', 0], begin: ['$begin', 0], add: ['$add_char', 1],
     char: ['$char', 2], code: ['$code', 2], length: ['$length', 1], put: ['$put', 1], put_code: ['$put_code', 1], put_atom: ['$put_atom', 3], found: ['$found', 3],
@@ -90,7 +90,7 @@ export function names(p: ProgramBuilder, rt: Runtime, at: Areas, symbols: Symbol
       return [c.load(r, SYM.next)];
     });
     const r = take(c, full), cell = b['i32.or'](b['i32.shl'](b['i32.or'](b['i32.shl'](c.add(r, -at.symbols), c.i(4)), n), c.i(4)), c.i(FUN));      // the row number is (r - at.symbols) / 16
-    c.store(r, c.i(none()), SYM.slot); c.store(r, name, SYM.name); c.store(r, c.load(first, SYM.next), SYM.next); c.store(r, cell, SYM.cell);
+    c.store(r, c.i(none), SYM.slot); c.store(r, name, SYM.name); c.store(r, c.load(first, SYM.next), SYM.next); c.store(r, cell, SYM.cell);
     c.store(first, r, SYM.next);
     c.goto(found, cell);
     c.ret(c.bind(found)[0]);
@@ -141,7 +141,7 @@ export function names(p: ProgramBuilder, rt: Runtime, at: Areas, symbols: Symbol
     });
     c.branchOut(b['i32.gt_u'](end, c.i(at.heap - SPARE)), full);
     const r = take(c, full), cell = b['i32.or'](c.add(r, -at.symbols), c.i(ATOM));
-    c.store(r, c.i(none()), SYM.slot); c.store(r, cell, SYM.name); c.store(r, c.i(0), SYM.next); c.store(r, text, SYM.cell);
+    c.store(r, c.i(none), SYM.slot); c.store(r, cell, SYM.name); c.store(r, c.i(0), SYM.next); c.store(r, text, SYM.cell);
     c.store(text, c.load(bucket), TEXT.next); c.store(text, cell, TEXT.cell);
     c.store(bucket, text);
     c.setWord(at.nextText, end);
@@ -196,15 +196,15 @@ export function names(p: ProgramBuilder, rt: Runtime, at: Areas, symbols: Symbol
 }
 
 /**
- * The tables as they stand in memory when the run begins. `slots` has the predicates that a goal can reach, and `$none/1` for all
- * others. `texts`: are the characters of the atoms needed, too?
+ * The tables as they stand in memory when the run begins. `slots` has the predicates that a goal can reach, and `none` is the slot
+ * for all other names. `texts`: are the characters of the atoms needed, too?
  */
-export function tables(symbols: Symbols, slots: ReadonlyMap<string, number>, at: Areas, texts: boolean): { at: number; bytes: Uint8Array }[] {
+export function tables(symbols: Symbols, slots: ReadonlyMap<string, number>, at: Areas, texts: boolean, none: number): { at: number; bytes: Uint8Array }[] {
   const { names } = symbols, row = (n: number) => at.symbols + SYM.size * n;
   for (const key of slots.keys()) { const { name, arity } = split(key); symbols.intern(name, arity); }
   for (const { name } of names) symbols.intern(name);     // the list grows while it is read: a name without a row gets one
   if (row(names.length) > at.texts) throw Error(`the program has ${names.length} names: more than symbolBytes has room for`);
-  const words = new Int32Array(names.length * SYM.size / 4), last = new Map<string, number>(), none = slots.get('$none/1') ?? 0, chars: number[] = [];
+  const words = new Int32Array(names.length * SYM.size / 4), last = new Map<string, number>(), chars: number[] = [];
   names.forEach(({ name, arity }, n) => {
     const atom = symbols.atom(name);
     words.set([slots.get(`${name}/${arity}`) ?? none, atom, 0, arity ? symbols.functor(name, arity) : texts ? at.records + 4 * chars.length : atom], 4 * n);

@@ -51,6 +51,13 @@ export const SUMMARIES: Readonly<Record<string, string>> = {
   'findall/3': 'Collect copies of a term, one for each answer of a goal.',
   'bagof/3': 'The same, but fail without an answer, and give a list for each value of the variables that occur only in the goal. V^Goal: not of V.',
   'setof/3': 'The same as bagof/3 with sorted lists, in which each element occurs once.',
+  'dynamic/1': 'From now on these predicates, such as p/1, can change.',
+  'assertz/1': 'Add a copy of a clause behind the others of its predicate.',
+  'asserta/1': 'Add a copy of a clause in front of the others of its predicate.',
+  'retract/1': 'Remove the first clause that can be made equal to this one, and on going back the next one.',
+  'retractall/1': 'Remove all clauses whose head can be made equal to this one.',
+  'abolish/1': 'Remove a predicate such as p/1 with all its clauses.',
+  'clause/2': 'Read the clauses of a predicate that can change: head and body.',
   'true/0': 'Succeed.',
   'fail/0': 'Fail.',
   'false/0': 'Fail.',
@@ -159,6 +166,51 @@ call_continuation(L) :- '$resume'(L).
 '$again'(L) :- '$resume'(L).
 '$guarded'(['$catch'(C, R)|L]) :- catch('$again'(L), C, R).
 
+'$stored'(G) :- '$first'(G, R, T), !, '$barrier'(B), '$next'(R, T, G, N), '$run_clause'(N, R, T, G, B).
+'$stored'(G) :- '$changes'(G), !, fail.
+'$stored'(G) :- '$none'(G).
+'$run_clause'(0, R, _, G, B) :- !, '$fetch'(R, G, Body), '$goal'(Body, B).
+'$run_clause'(_, R, T, G, B) :- '$open'(T), '$fetch'(R, G, Body), '$goal'(Body, B).
+'$run_clause'(R, _, T, G, B) :- '$next'(R, T, G, N), '$run_clause'(N, R, T, G, B).
+'$read_clause'(0, R, _, H, B, R) :- !, '$fetch'(R, H, B).
+'$read_clause'(_, R, T, H, B, R) :- '$open'(T), '$fetch'(R, H, B).
+'$read_clause'(R, _, T, H, B, F) :- '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F).
+
+clause(H, B) :- integer(B), !, '$head'(H), '$may'(callable, B).
+clause(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, _).
+clause(H, _) :- '$head'(H), '$static'(H), '$fixed'(access, private_procedure, H).
+asserta(C) :- '$clause'(C, H, B), '$add_clause'(B, H, 0).
+assertz(C) :- '$clause'(C, H, B), '$add_clause'(B, H, 1).
+'$add_clause'(B, H, Z) :- '$body'(G, B), '$put_clause'(G, H, Z).
+'$put_clause'('$wrong'(G), _, _) :- !, throw(error(type_error(callable, G), _)).
+'$put_clause'(_, H, _) :- '$static'(H), !, '$fixed'(modify, static_procedure, H).
+'$put_clause'(G, H, Z) :- '$insert'(H, G, Z).
+retract(C) :- '$clause'(C, H, B), '$retract'(H, B).
+'$retract'(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F), '$erase'(F).
+'$retract'(H, _) :- '$static'(H), '$fixed'(modify, static_procedure, H).
+retractall(H) :- '$head'(H), '$retractall'(H).
+'$retractall'(H) :- '$retract'(H, _), fail.
+'$retractall'(H) :- '$declare'(H).
+dynamic(P) :- var(P), !, throw(error(instantiation_error, _)).
+dynamic((P , Q)) :- !, dynamic(P), dynamic(Q).
+dynamic([P|Q]) :- !, dynamic(P), dynamic(Q).
+dynamic([]) :- !.
+dynamic(P) :- '$named'(P, H), '$dynamic'(H).
+'$dynamic'(H) :- '$static'(H), !, '$fixed'(modify, static_procedure, H).
+'$dynamic'(H) :- '$declare'(H).
+abolish(P) :- '$known'(P), '$named'(P, H), '$abolish'(H).
+'$abolish'(H) :- '$retract'(H, _), fail.
+'$abolish'(H) :- '$forget'(H).
+
+'$clause'(C, _, _) :- var(C), !, throw(error(instantiation_error, _)).
+'$clause'((H :- B), H1, B1) :- !, H1 = H, B1 = B, '$head'(H).
+'$clause'(H, H, true) :- '$head'(H).
+'$head'(H) :- callable(H), !.
+'$head'(H) :- '$must'(callable, H).
+'$fixed'(Action, Type, H) :- '$indicator'(I, H), throw(error(permission_error(Action, Type, I), _)).
+'$named'(N / A, H) :- !, '$known'(N), '$known'(A), '$may'(integer, A), '$may'(atom, N), functor(H, N, A).
+'$named'(P, _) :- throw(error(type_error(predicate_indicator, P), _)).
+
 X = X.
 true.
 fail :- fail.
@@ -195,6 +247,7 @@ unify_with_occurs_check(X, Y) :- '$unify_checked'(X, Y).
 '$is'(integer, X) :- integer(X).
 '$is'(number, X) :- number(X).
 '$is'(compound, X) :- compound(X).
+'$is'(callable, X) :- callable(X).
 '$natural'(X) :- var(X), !.
 '$natural'(X) :- X >= 0, !.
 '$natural'(X) :- throw(error(domain_error(not_less_than_zero, X), _)).

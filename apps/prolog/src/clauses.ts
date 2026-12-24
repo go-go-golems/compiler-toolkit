@@ -10,10 +10,12 @@ export const COMPARE: Readonly<Record<string, string>> = {
 };
 /** what kind of term it is */
 const KINDS = ['var/1', 'nonvar/1', 'atom/1', 'number/1', 'integer/1', 'float/1', 'atomic/1', 'compound/1', 'callable/1'];
-/** goals that only look */
-export const TESTS = new Set([...KINDS, ...Object.keys(COMPARE).map(o => o + '/2'), ...Object.keys(DIRECT).filter(key => DIRECT[key].kind === 'test')]);
+/** goals that only look. `$first` begins a call that reads clauses, and nobody sees that if a goal behind it fails */
+export const TESTS = new Set([...KINDS, '$static/1', '$changes/1', '$first/3', ...Object.keys(COMPARE).map(o => o + '/2'), ...Object.keys(DIRECT).filter(key => DIRECT[key].kind === 'test')]);
+/** goals that read or change clauses while the program runs (store.ts). A program that can reach none of them has no store */
+export const STORED = new Set(['$first/3', '$next/4', '$open/1', '$fetch/3', '$erase/1', '$insert/3', '$static/1', '$changes/1', '$declare/1', '$forget/1']);
 /** goals that are not calls, for programs and for the library. `$add` has one argument more than the call/N that it is for */
-const INLINE = new Set([...TESTS, ...Object.keys(DIRECT), '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2',
+const INLINE = new Set([...TESTS, ...STORED, ...Object.keys(DIRECT), '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2',
   '$throw/1', '$leave/2', '$thrown/0', '$in_findall/1', '$ask/0', '$ball/2', '$side/1', '$push/2', '$ask/1', '$room/1', '$answers/2', '$needs/1',
   ...[2, 3, 4, 5, 6, 7, 8].map(n => `$add/${n + 1}`)]);
 /** the expressions of a goal that computes */
@@ -67,6 +69,11 @@ export function checkGoals(goals: readonly Term[], at?: Position): void {
 }
 /** the constructs that a cut reaches through, up to the clause around them */
 const OPEN = new Set([',/2', ';/2', '->/2']);
+/** The body of a clause as one term, as `$body` makes it at run time: a variable in the place of a goal is `call` of it. */
+export function asBody(goals: readonly Term[]): Term {
+  const convert = (t: Term): Term => t.type === 'var' ? cmp('call', t) : OPEN.has(keyOf(t)) ? cmp((t as { name: string }).name, ...args(t).map(convert)) : t;
+  return goals.length ? goals.map(convert).reduceRight((rest, g) => cmp(',', g, rest)) : con('true');
+}
 /** Can the term be run as a goal? A number inside a control construct is found here, a variable is a goal for later. */
 const isBody = (t: Term): boolean => t.type === 'var' || (OPEN.has(keyOf(t)) ? args(t).every(isBody) : t.type === 'cmp' || typeof t.value === 'string');
 /** the goals that a goal can run, also those that `plain` takes out of the argument of a predicate */

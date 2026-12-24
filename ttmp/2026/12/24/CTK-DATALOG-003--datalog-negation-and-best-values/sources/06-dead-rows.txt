@@ -1,0 +1,21 @@
+dead rows stay until the relation is full
+ batches  dead rows   improve all     one edge         scan   (medians, microseconds in generated code)
+       0          0             -          7.1          5.3
+       1       1022         115.0          6.7          8.2
+       3       3108         179.0          6.6         12.3
+      10      10556         152.9          9.7         24.7
+      30      32256          97.5          7.2         43.6
+     100     109676          85.0          6.4        102.0
+     300     335076          84.9          9.0        310.6
+    1000    1138676          87.8         20.6       1104.8
+more than 65536 dead rows, and more than the valid ones, are left behind
+ batches  dead rows   improve all     one edge         scan   (medians, microseconds in generated code)
+       0          0             -          7.9          6.7
+       1       1022          82.8          7.3          4.7
+       3       3108          77.6          5.3          6.8
+      10      10556          52.6          6.1         14.3
+      30      32256          56.6          3.4         35.4
+     100      42028          64.5          6.5         37.3
+     300      65366          77.5          6.8         37.6
+    1000      56252          80.9          6.6         69.3
+  16 new instances; a batch with one takes 17.3 ms with everything; at most 67732 dead rows

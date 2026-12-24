@@ -27,7 +27,7 @@ attempt('two nodes', 'source(a,0). edge(a,b,1). edge(b,a,-2). ' + one);
 attempt('one of 400 nodes, 4,000 edges, from one', graph(400, 4000, 'edge(n5,n6,3). edge(n6,n7,2). edge(n7,n5,-6). ') + one);
 attempt('the same, all pairs', graph(400, 4000, 'edge(n5,n6,3). edge(n6,n7,2). edge(n7,n5,-6). ') + all, { database: false });
 attempt('100 nodes, 1,000 edges, all pairs', graph(100, 1000, 'edge(n5,n6,3). edge(n6,n7,2). edge(n7,n5,-6). ') + all);
-attempt('a circle of 1,000 nodes, 1 shorter each time', Array.from({ length: 1000 }, (_, k) => `edge(n${k},n${(k + 1) % 1000},${k ? 0 : -1}).`).join(' ') + ' source(n0,0). ' + one);
+attempt('a circle of 1,000 nodes, 1 less each time', Array.from({ length: 1000 }, (_, k) => `edge(n${k},n${(k + 1) % 1000},${k ? 0 : -1}).`).join(' ') + ' source(n0,0). ' + one);
 attempt('two recursive goals', 'edge(a,b,1). edge(b,a,-2). dist(X, Y, min(W)) :- edge(X, Y, W). dist(X, Z, min(C + D)) :- dist(X, Y, C), dist(Y, Z, D).');
 console.log('no circle, but many rounds');
 const line = (n: number) => Array.from({ length: n }, (_, k) => `edge(n${k},n${k + 1},-1).`).join(' ') + ' source(n0,0). ' + one;

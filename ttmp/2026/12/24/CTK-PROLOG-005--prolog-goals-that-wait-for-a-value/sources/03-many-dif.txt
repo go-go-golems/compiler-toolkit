@@ -1,0 +1,9 @@
+Millions of instructions for one run, WebAssembly.
+
+| | N = 500 | N = 1000 | N = 2000 |
+|---|---:|---:|---:|
+| each pair becomes 1, from the front | 45.29 | 136.92 | 506.20 |
+| each pair becomes equal, from the front | 11.82 | 149.19 | 516.87 |
+| each pair becomes 1, from the back | -29.08 | 30.26 | 1.41 |
+| all of the second list are one variable, and the others become equal to it | 38.76 | 172.55 | 561.42 |
+| no dif/2, from the front | -0.08 | 0.33 | 1.12 |

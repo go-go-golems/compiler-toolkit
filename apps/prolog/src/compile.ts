@@ -94,7 +94,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   // A goal that is a term finds a predicate through its row in the symbol table: the slot of a function `p/n *`, which has
   // the same parameters for all predicates and takes the arguments out of the goal.
   const guarded = preds.get('$catch/4')?.rules[0], frame = guarded && [...guarded.slots].find(([v]) => v.name === 'Frame')![1];
-  const out = side(p, rt, at, symbols, guarded && { slot: guarded.next[0], word: frame! }), lib: Goals = goalFunctions(p, rt, at, symbols, out), store: Store = storeFunctions(p, rt, at, lib, out);
+  const out = side(p, rt, at, symbols, guarded && { slot: guarded.next[0], word: frame! }), lib: Goals = goalFunctions(p, rt, at, symbols, out), store: Store = storeFunctions(p, rt, at, lib, out, { index, stress });
   /** what the code behind a table slot reads: for the collector */
   const live = new Map<number, Slot>(), reclaim = p.declare('$collect', ['i32'], ['i32']);
   const slots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));

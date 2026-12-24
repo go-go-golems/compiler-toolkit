@@ -34,7 +34,9 @@ const SOLVE = ` solve(true) :- !.  solve((A, B)) :- !, solve(A), solve(B).  solv
 for (const [name, program, goal, n] of [
   ['compiled', NREV + RANGE, 'range(1, 30, L), loop(20000, L)', 20000], ['stored', `:- dynamic(app/3).  :- dynamic(nrev/2).  ${NREV}${RANGE}`, 'range(1, 30, L), loop(2000, L), clause(app(_, _, _), _)', 2000],
   ['stored, by an interpreter with clause/2', `:- dynamic(app/3).  :- dynamic(nrev/2).  ${NREV}${RANGE}${SOLVE} loop1(0, _).  loop1(N, L) :- N > 0, solve(nrev(L, _)), M is N - 1, loop1(M, L).`, 'range(1, 30, L), loop1(2000, L)', 2000]] as const) {
-  const { e } = make(program, goal), t = Math.min(...[1, 2, 3, 4, 5].map(() => time(() => e.start())));
-  console.log(`reversing 30 elements, ${name}`.padEnd(100), `${(t * 1000 / n).toFixed(1)} µs`);
-  e.close();
+  for (const index of name === 'compiled' ? [true] : [false, true]) {
+    const { e } = make(program, goal, { index }), t = Math.min(...[1, 2, 3, 4, 5].map(() => time(() => e.start())));
+    console.log(`reversing 30 elements, ${name}${index ? '' : ', without the kind of the first argument'}`.padEnd(100), `${(t * 1000 / n).toFixed(1)} µs`);
+    e.close();
+  }
 }

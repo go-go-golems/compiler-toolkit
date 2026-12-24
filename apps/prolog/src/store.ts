@@ -56,8 +56,11 @@ export interface Store {
   settle: number; pop: number; drop: number; visible: number; key: number; allocate: number; release: number; link: number; unlink: number;
 }
 
-/** `row`: the function that finds the row of a goal in the symbol table */
-export function store(p: ProgramBuilder, rt: Runtime, at: Areas, goals: { readonly row: number }, side: { readonly copy: number; readonly full: number }): Store {
+/**
+ * `row`: the function that finds the row of a goal in the symbol table. `index`: pass over the clauses that the first argument
+ * rules out. `stress`: overwrite what is given back, such that a later use shows.
+ */
+export function store(p: ProgramBuilder, rt: Runtime, at: Areas, goals: { readonly row: number }, side: { readonly copy: number; readonly full: number }, { index, stress }: { index: boolean; stress: boolean }): Store {
   const { f, define } = library<Store>(p, rt, {
     first: ['$first_clause', 1], next: ['$next_clause', 3], open: ['$open', 1], bring: ['$bring', 1], insert: ['$insert', 3], erase: ['$erase', 1], proc: ['$proc', 1],
     settle: ['$settle', 0], pop: ['$pop', 1], drop: ['$drop', 1], visible: ['$visible', 3], key: ['$key', 1], allocate: ['$allocate', 1], release: ['$release', 1], link: ['$link', 2], unlink: ['$unlink', 1],
@@ -65,6 +68,8 @@ export function store(p: ProgramBuilder, rt: Runtime, at: Areas, goals: { readon
   const NOW = at.store + STORE.now, READERS = at.store + STORE.readers, CLASSES = at.store + STORE.classes;
   const long = (c: Emit, p: V, offset: number): V => c.b['i64.load'](p, { offset, align: 3 }), setLong = (c: Emit, p: V, v: V, offset: number) => c.b['i64.store'](p, v, { offset, align: 3 });
   const tick = (c: Emit): V => { const now = c.b['i64.add'](long(c, c.i(NOW), 0), c.b['i64.const'](1n)); setLong(c, c.i(NOW), now, 0); return now; };
+  const kind = (c: Emit, goal: V): V => index ? c.call(f.key, goal) : c.i(0);
+  const spoil = (c: Emit, from: V, end: V) => { if (stress) c.loop('spoil', [from], ([a], out) => { c.branchOut(c.eq(a, end), out); c.store(a, c.i(-1)); return [c.add(a, 4)]; }); };
   const never = (c: Emit) => c.b['i64.const'](-1n);
   const when = (c: Emit, x: V, yes: () => void, no = () => {}) => {
     const [l, m, done] = ['then', 'else', 'done'].map(n => c.label(n));
@@ -109,10 +114,10 @@ export function store(p: ProgramBuilder, rt: Runtime, at: Areas, goals: { readon
     const reader = c.word(READERS);
     setLong(c, reader, long(c, c.i(NOW), 0), READER.now);
     c.store(reader, proc, READER.proc);
-    c.ret(c.call(f.visible, c.load(proc, PROC.first), reader, c.call(f.key, goal)));
+    c.ret(c.call(f.visible, c.load(proc, PROC.first), reader, kind(c, goal)));
     c.bind(no); c.ret(c.i(0));
   });
-  define('next', (c, r, reader, goal) => c.ret(c.call(f.visible, c.load(r, REC.next), reader, c.call(f.key, c.deref(goal)))));
+  define('next', (c, r, reader, goal) => c.ret(c.call(f.visible, c.load(r, REC.next), reader, kind(c, c.deref(goal)))));
 
   // If the call goes on with its next clause, it keeps its reader, and with it what waits for it: that can be the clause which it reads now.
   define('open', (c, reader) => {
@@ -171,6 +176,7 @@ export function store(p: ProgramBuilder, rt: Runtime, at: Areas, goals: { readon
       c.call(f.drop, r);
       return [next];
     });
+    spoil(c, reader, c.add(reader, READER.size));
     c.ret(c.i(0));
   });
 
@@ -322,6 +328,7 @@ export function store(p: ProgramBuilder, rt: Runtime, at: Areas, goals: { readon
   // Two free blocks never stand side by side.
   define('release', (c, x) => {
     const { b } = c, right = c.label('right', ['i32']), left = c.label('left', ['i32', 'i32']), size = c.add(c.load(x, REC.size), -1), y = c.add(x, size), z = c.load(x, REC.left);
+    spoil(c, c.add(x, LEAST), y);
     c.branchOut(isUsed(c, y), right, size);
     const more = c.load(y, REC.size);
     c.call(f.unlink, y);

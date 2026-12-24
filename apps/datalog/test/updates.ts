@@ -124,19 +124,19 @@ export function maintain(seed: number, programs: number, features: Features = {}
         }
       }
       const apply = (b: Batch) => { for (const { name, row, present } of batch) b[present ? 'insert' : 'remove'](name, ...row); };
-      if (memory) {
+      beside: if (memory) {
         const db = memory, told = `linear memory, share ${share} ${what}`, program = g.set('strategy', chosen).get('program'), { version } = db.report, late = db.past.length ? limits(db, program, share) : () => [], error = k ? attempt(() => db.apply(apply)) : undefined;
         if (error instanceof Error && !(fresh instanceof Error)) {
           assert.match(error.message, /too large/, told);
           memory = undefined;
-          break;
+          break beside;
         }
         assert.equal(error instanceof Error, fresh instanceof Error, `${error} ${told}`);
         assert.equal(db.report.version, version + (k && !(fresh instanceof Error) ? 1 : 0));
         assert.deepEqual(stateOf(db, names), state, told);
         if (db.past.length) assert.deepEqual([...rememberedInMemory(db, program)], [], told);
         for (const name of names) snapshots.push({ snapshot: db.relation(name), rows: state[name][0], what: name + ' ' + told });
-        if (!k || fresh instanceof Error) continue;
+        if (!k || fresh instanceof Error) break beside;
         done.memory++;
         assert.deepEqual([...late()], [], told);
         done['memory restarts'] += db.report.restarts;

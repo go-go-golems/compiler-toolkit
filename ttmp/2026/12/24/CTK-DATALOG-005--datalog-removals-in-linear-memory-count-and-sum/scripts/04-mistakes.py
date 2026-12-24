@@ -47,12 +47,10 @@ MISTAKES = {
   'settle: rows that came back are lost': (M, "          c.goto(back);\n          c.bind(gone);", "          c.goto(gone);\n          c.bind(gone);"),
   'settle: the best value is not compared': (M, "          if (t.best) c.branchOut(b['i32.ne'](c.load(bestOf(c, t, at)), c.load(bestOf(c, t, o))), gone);\n", ""),
   'settle: the row that came back can be dead': (M, "          c.branchOut(dead(c, t, at, c.get(hi(t))), gone);\n", ""),
-  'settle: any row with these columns counts': (M, "          c.branchOut(b['i32.ne'](c.load(c.word(t.links!, at)), c.add(o, 1)), gone);\n", ""),
   'settle: after a restart, only listed rows are looked at': (M, "        c.branch(anew, all, listed);", "        c.branch(c.i(0), all, listed);"),
   # the host
   'ranks are not copied': (L, "      if (area.ranks !== undefined) copy(old.ranks!, area.ranks, 1);\n", ""),
   'matches and the counter of rounds are not copied': (L, "    next.lowered.groups?.forEach(({ at }, g) => words(next.memory, at, 2).set(kept[g]));\n", ""),
-  'insertions come before removals': (L, "Number(a.present) - Number(b.present)", "Number(b.present) - Number(a.present)"),
   'every edit of a fact counts': (L, "edits = [...last.values()]", "edits = [...all]"),
   'changes: the best value is not compared': (L, "const same = (r: number, s: number) => !best ||", "const same = (r: number, s: number) => true ||"),
   'a failed batch leaves its instance in use': (L, "    from.clean = false;\n", ""),

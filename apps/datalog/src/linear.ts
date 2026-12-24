@@ -138,7 +138,7 @@ export class LinearDatabase {
     let from = this.#version, edits: readonly Edit[] = all, ms = 0;
     if (all.some(e => !e.present)) {
       const last = new Map(all.map(e => [e.id + ':' + e.words, e]));
-      edits = [...last.values()].sort((a, b) => Number(a.present) - Number(b.present));
+      edits = [...last.values()];
       if (!from.instance.lowered.groups) {
         const facts = from.instance.lowered.relations.filter(r => r.input).flatMap(area => this.#rows(from, area).map(words => ({ id: area.id, words, present: true })));
         [from, { ms }] = this.#materialize(this.#empty(from.instance.lowered.repairing()), 0, facts);

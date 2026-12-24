@@ -122,12 +122,16 @@ See step 1.
 ### What didn't work
 - `verify-ssa: repair 0: other14 has no terminator`. The label for "a row of another relation" was made although the group has only one.
 - `limits` in `test/heights.ts` found `gave up at 48, and its limit is 49.8`. The module rounded the limit down. It rounds up now.
+- The first `npm test` failed at `gave > 800` in `incremental.test.ts`, 92 of 93 passed. The threshold was right. In `maintain`, a `break` for a sum that is too large for linear memory ended the whole program, so the JavaScript database lost its remaining batches, too. With the `break` corrected, the same seed gives up 998 repairs.
 - Five of my first expectations in `removals.test.ts` were wrong, among them the order of facts: linear memory reads the newest edge first, so `path(a,b)` was not the lowest row.
 - My first run of `04-mistakes.py` was useless, and so was a part of the second. The script copied the source again for each mistake, and I went on editing. It takes one copy at the start now.
 
 ### What I learned
 - Four mistakes were not noticed at first by about 220 random programs and the directed tests. Two of them broke the heap: the random programs never have more than a few rows in it. One left rows of a repair that had given up visible to the next round. The last one made a repair where an insertion was enough. Only `mode` shows that, and only for a negated input, because `settle` corrects the mark of a derived relation. My first test for it used a derived one and did not notice it either. Each has a test now.
-- A fifth one showed that a condition was unnecessary: the hash table may be used for best values that still improve. A match that it leaves out uses a value that has been replaced already. The code is simpler without the condition.
+- Three others changed nothing, because the code that they broke was not needed. It is gone:
+  - The hash table may be used for best values that still improve. A match that it leaves out uses a value that has been replaced already.
+  - `settle` need not test the link of the row that it finds. A lost row was the newest with its columns, so a valid one that is there now can only be a copy.
+  - The host need not sort the removals of a batch before its insertions.
 
 ### What was tricky to build
 - `matches` after a repair that gives up while it puts rows back. The rows that are back already lie behind the old `hi`. If a restart only moves `base`, the first round reads them as new rows.

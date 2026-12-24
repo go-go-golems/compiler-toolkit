@@ -493,7 +493,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     c.bind(full);
     b.unreachable();
   })]) : []);
-  // remove(row): the host calls it before the first `insert` of the batch.
+  // remove(row): the host has made sure that a batch has only one edit for each fact.
   if (repairs) for (const t of tables) if (t.input) exported('remove ' + t.name, t.arity, [], (c, ...xs) => {
     const found = c.label('found'), absent = c.label('absent'), { r } = search(c, t, xs, found, absent);
     c.bind(found);
@@ -657,12 +657,11 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
         c.bind(more);
         c.goto(done);
       } else {
-        // Has o come back? Its slot leads to a valid row that links to it and has the same value.
+        // Has o come back? It was the newest row with its columns. So if one is valid now, it is a copy, or has a better value.
         const sift = (o: V) => {
           const back = c.label('back'), gone = c.label('gone'), found = c.label('found'), { r } = search(c, t, keyOf(t, columns(c, t, o)), found, gone);
           c.bind(found);
           const at = c.add(r, -1);
-          c.branchOut(b['i32.ne'](c.load(c.word(t.links!, at)), c.add(o, 1)), gone);
           c.branchOut(c.less(at, c.get(base(t))), gone);
           c.branchOut(dead(c, t, at, c.get(hi(t))), gone);
           if (t.best) c.branchOut(b['i32.ne'](c.load(bestOf(c, t, at)), c.load(bestOf(c, t, o))), gone);

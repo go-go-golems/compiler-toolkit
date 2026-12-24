@@ -209,7 +209,7 @@ A group that reads `path` has to know two things after `path` was repaired: whic
 
 **Lost rows.** Each relation has a list of row numbers. `remove`, a repair, and a better value append to it. When a group that was repaired is finished, `settle R` drops those that came back. In a group that started again, it makes the list from all rows of the version before.
 
-`settle` decides from the state at the end of the group and from nothing that was noted on the way. A row *o* has come back if the slot of its columns leads to a row *r* that is valid now, `link[r]` leads to *o*, and both have the same best value. A note would not do: a best value can go out with 10, come back with 10, and then a round finds 5.
+`settle` decides from the state at the end of the group and from nothing that was noted on the way. A row *o* has come back if the slot of its columns leads to a row that is valid now and has the same best value. *o* was the newest row with its columns, so this one is a copy from this batch. A test of its link would find nothing else. A note would not do: a best value can go out with 10, come back with 10, and then a round finds 5.
 
 The number of rows then says whether there is anything new: `valid now = valid before - lost + new`. If there is nothing new, `settle` moves `start` up to `n`, and later groups do not look at the copies at all.
 
@@ -311,7 +311,7 @@ A group cannot be repaired if a rule ignores a best value of its own group (`Com
 
 **A failed batch** ends in the state before it, as today. If it was the first one with a removal, the plain module stays, too.
 
-**Order in a batch.** The last edit of a fact counts, as in the JavaScript database. The host applies removals before insertions. So the first loss of an input comes before its first new row, and the number that is used up is always `end`.
+**Order in a batch.** The last edit of a fact counts, as in the JavaScript database. The order of different facts does not matter. If a row comes in before the first one goes out, it has the number `end`, and no number needs to be used up: the new row makes `hi` larger than `end`, as in the case of a better value.
 
 ## 10. When to give up
 

@@ -219,6 +219,8 @@ tokenize(text):
 
 The order carries meaning: `0'a` has to be tried before `0`, and `end` before `name`, because `.` is also a symbol character. A number with a fraction (`1.5e3`) is recognised and refused with its position, because the engine has no floats yet.
 
+**As built.** The parser takes the tokens one at a time, so the first mistake of the text is the one that is reported. `tokenize` returns all of them, for tests. Two texts are read differently from the textbook, whose reader is wrong about them: `'\x41\'` is the name `A`, and a comment without an end is an error.
+
 ### 4.2 Operators
 
 An operator has a name, a **priority** from 1 to 1200, and a **type** that says where its arguments stand. In the type, `f` is the operator. `x` is an argument whose priority must be lower than the operator's, and `y` is an argument whose priority may be equal.
@@ -233,6 +235,8 @@ An operator has a name, a **priority** from 1 to 1200, and a **type** that says 
 The priority of a term is the priority of its outermost operator. A term in brackets, a constant, a variable and an ordinary structure have priority 0. A low priority binds tightly.
 
 `:- op(700, xfx, likes).` is a **directive**: a goal that is carried out while the text is read. It changes the table of operators for the clauses behind it. Three directives are supported in this ticket: `op/3`, `dynamic/1`, and `set_prolog_flag(double_quotes, chars | codes | atom)`. Any other one is refused with its position, because running it would need built-in predicates that do not exist yet.
+
+**As built.** `:- dynamic p/1, q/2.` is read without brackets. `dynamic` is an operator at this one place only, because the standard's table does not have it, and `writeq(dynamic(a))` would change otherwise. A `SourceError` for a directive has the position of the clause.
 
 ### 4.3 The parser
 
@@ -366,6 +370,8 @@ export interface Engine {
 | `native` | x86-64 or AArch64 machine code in a shared library | speed |
 | `rv32` (new) | RISC-V code on an emulator | testing the code for the ESP32-P4, counting cycles |
 
+**As built.** `memory()` of the `native` engine copies a page of 64 KB when something in it is read. Before, an answer copied all areas, which took 1.1 seconds with the default sizes, and takes 2 ms now.
+
 ### 5.4 The RV32 engine
 
 The backend and the emulator exist. An engine needs four steps:
@@ -408,6 +414,8 @@ Both names are dead code. With both removed, the app and the backend type-check.
 | primes to 98 | 115,810 | 116,083 | 9,732 B |
 
 `heapTop` is an option of the compiler that says where the top of the heap travels between functions. The roadmap asks which choice is better on RV32: it makes less than one percent.
+
+**As built.** The engine of part A gives the same cycles. Its code is 12 to 36 bytes smaller than in the table, which was made with the prototype.
 
 **Keeping it out of `npm test`.** The repository runs the emulator only on request. The engine is therefore a module of its own, `src/rv32.ts`, with its own entry in `package.json` (`@go-go-golems/ctk-prolog/rv32`). It is not in the record `engines`, so nobody loads the backend and the emulator, which takes 0.6 seconds, without asking for them. A caller passes the function as the engine (Section 12.1). Its checks are a script, `test/rv32.ts`, whose name does not end in `.test.ts`, so the pattern of `npm test` does not match it. `npm run rv32 -w apps/prolog` runs it. The gate's configuration does not mention it.
 
@@ -1009,6 +1017,13 @@ export const prolog: {
 - **An infinite search blocks.** A run cannot be interrupted between two answers in this ticket.
 - **`Uncaught` gets a readable message** here: `uncaught error: type_error(callable, (fail,1))`, written with the program's operators.
 
+**As built.**
+
+- The text of an answer leaves out a variable of the goal that has no value, and of several that were made equal the first name counts: `X = Y` has the answer `Y = X`. The conformance table asks for these texts. `bindings` has all variables of the goal.
+- `all()` fills `Uncaught.found`. `next()` leaves it empty: its caller has these answers already, and a search without an end would keep all of them.
+- An error of the engine is wrapped in an `Error` with the sentence of Section 15, and the original is its `cause`.
+- `query` and `compile` pass the goal to `check` as the body of a clause, so the message for `p, 1` comes from there, with line 1, column 1.
+
 ### 12.4 Compiling a program once
 
 Each query compiles its program again. If that becomes a cost, the program can be compiled once with every predicate callable, and a query then becomes a term that the host writes into memory and runs with `call/1`. The interface above allows this change: `query` already takes text and gives answers, and nobody can observe when the compiler runs. It is not part of this ticket, because it would give up the linking of Section 11.2 and the inline code for the query's own goals.
@@ -1020,7 +1035,7 @@ node --conditions=ctk-source --stack-size=4000 bin/prolog.mjs FILE [GOAL]
      [--engine mid|wasm|native|rv32] [--limit N] [--plan none]
 ```
 
-With a goal it prints one answer per line, then `no` if there was none, and exits with 1 for an error in the text or an uncaught error. Without a goal it reads goals from the terminal, one per line. It uses only the public interface.
+With a goal it prints one answer per line, then `no` if there was none, and exits with 1 for an error in the text or an uncaught error. It prints `...` when the limit has stopped it. Without a goal it reads goals from the terminal, one per line. It uses only the public interface.
 
 ## 13. Existing limits that stay
 
@@ -1208,6 +1223,8 @@ The test names each row that is expected to fail with the package that will fix 
 
 The comparison of the prototype with the complete system: 998 of 1,000 random programs on Wasm, 199 of 200 on x86-64 and 300 of 300 on the interpreter, with no difference. The three others were left out, because they had no end or a term that contains itself.
 
+**As built.** Part A alone answers 90 rows, 42 of them on the engine. The group "quoted text" gives 4 rows that the table above does not have, because P2's reader carries out `set_prolog_flag(double_quotes, ...)`. Part B adds 24, so 114 of 210 are expected at the end. `test/conform.test.ts` lists the other 96 rows and the 24 of part B by package: 17 for P4, 56 for P5, 14 that need floats and 9 that need modules.
+
 ### 18.4 When a random program fails
 
 `test/smaller.ts` makes a failing program small. It knows nothing about the failure except a function that says whether a program still fails:
@@ -1262,6 +1279,21 @@ export function writeq(t: Term, options?: WriteOptions): string;
 export function writeCanonical(t: Term, options?: WriteOptions): string;
 export function naming(): (v: Var) => string;                      // _A, _B, ...
 ```
+
+**As built.** These came in addition:
+
+```ts
+class Operators {
+  // carries out op/3, or returns what is wrong: in words, and as the error term of the standard
+  declare(args: readonly Term[]): Mistake | undefined;
+}
+interface Fixity extends Operator { readonly left?: number; readonly right?: number }
+interface Mistake { readonly message: string; readonly error: Term }
+export function conjuncts(t: Term): Term[];                        // the goals of a body
+export function writeBinding(x: string, t: Term, options?: WriteOptions): string;  // X = t
+```
+
+`writeCanonical` has only the option `name`.
 
 ### 19.2 New functions of the compiler
 

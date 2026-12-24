@@ -19,6 +19,35 @@ It is the start of a compiler, and what a Prolog system needs around it is missi
 - A cut that removes choice points leaves their entries on the trail, so a very long loop with such a cut fills it.
 - `$unify` calls itself for every argument but the last. Two terms that are nested very deeply in another argument can use up the host's stack.
 
+## From text
+
+```ts
+import { prolog } from '@go-go-golems/ctk-prolog';
+
+const program = prolog.open(`
+  :- op(700, xfx, likes).
+  ann likes tea.
+  bob likes milk.
+  bob likes tea.
+`);
+for (const answer of program.query('Who likes tea')) console.log(String(answer));     // Who = ann, then Who = bob
+```
+
+- `open` reads the text. A mistake is a `SourceError` with its line and column. `program.predicates`, `program.operators` and `program.clauses` show what was read, and nothing is compiled for that.
+- `query` reads the goal. The program is compiled and the engine is made when the first answer is asked for, and each further answer is searched when it is asked for. A query has an engine of its own, which is closed at the end, by an error, by leaving the loop, and by `first()`, `all(limit)` and `close()`.
+- An answer has `bindings`, a map from names to terms, and its text can be read as a goal again.
+- `open(text, { engine, plan, compile })` replaces the parts: another engine or a function that makes one, one of Mid's plans or `false`, and the sizes of the areas. `program.compile(goal)`, `optimize`, `engines` and `solutions` are the steps of `query` one by one.
+
+The reader follows the standard's syntax, except for what the engine has no values for: floats, strings and integers beyond 28 bits are refused. A text in double quotes is a list of characters. `op/3`, `dynamic/1` and `set_prolog_flag(double_quotes, chars | codes | atom)` are the directives. `writeq` and `writeCanonical` write a term, `readProgram` and `readGoal` read.
+
+In the terminal, from this directory:
+
+```sh
+node --conditions=ctk-source --stack-size=4000 bin/prolog.mjs FILE [GOAL] [--engine mid|wasm|native|rv32] [--limit N] [--plan none]
+```
+
+It prints an answer on each line, `...` if the limit has stopped it, and `no` if there is no answer. The exit status is 1 after an error. Without a goal it reads goals from the terminal, one on each line.
+
 ## The shape of the code
 
 | Function | Parameters | What it is |
@@ -73,4 +102,26 @@ SWI-Prolog does everything that the first section lists as missing, and this pro
 
 The same script turns the design decisions off one at a time. The switch on A1 makes the derivatives five times, nrev three times and qsort one and a half times faster. Tests in front of a cut take a quarter off tak's time. Whether the heap's top travels as an argument or lives in a global makes no difference that this machine can show.
 
-`npm run -s targets -w apps/prolog` prints sizes and build times: 0.05 to 0.3 seconds for each program, and 2 to 20 KB of Wasm. AArch64 assembly is generated but was not run. The RV32 backend refuses the program, because its legalized IR has no tail transfers yet.
+`npm run -s targets -w apps/prolog` prints sizes and build times: 0.05 to 0.3 seconds for each program, 2 to 20 KB of Wasm and 3 to 50 KB of RISC-V code. AArch64 assembly is generated but was not run.
+
+## Engines
+
+An engine is a function from a compiled program to an object with `start()`, `redo()` and the program's memory. `answers` and `solutions` work with every one of them.
+
+| Engine | Runs the program as | Good for |
+| --- | --- | --- |
+| `engines.mid` | Mid, in its interpreter | finding out whether a backend or the program is wrong |
+| `engines.wasm` | WebAssembly in Node | most uses: it starts fast and needs no tools |
+| `engines.native` | machine code in a shared library, which needs a C compiler | speed |
+| `rv32` from `@go-go-golems/ctk-prolog/rv32` | RISC-V code on an emulator | testing the code for the ESP32-P4 |
+
+`rv32` is a module of its own, so that nobody loads the backend and the emulator without asking for them. `rv32Model` from the same module runs the code on a model of the ESP32-P4's processor and also has `cycles()`. The model has 48 MB for the areas of a program, so the options have to make them smaller than they are by default.
+
+`npm run -s rv32 -w apps/prolog` compares the emulator with Wasm on six of the seven programs, and with the book's machine on 100 random ones. It takes about a minute and is not a part of `npm test`. It also prints the cycles of one run with full caches:
+
+| Program | Cycles, `heapTop: 'argument'` | Cycles, `heapTop: 'global'` | Code |
+| --- | ---: | ---: | ---: |
+| nrev, 30 elements | 31,860 | 31,890 | 7,600 B |
+| qsort, 50 elements | 66,032 | 66,185 | 12,088 B |
+| four derivatives | 17,681 | 17,784 | 49,556 B |
+| primes to 98 | 115,810 | 116,083 | 9,720 B |

@@ -9,3 +9,4 @@
 - Design guide, prototype of P3 and twelve experiments
 - The shared start for both parts, tested as a patch
 - The design was corrected after a random program: `call/1`, `once/1` and `\+/1` convert their argument when they run (diary, Step 5)
+- Part A: the RV32 engine (`ca775f4`), the reader (`a7ba096`), the writer (`00c9f08`), `prolog.open` with the terminal command (`d15a58e`), answers of machine code without a copy of all memory (`264b357`), and the conformance table with 90 of 210 rows before part B

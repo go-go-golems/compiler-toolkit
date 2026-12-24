@@ -1,11 +1,17 @@
+export { prolog } from './prolog.ts';
+export type { Answer, Answers, OpenOptions, PredicateInfo, Program } from './prolog.ts';
 export { check } from './clauses.ts';
 export { compile } from './compile.ts';
 export type { Compiled } from './compile.ts';
 export { engines, optimize } from './engines.ts';
-export type { Engine } from './engines.ts';
+export type { Engine, EngineFactory } from './engines.ts';
 export { answers, solutions } from './run.ts';
 export { trace } from './trace.ts';
 export type { Call } from './trace.ts';
+export { Operators, readGoal, readProgram } from './reader.ts';
+export type { Fixity, Flags, Mistake, Operator, OperatorType, Source } from './reader.ts';
+export { naming, writeBinding, writeCanonical, writeq } from './writer.ts';
+export type { WriteOptions } from './writer.ts';
 export { SourceError, Uncaught } from './errors.ts';
 export type { Clause, Position, Term, Var } from './cells.ts';
 export type { Options } from './machine.ts';

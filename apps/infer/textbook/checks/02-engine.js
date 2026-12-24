@@ -14,6 +14,9 @@ assert.deepEqual([...src.slice(20, 22)], [0x9d, 0x4e]); assert.deepEqual(varint(
 for (const n of [0, 1, 127, 128, 300, 10013, 2 ** 31, 2 ** 40]) { const b = []; let m = n; while (m > 127) { b.push(m % 128 + 128); m = Math.floor(m / 128); } b.push(m); assert.deepEqual(varint(Uint8Array.from(b), 0), [n, b.length]); }
 { const extra = Uint8Array.from([...src, 0xfa, 0x07, 3, 1, 2, 3]); assert.deepEqual(readModel(extra).graph.nodes, readModel(src).graph.nodes); }   // field 127, unknown: skipped
 assert.throws(() => readTensor(Uint8Array.from([8, 2, 16, 7])), /only f32/);
+// a number without a last byte, one longer than 64 bits, and a file cut off anywhere but between two outermost fields are errors
+assert.throws(() => varint(Uint8Array.of(128), 0), /no last byte/); assert.throws(() => varint(new Uint8Array(20).fill(128), 0), /no last byte/); assert.equal(varint(Uint8Array.of(...Array(9).fill(255), 1), 0)[1], 10);
+assert.throws(() => [...fields(Uint8Array.of(0x0a, 5, 1, 2))], /cut off/); { const ends = new Set([...fields(src)].map((f) => f.end)); for (let n = 1; n < src.length; n++) if (!ends.has(n)) assert.throws(() => readModel(src.slice(0, n)), /no last byte|cut off/, `cut at ${n}`); }
 
 // §2.4: the opposite order stops makePlan, any stored order gives a valid order, a cycle gives an error
 const g = readModel(src).graph; assert.throws(() => E.makePlan({ ...g, nodes: [...g.nodes].reverse() }), (e) => { says(`${e.name}: ${e.message}`); return true; });

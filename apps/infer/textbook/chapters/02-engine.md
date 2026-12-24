@@ -346,19 +346,21 @@ The first two bytes of our file are `08 08`. The second is the value: format ver
 
 **Figure 2.6.** The first 35 bytes, in hexadecimal, split into fields. The tag 3a is 58 = 7 × 8 + 2: field 7, the graph, 10,013 bytes long. Its bytes are a message, so they start with a tag again: field 1, the first node.
 
-Numbers above 127 do not fit the pattern of one byte. They are stored as a **varint**, an integer in as few bytes as it needs. Each byte holds seven bits of the number, lowest first, and its top bit says whether another byte follows. The length of the graph is stored as `9d 4e`. The first byte is 157. Its top bit is set, so there is more to come, and its lower seven bits are 157 − 128 = 29. The second is 78 and is the last. The value is 29 + 78 · 128 = 10,013.
+Numbers above 127 do not fit the pattern of one byte. They are stored as a **varint**, an integer in as few bytes as it needs. Each byte holds seven bits of the number, lowest first, and its top bit says whether another byte follows. The length of the graph is stored as `9d 4e`. The first byte is 157. Its top bit is set, so there is more to come, and its lower seven bits are 157 − 128 = 29. The second is 78 and is the last. The value is 29 + 78 · 128 = 10,013. A number has at most 64 bits, which fit into ten bytes. The function gives up after ten, or when the file ends before a last byte arrives. Without this limit, a file that was cut off in the middle of a number would keep the loop running forever.
 
 <!-- code:lib/protobuf.js#varint -->
 ```js
 // one variable-length integer: returns [value, position after it]
 function varint(bytes, at) {
+  const start = at;
   let value = 0, scale = 1;
-  for (;;) {
+  while (at < bytes.length && at < start + 10) {
     const b = bytes[at++];
     value += (b & 127) * scale;        // seven bits, lowest first
     if (b < 128) return [value, at];   // top bit clear: last byte
     scale *= 128;
   }
+  throw new Error(`the number at byte ${start} has no last byte`);
 }
 ```
 
@@ -379,6 +381,7 @@ function* fields(bytes, at = 0, end = bytes.length) {
       else throw new Error(`wire type ${wire} at byte ${start}`);
       value = bytes.subarray(at, at += n);
     }
+    if (at > end) throw new Error(`the field at byte ${start} is cut off`);
     yield { field, wire, value, start, end: at };
   }
 }

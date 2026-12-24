@@ -88,7 +88,7 @@ The query is `freeze(X, X =\= 5), step(4, X)`. All addresses are bytes from the 
   44   <- H
 ```
 
-**The first clause.** `step/2` has two clauses, so a choice point is made. HB is 44. N is 4, and `X is N + 1` computes 5. To follow X from 0 leads to 32, and this cell says that it has no value, so it gets 5. Because it was a variable with goals, `assign` notes `32 | 1` on the trail, although 32 is not below the top of the choice point that `HB` stands for in general (Section 5.1), and the register `woken` now holds the address of this entry.
+**The first clause.** `step/2` has two clauses, so a choice point is made. HB is 44. N is 4, and `X is N + 1` computes 5. To follow X from 0 leads to 32, and this cell says that it has no value, so it gets 5. Because it was a variable with goals, `assign` notes `32 | 1` on the trail. It would do so without a choice point, too (Section 5.2). The register `woken` now holds the address of this entry.
 
 **The test.** Behind the `is`, the code reads `woken`. It is not 0. The cold block writes an environment with what the clause still needs: N, X, and the choice point to which its cut goes back.
 
@@ -241,6 +241,8 @@ Control constructs need no rule of their own. `( X = 1 -> A ; B )` is compiled t
 
 The goals of one variable run in the order in which they were added. Those of several variables run in the order in which the variables got their values: `p(1, 2)` runs first what waits for the first argument. All of them see all bindings of the head. While they run, they can wake others, which run inside of them, at the same places as in every clause.
 
+The textbook has the same order for several variables, and for several `freeze/2` on one variable. It differs for `freeze/2` and `dif/2` on one variable, because it keeps the goals of each kind together: there all goals of one kind run before those of the other. A program sees this only if one of the goals fails and another one writes, throws or does not end. The random programs avoid errors for this reason. The manual of SWI-Prolog leaves both orders open. About `[X,Y]=[0,1]` it says only that such unifications "should be processed sequentially by the Prolog engine, or a more general hook should be provided in the future" (section "Attributed variables", read on 2026-12-24).
+
 ## 7. Out of the clause and back
 
 ### 7.1 A call that the clause does not contain
@@ -370,7 +372,26 @@ For `?=` the first equation is not enough. `?=(f(A, B), f(1, 2))` is decided whe
 
 The goal `'$when'(D, C, G)` waits for all variables in Vs, with one D for all, and evaluates C again when it is woken. The condition is checked first: a variable in its place throws `instantiation_error`, and any other term `domain_error(when_condition, C)`.
 
-### 9.4 Which programs pay
+### 9.4 Clauses that change
+
+`retract/1` finds a clause, unifies its copy with the argument (`$fetch`), and then removes it (`$erase`). A woken goal runs between the two. As long as other clauses can follow, a choice point protects the clause: the store keeps what this call can still read. For the last clause that fits there is none, because nothing could run at this place before. Then this can happen:
+
+```prolog
+p(1).
+?- freeze(X, ( retract(p(1)), assertz(q(1)) )), retract(p(X)).
+```
+
+The outer `retract/1` holds the address of `p(1)`. The goal removes the clause, its block is given back, and `q(1)` gets the same block. `$erase` would remove `q(1)`.
+
+An address alone does not say which clause it was. The number of changes does, because the store counts each `assertz/1` and `retract/1` and never uses a number twice. So `retract/1` notes this number when it begins (`$now`). `$erase` compares: if the number is still the same, nothing has changed. Otherwise it looks for the address in the list of the predicate. The clause is the right one if it stands there and was added before the noted number. If not, somebody else has removed it, and there is nothing to do. In a program in which no goal can wait, `$now` gives a constant and `$erase` compares nothing.
+
+A reader for the last clause, too, would protect it as well. But it needs a choice point, and `retract/1` would leave one behind each time.
+
+The other goals that hold an address were looked at in the same way. `clause/2` and a call of a stored clause do not use the address after `$fetch`. The barriers and choice points in `$run_clause`, `$once` and `catch/3` are addresses in the stack of choice points, which does not move, and a woken goal cannot remove what is older than itself. `findall/3` and `catch/3` take their terms out of the side area before they unify anything.
+
+**The clause goes when the match has succeeded together with its goals.** `dif(X, 1), retract(p(X))` does not remove `p(1)`. By its manual, SWI-Prolog runs such goals behind the "successful completion of a foreign language (built-in) predicate". If `retract/1` is one there, the clause is gone when the goal fails. This was not tried: SWI-Prolog is not installed on the machine on which this was built.
+
+### 9.5 Which programs pay
 
 Goals can wait if the compiled program contains `$wait`, and this is so if it can reach `freeze/2`, `dif/2` or `when/2`. There is one more way to reach them. A program that makes names while it runs, for example with `atom_codes/2`, and that calls terms as goals can call every predicate, so all predicates of the library are compiled for it today. Such a program would pay for goals that wait although it names none. Therefore these four predicates are left out in this case: a call finds them only if their name occurs in the program or the query. Otherwise it throws `existence_error`, as for every name without a predicate. The README says so.
 
@@ -395,11 +416,33 @@ Goals can wait if the compiled program contains `$wait`, and this is so if it ca
 
 **Errors.** A goal that waits is checked when it runs. An error in it has the place in the run at which it was woken: a `catch/3` around `freeze/2` that has been left does not get it, one around the goal that gives the value does.
 
+### Together with tables
+
+Tables of answers (CTK-PROLOG-004) are built at the same time and know nothing of goals that wait. Whoever puts the two together has to settle this:
+
+- **The question.** `'$enter'(G)` runs the clauses of a table with the variables of the caller. If one of them has goals, they would run inside of the evaluation and reject rows. The table would be complete without these rows, and the next caller would miss them. So a table has to be evaluated for a copy of the question, with plain variables, and the caller's goals run when it takes a row. The unification of the row with the question is an ordinary place where a goal can wake.
+- **The words.** `$number` writes numbers into the variables of a question, and `$suspend` takes a goal out of the stacks. Both look at variables with their own code, so both need the test for `var p`: `$number` has to note such a variable as `p | 1` (compare `$note`), and `$suspend` has to say what becomes of the goals. A plain variable in the copy is enough if the question is copied first.
+- **The frames.** A suspended goal keeps its environments, and a record in the slot table describes each of them. Those of the functions `@j` need such a record: their words, and the barrier as the only raw one.
+- **`$shift` and `$measure`** unify with `HB` set to the top of the heap, as `$unifier` does. If a variable with goals gets a value there, `woken` is set and somebody has to look at it.
+
 ## 12. Costs, and what stays out
 
-A program without the names has no test, no new register that is read, and the same functions `$deref`, `$undo`, `$unify`, `$copy` and `$collect` as before: each of them asks while it is built whether goals can wait. A script compares the seven programs of the benchmark with the commit before this ticket.
+A program without the names has no test, no new register that is read, and the same functions `$deref`, `$undo`, `$unify`, `$copy` and `$collect` as before: each of them asks while it is built whether goals can wait. `scripts/01-programs-without-waiting.ts` compares nine programs with the commit before. The code of the seven programs of the benchmark, and of one that calls terms as goals, is the same byte for byte. Each has one more global variable. A program that changes clauses has a few instructions more, because `retract/1` hands on a constant (Section 9.4).
 
-A program with the names pays, in clauses that never wake a goal: a load and a comparison in each `assign`, and a load of `woken` and a branch behind each head and each goal in line that can bind. The numbers of instructions are measured at the end and written here.
+A program with the names pays, in clauses that never wake a goal: a load and a comparison in each `assign`, and a load of `woken` and a branch behind each head and each goal in line that can bind. COSTS
+
+**`dif/2` on long terms is quadratic.** `$unifier` begins at the front each time. For two lists of N variables that become equal one pair after the other, the goal is woken N times, and each time all N pairs are looked at. In millions of instructions, as WebAssembly (`scripts/03-many-dif.ts`):
+
+| | N = 500 | N = 1000 | N = 2000 |
+|---|---:|---:|---:|
+| `dif/2`, and each pair becomes 1, from the front | 45 | 137 | 506 |
+| each pair becomes equal | 12 | 149 | 517 |
+| the second list has one variable N times | 39 | 173 | 561 |
+| the same without `dif/2` | 0 | 0 | 1 |
+
+The first column has an error of about 30, from the work of the JavaScript engine around the program. From the back it costs nothing that can be measured, because the goal waits only for the first pair. A `dif/2` that goes on where it stopped would need the list of pairs that are still open. That was not built.
+
+**Goals that have run stay in the lists of other variables.** `dif(X, Y)` waits for both variables, and `when/2` for several. When one of them wakes the goal, a new goal is made with a new D, and the old one stays with the other variables until those get a value. It takes four cells, three more in the list of each variable, and what its terms keep. When it is woken it is passed over. So a variable that lives long and takes part in many comparisons collects them, one for each time that a goal was woken. They are given up when the variable gets a value.
 
 Two savings are possible and not done. The tests behind several unifications in a row could be one, because nothing between them can cut. And if a call follows directly, its test of the heap could find the woken goals, too: `assign` would set the limit of the heap to 0. That would need a second way to stop a clause, in front of a call with its arguments. The numbers will say whether it is worth it.
 
@@ -435,18 +478,27 @@ export interface Wait {
   /** () -> the records of the variables with goals that have got a value since the last call, linked, as a term */
   woken: number;
 }
+/** what the collector does for variables with goals: is it `var p`, the record, an entry that stays, one that is undone now */
+export interface Waiting { isOwn(c, x): V; record(c, p): V; stays(c, entry, r, mark): void; back(c, entry): void }
 /** also defines $deref and $undo for programs in which goals can wait */
-export function wait(p, rt, at, symbols, out): Wait;
+export function wait(p, rt, at, symbols): { f: Wait; waiting: Waiting };
 /** the variables that the function behind goal j of chunk k has to find, and whether it needs the barrier */
 export function rest(r: Rule, k: number, j: number): { words: Var[]; barrier: boolean; ends: boolean };
 /** the goals that are left over at an answer. The variables have the names that `solutions` gives them */
 export function waiting(c: Compiled, e: Engine): Term[];
 
+// compile.ts
+export interface Compiled { …; readonly waits: boolean }
+// library.ts: names that a program finds only if it contains them (Section 9.5)
+export const LATE: ReadonlySet<string>;
 // prolog.ts
 export interface Answer { …; readonly goals: readonly Term[] }
+// store.ts: `[L, H|P]` for the number of changes so far and a predicate, and whether a clause is still the one of that moment
+export function moment(c, at, h, proc): V;
+export interface Store { …; still: number }
 ```
 
-Goals in line for the library: `$wait/2`, `$waiting/2`, `$unifier/3`.
+Goals in line for the library: `$wait/2`, `$waiting/2`, `$unifier/3`, and `$now/2` for `retract/1`, whose `$erase/2` takes its result.
 
 ## 15. Invariants
 
@@ -458,6 +510,8 @@ Goals in line for the library: `$wait/2`, `$waiting/2`, `$unifier/3`.
 6. No goal between `$ask` or `$room` and its call has the test. *They bind nothing.*
 7. If a trail entry `p | 1` survives a collection, all four cells of the record are marked.
 8. An environment of `@j` has only words that are cells, and at most one raw word, the barrier, which its record names as such.
+
+9. No goal of the library uses an address of a clause behind a goal that can bind, except `$erase`, which asks first whether the clause is still there.
 
 ## 16. Steps
 

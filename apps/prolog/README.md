@@ -12,7 +12,7 @@ X = [1], Y = [2]
 X = [1,2], Y = []
 ```
 
-It is the start of a compiler. A Prolog system also has large integers, floats, modules, files and woken goals, and these are missing here.
+It is the start of a compiler. A Prolog system also has large integers, floats, modules and files, and these are missing here.
 
 - A number outside the subset is refused when the text is read. Integers have 28 bits, and an intermediate result may have 32.
 - A mistake at run time is an error of the standard, which [`catch/3` takes](#errors).
@@ -60,10 +60,10 @@ It prints an answer on each line, `...` if the limit has stopped it, and `no` if
 
 - **Registers are SSA values.** An argument register is a parameter and a temporary is a value, so the backend's allocator places them. The book's `get_` and `unify_` instructions do not exist here. Read mode and write mode are two branches, and where they meet the variables are block parameters.
 - **Every call, return and failure is a tail transfer.** No activation of the host waits for a call, so environments, choice points and the trail are all there is to save, scan or copy, and a loop of a million calls needs no stack.
-- **One test at each predicate's entry** compares the heap's top with its limit. The collector starts there, and woken goals and an interrupt can share it. A continuation that has written cells tests before it returns.
+- **One test at each predicate's entry** compares the heap's top with its limit. The collector starts there, and an interrupt can share it. A continuation that has written cells tests before it returns.
 - **Tests in front of a cut** run before a choice point is made, if the head binds nothing.
 
-[reader.ts](src/reader.ts) makes clauses from a text, [link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref` and `$undo`, [collect.ts](src/collect.ts) and [side.ts](src/side.ts) are the collector and the copies outside of the heap, and [store.ts](src/store.ts) has the clauses that change. The functions behind the built-in predicates are in [walk.ts](src/walk.ts) (unification, order, and what else walks through terms), [names.ts](src/names.ts), [terms.ts](src/terms.ts) and [arithmetic.ts](src/arithmetic.ts), and [direct.ts](src/direct.ts) says which goal calls which function.
+[reader.ts](src/reader.ts) makes clauses from a text, [link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref` and `$undo`, [collect.ts](src/collect.ts) and [side.ts](src/side.ts) are the collector and the copies outside of the heap, [store.ts](src/store.ts) has the clauses that change, and [wait.ts](src/wait.ts) the variables with goals. The functions behind the built-in predicates are in [walk.ts](src/walk.ts) (unification, order, and what else walks through terms), [names.ts](src/names.ts), [terms.ts](src/terms.ts) and [arithmetic.ts](src/arithmetic.ts), and [direct.ts](src/direct.ts) says which goal calls which function.
 
 ## Goals as terms
 
@@ -92,6 +92,7 @@ console.table(trace(c, e));
 | --- | --- |
 | control | `call/1` to `call/8`, `once/1`, `\+/1`, `catch/3`, `throw/1`, `true/0`, `fail/0`, `false/0`, `forall/2`, `between/3` |
 | all answers | `findall/3`, `bagof/3`, `setof/3` |
+| [goals that wait](#goals-that-wait-for-a-value) | `freeze/2`, `dif/2`, `when/2`, `frozen/2` |
 | [clauses that change](#clauses-that-change) | `assertz/1`, `asserta/1`, `retract/1`, `retractall/1`, `abolish/1`, `clause/2`, `dynamic/1` |
 | kinds of terms | `var/1`, `nonvar/1`, `atom/1`, `number/1`, `integer/1`, `float/1`, `atomic/1`, `compound/1`, `callable/1`, `ground/1` |
 | terms | `=/2`, `\=/2`, `unify_with_occurs_check/2`, `functor/3`, `arg/3`, `=../2`, `copy_term/2`, `term_variables/2` |
@@ -101,7 +102,7 @@ console.table(trace(c, e));
 | output | `write/1`, `print/1`, `writeq/1`, `write_canonical/1`, `nl/0`, `put_char/1` |
 | lists | `append/3`, `member/2`, `memberchk/2`, `length/2`, `reverse/2`, `nth0/3`, `nth1/3`, `last/2`, `select/3`, `delete/3`, `include/3`, `exclude/3`, `foldl/4`, `maplist/2` to `maplist/5`, `sum_list/2`, `max_list/2`, `min_list/2` |
 
-**A program can define itself what is not in the standard.** These are all predicates on lists, `between/3`, `forall/2`, `msort/2` and `print/1`. The program's definition then takes the place of the one here, without a message, and the other predicates of the library keep working. All others are refused with "is built in and cannot be defined again".
+**A program can define itself what is not in the standard.** These are all predicates on lists, `between/3`, `forall/2`, `msort/2`, `print/1`, and those for goals that wait. The program's definition then takes the place of the one here, without a message, and the other predicates of the library keep working. All others are refused with "is built in and cannot be defined again".
 
 - **Names that a program makes** get a row in the symbol table while it runs, and their characters stand in an area of their own (`symbolBytes`, `textBytes`). A name has one row, so two atoms are the same exactly if their cells are. Rows are never given back.
 - **The order of variables is their age**, which the collector keeps.
@@ -160,6 +161,27 @@ next(N) :- retract(count(M)), !, N is M + 1, assertz(count(N)).
 
 A step of `next/1` takes 0.16 µs as machine code and 0.19 as Wasm on the timing machine, the last of a million like the first. Stored clauses are slower than compiled ones: reversing 30 elements takes 30 µs instead of 1.9.
 
+## Goals that wait for a value
+
+`freeze(X, G)` runs `G` when `X` gets a value, `dif(X, Y)` fails as soon as the two terms are equal, and `when(C, G)` waits for a condition made of `nonvar(X)`, `ground(T)`, `?=(X, Y)`, `,` and `;`. `frozen(T, G)` gives the goals that wait for variables of `T`.
+
+```prolog
+step(N, X) :- X is N + 1, !.
+step(N, N).
+?- freeze(X, X =\= 5), step(4, X).        % X = 4
+```
+
+- **A woken goal runs in front of the next goal, and so in front of the next cut.** In the example the first clause gives X the value 5, the goal fails, and the second clause is tried. This holds behind each head and each `=/2`, `is/2` or other goal that gives a value. In `( X = 1 -> A ; B )` the woken goals belong to the condition.
+- **The goals of one variable run in the order in which they were added**, and those of several variables in the order in which the variables got their values. If two variables with goals become equal, the goals of the younger one run, and what still has to wait is added to the older one.
+- **What still waits belongs to the answer**, which holds only if these goals do. `dif(X, 1), X = f(Y)` has nothing left, `X = f(Y), dif(X, f(1))` has the answer `X = f(Y), dif(f(Y),f(1))`. They are in `answer.goals`. `waiting(compiled, engine)` gives them to a caller of `solutions` or `answers`.
+- **A copy has plain variables**: the results of `findall/3` and `copy_term/2`, a term that is thrown, a clause that is stored.
+- **`retract/1` removes a clause when its match has succeeded together with all goals that it wakes.** `dif(X, 1), retract(p(X))` leaves `p(1)` where it is.
+- **Only a program that names one of these predicates pays for them.** All others have the same code as without this part of the compiler. So a name that a program makes while it runs, as with `atom_codes/2`, does not find `freeze/2`, `dif/2`, `when/2` and `frozen/2` if no term of the program has it: calling it is an `existence_error`.
+- `dif/2` compares its terms from the beginning each time that one of the two variables it waits for gets a value. For two lists of N variables that become equal one pair after the other, the work grows with N².
+- Attributes that a program can define itself (`put_attr/3`) and finite domains are missing.
+
+[wait.ts](src/wait.ts) has the variables with goals and explains their form in memory. When a clause gives such a variable a value, it stops in front of its next goal like at a call: what it still needs goes into an environment, the goals run, and a function of its own goes on with the rest.
+
 ## Memory
 
 [collect.ts](src/collect.ts) collects the heap when it is full. It marks the cells that the run can still read, and slides them together. The cells keep their order, because an address says how old a variable is, and where the heap ended when a choice point was made.
@@ -171,7 +193,7 @@ A step of `next/1` takes 0.16 µs as machine code and 0.19 as Wasm on the timing
 
 ## Evidence
 
-`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 90 random ones. Another 30 random programs have goals that are terms, cuts in them, built-in predicates, output, missing predicates, arithmetic with errors, `catch/3`, `throw/1` and `findall/3`, and are compared with the book's complete system. In 30 more, a collection runs at every call or after a few cells, and each one is compared with the simple walk of [collector.ts](test/collector.ts). 140 programs that add, remove and read their own clauses are compared with the machine of the book's Chapter 9, and after each answer [store.ts](test/store.ts) checks the memory of the store. Of the 210 questions in the book's conformance table 187 have the right outcome. [conform.test.ts](test/conform.test.ts) lists the others by what they need: floats (14) and modules (9). [builtins.test.ts](test/builtins.test.ts) has more than 300 goals for the built-in predicates, also on terms that are nested a million deep and with tables that are full. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares as many random programs as one likes, and makes a program that fails small before it prints it.
+`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 90 random ones. Another 30 random programs have goals that are terms, cuts in them, built-in predicates, output, missing predicates, arithmetic with errors, `catch/3`, `throw/1` and `findall/3`, and are compared with the book's complete system. In 30 more, a collection runs at every call or after a few cells, and each one is compared with the simple walk of [collector.ts](test/collector.ts). 140 programs that add, remove and read their own clauses are compared with the machine of the book's Chapter 9, and after each answer [store.ts](test/store.ts) checks the memory of the store. 40 random programs have `freeze/2` and `dif/2` in front of heads, unifications and cuts, and are compared with the machine of Chapter 11, with the goals that are left over ([waiting.ts](test/waiting.ts)). Of the 210 questions in the book's conformance table 187 have the right outcome. [conform.test.ts](test/conform.test.ts) lists the others by what they need: floats (14) and modules (9). [builtins.test.ts](test/builtins.test.ts) has more than 300 goals for the built-in predicates, also on terms that are nested a million deep and with tables that are full. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares as many random programs as one likes, and makes a program that fails small before it prints it.
 
 The tests run twice, with the checks of the toolkit off and on, and each question has one engine in each run. Those about clauses that change run on Wasm and natively in the first one. Compiling a program takes much longer than running it, so the tests put many questions into one compiled program ([together.ts](test/together.ts)): `ask(program, goals)` gives the outcomes of all goals, and `questions(program)` joins those of several tests. Each question is still a run of its own, from an empty heap.
 

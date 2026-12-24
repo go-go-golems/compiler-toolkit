@@ -717,7 +717,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     define(pred.func, (c, fail, full, params) => {
       const [h, ...xs] = threaded ? params : [c.get(G.h), ...params], b0 = c.get(G.b), { rules } = pred;
       for (let k = most; k < pred.arity; k++) xs.push(c.load(c.i(at.args), 4 * (k - most)));
-      // One test for each call. A collection, woken goals and an interrupt can all enter here (Chapters 10 and 11).
+      // One test for each call. A collection and an interrupt can enter here (Chapters 10 and 11).
       test(c, h, [...xs], full, () => c.i(p.tableIndex(pred.key)));
       if (stress) c.set(G.max, c.i(0));                   // the next call collects again
       const firsts = rules.map(r => args(r.head)[0]);

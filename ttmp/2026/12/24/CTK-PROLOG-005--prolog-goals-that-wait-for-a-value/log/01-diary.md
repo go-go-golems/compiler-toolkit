@@ -72,3 +72,148 @@ The rest of the prompt names the worktree, the branches of the other two agents,
 
 ### Technical details
 - Branch `ctk/prolog-005`, from `9c2cbaf`.
+
+## Step 2: The four predicates
+
+I built everything of the guide's steps 1 to 4 in one go, because `freeze/2` alone needs almost all of it: the cell, the trail, the detour, the collector and the copies. It worked on the first small programs, but not for goals that `$unify` wakes.
+
+### Prompt Context
+
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** Steps 1 to 4 of the guide.
+**Inferred user intent:** The same as in Step 1.
+
+**Commit (code):** `c5ae0a0` — "prolog: freeze/2, dif/2, when/2 and frozen/2, goals that wait for a value"
+
+### What I did
+- New `src/wait.ts`: `$wait`, `$waiting`, `$unifier`, `$woken`, the forms of `$deref` and `$undo` that know variables with goals, `rest` for the environment of the detour, and `waiting` for the host.
+- `machine.ts`: `assign` and the counter `Emit.binds`. `compile.ts`: the test, `wake`, `resumed`. `collect.ts`, `walk.ts`, `side.ts`, `cells.ts`: Section 4.3 of the guide.
+- `library.ts`: the clauses. `link.ts`: `LATE`, the names that a program finds only if it contains them.
+- `prolog.ts`: `Answer.goals`, and the goals in the text of an answer.
+- `test/wait.test.ts`, and the simple collector of the tests in `test/collector.ts` learned the record and the three kinds of entries.
+
+### Why
+- The host leaves out a `dif/2` whose terms can never be equal any more. Nobody has asked in the run, so the goal is still there (Section 9.2).
+
+### What worked
+- `freeze(X, X =\= 5), step(4, X)` has the answer `X = 4`, and `X = 5` without `freeze/2`.
+- `batch node --conditions=ctk-source --stack-size=4000 --experimental-test-isolation=none --test test/*.test.ts`: 114 of 115 tests passed. The one that failed says that a program that makes names can call every predicate. That is no longer so for the four names (Section 9.5 of the guide), and the test says so now.
+
+### What didn't work
+- `X = Z` with a goal on X gave the value and woke nothing, and so did `catch(X = 1, …)` and `A = C, B = D` behind `dif/2`. `Emit.assign` counted, but a call of `$unify` did not. `Emit.call` counts it now. The example `step/2` had not shown this, although its second clause goes through `$unify`: `woken` was set, and the next clause that looked at it ran the goals, only later.
+- `test/link.test.ts` failed as described above.
+
+### What I learned
+- A test that is missing somewhere does not lose goals. It delays them to the next test. So a test program needs a cut directly behind the place, otherwise the answer is right by chance.
+
+### What was tricky to build
+- A function that goes on behind woken goals has only the goals up to the next place that can wake. There it always writes an environment, so the code stays linear. `later`, the list of functions that are still to be compiled, has to be emptied once more behind the continuations, because those add functions to it.
+
+### What warrants a second pair of eyes
+- `test/collector.ts` and `collect.ts` have the same idea of the entries of the trail. An error in the idea shows only in the answers.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `src/wait.ts` from the top, then `wake` and `resumed` in `compile.ts`, then the two lines with `waiting` in the loop `trail` of `collect.ts`.
+- `node --conditions=ctk-source --stack-size=4000 --test test/wait.test.ts` in `apps/prolog`.
+
+### Technical details
+- Environment of `@j`: `[words … | barrier | prev | cp]`, the slot table names the barrier as a raw word.
+
+## Step 3: Random programs beside the textbook
+
+`test/waiting.ts` makes programs in three layers, with `freeze/2` and `dif/2` in front of heads, unifications and cuts. The textbook's machine of chapter 11 answers them, too, and all answers, their order and the goals that are left over have to be the same. After three corrections of the comparison itself, 710 programs showed no difference.
+
+### Prompt Context
+
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** Step 5 of the guide.
+**Inferred user intent:** A check that does not depend on what I thought of.
+
+**Commit (code):** `3ac0bd8` — "test(prolog): random programs with goals that wait, beside the textbook's machine of chapter 11"
+
+### What I did
+- `sources` (the generator), `expected` (the textbook), `found` (this compiler, ten programs in one), `compareWaiting`, and `bench/fuzz.mjs … waits`.
+- A test with `dif(X, Y)` in front of other goals beside `X \== Y` behind them.
+
+### Why
+- A predicate and a waiting goal call only what is below them, so every run ends.
+
+### What worked
+- `bench/fuzz.mjs mid 1000 500 waits`: `473 of 500 programs compared, no difference; 1232 answers, 1013 of them with goals left over`. `bench/fuzz.mjs wasm 2000 250 waits`: `237 of 250 programs compared, no difference; 589 answers, 498 of them with goals left over`.
+
+### What didn't work
+- `Right-hand side of 'instanceof' is not an object`: `Stopped` belongs to `Prolog`, not to `Attend`.
+- Program 7 of seed 1 seemed to differ: `want r(1,_0,_1)`, `got r(1,2,_0)`. The generated clause was `p1(U) :- freeze(Z,1);Y=a, p0(U,2).` The comparison had joined the goals of a body with commas as text, and `;` binds weaker than `,`. It builds a term first now and lets the writer set the parentheses.
+- Program 8 of seed 2: `want r(_0,_1,_0) | dif(.(_0,_),.(_0,1))`, `got r(_0,_1,_0)`. The textbook lists a `dif/2` with a variable for which it does not wait any more. The variable that it does wait for is not in the values. The comparison counts a `dif/2` only if a variable of its first equation is in the values.
+
+### What I learned
+- The textbook keeps `freeze/2` and `dif/2` of one variable in two lists. So the order between the two kinds is another one than here. Only an error, output or an endless goal can show it, and the generator makes none of these in a waiting goal.
+
+### What was tricky to build
+- Of the first 400 programs 182 had no answer. Clauses with only variables in the head, and `1` twice in the choice of constants, brought that down to 93.
+
+### What warrants a second pair of eyes
+- `shown` and `first` in `test/waiting.ts`: what they leave out is not compared.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `npm run -s fuzz -w apps/prolog -- mid 1 200 waits`
+
+### Technical details
+- A program whose answer contains itself, that does not end within 30,000 steps of the textbook, or that ends with an error of `findall/3` is not compared: 40 of 750.
+
+## Step 4: Clauses that change
+
+The coordinator merged CTK-PROLOG-003 into `ctk/logic-phase-2`, and I merged that. Its review had found that `retract/1` can remove the wrong clause if a woken goal runs between the match and the removal. `retract/1` now asks whether the clause is still the same.
+
+### Prompt Context
+
+**User prompt (verbatim, from the coordinator):**
+
+> CTK-PROLOG-005: clauses that change are in `ctk/logic-phase-2` now (`1267400`). Merge that branch at your next good moment, and settle `retract/1` with a woken goal then (my last message, point 1). `$insert`, `$first` and `$next` in `src/store.ts` look at terms with their own code: see whether they have to know a variable with goals.
+
+**Assistant interpretation:** Merge, protect the clause, and go through the store.
+**Inferred user intent:** The two parts work together, not only beside each other.
+
+**Commit (code):** `fc4ef00` (merge), `b8de364` — "prolog: retract/1 removes the clause that it matched, also if a goal that waited has run in between"
+
+### What I did
+- Three conflicts: `At` in `compile.ts` has both new fields, `program` in `machine.ts` has both new arguments, one import in `link.ts`.
+- `$now/2`, `$erase/2` and `still` in `store.ts`. Section 9.4 of the guide has the reasons.
+- Went through `store.ts`: `$key` asks for the kind of the first argument with `deref`, so a variable with goals is a variable there. `$insert` copies with `$copy`, which knows it. Nothing had to be changed.
+- Went through `library.ts` for addresses behind a goal that can bind: only `$erase` had one.
+
+### Why
+- The other way, a reader for the last clause, too, needs a choice point that stays behind each `retract/1`.
+
+### What worked
+- The program of the coordinator has the answer `X = 1` with `p/1` empty and `q(1)` in place.
+- A goal that removes `p(1)` and adds it again: the new `p(1)` stays, because it is younger than the call.
+
+### What didn't work
+- N/A: no failures in the code. Three expected texts in the new test were wrong (the order of the bindings, the name of a variable).
+
+### What I learned
+- The manual of SWI-Prolog says that hooks run behind the "successful completion of a foreign language (built-in) predicate". So `dif(X, 1), retract(p(X))` may remove `p(1)` there. Here it does not. I could not try it, because SWI-Prolog is not installed here, and the installed `scryer-prolog` does not start: `error while loading shared libraries: libssl.so.1.1`.
+
+### What was tricky to build
+- The number of changes has 64 bits, and an integer of the program 28. Two of them hold 56 bits.
+
+### What warrants a second pair of eyes
+- `still` in `store.ts`: that a clause which is removed but still read has `died` set, so `$erase` leaves it alone.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- The test "clauses that change: …" in `test/wait.test.ts`.
+
+### Technical details
+- **A mistake of mine outside of the ticket.** Before the merge commit I ran `rm -rf` on the folder `keep` in the scratchpad, which all agents share. It had two files of the agent that builds the tables. I put both back, `aside.diff` from a copy and `compile-before-bounds.ts` from commit `21afe66`, and told the coordinator. My files are in a folder of their own now.

@@ -6,7 +6,7 @@ import { Engine } from './host.ts';
 import type { Part } from './net.ts';
 import { VT, keyOf } from './net.ts';
 import { slopesAt } from './laws/derive.ts';
-import { lawOf } from './laws/index.ts';
+import { lawOf } from './laws/devices.ts';
 
 /**
  * the knob values of a netlist, for a kernel compiled from one of

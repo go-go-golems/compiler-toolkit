@@ -19,45 +19,46 @@ export const FUNCTIONS: Record<string, LawFunction> = {
     what: 'e to the x',
     rule(c, x) {
       const v = c.s.op('exp', x.v);
-      return c.chain(v, () => v, x.d);
+      return c.chain(v, x.d, () => ({ moving: v }));
     },
   },
   log: {
     args: 1,
     what: 'the natural logarithm of x, for x above 0',
-    rule: (c, x) => c.chain(c.s.op('log', x.v), () => c.s.inv(x.v), x.d),
+    rule: (c, x) =>
+      c.chain(c.s.op('log', x.v), x.d, () => ({ moving: c.s.inv(x.v) })),
   },
   sqrt: {
     args: 1,
     what: 'the square root of x',
     rule(c, x) {
       const v = c.s.op('sqrt', x.v);
-      return c.chain(v, () => c.s.op('div', c.s.k(0.5), v), x.d);
+      return c.chain(v, x.d, () => ({
+        still: c.s.k(0.5), moving: c.s.inv(v),
+      }));
     },
   },
   abs: {
     args: 1,
     what: 'x without its sign',
-    rule: (c, x) =>
-      c.chain(
-        c.s.op('abs', x.v),
-        () =>
-          c.s.op('select', c.s.op('lt', x.v, c.s.k(0)), c.s.k(-1), c.s.k(1)),
-        x.d
-      ),
+    rule(c, x) {
+      const { s } = c;
+      return c.chain(s.op('abs', x.v), x.d, () => ({
+        moving: s.op('select', s.op('lt', x.v, s.k(0)), s.k(-1), s.k(1)),
+      }));
+    },
   },
   pos: {
     args: 1,
     what: 'x above 0, else 0',
-    rule: (c, x) => ({
-      ...c.chain(
-        c.s.op('max', x.v, c.s.k(0)),
-        () =>
-          c.s.op('select', c.s.op('lt', c.s.k(0), x.v), c.s.k(1), c.s.k(0)),
-        x.d
-      ),
-      open: x.d,
-    }),
+    rule(c, x) {
+      const { s } = c;
+      const zero = s.k(0);
+      const open = () => ({
+        moving: s.op('select', s.op('lt', zero, x.v), s.k(1), zero),
+      });
+      return { ...c.chain(s.op('max', x.v, zero), x.d, open), open: x.d };
+    },
   },
   softplus: {
     args: 1,
@@ -69,16 +70,15 @@ export const FUNCTIONS: Record<string, LawFunction> = {
       // never above 1, so nothing overflows
       const t = s.op('exp', s.neg(s.op('abs', x.v)));
       const sum = s.add(one, t);
-      return c.chain(
-        s.add(s.op('max', x.v, zero), s.op('log', sum)),
-        // 1 / (1 + e^−x), from the exponential that is there already
-        () =>
-          s.mul(
-            s.op('select', s.op('lt', x.v, zero), t, one),
-            s.inv(sum)
-          ),
-        x.d
-      );
+      const v = s.add(s.op('max', x.v, zero), s.op('log', sum));
+      // 1 / (1 + e^−x), from the exponential that is there already
+      return c.chain(v, x.d, () => ({
+        moving: s.op(
+          'div',
+          s.op('select', s.op('lt', x.v, zero), t, one),
+          sum
+        ),
+      }));
     },
   },
   level: {
@@ -87,11 +87,9 @@ export const FUNCTIONS: Record<string, LawFunction> = {
     rule(c, x) {
       const { s } = c;
       const r = s.inv(s.op('sqrt', s.add(s.k(1), s.mul(x.v, x.v))));
-      return c.chain(
-        s.mul(x.v, r),
-        () => s.mul(r, s.mul(r, r)),
-        x.d
-      );
+      return c.chain(s.mul(x.v, r), x.d, () => ({
+        moving: s.mul(r, s.mul(r, r)),
+      }));
     },
   },
 };

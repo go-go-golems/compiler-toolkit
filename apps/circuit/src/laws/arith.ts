@@ -37,13 +37,27 @@ export const NUMBERS: Arith<number> = {
 };
 
 /**
- * how fast a value grows with each voltage that a law can name:
- * from the control to b, from the control to a, and from a to b.
- * null where it does not depend on one. That is not the same as a
- * slope of 0, which is a number like any other and falsy: test for
- * null by name
+ * how fast a value grows with one voltage, as a product of two
+ * factors; null stands for 1. The still one is made of numbers and
+ * parameters. Kept apart, the still factors that meet on the way
+ * through a formula become one, outside of Newton's loop: the slope
+ * of Is * exp(x / VT) is Is / VT, once, times the exponential
  */
-export type Slopes<N> = [u: N | null, w: N | null, v: N | null];
+export interface Slope<N> {
+  still: N | null;
+  moving: N | null;
+}
+
+/**
+ * one slope for each voltage that a law can name: from the control
+ * to b, from the control to a, and from a to b. null where the value
+ * does not depend on it. That is not the same as a slope of 0
+ */
+export type Slopes<N> = [
+  u: Slope<N> | null,
+  w: Slope<N> | null,
+  v: Slope<N> | null,
+];
 
 export interface Dual<N> {
   v: N;
@@ -54,6 +68,9 @@ export interface Dual<N> {
    */
   open?: Slopes<N>;
 }
+
+/** the slope of a voltage with itself */
+export const ONE: Slope<never> = { still: null, moving: null };
 
 /** values with their slopes, by the rules of calculus */
 export class Calculus<N> {
@@ -71,81 +88,111 @@ export class Calculus<N> {
   isStill(a: Dual<N>): boolean {
     return a.d.every((x) => x === null);
   }
-  plus(x: N | null, y: N | null): N | null {
-    return x === null ? y : y === null ? x : this.s.add(x, y);
+
+  private times(a: N | null, b: N | null): N | null {
+    return a === null ? b : b === null ? a : this.s.mul(a, b);
   }
-  minus(x: N | null, y: N | null): N | null {
+  /** a slope as one number */
+  whole(x: Slope<N>): N {
+    return this.times(x.still, x.moving) ?? this.s.k(1);
+  }
+  scale(x: Slope<N>, f: Slope<N>): Slope<N> {
+    return {
+      still: this.times(x.still, f.still),
+      moving: this.times(x.moving, f.moving),
+    };
+  }
+  /** a value as a factor of a slope */
+  factor(a: Dual<N>): Slope<N> {
+    return this.isStill(a)
+      ? { still: a.v, moving: null }
+      : { still: null, moving: a.v };
+  }
+  /** a sum moves if one of its sides does */
+  private sum(x: Slope<N>, y: Slope<N>, v: N): Slope<N> {
+    return x.moving === null && y.moving === null
+      ? { still: v, moving: null }
+      : { still: null, moving: v };
+  }
+  plus(x: Slope<N> | null, y: Slope<N> | null): Slope<N> | null {
+    return x === null
+      ? y
+      : y === null
+        ? x
+        : this.sum(x, y, this.s.add(this.whole(x), this.whole(y)));
+  }
+  minus(x: Slope<N> | null, y: Slope<N> | null): Slope<N> | null {
     return y === null
       ? x
       : x === null
-        ? this.s.neg(y)
-        : this.s.sub(x, y);
+        ? this.scale(y, { still: this.s.k(-1), moving: null })
+        : this.sum(x, y, this.s.sub(this.whole(x), this.whole(y)));
   }
   each(
-    a: Dual<N>,
-    b: Dual<N>,
-    f: (x: N | null, y: N | null) => N | null
+    a: Slopes<N>,
+    b: Slopes<N>,
+    f: (x: Slope<N> | null, y: Slope<N> | null) => Slope<N> | null
   ): Slopes<N> {
-    return a.d.map((x, i) => f(x, b.d[i])) as Slopes<N>;
+    return a.map((x, i) => f(x, b[i])) as Slopes<N>;
   }
-  scale(d: Slopes<N>, f: N): Slopes<N> {
-    return d.map((x) =>
-      x === null ? null : this.s.mul(f, x)
-    ) as Slopes<N>;
+  scaled(d: Slopes<N>, f: Slope<N>): Slopes<N> {
+    return d.map((x) => x && this.scale(x, f)) as Slopes<N>;
   }
   /**
    * a function of one number. Its slope is computed once, and only
    * if the number moves at all
    */
-  chain(v: N, slope: () => N, d: Slopes<N>): Dual<N> {
+  chain(
+    v: N,
+    d: Slopes<N>,
+    slope: () => { still?: N; moving: N }
+  ): Dual<N> {
     return d.every((x) => x === null)
       ? { v, d }
-      : { v, d: this.scale(d, slope()) };
+      : { v, d: this.scaled(d, { still: null, ...slope() }) };
   }
+
   add(a: Dual<N>, b: Dual<N>): Dual<N> {
     return {
       v: this.s.add(a.v, b.v),
-      d: this.each(a, b, (x, y) => this.plus(x, y)),
+      d: this.each(a.d, b.d, (x, y) => this.plus(x, y)),
     };
   }
   sub(a: Dual<N>, b: Dual<N>): Dual<N> {
     return {
       v: this.s.sub(a.v, b.v),
-      d: this.each(a, b, (x, y) => this.minus(x, y)),
+      d: this.each(a.d, b.d, (x, y) => this.minus(x, y)),
     };
   }
   neg(a: Dual<N>): Dual<N> {
     return {
       v: this.s.neg(a.v),
-      d: a.d.map((x) => (x === null ? null : this.s.neg(x))) as Slopes<N>,
+      d: a.d.map((x) => this.minus(null, x)) as Slopes<N>,
     };
   }
   mul(a: Dual<N>, b: Dual<N>): Dual<N> {
-    const { s } = this;
     return {
-      v: s.mul(a.v, b.v),
-      d: this.each(a, b, (x, y) =>
-        this.plus(
-          x === null ? null : s.mul(x, b.v),
-          y === null ? null : s.mul(a.v, y)
-        )
+      v: this.s.mul(a.v, b.v),
+      d: this.each(
+        this.scaled(a.d, this.factor(b)),
+        this.scaled(b.d, this.factor(a)),
+        (x, y) => this.plus(x, y)
       ),
     };
   }
   /**
    * a quotient. A divisor that does not move is turned over once,
-   * outside of Newton's loop
+   * outside of the loop
    */
   div(a: Dual<N>, b: Dual<N>): Dual<N> {
     const { s } = this;
-    const r = s.inv(b.v);
-    const v = s.mul(a.v, r);
-    if (this.isStill(b)) return { v, d: this.scale(a.d, r) };
+    const r: Dual<N> = { v: s.inv(b.v), d: b.d };
+    const v = s.mul(a.v, r.v);
+    if (this.isStill(b)) return { v, d: this.scaled(a.d, this.factor(r)) };
     // (a / b)′ = (a′ − (a / b) b′) / b
-    const d = this.each(a, b, (x, y) =>
-      this.minus(x, y === null ? null : s.mul(v, y))
-    );
-    return { v, d: this.scale(d, r) };
+    const less = this.scaled(b.d, { still: null, moving: v });
+    const d = this.each(a.d, less, (x, y) => this.minus(x, y));
+    return { v, d: this.scaled(d, this.factor(r)) };
   }
   /** products, by squares: x to the n for a whole n of at least 1 */
   product(x: N, n: number): N {
@@ -155,38 +202,37 @@ export class Calculus<N> {
     return n % 2 ? this.s.mul(square, x) : square;
   }
   /** x to a whole number, right for negative x too */
-  whole(x: Dual<N>, n: number): Dual<N> {
+  repeat(x: Dual<N>, n: number): Dual<N> {
     if (n === 0) return this.k(1);
-    if (n < 0) return this.div(this.k(1), this.whole(x, -n));
+    if (n < 0) return this.div(this.k(1), this.repeat(x, -n));
     if (n === 1) return x;
     const { s } = this;
     const below = this.product(x.v, n - 1);
-    return this.chain(
-      s.mul(below, x.v),
-      () => s.mul(s.k(n), below),
-      x.open ?? x.d
-    );
+    return this.chain(s.mul(below, x.v), x.open ?? x.d, () => ({
+      still: s.k(n), moving: below,
+    }));
   }
   /** x to any still power, for x above 0; almost nothing below */
   power(x: Dual<N>, n: Dual<N>): Dual<N> {
     const { s } = this;
     const base = s.op('max', x.v, s.k(1e-30));
     const v = s.op('exp', s.mul(n.v, s.op('log', base)));
-    return this.chain(
-      v,
-      () => s.op('div', s.mul(n.v, v), base),
-      x.open ?? x.d
-    );
+    return this.chain(v, x.open ?? x.d, () => ({
+      still: n.v, moving: s.op('div', v, base),
+    }));
   }
   choose(test: Dual<N>, a: Dual<N>, b: Dual<N>): Dual<N> {
     const { s } = this;
-    const zero = s.k(0);
+    const side = (x: Slope<N> | null) => (x ? this.whole(x) : s.k(0));
     return {
       v: s.op('select', test.v, a.v, b.v),
-      d: this.each(a, b, (x, y) =>
-        x === null && y === null
-          ? null
-          : s.op('select', test.v, x ?? zero, y ?? zero)
+      d: this.each(a.d, b.d, (x, y) =>
+        x || y
+          ? {
+              still: null,
+              moving: s.op('select', test.v, side(x), side(y)),
+            }
+          : null
       ),
     };
   }

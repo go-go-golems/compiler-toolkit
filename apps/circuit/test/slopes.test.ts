@@ -145,7 +145,8 @@ function written(l: Law): string[] {
     k: String,
     add: (a, b) => put(`${a} + ${b}`),
     sub: (a, b) => put(`${a} - ${b}`),
-    mul: (a, b) => (a === '1' ? b : b === '1' ? a : put(`${a} * ${b}`)),
+    mul: (a, b) =>
+      a === '1' ? b : b === '1' ? a : put(a === '-1' ? `-${b}` : `${a} * ${b}`),
     neg: (a) => put(`-${a}`),
     inv: (a) => put(`1 / ${a}`),
     op: (kind, ...a) => put(`${kind}(${a.join(', ')})`),
@@ -163,26 +164,27 @@ device M "square law" (d, s, g) {
   I(d, s) = B * pos(V(g, s))^2 * (1 + la * V(d, s))
 }`);
   assert.deepEqual(written(m), [
-    // the current, with its slope beside it. That pos() is 0 on one
-    // side needs no choice: its square has the slope 2 pos(u)
     't0 = max(u, 0)',
+    // the choice in the slope of pos(). Its square does not need it,
+    // because 2 pos(u) is 0 on that side anyway
     't1 = lt(0, u)',
     't2 = select(t1, 1, 0)',
     't3 = t0 * t0',
-    't4 = 2 * t0',
-    't5 = B * t3',
-    't6 = B * t4',
-    't7 = u - w',
-    't8 = la * t7',
-    't9 = 1 + t8',
-    't10 = t5 * t9',
-    't11 = t6 * t9',
+    't4 = B * t3',
+    // a still factor: once, outside of the loop
+    't5 = 2 * B',
+    't6 = u - w',
+    't7 = la * t6',
+    't8 = 1 + t7',
+    't9 = t4 * t8',
+    't10 = t0 * t8',
     // the slope with V(d, s), once, and not for u and for w
-    't12 = t5 * la',
-    't13 = t12 + 1e-12',
-    't14 = t11 + t13',
-    't15 = -t13',
-    't10 | t14 | t15',
+    't11 = la * t4',
+    't12 = t11 + 1e-12',
+    't13 = t5 * t10',
+    't14 = t13 + t12',
+    't15 = -t12',
+    't9 | t14 | t15',
     '-',
     '-',
   ]);

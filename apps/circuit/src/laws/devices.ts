@@ -6,7 +6,12 @@
 // is the same device with every voltage and current turned around;
 // netlist.ts does that, and no law knows of it.
 
-export const DEVICES = `
+import { check } from './check.ts';
+import { infix } from './infix.ts';
+import type { Law } from './law.ts';
+import type { Part } from '../net.ts';
+
+const TEXT = `
 device Q "transistor" (collector, emitter, base) {
   param Is "saturation current"
   param bf "current gain"
@@ -95,3 +100,12 @@ device P "pentode" (plate, cathode, grid) {
   steps plate
 }
 `;
+
+/** the devices that every netlist can use, by kind */
+export const LAWS: Record<string, Law> = Object.fromEntries(
+  infix(TEXT).map((d) => [d.kind, check(d)])
+);
+
+/** the law a part follows: its own, or that of its kind */
+export const lawOf = (e: Part): Law | undefined =>
+  e.law ?? (Object.hasOwn(LAWS, e.kind) ? LAWS[e.kind] : undefined);

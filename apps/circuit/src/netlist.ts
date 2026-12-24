@@ -31,7 +31,7 @@ import type { Kernel, Knob, Roots, Shape } from './kernel.ts';
 
 export * from './net.ts';
 import { VT, isSignal, keyOf, sourceOf } from './net.ts';
-import { lawOf } from './laws/index.ts';
+import { lawOf } from './laws/devices.ts';
 import type { Law } from './laws/index.ts';
 import { SLOPES, flowsOf, hasSlope } from './laws/derive.ts';
 import type { Flow } from './laws/derive.ts';

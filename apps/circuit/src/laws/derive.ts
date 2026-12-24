@@ -8,7 +8,7 @@
 // at the end does V(a, b) = V(g, b) − V(g, a) make two of three.
 
 import { VT } from '../net.ts';
-import { Calculus, NUMBERS } from './arith.ts';
+import { Calculus, NUMBERS, ONE } from './arith.ts';
 import type { Arith, Dual } from './arith.ts';
 import { FUNCTIONS } from './functions.ts';
 import type { Expr, Law } from './law.ts';
@@ -51,7 +51,6 @@ export function flowsOf<N>(
 ): Flows<N> {
   const c = new Calculus(s);
   const [a, b, g] = law.ends;
-  const one = s.k(1);
   type Local = Map<string, Dual<N>>;
   const volts = new Map<string, Dual<N>>();
   const volt = (from: string, to: string): Dual<N> => {
@@ -60,10 +59,10 @@ export function flowsOf<N>(
     if (v) return v;
     if (from === g)
       v = to === b
-        ? { v: u, d: [one, null, null] }
-        : { v: w, d: [null, one, null] };
+        ? { v: u, d: [ONE, null, null] }
+        : { v: w, d: [null, ONE, null] };
     else if (from === a && to === b)
-      v = { v: s.sub(u, w), d: [null, null, one] };
+      v = { v: s.sub(u, w), d: [null, null, ONE] };
     else v = c.neg(volt(to, from));
     volts.set(key, v);
     return v;
@@ -95,7 +94,7 @@ export function flowsOf<N>(
       const x = build(args[0], local);
       const n = whole(args[1]);
       return n !== null
-        ? c.whole(x, n)
+        ? c.repeat(x, n)
         : c.power(x, build(args[1], local));
     }
     const x = args.map((y) => build(y, local));
@@ -141,11 +140,16 @@ export function flowsOf<N>(
     // the trace stands on the current's own voltage
     const at = it.from === a ? 2 : it.to === b ? 0 : 1;
     const d = x.d.slice() as typeof x.d;
-    d[at] = c.plus(d[at], s.k(TRACE));
-    const [du, dw, dv] = d;
+    d[at] = c.plus(d[at], { still: s.k(TRACE), moving: null });
+    const [du, dw, dv] = d.map((y) =>
+      // one number, shared by the two sums below
+      y && { still: null, moving: c.whole(y) }
+    );
     const up = c.plus(du, dv);
-    if (at === 2 && up !== null) s.name(up, `gm_${nm}`);
-    out[[1, 2, 0][at]] = [x.v, up, c.minus(dw, dv)];
+    const down = c.minus(dw, dv);
+    const gm = up && c.whole(up);
+    if (at === 2 && gm !== null) s.name(gm, `gm_${nm}`);
+    out[[1, 2, 0][at]] = [x.v, gm, down && c.whole(down)];
   }
   return out as Flows<N>;
 }

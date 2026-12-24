@@ -39,6 +39,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
   const query = [...new Set(goals.flatMap(g => [...vars(g)]))].filter(v => !v.name.startsWith('_'));
   const $query: Term = query.length ? { type: 'cmp', name: '$query', args: query } : { type: 'con', value: '$query' };
   let auxiliaries = 0;
+  for (const { head } of clauses) if (keyOf(head).startsWith('$')) throw Error(`${keyOf(head)}: names that begin with $ belong to the compiler`);
   for (const c of [...clauses, { head: $query, body: goals }]) {
     const more: Clause[] = [], own = { head: c.head, body: plain(c.body, more, () => '$or' + ++auxiliaries) };
     for (const c of [own, ...more]) {

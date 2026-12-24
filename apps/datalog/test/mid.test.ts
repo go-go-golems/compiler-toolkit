@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mid } from '@go-go-golems/ctk-mid';
 import { datalog } from '../src/index.ts';
-import { evaluate, withMid } from '../src/mid.ts';
+import { evaluate, lower, withMid } from '../src/mid.ts';
 import { tupleKey } from '../src/relation.ts';
 import { random } from './random.ts';
 
@@ -37,7 +37,15 @@ test('random programs: both executors, every strategy, with and without the opti
   }
 });
 
+test('a relation can have the name of something in the generated module', () => {
+  const g = withMid(datalog.compiler('memory(a,b). memory(b,c). evaluate(X,Y) :- memory(X,Y). evaluate(X,Z) :- evaluate(X,Y), memory(Y,Z).'), { rows: 8 });
+  for (const engine of ['mid', 'wasm'] as const) assert.equal(evaluate(g.get('mid'), { engine }).rows('evaluate').length, 3);
+});
+
 test('a relation that outgrows its area stops the run', () => {
   const g = withMid(datalog.compiler('edge(a,b). edge(b,c). edge(c,a). pair(X,Y) :- edge(X,A), edge(Y,B).'), { rows: 8 });
   assert.throws(() => evaluate(g.get('mid')), /unreachable/);
+  const program = g.get('program');
+  assert.throws(() => lower(program, { rows: 1000 }), /not a power of two/);
+  assert.throws(() => lower(program, { rows: 2 ** 30 }), /more than 4 GB/);
 });

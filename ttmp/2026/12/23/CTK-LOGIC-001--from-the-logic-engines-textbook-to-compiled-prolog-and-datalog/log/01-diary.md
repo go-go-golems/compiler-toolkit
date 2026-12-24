@@ -186,6 +186,15 @@ A reference has to be right itself. SWI-Prolog and Trealla exist as Wasm package
 - The checkpoint with `--here` and enforced file access, narrowed to the workspaces that this change reaches through code and to every type check: 92 items passed in 6:22 ([11-gate.txt](../sources/11-gate.txt)).
 - The branches of pull requests 131 to 135 each merge into this one without a conflict. With 132 and with 133, `npm run plans:update -w tools/gate` changes nothing in the merged fixtures.
 
+### What didn't work
+
+The branch became pull request 137. Its automatic review found two mistakes. Both have a test now that fails without the correction:
+
+- `answers(c, e, 1)` asked for a second answer before it looked at the limit. With `p. p :- loop. loop :- loop.` it never returned the first one.
+- A relation named `memory` or `evaluate` collided with an export of the generated module: `TypeError: module already has a function 'evaluate'`. The functions of a relation have a space in their names now.
+
+Looking for more of the same kind found that `lower` took a number of rows that is no power of two, which its hash tables cannot work with, that a question took a JavaScript number, and that a program could define `'$query'`. All three are refused now.
+
 ### What warrants a second pair of eyes
 
 - The order of the steps in the design. Datalog first is a proposal.

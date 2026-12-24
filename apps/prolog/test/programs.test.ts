@@ -34,6 +34,11 @@ test('a loop of a million calls needs no stack', () => {
   assert.equal(wasm.start(), 1);
 });
 
+test('nothing is searched behind the last answer that was asked for', () => {
+  const { c, wasm } = run('p(1).\np(2).\np(X) :- loop(X).\nloop(X) :- loop(X).', 'p(X)');
+  for (const n of [0, 1, 2]) assert.deepEqual(answers(c, wasm, n).map(text), ['1', '2'].slice(0, n));
+});
+
 test('an area that is full stops the run and does not reach the next one', () => {
   const full = /unreachable|out of bounds/;               // the trail is the last area, so a store behind it traps
   const deep = 'len(0, 0).\nlen(N, L) :- N > 0, M is N - 1, len(M, K), L is K + 1.';
@@ -83,6 +88,7 @@ test('what the experiment does not do is refused when the program is compiled', 
   const p = 'q(1).\nq(2).\n';
   for (const [program, query, message] of [
     ['p :- q.', 'p', /no clauses for q\/0/],
+    ["'$query'(1).", 'X = 1', /belong to the compiler/],
     ['p(X) :- ( X = 1, ! ; X = 2 ).', 'p(X)', /a cut inside/],
     ['p(X) :- X.', 'p(q(1))', /no clauses for call\/1/],
     [p, 'findall(X, q(X), L)', /no clauses for findall\/3/],

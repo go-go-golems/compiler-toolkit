@@ -4,6 +4,7 @@
 import type { datalog } from './index.ts';
 import type { Bound, BoundAtom, Fact, Operand, Predicate, Rule } from './resolve.ts';
 import type { Row, Value } from './parser.ts';
+import { copyValue } from './parser.ts';
 import { components } from './components.ts';
 import { assemble } from './plan.ts';
 
@@ -42,7 +43,7 @@ export function demand(bound: Bound, question: Question): Bound {
   const work: [Predicate, string][] = [], done = new Set<string>();
   const want = (p: Predicate, ad: string) => { const key = p.name + ' ' + ad; if (!done.has(key)) { done.add(key); work.push([p, ad]); } return predicate(key, p.arity, false); };
 
-  const ad = question.args.map(a => a === null ? 'f' : 'b').join(''), values = question.args.filter((a): a is Value => a !== null);
+  const ad = question.args.map(a => a === null ? 'f' : 'b').join(''), values = question.args.filter((a): a is Value => a !== null).map(copyValue);
   const input = predicate('question', Math.max(1, values.length), true);
   const vars = values.map((_, i) => i);
   want(target, ad);

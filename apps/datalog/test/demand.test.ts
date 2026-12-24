@@ -30,6 +30,7 @@ test('a new question leaves the parsed and bound program alone', () => {
 test('a question that cannot be asked is refused', () => {
   const ask = (source: string, question: Question) => () => withQuestion(datalog.compiler(source), question).get('program');
   assert.throws(ask(paths, { name: 'path', args: ['a'] }), /unknown predicate path\/1/);
+  assert.throws(ask(paths, { name: 'path', args: [1 as any, null] }), /expected symbol, quoted string or bigint/);
   assert.throws(ask('question(a). p(X) :- question(X).', { name: 'p', args: [null] }), /another name/);
 });
 

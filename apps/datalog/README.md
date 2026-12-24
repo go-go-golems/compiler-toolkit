@@ -99,7 +99,7 @@ some.apply(b => b.insert('question', 'x'));
 console.log(some.changes(answersOf(question)).added); // [ [ 'x', 'y' ] ]
 ```
 
-`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as Mid functions over relations in linear memory. `evaluate(graph.get('mid'))` runs them once as WebAssembly. `npm run -s speed -w apps/datalog` compares it with the database on four workloads. On one shared x86-64 machine the evaluation took 1/36 to 1/66 of the database's time, and 1/7 to 1/17 with building the module and reading every row back as strings. It evaluates from the start only. Updates still belong to the database.
+`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as Mid functions over relations in linear memory. `evaluate(graph.get('mid'))` runs them once as WebAssembly. A relation has room for 2^20 rows, unless `withMid(graph, { rows })` names another power of two. `npm run -s speed -w apps/datalog` compares it with the database on four workloads. On one shared x86-64 machine the evaluation took 1/36 to 1/66 of the database's time, and 1/7 to 1/17 with building the module and reading every row back as strings. It evaluates from the start only. Updates still belong to the database.
 
 ## Supported syntax
 

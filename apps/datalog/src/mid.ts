@@ -42,6 +42,7 @@ class Emit extends MidControl {
 export interface LowerOptions { /** the most rows of one relation, a power of two */ rows?: number }
 
 export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: LowerOptions = {}) {
+  if (capacity < 1 || !Number.isInteger(Math.log2(capacity))) throw Error(`rows: ${capacity} is not a power of two`);
   const mask = 2 * capacity - 1;
   let end = 65536;
   const take = (words: number) => { const at = end; end += 4 * words; return at; };
@@ -53,7 +54,9 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
     const t = tables[atom.predicate.id];
     if (key.length && !t.indexes.has(key.join())) t.indexes.set(key.join(), { columns: key, heads: take(capacity), next: take(capacity) });
   }
-  const pages = Math.ceil(end / 65536), p = mid.program({
+  const pages = Math.ceil(end / 65536);
+  if (pages > 65536) throw Error(`${tables.length} relations with ${capacity} rows each need more than 4 GB: ask for fewer rows`);
+  const p = mid.program({
     mems: [{ limits: { min: pages, max: pages } }], exports: [{ name: 'memory', kind: 'memory', index: 0 }],
     globals: Array.from({ length: 3 * tables.length }, () => ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: 0 }] })) as any,
   });
@@ -61,8 +64,9 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
   const number = (v: Value) => { const k = tupleKey([v]); let n = numbers.get(k); if (n === undefined) { numbers.set(k, n = values.length); values.push(v); } return n; };
 
   // insert(row) -> 1 if it is new. Slots hold row numbers from 1, so that empty memory is an empty table.
+  // The names of functions that belong to a relation contain a space. So none is `memory` or `evaluate`, which a relation may be called.
   for (const t of tables) {
-    const name = bound.predicates[t.id].name;
+    const name = 'insert ' + bound.predicates[t.id].name;
     t.insert = p.declare(name, Array(t.arity).fill('i32'), ['i32']);
     p.define(t.insert, (b: AnyBuilder, ...xs: V[]) => {
       const c = new Emit(b), probe = c.label('probe', ['i32'], true), known = c.label('known'), fresh = c.label('fresh'), other = c.label('other');
@@ -196,7 +200,7 @@ export function evaluate(lowered: ReturnType<typeof lower>, { engine = 'wasm', p
     call = (name, ...xs) => exports[name](...xs);
     memory = () => new DataView(exports.memory.buffer);
   }
-  for (const { name, row } of lowered.facts) call(name, ...row);
+  for (const { name, row } of lowered.facts) call('insert ' + name, ...row);
   const start = performance.now();
   call('evaluate');
   return { ms: performance.now() - start, rows: (name: string) => lowered.rows(memory(), name, call('size of ' + name)) };

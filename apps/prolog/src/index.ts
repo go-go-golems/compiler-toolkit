@@ -34,10 +34,10 @@ export const engines: Record<string, (p: MidProgram, bytes: number) => Engine> =
   },
 };
 
-/** Up to `limit` answers, each as the values of the query's variables. */
+/** Up to `limit` answers, each as the values of the query's variables. Nothing is searched behind the last of them. */
 export function answers(c: Compiled, e: Engine, limit = 1000): Term[][] {
   const out: Term[][] = [];
-  for (let more = e.start(); more && out.length < limit; more = e.redo()) {
+  for (let more = limit > 0 && e.start(); more; more = out.length < limit && e.redo()) {
     const dv = e.memory();
     out.push(c.query.map((_, i) => c.symbols.read(dv, c.at.heap + 4 * i)));
   }

@@ -170,15 +170,18 @@ Nobody may conclude from the number `end + 1` that a row went out. If a batch on
 
 Now nothing has to be undone. If the repair gives up, the group starts again with `base = n`, and the old rows do not count whatever their words say. If the batch fails, the host goes back to the version that ends at `end`, where the number means "alive".
 
-The example, with rows in the order in which CTK-DATALOG-004 numbers them, after `remove edge(a,b)`:
+The example after `remove edge(a,b)`, as `T/scripts/07-example.ts` reads it from memory:
 
 ```
-row     0    1    2    3    4    5   |  6  |  7
-        ab   bc   cb   ac   bb   cc  |  -  |  ab
-fate    7    0    0    0    0    0   |  7  |  0
-link    0    0    0    0    0    0   |  0  |  1        (row 0, plus 1)
-        \______ version before ____/         \_ came back
+number     0    1    2    3    4    5   |  6  |  7
+row       ab   bc   cb   ac   cc   bb   |  -  |  ab
+fate       7    0    0  mark   0    0   |  7  |  0
+link       0    0    0    0    0    0   |  0  |  1        (row 0, plus 1)
+        dead                             dead    came back
+          \______ version before ____/
 ```
+
+The row `ac` had a mark, because it was in doubt and stayed.
 
 ### Rows in doubt
 

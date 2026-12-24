@@ -6,7 +6,8 @@ import { answers, compile, engines, optimize } from '../src/index.ts';
 import type { Compiled, Options } from '../src/index.ts';
 import { rv32, rv32Model } from '../src/rv32.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
-import { compare } from './random.ts';
+import { ask, MANY } from './conform.ts';
+import { compare, compareGoals } from './random.ts';
 import { load, text } from './reference.ts';
 
 const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
@@ -28,6 +29,15 @@ for (const name of names) test(`${name}: all answers of Wasm, in order`, () => {
 test('100 random programs: the answers of the book\'s machine', () => {
   const compared = compare('rv32', 4, 100);
   assert.ok(compared > 90, `only ${compared} compared`);
+});
+
+test('50 random programs with goals that are terms: the answers and errors of the book\'s complete system', () => {
+  const { compared, errors } = compareGoals('rv32', 5, 50);
+  assert.ok(compared > 45 && errors > 5, `only ${compared} compared, ${errors} errors`);
+});
+
+test('arguments that have no register', () => {
+  for (const goal of MANY.goals) assert.equal(ask(MANY.program, goal, { engine: rv32 }).got, ask(MANY.program, goal).got, goal);
 });
 
 test('a full area stops the run', () => {

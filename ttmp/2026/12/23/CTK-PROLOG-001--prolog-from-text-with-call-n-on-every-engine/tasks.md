@@ -32,7 +32,8 @@ The steps are described in Section 17 of the design guide.
 
 ## Together
 
-- [ ] C1 Merge; the library is read by the new reader. `test/reader.test.ts` then imports `LIBRARY` instead of reading the prototype patch, and the `todo` mark in `test/prolog.test.ts` goes
-- [ ] C2 `prolog.library`, `dynamic` through `Program.compile`
-- [ ] C3 Conformance table: 114 of 210 rows. Empty the list 'P3' in `test/conform.test.ts`
-- [ ] C4 README, number of tests in `.gate.d`, full `npm test`
+- [x] C1 Merge; the library is read by the new reader. `test/reader.test.ts` then imports `LIBRARY` instead of reading the prototype patch, and the `todo` mark in `test/prolog.test.ts` goes
+- [x] C2 `prolog.library`, `dynamic` through `Program.compile`
+- [x] C3 Conformance table: 114 of 210 rows. Empty the list 'P3' in `test/conform.test.ts`
+- [x] C4 README, number of tests in `.gate.d`, full `npm test`; goals as terms on RV32: arguments behind the seventh go through memory (guide, Section 5.4)
+- [ ] Timing run of the seven programs on uu (`gate/75-speed.ts`; the coordinator runs it)

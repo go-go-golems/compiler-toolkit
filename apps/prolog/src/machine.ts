@@ -36,8 +36,8 @@ export const ENV = { prev: 0, cp: 4, size: 8 };
 /** A choice point: the arguments below, these words at B. */
 export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
 
-/** Words of the first page: the term of an uncaught error, and the end of the notes in the log. */
-export const WORDS = { error: 16, noted: 20 };
+/** Words of the first page: the term of an uncaught error, the end of the notes in the log, and up to 255 arguments of a call that have no register. */
+export const WORDS = { error: 16, noted: 20, args: 32 };
 /** bytes of a note: the number of the function, E, CP, B, TR and H */
 export const NOTE = 24;
 

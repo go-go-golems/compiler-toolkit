@@ -1,6 +1,6 @@
 # Prolog clauses to Mid (an experiment)
 
-Can the shared backends run Prolog? This workspace compiles the clauses that the [logic textbook](../../logic/textbook/README.md) reads into one [Mid](../../packages/mid/README.md) program and runs it on Mid's interpreter, as WebAssembly and as x86-64 code. All three give the answers of the book's own machine, in the same order. No shared package had to change.
+Can the shared backends run Prolog? This workspace compiles a Prolog text to one [Mid](../../packages/mid/README.md) program and runs it on Mid's interpreter, as WebAssembly, as x86-64 code and as RISC-V code on an emulator. All four give the answers of the [logic textbook](../../logic/textbook/README.md)'s own machine, in the same order.
 
 `npm run -s example -w apps/prolog` runs `append` backwards. It prints the two functions that its two clauses become, and every way to split a list:
 
@@ -36,6 +36,7 @@ for (const answer of program.query('Who likes tea')) console.log(String(answer))
 - `open` reads the text. A mistake is a `SourceError` with its line and column. `program.predicates`, `program.operators` and `program.clauses` show what was read, and nothing is compiled for that.
 - `query` reads the goal. The program is compiled and the engine is made when the first answer is asked for, and each further answer is searched when it is asked for. A query has an engine of its own, which is closed at the end, by an error, by leaving the loop, and by `first()`, `all(limit)` and `close()`.
 - An answer has `bindings`, a map from names to terms, and its text can be read as a goal again.
+- `prolog.library` lists what a program can call without defining it, each with a sentence: `prolog.library.get('call/2')`.
 - `open(text, { engine, plan, compile })` replaces the parts: another engine or a function that makes one, one of Mid's plans or `false`, and the sizes of the areas. `program.compile(goal)`, `optimize`, `engines` and `solutions` are the steps of `query` one by one.
 
 The reader follows the standard's syntax, except for what the engine has no values for: floats, strings and integers beyond 28 bits are refused. A text in double quotes is a list of characters. `op/3`, `dynamic/1` and `set_prolog_flag(double_quotes, chars | codes | atom)` are the directives. `writeq` and `writeCanonical` write a term, `readProgram` and `readGoal` read.
@@ -61,7 +62,7 @@ It prints an answer on each line, `...` if the limit has stopped it, and `no` if
 - **One test at each predicate's entry** compares the heap's top with its limit. A collection, woken goals and an interrupt can share it.
 - **Tests in front of a cut** run before a choice point is made, if the head binds nothing.
 
-[link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, and [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref`, `$unify` and `$undo`.
+[reader.ts](src/reader.ts) makes clauses from a text, [link.ts](src/link.ts) takes the predicates that the query can reach, [clauses.ts](src/clauses.ts) turns control constructs into predicates and finds the calls of a clause and the variables that outlive one, [compile.ts](src/compile.ts) emits Mid, and [machine.ts](src/machine.ts) has the areas of memory and the functions `$deref`, `$unify` and `$undo`.
 
 ## Goals as terms
 
@@ -77,14 +78,14 @@ A goal can arrive in a variable: `map(G, [X|Xs], [Y|Ys]) :- call(G, X, Y), map(G
 When an answer is wrong, compile with `trace: 1000` and look at the first calls. Each entry has the function, its continuation, and E, B, the trail and the heap in words:
 
 ```ts
-const c = compile(clauses, goals, { trace: 1000 }), e = engines.mid(c.program, c.at.end);
+const c = prolog.open(text, { compile: { trace: 1000 } }).compile('first(p, X)'), e = engines.mid(c.program, c.at.end);
 e.start();
 console.table(trace(c, e));
 ```
 
 ## Evidence
 
-`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 240 random ones, on the three engines, with and without the optimizer. Another 220 random programs have goals that are terms, cuts in them, missing predicates and `throw/1`, and are compared with the book's complete system. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares more, and makes a program that fails small before it prints it.
+`npm test -w apps/prolog` compares all answers with the book's machine for seven classic programs and 240 random ones, on the three engines, with and without the optimizer. Another 220 random programs have goals that are terms, cuts in them, missing predicates and `throw/1`, and are compared with the book's complete system. Of the 210 questions in the book's conformance table 114 have the right outcome. [conform.test.ts](test/conform.test.ts) lists the others by what they need: errors and `findall/3`, more built-in predicates, floats, modules. `npm run -s fuzz -w apps/prolog -- wasm 7 2000` compares more, and makes a program that fails small before it prints it.
 
 `npm run -s speed -w apps/prolog` measures. Microseconds for one run, on one shared x86-64 machine with Node 22:
 
@@ -117,11 +118,11 @@ An engine is a function from a compiled program to an object with `start()`, `re
 
 `rv32` is a module of its own, so that nobody loads the backend and the emulator without asking for them. `rv32Model` from the same module runs the code on a model of the ESP32-P4's processor and also has `cycles()`. The model has 48 MB for the areas of a program, so the options have to make them smaller than they are by default.
 
-`npm run -s rv32 -w apps/prolog` compares the emulator with Wasm on six of the seven programs, and with the book's machine on 100 random ones. It takes about a minute and is not a part of `npm test`. It also prints the cycles of one run with full caches:
+`npm run -s rv32 -w apps/prolog` compares the emulator with Wasm on six of the seven programs, and with the book on 150 random ones. It takes about two minutes and is not a part of `npm test`. It also prints the cycles of one run with full caches:
 
 | Program | Cycles, `heapTop: 'argument'` | Cycles, `heapTop: 'global'` | Code |
 | --- | ---: | ---: | ---: |
-| nrev, 30 elements | 31,860 | 31,890 | 7,600 B |
+| nrev, 30 elements | 31,860 | 31,890 | 7,596 B |
 | qsort, 50 elements | 66,032 | 66,185 | 12,088 B |
-| four derivatives | 17,681 | 17,784 | 49,556 B |
-| primes to 98 | 115,810 | 116,083 | 9,720 B |
+| four derivatives | 17,681 | 17,784 | 49,552 B |
+| primes to 98 | 115,810 | 116,083 | 9,740 B |

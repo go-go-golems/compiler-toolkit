@@ -56,10 +56,12 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   const { predicates, callable, query, unknown } = link(clauses, goals, options);
   const { p, at, rt } = program(options, callable.size > 0), symbols = new Symbols(), preds = new Map<string, Predicate>();
   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
+  /** A transfer on RV32 has eight registers for its arguments. The arguments of a predicate that are left go through memory. */
+  const most = 8 - head.length;
 
   for (const [key, clauses] of predicates) {
     const { arity } = split(key);
-    preds.set(key, { key, arity, rules: clauses.map(prepare), retries: new Map(), func: p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']) });
+    preds.set(key, { key, arity, rules: clauses.map(prepare), retries: new Map(), func: p.declare(key, [...head, ...Array(Math.min(arity, most)).fill('i32')], ['i32']) });
   }
   /** Everything that can be wrong with a clause is found here, because here its place in the text is known. */
   function prepare(c: Clause, n: number): Rule {
@@ -85,6 +87,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   // -------------------------------------------------------------------------------------------------- transfers
   const contSig = p.typeIndex([...head], ['i32']), retrySig = p.typeIndex([], ['i32']);
   const lead = (h: V) => threaded ? [h] : [];
+  /** the arguments of a predicate that are parameters. The others are stored, and `entry` loads them */
+  const given = (c: Emit, xs: V[]): V[] => { xs.slice(most).forEach((x, k) => c.store(c.i(at.args), x, 4 * k)); return xs.slice(0, most); };
   /** a transfer does not come back, but Mid wants a terminator behind it */
   const jump = (c: Emit, func: number, ...xs: V[]) => { c.b['tail.call'](...xs, { func }); c.ret(c.i(0)); };
   const jumpTo = (c: Emit, slot: V, sig: number, ...xs: V[]) => {
@@ -354,7 +358,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       const goal = c.deref(xs[0]);
       c.set(G.goal, goal);
       jumpTo(c, c.load(c.call(lib.row, goal), SYM.slot), contSig, ...lead(s.h));
-    } else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...xs);
+    } else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...given(c, xs));
     end();
   }
   const continuations = (pred: Predicate) => pred.rules.forEach(r => r.next.forEach((_, i) => {
@@ -455,6 +459,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   function entry(pred: Predicate) {
     define(pred.func, (c, fail, full, params) => {
       const [h, ...xs] = threaded ? params : [c.get(G.h), ...params], b0 = c.get(G.b), { rules } = pred;
+      for (let k = most; k < pred.arity; k++) xs.push(c.load(c.i(at.args), 4 * (k - most)));
       // One test for each call. A collection, woken goals and an interrupt can all enter here (Chapters 10 and 11).
       c.branchOut(c.b['i32.gt_u'](h, c.i(at.env - MARGIN)), full);
       const firsts = rules.map(r => args(r.head)[0]);
@@ -490,7 +495,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   for (const pred of preds.values()) continuations(pred);
   for (const key of callable) p.define(p.index(key + ' *'), (b, ...h) => {
     const c = new Emit(b, rt), goal = c.get(G.goal), { func, arity } = preds.get(key)!, first = key === './2' ? -LIS : 4 - STR;
-    jump(c, func, ...h, ...key === '$none/1' ? [goal] : Array.from({ length: arity }, (_, k) => c.load(goal, first + 4 * k)));
+    jump(c, func, ...h, ...given(c, key === '$none/1' ? [goal] : Array.from({ length: arity }, (_, k) => c.load(goal, first + 4 * k))));
   });
 
   // -------------------------------------------------------------------------------------------------- the host's side
@@ -511,7 +516,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     if (trace) c.store(c.i(at.noted), c.i(at.log));
     for (const x of xs) c.store(x, x);
     c.set(G.h, h);
-    return c.call(preds.get('$query/' + query.length)!.func, ...lead(h), ...xs);
+    return c.call(preds.get('$query/' + query.length)!.func, ...lead(h), ...given(c, xs));
   });
   exported('redo', [], c => c.b.call_indirect(c.load(c.get(G.b), CHOICE.alt), { sig: retrySig, table: 0, ty: 'i32' }));
   exported('heap', [], c => c.b['i32.sub'](c.get(G.h), c.i(at.heap)));

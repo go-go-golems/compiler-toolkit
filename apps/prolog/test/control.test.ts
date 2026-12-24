@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { prolog } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
-import { agree, ask, small } from './conform.ts';
+import { agree, ask, MANY, small } from './conform.ts';
 
 test('a cut inside ; and -> reaches the clause around it, and one in a condition or in \\+ does not', () => agree(`p(1). p(2). p(3).
   a(X) :- ( p(X), ! ; X = 9 ).  a(10).
@@ -22,6 +22,8 @@ test('a million steps through goals that are terms need no stack and leave no ch
   for (const body of ['M is N - 1, G = loop(M), call(G)', 'M is N - 1, G = (N > 0 -> true ; fail), call(G), call(loop, M)', 'M is N - 1, G = (N < 0), \\+ G, once((G ; true)), loop(M)'])
     assert.equal(ask(`loop(0) :- !.\nloop(N) :- ${body}.`, 'loop(1000000)', { compile: steps }).got, 'yes', body);
 });
+
+test('arguments behind the seventh', () => agree(MANY.program, MANY.goals));
 
 test('the symbols need their room only if a goal can be a term', () => {
   const at = (goal: string, options: Options = {}) => prolog.open('p(1).', { compile: { ...small, ...options } }).compile(goal).at;

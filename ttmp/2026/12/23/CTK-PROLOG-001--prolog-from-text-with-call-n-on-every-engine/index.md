@@ -11,7 +11,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Prolog programs as text through prolog.open, goals as terms with call/N, and the RV32 emulator as an engine. Design finished, waiting for review."
+Summary: "Prolog programs as text through prolog.open, goals as terms with call/N, and the RV32 emulator as an engine. Built: P1, P2 and P3 are merged on ctk/prolog-001."
 LastUpdated: 2026-12-23T23:50:43.712783279-05:00
 WhatFor: "Packages P1, P2 and P3 of the roadmap CTK-LOGIC-002, and the test tools."
 WhenToUse: "Before working on apps/prolog."
@@ -23,12 +23,13 @@ WhenToUse: "Before working on apps/prolog."
 
 `apps/prolog` compiles Prolog clauses to Mid. This ticket gives it a reader and a writer (`prolog.open(text).query(goal)`), goals as terms (`call/1` to `call/8`, cuts in every position, `throw/1`), and the RV32 emulator as an engine. The parent ticket is CTK-LOGIC-002.
 
-**Status:** the design is finished and waits for the review. Nothing in `apps/` has changed.
+**Status:** both parts are built and merged on `ctk/prolog-001`. 114 of the 210 rows of the conformance table pass, and `test/conform.test.ts` lists the others by package. Open: the timing run on uu.
 
 ## Documents
 
 - [Analysis, design and implementation guide](design-doc/01-prolog-from-text-analysis-design-and-implementation-guide.md)
-- [Diary](log/01-diary.md)
+- [Diary: design, part B and the merge](log/01-diary.md)
+- [Diary: part A](log/02-diary-reader-and-rv32.md)
 - [Tasks](tasks.md), [Changelog](changelog.md)
 
 ## Sources
@@ -59,3 +60,12 @@ WhenToUse: "Before working on apps/prolog."
 | `10-walkthrough.ts` | The values of the guide's example |
 | `11-definitions.ts` | What may a program define, and what does an engine do after an error? |
 | `12-function-sizes.ts` | How large is each function of the library? |
+
+These two run in the repository itself, on the finished code, for example `node --conditions=ctk-source --stack-size=4000 scripts/13-before-and-after.ts size`:
+
+| Script | Question |
+|---|---|
+| `13-before-and-after.ts size` or `speed` | The app at `7bb2556` (`sources/before/`) against the finished one: bytes, build time, microseconds |
+| `14-same-code.ts` | Is the code of the seven programs the same as before? |
+
+`gate/75-speed.ts` lets the gate run the first one on a timing CPU (diary, Step 12).

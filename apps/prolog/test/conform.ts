@@ -45,3 +45,16 @@ export function agree(program: string, goals: readonly string[]): void {
     for (const how of [{}, { engine: 'mid', plan: false }, ways[i % 3]] satisfies OpenOptions[]) assert.equal(ask(program, goal, how).got, want, `${goal} ${JSON.stringify(how)}`);
   });
 }
+/** predicates with more arguments than a transfer has registers on RV32 */
+export const MANY = {
+  program: `
+  seven(A, B, C, D, E, F, a) :- turn(8, B, C, D, E, F, A, [], _).
+  turn(0, A, B, C, D, E, F, L, L) :- !.
+  turn(N, A, B, C, D, E, F, L, [A-F|R]) :- N > 0, M is N - 1, turn(M, B, C, D, E, F, A, [N|L], R).
+  p(1, 2, 3, 4, 5, 6, 7, X, Y, Z) :- q(X), q(Y), Y > X, Z = f(X, Y).
+  p(X, _, _, _, _, _, _, last, X, Z) :- q(Z).
+  q(1). q(2).
+  sum(A, B, C, D, E, F, G, H, S) :- S is A + B * C + D * E + F * G + H.`,
+  goals: ['turn(5, a, b, c, d, e, f, [], L)', 'seven(1, 2, 3, 4, 5, 6, X)', 'p(1, 2, 3, 4, 5, 6, 7, X, Y, Z)', 'p(A, B, C, D, E, F, G, H, I, J)', 'G = p(A, 2, 3, 4, 5, 6, 7, X, Y, Z), G, Z = 2', 'call(sum(1, 2), 3, 4, 5, 6, 7, 8, S)', 'call(sum(1), 2, 3, 4, 5, 6, 7, 8, S)',
+    'call(p(1, 2, 3), 4, 5, 6, 7, X, Y, 2)', 'call(sum, 1, 2, 3, 4, 5, 6, 7)', 'call(call, sum(1, 2), 3, 4, 5, 6, 7, 8)', 'G = nosuch(1, 2, 3, 4, 5, 6, 7, 8, 9), G'],
+};

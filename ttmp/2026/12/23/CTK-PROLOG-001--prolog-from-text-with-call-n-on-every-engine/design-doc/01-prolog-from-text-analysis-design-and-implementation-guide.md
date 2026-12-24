@@ -417,6 +417,14 @@ Both names are dead code. With both removed, the app and the backend type-check.
 
 **As built.** The engine of part A gives the same cycles. Its code is 12 to 36 bytes smaller than in the table, which was made with the prototype.
 
+**Predicates with more than seven arguments** (added when both parts were merged). A tail call on RV32 has its arguments in eight registers, and the backend refuses one that needs more. With `heapTop: 'argument'` the top of the heap takes one of them, so a predicate can have seven arguments. `call/8` has eight, and it is compiled whenever a goal can be a term and the name `call` occurs in a term. Such a program did not compile for RV32. Three ways were open:
+
+- `heapTop: 'global'` on RV32. `call/8` then fits exactly, but a program's own predicate with nine arguments does not, and the engine gets the program after the choice was made.
+- Tail calls with arguments on the stack, in the backend. The caller's frame has room only for as many arguments as the caller itself got there, so this needs a new calling convention.
+- **Hand the rest over in memory.** The caller stores the arguments behind the seventh in fixed words of the first page (`at.args`), and the entry of the predicate loads them before it does anything else.
+
+The third is built, for all engines, because one shape of code is easier to test than two. Three places enter a predicate (a call in a body, a starred function, and `start`) and one place is entered, so it is one function in `compile.ts`. Invariant 1 of Section 14 holds: the arguments are values again before the entry's test, where a collection will run.
+
 **Keeping it out of `npm test`.** The repository runs the emulator only on request. The engine is therefore a module of its own, `src/rv32.ts`, with its own entry in `package.json` (`@go-go-golems/ctk-prolog/rv32`). It is not in the record `engines`, so nobody loads the backend and the emulator, which takes 0.6 seconds, without asking for them. A caller passes the function as the engine (Section 12.1). Its checks are a script, `test/rv32.ts`, whose name does not end in `.test.ts`, so the pattern of `npm test` does not match it. `npm run rv32 -w apps/prolog` runs it. The gate's configuration does not mention it.
 
 ## 6. The machine in memory
@@ -445,13 +453,14 @@ Linear memory is divided into areas at fixed addresses, which `areas()` in `mach
 
 ```text
  0          first page: a few fixed words            64 KB
-            (word 16: the term of an uncaught error)
+            (at 16: the term of an uncaught error; from 32: arguments
+             behind the seventh, Section 5.4)
  symbols    the symbol table (new, Section 9.5)       1 MB, only if a goal can be a term
  heap       terms                                    64 MB
  env        environments: variables that outlive a call
                                                      16 MB
  choice     choice points                            16 MB
- log        notes for the trace (new, Section 9.7)    0, unless the option trace is set
+ log        notes for the trace (new, Section 9.8)    0, unless the option trace is set
  trail      addresses of variables to reset           8 MB
  end
 ```
@@ -674,6 +683,8 @@ If the result is 0, the goal in line makes `H = '$wrong'(G)` with the **whole** 
 
 New cells are taken from the global `h`, not from a value, because the function calls itself. Each time it takes some, it tests for the end of the heap.
 
+**As built.** `BOUND` has a second member, `$or/3`. Its first argument is also a part of a converted goal.
+
 ### 9.3 `$goal`: control constructs at run time
 
 ```prolog
@@ -743,6 +754,8 @@ The compiler writes the table as a data segment at the end, when all symbols are
 
 The area has a fixed size, `symbolBytes`, because the addresses of the areas behind it are constants in the code. The compiler reports an error if the symbols do not fit. If no goal can arrive as a term, the area is left out.
 
+**As built.** The error about too many symbols is a plain `Error` that names `symbolBytes`, because it belongs to no clause.
+
 ### 9.6 Adding arguments: `call/2` to `call/8`
 
 ```prolog
@@ -790,6 +803,8 @@ X < Y   :- '$eval'(X) < '$eval'(Y).                    % and the other compariso
 
 The option `trace: n` makes every function note itself and the registers in the log area, for the first `n` calls. Each note is six words: function, E, CP, B, TR and H. `trace(compiled, engine)` in `trace.ts` reads them back with names. Without the option no code is generated. The table in Section 7.4 is such a trace, and it is the first tool to reach for when an answer is wrong.
 
+**As built.** `Compiled.names` has the names of the functions and of the table's slots. `trace` and the type `Call` are exported from `index.ts`. The log area lies between the choice points and the trail and exists only with the option. The test for a full area of choice points therefore compares with `at.log`. The prototype compared with `at.trail`, so with the option choice points could have overwritten the notes.
+
 ## 10. Errors before `catch/3`
 
 ### 10.1 The design
@@ -828,6 +843,8 @@ P4 adds `catch/3`. A `catch` leaves a marked choice point. `$throw` then copies 
 | Arithmetic without a value, or a full area | A trap: the engine throws. P4 changes the first. |
 
 The third row is why `dynamic` has to reach the compiler. A predicate without clauses is still a predicate: its entry fails at once.
+
+**As built.** The linker replaces an unknown call by the goal in line `'$throw'(error(...))`, not by `throw/1`. A program with an unknown call therefore needs nothing from the library.
 
 ## 11. What a program may define, and what is compiled
 
@@ -875,6 +892,8 @@ link(clauses, goals, { library, dynamic }):
 
 The middle part needs an argument. When `$run` is reachable, a goal can come from anywhere, so it seems that every predicate has to be compiled. But the name of such a goal is an atom or a functor that the running program has. Nothing in this ticket makes a new name at run time, so the name occurs in some term of the compiled clauses. All predicates with that name are compiled, whatever their arity, because `call/N` can add arguments. When P5 adds predicates that make names from text, reaching one of them must add all predicates of the program.
 
+**As built.** `Linked` also has `query`, the variables of the query. The names in terms of library clauses count as well, not only those of the program. That is needed for correctness only if a library clause builds a goal itself, and it makes the rule simpler to state: a name in any compiled clause. Terms are walked without recursion (`parts` in `clauses.ts`), so a long list in a clause does not overflow the host's stack.
+
 ### 11.3 What the library costs
 
 `scripts/05-library-cost.ts` compiles, optimizes and encodes to WebAssembly. Times are medians on a shared laptop and vary by a fifth or more between runs.
@@ -895,6 +914,20 @@ The middle part needs an argument. When `$run` is reachable, a goal can come fro
 An earlier version compiled every predicate as soon as `$run` was reachable. For the seven programs in one text that gave 215 functions and 59,813 bytes. With the names as the criterion and no other change it was 51 functions and 15,961 bytes. Moving the check of a goal from Prolog into a Mid function (Section 11.4) then gave the numbers of the table.
 
 `scripts/07-seven-programs.ts` runs the app before this ticket and the prototype in turns. On the busy laptop the best times differ by up to 11 percent in both directions, and for most programs the sign changes between runs of the script. One case stands out: qsort on Wasm was slower in all three runs, by 1, 7 and 11 percent, although its code differs by 20 bytes. Whether the seven programs keep their speed is therefore open. Step B6 measures the finished code on the timing machine.
+
+**As built.** The seven programs keep their code. `scripts/14-same-code.ts` compares both versions: the sections with the code have the same size in six programs, and zebra has 7 bytes more. The functions stand in another order, because the linker lists them as it reaches them. With the old order the code of nrev, tak, qsort, queens and deriv is identical byte for byte. Any difference in speed can only come from where the functions are placed. Sizes of the finished code (`scripts/13-before-and-after.ts size`):
+
+| Program | Before | Now | With `$run` reachable |
+|---|---:|---:|---:|
+| nrev | 3,543 B | 3,548 B | 8,852 B |
+| tak | 1,980 B | 1,985 B | 7,265 B |
+| qsort | 5,550 B | 5,555 B | 10,857 B |
+| queens | 5,779 B | 5,784 B | 11,075 B |
+| deriv | 19,740 B | 19,745 B | 25,081 B |
+| zebra | 6,280 B | 6,292 B | 12,065 B |
+| primes | 4,713 B | 4,718 B | 10,016 B |
+| all seven in one text, query `nrev(...)` | 39,557 B | 3,012 B | 8,317 B |
+| the same, query `G = nrev(...), G` | refused | 9,039 B | |
 
 ### 11.4 What a call through a term costs
 
@@ -1043,8 +1076,10 @@ With a goal it prints one answer per line, then `no` if there was none, and exit
 - **The heap only grows** until P7.
 - **Integers have 28 bits**, and there are no floats, no strings and no big integers.
 - **Arithmetic errors are traps** until P4. This includes a variable that holds an expression: `E = 1 + 2, X is E` stops the run, while `G = (X is 1 + 2), G` works. P4 can let the compiled code fall back to `$eval`.
-- **A term that contains itself cannot be read back.** `X = f(X)` succeeds, because unification does not look for this case. `Symbols.read` then calls itself until the host's stack is full. Step B3 turns that into the message that `read` has for terms that are too deep.
+- **A term that contains itself cannot be read back.** `X = f(X)` succeeds, because unification does not look for this case. `Symbols.read` reports `a term that contains itself cannot be printed`.
 - **`$body` and `$unify` use the host's stack** for terms that are nested in first arguments, such as `(((a, b), c), d)`. Very deep nesting ends the run with an error of the engine.
+
+**As built.** `Symbols.read` no longer calls itself. Before, it had a limit of 100,000 levels that a list with more elements would have reached, and with Node's default stack it failed between 1,000 and 3,000 elements. A list of 200,000 elements can be read back and written now. A goal or a clause in a text can still have only 16,384 cells, about 8,000 elements of a list, because the entry of a predicate tests once for the room that all its terms need.
 
 ## 14. Invariants
 
@@ -1072,12 +1107,12 @@ These statements have to hold at all times. Each is a place where a small change
 | An unknown directive | `open` | the same | none was made |
 | A mistake in the text of a goal | `query`, `compile` | `SourceError` with the position in the goal | none was made |
 | An unknown function in compiled arithmetic, a clause that is too large | first `next` | `SourceError` with the position of the clause | none was made |
-| More symbols than `symbolBytes` has room for | first `next` | an error that names the option | none was made |
+| More symbols than `symbolBytes` has room for | first `next` | an `Error` that names the option | none was made |
 | An uncaught error of the program | `next` | `Uncaught`: the term, and the answers before it | closed |
 | A full area, arithmetic without a value | `next` | the error of the engine, with a sentence that says what it can mean | closed |
 | The engine is asked after its end | `next` | `done` | closed |
 
-Codegen reports problems deep inside a clause, where no position is known. `compile` therefore wraps the work on each clause and adds `clause.at` to an error that has none.
+**As built.** `compile` checks everything that can be wrong with a clause before it makes code: its size, its numbers, its numbers of arguments and its functions in arithmetic (`prepare` in `compile.ts`, `checkArithmetic` in `clauses.ts`). There the clause and its position are at hand. The plan was to wrap the generation of code, but the code for one clause is made in five places.
 
 ## 16. Decisions and alternatives
 
@@ -1096,6 +1131,7 @@ Codegen reports problems deep inside a clause, where no position is known. `comp
 | Library names in use are reserved. | A program's own `once/1` replaces the library's | `plain` expands `once` in line, so half of the calls would ignore the definition. |
 | The symbol table is an area of fixed size with one row per symbol number. | A hash table in memory | Every call would search. The number is already in the cell. |
 | | Behind the heap, growing towards it | The heap's limit would change at run time, and P7 moves it as well. |
+| Arguments behind the seventh go through memory. | As parameters, on every engine | RV32 has eight registers for a tail call, and `call/8` needs nine (Section 5.4). |
 | `rv32` is a separate module. | An entry in `engines`, as the roadmap says | Every user of the package would load the RV32 backend, the emulator and its helper library. |
 | `query` compiles the program each time. | Compile once and call the goal as a term | Section 12.4. |
 | Text errors are JavaScript exceptions with a position. | Terms such as `syntax_error(...)` | There is no Prolog program that could catch them. `read/1` in P5 can turn them into terms. |
@@ -1175,12 +1211,16 @@ Files: `src/clauses.ts`, `src/link.ts`, `src/library.ts`, `src/goals.ts`, `src/m
 
 The prototype is a starting point for B2 to B4, and the design differs from it in five points: `link.ts` and `goals.ts` are files of their own; the area of symbols is left out if no goal can be a term; `check` works with positions; the unknown predicates are listed in `Compiled.unknown`; and the prototype was written before the shared start, so its patch does not apply on top of it.
 
+**As built.** Other files came in addition: `test/errors.test.ts` (B3), `test/goals.test.ts` (B4) and `test/random-goals.test.ts` (B5). `clauses.ts` also exports `refusal(key)`, which says why a program cannot define a predicate, and `checkGoals`, which `compile` uses for the goal of a query. The diary has the results of each step.
+
 ### 17.4 Together
 
 - [ ] **C1.** Merge. `library.ts` gets `library()`, which reads `LIBRARY` once with `reader.ts`. It becomes the default of `Options.library`, and the tests of part B stop passing it.
 - [ ] **C2.** `prolog.library` from the summaries that `library.ts` exports (`SUMMARIES`, one line for each public predicate). `Program.compile` passes `dynamic`.
 - [ ] **C3.** The conformance table on the whole system, with the expected rows of Section 18.3.
 - [ ] **C4.** The README. The number of tests in `.gate.d/10-suites-packages.ts` (line 54: 16 today). `npm test -w apps/prolog` in both modes, then the coordinator's checkpoint.
+
+**As built.** `library()` is in `link.ts`, not in `library.ts`: `library.ts` has only data, and `clauses.ts` reads its summaries, so an import of the reader there would go in a circle. `prolog.library` is a map from functors to `{ summary }` and lists the goals in line and the control constructs too.
 
 ## 18. Tests
 
@@ -1197,8 +1237,11 @@ The textbook in `logic/textbook` has slow and plain engines that were compared w
 | `prolog.test.ts` | The callers of Section 12.1. When errors come. Closing by `close`, `break`, `first`, the end and an error, counted with an engine of the test. Two queries at the same time. Inspection does not compile. |
 | `conform.test.ts` | The table of Section 18.3. |
 | `link.test.ts` | Only what is reachable, by name; dynamic and unknown predicates; what a program may not define. |
-| `control.test.ts` | The goals of `scripts/02-goals.ts`. Loops of a million steps through `call/1`, `\+` and `once/1` in small areas. An engine after an error. |
-| `random.test.ts` | Random programs with cuts in every position, goals as terms, missing predicates and `throw/1`. |
+| `control.test.ts` | Cuts in every position. Loops of a million steps through `call/1`, `\+` and `once/1` in small areas. Which clauses make a choice point |
+| `goals.test.ts` | 75 goals that are terms, on three engines. Arithmetic without a value in such goals |
+| `errors.test.ts` | `throw/1` from any depth, an engine after an error, reading back long and circular terms |
+| `random.test.ts` | Random programs without goals as terms, against the machine of Chapter 9 |
+| `random-goals.test.ts` | Random programs with cuts in every position, goals as terms, missing predicates and `throw/1`, against the complete system. The function that makes a failing program small |
 | `trace.test.ts` | The eight calls of Section 7.4. No change of the code without the option. |
 | `rv32.ts` (on request) | Six programs, 100 random ones, cycles. |
 
@@ -1223,7 +1266,7 @@ The test names each row that is expected to fail with the package that will fix 
 
 The comparison of the prototype with the complete system: 998 of 1,000 random programs on Wasm, 199 of 200 on x86-64 and 300 of 300 on the interpreter, with no difference. The three others were left out, because they had no end or a term that contains itself.
 
-**As built.** Part A alone answers 90 rows, 42 of them on the engine. The group "quoted text" gives 4 rows that the table above does not have, because P2's reader carries out `set_prolog_flag(double_quotes, ...)`. Part B adds 24, so 114 of 210 are expected at the end. `test/conform.test.ts` lists the other 96 rows and the 24 of part B by package: 17 for P4, 56 for P5, 14 that need floats and 9 that need modules.
+**As built.** Part A alone answers 90 rows, 42 of them on the engine. The group "quoted text" gives 4 rows that the table above does not have, because P2's reader carries out `set_prolog_flag(double_quotes, ...)`. Part B adds 24, so 114 of 210 pass at the end. `test/conform.test.ts` lists the other 96 rows by package: 17 for P4, 56 for P5, 14 that need floats and 9 that need modules.
 
 ### 18.4 When a random program fails
 
@@ -1306,7 +1349,10 @@ export interface Linked {
   readonly callable: ReadonlySet<string>;
   /** calls that throw an existence error, by functor */
   readonly unknown: ReadonlySet<string>;
+  /** the variables of the query */
+  readonly query: readonly Var[];
 }
+export function library(): readonly Clause[];                      // the clauses of LIBRARY, read once
 export function link(clauses: readonly Clause[], goals: readonly Term[], options:
   Pick<Options, 'library' | 'dynamic'>): Linked;
 
@@ -1326,7 +1372,7 @@ export interface Goals {
 
 // src/trace.ts
 export interface Call {
-  name: string; e: number; cp: string; b: number; tr: number; h: number;
+  name: string; cp: string; e: number; b: number; tr: number; h: number;    // words from the start of an area
 }
 export function trace(c: Compiled, e: Engine): Call[];    // compiled with { trace: n }
 

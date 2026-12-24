@@ -5,14 +5,13 @@
 // the code, and then the three numbers of one version differ.
 import * as before from '../sources/before/index.ts';
 import * as now from '../../../../../../apps/prolog/src/index.ts';
+import { conjuncts } from '../../../../../../apps/prolog/src/reader.ts';
 import { PROGRAMS } from '../../../../../../apps/prolog/bench/programs.mjs';
 import { load } from '../../../../../../apps/prolog/test/reference.ts';
-import { library, Prolog, read } from '../../../../../../apps/prolog/test/solve.ts';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 
 const [what = 'size', only] = process.argv.slice(2), versions = { before, now } as Record<string, any>;
-const conjuncts = (t: any): any[] => t.name === ',' ? t.args.flatMap(conjuncts) : [t];
-const goal = (text: string) => conjuncts(new Prolog.Reader(text).query().term);
+const goal = (text: string) => conjuncts(now.readGoal(text));
 const middle = (xs: number[]) => xs.sort((a, b) => a - b)[xs.length >> 1];
 if (what === 'size') {
   // the last two rows: all seven programs in one text, asked for one of them, and the same goal as a term
@@ -20,13 +19,13 @@ if (what === 'size') {
   const rows = [...Object.entries(PROGRAMS).map(([name, { p, q }]) => [name, p, q]), ['all, nrev', all, 'nrev([1,2,3], R)'], ['all, G', all, 'G = nrev([1,2,3], R), G']];
   console.log('| Program | Before | Now | With goals that are terms |\n|---|---:|---:|---:|');
   for (const [name, p, q] of rows) {
-    const { clauses } = read(p), goals = goal(q), cells: string[] = [];
+    const { clauses } = now.readProgram(p), goals = goal(q), cells: string[] = [];
     for (const [v, goals1] of [['before', goals], ['now', goals], ['now', [...goals, ...goal('( true ; call(_) )')]]] as const) {
       if (name === 'all, G' && goals1 === goals && v === 'before') { cells.push('refused'); continue; }
       if (name === 'all, G' && goals1 !== goals) { cells.push(''); continue; }
       const times: number[] = []; let bytes = 0, functions = 0;
       for (let i = 0; i < 7; i++) {
-        const t = performance.now(), c = versions[v].compile(clauses, goals1, { library });
+        const t = performance.now(), c = versions[v].compile(clauses, goals1);
         versions[v].optimize(c);
         bytes = wasmBinary(c.program).length;
         times.push(performance.now() - t);

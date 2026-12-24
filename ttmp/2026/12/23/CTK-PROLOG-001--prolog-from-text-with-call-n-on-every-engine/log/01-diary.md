@@ -439,7 +439,7 @@ The largest step: the functions behind goals that are terms, the symbol table, t
 
 ### What I did
 - `src/goals.ts`: `$body`, `$row`, `$extend`, `$indicator`, `$eval`, and `table`, which writes the symbol table. `src/library.ts`: the clauses. `src/link.ts`: `callable`. `src/compile.ts`: `$body/2`, `$indicator/2`, `$add/3..9`, `$run/1`, and one function `p/n *` for each callable predicate.
-- `test/goals.test.ts`: 78 goals against the textbook's complete system. `test/control.test.ts`: loops of a million steps in areas of 128 KB, and the room for symbols. `test/link.test.ts`: what is linked by name, and that the library defines all public names and calls nothing that a program can define.
+- `test/goals.test.ts`: 75 goals against the textbook's complete system. `test/control.test.ts`: loops of a million steps in areas of 128 KB, and the room for symbols. `test/link.test.ts`: what is linked by name, and that the library defines all public names and calls nothing that a program can define.
 
 ### Why
 - See the guide, Section 9.
@@ -588,3 +588,115 @@ The open question of the guide was whether the seven programs without goals as t
 
 ### Technical details
 - For uu, from the repository's root: `npm run gate -- link ttmp/2026/12/23/CTK-PROLOG-001--prolog-from-text-with-call-n-on-every-engine/gate`, `npm run gate -- timing --label prolog-001-speed`, `npm run gate -- unlink`. The table comes back as `sources/prolog-001-speed.md`.
+
+## Step 13: The merge (C1 to C3)
+
+Part A was finished on `ctk/prolog-001-reader` at `2a51dd9`. Part B's own full run was green (46 of 46 tests in both modes), so I merged and connected the two parts.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator: "When part B is committed and its own full test run is green, go straight on with the merge, steps C1 to C4, in your worktree on ctk/prolog-001. Do not wait for me in between."
+**Assistant interpretation:** `git merge ctk/prolog-001-reader`, then the four steps of Section 17.4 with the coordinator's additions.
+**Inferred user intent:** One system: text in, answers out, with goals as terms.
+**Commit (code):** `20edba2` (the merge), and "prolog: the new reader reads the library, prolog.library lists it, and 114 of 210 rows of the conformance table pass"
+
+### What I did
+- `git merge --no-ff ctk/prolog-001-reader`. One conflict, in the list of exports of `src/index.ts`: both sides had added lines at the same place. All of them stay.
+- C1: `library()` in `link.ts` is the default of the option `library`. The tests of part B no longer pass it, and `test/solve.ts` is gone: `prolog.open`, `readProgram` and part A's `ask` do what it did. `test/reader.test.ts` imports `LIBRARY`, the `todo` mark is removed, and the comments of `Engine.memory` and `paged` say that an answer has to be read before the next `redo()`.
+- C2: `prolog.library`, a map from functors to `{ summary }`.
+- C3: the list "P3" of `test/conform.test.ts` is empty and removed.
+- `examples/splits.mjs` uses `prolog.open`.
+
+### Why
+- `library()` is not in `library.ts`, as the guide had planned. `clauses.ts` reads the summaries there and `reader.ts` imports `clauses.ts`, so the import would have been a circle.
+
+### What worked
+- The conformance table at the first try: 114 of 210 questions, 66 on the engine and 48 by the reader and the writer. All 24 rows of the list "P3" pass.
+- The random comparison before the merge, with goals that are terms, on Wasm: seed 71 700 of 700 programs, seed 72 698 of 700, seed 73 697 of 700, no difference. 2,174 answers, and 960 runs end with an error. Five were left out: two with a term that contains itself, three without an end.
+- A list of 20,000 elements is read back and written. So is one of 200,000 elements, in 0.3 seconds, with node's default stack.
+
+### What didn't work
+- The printed list as a goal of its own, `query('X = [...]')` with 10,000 elements and more, ended with `Maximum call stack size exceeded`, after 3 to 6 seconds with the larger stack. `vars` was a recursive generator, which takes quadratic time in a long list, and `cells`, `intern` and `mention` were recursive too. They use one iterative walk now, `parts`. The answer comes after 13 to 25 ms: `a clause of $query/1 can write 25006 cells: more than the heap test keeps free`.
+- `scripts/13-before-and-after.ts` imported the helper that I had removed. It uses the new reader now.
+
+### What I learned
+- A goal in a text can hold a list of about 8,000 elements. That limit was there before, and it is in the guide now (Section 13).
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `test/conform.ts` has the two helpers `ask` and `agree`, which most tests use now. `agree` compares with the textbook's `runner()`.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `src/link.ts`, `library()`; `src/prolog.ts`, `prolog.library`; `src/clauses.ts`, `parts`. Then `test/conform.test.ts`.
+
+### Technical details
+- Rows by group are in Step 14.
+
+## Step 14: RV32 with goals as terms, and the end (C4)
+
+The emulator had only run programs without goals as terms. The first random program with them did not compile, because RV32 cannot pass nine arguments in a tail call.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Step C4, and a check of goals as terms on the fourth engine, because the ticket is called "call/N on every engine".
+**Inferred user intent:** see Step 1
+**Commit (code):** the commit that contains this entry
+
+### What I did
+- `test/rv32.ts`: 50 random programs with goals that are terms, compared with the textbook's complete system.
+- The arguments of a predicate behind the seventh go through words of the first page: `given` and `entry` in `compile.ts`, `at.args` in `machine.ts`. The design is in the guide, Section 5.4, with the two other ways.
+- `MANY` in `test/conform.ts`: 11 goals for predicates with 7 to 10 arguments, for `test/control.test.ts` and `test/rv32.ts`.
+- README; `.gate.d/10-suites-packages.ts`: 82 tests, 3 minutes; `npm run plans:update -w tools/gate`, which changed one line of the fixture; "As built" notes in the guide.
+
+### What worked
+- `batch npm test -w apps/prolog` on the final code: 82 of 82 tests with checks off (94 s) and 82 of 82 with checks on (158 s). `batch npm run rv32 -w apps/prolog`: 11 of 11, 102 s, and the cycles of part A to the last digit. `batch npm test -w tools/gate`: 292 of 292.
+- `bench/fuzz.mjs` on the final code: Wasm, seed 81, 498 of 500 programs; x86-64, seed 82, 100 of 100; the interpreter, seed 83, 150 of 150. No difference. The two others had a term that contains itself.
+- `bin/prolog.mjs` with `map(likes, L, [tea, milk])`, `first(likes(bob), X)` and an unknown predicate prints the same on all four engines.
+- `scripts/13-before-and-after.ts size` on the final code: the sizes of Step 12 to the byte.
+- Conformance rows by group:
+
+| Group | Right | On the engine | By the reader and the writer |
+|---|---:|---:|---:|
+| tokens | 10 of 11 | 5 | 5 |
+| operators | 25 of 26 | 7 | 18 |
+| minus | 13 of 14 | 8 | 5 |
+| writing | 20 of 21 | 0 | 20 |
+| quoted text | 4 of 10 | 4 | 0 |
+| order | 0 of 16 | 0 | 0 |
+| types | 7 of 23 | 7 | 0 |
+| errors | 1 of 22 | 1 | 0 |
+| arithmetic | 8 of 18 | 8 | 0 |
+| control | 26 of 41 | 26 | 0 |
+| modules | 0 of 8 | 0 | 0 |
+| all | 114 of 210 | 66 | 48 |
+
+### What didn't work
+- `npm run rv32` with the new test, before the change:
+
+```text
+Error [UnsupportedError]: call/8 *: a tail call on RV32 passes its arguments in registers, and these do not fit
+```
+
+  `call/8` has eight arguments and the top of the heap. It is compiled if a goal can be a term and the name `call` occurs in a term.
+
+### What I learned
+- The limit concerned more than `call/8`: no program with a predicate of eight or more arguments compiled for RV32 with the default option. Nobody had tried one.
+
+### What was tricky to build
+- N/A. The three places that enter a predicate all call `given`, and there is one entry.
+
+### What warrants a second pair of eyes
+- Between `given` and `entry` cells are only in the first page. No collection can run there, because the entry loads them before its test. P7 has to keep that order.
+
+### What should be done in the future
+- The timing run on uu (Step 12).
+
+### Code review instructions
+- `given` in `src/compile.ts` and its three uses, then the first lines of `entry`.
+
+### Technical details
+- A loop with 6 to 12 arguments takes 4.2 to 4.5 ns a step on Wasm with the change and 3.8 to 4.2 ns before, on the busy laptop, also for 6 arguments, where the code is the same. On x86-64 it is 3.9 to 5.8 ns and 4.1 to 5.2 ns.

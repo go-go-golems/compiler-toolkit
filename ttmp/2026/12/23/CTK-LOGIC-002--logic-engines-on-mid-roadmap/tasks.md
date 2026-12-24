@@ -42,7 +42,7 @@
 - [x] Before the big round: a few random programs as machine code in `npm test` of apps/prolog, for AArch64
 - [x] Big testing of phases 2 and 3 on the merged tree: 358 long random runs on x86-64 (r12472), 84 as machine code on AArch64 (r12485), RV32 11 of 11, no difference
 - [x] One pull request for phases 2 and 3 ([#144](https://github.com/go-go-golems/compiler-toolkit/pull/144)): narrowed checkpoint r12500
-- [ ] #144: GitHub CI, then ready. Merged only by the user's word
+- [x] #144: GitHub CI passes, ready. Merged only by the user's word
 - [x] Decide whether phase 4 is worth it: yes, the user, 2026-12-24 ("continue all the way to phase 4")
 
 ## Phase 4: untried features

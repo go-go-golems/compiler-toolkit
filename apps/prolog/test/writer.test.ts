@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { naming, writeCanonical, writeq } from '../src/writer.ts';
-import { Operators, readGoal } from '../src/reader.ts';
+import { Operators, readGoal, readProgram } from '../src/reader.ts';
 import type { OperatorType } from '../src/reader.ts';
 import { cmp, con, variable } from '../src/cells.ts';
 import type { Term, Var } from '../src/index.ts';
+import { PROGRAMS } from '../bench/programs.mjs';
+import { TABLE } from './conform.ts';
 import { numbers } from './random.ts';
 import { text } from './reference.ts';
 
@@ -46,6 +48,14 @@ test('blanks, brackets and quotes only where they are needed', () => {
     ['(a:-b,c;d->e)', 'a:-b,c;d->e'], ['[(a,b),-|c]', '[(a,b),-|c]'], ["[a,'B c','don''t',[],{},'']", "[a,'B c','don\\'t',[],{},'']"], ['X is Y mod 2', 'X is Y mod 2'], ['\\+ (a,b)', '\\+ (a,b)'], ['\\+a', '\\+a'], ['{a,b}', '{a,b}'], ["'\\n\\\\'", "'\\n\\\\'"], ["'/*'", "'/*'"], ["','(a)", "','(a)"], ['(a=b)=c', '(a=b)=c'],
   ]) assert.equal(writeq(readGoal(source)), want);
   assert.equal(writeCanonical(readGoal('1 + 2 * [a - X]')), '+(1,*(2,[-(a,X)]))');
+});
+
+test('every clause of the programs, written and read again', () => {
+  for (const program of [...Object.values(PROGRAMS).map(p => p.p), ...TABLE.map(r => r.program ?? '').filter(p => !/module/.test(p))]) {
+    const { clauses, operators } = readProgram(program), terms = clauses.map(({ head, body }) => body.length ? cmp(':-', head, body.reduceRight((b, a) => cmp(',', a, b))) : head);
+    const again = readProgram([...operators.changed().map(o => `:- op(${o.priority}, ${o.type}, ${writeq(con(o.name))}).`), ...terms.map(t => `${writeq(t, { operators })} .`)].join('\n'));
+    assert.deepEqual(again.clauses.map(c => text([c.head, ...c.body])), clauses.map(c => text([c.head, ...c.body])));
+  }
 });
 
 test('variables: their names, or _A, _B in the order in which they appear', () => {

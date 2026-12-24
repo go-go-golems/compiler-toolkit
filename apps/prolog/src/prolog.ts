@@ -40,7 +40,7 @@ export interface Program {
   query(goal: string): Answers;
 }
 export interface Answer {
-  /** the values of the goal's variables, in the order of their first occurrence. A variable without a value is one object everywhere */
+  /** the values of the goal's variables, in the order of their first occurrence. A variable without a value is one object in all of them */
   readonly bindings: ReadonlyMap<string, Term>;
   /** `X = 1, Y = f(_A)`, which can be read as a goal, or `yes` if no variable of the goal has a value */
   toString(): string;
@@ -104,8 +104,8 @@ class Run implements Answers {
   #closed = false;
   constructor(operators: Operators, begin: () => { compiled: Compiled; engine: Engine }) { this.#operators = operators; this.#begin = begin; }
 
-  next(): IteratorResult<Answer, undefined> { return this.#next() ?? DONE; }
-  #next(): { done: false; value: Answer; terms: Term[] } | undefined {
+  next(): IteratorResult<Answer, undefined> { const found = this.#next(); return found ? { done: false, value: found.answer } : DONE; }
+  #next(): { answer: Answer; terms: Term[] } | undefined {
     if (this.#closed) return undefined;
     let found: Term[] | void;
     try {
@@ -117,14 +117,14 @@ class Run implements Answers {
       throw e;
     }
     if (!found) { this.close(); return undefined; }
-    const terms = named(this.#run.compiled.query, found);
-    return { done: false, value: answer(this.#run.compiled.query, terms, this.#operators), terms };
+    const { query } = this.#run.compiled, terms = named(query, found);
+    return { answer: answer(query, terms, this.#operators), terms };
   }
-  first(): Answer | undefined { try { return this.#next()?.value; } finally { this.close(); } }
+  first(): Answer | undefined { try { return this.#next()?.answer; } finally { this.close(); } }
   all(limit = 1000): Answer[] {
     const out: Answer[] = [], found: Term[][] = [];
     try {
-      while (out.length < limit) { const x = this.#next(); if (!x) break; out.push(x.value); found.push(x.terms); }
+      while (out.length < limit) { const x = this.#next(); if (!x) break; out.push(x.answer); found.push(x.terms); }
       return out;
     } catch (e) { if (e instanceof Uncaught) e.found.push(...found); throw e; }
     finally { this.close(); }

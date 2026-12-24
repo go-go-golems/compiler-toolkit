@@ -52,7 +52,7 @@ for y, (label, before, now) in enumerate(reversed(data)):
     ax.plot(before, y, 'o', color=ORANGE, markersize=9, zorder=2); ax.plot(now, y, 'o', color=BLUE, markersize=9, zorder=2)
     for x in (before, now): ax.annotate(ms(x), (x, y), xytext=(9 if x == max(before, now) else -9, 0), textcoords='offset points', va='center', ha='left' if x == max(before, now) else 'right', fontsize=10)
 ax.set_xscale('log'); ax.set_xlim(.025, 16000); ax.set_ylim(-.6, len(data) - .1); ax.minorticks_off(); ax.set_yticks(range(len(data)), [d[0] for d in reversed(data)]); ax.set_xticks([.1, 1, 10, 100, 1000], ['0.1', '1', '10', '100', '1,000'])
-plain(ax, 'x'); ax.tick_params(axis='y', colors=INK); ax.set_xlabel('milliseconds, medians of 10 to 30 batches', color=SOFT)
+plain(ax, 'x'); ax.tick_params(axis='y', colors=INK); ax.set_xlabel('milliseconds, medians', color=SOFT)
 fig.text(.13, .93, 'Time of a batch', fontsize=12, weight='semibold')
 for x, color, label in ((.4, ORANGE, 'group computed again'), (.63, BLUE, 'repair, or a repair that gives up')): fig.text(x, .93, '●', color=color, fontsize=11); fig.text(x + .02, .93, label, fontsize=10)
 save(fig, 'ctk-datalog-004-before-and-after.png')

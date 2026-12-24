@@ -41,15 +41,15 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, 
         if (typeof value !== 'bigint') throw noInteger(predicate, value);
         return total + value;
       }, 0n);
-      const row = args.map(read);
-      if (current[target].covers(row) || !relationOf(next, target, best).add(row)) return;
+      const row = args.map(read), found = current[target].keyOf(row);
+      if (current[target].covers(row, found) || !relationOf(next, target, best).add(row, found)) return;
       work.novel++;
       // The pivot is a new row. If its value is not in the sum, another new row may pass its value on. Old rows alone do
       // so only when a key or a plain row is new, and that ends.
       if (origins && best) origins.set(row, { predicate, row, from: origins.get(passed.find((r, k) => plan.passes[k] === plan.pivot || delta.get(plan.passes[k].predicate.id)?.has(r))!) });
       return;
     }
-    const { atom, view, key, writes, absent } = plan.steps[pc], passing = plan.passes.indexOf(atom);
+    const { atom, view, key, writes, absent } = plan.steps[pc], passing = origins ? plan.passes.indexOf(atom) : -1;
     const id = atom.predicate.id;
     const source = view === 'delta' ? delta.get(id)! : current[id];
     const except = view === 'old' ? recent.get(id) : undefined;
@@ -67,7 +67,7 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, 
         else if (!equal(read(op), row[i])) continue rows;
       }
       if (passing >= 0) passed[passing] = row;
-      if (free(absent)) visit(pc + 1);
+      if (!absent.length || free(absent)) visit(pc + 1);
     }
   }
   if (free(plan.absent)) visit(0);
@@ -103,12 +103,15 @@ export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, ins
       if (error) throw error;
       patience *= 2;
     }
-    for (const [id, rows] of next) for (const row of rows.rows()) {
-      // For everybody who has read the relation before this batch, a row that a better one replaces is lost.
-      const holder = tables[id].holder(row);
-      if (holder && !added.get(id)?.has(holder)) relationOf(lost, id).add(holder);
-      tables[id].add(row);
-      relationOf(added, id, tables[id].best).add(row);
+    for (const [id, rows] of next) {
+      const table = tables[id], all = relationOf(added, id, table.best);
+      for (const [key, row] of rows.entries()) {
+        // For everybody who has read the relation before this batch, a row that a better one replaces is lost.
+        const holder = table.holder(key);
+        if (holder && !all.has(holder, key)) relationOf(lost, id).add(holder);
+        table.add(row, key);
+        all.add(row, key);
+      }
     }
     if (!recursive) break;
     delta = next;

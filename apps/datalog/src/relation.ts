@@ -8,11 +8,12 @@ function field(value: Value) {
   return tag + text.length + ':' + text;
 }
 
-export function tupleKey(row: Row): string {
+function prefixKey(row: Row, columns: number): string {
   let key = '';
-  for (const v of row) key += field(v);
+  for (let i = 0; i < columns; i++) key += field(row[i]);
   return key;
 }
+export function tupleKey(row: Row): string { return prefixKey(row, row.length); }
 
 interface Index {
   columns: readonly number[];
@@ -30,47 +31,50 @@ function indexRow(index: Index, row: Row) {
   bucket.add(row);
 }
 
+const last = (row: Row) => row[row.length - 1] as bigint;
+
 // Each instance owns its indexes. Rows are frozen, so frontiers and stable
 // sets may reference the same tuple without retaining a second mutable copy.
+// To build a key costs more than to look it up. So who has the key of a row
+// passes it on, and a new row has the same one in every relation it is put in.
 export class Relation {
   readonly best: Best | undefined;
-  // with best values: the row for each combination of the other columns
-  readonly #holders = new Map<string, Row>();
   readonly #rows = new Map<string, Row>();
   readonly #indexes = new Map<string, Index>();
   constructor(best?: Best) { this.best = best; }
   get size() { return this.#rows.size; }
   rows() { return this.#rows.values(); }
+  /** the rows with their keys */
+  entries() { return this.#rows.entries(); }
+  /** What a row is found by: all columns, or without the best value. */
+  keyOf(row: Row): string { return prefixKey(row, this.best ? row.length - 1 : row.length); }
   /** exactly this row */
-  has(row: Row): boolean { return this.#rows.has(tupleKey(row)); }
-  /** The row whose place a better one would take. */
-  holder(row: Row): Row | undefined { return this.best && this.#holders.get(tupleKey(row.slice(0, -1))); }
+  has(row: Row, key = this.keyOf(row)): boolean { return this.#find(row, key) !== undefined; }
+  #find(row: Row, key: string): Row | undefined {
+    const found = this.#rows.get(key);
+    return found && this.best && last(found) !== last(row) ? undefined : found;
+  }
+  /** With a best value: the row whose place a better one would take. */
+  holder(key: string): Row | undefined { return this.best && this.#rows.get(key); }
   /** this row or a better one: a rule that finds it has found nothing new */
-  covers(row: Row): boolean {
-    if (!this.best) return this.has(row);
-    const holder = this.holder(row);
-    if (!holder) return false;
-    const [x, y] = [row, holder].map(r => r[r.length - 1] as bigint);
-    return this.best === 'min' ? x >= y : x <= y;
+  covers(row: Row, key = this.keyOf(row)): boolean {
+    const found = this.#rows.get(key);
+    return found !== undefined && !(this.best && (this.best === 'min' ? last(row) < last(found) : last(row) > last(found)));
   }
 
   /** False if the relation covers the row. A better one takes the place of its holder. */
-  add(row: Row): boolean {
-    if (this.covers(row)) return false;
-    if (this.best) {
-      const holder = this.holder(row);
-      if (holder) this.remove(holder);
-      this.#holders.set(tupleKey(row.slice(0, -1)), row);
-    }
-    this.#rows.set(tupleKey(row), Object.freeze(row));
+  add(row: Row, key = this.keyOf(row)): boolean {
+    if (this.covers(row, key)) return false;
+    const holder = this.holder(key);
+    if (holder) this.remove(holder, key);
+    this.#rows.set(key, Object.freeze(row));
     for (const index of this.#indexes.values()) indexRow(index, row);
     return true;
   }
-  remove(row: Row) {
-    const key = tupleKey(row), existing = this.#rows.get(key);
+  remove(row: Row, key = this.keyOf(row)) {
+    const existing = this.#find(row, key);
     if (!existing) return;
     this.#rows.delete(key);
-    if (this.best) this.#holders.delete(tupleKey(row.slice(0, -1)));
     for (const index of this.#indexes.values()) {
       const key = projection(index.columns, existing);
       const bucket = index.buckets.get(key)!;
@@ -92,7 +96,7 @@ export class Relation {
 }
 
 export function difference(left: Relation, right: Relation): Relation {
-  const result = new Relation();
-  for (const row of left.rows()) if (!right.has(row)) result.add(row);
+  const result = new Relation(left.best);
+  for (const [key, row] of left.entries()) if (!right.has(row, key)) result.add(row, key);
   return result;
 }

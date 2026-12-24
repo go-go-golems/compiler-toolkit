@@ -1,0 +1,77 @@
+node scripts/break-on-purpose.mjs, in two halves side by side on copies of the tree. Numbers 0 to 14 and 16 to 25 ran before
+the last change to src/lookup.ts and src/vdbe.ts. Number 15 was not noticed then. The test for it and the check that number 26
+breaks were added because of that, and both ran afterwards.
+
+27 changes: 14 noticed by random programs, 11 by a test only, 2 not noticed (numbers 8 and 11: the same rows, more slowly).
+
+ 0  an insert reuses a failed search although another way leads to it
+    tests: not ok 7 - an insert goes where a failed search left the cursor, if that search is the only way to it
+ 1  parallel moves are done one after another
+    tests: not ok 15 - programs written by hand: values that change places, a set filled without asking, a text as a rowid
+ 2  values that are needed together share a register
+    random SQL: number 32 of seed 21, sent back: gives
+    tests: not ok 18 - random SQL gives the same rows after a trip through the IR, and compiled
+ 3  whole numbers in a REAL column come out as integers
+    tests: not ok 11 - tables as SQLite keeps them: defaults, reals, collations, and indexes that lack rows
+ 4  indexes with a condition or another collation are used
+    random rules: number 113 of seed 21, p as bytecode: gives
+    tests: not ok 11 - tables as SQLite keeps them: defaults, reals, collations, and indexes that lack rows; not ok 17 - random rules agree with apps/datalog: as bytecode, compiled, and as SQL
+ 5  rows of a shared agenda all have the first predicate's tag
+    random rules: number 6 of seed 21, q in JavaScript: gives
+    tests: not ok 4 - random rules: the loops give what apps/datalog gives, by any way into the tables; not ok 10 - rules that no single SQL statement can say: a pointer analysis; not ok 17 - random rules agree with apps/datalog: a
+ 6  a variable that occurs twice in an atom is not compared
+    random rules: number 4 of seed 21, q in JavaScript: gives
+    tests: not ok 4 - random rules: the loops give what apps/datalog gives, by any way into the tables; not ok 17 - random rules agree with apps/datalog: as bytecode, compiled, and as SQL
+ 7  only the first predicate of a component is kept for lookups
+    random rules: number 30 of seed 21, q in JavaScript: gives
+    tests: not ok 4 - random rules: the loops give what apps/datalog gives, by any way into the tables; not ok 17 - random rules agree with apps/datalog: as bytecode, compiled, and as SQL
+ 8  a row meets itself twice
+    NOT NOTICED
+ 9  SeekRowid does not convert its key
+    tests: not ok 15 - programs written by hand: values that change places, a set filled without asking, a text as a rowid
+10  NULL is equal to NULL in =
+    random SQL: number 0 of seed 21, sent back: gives
+    tests: not ok 18 - random SQL gives the same rows after a trip through the IR, and compiled
+11  Once is ignored
+    NOT NOTICED
+12  a NULL test is dropped where NULL can be
+    random SQL: number 0 of seed 21, sent back improved: gives
+    tests: not ok 18 - random SQL gives the same rows after a trip through the IR, and compiled
+13  conversions that matter are dropped
+    random SQL: number 239 of seed 21, sent back improved: gives
+    tests: not ok 15 - programs written by hand: values that change places, a set filled without asking, a text as a rowid; not ok 18 - random SQL gives the same rows after a trip through the IR, and compiled
+14  a queue is read in place although it starts again
+    random SQL: number 9 of seed 21, sent back improved: gives
+    tests: not ok 18 - random SQL gives the same rows after a trip through the IR, and compiled
+15  any lookup counts as a lookup of one key
+    tests: not ok 15 - programs written by hand: values that change places, a set filled without asking, a text as a rowid
+16  sets keep rows that are added twice
+    tests: not ok 15 - programs written by hand: values that change places, a set filled without asking, a text as a rowid
+17  sets are compiled although they start again in a loop
+    random SQL: number 9 of seed 21, compiled: gives
+    tests: not ok 13 - SQLite's plan read back: coroutines are gone, tables are opened once, the queue is read in place; not ok 18 - random SQL gives the same rows after a trip through the IR, and compiled
+18  a set that is read in order is compiled
+    tests: not ok 15 - programs written by hand: values that change places, a set filled without asking, a text as a rowid
+19  a set lends a list's array although the list gets other rows
+    tests: not ok 15 - programs written by hand: values that change places, a set filled without asking, a text as a rowid
+20  a lookup compares only the first column of its key
+    random rules: number 6 of seed 21, p compiled: gives
+    random SQL: number 6 of seed 21, compiled: gives
+    tests: not ok 17 - random rules agree with apps/datalog: as bytecode, compiled, and as SQL; not ok 18 - random SQL gives the same rows after a trip through the IR, and compiled
+21  sets of bits keep their first size
+    tests: not ok 9 - code made for a few values gives its place back to the compiler when there are more
+22  a row is appended without room for it
+    random rules: number 2 of seed 21, p compiled: gives
+    random SQL: number 0 of seed 21, compiled: memory access out of bounds
+    tests: did not end (stopped by hand after 11 minutes, since then the script has a time limit)
+23  an integer and an equal real are not reported
+    random SQL: number 68 of seed 21, compiled: gives
+    tests: not ok 14 - compiled code does not guess which of two equal numbers was meant; not ok 18 - random SQL gives the same rows after a trip through the IR, and compiled
+24  added columns have no default
+    random rules: number 24 of seed 21, p as bytecode: gives
+    random SQL: number 0 of seed 21, sent back: gives
+    tests: not ok 11 - tables as SQLite keeps them: defaults, reals, collations, and indexes that lack rows; not ok 17 - random rules agree with apps/datalog: as bytecode, compiled, and as SQL; not ok 18 - random SQL gives the same
+25  a statement does not check the schema
+    tests: not ok 12 - what cannot be read or prepared says why, and the database stays usable
+26  a match may ask for another key
+    tests: not ok 6 - the checker refuses programs that would make SQLite read what is not there

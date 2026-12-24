@@ -1,0 +1,35 @@
+$ npm run -s example:calls -w apps/sqlite
+6029 calls between 1663 functions
+
+Which function can end up running which other one?
+  SQLite's SQL                       1406.8 ms     244407 rows
+  the rules as bytecode              1077.9 ms     244407 rows
+  compiled in 66 ms for 1574 different values: 881 bytes
+  compiled                             40.5 ms     244407 rows
+
+The same, by joining what was found with itself
+  SQLite's SQL                    not one statement
+  the rules as bytecode             30786.6 ms     244407 rows
+  compiled in 57 ms for 1574 different values: 1434 bytes
+  compiled                            274.9 ms     244407 rows
+
+What can run when somebody calls sqlite3_prepare_v2?
+  SQLite's SQL                          4.4 ms       1168 rows
+  the rules as bytecode                 3.6 ms       1168 rows
+  compiled in 12 ms for 1574 different values: 869 bytes
+  compiled                              1.6 ms       1168 rows
+
+How many chains of four calls are there?
+  SQLite's plan                        44.2 ms          1 rows
+  its plan, improved                   44.8 ms          1 rows
+  its plan, compiled                    2.0 ms          1 rows
+
+Which two functions call the same one?
+  SQLite's plan                       243.0 ms     190434 rows
+  its plan, improved                  238.4 ms     190434 rows
+  its plan, compiled                   30.8 ms     190434 rows
+
+
+v22.24.0
+model name	: Intel(R) Xeon(R) Processor @ 2.80GHz
+2

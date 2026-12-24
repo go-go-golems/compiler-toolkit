@@ -700,3 +700,54 @@ Error [UnsupportedError]: call/8 *: a tail call on RV32 passes its arguments in 
 
 ### Technical details
 - A loop with 6 to 12 arguments takes 4.2 to 4.5 ns a step on Wasm with the change and 3.8 to 4.2 ns before, on the busy laptop, also for 6 arguments, where the code is the same. On x86-64 it is 3.9 to 5.8 ns and 4.1 to 5.2 ns.
+
+## Step 15: The timing results, and the project report
+
+The timing run on uu answers the last open question of the guide. After that I drafted the project report for the Obsidian vault. For it I printed the example's values from the finished code, measured the costs of a call again, and counted how many random programs show the design mistake of Step 5.
+
+### Prompt Context
+**User prompt (verbatim):** "After each milestone,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill)."
+**Assistant interpretation:** The coordinator asked for a draft with one line of thought and one example, whose numbers come from committed outputs or new runs, and for the uu numbers in the guide. The coordinator reviews the draft and commits it to the vault.
+**Inferred user intent:** A text from which a programmer learns how goals as terms work, and what the evidence is worth.
+**Commit (code):** 77eab7c (timing, scripts, outputs), and the commit that contains this entry
+
+### What I did
+- Guide, Section 11.3: the table from `sources/prolog-001-speed.md` (request r12116, made by the coordinator). Sections 6.5, 11.4, 13 and 18.4: values and measurements of the finished code. `index.md`, `tasks.md`.
+- `scripts/15-report-values.ts`: tokens, converted clauses, traces, memory, symbol rows, the compiled functions and 16 outcomes on four engines beside those of the textbook's system.
+- `scripts/16-what-a-generator-shows.ts`: plants the mistake of Step 5 in a temporary copy of the app and counts the programs that show it, with today's generator and with one that lacks the later additions.
+- `scripts/17-costs-of-a-call.ts`: nanoseconds for a call through a term, and the number of loop steps that fill the trail.
+- The report: `Projects/2026/12/24/PROJECT REPORT - CTK-PROLOG-001 - What a Prolog compiler needs when a goal can be a term.md` in the vault. Not committed there.
+
+### Why
+- The guide's values of the example came from the prototype, whose symbols have other numbers.
+- "More than 2,000 programs did not show it" says little without the rate at which a program can show it.
+
+### What worked
+- Generator study, 1,000 programs for each line, on the interpreter: without the later additions 0 of 993 (seed 91) and 0 of 995 (seed 92) differ from the complete system. With today's generator 24 of 992 and 25 of 994 do, the first at number 84 and 31. Against the machine of Chapter 9 it is 13 and 11.
+- The coordinator's `05-iso-goals.mjs` on this worktree: `58 goals on three engines, 0 differences`. Four of the 58 have no expected outcome in the script (`null`) and are only printed. Two run on Wasm and natively only.
+- With 65,536 bytes of trail a loop with a cut in each step runs 16,384 steps, with 131,072 bytes 32,768: one word a step.
+- Both Mermaid diagrams of the report were rendered with mermaid-cli. All links point to files on `origin/ctk/logic-002`, except three to files of this step.
+
+### What didn't work
+- `find / -name "mermaid*.min.js"` ran into the 120 s limit and went on in the background. I stopped it and looked in `~/.npm/_npx` instead.
+
+### What I learned
+- The first generator could not show the mistake with either reference. The other reference was not the only reason why the mistake stayed hidden, as Step 5 suggests.
+- A loop step on the laptop now takes half the time of the first measurement (`p(N)` on Wasm: 4.7 ns against 10.3 ns), because the machine was less busy. Only numbers of one run can be compared.
+
+### What was tricky to build
+- The first draft explained the barrier argument wrongly: that the barrier of `$or1` would not remove the choice point between its own clauses. It does. What it leaves are further clauses of `first/2` and choice points of goals in front of the semicolon. In the example both barriers are the same choice point, so the trace does not show the difference.
+
+### What warrants a second pair of eyes
+- Section 9.3 of the report. The older generator is a reconstruction from today's one (three changes in script 16), not the original file.
+- tak in machine code is 3.6 percent slower in all three builds. The WebAssembly of both versions differs only in the order of the functions. I have not compared the machine code, and the cause is not known.
+
+### What should be done in the future
+- The links to the scripts 15 and 16 and to `sources/07-report-values.txt` work when this branch is merged into `ctk/logic-002` again.
+
+### Code review instructions
+- `scripts/16-what-a-generator-shows.ts first 91 1000` and `today 91 1000`. 100 programs take 3.5 seconds on the laptop.
+- `scripts/15-report-values.ts` against `sources/07-report-values.txt`: the output is the same every time.
+
+### Technical details
+- Laptop: 11th Gen Intel Core i7-1165G7, Node 24.18.0. uu: AMD Ryzen 9 3950X, CPU 15 at 3796 MHz, its group idle.

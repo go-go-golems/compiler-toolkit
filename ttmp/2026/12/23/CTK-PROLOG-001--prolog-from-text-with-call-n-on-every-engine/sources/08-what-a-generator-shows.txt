@@ -1,0 +1,4 @@
+first generator, seed 91: 993 of 1000 programs compared. With the mistake, 0 differ from the complete system (the first is number -1), 0 from the machine of Chapter 9 (the first is number -1). The two references differ on 0.
+today generator, seed 91: 992 of 1000 programs compared. With the mistake, 24 differ from the complete system (the first is number 84), 13 from the machine of Chapter 9 (the first is number 115). The two references differ on 11.
+first generator, seed 92: 995 of 1000 programs compared. With the mistake, 0 differ from the complete system (the first is number -1), 0 from the machine of Chapter 9 (the first is number -1). The two references differ on 0.
+today generator, seed 92: 994 of 1000 programs compared. With the mistake, 25 differ from the complete system (the first is number 31), 11 from the machine of Chapter 9 (the first is number 123). The two references differ on 14.

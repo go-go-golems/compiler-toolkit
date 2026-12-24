@@ -11,16 +11,22 @@
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
-    "example": "node --conditions=ctk-source examples/paths.ts"
+    "example": "node --conditions=ctk-source examples/paths.ts",
+    "speed": "node --conditions=ctk-source examples/speed.ts"
   },
   "dependencies": {
-    "@go-go-golems/compiler-toolkit": "^0.3.0"
+    "@go-go-golems/compiler-toolkit": "^0.3.0",
+    "@go-go-golems/ctk-backend": "0.1.0",
+    "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-run": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
     "typescript": "7.0.2"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./demand": "./src/demand.ts",
+    "./mid": "./src/mid.ts"
   }
 }

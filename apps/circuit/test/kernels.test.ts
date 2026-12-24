@@ -157,6 +157,10 @@ test('% leaves what JavaScript leaves, to the last bit', () => {
     js: `function tick(a, c) { 'use kernel'; return a % c; }`,
   });
   const e = new ck.Engine(g.get('opt').kernel, g.get('wasm'));
+  e.input(0)[0] = 1;
+  e.input(1)[0] = Number.MAX_VALUE;
+  e.run(1);
+  assert.equal(e.output(0)[0], 1 % Number.MAX_VALUE);
   let seed = 7;
   const r = () =>
     ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0)
@@ -181,6 +185,20 @@ test('% leaves what JavaScript leaves, to the last bit', () => {
       )
     );
   }
+});
+
+test('% with a constant one step above a power of two', () => {
+  // log2 rounds to -20, but multiplying this divisor by 3 rounds too.
+  const divisor = 2 ** -20 * (1 + Number.EPSILON);
+  const g = ck.compiler({
+    js: `function tick(x) { 'use kernel'; return x % ${divisor}; }`,
+  });
+  const e = new ck.Engine(g.get('opt').kernel, g.get('wasm'));
+  const x = 3 * divisor;
+  e.input(0).set([x, -x]);
+  e.run(2);
+  assert.equal(e.output(0)[0], x % divisor);
+  assert.equal(e.output(0)[1], -x % divisor);
 });
 
 for (const [name, [source, reason]] of Object.entries(REFUSED))

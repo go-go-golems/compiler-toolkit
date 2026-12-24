@@ -25,7 +25,7 @@ import type { Event, EventPolicy, GateConfig, Take } from '@go-go-golems/ctk-gat
 const TEST_TAKES: Take[] = [
   { suites: ['jvm/*'], when: 'reached', strength: 'required', why: 'verify JVM classes and compare integer methods with OpenJDK' },
   { suites: ['typecheck/*'], when: 'reached', strength: 'required', why: 'the type-check of every workspace the change reaches' },
-  { suites: ['test/*', 'os/*'], when: 'own', strength: 'required', why: 'the tests of the workspaces it changed, checks off and on' },
+  { suites: ['test/*', 'os/*', 'logic/*'], when: 'own', strength: 'required', why: 'the tests of the workspaces it changed, checks off and on' },
   { suites: ['spec/native', 'bench'], when: 'reached', strength: 'required', why: 'for a compiler change: the spec suites natively and the benchmarks\' checksums' },
   // apps/js's package ladder compiles whole programs since CTK-JS-003 (its columns mid, wasm, native run apps/c's WASI
   // runners, mid and the backends): a change to any of them changes what it measures, so `reached`
@@ -48,7 +48,7 @@ const POLICY: Record<Event, EventPolicy> = {
     runs: 'everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines',
     take: [
       ...TEST_TAKES,
-      { suites: ['test/*', 'os/*'], when: 'reached', strength: 'required', why: "the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break" },
+      { suites: ['test/*', 'os/*', 'logic/*'], when: 'reached', strength: 'required', why: "the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break" },
       { suites: ['realworld/sqlite/*', 'realworld/lua/*', 'realworld/zstd/*', 'realworld/doom/*'], when: 'reached', strength: 'required', why: 'the representative real-world programs, natively, not round-tripped' },
       { suites: ['bench-js'], when: 'reached', strength: 'required', why: "the JS kernels' outputs against node 22's on every JS build (CTK-JS-008); at `test`, apps/js's own tests compile whole programs on every engine" },
       { suites: ['corpus/*', 'libc-test/*', 'spec/native-checked'], when: 'own', strength: 'required', why: "the conformance corpora of a changed front end (apps/c: c-testsuite, torture, libc-test; apps/wasm: the spec suite checked; apps/js's package ladder is in test)" },

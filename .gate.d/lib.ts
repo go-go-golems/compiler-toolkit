@@ -32,7 +32,7 @@ export const GATE_READS = ['apps/jvm/conformance/jtreg.json', 'apps/c/realworld/
 export const TEST_RUNNER = ['tools/gate/node-tests.ts', 'tools/gate/reporter.ts', 'tools/gate/package.json'];
 
 /** every workspace's package.json: the gate reads the workspace graph */
-export const WORKSPACE_PACKAGES = ['apps/*/package.json', 'os/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
+export const WORKSPACE_PACKAGES = ['apps/*/package.json', 'os/*/package.json', 'logic/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
 
 /** ctk-c as its runners read it: the compiler, its headers and its C library (the WASI host and the native runtime are
  * packages/run's since CTK-MID-001, read as a dependency) */

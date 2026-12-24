@@ -30,7 +30,7 @@ import { buildKernel } from './kernel.ts';
 import type { Kernel, Knob, Roots, Shape } from './kernel.ts';
 
 export * from './net.ts';
-import { VT, isSignal, keyOf } from './net.ts';
+import { VT, isSignal, keyOf, sourceOf } from './net.ts';
 import { PLACES, VALUES, flows } from './devices.ts';
 import type { Flow } from './devices.ts';
 import type {
@@ -971,9 +971,7 @@ export function planeKernel(
   );
   const order: string[] = [];
   const trace: Step[] = [];
-  const source =
-    opts.source
-    ?? net.parts.findIndex((e) => e.kind === 'V' && e.ac !== 0);
+  const source = sourceOf(net, opts);
   const shape: Shape = {
     kind: 'plane', knobs: [], inputs: [], state: [], stateNames: [],
     guess: [],

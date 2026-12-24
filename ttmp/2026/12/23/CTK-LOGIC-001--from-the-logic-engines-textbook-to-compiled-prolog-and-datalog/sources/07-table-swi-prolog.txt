@@ -1,0 +1,63 @@
+# logic/textbook/harness/oracle/table-swi.mjs: SWI-Prolog 10.1.21 (swipl-wasm 8.3.1), started with --traditional
+15 [operators] "" ?- X = f(a :- b)
+   book error syntax_error
+   SWI  X = f((a:-b))
+32 [operators] "" ?- op(500, xfy, {})
+   book error permission_error(create,operator,{})
+   SWI  yes
+38 [minus] "" ?- integer(- 1)
+   book yes
+   SWI  no
+39 [minus] "" ?- integer('-'1)
+   book yes
+   SWI  no
+45 [minus] "" ?- writeq(-(1))
+   book writes - (1) ; yes
+   SWI  writes - 1 ; yes
+47 [minus] "" ?- writeq(-(-(1)))
+   book writes - - (1) ; yes
+   SWI  writes - - 1 ; yes
+48 [minus] "" ?- writeq(-(1^2))
+   book writes - (1^2) ; yes
+   SWI  writes - 1^2 ; yes
+54 [writing] "" ?- writeq(-{a})
+   book writes -{a} ; yes
+   SWI  error syntax_error
+68 [writing] ":- op(9, fy, fy), op(9, yfx, yfx)." ?- writeq(yfx(fy(1), 2))
+   book writes (fy 1)yfx 2 ; yes
+   SWI  writes fy 1 yfx 2 ; yes
+69 [writing] ":- op(9, yf, yf), op(9, xfy, xfy)." ?- writeq(yf(xfy(1, 2)))
+   book writes (1 xfy 2)yf ; yes
+   SWI  writes 1 xfy 2 yf ; yes
+76 [quoted text] "" ?- set_prolog_flag(double_quotes, maybe)
+   book error domain_error(flag_value,double_quotes+maybe)
+   SWI  error domain_error(double_quotes,maybe)
+82 [order] "" ?- sort([b, 1, f(a), X, 2.0, a, f(a), g(a), f(b, a)], L)
+   book L = [X,2.0,1,a,b,f(a),g(a),f(b,a)]
+   SWI  L = [_A,1,2.0,a,b,f(a),g(a),f(b,a)]
+84 [order] "" ?- 2.0 @< 1
+   book yes
+   SWI  no
+85 [order] "" ?- 1 @< 2.0
+   book no
+   SWI  yes
+118 [types] "" ?- f(a, B) =.. L
+   book L = [f,a,B]
+   SWI  L = [f,a,_A]
+123 [errors] "" ?- atom_length(3, N)
+   book error type_error(atom,3)
+   SWI  N = 1
+125 [errors] "" ?- atom_length(ab, -1)
+   book error domain_error(not_less_than_zero,-1)
+   SWI  no
+132 [errors] "" ?- arg(N, f(a), X)
+   book error instantiation_error
+   SWI  N = 1, X = a
+180 [control] "" ?- findall(X, fail, a)
+   book error type_error(list,a)
+   SWI  no
+SWI-Prolog agrees on 191 of 210 rows
+
+real	0m11.730s
+user	0m13.708s
+sys	0m0.413s

@@ -1,0 +1,9 @@
+# npm run -s targets -w apps/prolog
+# 6bfbe1df, Node v22.24.0, 2026-12-23T23:08:18Z
+nrev    clauses 4 functions 15 values 891 wasm bytes 3543 lower 21 opt 35 wasm 44 ms x64 1137 instructions 61 ms a64 1190 instructions 76 ms rv32: rv32-i64: app/3: tail.call_indirect (tail.call_indirect): the legalized IR has no builder method for it
+tak     clauses 2 functions 14 values 466 wasm bytes 1980 lower 4 opt 14 wasm 28 ms x64 710 instructions 40 ms a64 656 instructions 20 ms
+qsort   clauses 5 functions 18 values 1406 wasm bytes 5550 lower 12 opt 84 wasm 75 ms x64 1739 instructions 74 ms a64 1787 instructions 42 ms
+queens  clauses 9 functions 23 values 1486 wasm bytes 5779 lower 11 opt 28 wasm 69 ms x64 1972 instructions 58 ms a64 2024 instructions 66 ms
+deriv   clauses 14 functions 49 values 5323 wasm bytes 19740 lower 25 opt 102 wasm 143 ms x64 6583 instructions 312 ms a64 7070 instructions 191 ms
+zebra   clauses 7 functions 29 values 1654 wasm bytes 6280 lower 9 opt 26 wasm 33 ms x64 1934 instructions 45 ms a64 2025 instructions 54 ms
+primes  clauses 8 functions 20 values 1215 wasm bytes 4713 lower 8 opt 40 wasm 45 ms x64 1698 instructions 38 ms a64 1701 instructions 44 ms

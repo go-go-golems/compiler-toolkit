@@ -134,6 +134,17 @@ test('for a small signal, a stage is linear around its rest', () => {
   }
 });
 
+test('the key follows the voltage source selected for AC analysis', () => {
+  const net = filter(1e3, 1e-7);
+  net.parts.push({ kind: 'V', a: 2, b: 0, v: 1 });
+  const first = ck.structure(net, opts);
+  const last = ck.structure(net, { ...opts, source: 3 });
+  assert.notEqual(first, last);
+  net.parts[0].ac = 0;
+  assert.equal(ck.structure(net, opts), last);
+  assert.equal(ck.structure(net, { ...opts, source: 0 }), first);
+});
+
 test('what is folded in is part of the key', () => {
   const net = filter(1e3, 1e-7);
   const key = (o: object) => ck.structure(net, { ...opts, ...o });

@@ -125,8 +125,9 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 - The parts are resistors, capacitors, coils, voltage and current sources, ideal transformers, diodes, op amps with or without rails, transistors, JFETs, triodes and pentodes. The capacitances inside a transistor or a tube are left to the netlist, and so is temperature.
 - Newton's loop stops after 80 tries. An ideal source straight across a diode gives a large current instead of a refusal.
 - The largest number of samples per call (`block`, 1024) is fixed when compiling. Values at the knob level change only between calls, so a host that wants smooth knobs makes short calls.
-- Kernels in JavaScript have no memory beyond short state arrays with indices known when compiling. Delay lines need a memory operation in the IR. An array has one name: a second one is refused.
-- `Math.log` of 0 or less gives −690.8, and `Math.exp` stops at e^±708, so a slip stays finite instead of filling the sound with NaN. A remainder is exact while the dividend and the quotient are below 2⁵³.
+- Cache keys are specific to the analysis kind. Keep time and frequency kernels in separate caches. For frequency analysis, `sourceOf(net, opts)` selects `opts.source` or the first voltage source whose `ac` is nonzero or omitted. A change in that selection changes `structure(net, opts)`. A change to a live knob leaves the key alone.
+- Kernels in JavaScript have no memory beyond short state arrays with indices known when compiling. Delay lines need a memory operation in the IR. A second name for an array is refused. A helper can return its own local array or an explicit copy such as `[z[0], z[1]]`. Returning the global array `z` itself would let a caller change persistent data through an alias.
+- `Math.log` of 0 or less gives −690.8, and `Math.exp` stops at e^±708, so a slip stays finite instead of filling the sound with NaN. For finite inputs and a nonzero divisor, the remainder follows JavaScript while the magnitudes of the dividend and quotient are below 2⁵³. The sign of a zero result is unspecified.
 - Shaders compute what a circuit does with a small signal. In time each sample needs the one before it, and no shader does that.
 
 ## Read the source

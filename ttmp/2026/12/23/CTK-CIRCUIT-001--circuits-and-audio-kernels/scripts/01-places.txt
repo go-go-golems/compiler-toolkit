@@ -232,9 +232,9 @@ src/front.ts odd powers of negative numbers come out positive
 ====
 src/net.ts the key forgets the folded step rate
 --
-    fixed?.fs, fixed?.q, leak, named, source, axis, !!currents,
+    fixed?.fs, fixed?.q, leak, named, sourceOf(net, opts), axis, !!currents,
 --
-    fixed?.q, leak, named, source, axis, !!currents,
+    fixed?.q, leak, named, sourceOf(net, opts), axis, !!currents,
 ====
 src/net.ts the key forgets the gain of an op amp
 --

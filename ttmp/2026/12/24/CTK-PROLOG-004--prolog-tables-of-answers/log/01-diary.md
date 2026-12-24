@@ -51,3 +51,31 @@ I read what the brief names and wrote the design guide. No code has changed. The
 
 ### Code review instructions
 - Sections 4, 6 and 8 of the guide.
+
+## Step 2: The review found a leader that stops leading
+
+The coordinator reviewed the guide while I began to build. One mistake would have given wrong answers: `'$close'/2` asked only once whether its table leads, and completed it at the end in any case. A goal that is put back can ask for an older table, which unites the groups. Then the table would be complete with rows missing. The guide has both cases now, the program of the review as a test named `leader`, and an invariant.
+
+### Prompt Context
+**User prompt (verbatim excerpt, from the coordinating agent):** "The mistake: a table can stop leading while it hands out rows. Section 6.3 asks `'$leads'(T)` once, and then `'$close'/2` ends with `'$complete'(T)`. But a goal that is put back by `'$hand'/5` can ask for a table older than T. That unites the groups, and T does not lead any more. As written, T is completed with the rows that it has."
+
+**Assistant interpretation:** Correct the guide in the next commit, build it that way, and make the program a test.
+
+**Inferred user intent:** No table is ever complete without all of its rows.
+
+**Commit (code):** with this entry
+
+### What I did
+- `'$close'/2` ends in `'$leads'`, `'$complete'`, `'$rows'`, or in `'$join'`, `'$wait'`. `$pick` and `$more` ask whether the table leads.
+- The kind `1111` has ranges for its uses, because CTK-PROLOG-005 wants one, too. While I wrote them down I found a clash of my own: the number #0 and the constant CUT were the same word. The numbers begin one step higher now.
+- A full store calls `$settle` and tries once more, as `$insert` does.
+- The comparison of the generated code with the commit in front is a script, not a test.
+
+### What I learned
+- "Is the leader" is a property with an end, like the other words in Section 5.2, but it stood in no table there. I had written for each stored word when it becomes false, and not for a fact that is computed from several of them.
+
+### What warrants a second pair of eyes
+- An error in the moment when a table has stopped leading and is still handing out rows (Section 9.2): it stays on `running` until `'$join'`, so it is given up.
+
+### Code review instructions
+- Sections 4.4, 6.3, 8.1 and 9.2 of the guide.

@@ -7,7 +7,7 @@ import { FRAME, KIND, raise } from './capture.ts';
 import type { Capture } from './capture.ts';
 import { IMM, INT, LIS } from './cells.ts';
 import type { Symbols } from './cells.ts';
-import { CHOICE, G, isNumbered, library, MARGIN, TABLES, unboxed } from './machine.ts';
+import { CHOICE, G, isNumbered, isRecord, library, MARGIN, TABLES, unboxed } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
 import { ROOTS } from './side.ts';
 import type { Side } from './side.ts';
@@ -77,6 +77,8 @@ export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof are
   const LIMIT = at.env - MARGIN;
   const count = (c: Emit, address: number) => c.setWord(address, c.add(c.word(address), 1));
   const isNumber = (c: Emit, x: V) => isNumbered(c, x, at);
+  /** the cell x of a block that moves by so many bytes. A variable with goals has its own address in the upper bits */
+  const moved = (c: Emit, x: V, by: V) => c.b.select(rt.waits ? c.b.select(c.add(x, c.b['i32.shl'](by, c.i(2))), x, isRecord(c, x, at)) : x, c.add(x, by), c.eq(c.tag(x), IMM));
   const endOf = (c: Emit, x: V) => c.add(c.add(x, c.load(x, REC.size)), -1);
   const when = (c: Emit, x: V, yes: () => void) => { const l = c.label('then'), done = c.label('done'); c.branch(x, l, done); c.bind(l); yes(); c.goto(done); c.bind(done); };
   /** do something with each element of a list, which may leave the loop, and with the number that it has given for the one in front */
@@ -120,8 +122,7 @@ export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof are
     const by = b['i32.sub'](c.add(x, front), start);
     c.loop('cell', [start], ([a], out) => {
       c.branchOut(c.eq(a, end), out);
-      const y = c.load(a);
-      c.store(c.add(a, by), b.select(y, c.add(y, by), c.eq(c.tag(y), IMM)));
+      c.store(c.add(a, by), moved(c, c.load(a), by));
       return [c.add(a, 4)];
     });
     return x;
@@ -208,7 +209,7 @@ export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof are
     c.setWord(word.list, b.select(c.add(h, LIS), nil, n));
     c.loop('variable', [mark, h], ([a, h], out) => {      // the trail has them in order
       c.branchOut(c.eq(a, top), out);
-      c.store(h, c.load(a));
+      c.store(h, rt.waits ? b['i32.and'](c.load(a), c.i(-4)) : c.load(a));
       c.store(h, b.select(c.add(h, 8 + LIS), nil, b['i32.lt_u'](c.add(a, 4), top)), 4);
       return [c.add(a, 4), c.add(h, 8)];
     });
@@ -292,7 +293,7 @@ export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof are
     c.loop('cell', [from], ([a], out) => {
       c.branchOut(c.eq(a, end), out);
       const x = c.load(a), variable = c.add(c.add(h, b['i32.shl'](b['i32.shr_u'](x, c.i(4)), c.i(2))), -4);
-      c.store(c.add(a, by), b.select(b.select(variable, x, isNumber(c, x)), c.add(x, by), c.eq(c.tag(x), IMM)));
+      c.store(c.add(a, by), b.select(variable, moved(c, x, by), isNumber(c, x)));
       return [c.add(a, 4)];
     });
     c.set(G.h, c.add(end, by));

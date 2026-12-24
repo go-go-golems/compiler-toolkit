@@ -121,7 +121,7 @@ export const SUMMARIES: Readonly<Record<string, string>> = {
 /** predicates of the library whose first argument always has a value */
 export const BOUND: ReadonlySet<string> = new Set(['$goal/2', '$or/3', '$is/2', '$first/4', '$merge/4', '$with/5', '$rank/4', '$keep/2', '$pick/6', '$fill/3', '$pairs/1',
   '$put_chars/1', '$put_codes/1', '$chars_codes/2', '$codes_chars/2', '$layout/2', '$signed/2', '$numeral/3', '$folded/5', '$allowed/4', '$bag_of/3', '$groups/4', '$group/6', '$alike/4', '$equals/4', '$variants/4', '$numbered/3',
-  '$wake/1', '$due/1', '$differ/3', '$until/2', '$when/3', '$wait_for/2', '$held/3', '$held_by/3', '$distinct/2', '$without/3', '$conjunction/2', '$joined/3']);
+  '$wake/1', '$due/1', '$differ/3', '$until/2', '$when/3', '$wait_for/2', '$held/3', '$held_by/3', '$distinct/2', '$without/3', '$conjunction/2', '$joined/3', '$unconditional/3', '$asked/3']);
 
 export const LIBRARY = String.raw`
 call(G) :- nonvar(G), !, '$barrier'(B), '$body'(H, G), '$goal'(H, B).
@@ -174,7 +174,7 @@ call_continuation(L) :- '$resume'(L).
 '$again'(L) :- '$resume'(L).
 '$guarded'(['$catch'(C, R)|L]) :- catch('$again'(L), C, R).
 
-'$asked'(new, T, _) :- '$question'(G, V, T), '$enter'(G), '$answer'(T, V), fail.
+'$asked'(new, T, _) :- '$question'(G, V, T), '$enter'(G), '$settled'(V, T), '$answer'(T, V), fail.
 '$asked'(new, T, V) :- '$close'(T, V).
 '$asked'(open, T, V) :- '$await'(T, V).
 '$asked'(complete, T, V) :- '$rows'(T, V).
@@ -183,9 +183,14 @@ call_continuation(L) :- '$resume'(L).
 '$close'(T, V) :- '$leads'(T), !, '$complete'(T), '$rows'(T, V).
 '$close'(T, V) :- '$join'(T), '$await'(T, V).
 '$bring'(W) :- '$waiting'(A, F, R, I, W), '$hand'(W, A, F, R, I).
-'$hand'(W, A, F, R, I) :- '$give'(W, A), '$resume'(F), '$answer'(I, R), fail.
+'$hand'(W, A, F, R, I) :- '$go_on'(W, A, F), '$settled'(R, I), '$answer'(I, R), fail.
 '$hand'(W, A, F, R, I) :- '$left'(W), !, '$hand'(W, A, F, R, I).
+'$go_on'(W, A, F) :- '$give'(W, A), '$resume'(F).
 '$await'(T, V) :- '$suspend'(T, V), fail.
+'$settled'(V, _) :- ground(V), !.
+'$settled'(V, T) :- '$frozen'(V, G), '$unconditional'(G, V, T).
+'$unconditional'(true, _, _) :- !.
+'$unconditional'(G, V, T) :- '$question'(Q, V, T), throw(error(conditional_answer(Q, G), _)).
 '$rows'(T, V) :- '$first_row'(R, T), '$row'(R, V, T).
 '$row'(R, V, _) :- '$last_row'(R), !, '$take'(R, V).
 '$row'(R, V, _) :- '$take'(R, V).
@@ -591,7 +596,8 @@ when(C, G) :- '$condition'(C), '$when'(C, G).
 '$append'([], L, L).
 '$append'([X|K], L, [X|M]) :- '$append'(K, L, M).
 
-frozen(T, G) :- term_variables(T, V), '$held'(V, L, []), '$distinct'(L, K), '$conjunction'(K, H), G = H.
+frozen(T, G) :- '$frozen'(T, H), G = H.
+'$frozen'(T, G) :- term_variables(T, V), '$held'(V, L, []), '$distinct'(L, K), '$conjunction'(K, G).
 '$held'([], L, L).
 '$held'([X|V], L, R) :- '$waiting'(G, X), '$held_by'(G, L, K), '$held'(V, K, R).
 '$held_by'([], L, L).

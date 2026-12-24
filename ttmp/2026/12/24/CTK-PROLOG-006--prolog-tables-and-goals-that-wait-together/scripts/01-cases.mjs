@@ -19,7 +19,9 @@ two_(Y) :- path(a,Y).
 chain(X) :- freeze(X, Y = 1), freeze(Y, fail), path(a,X).
 twice(X) :- freeze(Y, freeze(X, X \\== b)), twice(Z), edge(Z,X), Y = 1.
 twice(a).
-bill(T) :- shift(p(X)), T = X.
+bill(T) :- shift(p(5)), T = 1.
+rest(X, R) :- reset(bill(_), p(5), R), !, X = 0.
+rest(1, none).
 cut(X) :- reset(bill(_), p(X), _), !.
 cut(none).
 `;
@@ -33,20 +35,21 @@ const cases = [
   ['chain(X)', ''],
   ['twice(X)', 'X = a'],
   ['cond(2)', 'yes'],
-  ['cond(X)', 'X = 2 ; X = _'],
+  ['cond(X), ( var(X) -> Y = free ; Y = X )', 'Y = 2 ; Y = free'],
   ['open(X, Y)', 'error conditional_answer'],
   ['open(1, Y), Y = 2', 'error conditional_answer'],
   ['open(1, 2)', 'yes'],
-  ['freeze(X, X = 2), cut(X)', 'X = none'],
+  ['freeze(X, X \\== 5), cut(X)', 'X = none'],
+  ['freeze(R, R == none), rest(X, R)', 'R = none, X = 1'],
 ];
 const engines = (process.argv[3] ?? 'wasm,mid').split(',');
 let bad = 0;
-for (const collect of [true, 'stress']) for (const engine of engines) {
+for (const collect of process.argv[4] ? [process.argv[4] === 'stress' ? 'stress' : true] : [true, 'stress']) for (const engine of engines) {
   const p = prolog.open(program, { engine, compile: { collect }, write: () => {} });
   for (const [goal, expect] of cases) {
     const out = []; let error;
     try { for (const a of p.query(goal)) { out.push(a.text ?? String(a)); if (out.length > 12) break; } } catch (e) { error = e.message; }
-    const show = expect.match(/[A-Z]\w*(?= =)/g) ?? [], text = error ? 'error ' + error : out.map(t => t === 'true' ? 'yes' : t.split(', ').filter(x => show.includes(x.split(' ')[0])).join(', ').replace(/_G?\d+/g, '_')).join(' ; ');
+    const show = expect.match(/[A-Z]\w*(?= =)/g) ?? [], text = error ? 'error ' + error : out.map(t => t.split(', ').filter(x => show.includes(x.split(' ')[0])).join(', ') || 'yes').join(' ; ');
     const sorted = s => s.split(' ; ').sort().join(' ; '), ok = expect.startsWith('error') ? text.includes(expect.slice(6)) : sorted(text) === sorted(expect);
     if (!ok) { bad++; console.log(engine, collect, '?-', goal, '\n     is ', text.slice(0, 260), '\n     not', expect); }
   }

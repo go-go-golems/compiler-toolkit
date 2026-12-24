@@ -193,7 +193,7 @@ export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof ar
   });
 
   define('shift', (c, ball) => {
-    const { b } = c, no = c.label('no'), large = c.cold(() => c.label('no_room')), stop = c.call(f.measure, ball);
+    const { b } = c, no = c.label('no'), large = c.cold(() => c.label('no_room')), mark = c.get(G.tr), stop = c.call(f.measure, ball);
     c.need(stop, no);
     c.branchOut(b['i32.gt_u'](c.add(c.get(G.h), c.word(NEED)), c.i(at.env - MARGIN)), large);
     const list = c.call(f.frames, stop), h = c.get(G.h);
@@ -205,7 +205,7 @@ export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof ar
     c.set(G.e, c.load(stop, ENV.prev));
     c.ret(c.i(1));
     c.bind(no); c.ret(c.i(0));
-    c.bind(large); c.ret(c.i(3));
+    c.bind(large); c.call(rt.undo, mark); c.ret(c.i(3)); // the ball gets its values again behind the collection
   });
 
   // A goal that waits begins again when a row comes. By then its caller has gone back beyond it, so a cut that is still to come would

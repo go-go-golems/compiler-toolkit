@@ -177,11 +177,14 @@ export const GOT = 1, ADDED = 2;
 
 /**
  * A word of the kind BAR is an address like those of `boxed`, and the area of the address says what it is. 0 is CUT. Below the heap
- * it is the number of a variable (tables.ts). In the heap it is free. In the choice area it is a barrier, if the program can take
- * goals out of the stacks; the barriers of other programs are integers.
+ * it is the number of a variable (tables.ts). In the heap, and in a copy that stands in the store, it is `own` of a variable with
+ * goals. In the choice area it is a barrier, if the program can take goals out of the stacks; the barriers of other programs are
+ * integers. A copy has no barriers.
  */
 export const isBarrier = (c: Emit, x: V, at: { readonly choice: number }): V => c.b['i32.and'](c.eq(c.b['i32.and'](x, c.i(15)), BAR), c.b['i32.ge_u'](x, c.i(at.choice << 2)));
 export const isNumbered = (c: Emit, x: V, at: { readonly heap: number }): V => c.b['i32.and'](c.eq(c.b['i32.and'](x, c.i(15)), BAR), c.b['i32.lt_u'](c.add(x, -CUT - 1), c.i((at.heap << 2) - CUT - 1)));
+/** `own`, for a word of a copy */
+export const isRecord = (c: Emit, x: V, at: { readonly heap: number }): V => c.b['i32.and'](c.eq(c.b['i32.and'](x, c.i(15)), BAR), c.b['i32.ge_u'](x, c.i(at.heap << 2)));
 /** a constant that is no name: a number, or a word of the kind BAR, which a program finds if it takes the rest of a goal apart */
 export const isNoName = (c: Emit, x: V): V => c.eq(c.b['i32.and'](x, c.i(7)), INT);
 

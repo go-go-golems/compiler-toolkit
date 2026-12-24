@@ -11,7 +11,7 @@ import type { areas, Emit, Runtime } from './machine.ts';
 export interface Side {
   /** (term, term) -> the address of two cells at the end of the side area, with copies of both terms; or 0 if there is no room */
   copy: number;
-  /** (bytes) -> the end of the side area as it was. There stand cells of so many bytes, and now also copies of all they lead to; or 0 if there is no room */
+  /** (bytes) -> the end of the side area as it was. There stand cells of so many bytes, and now also copies of all they lead to; or 0 if there is no room. The variables keep the goals that wait for them */
   gather: number;
   /** (term) -> 0. The run goes on in the choice point that is the newest one then */
   throw: number;
@@ -40,7 +40,7 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
   // Copy breadth first, without a stack: `scan` runs over the cells that are copied and not yet corrected. A block or a variable
   // that has been copied leads to its copy until the end, so what is there twice is copied once, and a term that contains itself
   // becomes one that contains itself. The notes behind the trail say what stood there.
-  const copies = (c: Emit, bytes: V, put: (start: V) => void) => {
+  const copies = (c: Emit, bytes: V, put: (start: V) => void, goals = false) => {
     const { b } = c, start = c.word(at.side), limit = c.i(at.bits - LAST), base = c.get(G.tr);
     const above = (x: V) => b['i32.ge_u'](x, c.i(at.sides)), isMoved = (x: V, tag: number) => b['i32.and'](c.eq(c.tag(x), tag), above(x));
     const full = c.cold(() => c.label('full', ['i32']));
@@ -65,7 +65,21 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
       c.branchOut(above(x), known, x);                    // the copy of a variable
       const y = c.load(x);
       c.branch(rt.waits ? b['i32.or'](c.eq(x, y), c.eq(y, own(c, x))) : c.eq(x, y), free, bound);
-      c.bind(free);                                       // the variable lives in this cell from now on, without goals
+      c.bind(free);
+      if (goals) {                                        // the whole record is copied, and what its goals lead to follows when `scan` comes there
+        const plain = c.label('plain'), record = c.label('record');
+        c.branch(c.eq(x, y), plain, record);
+        c.bind(record);
+        const functor = c.load(x, -4), home = c.add(top, 4), after = c.add(top, 16);
+        c.branchOut(c.eq(c.tag(functor), STR), known, c.add(functor, 4 - STR));
+        c.branchOut(b['i32.gt_u'](after, limit), full, notes);
+        [functor, own(c, home), c.load(x, 4), c.load(x, 8)].forEach((word, i) => c.store(top, word, 4 * i));
+        c.store(notes, c.add(x, -4)); c.store(notes, functor, 4);
+        c.store(x, c.add(top, STR), -4);
+        c.store(scan, home);
+        c.goto(next, after, c.add(notes, 8));
+        c.bind(plain);
+      }                                                   // the variable lives in this cell from now on, without goals
       c.store(scan, scan);
       c.store(notes, x); c.store(notes, y, 4);
       c.store(x, scan);
@@ -111,7 +125,7 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
     c.ret(c.i(0));
   };
   define('copy', (c, x0, y0) => copies(c, c.i(8), start => { c.store(start, x0); c.store(start, y0, 4); }));
-  define('gather', (c, bytes) => copies(c, bytes, () => {}));
+  define('gather', (c, bytes) => copies(c, bytes, () => {}, rt.waits));
 
   /** Go back to the catch/3 that still runs and began last: the one whose rest is next in the chain of continuations. */
   const unwind = (c: Emit, ball: V) => {

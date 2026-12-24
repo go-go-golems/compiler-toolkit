@@ -13,7 +13,7 @@ import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
 import { ATOM, BAR, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
 import { compute, isInline, isTotal } from './arithmetic.ts';
-import { capture, frameOf, READS } from './capture.ts';
+import { capture, frameOf, KIND, READS } from './capture.ts';
 import { ROW, begin as beginTables, TABLE, tables as tableFunctions, WAIT } from './tables.ts';
 import type { Tables } from './tables.ts';
 import { analyse, args, cells, check, checkGoals, COMPARE, expressions, isCall, isList, keyOf, parts, refusal, TABLED, TESTS, vars } from './clauses.ts';
@@ -530,7 +530,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         [x, y, z].forEach((t, i) => match(c, s, r, t, c.load(from, 4 * i), fail));
         return match(c, s, r, w, boxed(c, c.load(goal, WAIT.into)), fail);
       }
-      case '$give/2': { writes(tableLib.give, address(x), build(c, s, y)); return; }
+      case '$give/2': { writes(tableLib.give, address(x), build(c, s, y)); c.binds++; return; }
       case '$left/1': {
         const row = c.load(c.load(address(x), WAIT.cursor));
         c.need(row, fail);
@@ -543,7 +543,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         return match(c, s, r, x, boxed(c, row), fail);
       }
       case '$last_row/1': return c.branchOut(c.load(address(x), ROW.next), fail);
-      case '$take/2': { writes(tableLib.take, address(x), build(c, s, y)); return; }
+      case '$take/2': { writes(tableLib.take, address(x), build(c, s, y)); c.binds++; return; }
       default: c.call(tableLib.abolish);
     }
   }
@@ -628,6 +628,11 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       c.branchOut(c.eq(result, 3), collect ? again : full);
       if (collect) cold.push(() => { c.bind(again); collectNext(c, c.word(at.tables + TABLES.need)); c.set(G.h, s.h); jump(c, preds.get(keyOf(r.head))!.func, ...lead(s.h), xs[0]); });
       c.need(result, fail);
+      if (waits) {                                        // E and CP are those behind the reset/3 already
+        const due = c.cold(() => c.label('woken'));
+        c.branchOut(c.get(G.woken), due);
+        cold.push(() => { c.bind(due); jump(c, preds.get('$wake/1')!.func, ...lead(c.get(G.h)), c.call(waitLib.woken)); });
+      }
       jumpTo(c, c.get(G.cp), contSig, ...lead(c.get(G.h)));
     } else if (keyOf(call) === '$resume/1') {
       c.set(G.h, s.h);
@@ -687,7 +692,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     if (p.has(name)) return name;
     p.declare(name, [...head], ['i32']);
     const { words, barrier } = rest(r, k, j), slot = p.tableIndex(name);
-    live.set(slot, { arity: 0, live: words.map((_, i) => 4 * (i + 1)), raw: barrier ? [4 * (words.length + 1)] : [] });
+    const own = 4 * (words.length + 1);
+    if (captures) few(pred, r, words.length);
+    const frame = captures ? { kind: KIND.plain, size: 4 * (words.length + +barrier), level: barrier ? own : 0, a: 0, b: 0, functor: symbols.functor('$frame', words.length + 1) } : undefined;
+    live.set(slot, { arity: 0, live: words.map((_, i) => 4 * (i + 1)), raw: barrier ? [own] : [], frame });
     later.push(() => define(p.index(name), (c, fail, full, params) => {
       if (stress) c.set(G.max, c.i(0));
       const e = leave(c), s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(words.map((v, i) => [v, c.load(e, -4 * (i + 1))])), b0: barrier ? c.load(e, -4 * (words.length + 1)) : c.i(0), resumed: true };
@@ -709,10 +717,12 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const before = new Set([r.head, ...r.chunks.slice(0, k).flat()].flatMap(t => [...vars(t)])), later = new Set(r.chunks.slice(k).flat().flatMap(g => [...vars(g)]));
     return [...r.slots].filter(([v]) => before.has(v) && later.has(v)).map(([, slot]) => 4 * (slot + 1));
   }
+  /** a frame is a structure, and has one more argument */
+  const few = (pred: Predicate, r: Rule, n: number) => { if (n > 254) throw new SourceError(`${pred.key}: ${n} variables of a clause are needed behind a call. In a program with shift/1 or tables these can be 254`, r.at); };
   const continuations = (pred: Predicate) => pred.rules.forEach(r => r.next.forEach((slot, i) => {
     const k = i + 1;
     const name = continuation(pred, r, k), words = alive(r, k);
-    if (captures && words.length > 254) throw new SourceError(`${pred.key}: ${words.length} variables of a clause are needed behind a call. In a program with shift/1 or tables these can be 254`, r.at);
+    if (captures) few(pred, r, words.length);
     live.set(slot, { arity: 0, live: words, raw: r.level === undefined ? [] : [4 * (r.level + 1)], frame: captures ? frameOf(name, r, k, words.length, symbols) : undefined });
     define(p.index(name), (c, fail, full, params) => {
       if (stress) c.set(G.max, c.i(0));                   // the next call collects, also behind a collection that a return has made

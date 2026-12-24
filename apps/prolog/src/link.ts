@@ -28,12 +28,18 @@ let read: readonly Clause[] | undefined;
 export const library = (): readonly Clause[] => read ??= readProgram(LIBRARY).clauses;
 export const split = (key: string) => { const i = key.lastIndexOf('/'); return { name: key.slice(0, i), arity: Number(key.slice(i + 1)) }; };
 
-/** Without a goal that changes clauses, a predicate that may change is compiled like any other. */
+/** what a program does decides how parts of it are compiled: does it change clauses, and can a goal wait? */
+interface Does { changes: boolean; waits: boolean }
+/** Without a goal that changes clauses, a predicate that may change is compiled like any other. Without goals that wait, no row of a table is asked for them. */
 export function link(clauses: readonly Clause[], goals: readonly Term[], options: Pick<Options, 'library' | 'dynamic' | 'tabled'> = {}): Linked {
-  const linked = reached(clauses, goals, options, false), uses = [...linked.predicates.values()].some(clauses => clauses.some(({ body }) => body.some(g => STORED.has(keyOf(g)))));
-  return uses ? reached(clauses, goals, options, true) : linked;
+  for (let does: Does = { changes: false, waits: false }; ;) {
+    const linked = reached(clauses, goals, options, does), uses = (test: (key: string) => boolean) => [...linked.predicates.values()].some(clauses => clauses.some(({ body }) => body.some(g => test(keyOf(g)))));
+    const now = { changes: does.changes || uses(key => STORED.has(key)), waits: does.waits || !!options.tabled?.length && uses(key => key === '$wait/2') };
+    if (now.changes === does.changes && now.waits === does.waits) return linked;
+    does = now;
+  }
 }
-function reached(clauses: readonly Clause[], goals: readonly Term[], { library: standard = library(), dynamic = [], tabled = [] }: Pick<Options, 'library' | 'dynamic' | 'tabled'>, changes: boolean): Linked {
+function reached(clauses: readonly Clause[], goals: readonly Term[], { library: standard = library(), dynamic = [], tabled = [] }: Pick<Options, 'library' | 'dynamic' | 'tabled'>, { changes, waits }: Does): Linked {
   const query = [...new Set(goals.flatMap(g => [...vars(g)]))].filter(v => !v.name.startsWith('_'));
   const $query = cmp('$query', ...query), sources = new Map<string, Clause[]>(dynamic.map(key => [key, []]));
   const source = (c: Clause) => { const key = keyOf(c.head), list = sources.get(key); if (list) list.push(c); else sources.set(key, [c]); };
@@ -99,7 +105,7 @@ function reached(clauses: readonly Clause[], goals: readonly Term[], { library: 
   /** What `$resume` puts back may have been inside of a catch/3, which is called again then. */
   const guard = () => { if (resumes && predicates.has('$catch/4') && !predicates.has('$guarded/1')) { callable.add('$again/1'); ['$again/1', '$guarded/1'].forEach(reach); } };
   for (let key = work.shift(); key !== undefined; guard(), key = work.shift()) for (const { head, body, at } of [...sources.get(key)!, ...evaluate.has(key) ? [evaluate.get(key)!] : []]) {
-    const more: Clause[] = [], all = [{ head, body: plain(body, more, () => '$or' + ++auxiliaries) }, ...more];
+    const more: Clause[] = [], all = [{ head, body: plain(waits ? body : body.filter(g => keyOf(g) !== '$settled/2'), more, () => '$or' + ++auxiliaries) }, ...more];
     if (keyOf(head) === '$enter/1') reach('$enter/1');
     for (const c of more) predicates.set(keyOf(c.head), []);
     for (const { head, body } of all) {

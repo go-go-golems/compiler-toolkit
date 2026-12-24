@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { engines, optimize, prolog, readGoal, solutions, SourceError, Uncaught, writeq } from '../src/index.ts';
 import type { EngineFactory } from '../src/index.ts';
 import type { Cmp } from '../src/cells.ts';
+import { small } from './conform.ts';
 
-const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18 };
 const LIKES = `
   :- op(700, xfx, likes).
   ann likes tea.

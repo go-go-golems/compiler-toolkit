@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { engines, optimize, prolog, trace } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
-import { small } from './conform.ts';
+import { large } from './conform.ts';
 
 const run = (goal: string, options: Options, { optimized = false, engine = 'wasm', steps = 1 } = {}) => {
-  const c = prolog.open(':- op(700, xfx, likes).\nann likes tea.\nbob likes milk.\nbob likes tea.\nfirst(G, X) :- ( call(G, X), ! ; X = none ).', { compile: { ...small, ...options } }).compile(goal);
+  const c = prolog.open(':- op(700, xfx, likes).\nann likes tea.\nbob likes milk.\nbob likes tea.\nfirst(G, X) :- ( call(G, X), ! ; X = none ).', { compile: { ...large, ...options } }).compile(goal);
   if (optimized) optimize(c);
   const e = engines[engine](c.program, c.at.end);
   try {

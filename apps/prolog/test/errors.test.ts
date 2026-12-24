@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answers, engines, prolog, solutions, Uncaught } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
-import { ask, small } from './conform.ts';
+import { ask, large } from './conform.ts';
 import { text } from './reference.ts';
 
-const run = (program: string, goal: string, engine = 'wasm', options: Options = {}) => { const c = prolog.open(program, { compile: { ...small, ...options } }).compile(goal); return { c, e: engines[engine](c.program, c.at.end) }; };
+const run = (program: string, goal: string, engine = 'wasm', options: Options = {}) => { const c = prolog.open(program, { compile: { ...large, ...options } }).compile(goal); return { c, e: engines[engine](c.program, c.at.end) }; };
 
 test('throw/1 ends the run with 2 from any depth, and the engine can begin again', () => {
   const program = 'p(1).\np(2).\np(3).\ndeep(0, X) :- throw(found(X, Y, [Y])).\ndeep(N, X) :- N > 0, M is N - 1, deep(M, X), true.';

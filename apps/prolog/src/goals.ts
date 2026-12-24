@@ -16,7 +16,7 @@ import type { Runtime } from './machine.ts';
 export const SYM = { slot: 0, name: 4, next: 8, cell: 12, size: 16 };
 
 export interface Goals {
-  /** (term, dest) -> 1 and the goal, ready for `$goal`, in the cell at dest; or 0 if a number stands in the place of a goal */
+  /** (term, dest) -> 1 and the goal, ready for `$goal`, in the cell at dest; or 0 if a number stands in the place of a goal; or 2 if the heap has no room */
   body: number;
   /** (goal) -> the address of its row. The goal is an atom or a structure */
   row: number;
@@ -56,7 +56,8 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     const pair = take(3);
     c.store(pair, functor);
     c.store(dest, c.add(pair, STR));
-    c.need(c.call(f.body, c.load(x, 4 - STR), c.add(pair, 4)), no);
+    const left = c.call(f.body, c.load(x, 4 - STR), c.add(pair, 4)), stop = c.label('stop');
+    c.branchOut(b['i32.ne'](left, c.i(1)), stop);
     c.goto(loop, c.load(x, 8 - STR), c.add(pair, 8));
     c.seal(loop);
     c.bind(variable);
@@ -65,8 +66,9 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.store(call, x, 4);
     c.store(dest, c.add(call, STR));
     c.ret(c.i(1));
+    c.bind(stop); c.ret(left);
     c.bind(no); c.ret(c.i(0));
-    c.bind(full); b.unreachable();
+    c.bind(full); c.ret(c.i(2));
   });
 
   define(f.row, (c, x) => {

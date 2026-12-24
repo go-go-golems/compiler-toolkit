@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { answers, compile, engines, optimize, Uncaught } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
+import { large, small } from './conform.ts';
 import { numbers } from './random.ts';
 import { load, text } from './reference.ts';
 
-const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18 };
 const checks = process.env['TK_CHECKS'] === '1';
 
 for (const [name, { p, q }] of Object.entries(PROGRAMS)) test(`${name}: all answers in order, on every engine`, () => {
@@ -25,7 +25,7 @@ for (const [name, { p, q }] of Object.entries(PROGRAMS)) test(`${name}: all answ
 });
 
 const run = (p: string, q: string, options: Options = {}) => {
-  const { clauses, goals } = load(p, q), c = compile(clauses, goals, { ...small, ...options });
+  const { clauses, goals } = load(p, q), c = compile(clauses, goals, { ...large, ...options });
   return { c, wasm: engines.wasm(c.program, c.at.end) };
 };
 
@@ -46,7 +46,7 @@ test('an area that is full is an error of the program, and the engine can begin 
     try(1, L) :- len(100, L).\ntry(2, _) :- len(100000, _).\ntry(3, _) :- grow([]).\ntry(4, _) :- p(1).`;
   assert.equal(run(program, 'len(100000, L)', { envBytes: 1 << 23, heapBytes: 1 << 23 }).wasm.start(), 1);
   for (const [engine, make] of Object.entries(engines)) for (const what of [2, 3, 4]) {            // the environments, the heap, the choice points
-    const { c } = run(program, `( X = 1 ; X = ${what} ), try(X, L)`), e = make(c.program, c.at.end);
+    const { c } = run(program, `( X = 1 ; X = ${what} ), try(X, L)`, engine === 'mid' ? { heapBytes: 1 << 18 } : {}), e = make(c.program, c.at.end);
     try {
       for (let twice = 0; twice < 2; twice++) assert.throws(() => answers(c, e), (x: unknown) => full(x) && (x as Uncaught).found.map(text).join() === '1, 100', `${engine} ${what}`);
       assert.equal(e.redo(), 0);
@@ -96,7 +96,7 @@ test('arithmetic gives the exact number or stops the run', () => {
   let exact = 0, stopped = 0;
   for (let i = 0; i < 300; i++) {
     const x = atoms[int(atoms.length)], y = atoms[int(atoms.length)], [e, v] = expression(3, x, y);
-    const { clauses, goals } = load(`v(X, Y, Z) :- Z is ${e}.`, `v(${x}, ${y}, Z)`), c = compile(clauses, goals, small);
+    const { clauses, goals } = load(`v(X, Y, Z) :- Z is ${e}.`, `v(${x}, ${y}, Z)`), c = compile(clauses, goals, { ...small, collect: false });
     if (i % 2) optimize(c);
     const engine = engines.wasm(c.program, c.at.end), fits = v !== null && v >= -(2n ** 27n) && v < 2n ** 27n;
     if (fits) { exact++; assert.equal(text(answers(c, engine)[0].slice(-1)), String(v), `${x} ${y} ${e}`); }

@@ -1,8 +1,9 @@
-// Garbage collection: mark the cells that the run can still read.
+// Garbage collection: mark the cells that the run can still read, count them, and slide them together. The cells keep
+// their order, because an address says how old a variable is, and the top of the heap in a choice point where a run goes back to.
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { IMM, LIS, STR } from './cells.ts';
-import { CHOICE, Emit, ENV, G, MARGIN } from './machine.ts';
+import { CHOICE, Emit, ENV, G, hop, MARGIN } from './machine.ts';
 import type { areas, Runtime } from './machine.ts';
 
 /** What a table slot needs that a choice point or an environment can hold. */
@@ -28,6 +29,9 @@ export function slotTable(slots: ReadonlyMap<number, Slot>, count: number, base:
   return new Uint8Array(new Int32Array(words).buffer);
 }
 
+/** what the stress mode writes into every word that is given up: a reference far outside of the memory */
+const POISON = 0x7ffffffc;
+
 export interface CollectorOptions {
   /** the function to define: (number of arguments) -> 1, or 0 if memory is full and the error is thrown. The arguments stand at at.args, the top of the heap in G.h */
   collect: number;
@@ -43,7 +47,7 @@ export interface CollectorOptions {
 }
 export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, { collect, query, full, first, stress, watch }: CollectorOptions): void {
   const declare = (name: string, params: number) => p.declare(name, Array(params).fill('i32'), ['i32']);
-  const f = { set: declare('$set', 1), mark: declare('$mark', 1), markFrames: declare('$mark_frames', 2) };
+  const f = { set: declare('$set', 1), mark: declare('$mark', 1), forward: declare('$forward', 1), moved: declare('$moved', 1), markFrames: declare('$mark_frames', 2), moveFrames: declare('$move_frames', 2) };
   const define = (func: number, body: (c: Emit, ...xs: V[]) => void) => p.define(func, (b, ...xs) => body(new Emit(b, rt), ...xs));
   /** the bit of the word at an address: the word of the table that has it, and a mask */
   const bit = (c: Emit, a: V): [V, V] => {
@@ -51,6 +55,8 @@ export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof 
     return [c.add(c.b['i32.shl'](c.b['i32.shr_u'](k, c.i(5)), c.i(2)), at.bits), c.b['i32.shl'](c.i(1), c.b['i32.and'](k, c.i(31)))];
   };
   const isMarked = (c: Emit, a: V) => { const [w, m] = bit(c, a); return c.b['i32.and'](c.load(w), m); };
+  /** Clear the bit. The result says whether it was set. */
+  const clear = (c: Emit, a: V) => { const [w, m] = bit(c, a), x = c.load(w); c.store(w, c.b['i32.and'](x, c.b['i32.xor'](m, c.i(-1)))); return c.b['i32.and'](x, m); };
   const recordOf = (c: Emit, slot: V) => c.load(c.add(c.b['i32.shl'](slot, c.i(2)), at.info));
   /** the bytes of a structure's arguments */
   const size = (c: Emit, functor: V) => c.b['i32.shl'](c.b['i32.and'](c.b['i32.shr_u'](functor, c.i(4)), c.i(255)), c.i(2));
@@ -120,6 +126,21 @@ export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof 
     c.ret(c.i(0));
   });
 
+  // The new address of a cell, or of a boundary between cells: as many words above the bottom as there are marked ones below it.
+  define(f.forward, (c, a) => {
+    const [w, m] = bit(c, a), below = c.b['i32.and'](c.load(w), c.add(m, -1));
+    c.ret(c.add(c.b['i32.shl'](c.add(c.load(c.add(w, at.counts - at.bits)), c.b['i32.popcnt'](below)), c.i(2)), at.heap));
+  });
+  define(f.moved, (c, v) => {
+    const tag = c.tag(v), same = c.label('constant');
+    c.branchOut(c.eq(tag, IMM), same);
+    c.ret(c.add(c.call(f.forward, c.b['i32.xor'](v, tag)), tag));
+    c.bind(same);
+    c.ret(v);
+  });
+  /** Correct a cell outside of the heap, or one that has just been moved. */
+  const correct = (c: Emit, a: V, from = a) => c.store(a, c.call(f.moved, c.load(from)));
+
   // The environments that code at the slot cp can read, from e outwards. Several choice points lead to the same ones, with
   // different live words in the first of them. `enter` says that this environment was reached before: those further out are done.
   const frames = (func: number, enter: (c: Emit, e: V) => V, cell: (c: Emit, a: V) => void, raw?: (c: Emit, a: V) => void) => define(func, (c, cp0, e0) => {
@@ -132,6 +153,8 @@ export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof 
     c.ret(c.i(0));
   });
   frames(f.markFrames, (c, e) => { if (stress) c.call(f.set, c.add(e, 4)); return c.call(f.set, e); }, (c, a) => { c.call(f.set, a); c.call(f.mark, c.load(a)); }, (c, a) => { c.call(f.set, a); });
+  frames(f.moveFrames, (c, e) => c.b['i32.eqz'](clear(c, e)), (c, a) => when(c, clear(c, a), () => correct(c, a)));      // each word once
+
   define(collect, (c, n) => {
     const { b } = c, zero = c.i(0), top = c.get(G.h), newest = c.get(G.b), args = c.i(at.args), argsEnd = c.add(args, b['i32.shl'](n, c.i(2)));
     const larger = (x: V, y: V) => b.select(x, y, b['i32.gt_u'](x, y)), envTop = larger(c.add(c.get(G.e), ENV.size), c.load(newest, CHOICE.env));
@@ -145,27 +168,87 @@ export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof 
     for (let i = 0; i < query; i++) { const a = c.i(at.heap + 4 * i); c.call(f.set, a); c.call(f.mark, c.load(a)); }
     each(c, 'argument', args, argsEnd, a => { c.call(f.mark, c.load(a)); });
     c.call(f.markFrames, c.get(G.cp), c.get(G.e));
-    // The entries of the trail behind a choice point are the variables that got a value since. Going back resets them. One whose
-    // cell nobody younger has reached is reset now.
-    const trail = (from: V, to: V, h: V) => c.loop('entry', [to], ([t], out) => {
+    // The entries of the trail behind a choice point are the variables that got a value since. Going back resets them. An entry
+    // younger than the choice point goes, and so does one whose cell nobody younger has reached: it is reset now. `kept` counts the rest.
+    const trail = (from: V, to: V, h: V, kept: V) => c.loop('entry', [to, kept], ([t, kept], out) => {
       c.branchOut(b['i32.le_u'](t, from), out);
-      const a = c.add(t, -4), r = c.load(a);
-      when(c, b['i32.and'](b['i32.lt_u'](r, h), b['i32.eqz'](isMarked(c, r))), () => c.store(r, r));
-      return [a];
+      const a = c.add(t, -4), r = c.load(a), next = c.label('next', ['i32']), [stays, drop, reset] = ['stays', 'drop', 'reset'].map(n => c.label(n));
+      c.need(b['i32.lt_u'](r, h), drop);
+      c.branch(isMarked(c, r), stays, reset);
+      c.bind(stays); c.goto(next, c.add(kept, 1));
+      c.bind(reset); c.store(r, r); c.goto(drop);
+      c.bind(drop); c.store(a, zero); c.goto(next, kept);
+      return [a, c.bind(next)[0]];
     });
-    c.loop('choice', [newest, c.get(G.tr)], ([x, end], out) => {
+    const [, front] = c.loop('choice', [newest, c.get(G.tr), zero], ([x, end, kept], out) => {
       c.branchOut(c.eq(x, at.choice), out);
-      const record = recordOf(c, c.load(x, CHOICE.alt)), tr = c.load(x, CHOICE.tr);
-      trail(tr, end, c.load(x, CHOICE.h));
+      const record = recordOf(c, c.load(x, CHOICE.alt)), tr = c.load(x, CHOICE.tr), [, kept1] = trail(tr, end, c.load(x, CHOICE.h), kept);
+      if (stress) each(c, 'poison_dead', b['i32.sub'](x, c.load(record)), x, a => {        // an argument that is not in the record is never read
+        const [, found] = c.loop('find', [c.add(record, 4), zero], ([q, hit], out) => { const o = c.load(q); c.need(o, out); return [c.add(q, 4), b['i32.or'](hit, c.eq(b['i32.sub'](x, o), a))]; });
+        when(c, found, () => {}, () => c.store(a, c.i(POISON)));
+      });
       lives(c, x, record, a => { c.call(f.mark, c.load(a)); });
       c.call(f.markFrames, c.load(x, CHOICE.cp), c.load(x, CHOICE.e));
-      return [older(x, record), tr];
+      c.store(x, kept1, CHOICE.tr);                       // for now: how many entries stay behind it
+      return [older(x, record), tr, kept1];
     });
+    each(c, 'front', c.i(at.trail), front, a => c.store(a, zero));                  // nothing is older than the last choice point
     show(1);
+    if (stress) each(c, 'poison_env', c.i(at.env + ENV.size), envTop, a => when(c, isMarked(c, a), () => {}, () => c.store(a, c.i(POISON))));
+
+    // Count: how many marked words lie in front of each word of the table.
+    c.loop('count', [c.i(at.bits), zero], ([w, n], out) => {
+      c.branchOut(b['i32.gt_u'](w, last), out);
+      c.store(w, n, at.counts - at.bits);
+      return [c.add(w, 4), c.add(n, b['i32.popcnt'](c.load(w)))];
+    });
+
+    // Correct every address outside of the heap.
+    const [, end] = c.loop('trail', [c.i(at.trail), c.i(at.trail)], ([t, to], out) => {
+      c.branchOut(b['i32.ge_u'](t, c.get(G.tr)), out);
+      const r = c.load(t), next = c.label('next', ['i32']);
+      c.need(r, hop(c, next, to));
+      c.store(to, c.call(f.forward, r));
+      c.goto(next, c.add(to, 4));
+      const [to1] = c.bind(next);
+      return [c.add(t, 4), to1];
+    });
+    each(c, 'argument', args, argsEnd, a => correct(c, a));
+    c.call(f.moveFrames, c.get(G.cp), c.get(G.e));
+    c.loop('choice', [newest], ([x], out) => {
+      c.branchOut(c.eq(x, at.choice), out);
+      const record = recordOf(c, c.load(x, CHOICE.alt));
+      lives(c, x, record, a => correct(c, a));
+      c.call(f.moveFrames, c.load(x, CHOICE.cp), c.load(x, CHOICE.e));
+      c.store(x, c.call(f.forward, c.load(x, CHOICE.h)), CHOICE.h);
+      c.store(x, b['i32.sub'](end, b['i32.shl'](c.load(x, CHOICE.tr), c.i(2))), CHOICE.tr);
+      return [older(x, record)];
+    });
+
+    // Slide. The target is never above the source.
+    const [, to] = c.loop('slide', [c.i(at.bits), c.i(at.heap), c.i(at.heap)], ([w, to, from], out) => {
+      c.branchOut(b['i32.gt_u'](w, last), out);
+      const [, , to1] = c.loop('cell', [c.load(w), from, to], ([bits, from, to], out) => {
+        c.need(bits, out);
+        const next = c.label('next', ['i32']);
+        c.need(b['i32.and'](bits, c.i(1)), hop(c, next, to));
+        correct(c, to, from);
+        c.goto(next, c.add(to, 4));
+        const [to1] = c.bind(next);
+        return [b['i32.shr_u'](bits, c.i(1)), c.add(from, 4), to1];
+      });
+      return [c.add(w, 4), to1, c.add(from, 128)];
+    });
+    if (stress) {
+      each(c, 'poison_heap', to, top, a => c.store(a, c.i(POISON)));
+      each(c, 'poison_trail', end, c.get(G.tr), a => c.store(a, c.i(POISON)));
+      c.set(G.goal, c.i(POISON));
+    }
+    c.set(G.h, to);
+    c.set(G.tr, end);
+    c.set(G.hb, c.load(newest, CHOICE.h));
     c.setWord(at.collections, c.add(c.word(at.collections), 1));
     show(2);
-
-    const to = top;
 
     // Is there enough room now? With less than a sixteenth of the heap there would be a collection for every few cells.
     const hard = c.i(at.env - MARGIN), want = c.word(at.want), no = c.cold(() => c.label('full'));

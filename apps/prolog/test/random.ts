@@ -30,8 +30,8 @@ function random(seed: number) {
   function program() {
     const clauses: Clause[] = [], arity: Record<string, number> = {};
     for (let l = 0; l < 4; l++) for (const p of ['p', 'q']) {
-      const n = arity[p + l] = 1 + int(3);
-      for (let j = 1 + int(4); j > 0; j--) {
+      const n = arity[p + l] = 1 + int(3), count = 1 + int(4);
+      for (let j = 0; j < count; j++) {
         const vs = ['X', 'Y', 'Z', 'U', 'W'].map(variable);
         const term = (d: number): Term => {
           const x = next();
@@ -49,7 +49,8 @@ function random(seed: number) {
           const q = pick(['p', 'q']) + int(l);
           return cmp(q, ...list(arity[q], () => term(2)));
         };
-        clauses.push({ head: cmp(p + l, ...list(n, () => term(3))), body: list(int(l ? 5 : 3), () => goal(2)) });
+        const fails = l > 0 && j === 0 && count > 1 && next() < .3;                    // only the clauses behind it read the arguments
+        clauses.push({ head: cmp(p + l, ...list(n, () => fails ? variable('_') : term(3))), body: [...list(int(l ? 5 : 3), () => goal(2)), ...fails ? [cmp('=', con(1), con(2))] : []] });
       }
     }
     const vs = [variable('A'), variable('B')], args = list(arity.p3, () => pick([...vs, con(1)]));
@@ -58,6 +59,7 @@ function random(seed: number) {
   return { next, pick, program };
 }
 
+const OPTIONS: readonly Options[] = [{}, { heapTop: 'global' }, { index: false }, { shallow: false }, { collect: false }];
 /** What an engine may say if the run has built a term that contains itself. Nothing else is a reason to leave a program out: `out of bounds` is what a freed cell leads to. */
 const CYCLE = /contains itself|call stack/;
 /** what was compared, why other programs were left out, and the collections of an engine that compares them, too (the option `watch`) */
@@ -70,7 +72,7 @@ export function compare(engine: keyof typeof engines, seed: number, count: numbe
   const r = random(seed), out = nothing();
   for (let i = 0; i < count; i++) {
     const { clauses, goals, vars } = r.program(), want = reference(clauses, goals, vars, 40);
-    const options = r.pick<Options>([{}, { heapTop: 'global' }, { index: false }, { shallow: false }]), optimized = r.next() < .6;
+    const options = r.pick(OPTIONS), optimized = r.next() < .6;
     if (!want) { skip(out, 'the reference gives up'); continue; }
     const c = compile(clauses, goals, { ...small, ...options, ...more });
     if (optimized) optimize(c);
@@ -87,7 +89,7 @@ export function compare(engine: keyof typeof engines, seed: number, count: numbe
 }
 
 // ---------------------------------------------------------------------------------------------------- goals that are terms
-/** Programs in layers again, as texts, with goals that are terms, call/N, missing predicates and throw/1. */
+/** Programs in layers again, as texts, with goals that are terms, call/N, missing predicates, throw/1, and a recursion r/3. */
 export function sources(next: () => number): () => { source: string; goal: string } {
   const int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]): T => xs[int(xs.length)];
   const list = (n: number, f: () => string) => Array.from({ length: n }, f);
@@ -120,6 +122,7 @@ export function sources(next: () => number): () => { source: string; goal: strin
     if (d && x < .71) return `call(${pick(["','", ';', '->'])}, ${g().replace(/^(!)$/, '($1)')}, ( ${g()} ))`;
     if (x < .72) return pick(['nosuch(X)', 'throw(X)', 'throw(oops(X, Y))', 'call(( true, 1 ))', 'call(nosuch, X)', 'call(Z)', 'call(Z, X)', 'X']);
     if (!l) return pick(['true', `${pick(vs)} = ${term(1)}`]);
+    if (l === 3 && next() < .2) return `r(${1 + int(8)}, ${term(1)}, ${term(1)})`;
     const q = pick(['p', 'q']) + int(l), n = arity[q], k = x < .82 ? int(n + 1) : n, all = list(n, () => term(1));
     return x < .82 ? `call(${[k ? `${q}(${all.slice(0, k).join(', ')})` : q, ...all.slice(k)].join(', ')})` : `${q}(${all.join(', ')})`;
   };
@@ -127,9 +130,14 @@ export function sources(next: () => number): () => { source: string; goal: strin
     const out: string[] = [];
     for (let l = 0; l < 4; l++) for (const p of ['p', 'q']) {
       const n = arity[p + l] = 1 + int(3);
+      // First a clause that calls something and fails: only the clauses behind it read what it leaves alone.
+      if (next() < .25) out.push(`${p + l}(${list(n, () => pick(['_', '_', ...vs])).join(', ')}) :- ${list(1 + int(3), () => goal(l, 1)).join(', ')}, fail.`);
       for (let j = 1 + int(3); j > 0; j--)
         out.push(`${p + l}(${list(n, () => term(2)).join(', ')})${next() < .25 ? '' : ' :- ' + list(1 + int(l ? 4 : 2), () => goal(l, 3)).join(', ')}.`);
     }
+    // Most of the recursion only builds terms, on the way down and on the way back, so that it seldom fails at once.
+    const some = (n: number) => list(int(n), () => next() < .3 ? goal(2, 1) : `${pick(vs)} = ${term(2)}`), head = (x: string) => next() < .8 ? x : term(1);
+    out.push(`r(0, ${head('X')}, ${head('Y')}).`, `r(N, ${head('X')}, ${head('Y')}) :- ${['N > 0', ...next() < .5 ? ['!'] : [], 'M is N - 1', ...some(2), `r(M, ${term(2)}, ${term(2)})`, ...some(3)].join(', ')}.`);
     return { source: out.join('\n'), goal: `p3(${['A', 'B', 'C'].slice(0, arity.p3).join(', ')})` };
   };
 }
@@ -171,7 +179,7 @@ export function compareGoals(engine: string, seed: number, count: number, more: 
   const next = numbers(seed), program = sources(next), out = nothing();
   for (let i = 0; i < count; i++) {
     const { source, goal } = program(), p: Program = { clauses: readProgram(source).clauses, goals: readProgram(`q :- ${goal}.`).clauses[0].body };
-    const options: Options = { ...[{}, { heapTop: 'global' }, { index: false }, { shallow: false }][Math.floor(4 * next())] as Options, ...more }, optimized = next() < .5;
+    const options: Options = { ...OPTIONS[Math.floor(OPTIONS.length * next())], ...more }, optimized = next() < .5;
     const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized, out.seen);
     if (typeof want === 'string' || typeof got === 'string') { skip(out, got as string); continue; }
     if (same(got) !== same(want)) {

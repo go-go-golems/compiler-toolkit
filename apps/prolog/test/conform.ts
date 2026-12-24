@@ -8,11 +8,15 @@ import { Prolog } from './reference.ts';
 /** `host`: the reader, the writer or the table of operators gave the outcome, and the engine did not run */
 export interface Outcome { got: string; by: 'engine' | 'host' }
 
-export const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18 };
+/** The second run of `npm test`, with TK_CHECKS=1, collects at every call and overwrites what is given up: a cell that the collector forgets is an error then. */
+export const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, sideBytes: 1 << 18, ...process.env['TK_CHECKS'] === '1' ? { collect: 'stress' } : {} };
 const kind = (t: Term) => `error ${writeq(keyOf(t) === 'error/2' ? args(t)[0] : t, { name: naming() })}`;
 const MOST = 6;
 /** what the reader refuses although the standard allows it */
 const OUTSIDE = /is a float|only 28-bit integers|is not a directive/;
+
+/** for programs whose heap grows: a collection at every call would take the square of the time */
+export const large: Options = { ...small, collect: true };
 
 /** Goals that only write or declare an operator are carried out here, until package P5 has predicates for them. */
 export function ask(program: string, goal: string, options: OpenOptions = {}): Outcome {

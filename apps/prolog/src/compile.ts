@@ -132,6 +132,9 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     });
   }
 
+  /** The next call collects, whatever the heap has, and afterwards there are so many bytes, or the error is thrown. */
+  const collectNext = (c: Emit, bytes: V) => { c.setWord(at.want, bytes); c.set(G.max, c.i(0)); };
+
   function note(c: Emit, func: number, h: V) {
     const end = c.load(c.i(at.noted)), room = c.label('room'), done = c.label('noted');
     c.branch(c.b['i32.lt_u'](end, c.i(at.log + NOTE * trace)), room, done);
@@ -256,7 +259,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     throw Error(keyOf(t) + ' is not a function here');
   }
   /** `wrong` is where a run ends that needs an error term. This experiment only stops there. */
-  function inline(c: Emit, s: At, r: Rule, g: Term, fail: Label, wrong: Label) {
+  function inline(c: Emit, s: At, r: Rule, g: Term, fail: Label, full: Label, wrong: Label) {
     const key = keyOf(g), [x, y] = args(g), b = c.b;
     switch (key) {
       case 'true/0': return;
@@ -271,7 +274,18 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       case '$body/2': {                                   // the result is a cell at h. What is no goal becomes '$wrong'(Goal), at the same place
         const goal = build(c, s, y), h = s.h, done = c.label('body', ['i32']), no = c.label('no_body');
         c.set(G.h, c.add(h, 12));
-        c.need(c.call(lib.body, goal, h), no);
+        const result = c.call(lib.body, goal, h);
+        if (collect) {                                    // no room: begin again, and the collection in front has to find more than there was
+          const again = c.cold(() => c.label('again'));
+          c.branchOut(c.eq(result, 2), again);
+          cold.push(() => {
+            c.bind(again);
+            collectNext(c, b['i32.sub'](c.i(at.env - MARGIN + 4), h));
+            c.set(G.h, h);
+            jump(c, preds.get('call/1')!.func, ...lead(h), goal);
+          });
+        } else c.branchOut(c.eq(result, 2), full);
+        c.need(result, no);
         c.goto(done, c.load(h));
         c.bind(no);
         c.store(h, c.i(symbols.functor('$wrong', 1)), 4);
@@ -353,7 +367,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         c.goto(fail);
         return end();
       }
-      inline(c, s, r, g, fail, wrong);
+      inline(c, s, r, g, fail, full, wrong);
     }
     const xs = args(call ?? { type: 'con', value: '' }).map(a => build(c, s, a));
     if (!last) {
@@ -439,8 +453,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       if (g) {
         const next = g > 1 ? c.label('next') : fail, wrong = c.cold(() => c.label('error'));
         heads(next);
-        for (const t of r.chunks[0].slice(0, g - 1)) inline(c, s, r, t, next, wrong);
-        if (kept) inline(c, s, r, { type: 'con', value: '!' }, next, wrong);
+        for (const t of r.chunks[0].slice(0, g - 1)) inline(c, s, r, t, next, full, wrong);
+        if (kept) inline(c, s, r, { type: 'con', value: '!' }, next, full, wrong);
         body(c, s, r, 0, fail, full, g);
         c.bind(wrong);
         c.b.unreachable();

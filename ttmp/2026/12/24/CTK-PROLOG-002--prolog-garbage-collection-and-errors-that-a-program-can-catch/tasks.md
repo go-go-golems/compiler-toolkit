@@ -14,10 +14,10 @@ The steps are described in Section 20 of the design guide.
 
 - [x] 1 The heap test at returns: a defect of `main`
 - [x] 2 Room for errors: the side area, full memory as `resource_error(memory)`
-- [ ] 3 The table of live words
-- [ ] 4 Marking alone, compared with the host's collector
-- [ ] 5 Moving, early reset, stress mode
-- [ ] 6 Limits, `want`, `$body` asks for room
+- [x] 3 The table of live words
+- [x] 4 Marking alone, compared with the host's collector
+- [x] 5 Moving, early reset, stress mode
+- [x] 6 Limits, `want`, `$body` asks for room
 - [ ] 7 Size and speed, README, diary
 
 ## P4: errors that a program can catch

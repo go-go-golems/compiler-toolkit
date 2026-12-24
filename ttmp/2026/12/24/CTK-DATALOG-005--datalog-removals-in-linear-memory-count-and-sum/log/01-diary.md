@@ -99,3 +99,49 @@ See step 1.
 **Message (verbatim, in part):** "`fate = end + 2`, "came back unchanged", can be written by something else, and can become false. […] let them decide from the state at the end of the group instead: the slot leads to the newest row with these columns, that row is valid now, its link leads to r, and both have the same best value."
 - The first version of §6 used up two row numbers, `end + 1` for "out" and `end + 2` for "came back". I had meant `settle` to be the only writer of the second. That would still have been wrong: in a repair where no row goes out, no number is used up, and the second better value of the batch writes the same word.
 - Now `settle` searches for each lost row. One number is enough, and nobody reads a meaning from it but the order. §6 has a table of all words, §8 five corrections.
+
+## Step 3: The module with repairs
+
+### Prompt Context
+**User prompt (verbatim, through the coordinator, in part):** "the design for removals in linear memory is accepted, and so is the rule "certain" (246a1f5). Go on building."
+
+### What I did
+- `src/mid.ts`: links instead of heirs; one function `join` for all kinds of plans, which gets the views, the tests of negated goals and what to do with a match; with `repairs` the functions `remove`, `out`, `doubt`, `lost`/`denied`, `allowed`, `check`, `support`, `repair`, `settle`, and a heap.
+- `src/linear.ts`: removals before insertions, the second module at the first removal, `report.groups`, growth and failed batches with it.
+- `test/heights.ts` reads heights and match numbers from linear memory. `test/updates.ts` runs a database in linear memory beside every second random program, with six different limits, both modules and both engines.
+- `test/removals.test.ts`: ten tests by name.
+- `Insertions` is gone. Both databases take a `Batch`.
+
+### Why
+- Before, linear memory could only gain facts.
+
+### What worked
+- The old tests of linear memory passed with links after one change, a test that named the old field.
+- On uu, one edge less in the graph with 1,000 nodes takes 0.66 ms in generated code, and 99.5 ms with `repair: 0` (`sources/06`).
+
+### What didn't work
+- `verify-ssa: repair 0: other14 has no terminator`. The label for "a row of another relation" was made although the group has only one.
+- `limits` in `test/heights.ts` found `gave up at 48, and its limit is 49.8`. The module rounded the limit down. It rounds up now.
+- Five of my first expectations in `removals.test.ts` were wrong, among them the order of facts: linear memory reads the newest edge first, so `path(a,b)` was not the lowest row.
+- My first run of `04-mistakes.py` was useless, and so was a part of the second. The script copied the source again for each mistake, and I went on editing. It takes one copy at the start now.
+
+### What I learned
+- Four mistakes were not noticed at first by about 220 random programs and the directed tests. Two of them broke the heap: the random programs never have more than a few rows in it. One left rows of a repair that had given up visible to the next round. The last one made a repair where an insertion was enough. Only `mode` shows that, and only for a negated input, because `settle` corrects the mark of a derived relation. My first test for it used a derived one and did not notice it either. Each has a test now.
+- A fifth one showed that a condition was unnecessary: the hash table may be used for best values that still improve. A match that it leaves out uses a value that has been replaced already. The code is simpler without the condition.
+
+### What was tricky to build
+- `matches` after a repair that gives up while it puts rows back. The rows that are back already lie behind the old `hi`. If a restart only moves `base`, the first round reads them as new rows.
+
+### What warrants a second pair of eyes
+- `there`, `again` and the views `kept`, `fresh`, `before` in `mid.ts`: each reads the version before the batch from words that the batch writes.
+- `out`: the first row of a relation that goes out uses up a row number.
+
+### What should be done in the future
+- The first part of a repair costs about twice as much for each unit as the whole. So a repair that gives up costs 3 to 5 times a restart in graphs where that takes less than 5 ms.
+
+### Code review instructions
+- Begin with the comment at the top of `src/mid.ts`, then §6 to §8 of the guide.
+- `node --conditions=ctk-source --test apps/datalog/test/removals.test.ts`
+
+### Technical details
+- `scripts/02-weights.ts` (weights), `03-modules.ts` (sizes and speed of the modules), `04-mistakes.py` (planted mistakes), `05-removals.ts` (removals, table of §10), `06-on-uu.sh` with `gate/58-datalog-005.ts` (the `timing` request r12454).

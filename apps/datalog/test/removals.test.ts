@@ -91,9 +91,9 @@ test('a negated relation that gains or loses rows', () => {
     step(b => b.insert('closed', 'a'), ['', 'a b'], ['a b', '']);
     step(b => b.remove('closed', 'a').remove('closed', 'c'), ['a b c', ''], ['', 'a b c']);
     assert.deepEqual(work(db).map(w => w[1]), ['repair', 'insert', 'repair']);
-    // A relation that only loses rows takes nothing away from who negates it.
-    db.apply(b => b.insert('edge', 's', 'c').insert('closed', 'b')).apply(b => b.remove('closed', 'b'));
-    assert.deepEqual([change(db, 'reach'), work(db).map(w => w[1])], [['b', ''], ['repair', 'insert', 'repair']]);
+    // An input that only loses rows takes nothing away from who negates it.
+    const negating = open(from('node(a). node(b). closed(b). open(X) :- node(X), not closed(X).').get('mid'), { engine }).apply(b => b.remove('closed', 'b'));
+    assert.deepEqual([change(negating, 'open'), work(negating)], [['b', ''], [['open', 'insert', undefined]]]);
   }
 });
 

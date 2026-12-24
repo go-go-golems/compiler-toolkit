@@ -118,7 +118,7 @@ interface LowerOptions {
   repairs?: boolean;
 }
 interface Lowered {
-  readonly repairs: boolean;
+  readonly groups?: …;            // only with repairs
   resized(rows: Room): Lowered;   // keeps `repairs`
   repairing(): Lowered;           // the same program and room, with repairs
 }
@@ -127,6 +127,16 @@ interface Lowered {
 At the first `remove`, the database makes the larger module, gives it the input rows of the last version, and lets it compute them. Then it runs the batch there. This costs one compilation and one first evaluation, once. Copying the derived rows would be faster. But then heights and the numbers of matches would be unknown, and the first repair of each group would have to work without them. One rule with no exceptions is worth more than a faster first removal, and who wants neither asks for `withMid(graph, { repairs: true })`.
 
 A program with `not` or `min` can lose rows without any removal. Today its groups start again, and the plain module goes on doing that. With `repairs: true` they are repaired.
+
+Measured on uu, for reachability with 1,000 nodes and 2,000 edges (`T/sources/06`, item `modules`):
+
+| Module | Functions | Bytes | Memory | Made in | First evaluation | 200 new edges, one by one |
+|---|---|---|---|---|---|---|
+| before this ticket | 21 | 2,702 | 72 MB | 20 ms | 49 ms | 12.8 ms |
+| plain | 21 | 2,742 | 72 MB | 19 ms | 46 ms | 12.5 ms |
+| with repairs | 48 | 8,369 | 124 MB | 73 ms | 62 ms | 15.5 ms |
+
+The plain module is as fast as the old one, here and in the four other programs of that item. With repairs, a first evaluation takes 1.2 to 1.7 times as long. The first removal takes 0.36 s. Most of that is the loading of the facts, the first evaluation and the compilation of the second module.
 
 ## 5. Heights
 
@@ -180,11 +190,11 @@ A word in memory is only useful as long as what it states is true. This table ha
 
 | Word | States | Stops being true | Read by |
 |---|---|---|---|
-| `fate[r]`, a row number plus 1 | *r* is dead for every view that ends there or later | Never. It is written once, when *r* dies. | every view, `insert`, `state R`, snapshots, `changes` |
+| `fate[r]`, a row number plus 1 | *r* is dead for every view that ends there or later | Never. It is written once, when *r* dies. | every view, `insert`, `there R`, snapshots, `changes` |
 | `fate[r]`, a mark | *r* lives, and is or was in the queue in the batch with this number | The second half: when the batch ends, or when the repair gives up. The first half: when *r* dies, and then the word is overwritten. | the second half only by `lost`, in the same repair; the first half by every view |
 | `link[r]` | the newest row with these columns from before the batch in which *r* was added | Never, but "before the batch" means that batch. In later batches nobody may take it for the present one. | `again`, only for rows behind `start`; `changes`, only for rows of the last batch |
 | `rank[r]` | some match gives *r* from rows of the group with smaller ranks | If the group starts again, for all rows behind `base`. They are not read any more. | `lost` and `check`, in recursive groups with several relations |
-| the slot of a row | the newest row with these columns (without a best value), dead or alive | At the next `insert` of such a row, which writes it again | `insert`, `remove`, `state R`, `settle`, and goals whose columns are all known |
+| the slot of a row | the newest row with these columns (without a best value), dead or alive | At the next `insert` of such a row, which writes it again | `insert`, `remove`, `there R`, `settle`, and goals whose columns are all known |
 | matches of a group | how many matches give its rows. Too high with best values, because replaced rows leave their matches behind. | Between the start of a repair and the end of the insertion after it. If the batch fails, for good: the host has the number of the last version. | the estimate in `repair G`, before anything is followed |
 | counter of rounds of a group | it is larger than the rank of every visible row | Never. It goes on after a restart. | `insert`, for the rank of a new row |
 | lost list of a relation | during the repair: the rows that are out. After `settle`: the rows of the version before that are not valid now. | When the next batch begins | the driver, for the way back; later groups, only after `settle` |
@@ -243,7 +253,7 @@ again(r) =  link[r] leads to a row o that was valid in the version before
 
 The JavaScript database handles all rows of one height together. Here the rows go one by one, because a row that is out is marked at once. A lost match with two such rows is found from the one that went first: at that time the other one was still alive, and later the first one is dead.
 
-A negated goal held before if its row was not there: `not before(row)`. Behind an `insert` pivot, this is all. In front of it, and everywhere in a `round` plan, the goal must also hold now, because otherwise the match was already found from that goal. One search in the hash table answers both questions, because the slot leads to the newest row and its link to the one before the batch. So the function `state R(row)` returns two bits: 1 for now, 2 for before.
+A negated goal held before if its row was not there: `not before(row)`. Behind an `insert` pivot, this is all. In front of it, and everywhere in a `round` plan, the goal must also hold now, because otherwise the match was already found from that goal. One search in the hash table answers both questions, because the slot leads to the newest row and its link to the one before the batch. So the function `there R(row)` returns two bits: 1 for now, 2 for before.
 
 The insertion after the repair is exact in the same way. A goal in front of an `insert` pivot reads *kept*. A negated goal must hold now, and in front of the pivot it must have held before, too. The plans for negated goals (`Schedule.negated`) begin with rows that the negated relation has lost. Rows that come back are not visible before the first round. Otherwise a match of a new row of another group with such a row would be found twice, once from each.
 
@@ -258,7 +268,7 @@ The queue is a heap of 64-bit words, height above row. A **row** is numbered thr
 - With a height in `below`, it looks for a match from rows of the group with smaller heights, and returns 1 at the first one that gives the same value.
 - With `below = -1` it reads all rows that are not out, and puts the row that a match gives back with `insert`. For a best value it goes through all matches, and `insert` keeps the best.
 
-If all columns of a goal are known, or all but a best value, the hash table finds the row. No index is made for such keys.
+If all columns of a goal are known, or all but a best value, the hash table finds the row. No index is made for such keys. While a group with best values is computed, the newest row of a key can be one that is not visible yet. Then the match is left out. Nothing is lost by that: the better row is in the next round, and its match gives a value that is at least as good.
 
 ### The driver
 
@@ -314,7 +324,7 @@ cost of a repair   = HERE * (rows read + ROW * (searches + rows out))
 cost of a restart  = matches + ROW * rows of the group + rows of the relations that it reads
 ```
 
-There, `ROW` is 8 and `HERE` is 2. Linear memory needs its own weights: a row that is read costs a few loads, and a row that is found again costs a hash search. They are measured when the code exists (step 6 in §12).
+`ROW` is 8 and `HERE` is 2. We expected that linear memory would need its own weights, and it does not. `T/scripts/02-weights.ts` measures twelve repairs without a limit and as many restarts, and divides each time by its cost in the units of these formulas, without `HERE`. The quotient of the two is what `HERE` should be. With `ROW = 8` it was between 1.2 and 4.7, in the middle about 1.9. With `ROW = 4` or 16 the spread is the same. So both databases use the numbers in `repair.ts`.
 
 ### Batches that remove a large part of the facts
 
@@ -343,6 +353,23 @@ The columns *share* and *height* are from another run than the first two, so dif
 The projections add nothing that can be seen above the noise in these cases, and *height* gives up too early in others: in 25 batches of five edges it gave up 19 of 25 repairs instead of 7, and the batches took 8.4 instead of 5.8 seconds (`T/sources/02`). The reason is that the consequences of the lost facts overlap. The first ones are expensive, and later ones find rows that are already in doubt.
 
 What remains is the attempt itself: with all edges gone, the new version costs almost nothing, and any attempt is a large multiple of that. It is bounded by the limit. `{ repair: 0 }` avoids it.
+
+The rule in both databases, on uu (`T/sources/06`, item `table`). A number is the time of the batch as a multiple of starting again. A star says that the repair gave up:
+
+| One batch | JavaScript: again | first removal | later | Memory: again | later | later, no limit |
+|---|---|---|---|---|---|---|
+| random 1000/2000, 1 % of the edges | 3,002 ms | 0.41 | 0.27 | 91 ms | 0.35 | 0.33 |
+| 10 % | 2,601 ms | 1.39* | 1.26* | 88 ms | 1.40* | 2.64 |
+| half | 418 ms | 2.62* | 1.97* | 22 ms | 2.66* | 18.5 |
+| random 300/600, 5 % | 229 ms | 1.51* | 1.40* | 5.0 ms | 2.68* | 2.43 |
+| half | 33 ms | 2.55* | 2.01* | 1.4 ms | 4.62* | 21.4 |
+| all | 31 ms | 2.41* | 2.06* | 1.3 ms | 5.14* | 17.6 |
+| dense 120/1200, half | 68 ms | 1.16* | 1.14* | 3.3 ms | 1.08* | 3.13 |
+| chain of 400, the middle edge | 150 ms | 1.68* | 1.43* | 3.1 ms | 3.22* | 3.58 |
+| two recursive goals, 120/240, one edge | 299 ms | 0.32 | 0.31 | 5.8 ms | 1.75* | 0.80 |
+| half | 22 ms | 4.40* | 4.37* | 0.7 ms | 4.52* | 36.3 |
+
+In linear memory, giving up is more expensive for small graphs than the limit says. The first part of a repair, which only puts rows in doubt, takes about twice as long for each unit as the whole repair does **(from one run on the laptop)**. This concerns batches that take a few milliseconds. We did not add a weight for it.
 
 ### Interface
 
@@ -375,9 +402,9 @@ What is new here is that the old version must stay readable. No step changes the
 1. The rule *certain* in `repair.ts`.
 2. Links instead of heirs in both modules, with the existing tests.
 3. Views and joins as one generator for all kinds of functions. The plain module must not change its speed.
-4. `repairs`: `remove R`, lost lists, `again`, `state R`, `settle`, every group starts again. Random programs with removals beside new databases.
+4. `repairs`: `remove R`, lost lists, `again`, `there R`, `settle`, every group starts again. Random programs with removals beside new databases.
 5. `lost`, `check`, the heap, the driver. The naive check of heights and match numbers from CTK-DATALOG-004.
-6. Weights and the limit, the report, the switch at the first removal, growth and failures in the middle.
+6. Weights and the limit (§10), the report, the switch at the first removal, growth and failures in the middle.
 7. README, test counts, one `npm test`, a minute of random programs, planted mistakes, one timing request.
 
 ## 13. Tests
@@ -385,8 +412,9 @@ What is new here is that the old version must stay readable. No step changes the
 - **Random programs.** `maintain` runs batches with removals beside a new database after each batch. Linear memory joins it, with repairs that never give up, with 0.6, and with a small share. A second instance with little room grows in the middle of repairs.
 - **What nobody sees.** Rows can be right while a height is wrong, and the damage comes batches later. So the naive check of `test/heights.ts` also reads heights and match numbers from linear memory.
 - **Snapshots and failed batches.** All old snapshots are read at the end. A batch that fails must leave rows, changes and version as they were.
-- **Two cases by name.** A batch that only inserts and improves two values, whose old rows get the words `end + 1` and `end + 2`. And a best value that goes out with 10, comes back with 10, and is then improved to 5 in the same batch: later groups must see 10 as lost.
-- **Planted mistakes** in the words of §6 and the table of §8.
+- **Two cases by name.** A batch that only inserts and improves two values, whose old rows get the words `end + 1` and `end + 2`, although nothing went out. And a best value that goes out with 10, comes back with 10, and is then improved to 5 in the same batch: later groups must see 10 as lost.
+- **A repair that is cut at every point.** One batch runs with thirty limits, one closer to the other than the cost of one search. The repair gives up while it follows, takes rows out and puts rows back. Rows and match numbers have to be right each time.
+- **Planted mistakes** in the words of §6 and the table of §8 (`T/scripts/04-mistakes.py`).
 
 ## 14. What else was considered
 
@@ -397,7 +425,7 @@ What is new here is that the old version must stay readable. No step changes the
 
 ## 15. Risks
 
-- The larger module takes longer to make. If a small program spends more time on that than on its batches, the first removal is slow. Measured in step 6.
+- The larger module takes longer to make. For a small program the first removal takes 0.15 to 0.4 s, far more than its batches (§4). `repairs: true` moves this to the beginning.
 - Chains of a key whose rows die often get long until dead rows are left behind. The rule for best values has the same cost, measured in CTK-DATALOG-003 (§13).
 
 ## 16. Words

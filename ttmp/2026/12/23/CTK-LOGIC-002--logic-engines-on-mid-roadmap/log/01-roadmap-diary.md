@@ -130,3 +130,26 @@ The Prolog lane delivered its guide with a prototype of P3. I read all of it, ap
 ### What warrants a second pair of eyes
 
 - qsort on Wasm was slower in all three laptop runs of the prototype (1, 7 and 11 percent). It has to be measured on uu before the pull request.
+
+## Step 5: Part A of CTK-PROLOG-001 (P1, P2) is built and reviewed
+
+The agent for the reader, the writer, the RV32 engine and `prolog.open` finished on `ctk/prolog-001-reader` (`ca775f4` to `2a51dd9`). I read the interface, the reader and the change to the native engine, and tried them with inputs of my own.
+
+### What I did
+
+- Read `src/prolog.ts`, `src/reader.ts`, `src/rv32.ts`, `bin/prolog.mjs`, the changes in `src/engines.ts` and `packages/backend`, and the list of expected failures in `test/conform.test.ts`.
+- Ran three programs, eight texts with mistakes and sixteen terms through `prolog.open` and `writeq`. Every mistake was reported with a place that fits it. Fifteen terms read back as the same text. The sixteenth, `a= \+b`, is refused, because `\+` has priority 900 and `=` allows 699.
+- Read a view of the engine's memory that was taken before `redo()`. On Wasm and in machine code it shows the later answer.
+
+### What I learned
+
+- The agent reports 52 tests in each mode: 51 pass, none fails, one is marked `todo` until part B is merged. I did not repeat the full run. The merged branch gets one.
+- 90 of 210 conformance rows pass before part B, and 114 are expected after it, not 110.
+
+### What warrants a second pair of eyes
+
+- The native engine now copies a page of memory when it is read for the first time. `solutions` reads each answer before it goes on, so this is safe there. The comment promises the memory "at this moment", which is wrong for a view that is kept. It is corrected in the merge.
+
+### What should be done in the future
+
+- Fourteen rows of the conformance table need floats, and no package of the roadmap has them. This is a decision for the end of phase 3.

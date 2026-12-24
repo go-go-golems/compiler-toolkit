@@ -36,7 +36,8 @@ export function compare(seed: number, programs: number) {
     const g = withMid(datalog.compiler(source, s => s.input('e', 2).input('f', 1).input('g', 3)), { rows: 1024 }).set('strategy', strategy);
     const program = g.get('program'), lowered = g.get('mid'), names = program.bound.predicates.map(p => p.name);
     const options = { engine: i % 4 ? 'wasm' : 'mid', plan: i % 2 ? mid.standard : undefined } as const;
-    const updated = datalog.open(program), linear = open(lowered, options), small = open(lowered.resized(4), options), count = matches(lowered);
+    // `small` builds a module for each growth, which is cheap on the interpreter.
+    const updated = datalog.open(program), linear = open(lowered, options), small = open(lowered.resized(4), i % 6 ? { engine: 'mid' } : options), count = matches(lowered);
     const all: Edit[] = [];
     let before = datalog.open(program);
     for (let k = 0; k < 5; k++) {                                    // batch 0 has the facts of the program

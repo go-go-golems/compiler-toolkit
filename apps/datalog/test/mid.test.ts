@@ -40,10 +40,18 @@ test('a relation can have the name of something in the generated module', () => 
   for (const engine of ['mid', 'wasm'] as const) assert.equal(open(g.get('mid'), { engine }).relation('update').size, 3);
 });
 
-test('a relation that outgrows its area stops the run', () => {
-  const g = withMid(datalog.compiler('edge(a,b). edge(b,c). edge(c,a). pair(X,Y) :- edge(X,A), edge(Y,B).'), { rows: 8 });
-  assert.throws(() => open(g.get('mid')), /unreachable/);
-  const program = g.get('program');
+test('room is a power of two for each relation, within a limit', () => {
+  const program = datalog.compiler('edge(a,b). pair(X,Y) :- edge(X,A), edge(Y,B).').get('program');
+  const room = (options: Parameters<typeof lower>[1]) => lower(program, options).relations.map(r => r.room);
+  assert.deepEqual(room({}), [2 ** 20, 2 ** 20]);
+  assert.deepEqual(room({ rows: 8 }), [8, 8]);
+  assert.deepEqual(room({ rows: { pair: 64 } }), [2 ** 20, 64]);
+  const lowered = lower(program, { rows: { pair: 64, edge: 16 } });
+  assert.deepEqual(lowered.resized({ edge: 32 }).relations.map(r => r.room), [32, 64]);
   assert.throws(() => lower(program, { rows: 1000 }), /not a power of two/);
+  assert.throws(() => lower(program, { rows: { edge: 0 } }), /not a power of two/);
+  assert.throws(() => lower(program, { rows: { egde: 8 } }), /unknown predicate egde/);
   assert.throws(() => lower(program, { rows: 2 ** 30 }), /more than 4 GB/);
+  assert.throws(() => lower(program, { rows: 8, limit: 65536 }), /more than the limit of 65536/);
+  assert.throws(() => lower(program, { rows: { pair: 64, edge: 16 }, limit: lowered.bytes }).resized({ pair: 128 }), /more than the limit/);
 });

@@ -25,6 +25,8 @@ export interface LinearReport {
   readonly bytes: number;
   /** in generated code, for what the last batch implies */
   readonly ms: number;
+  /** how often the last batch began again because a relation was full */
+  readonly restarts: number;
   readonly relations: readonly { readonly name: string; readonly rows: number; readonly added: number; readonly room: number }[];
 }
 
@@ -47,6 +49,8 @@ export class LinearDatabase {
   readonly #constants: Constants;
   #lowered: Lowered;
   #instance: Instance;
+  // false while a batch runs, and after one that failed: then only the rows of the last version are good
+  #clean = true;
   // the rows of each relation before the last batch and after it
   #before: readonly number[];
   #sizes: readonly number[];
@@ -86,18 +90,43 @@ export class LinearDatabase {
     return Object.freeze(Array.from({ length: to - from }, (_, r) => Object.freeze(
       Array.from({ length: arity }, (_, k) => this.#constants.value(memory.getInt32(rows + 4 * (arity * (from + r) + k), true))))));
   }
+  /** A new instance with the rows of the last version. `begin` makes its indexes. */
+  #restored(lowered: Lowered): Instance {
+    const next = start(lowered, this.#options), bytes = ({ memory }: Instance, { rows }: Area, length: number) => new Uint8Array(memory.buffer, memory.byteOffset + rows, length);
+    for (const area of lowered.relations) {
+      const size = this.#sizes[area.id], length = 4 * area.arity * size;
+      bytes(next, area, length).set(bytes(this.#instance, this.#lowered.relations[area.id], length));
+      next.call('restore ' + area.name, size);
+    }
+    return next;
+  }
+  // The rows of the last version stay where they are until the batch is complete, whatever happens to the instance.
   #materialize(version: number, facts: readonly Fact[]): LinearReport {
-    const { call } = this.#instance, { relations, bytes } = this.#lowered;
-    call('begin');
-    for (const { predicate, row } of facts) call('insert ' + predicate.name, ...row.map(v => this.#constants.word(v)));
-    const t = performance.now();
-    call('update');
-    const ms = performance.now() - t;
+    const batch = facts.map(({ predicate, row }) => ['insert ' + predicate.name, row.map(v => this.#constants.word(v))] as const);
+    let lowered = this.#lowered, next = this.#clean ? this.#instance : this.#restored(lowered), restarts = 0, ms = 0;
+    this.#clean = false;
+    for (;;) try {
+      next.call('begin');
+      for (const [insert, words] of batch) next.call(insert, ...words);
+      const t = performance.now();
+      next.call('update');
+      ms = performance.now() - t;
+      break;
+    } catch (error) {
+      const full = lowered.relations.filter(r => next.call('size of ' + r.name) === r.room);
+      if (!full.length) throw error;
+      lowered = lowered.resized(Object.fromEntries(full.map(r => [r.name, 2 * r.room])));
+      next = this.#restored(lowered);
+      restarts++;
+    }
+    this.#lowered = lowered;
+    this.#instance = next;
+    this.#clean = true;
     this.#before = this.#sizes;
-    this.#sizes = relations.map(r => call('size of ' + r.name));
+    this.#sizes = lowered.relations.map(r => next.call('size of ' + r.name));
     return Object.freeze({
-      version, bytes, ms, rows: this.#sizes.reduce((sum, n) => sum + n, 0),
-      relations: Object.freeze(relations.map(({ name, room }, id) => Object.freeze({ name, rows: this.#sizes[id], added: this.#sizes[id] - this.#before[id], room }))),
+      version, bytes: lowered.bytes, ms, restarts, rows: this.#sizes.reduce((sum, n) => sum + n, 0),
+      relations: Object.freeze(lowered.relations.map(({ name, room }, id) => Object.freeze({ name, rows: this.#sizes[id], added: this.#sizes[id] - this.#before[id], room }))),
     });
   }
 }

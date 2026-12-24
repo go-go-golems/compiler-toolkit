@@ -215,3 +215,9 @@ The [broker](os/kernel.ts) checks service permissions and records requests. [Pul
 - Start with [the roadmap](ROADMAP.md) for current capabilities and the next application milestones.
 - Read [the desktop service](workstation/desktop.ts) for launch and mounting, [package handling](workstation/runtime.ts) for compilation and verification, and [the live inspector](workstation/apps/Live.jsx) for the running program.
 - From `os/pulse/` run `npm run check:workstation` for the package and runtime examples. Use `npm run check:os` for the earlier desktop and `npm run check` for Pulse.
+
+## Draft and Proof
+
+Run `npm run workstation -w os/pulse` at the repository root, open `workstation/dist/patchos.html` under this directory, and launch Proof and Draft. In Draft, save a revision and find readers. Choose the ID shown in Proof, then refresh in Proof. Each refresh returns the latest saved revision and updates the word count. Revoke all, edit, save, and refresh again. The next read is denied. Already delivered copies cannot be withdrawn.
+
+Each writer owns one in-memory document and each reader can accept one current assignment. Closing either process ends its participation. The review service binds access to the reader owner and calls a private endpoint under an explicit grant. These apps have no filesystem grants. See the [guide](../../ttmp/2026/12/19/CTK-OS-009--patchos-a-capability-driven-desktop-document-workflow/design-doc/01-patchos-intern-guide.md) and [browser check](../../ttmp/2026/12/19/CTK-OS-009--patchos-a-capability-driven-desktop-document-workflow/scripts/01-review.py).

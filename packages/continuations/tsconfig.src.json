@@ -1,0 +1,9 @@
+{
+  // src/ alone against plain ES2022 with no host types: a node-only API in the IR or its passes is a type error (front
+  // ends and backends may run where node does not, as the toolkit does under QuickJS).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src"]
+}

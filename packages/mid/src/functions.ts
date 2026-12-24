@@ -1,8 +1,8 @@
 // Shared function references. Direct calls and addresses carry a function
 // index. An indirect call uses a signature and a table, in other index spaces.
 import type { AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import type { MidIR } from './ir.ts';
-import type { WasmModule } from './module.ts';
+import type { MidIR, ModuleMeta } from './ir.ts';
+import type { FuncType, WasmModule } from './module.ts';
 
 export const directCall = (v: AnyValue) => v.kind === 'call' || v.kind === 'tail.call';
 export const indirectCall = (v: AnyValue) => v.kind === 'call_indirect' || v.kind === 'tail.call_indirect' || v.kind === 'tail.goto';
@@ -12,6 +12,16 @@ export const namesFunction = (v: AnyValue) => directCall(v) || v.kind === 'func.
 export function functionConstants(module: WasmModule) {
   const expressions = [...module.elems.flatMap(e => e.init), ...module.globals.map(g => g.init)];
   return expressions.flat().filter(i => i.op === 'ref.func');
+}
+
+/** The index of a signature in a finished module's types, added when it is new. */
+export function internType(module: WasmModule, ir: ModuleOf<MidIR>, type: FuncType): number {
+  const meta = ir.meta as ModuleMeta;
+  const same = (t: FuncType) => t.params.join() === type.params.join() && t.results.join() === type.results.join();
+  const known = module.types.findIndex(same);
+  if (known >= 0) return known;
+  if (meta.types !== module.types) meta.types.push(type);
+  return module.types.push(type) - 1;
 }
 
 /** Rewrite references after insertion or removal. The caller manages the

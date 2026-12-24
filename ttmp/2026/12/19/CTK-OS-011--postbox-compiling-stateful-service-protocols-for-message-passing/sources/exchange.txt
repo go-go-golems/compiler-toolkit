@@ -1,0 +1,21 @@
+Open -- read / Bytes --> Open
+Open -- write / U32 --> Open
+Open -- seek / Unit --> Open
+Open -- close / Closed --> Closed
+sequence ends Closed
+tag 2 request 11 reply 8
+written 3
+tag 3 request 12 reply 4
+tag 1 request 8 reply 11
+read cat
+tag 4 request 4 reply 4
+write -> Waiting
+write -> Open
+seek -> Waiting
+seek -> Open
+read -> Waiting
+read -> Open
+close -> Waiting
+close -> Closed
+Error: Session is Closed read calls 1
+Error: Authority denied

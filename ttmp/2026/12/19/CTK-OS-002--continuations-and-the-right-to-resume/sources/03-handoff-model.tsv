@@ -1,0 +1,11 @@
+rules	world	states	ran_twice	stranded	shortest strand
+first	no faults	200	0	0	-
+first	one loss	583	0	153	a asks cancel; authority answers a cancel; a hears yours; a asks admit; authority answers a admit; lost: a start
+first	one duplicate	1292	0	0	-
+first	both beta workers gone	716	0	45	b1 asks accept; b1 crashes; b2 crashes; authority answers b1 accept
+first	two losses, a duplicate, a crash	15351	0	3222	a asks cancel; authority answers a cancel; a hears yours; a asks admit; authority answers a admit; lost: a start
+second	no faults	89	0	0	-
+second	one loss	250	0	0	-
+second	one duplicate	497	0	0	-
+second	both beta workers gone	356	0	0	-
+second	two losses, a duplicate, a crash	6228	0	0	-

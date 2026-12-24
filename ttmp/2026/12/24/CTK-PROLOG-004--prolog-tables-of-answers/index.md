@@ -20,7 +20,7 @@ WhenToUse: ""
 
 ## Overview
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
+Predicates with the directive `table` keep their answers: a question that is asked again while it is answered waits for them, so programs like `path/2` end in every order of their goals and on every graph. Package P9 of CTK-LOGIC-002. Start with the design guide in `design-doc/`.
 
 ## Key Links
 

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { datalog } from '../src/index.ts';
-import type { Operand, Plan, Row } from '../src/index.ts';
-import { open, withMid } from '../src/mid.ts';
+import type { Operand, Plan } from '../src/index.ts';
+import { withMid } from '../src/mid.ts';
+import { compile, databases, text } from './directed.ts';
 import { matches } from './updates.ts';
 
-const compile = (source: string) => datalog.compiler(source, s => s.input('c', 1).input('f', 1).input('w', 3));
 const describe = ({ rule, phase, absent, steps }: Plan) => {
   const goal = (name: string, args: readonly Operand[]) => `${name}(${args.map(x => typeof x === 'number' ? rule.variables[x] : x)})`;
   const not = (atoms: Plan['absent']) => atoms.map(a => ` not ${goal(a.predicate.name, a.args)}`).join('');
@@ -52,11 +52,6 @@ test('a group names what it negates, and occurrences are places in the text', ()
 });
 
 const alone = 'node(a). node(b). node(c). edge(a,b). start(a). reach(X) :- start(X). reach(Y) :- reach(X), edge(X,Y). alone(X) :- node(X), not reach(X). any(yes) :- alone(X).';
-const databases = (source: string) => {
-  const g = withMid(compile(source), { rows: 16 });
-  return [datalog.open(g.get('program')), open(g.get('mid')), open(g.get('mid'), { engine: 'mid' })];
-};
-const text = (rows: readonly Row[]) => rows.map(r => r.join('')).sort().join(' ');
 
 test('an insertion removes rows, and a group that finds its old rows again wakes nobody', () => {
   for (const db of databases(alone)) {

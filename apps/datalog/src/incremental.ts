@@ -35,7 +35,7 @@ export class Database {
   constructor(program: Program) {
     this.#program = program;
     this.#editor = new Editor(program.bound.predicates);
-    this.#tables = program.bound.predicates.map(() => new Relation());
+    this.#tables = program.bound.predicates.map(p => new Relation(p.best));
     for (const { predicate, row } of program.bound.facts) this.#tables[predicate.id].add(row);
     this.#report = this.#materialize(0);
   }
@@ -61,11 +61,17 @@ export class Database {
       if (!writes) edits.set(id, writes = new Map());
       writes.set(tupleKey(row), { present, row });
     });
-    this.#report = this.#materialize(this.#report.version + 1, edits);
+    const undo: (() => void)[] = [];
+    try { this.#report = this.#materialize(this.#report.version + 1, edits, undo); }
+    catch (error) {
+      while (undo.length) undo.pop()!();
+      throw error;
+    }
     return this;
   }
 
-  #materialize(version: number, edits?: Edits): Report {
+  // A rule can fail, for example when it adds up a symbol. `undo` gets the steps that bring back the last version.
+  #materialize(version: number, edits?: Edits, undo: (() => void)[] = []): Report {
     const { plans, consumers } = this.#program;
     const tables = this.#tables;
     const added: Frontier = new Map(), removed: Frontier = new Map();
@@ -73,6 +79,10 @@ export class Database {
     const changes = (id: number) => {
       for (const target of consumers[id]) pending.add(target);
     };
+    const restore = (plus: Frontier, minus: Frontier) => undo.push(() => {
+      for (const [id, rows] of plus) for (const row of rows.rows()) tables[id].remove(row);
+      for (const [id, rows] of minus) for (const row of rows.rows()) tables[id].add(row);
+    });
     let count = tables.reduce((sum, table) => sum + table.size, 0);
     let peak = count;
     if (edits) {
@@ -89,6 +99,7 @@ export class Database {
         }
         changes(id);
       }
+      restore(new Map(added), new Map(removed));
     } else {
       tables.forEach((rows, id) => { if (rows.size) added.set(id, rows); });
     }
@@ -103,22 +114,25 @@ export class Database {
       // stale relation could supply a seed for a cycle with no external proof.
       const prior = new Map<number, Relation>();
       if (rebuild) for (const { id } of predicates) {
-        prior.set(id, tables[id]);
-        tables[id] = new Relation();
+        const table = tables[id];
+        prior.set(id, table);
+        undo.push(() => { tables[id] = table; });
+        tables[id] = new Relation(table.best);
       }
-      const result = evaluate(schedule, tables, !edits ? 'initial' : rebuild ? 'rebuild' : 'insert', added);
-      components.push(result.stats);
-      count += result.stats.novel;
+      const found: Frontier = new Map(), lost: Frontier = new Map();
+      if (!rebuild) restore(found, lost);
+      components.push(evaluate(schedule, tables, !edits ? 'initial' : rebuild ? 'rebuild' : 'insert', added, found, lost));
+      for (const { id } of predicates) count += (found.get(id)?.size ?? 0) - (lost.get(id)?.size ?? 0);
       peak = Math.max(peak, count);
       for (const { id } of predicates) {
         const old = prior.get(id);
-        const plus = old ? difference(tables[id], old) : result.added.get(id);
+        const plus = old ? difference(tables[id], old) : found.get(id);
         if (plus?.size) added.set(id, plus);
         if (old) {
           count -= old.size;
           const minus = difference(old, tables[id]);
           if (minus.size) removed.set(id, minus);
-        }
+        } else if (lost.has(id)) removed.set(id, lost.get(id)!);
         if (added.has(id) || removed.has(id)) changes(id);
       }
     }

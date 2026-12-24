@@ -167,3 +167,8 @@ test('the same with negated goals', () => {
   const { batches, added, removed, 'started again': again } = maintain(29, 150, { not: true });
   assert.ok(batches === 600 && added > 1000 && removed > 500 && again > 500);
 });
+
+test('the same with best values, too: some programs never end, and some batches fail', () => {
+  const { batches, added, removed, improved, refused, endless, failed } = maintain(31, 150, { not: true, best: true });
+  assert.ok(batches > 500 && added > 1500 && removed > 700 && improved > 30 && refused > 0 && endless > 0 && failed > 10);
+});

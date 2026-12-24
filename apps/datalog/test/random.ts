@@ -119,7 +119,7 @@ export function random(seed: number) {
    */
   function batch(constants: readonly string[], { rows = 5, wrong = false } = {}): Edit[] {
     const plain = (): Value => chance(.92) ? pick(constants) : pick(['new', 7n, { text: 'a' }]);
-    const integer = (name: string): Value => wrong && chance(.02) ? pick(['x', 2n ** 30n, 2n ** 30n - 1n, -(2n ** 30n)]) : BigInt(weight(name as 'up'));
+    const integer = (name: string): Value => wrong && chance(.1) ? pick(['x', 2n ** 30n, 2n ** 30n - 1n, -(2n ** 30n)]) : BigInt(weight(name as 'up'));
     return list(1 + int(rows), () => {
       const name = pick(['e', 'e', 'f', 'f', 'g', 'up', 'up', 'down', 'down']), { arity, number } = INPUTS[name];
       return { name, row: number ? [...list(arity - 1, plain), integer(name)] : list(arity, plain) };

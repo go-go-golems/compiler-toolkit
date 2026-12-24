@@ -232,3 +232,21 @@ Everything passed, and the repair does what it was built for. The measurement al
 
 ### Technical details
 - N/A
+
+## Step 6: The report for the vault
+
+The article has one question as its main line: which rows lose their reason when a fact is removed, and how can the database find out without looking at all rows. It is a draft in the vault, and the coordinator reviews and commits it there.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "Then the vault report, not committed there, and a brief report to me."
+
+### What I did
+- `scripts/14-example.ts` prints the rows, heights and reports of the examples from the app → `sources/10-example.txt`.
+- `scripts/15-figures.py` draws three figures, with the times read from `sources/06` and `07`.
+- `PROJECT REPORT - CTK-DATALOG-004 - Which rows lose their reason when a fact is removed.md` in `Projects/2026/12/24` of the vault, figures in `_assets/`. Not committed there.
+
+### What worked
+- Comparing the numbers of the guide with the files showed that §10 named the wrong source for the sums over the shares: they are in `sources/06`, not `04`. Corrected.
+
+### What warrants a second pair of eyes
+- The links of the article point to a commit of this branch. They work once the branch is pushed.

@@ -359,7 +359,7 @@ The limit is in units of rows, and it should be the share where the *time* of a 
 | ring of 300, one edge, one recursive goal | 2.02 / 2.28 | 2.07 / 2.28 |
 | ring of 80, one edge, two recursive goals | 2.31 / 2.30 | 2.50 / 2.52 |
 
-A ring is the worst case for one edge: each path that used the edge has no other way. The other side is what is lost when a repair gives up too early. 25 batches of one removal and one insertion in nine programs took 43.5 s when every group started again, 24.6 s with a share of 0.1, 19.3 s with 0.2, 15.7 s with 0.4, 10.4 s with 0.6 and 8.6 s with 1 (`T/sources/04`, with the prototype). So **0.6** is the default. The parent's guide asks for at most 1.5 on the chain. No share from 0.2 up reaches that.
+A ring is the worst case for one edge: each path that used the edge has no other way. The other side is what is lost when a repair gives up too early. 25 batches of one removal and one insertion in nine programs took 43.5 s when every group started again, 24.6 s with a share of 0.1, 19.3 s with 0.2, 15.7 s with 0.4, 10.4 s with 0.6 and 8.6 s with 1 (`T/sources/06`, item `share`, with the prototype). So **0.6** is the default. The parent's guide asks for at most 1.5 on the chain. No share from 0.2 up reaches that.
 
 ### Where the bound of two does not hold
 

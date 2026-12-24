@@ -16,4 +16,4 @@
 - [x] Repair, option, report, undo
 - [x] Existing tests, README, example, counts of the gate
 - [x] Once at the end: `npm test`, a minute of random programs, planted mistakes, one `timing` request
-- [ ] Report for the vault
+- [x] Report for the vault, as a draft: the coordinator reviews and commits it

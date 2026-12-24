@@ -462,3 +462,61 @@ D6 (CTK-DATALOG-005, `b70f6ee`) keeps the old version readable during a repair: 
 ### The rule for large batches
 
 `246a1f5` counts work as soon as it is certain to come. The same repairs give up as before, only sooner. Removing all edges of a random graph costs 3 to 4 times a restart instead of 14 to 16 (laptop, the ticket's own measurement). The timing on uu comes at the end of the ticket.
+
+## Step 22: Built-in predicates are accepted, removals in linear memory are checked
+
+P5 (`81c91c8`) is merged into `ctk/logic-phase-2` as `c2f26b7`. D6 (`7abf0a6`) stays on its branch until D7 is there. The design for `count` and `sum` (`133c179`) is accepted. All results are in `sources/11-builtins-and-linear-removals.txt`.
+
+### What I did
+
+- Read the code of both packages completely.
+- Wrote `scripts/12-builtins-beside-javascript.mjs`: 18 kinds of questions whose answers are computed in JavaScript (order, sorting, texts, `bagof/3`, lists, arithmetic). 1,020 questions on four ways to run, no difference.
+- Ran scripts 07 and 10 on the new code: no difference.
+- Gave `scripts/11-larger-graphs-with-removals.mjs` the option `linear`. On the committed code: 418 batches with 828 repairs, 29 relations that grew in the middle, 360 old snapshots, nothing wrong. This is a small number, because each database compiles a module for seconds on the busy laptop. The big round runs it longer.
+
+### What I found
+
+- **`X = f(X), Y = f(Y), X = Y` never ends.** The comment in `walk.ts` promises an error for full memory. That holds only for a cycle that is not in the last argument. It was so before the ticket, and the standard leaves it open. The comment, the guide and the README get corrected.
+- **The app's tests take about 50 CPU minutes.** Each question compiles a program of its own, and one that makes names and calls terms has the whole library. The agent changes the helpers so that one program answers many questions.
+- The second test in `$unify` is not needed. It goes out, with the argument in the comment.
+- A listing in the report on the built-in predicates was from the design and not from the code. Corrected before publishing.
+
+### What was tricky
+
+- Two of my runs got no slot in `batch` within their time limit and left empty files. An empty file is no result. I ran them again.
+
+## Step 23: The code for `count` and `sum` is accepted
+
+D7 is committed as `81e9e7e` on `ctk/datalog-005`. I read the whole change in both databases and compared it with sums that plain loops compute. No finding. The agent's own final round is still running, so the task stays open until it reports. D6 is finished (`24dfcc2`) and ticked.
+
+### What I did
+
+- Read the change against the guide. Two questions could not be settled by reading alone:
+  - Is the tally of a batch applied twice if the loop in `evaluate` goes round again? No: a relation with a sum cannot be recursive, and the loop ends after the first pass.
+  - What does a fact do that belongs to a relation with a sum? It is refused (`derived predicate cannot be an input`), as beside `min`.
+- Wrote `scripts/13-sums-beside-javascript.mjs`: a join, two rules for one relation, a count of paths, a sum over best values, a negated goal, and sums without a key. In each run one batch per database fails in the middle, and the version before it has to be there afterwards.
+- 973 batches on three databases, 23,352 comparisons of rows and `changes`, 36 batches that failed: nothing wrong (`sources/12-sums-beside-javascript.txt`).
+
+### What I learned
+
+- The agent's first "final" run of planted mistakes was invalid, and looked like a success: `batch` had held it back until the files in the worktree belonged to part B, so the app failed without any mistake. The runner now takes the app from a commit and first runs it without a mistake. The other runners for planted mistakes need the same before the big round.
+
+## Step 24: CTK-DATALOG-005 is finished, and the code for clauses that change is accepted
+
+D6 and D7 are done at `845da9e` on `ctk/datalog-005`, with two published reports (`bfe4c43` and the commit after it in the vault) and both guides as built on the reMarkable. That is the Datalog half of phase 4. I read the code of P6 up to `71e88b6` and have no finding. Its agent now merges part A into it. The ticket for tables, CTK-PROLOG-004, begins in the worktree `logic-datalog`.
+
+### What I did
+
+- Checked the agent's claims about CTK-DATALOG-005: `src/` is the same as at my review (`81e9e7e`), the numbers in the report agree with `sources/11-uu-sums.md`, and all links lead to files of that commit. The gate expects 107 tests, and no full run has confirmed that number yet. The big round of phase 4 will.
+- Read `store.ts` and the changes to the linker, the library and the compiler against the guide of part B.
+- Wrote `scripts/14-changing-clauses-beside-a-model.mjs`: random goals that change clauses while other calls read them, beside a model of about sixty lines. On `71e88b6`: 208 goals on Wasm and as native code, 400 with a collection at every call, no difference (`sources/13-changing-clauses-beside-a-model.txt`).
+
+### What didn't work
+
+- The first version of script 14 ran without a difference, and was no good. I planted "a removed clause is gone at once for calls that read", and 88 goals did not show it. `$next` looks one clause ahead, so only a removal of a clause further down makes a difference, and the random goals hardly ever did that. With goals that change the predicate they are reading, all four planted mistakes show within three rounds.
+- I had planted the second mistake as code that did not pass the verifier. It counted as a difference, and it would have looked like a success.
+- A run with the engines `wasm-stress` and `stress` did two rounds in 80 seconds. The interpreter with a collection at every call takes most of it. Run them separately.
+
+### What I learned
+
+- A check is only worth something after it has found a mistake. That holds for the coordinator's scripts as much as for the tests of the apps. The scripts 07 and 10 to 13 have not had this trial. The big round begins with it.

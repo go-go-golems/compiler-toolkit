@@ -320,3 +320,57 @@ Both halves are in one program now. Section 10 of the guide had listed where the
 
 ### Technical details
 - `npm run -s gate -- timing --label prolog-003-merged --detach`: r12470, passed. Output: `sources/prolog-003-merged.md`.
+
+## Step 7: The second merge, and one program for many questions
+
+Part A had changed its tests: one compiled program answers many questions. This came in with `e0b6945`. My tests have the same form now. The merge had one mistake in it that no conflict showed.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** The coordinator reviewed the merge up to `b6d1023` without a finding and asked for `e0b6945` on top. It also asked one question. `together` puts the tables of names and `nextRow` back before each question: does anything of the last run stay behind then that `$reset` would have cleared? After that: my tests in the new form if `npm test` takes more than 8 CPU minutes, one `npm test`, and the rest of the last list. No further random programs or planted mistakes.
+
+**Inferred user intent:** A tree on which the large round for phases 2 and 3 can start.
+
+### What I did
+- `git merge --no-commit --no-ff origin/ctk/logic-phase-2`. Conflicts: `.gate.d/10-suites-packages.ts`, `README.md`, `test/random.ts`, `changelog.md`.
+- `foundChanges` in `test/random.ts` takes a group of programs, like `found`. `d/1`, `e/2` and `c/0` are declared as dynamic also under the names that they have in a group (`d_3/1`).
+- The question of the coordinator, by reading and with a small script: one program is asked four times.
+- `test/store.test.ts`: `check(program, rows)` and `agree(goals)` ask all goals of a test at once. All goals that were written down are still asked.
+
+### Numbers
+- `batch npm test -w apps/prolog` on `b6d1023`, before this merge: 133 and 133 tests, none fails; 4,663 s of CPU time, 36:36 minutes.
+- The same on the final tree: 128 and 122 tests, none fails; 453.57 s user and 7.94 s system, 5:28 minutes. So it is 7.7 minutes of CPU time. `test/store.test.ts` alone takes about 60 s in each run.
+- Part A has 115 and 110 tests, and this part 13 and 12. The gate expects 128 and 122.
+- The conformance table is one of these tests, and its count is still 187 of 210.
+- There is no second timing request. In the generated code this merge only leaves out the second test in `$unify` and `$note`. The times of r12470 are from before that.
+
+### What I found
+**The answer to the question is yes.** The entries `PROC` do not lie between `at.symbols` and `at.heap`. They lie behind the choice points, in front of the store. `fresh` put `nextRow` back, so `$reset` saw no new row and cleared nothing, and the entries of the last question stayed. The next name that a run made got the same row, with `first` and `last` of a record that no longer existed. The question
+
+`atom_concat(foo_, '1', N), G =.. [N, a], catch(( call(G), R = known ), error(R, _), true), assertz(G), H =.. [N, X], call(H)`
+
+four times (the third time with `bar_` and without the `assertz/1`), before the repair:
+
+- on Mid and Wasm: the right answer, then `no`, `no`, `no`
+- natively: right each time. The host cannot write into that memory, so `nextRow` stays, and `$reset` clears the entries.
+
+`fresh` puts the area from `at.procs` to `at.store` back as well, and all three engines are right. Nothing else stays: the header of the store with the lists of free blocks and the end of the readers is in the image that `$reset` copies, and so is the first free block. What stands behind that is in no list. No other program puts `nextRow` back, so this was only possible in the tests. "a run forgets the predicates that the last one made and named" asks the question twice in one program now.
+
+### What didn't work
+- My tests in the new form took longer than 170 s in the second run at first, and `timeout` ended them before they had printed a line. Run one by one, three things were slow on the interpreter with `TK_CHECKS=1`: a collection at every call, loops of 20,000 steps (more than 60 s), and a large clause (more than 60 s). Now the interpreter collects only when it has to, and the long loops run on Wasm in both runs, as they did before.
+- The base of the random programs was `stress` for a moment, which would have changed what `scripts/36-rv32.ts` and `37-random.ts` do. It is `large`, and the caller asks for a collection at every call.
+
+### What is less than before
+- Each goal ran on the interpreter and in one of four other ways, in each run of `npm test`. Now it runs on Wasm and natively in the first run, and on the interpreter with two sets of options in the second.
+- 140 random programs that change themselves in both runs together, instead of 140 in each.
+- A full store is tested on Wasm and natively, and no longer on the interpreter.
+
+### What I learned
+- "From `symbols` to `heap`" was a complete description of what a run changes about names until this part added an area elsewhere.
+
+### What warrants a second pair of eyes
+- `fresh` in `test/together.ts`: an area that a later part adds for names has to go in there.
+
+### Code review instructions
+- `git diff origin/ctk/logic-phase-2 -- apps/prolog/test/together.ts apps/prolog/test/random.ts`, then `test/store.test.ts`.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { engines, optimize, prolog, trace } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
-import { large } from './conform.ts';
+import { CHECKS, large } from './conform.ts';
 
 const run = (goal: string, options: Options, { optimized = false, engine = 'wasm', steps = 1 } = {}) => {
   const c = prolog.open(':- op(700, xfx, likes).\nann likes tea.\nbob likes milk.\nbob likes tea.\nfirst(G, X) :- ( call(G, X), ! ; X = none ).', { compile: { ...large, ...options } }).compile(goal);
@@ -18,8 +18,9 @@ const FIRST = ['$query/1 | 0 $answer 0 0 1', 'first/2 | 0 $answer 0 0 3', '$or1/
   '$goal/2 | 3 $or1/3 1.1 9 0 9', 'likes/2 | 3 $or1/3 1.1 9 0 9', '$or1/3 1.1 | 3 $or1/3 1.1 17 1 9'];
 
 test('the calls of the guide, with the registers, on every engine, optimized or not', () => {
-  for (const engine of ['mid', 'wasm', 'native']) for (const optimized of [false, true]) for (const heapTop of ['argument', 'global'] as const)
-    assert.deepEqual(run('first(likes(bob), X)', { trace: 100, heapTop }, { engine, optimized }), FIRST, `${engine} ${optimized} ${heapTop}`);
+  const heapTops = CHECKS ? ['argument', 'global'] as const : ['global', 'argument'] as const;
+  for (const [i, engine] of ['mid', 'wasm', 'native'].entries())
+    assert.deepEqual(run('first(likes(bob), X)', { trace: 100, heapTop: heapTops[i % 2] }, { engine, optimized: !CHECKS }), FIRST, engine);
 });
 test('a retry has the heap of its choice point, and the log stops when it is full', () => {
   assert.deepEqual(run('X likes tea', { trace: 100 }, { steps: 2 }), ['$query/1 | 0 $answer 0 0 1', 'likes/2 | 0 $answer 0 0 1', 'likes/2 or 2,3 #0 | 0 $answer 8 1 1', 'likes/2 or 3 #2 | 0 $answer 8 1 1']);

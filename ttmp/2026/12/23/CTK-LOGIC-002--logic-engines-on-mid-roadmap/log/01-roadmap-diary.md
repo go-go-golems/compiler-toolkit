@@ -273,3 +273,28 @@ The guide for garbage collection and catchable errors is reviewed, and the agent
 
 - Proposal for a ticket of its own, to be decided by the user: the backends save registers at the entry of a function even if only a cold block needs them. On RV32 this makes `primes` 17% slower with the prototype.
 - `rem` belongs to P5.
+
+## Step 11: CTK-DATALOG-003 is reviewed: correct, but slower for programs without the new features
+
+Negation and best values are built. I reviewed the code, compared it with two evaluators of my own and timed it on uu. The results are right. The database got 6 to 19% slower for programs that use none of the new features, so the ticket goes back to its agent before the report is written.
+
+### What I did
+
+- Read the change (`1587ecc` to `60d417e`) and merged it into `ctk/logic-phase-2`.
+- `scripts/06-naive-negation-best.mjs`, seeds 91 to 93: 1,864 programs, 10,822 batches, no difference.
+- Wrote `scripts/09-long-lines.mjs`: distances in graphs that keep improving for up to 391 rounds, against Bellman-Ford. Seeds 2 and 3: 4,008 batches, no difference (`sources/08-negation-best-finished.txt`).
+- Added the ticket's measurements to `scripts/04-timed.sh` and ran them on uu (r12373, `sources/timing/logic-d3d4-1.md`).
+
+### What didn't work
+
+- The design had a mistake that I had agreed to. It said that a value improved in place may keep its first origin. Linear memory then refused some programs that do end. The agent found it. My script 06 could not: its programs have four nodes, and the check for endless programs starts at round 64.
+- Script 09 finds it: without the fix, 163 of 917 batches are wrong.
+
+### What I learned
+
+- A comparison says nothing about code that its programs never reach. For each limit in the code (64 rounds here), one generator has to go past it.
+- Timing the old programs again is worth the minute it takes. No test shows that a row's key is computed twice.
+
+### What warrants a second pair of eyes
+
+- The likely cause, `Relation.add`, is read from the code and not measured yet.

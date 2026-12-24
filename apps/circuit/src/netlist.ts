@@ -394,6 +394,19 @@ const around = (s: Sym, x: number) => {
 };
 
 /**
+ * settings for a slope at rest. A closed diode has 1 pS and a
+ * transistor that is wide open 0.1 S, so a pivot that holds for
+ * one of them may not hold for the other
+ */
+const anySlope = (s: Sym, sign: number) => {
+  const f = Array.from(
+    { length: TRIES },
+    () => sign * 10 ** (11 * s.r() - 12)
+  );
+  return (k: number) => f[k];
+};
+
+/**
  * a resistance that cannot reach zero: by what is known about it,
  * else by a limit in the code
  */
@@ -971,10 +984,18 @@ export function planeKernel(
     shape,
     (b: any): Roots => {
       const s = new Sym(b);
-      const knob = (key: string, value: number, lab: string): V => {
+      const knob = (
+        key: string,
+        value: number,
+        lab: string,
+        at = around(s, value)
+      ): V => {
         shape.knobs.push({ key, value, label: lab } as Knob);
-        return s.leaf('knob', key, around(s, value), key);
+        return s.leaf('knob', key, at, key);
       };
+      /** one of slopesOf's numbers: how a current grows at rest */
+      const slope = (key: string, value: number, lab: string): Cx =>
+        re(knob(key, value, lab, anySlope(s, Math.sign(value))));
       const opt = (
         f: 'add' | 'sub',
         a: V | null,
@@ -1081,12 +1102,12 @@ export function planeKernel(
             return;
           }
           case 'D': {
-            const g = knob(
+            const g = slope(
               `${key}.g`,
               1e-6,
               'slope of the diode at its resting voltage'
             );
-            conduct(S, e.a, e.b, re(g), re(s.neg(g)));
+            conduct(S, e.a, e.b, g, neg(g));
             return;
           }
           case 'X': {
@@ -1116,7 +1137,10 @@ export function planeKernel(
             ];
             for (const [k, what, from, to, low] of ways) {
               if (tube(e) && k === 'ga') continue;
-              const g = re(knob(`${key}.${k}`, 1e-4, `slope: ${what}`));
+              // a higher voltage at a gives more current, and so a
+              // lower one from the control to a
+              const usual = k === 'w' ? -1e-4 : 1e-4;
+              const g = slope(`${key}.${k}`, usual, `slope: ${what}`);
               for (const [node, q] of [
                 [from, g],
                 [to, neg(g)],

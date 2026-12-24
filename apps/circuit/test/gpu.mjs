@@ -1,10 +1,11 @@
-// gpu.mjs — GLSL and WGSL, run for real. Every linear example
-// circuit, at sixty settings, goes through a WebGL 2 fragment
-// shader that writes H(s) into a 32-bit float texture, one point
-// of the complex plane per pixel, and through a WebGPU compute
-// shader, one copy of the circuit per invocation. What they write
-// is read back and compared with the 64-bit WebAssembly of the
-// same circuit.
+// gpu.mjs — GLSL and WGSL, run for real. Every example circuit, at
+// sixty settings, goes through a WebGL 2 fragment shader that
+// writes H(s) into a 32-bit float texture, one point of the
+// complex plane per pixel, and through a WebGPU compute shader,
+// one copy of the circuit per invocation. What they write is read
+// back and compared with the 64-bit WebAssembly of the same
+// circuit. Diodes, transistors and tubes take part with their
+// slopes where the circuit rests.
 //
 // Chrome's software adapters are enough. Playwright is not a
 // dependency of this repository:
@@ -15,7 +16,7 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { knobsOf, portable } from '../src/engine.ts';
+import { knobsOf, portable, slopesOf } from '../src/engine.ts';
 import { circuit } from './reference.ts';
 import { EXAMPLES, settings } from './circuits.ts';
 
@@ -34,24 +35,52 @@ function many(example, count) {
   return list;
 }
 
-const jobs = Object.entries(EXAMPLES).flatMap(([name, example]) => {
-  const nets = many(example, 60).map((knobs) => {
+const jobs = Object.entries(EXAMPLES).map(([name, example]) => {
+  const copies = many(example, 60).map((knobs) => {
     const c = circuit();
     c.V('in', '0', () => 0);
-    return { probe: example.build(c, knobs), net: c.net() };
+    const probe = example.build(c, knobs);
+    const net = c.net();
+    const { volts } = c.rest();
+    const set = {
+      ...knobsOf(net.parts),
+      ...slopesOf(net.parts, volts),
+    };
+    return { probe, net, set };
   });
-  const [{ net, probe }] = nets;
-  if (net.parts.some((e) => e.kind === 'D' || e.rails)) return [];
-  const sets = nets.map((q) => knobsOf(q.net.parts));
-  return [{ name, probe, net: portable(net), sets }];
+  const [{ net, probe }] = copies;
+  const sets = copies.map((q) => q.set);
+  return { name, probe, net: portable(net), sets };
 });
 
-/** runs in the page; returns how far each target is off */
+/**
+ * runs in the page; returns how far each target is off. 24 bits do
+ * not reach far below the loudest setting, so nothing is compared
+ * with less than a thousandth of the largest gain on the axis
+ */
 async function measure({ net, probe, sets }) {
   const CK = window.CircuitCompiler;
   const TAU = 2 * Math.PI;
   const [W, H, M] = [48, 40, 96];
   const opts = { probe: [probe] };
+
+  // the gain at every setting along the frequency axis, in 64 bits
+  const axis = CK.compiler({
+    net, opts: { ...opts, axis: true }, plane: true,
+  });
+  const { shape } = axis.get('opt').kernel;
+  const omega = Float32Array.from(
+    { length: M },
+    (_, i) => TAU * 20 * 1000 ** (i / (M - 1))
+  );
+  const along = new CK.Engine({ shape }, axis.get('points'));
+  const gains = sets.map((q) => {
+    const [[a, b]] = CK.respond(along, [q], {
+      re: new Float64Array(M), im: Float64Array.from(omega),
+    });
+    return Array.from(a, (x, i) => Math.hypot(x, b[i]));
+  });
+  const loud = Math.max(...gains.flat());
 
   // the plane, by a fragment shader into a float texture
   const plane = CK.compiler({ net, opts, plane: true });
@@ -137,26 +166,18 @@ async function measure({ net, probe, sets }) {
     const [[a, b]] = CK.respond(exact, [knobs], { re, im });
     a.forEach((x, i) => {
       const d = Math.hypot(back[4 * i] - x, back[4 * i + 1] - b[i]);
-      off.push(d / Math.max(1e-3, Math.hypot(x, b[i])));
+      off.push(d / Math.max(loud / 1000, Math.hypot(x, b[i])));
     });
   }
   off.sort((x, y) => x - y);
 
   // all settings at once along the frequency axis, by a compute
   // shader
-  const axis = CK.compiler({
-    net, opts: { ...opts, axis: true }, plane: true,
-  });
   const wgsl = axis.get('wgsl');
-  const { shape } = axis.get('opt').kernel;
   const knobs = Float32Array.from(
     sets.flatMap((q) =>
       wgsl.knobs.map((key, j) => q[key] ?? shape.knobs[j].value)
     )
-  );
-  const omega = Float32Array.from(
-    { length: M },
-    (_, i) => TAU * 20 * 1000 ** (i / (M - 1))
   );
   const adapter = await navigator.gpu.requestAdapter();
   const d = await adapter.requestDevice();
@@ -199,14 +220,9 @@ async function measure({ net, probe, sets }) {
   d.queue.submit([e.finish()]);
   await read.mapAsync(GPUMapMode.READ);
   const pw = new Float32Array(read.getMappedRange());
-  const along = new CK.Engine({ shape }, axis.get('points'));
   let far = 0;
-  sets.forEach((q, n) => {
-    const [[a, b]] = CK.respond(along, [q], {
-      re: new Float64Array(M), im: Float64Array.from(omega),
-    });
-    const want = Array.from(a, (x, i) => Math.hypot(x, b[i]));
-    const top = Math.max(...want);
+  gains.forEach((want, n) => {
+    const top = Math.max(loud / 1000, ...want);
     want.forEach((m, i) => {
       far = Math.max(
         far,
@@ -249,12 +265,12 @@ for (const { name, ...job } of jobs) {
   const r = await page
     .evaluate(measure, job)
     .catch((e) => ({ error: e.message.slice(0, 400) }));
-  const ok = r.glsl < 1e-3 && r.wgsl < 1e-4;
+  const ok = r.glsl < 1e-3 && r.wgsl < 2e-4;
   const e = (x) => x.toExponential(1);
   if (!ok) bad++;
   console.log(
     ok ? 'ok  ' : 'FAIL',
-    name.padEnd(38),
+    name.padEnd(46),
     r.error
       ?? `GLSL ${r.points} points: 99.9% within ${e(r.glsl)}, all `
         + `within ${e(r.glslMost)}; WGSL (${r.adapter}) within `

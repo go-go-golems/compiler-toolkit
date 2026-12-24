@@ -2,7 +2,7 @@
 // the reference. fuzz.ts runs as many as you like.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { check } from './random.ts';
+import { check, checkSmall } from './random.ts';
 
 for (const [make, count, least, what] of [
   // the rest have no steady answer to compare with
@@ -14,6 +14,21 @@ for (const [make, count, least, what] of [
     for (let seed = 1; seed <= count; seed++) {
       const v = check(seed, make, 1200);
       assert.notEqual(v.what, 'differs', `seed ${seed}: ${v.off}`);
+      if (v.what === 'same') same++;
+    }
+    assert.ok(same >= least, `${same} of ${count} compared`);
+  });
+
+for (const [make, count, least, what] of [
+  ['mixed', 100, 98, 'random circuits'],
+  ['stages', 100, 100, 'random stages'],
+] as const)
+  test(`${what}, around the point where they rest`, () => {
+    let same = 0;
+    for (let seed = 1; seed <= count; seed++) {
+      const v = checkSmall(seed, make);
+      assert.notEqual(v.what, 'differs', `seed ${seed}: ${v.off}`);
+      assert.notEqual(v.what, 'refused', `seed ${seed}`);
       if (v.what === 'same') same++;
     }
     assert.ok(same >= least, `${same} of ${count} compared`);

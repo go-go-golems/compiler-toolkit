@@ -122,6 +122,42 @@ export interface Verdict {
   tries: number;
 }
 
+/** a kernel and its 64-bit code; null if it is refused */
+function compiled(net: ck.Net, plane: boolean) {
+  try {
+    const opts = { probe: ['out'] };
+    const g = ck.compiler({ net, opts, ...(plane && { plane }) });
+    return new ck.Engine(g.get('opt').kernel, g.get('wasm'));
+  } catch (e) {
+    if (e instanceof ck.Singular) return null;
+    throw e;
+  }
+}
+
+/** how far two rows of numbers are apart, against their peak */
+function judge(
+  got: ArrayLike<number>,
+  want: ArrayLike<number>,
+  settled: boolean,
+  { floor, limit, tries }: Record<'floor' | 'limit' | 'tries', number>
+): Verdict {
+  let peak = floor;
+  let off = 0;
+  for (let i = 0; i < want.length; i++) {
+    peak = Math.max(peak, Math.abs(want[i]));
+    const d = Math.abs(got[i] - want[i]);
+    if (!(d <= off)) off = d;
+  }
+  const what = !(settled && peak < 1e6)
+    ? 'unsettled'
+    : off / peak < limit
+      ? 'same'
+      : 'differs';
+  return { what, off: off / peak, tries };
+}
+
+const NOT = { off: 0, tries: 0 };
+
 export function check(
   seed: number,
   make: keyof typeof MAKERS = 'mixed',
@@ -129,44 +165,54 @@ export function check(
 ): Verdict {
   const c = MAKERS[make](seed);
   const net = c.net();
-  let kernel: ck.Kernel;
-  let low: ck.Lowered;
-  try {
-    const g = ck.compiler({ net, opts: { probe: ['out'] } });
-    kernel = g.get('opt').kernel;
-    low = g.get('wasm');
-  } catch (e) {
-    if (e instanceof ck.Singular)
-      return { what: 'refused', off: 0, tries: 0 };
-    throw e;
-  }
+  const engine = compiled(net, false);
+  if (!engine) return { what: 'refused', ...NOT };
   let want: ReturnType<typeof c.run>;
   try {
     want = c.run({ fs: 48000, n, probe: ['out'] });
   } catch {
-    return { what: 'unsettled', off: 0, tries: 0 };
+    return { what: 'unsettled', ...NOT };
   }
-  const got = ck.simulate(
-    new ck.Engine(kernel, low),
+  const { out, tries } = ck.simulate(
+    engine,
     [ck.knobsOf(net.parts)],
     { V0: net.parts[0].v },
     { fs: 48000, n }
   );
-  let peak = 1e-3;
-  let off = 0;
-  want.out.out.forEach((v, i) => {
-    peak = Math.max(peak, Math.abs(v));
-    const d = Math.abs(got.out[0][0][i] - v);
-    if (!(d <= off)) off = d;
+  return judge(out[0][0], want.out.out, !want.stuck, {
+    floor: 1e-3, limit: 1e-3, tries,
   });
-  const settled = peak < 1e6 && !want.stuck;
-  return {
-    what: !settled
-      ? 'unsettled'
-      : off / peak < 1e-3
-        ? 'same'
-        : 'differs',
-    off: off / peak,
-    tries: got.tries,
-  };
+}
+
+const W = Array.from(
+  { length: 13 },
+  (_, i) => 2 * Math.PI * 20 * 1000 ** (i / 12)
+);
+
+/** the same for a small signal, around the point where it rests */
+export function checkSmall(
+  seed: number,
+  make: keyof typeof MAKERS = 'mixed'
+): Verdict {
+  const c = MAKERS[make](seed);
+  const net = c.net();
+  const engine = compiled(net, true);
+  if (!engine) return { what: 'refused', ...NOT };
+  let rest: ReturnType<typeof c.rest>;
+  let want: number[];
+  try {
+    rest = c.rest();
+    want = c.ac(W.map((w) => w / 2 / Math.PI), 'out', rest.volts).flat();
+  } catch {
+    return { what: 'unsettled', ...NOT };
+  }
+  const { volts, settled } = rest;
+  const [[re, im]] = ck.respond(
+    engine,
+    [{ ...ck.knobsOf(net.parts), ...ck.slopesOf(net.parts, volts) }],
+    { re: W.map(() => 0), im: W }
+  );
+  return judge(W.flatMap((_, i) => [re[i], im[i]]), want, settled, {
+    floor: 1e-6, limit: 1e-4, tries: 0,
+  });
 }

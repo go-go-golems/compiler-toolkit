@@ -208,7 +208,7 @@ export function flows<N>(
         s.op('div', s.mul(top, s.mul(r, s.mul(r, r))), kvb),
         s.k(0)
       ),
-      s.k(1e-9)
+      s.k(1e-12)
     );
     return [[i, s.add(dg, dp), s.neg(dp)], own];
   }
@@ -227,7 +227,7 @@ export function flows<N>(
       d,
       s.sub(s.mul(sz, ikp), s.mul(at, s.mul(s.mul(v, ir), ur)))
     ),
-    s.k(1e-9)
+    s.k(1e-12)
   );
   return [[i, s.add(dg, dp), s.neg(dp)], own];
 }

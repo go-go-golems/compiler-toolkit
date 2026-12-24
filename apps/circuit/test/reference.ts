@@ -68,7 +68,6 @@ const LAWS: Record<string, (v: any, u: number, w: number) => number[]> =
       return [
         (2 * drive ** ex) / kg,
         (VT / rgi) * ln1((u - on) / VT),
-        0,
       ];
     },
     P({ mu, ex, kg, kp, kvb, rgi, vs }, u, w) {
@@ -81,7 +80,6 @@ const LAWS: Record<string, (v: any, u: number, w: number) => number[]> =
         ((2 * drive ** ex) / kg)
           * (x / Math.hypot(1, (2 * x) / Math.PI)),
         (VT / rgi) * ln1((u - on) / VT),
-        0,
       ];
     },
   };
@@ -214,6 +212,44 @@ export function circuit() {
     return (op.p ? x[op.p - 1] : 0) - (op.m ? x[op.m - 1] : 0);
   };
 
+  const three = (e: any) => e.kind in LAWS;
+
+  /**
+   * the currents of a part with three ends at u and w, and how
+   * fast each of them grows with both
+   */
+  const flows = (e: any, u: number, w: number) => {
+    const I = (u: number, w: number) => LAWS[e.kind](e.v, u, w);
+    const d = 1e-6;
+    const mid = I(u, w);
+    const [u0, u1] = [I(u - d, w), I(u + d, w)];
+    const [w0, w1] = [I(u, w - d), I(u, w + d)];
+    return mid.map((i, k) => ({
+      from: k ? e.g : e.a,
+      to: k === 2 ? e.a : e.b,
+      i,
+      // a junction keeps a trace of slope, as a diode does
+      du: (u1[k] - u0[k]) / 2 / d + (k === 1 ? 1e-12 : 0),
+      dw: (w1[k] - w0[k]) / 2 / d + (k === 2 ? 1e-12 : 0),
+    }));
+  };
+
+  /** the slopes of such a current in an n × n matrix */
+  const lean = (
+    M: Float64Array,
+    n: number,
+    e: any,
+    f: ReturnType<typeof flows>[0]
+  ) => {
+    for (const [node, out] of [[f.from, 1], [f.to, -1]]) {
+      if (!node) continue;
+      const r = (node - 1) * n - 1;
+      if (e.g) M[r + e.g] += out * (f.du + f.dw);
+      if (e.b) M[r + e.b] -= out * f.du;
+      if (e.a) M[r + e.a] -= out * f.dw;
+    }
+  };
+
   const C = {
     names,
     parts,
@@ -284,7 +320,6 @@ export function circuit() {
       let stuck = 0;
       let rule = 0;
       const V = (i: number) => (i ? x[i - 1] : 0);
-      const three = (e: any) => e.kind in LAWS;
       const bent = parts.filter(
         (e) => e.kind === 'D' || e.rails || three(e)
       );
@@ -339,32 +374,12 @@ export function circuit() {
             if (three(e)) {
               const [u, w] = e.at;
               const sign = e.v.p ? -1 : 1;
-              const I = (u: number, w: number) =>
-                LAWS[e.kind](e.v, u, w);
-              const d = 1e-6;
-              const mid = I(u, w);
-              const [u0, u1] = [I(u - d, w), I(u + d, w)];
-              const [w0, w1] = [I(u, w - d), I(u, w + d)];
-              const ways = [
-                [e.a, e.b], [e.g, e.b], [e.g, e.a],
-              ];
-              ways.forEach(([from, to], k) => {
-                // a junction keeps a trace of slope, as a diode does
-                const trace = (own: number) => (k === own ? 1e-12 : 0);
-                const du = (u1[k] - u0[k]) / 2 / d + trace(1);
-                const dw = (w1[k] - w0[k]) / 2 / d + trace(2);
-                const rest = sign * (mid[k] - du * u - dw * w);
-                for (const [node, out] of [
-                  [from, 1], [to, -1],
-                ]) {
-                  if (!node) continue;
-                  const r = (node - 1) * n - 1;
-                  if (e.g) M[r + e.g] += out * (du + dw);
-                  if (e.b) M[r + e.b] -= out * du;
-                  if (e.a) M[r + e.a] -= out * dw;
-                  into(b, node, -out * rest);
-                }
-              });
+              for (const f of flows(e, u, w)) {
+                lean(M, n, e, f);
+                const rest = sign * (f.i - f.du * u - f.dw * w);
+                into(b, f.from, -rest);
+                into(b, f.to, rest);
+              }
             } else if (e.kind === 'D') {
               const vt = e.v.n * VT;
               const i = e.v.Is * Math.exp(e.at / vt);
@@ -482,16 +497,44 @@ export function circuit() {
       return { out, stuck, tries: tries / (o.n * over) };
     },
 
+    /** the voltages of the nodes while the source is at 0 V */
+    rest() {
+      const [{ v }] = parts;
+      parts[0].v = () => 0;
+      // sixty steps of a thousand seconds
+      const o = { fs: 1e-3, n: 60, method: 'be' } as const;
+      const { out, stuck } = C.run({ ...o, probe: names.slice(1) });
+      parts[0].v = v;
+      const volts = names.map((name) => out[name]?.at(-1) ?? 0);
+      const calm = volts.every((x) => Math.abs(x) < 1e6);
+      return { volts, settled: !stuck && calm };
+    },
+
     /**
      * the voltage at a node per volt of the source, one [re, im]
-     * per frequency. Complex numbers as pairs of real equations
+     * per frequency, for a signal so small that every curve is
+     * straight around `volts`, where the nodes rest. Complex
+     * numbers as pairs of real equations
      */
-    ac(freqs: number[], probe: string) {
+    ac(freqs: number[], probe: string, volts?: number[]) {
       const n = layout();
       const row = names.indexOf(probe) - 1;
+      const slopes = new Float64Array(n * n);
+      const v = (i: number) => volts![i];
+      for (const e of parts)
+        if (e.kind === 'D') {
+          const vt = e.v.n * VT;
+          const g = Math.exp((v(e.a) - v(e.b)) / vt) * (e.v.Is / vt);
+          between(slopes, n, e.a, e.b, g + 1e-12);
+        } else if (three(e)) {
+          const sign = e.v.p ? -1 : 1;
+          const u = sign * (v(e.g) - v(e.b));
+          const w = sign * (v(e.g) - v(e.a));
+          for (const f of flows(e, u, w)) lean(slopes, n, e, f);
+        }
       return freqs.map((f) => {
         const w = 2 * Math.PI * f;
-        const R = new Float64Array(n * n);
+        const R = slopes.slice();
         const J = new Float64Array(n * n);
         const b = new Float64Array(2 * n);
         for (let i = 0; i < names.length - 1; i++)

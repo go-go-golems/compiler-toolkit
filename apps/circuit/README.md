@@ -8,8 +8,8 @@ A circuit simulator solves the same system of equations for every sample of soun
 | --- | --- | --- |
 | WebAssembly, one 64-bit lane | any kernel | an AudioWorklet: a pedal that plays while its knobs turn |
 | WebAssembly SIMD, `f64x2` or `f32x4` | any kernel; `f32x4` for plane kernels | several settings of a circuit, or successive frequencies, at once |
-| GLSL ES 3.00 | linear circuits | `vec2 H(vec2 s)` for a fragment shader: one solution per pixel |
-| WGSL | linear circuits | a compute shader, one invocation per copy of the circuit |
+| GLSL ES 3.00 | circuits, for a small signal | `vec2 H(vec2 s)` for a fragment shader: one solution per pixel |
+| WGSL | the same | a compute shader, one invocation per copy of the circuit |
 | JavaScript | any kernel | reading, and a reference with the same bits |
 
 `npm run -s example -w apps/circuit` compiles a diode clipper with a volume control and prints what runs once per knob, per sample and per try.
@@ -85,12 +85,12 @@ the exponential leaves the sample loop because nothing in it is faster than the 
 
 [`netlist.ts`](src/netlist.ts) stamps the parts of a circuit into a table of symbolic entries and eliminates unknowns. Two decisions that a numeric solver makes again for every sample are made here, once.
 
-- **Which unknown next.** The one whose elimination costs least, where an operation in the Newton loop counts forty times one in the sample loop. Linear rows go first, so what stays inside the loop is the smallest system there is, usually one equation per nonlinear voltage. The largest example in the tests is a guitar with a booster, a clipper, a tone control and a volume. It has thirteen unknowns, and a try solves for two of them.
+- **Which unknown next.** The one whose elimination costs least, where an operation in the Newton loop counts forty times one in the sample loop. Linear rows go first, so what stays inside the loop is the smallest system there is, usually one equation per nonlinear voltage. A guitar with a booster, a clipper, a tone control and a volume has thirteen unknowns, and a try solves for two of them.
 - **Whether a pivot is safe.** Every entry carries what it comes to at twelve settings: nominal, and knobs and guesses scattered around it. A pivot has to be large within its row or its column at all twelve.
 
 Entries stay lists of terms until their last use. Added up then, slowest first, their constants meet and fold.
 
-For the shaders, whose numbers have 24 bits, resistor currents are unknowns of their own. A 1 Ω resistor then enters as 1, and not as a conductance a million times its neighbour's.
+For the shaders, whose numbers have 24 bits, resistor currents are unknowns of their own. A 1 Ω resistor then enters as 1, and not as a conductance a million times its neighbour's. Far below the loudest setting fewer digits are left. With its volume at zero, the fuzz in the tests is off by up to 1 %.
 
 ## Transistors, JFETs and tubes
 
@@ -112,13 +112,13 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 
 `npm test -w apps/circuit` compares every target with something that shares no code with it.
 
-- **Circuits** ([`circuits.test.ts`](test/circuits.test.ts)): twenty-four circuits from guitar pedals, synthesizers and amplifiers ([`circuits.ts`](test/circuits.ts)), with every knob in the middle and at both ends, against [a dense simulator](test/reference.ts) that factors its matrix afresh for every try. Linear circuits agree within 10⁻¹⁰ of the peak, the others within 10⁻⁶. The IR interpreter, the JavaScript text, scalar Wasm and each SIMD lane agree bit for bit.
+- **Circuits** ([`circuits.test.ts`](test/circuits.test.ts)): twenty-four circuits from guitar pedals, synthesizers and amplifiers ([`circuits.ts`](test/circuits.ts)), with every knob in the middle and at both ends, against [a dense simulator](test/reference.ts) that factors its matrix afresh for every try. Over time, linear circuits agree within 10⁻¹⁰ of the peak and the others within 10⁻⁶. Over frequency, each circuit is compared around the point where it rests. The IR interpreter, the JavaScript text, scalar Wasm and each SIMD lane agree bit for bit.
 - **Kernels** ([`kernels.test.ts`](test/kernels.test.ts)): each source runs as the JavaScript it is and compiled. They may differ in the last digits, because `Math.exp` is not this `exp`. Small sources probe the corners: helpers that write state under a condition, remainders, powers of negative numbers. Sources outside the subset have to be refused with the line and the reason.
-- **Random circuits** ([`random.test.ts`](test/random.test.ts)): networks of resistors, capacitors, coils, diodes and op amps that nobody designed, and random stages of transistors, JFETs and tubes. `npm run -s fuzz -w apps/circuit -- 2000 1` runs two thousand of the first kind from number 1. With `stages` behind it, it runs the second kind.
+- **Random circuits** ([`random.test.ts`](test/random.test.ts)): networks of resistors, capacitors, coils, diodes and op amps that nobody designed, and random stages of transistors, JFETs and tubes. Both are compared over time, and over frequency around their resting point. `npm run -s fuzz -w apps/circuit -- 2000 1` runs two thousand of the first kind from number 1. With `stages` behind it, it runs the second kind, and `stages small` compares those over frequency.
 - **Small signals** ([`compile.test.ts`](test/compile.test.ts)): a stage at rest, fed with a tenth of a millivolt in time, has the gain and phase that the plane kernel gives with its slopes.
 - **The rest** ([`compile.test.ts`](test/compile.test.ts)): what a request computes, what a page learns without compiling, where values are placed, and the last digits of `exp`, `log` and `sin`.
 
-`npm run test:gpu -w apps/circuit` runs the shaders on Chrome's software adapters and compares the numbers they write with 64-bit WebAssembly. It needs Playwright, which the repository does not install ([`gpu.mjs`](test/gpu.mjs) says how). `npm run -s bench -w apps/circuit` reports times and gates nothing.
+`npm run test:gpu -w apps/circuit` runs the shaders of all twenty-four circuits on Chrome's software adapters and compares the numbers they write with 64-bit WebAssembly. It needs Playwright, which the repository does not install ([`gpu.mjs`](test/gpu.mjs) says how). `npm run -s bench -w apps/circuit` reports times and gates nothing.
 
 ## Limits
 
@@ -127,7 +127,7 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 - The largest number of samples per call (`block`, 1024) is fixed when compiling. Values at the knob level change only between calls, so a host that wants smooth knobs makes short calls.
 - Kernels in JavaScript have no memory beyond short state arrays with indices known when compiling. Delay lines need a memory operation in the IR. An array has one name: a second one is refused.
 - `Math.log` of 0 or less gives −690.8, and `Math.exp` stops at e^±708, so a slip stays finite instead of filling the sound with NaN. A remainder is exact while the dividend and the quotient are below 2⁵³.
-- Nonlinear circuits have no shader form. In time each sample needs the one before it.
+- Shaders compute what a circuit does with a small signal. In time each sample needs the one before it, and no shader does that.
 
 ## Read the source
 

@@ -22,8 +22,8 @@ function textbook(goal: string): string {
 }
 const plain = (s: string) => s.replace(/_\w+/g, '_').replace(/\s/g, '');
 const ways = [{}, { engine: 'native' }, { plan: false, compile: { ...small, heapTop: 'global', index: false } }, { plan: false, compile: { ...small, shallow: false } }] satisfies OpenOptions[];
-/** on the interpreter, and in turns in four other ways */
-const agree = (goals: string[]) => goals.forEach((goal, i) => { const want = plain(textbook(goal)); for (const how of [{ engine: 'mid', plan: false }, ways[i % 4]] satisfies OpenOptions[]) assert.equal(plain(ask(P, goal, how).got), want, `${goal} ${JSON.stringify(how)}`); });
+/** on the interpreter, and in turns in four other ways. `collect`: 'stress' also overwrites what the store gives back */
+const agree = (goals: string[], collect: Options['collect'] = true) => goals.forEach((goal, i) => { const want = plain(textbook(goal)); for (const how of [{ engine: 'mid', plan: false, compile: { ...small, collect } }, ways[i % 4]] satisfies OpenOptions[]) assert.equal(plain(ask(P, goal, how).got), want, `${goal} ${JSON.stringify(how)}`); });
 const run = (program: string, goal: string, options: Options = {}, engine = 'wasm') => { const c = prolog.open(program, { compile: { ...large, ...options } }).compile(goal); return { c, e: engines[engine](c.program, c.at.end) }; };
 
 test('the predicates that change clauses, and their errors', () => {
@@ -45,12 +45,14 @@ test('a stored body has its control constructs, and a cut in it ends its own pre
 
 test('a call sees the clauses that were there when it began, whatever happens around it', () => agree([
   'p(X), assertz(p(9))', 'p(X), asserta(p(9)), X > 1', 'p(X), retract(p(3))', 'p(X), retractall(p(_))', 'p(X), retract(p(X)), all(L)', 'retract(p(X)), retract(p(2))', 'retract(p(X)), retract(p(X))', 'retract(p(X)), assertz(p(X)), X > 2, all(L)',
+  // on the way back, retract/1 finds that its last clause has gone, and only its own reader has kept it
+  'retract(p(X)), retract(p(3)), fail ; assertz(p(4)), assertz(p(5)), all(L)', 'retract(p(X)), retractall(p(_)), fail ; assertz(p(4)), assertz(p(5)), all(L)',
   // one feature inside the other, with several answers on both sides
   'findall(X, retract(p(X)), L), all(M)', 'findall(X-Y, ( p(X), retract(p(Y)), assertz(p(Y)) ), L), all(M)', 'findall(L, ( retract(p(X)), all(L) ), M)', 'm(X), findall(Y, ( retract(p(Y)), Y > X, ! ), L), all(M)',
   'catch(( m(X), assertz(p(X)), X = 2, throw(e) ), e, all(L))', 'catch(( p(X), assertz(p(X)), X = 3, throw(e) ), e, retract(p(Y)))', 'p(X), catch(( retract(p(Y)), Y = 3, throw(e(Y)) ), e(Z), all(L))', 'findall(X, catch(( p(X), retractall(p(_)), X > 1, throw(e) ), e, p(X)), L)',
   'p(X), p(Y), retract(p(Y)), all(L)', 'p(X), \\+ ( p(Y), retract(p(Y)), fail ), assertz(p(X)), all(L)', 'once(p(X)), retract(p(X)), all(L)', 'p(X), ( retract(p(X)), ! ; true ), all(L)', 'p(X), clause(p(Y), true), retract(p(X)), Y >= X',
   'drain, all(L)', 'drain, assertz(p(1)), asserta(p(0)), all(L)', 'findall(X, ( p(X), once(drain), assertz(p(X)) ), L), all(M)', 'next(X), next(Y), all(L)', 'n(5, \\+ \\+ next(_)), all(L)', 'p(X), n(3, \\+ \\+ next(_)), all(L)',
-]));
+], 'stress'));
 
 test('no clause is kept longer than a call can read it', () => {
   const { c, e } = run(`${P}\n go(1) :- p(_), assertz(p(4)), retract(p(2)).  go(2) :- !, n(50, ( assertz(p(5)), retract(p(5)) )).  go(3) :- retractall(p(_)).  go(4).`, 'once(m(_)), go(X)');

@@ -37,7 +37,7 @@ test('50 random programs with goals that are terms: the answers and errors of th
 });
 
 test('arguments that have no register', () => {
-  for (const goal of MANY.goals) assert.equal(ask(MANY.program, goal, { engine: rv32 }).got, ask(MANY.program, goal).got, goal);
+  assert.deepEqual(ask(MANY.program, MANY.goals, { engine: rv32 }), ask(MANY.program, MANY.goals));
 });
 
 test('a full area is an error of the program', () => {

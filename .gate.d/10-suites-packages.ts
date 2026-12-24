@@ -55,9 +55,10 @@ const TESTS: TestSpec[] = [
   // CTK-DATALOG-004: taking rows out by height (8)
   { ws: 'apps/datalog', expect: { 'checks-off': at(83), 'checks-on': at(83) }, arch: ['x64', 'arm64'], minutes: 2 },
   // all answers and errors against the logic textbook's systems, on Mid, as Wasm and natively; CTK-PROLOG-002: garbage collection, catch/3 and findall/3 (18);
-  // CTK-PROLOG-003: built-in predicates and output (18). Most tests compile a program for each question, and one that makes names
-  // and calls terms has all of the library: about 50 minutes of a laptop's cores for both modes, so four at once
-  { ws: 'apps/prolog', expect: { 'checks-off': at(119), 'checks-on': at(119) }, arch: ['x64', 'arm64'], jobs: 4, minutes: 8, inputs: { tools: NATIVE_TOOLS } },
+  // CTK-PROLOG-003: built-in predicates and output (17). A compiled program answers many questions: 7 minutes of a laptop's
+  // CPU for both modes with a process for each file (4 minutes with two at a time), 6 with one for all (`npm test`). Five tests that
+  // TK_CHECKS cannot change run once
+  { ws: 'apps/prolog', expect: { 'checks-off': at(115), 'checks-on': at(110) }, arch: ['x64', 'arm64'], minutes: 4, inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
   // CTK-CIRCUIT-001: every target against a reference simulator, and the interpreter, the JavaScript text, Wasm and SIMD

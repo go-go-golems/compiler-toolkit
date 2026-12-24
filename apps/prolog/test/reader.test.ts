@@ -7,6 +7,7 @@ import { LIBRARY } from '../src/library.ts';
 import { library } from '../src/link.ts';
 import type { Position, Term } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
+import { once } from './conform.ts';
 import { numbers } from './random.ts';
 import { text } from './reference.ts';
 
@@ -64,7 +65,7 @@ test('the goals of the textbook\'s reader, for every question of its table', () 
   assert.deepEqual([same, refused], [189, 13]);
 });
 
-test('4000 texts with a mistake: the same term, or an error at the same place', () => {
+once('4000 texts with a mistake: the same term, or an error at the same place', () => {
   const next = numbers(11), int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]) => xs[int(xs.length)];
   const lines = programs.flatMap(p => { try { const { reader } = theirs(p); return p.split(/(?<=\.)\n/).map(line => ({ line, reader, source: readProgram(p) })); } catch { return []; } });
   const pool = [...new Set(lines.flatMap(l => { try { return Prolog.tokenize(l.line).map((t: any) => t.text) as string[]; } catch { return []; } }))].filter(t => !t.startsWith('the end'));

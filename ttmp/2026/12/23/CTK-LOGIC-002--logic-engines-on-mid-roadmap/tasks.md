@@ -43,7 +43,8 @@
 ## Phase 4: untried features
 
 - [x] D6 Removal in the Mid version (CTK-DATALOG-005): `24dfcc2` on `ctk/datalog-005`, merged after the pull request for phases 2 and 3
-- [ ] D7 count and sum (CTK-DATALOG-005)
+- [x] D7 count and sum (CTK-DATALOG-005): `845da9e` on `ctk/datalog-005`, merged after the pull request for phases 2 and 3
+- [x] Vault reports for CTK-DATALOG-005 (two parts)
 - [ ] P9 Tables of answers (CTK-PROLOG-004)
 - [ ] P8 Goals that wait for a value (CTK-PROLOG-005)
 

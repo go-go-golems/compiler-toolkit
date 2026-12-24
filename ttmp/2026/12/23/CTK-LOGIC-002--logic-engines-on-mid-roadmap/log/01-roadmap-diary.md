@@ -500,3 +500,23 @@ D7 is committed as `81e9e7e` on `ctk/datalog-005`. I read the whole change in bo
 ### What I learned
 
 - The agent's first "final" run of planted mistakes was invalid, and looked like a success: `batch` had held it back until the files in the worktree belonged to part B, so the app failed without any mistake. The runner now takes the app from a commit and first runs it without a mistake. The other runners for planted mistakes need the same before the big round.
+
+## Step 24: CTK-DATALOG-005 is finished, and the code for clauses that change is accepted
+
+D6 and D7 are done at `845da9e` on `ctk/datalog-005`, with two published reports (`bfe4c43` and the commit after it in the vault) and both guides as built on the reMarkable. That is the Datalog half of phase 4. I read the code of P6 up to `71e88b6` and have no finding. Its agent now merges part A into it. The ticket for tables, CTK-PROLOG-004, begins in the worktree `logic-datalog`.
+
+### What I did
+
+- Checked the agent's claims about CTK-DATALOG-005: `src/` is the same as at my review (`81e9e7e`), the numbers in the report agree with `sources/11-uu-sums.md`, and all links lead to files of that commit. The gate expects 107 tests, and no full run has confirmed that number yet. The big round of phase 4 will.
+- Read `store.ts` and the changes to the linker, the library and the compiler against the guide of part B.
+- Wrote `scripts/14-changing-clauses-beside-a-model.mjs`: random goals that change clauses while other calls read them, beside a model of about sixty lines. On `71e88b6`: 208 goals on Wasm and as native code, 400 with a collection at every call, no difference (`sources/13-changing-clauses-beside-a-model.txt`).
+
+### What didn't work
+
+- The first version of script 14 ran without a difference, and was no good. I planted "a removed clause is gone at once for calls that read", and 88 goals did not show it. `$next` looks one clause ahead, so only a removal of a clause further down makes a difference, and the random goals hardly ever did that. With goals that change the predicate they are reading, all four planted mistakes show within three rounds.
+- I had planted the second mistake as code that did not pass the verifier. It counted as a difference, and it would have looked like a success.
+- A run with the engines `wasm-stress` and `stress` did two rounds in 80 seconds. The interpreter with a collection at every call takes most of it. Run them separately.
+
+### What I learned
+
+- A check is only worth something after it has found a mistake. That holds for the coordinator's scripts as much as for the tests of the apps. The scripts 07 and 10 to 13 have not had this trial. The big round begins with it.

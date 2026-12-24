@@ -163,6 +163,24 @@ test('a producer and a consumer that wait for each other', check([
   ['total(L, 0, S), L = [1, 2|T], T = [3]', 'L = [1,2,3], S = 6, T = [3]'],
 ]));
 
+test('clauses that change: a goal that runs behind the match of retract/1 can remove the clause, and its block can hold another one', () => {
+  const all = 'findall(A, p(A), L), findall(B, q(B), M)', program = ':- dynamic(p/1). :- dynamic(q/1). p(1). p(2). one :- retractall(p(2)). r(X) :- p(Y), Y > 1, !, X = Y. r(0).';
+  const cases: [string, string][] = [
+    ['one, freeze(X, ( retract(p(1)), assertz(q(1)) )), retract(p(X))', 'X = 1, L = [], M = [1]'],
+    ['one, freeze(X, ( retract(p(1)), assertz(p(1)) )), retract(p(X))', 'X = 1, L = [1], M = []'],
+    ['one, freeze(X, ( retract(p(1)), assertz(q(1)), assertz(p(3)) )), retract(p(X))', 'X = 1, L = [3], M = [1]'],
+    ['one, freeze(X, ( assertz(q(1)), asserta(p(0)) )), retract(p(X))', 'X = 1, L = [0], M = [1]'],
+    ['one, freeze(X, ( p(_), retract(p(1)), assertz(q(1)) )), retract(p(X))', 'X = 1, L = [], M = [1]'],
+    ['freeze(X, X > 1), retract(p(X))', 'X = 2, L = [1], M = []'],
+    ['freeze(X, ( retract(p(1)), assertz(q(1)) )), retract(p(X))', 'X = 1, L = [2], M = [1]'],
+    ['dif(X, 1), r(X)', 'X = 2, L = [1,2], M = []'],
+    ['freeze(X, p(X)), assertz(q(f(X, X))), q(f(1, Z))', 'Z = 1, L = [1,2], M = [f(_A,_A)], freeze(X,p(X))'],
+    ['freeze(X, X > 1), assertz(( q(X) :- p(X) )), clause(q(X), G), q(2)', 'G = p(X), L = [1,2], M = [1,2], freeze(X,X>1)'],
+  ];
+  const got = ask(program, cases.map(([goal]) => `${goal}, ${all}`), how()).map(o => o.got);
+  cases.forEach(([goal, want], i) => assert.equal(got[i], want, goal));
+});
+
 test('a program can have its own freeze/2', () => {
   assert.equal(ask('freeze(X, X). p(X) :- dif(X, 1), when(nonvar(X), Y = 2), X = Y.', '( freeze(1, X) ; p(X), X = 2 )').got, 'X = 1 ; X = 2');
 });

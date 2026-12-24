@@ -183,7 +183,7 @@ assertz(C) :- '$clause'(C, H, B), '$add_clause'(B, H, 1).
 '$put_clause'(_, H, _) :- '$static'(H), !, '$fixed'(modify, static_procedure, H).
 '$put_clause'(G, H, Z) :- '$insert'(H, G, Z).
 retract(C) :- '$clause'(C, H, B), '$retract'(H, B).
-'$retract'(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F), '$erase'(F).
+'$retract'(H, B) :- '$first'(H, R, T), !, '$now'(H, W), '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F), '$erase'(F, W).
 '$retract'(H, _) :- '$static'(H), '$fixed'(modify, static_procedure, H).
 retractall(H) :- '$head'(H), '$retractall'(H).
 '$retractall'(H) :- '$retract'(H, _), fail.

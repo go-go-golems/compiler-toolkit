@@ -13,7 +13,7 @@ const KINDS = ['var/1', 'nonvar/1', 'atom/1', 'number/1', 'integer/1', 'float/1'
 /** goals that only look. `$first` begins a call that reads clauses, and nobody sees that if a goal behind it fails */
 export const TESTS = new Set([...KINDS, '$static/1', '$changes/1', '$first/3', ...Object.keys(COMPARE).map(o => o + '/2'), ...Object.keys(DIRECT).filter(key => DIRECT[key].kind === 'test')]);
 /** goals that read or change clauses while the program runs (store.ts). A program that can reach none of them has no store */
-export const STORED = new Set(['$first/3', '$next/4', '$open/1', '$fetch/3', '$erase/1', '$insert/3', '$static/1', '$changes/1', '$declare/1', '$forget/1']);
+export const STORED = new Set(['$first/3', '$next/4', '$open/1', '$fetch/3', '$now/2', '$erase/2', '$insert/3', '$static/1', '$changes/1', '$declare/1', '$forget/1']);
 /** goals that are not calls, for programs and for the library. `$add` has one argument more than the call/N that it is for */
 const INLINE = new Set([...TESTS, ...STORED, ...Object.keys(DIRECT), '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2',
   '$throw/1', '$leave/2', '$thrown/0', '$in_findall/1', '$ask/0', '$ball/2', '$side/1', '$push/2', '$ask/1', '$room/1', '$answers/2',

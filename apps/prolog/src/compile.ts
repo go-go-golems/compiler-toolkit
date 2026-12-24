@@ -28,7 +28,7 @@ import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, 
 import type { Needs, Options } from './machine.ts';
 import { names as nameFunctions, SYM, tables } from './names.ts';
 import { side } from './side.ts';
-import { FREE, image, LAST, PROC, REC, store as storeFunctions, STORE } from './store.ts';
+import { FREE, image, LAST, moment, PROC, REC, store as storeFunctions, STORE } from './store.ts';
 import type { Store } from './store.ts';
 import { terms as termFunctions } from './terms.ts';
 import { rest, wait } from './wait.ts';
@@ -412,7 +412,21 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         match(c, s, r, y, head, fail);
         return match(c, s, r, args(g)[2], rest, fail);
       }
-      case '$erase/1': { c.call(store.erase, unboxed(c, c.deref(build(c, s, x)))); return; }
+      // If goals can wait, they can run between the `$fetch` of the last clause, which has no reader, and `$erase`.
+      case '$now/2': {
+        if (!waits) return match(c, s, r, y, c.i(INT), fail);
+        const proc = c.call(store.proc, c.deref(build(c, s, x))), h = s.h;
+        s.h = c.add(h, 16);
+        return match(c, s, r, y, moment(c, at, h, proc), fail);
+      }
+      case '$erase/2': {
+        const r0 = unboxed(c, c.deref(build(c, s, x))), gone = c.label('gone');
+        if (waits) c.need(c.call(store.still, r0, c.deref(build(c, s, y))), gone);
+        c.call(store.erase, r0);
+        c.goto(gone);
+        c.bind(gone);
+        return;
+      }
       case '$insert/3': return c.need(c.call(store.insert, build(c, s, x), build(c, s, y), b['i32.shr_s'](build(c, s, args(g)[2]), c.i(4))), thrown);
       case '$static/1': case '$changes/1': return c.need(c.eq(c.load(c.call(store.proc, c.deref(build(c, s, x))), PROC.kind), key === '$static/1' ? 2 : 1), fail);
       case '$declare/1': case '$forget/1': return c.store(c.call(store.proc, c.deref(build(c, s, x))), c.i(key === '$declare/1' ? 1 : 0), PROC.kind);

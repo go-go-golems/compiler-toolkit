@@ -29,3 +29,8 @@ export const SUMMARIES: Readonly<Record<string, string>> = {
   'integer/1': 'Is the term an integer?',
   'atomic/1': 'Is the term an atom or a number?',
 };
+
+export const LIBRARY = String.raw`
+throw(E) :- nonvar(E), !, '$throw'(E).
+throw(_) :- '$throw'(error(instantiation_error, _)).
+`;

@@ -300,3 +300,87 @@ I wrote the guide after the prototype, with values that the scripts printed. The
 
 ### Technical details
 - N/A
+
+## Step 7: Part B begins: linking (B1)
+
+The coordinator approved the guide and asked for part B. The first piece decides which predicates are compiled, before any code is made. I ported it from the prototype, where it was a closure inside `compile`, into a file without any knowledge of Mid.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator's message for this part: "Now build part B (P3), steps B1 to B6 of Section 17.3, in your worktree on ctk/prolog-001."
+**Assistant interpretation:** Build linking, cuts, errors, goals as terms, the tools and the measurements from the approved guide, one commit for each step, in the files of part B only.
+**Inferred user intent:** see Step 1
+**Commit (code):** "prolog: compile only what the query can reach; unknown predicates raise their error at run time"
+
+### What I did
+- `src/link.ts` (`link`, `Linked`, `split`), `src/library.ts` with `SUMMARIES` only, `check`, `checkGoals`, `checkArithmetic` and `refusal` in `src/clauses.ts`, `prepare` and `$throw/1` in `src/compile.ts`.
+- `test/link.test.ts` (5 tests) and `test/solve.ts`, a helper that reads a program and a goal with the textbook's reader and gives the outcome as a text.
+- Took three rows out of the test of what is refused, because these programs now compile: `p :- q`, `findall/3`, `p(X) :- X`. `link.test.ts` checks what the first two do instead, and B2 brings the test of the third.
+
+### Why
+- The list of reserved names comes from `SUMMARIES`, the list for people. So the two cannot disagree.
+
+### What worked
+- `batch node --conditions=ctk-source --stack-size=4000 --test test/link.test.ts`: 5 of 5. `bench/fuzz.mjs wasm 11 300`: 296 of 300 programs compared, no difference.
+
+### What didn't work
+- N/A
+
+### What I learned
+- The error of an unknown predicate does not need `throw/1`. The linker can write `'$throw'(...)`, which is a goal in line, so `compile` works without a library. Part A's tests profit from it until the merge.
+
+### What was tricky to build
+- The guide says that `compile` wraps the work on each clause to add a position. Code for one clause is made in five places (the switch, the tries, the retries, the continuations), so a wrapper would need a global that says which clause it is. Instead `prepare` checks everything before code is made: the size, integers, numbers of arguments, functions in arithmetic. It notes every constant and functor of the clause in the symbol table, which finds the first three.
+
+### What warrants a second pair of eyes
+- `prepare`: an arithmetic mistake behind `fail` was accepted before, because no code was made for it. It is refused now.
+
+### What should be done in the future
+- P4 turns unknown functions into errors at run time. Then `checkArithmetic` can go.
+
+### Code review instructions
+- `src/link.ts` from top to bottom, then `prepare` in `src/compile.ts`.
+
+### Technical details
+- The guide's Section 11.2, with an "As built" note.
+
+## Step 8: Cuts in every position (B2)
+
+The new `plain` replaces the one that refused inner cuts. A barrier is now a value that auxiliary predicates get as an argument.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Step B2 of the guide.
+**Inferred user intent:** see Step 1
+**Commit (code):** "prolog: a cut may stand anywhere in a body"
+
+### What I did
+- `plain`, `closed`, `hasCut`, `cutsTo` and `alone` in `src/clauses.ts`; `$barrier/1`, `$newest/1`, `$cut/1` and the shared function `cut` in `src/compile.ts`; `boxed`, `unboxed` and the limit of 1 GB in `src/machine.ts`.
+- `test/control.test.ts`: 14 goals on five variants (Wasm, Wasm optimized, the interpreter, `heapTop: 'global'`, native) against the textbook's complete system. A test that a clause with a test, a cut and a later inner cut still has no choice point.
+- `test/random.ts` puts cuts at every place where a goal can stand. Before, they stood only at the top of a body.
+
+### Why
+- See the guide, Section 8.
+
+### What worked
+- `test/control.test.ts`: 3 of 3. `bench/fuzz.mjs`: wasm seed 21, 588 of 600; mid seed 22, 100 of 100; native seed 23, 59 of 60; no difference.
+
+### What didn't work
+- N/A
+
+### What I learned
+- N/A
+
+### What was tricky to build
+- N/A: the prototype had met the difficult cases before.
+
+### What warrants a second pair of eyes
+- `cut` loads `hb` from the choice point at `B`. Section 8.4 of the guide argues why that choice point still exists.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `plain` in `src/clauses.ts`, then the first test in `test/control.test.ts`.
+
+### Technical details
+- N/A

@@ -1,6 +1,7 @@
 // A program and a goal as texts, read by the textbook's reader, and the outcome as a text.
 import { answers, compile, engines, optimize, Uncaught } from '../src/index.ts';
 import type { Clause, Compiled, Options, Term, Var } from '../src/index.ts';
+import { LIBRARY } from '../src/library.ts';
 import './reference.ts';
 
 interface Reader { ops: { add(p: number, type: string, name: string): void }; clause(): { term: any } | null; query(): { term: Term } }
@@ -26,9 +27,10 @@ export function read(text: string) {
   }
   return { clauses, dynamic, ops: r.ops };
 }
+export const library = read(LIBRARY).clauses;
 export function build(text: string, goal: string, options: Options = {}): { c: Compiled; ops: object } {
   const { clauses, dynamic, ops } = read(text);
-  return { c: compile(clauses, conjuncts(new Prolog.Reader(goal, { ops }).query().term), { ...small, dynamic, ...options }), ops };
+  return { c: compile(clauses, conjuncts(new Prolog.Reader(goal, { ops }).query().term), { ...small, library, dynamic, ...options }), ops };
 }
 /** all answers in order, and then the error, if there is one: `X = 1 ; X = 2 ; error a` */
 export function solve(text: string, goal: string, { engine = 'wasm', optimized = false, limit = 20, options = {} as Options } = {}): string {

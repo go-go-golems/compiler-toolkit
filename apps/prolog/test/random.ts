@@ -67,7 +67,7 @@ export function compare(engine: keyof typeof engines, seed: number, count: numbe
     const e = engines[engine](c.program, c.at.end);
     let got: string[];
     try { got = answers(c, e, 40).map(text); }
-    catch (x) { if (/deep|call stack|out of bounds/.test((x as Error).message)) continue; throw x; }         // the run built a term that contains itself
+    catch (x) { if (/contains itself|call stack|out of bounds/.test((x as Error).message)) continue; throw x; }         // the run built a term that contains itself
     finally { e.close(); }
     assert.deepEqual(got, want, `${engine} ${JSON.stringify(options)}${optimized ? ' optimized' : ''}\n${show(clauses)}`);
     compared++;

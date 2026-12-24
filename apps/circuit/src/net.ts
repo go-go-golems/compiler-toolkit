@@ -10,7 +10,10 @@ export type Kind =
   // an ideal transformer: v turns from a to b for one from p to m
   | 'X'
   // three ends: a, b and the control g (laws/devices.ts)
-  | 'Q' | 'J' | 'T' | 'P';
+  | 'Q' | 'J' | 'T' | 'P'
+  // a transconductance amplifier: inputs p and m, output a, the
+  // control current goes in at c and out at the supply b
+  | 'A';
 /** a part between the nodes a and b, by number: 0 is ground */
 export interface Part {
   /** one of these, or the name of the part's own law */
@@ -21,6 +24,8 @@ export interface Part {
   m?: number;
   /** the control of a part with three ends: base, gate, grid */
   g?: number;
+  /** where the control current of a transconductance amplifier enters */
+  c?: number;
   /**
    * the law of a part with three ends, if it is not one of the four
    * above: one of the laws that parseLaws (laws/index.ts) returns
@@ -28,7 +33,8 @@ export interface Part {
   law?: Law;
   /**
    * a number, a function of time or 'signal' for a value that
-   * arrives sample by sample, a diode's { Is, n }, or the values
+   * arrives sample by sample, the { Is, n } of a diode or of the
+   * control input of a transconductance amplifier, or the values
    * of a part with three ends
    */
   v?: any;
@@ -134,8 +140,9 @@ export function structure(net: Net, opts: PlaneOptions): string {
       e.p,
       e.m,
       e.g,
+      e.c,
       sig ? 'f' : '',
-      e.kind === 'D'
+      e.kind === 'D' || e.kind === 'A'
         ? `${e.v.Is},${e.v.n}`
         : e.g !== undefined
           ? (e.v.p ? 'p' : 'n') + (live ? '' : JSON.stringify(e.v))
@@ -180,11 +187,11 @@ export const portable = (net: Net): Net => ({
   names: net.names.slice(),
   parts: net.parts.map((e) => {
     const {
-      kind, a, b, p, m, g, law, v, as, lo, v0, i0, ac, rails, A,
+      kind, a, b, p, m, g, c, law, v, as, lo, v0, i0, ac, rails, A,
       finite, gbw, lag, start,
     } = e;
     return {
-      kind, a, b, p, m, g, law,
+      kind, a, b, p, m, g, c, law,
       v: isSignal(v) ? 'signal' : v,
       as, lo, v0, i0, ac, rails, A, finite, gbw, lag, start,
     };

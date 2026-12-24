@@ -63,7 +63,7 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
   // CTK-CIRCUIT-001: every target against a reference simulator, and the interpreter, the JavaScript text, Wasm and SIMD
   // lanes against each other bit for bit; the shaders need a browser (npm run test:gpu) and are not a suite
-  { ws: 'apps/circuit', expect: { 'checks-off': at(127), 'checks-on': at(127) }, arch: ['x64', 'arm64'] },
+  { ws: 'apps/circuit', expect: { 'checks-off': at(134), 'checks-on': at(134) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   // CTK-ASK-001: half of its time are random queries at every stage, and in the engine with pauses and saves
   { ws: 'apps/ask', expect: { 'checks-off': at(31), 'checks-on': at(31) }, arch: ['x64', 'arm64'], minutes: 2 },

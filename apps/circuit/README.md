@@ -100,6 +100,8 @@ A part with three ends takes a control `g` beside its ends `a` and `b`, and its 
 
 A small signal sees only these slopes. `slopesOf(parts, volts)` returns them, for diodes too, at the voltages where the circuit rests, as the knobs that a plane kernel asks for.
 
+`A` is a transconductance amplifier such as half of an LM13700: `a` is its output, `p` and `m` are its inputs, `c` its control input and `b` the supply below. The current that flows in at `c` through a diode `{ Is, n }` is the most that the output gives, and tanh of the input voltage says how much of it. Its input currents and the limits of its output are left out. It has five ends, so its formulas are in [`ota.ts`](src/ota.ts) and not a text, and no law of your own can be called `A`.
+
 This program finds where a stage with one transistor rests, and how much louder it makes a quiet tone. Two kernels serve all three transistors.
 
 ```js
@@ -218,7 +220,7 @@ A mistake is refused with its line and column: ``5:19: `Vth` is not defined here
 
 Options decide what is folded in. `live(part, index)` says which values stay adjustable (all of them by default), `fixed: { fs, q }` folds in the step rate and the integration rule. The generated text keeps to 66 columns ([`fold.ts`](src/fold.ts)), because people read it.
 
-`npm run build -w apps/circuit` writes two files. `dist/circuit.cjs` is the whole compiler for a page or a worker. `dist/engine.cjs` (34 KB) only runs kernels that are already compiled, and has the laws for `slopesOf`: `structure(net, opts)` gives a key that two circuits share exactly when one kernel serves both, so turning a knob never compiles anything. `portable(net)` and `compileFor(source, target)` make a request and an answer that cross to a worker. `hasSimd()` says whether this engine runs the SIMD kernels.
+`npm run build -w apps/circuit` writes two files. `dist/circuit.cjs` is the whole compiler for a page or a worker. `dist/engine.cjs` (35 KB) only runs kernels that are already compiled, and has the laws for `slopesOf`: `structure(net, opts)` gives a key that two circuits share exactly when one kernel serves both, so turning a knob never compiles anything. `portable(net)` and `compileFor(source, target)` make a request and an answer that cross to a worker. `hasSimd()` says whether this engine runs the SIMD kernels.
 
 A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstract arithmetic ([`algebra.ts`](src/algebra.ts)). The interpreter runs them on numbers, the lowering on a Mid builder, the JavaScript printer on text. That is why the results agree to the bit, and why a SIMD lane has an exponential at all.
 
@@ -226,18 +228,18 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 
 `npm test -w apps/circuit` compares every target with something that shares no code with it.
 
-- **Circuits** ([`circuits.test.ts`](test/circuits.test.ts)): twenty-four circuits from guitar pedals, synthesizers and amplifiers ([`circuits.ts`](test/circuits.ts)), with every knob in the middle and at both ends, against [a dense simulator](test/reference.ts) that factors its matrix afresh for every try. Over time, linear circuits agree within 10⁻¹⁰ of the peak and the others within 10⁻⁶. Over frequency, each circuit is compared around the point where it rests. The IR interpreter, the JavaScript text, scalar Wasm and each SIMD lane agree bit for bit.
+- **Circuits** ([`circuits.test.ts`](test/circuits.test.ts)): twenty-seven circuits from guitar pedals, synthesizers and amplifiers ([`circuits.ts`](test/circuits.ts)), with every knob in the middle and at both ends, against [a dense simulator](test/reference.ts) that factors its matrix afresh for every try. Over time, linear circuits agree within 10⁻¹⁰ of the peak and the others within 10⁻⁶. Over frequency, each circuit is compared around the point where it rests. The IR interpreter, the JavaScript text, scalar Wasm and each SIMD lane agree bit for bit.
 - **Kernels** ([`kernels.test.ts`](test/kernels.test.ts)): each source runs as the JavaScript it is and compiled. They may differ in the last digits, because `Math.exp` is not this `exp`. Small sources probe the corners: helpers that write state under a condition, remainders, powers of negative numbers. Sources outside the subset have to be refused with the line and the reason.
 - **Random circuits** ([`random.test.ts`](test/random.test.ts)): networks of resistors, capacitors, coils, diodes and op amps that nobody designed, and random stages of transistors, JFETs and tubes. Both are compared over time, and over frequency around their resting point. `npm run -s fuzz -w apps/circuit -- 2000 1` runs two thousand of the first kind from number 1. With `stages` behind it, it runs the second kind, and `stages small` compares those over frequency.
 - **Small signals** ([`compile.test.ts`](test/compile.test.ts)): a stage at rest, fed with a tenth of a millivolt in time, has the gain and phase that the plane kernel gives with its slopes.
 - **Laws** ([`laws.test.ts`](test/laws.test.ts), [`slopes.test.ts`](test/slopes.test.ts), [`own-law.test.ts`](test/own-law.test.ts)): the four devices are the same in both syntaxes, and random laws survive being printed and read again. Every function and every device has the slopes that differences of its currents give. Two devices that come with their part agree with the reference simulator, which has their currents as functions.
 - **The rest** ([`compile.test.ts`](test/compile.test.ts)): what a request computes, what a page learns without compiling, where values are placed, and the last digits of `exp`, `log` and `sin`.
 
-`npm run test:gpu -w apps/circuit` runs the shaders of all twenty-four circuits on Chrome's software adapters and compares the numbers they write with 64-bit WebAssembly. It needs a browser, which `npm ci` does not install ([`gpu.mjs`](test/gpu.mjs) says how). `npm run -s bench -w apps/circuit` reports times and gates nothing.
+`npm run test:gpu -w apps/circuit` runs the shaders of all twenty-seven circuits on Chrome's software adapters and compares the numbers they write with 64-bit WebAssembly. It needs a browser, which `npm ci` does not install ([`gpu.mjs`](test/gpu.mjs) says how). `npm run -s bench -w apps/circuit` reports times and gates nothing.
 
 ## Limits
 
-- The parts are resistors, capacitors, coils, voltage and current sources, ideal transformers, diodes, op amps with or without rails, transistors, JFETs, triodes, pentodes, and devices with three ends and a law of their own. The capacitances inside a transistor or a tube are left to the netlist, and so is temperature.
+- The parts are resistors, capacitors, coils, voltage and current sources, ideal transformers, diodes, op amps with or without rails, transistors, JFETs, triodes, pentodes, transconductance amplifiers, and devices with three ends and a law of their own. The capacitances inside a transistor or a tube are left to the netlist, and so is temperature.
 - Newton's loop stops after 80 tries. An ideal source straight across a diode gives a large current instead of a refusal.
 - The largest number of samples per call (`block`, 1024) is fixed when compiling. Values at the knob level change only between calls, so a host that wants smooth knobs makes short calls.
 - Cache keys are specific to the analysis kind. Keep time and frequency kernels in separate caches. For frequency analysis, `sourceOf(net, opts)` selects `opts.source` or the first voltage source whose `ac` is nonzero or omitted. A change in that selection changes `structure(net, opts)`. A change to a live knob leaves the key alone.
@@ -252,6 +254,7 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 | [`ir.ts`](src/ir.ts) | CK, the IR: one block, JavaScript meaning in every `eval`, leaves that name their rate |
 | [`net.ts`](src/net.ts), [`netlist.ts`](src/netlist.ts) | circuits as data, and the front end that eliminates |
 | [`laws/`](src/laws/index.ts) | the laws of devices: [`infix.ts`](src/laws/infix.ts) and [`scheme.ts`](src/laws/scheme.ts) read them, [`derive.ts`](src/laws/derive.ts) gives currents and slopes, [`devices.ts`](src/laws/devices.ts) has the four that are built in |
+| [`ota.ts`](src/ota.ts) | the transconductance amplifier, whose five ends no law can name |
 | [`front.ts`](src/front.ts) | the front end for JavaScript kernels, on Acorn |
 | [`passes.ts`](src/passes.ts), [`levels.ts`](src/levels.ts) | folding, identities, signs, common subexpressions; placement |
 | [`lower.ts`](src/lower.ts) | CK to Mid, one emitter for one, two or four lanes |

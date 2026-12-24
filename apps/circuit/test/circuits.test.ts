@@ -97,7 +97,8 @@ for (const [name, example] of Object.entries(EXAMPLES)) {
   });
   const opts = { probe: [all[0].out] };
   const linear = all[0].net.parts.every(
-    (e) => e.kind !== 'D' && e.g === undefined && !e.rails
+    (e) =>
+      e.kind !== 'D' && e.kind !== 'A' && e.g === undefined && !e.rails
   );
 
   test(`${name}, over time`, () => {

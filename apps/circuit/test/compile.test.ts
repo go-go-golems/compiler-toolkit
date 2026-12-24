@@ -76,6 +76,20 @@ test('another diode, or the other way round, needs its own', () => {
   assert.equal(new Set(keys).size, 3);
 });
 
+test('so does another control of a transconductance amplifier', () => {
+  const key = (c: number, Is: number, n: number) => {
+    const net = filter(1e3, 1e-7);
+    const v = { Is, n };
+    net.parts.push({ kind: 'A', a: 2, b: 0, p: 1, m: 2, c, v });
+    return ck.structure(net, opts);
+  };
+  const keys = [
+    key(1, 1e-14, 2), key(2, 1e-14, 2), key(1, 1e-13, 2),
+    key(1, 1e-14, 1),
+  ];
+  assert.equal(new Set(keys).size, 4);
+});
+
 test('a transistor: its values are knobs, its wiring is not', () => {
   const key = (g: number, v: object, o = {}) => {
     const net = filter(1e3, 1e-7);
@@ -135,6 +149,14 @@ test('what a netlist lacks is refused by name', () => {
       { kind: 'D', a, b, v: { Is: 1e-9 } },
       'D3: it lacks the number n (ideality)',
     ],
+    [
+      { kind: 'A', a, b, p: 1, m: 0, v: { Is: 1e-14, n: 2 } },
+      'A3: its end c is at no node',
+    ],
+    [
+      { kind: 'A', a, b, p: 1, m: 0, c: 1, v: { Is: 1e-14 } },
+      'A3: it lacks the number n (ideality)',
+    ],
     [{ kind: 'R', a, b, v: 1, probe: 'x' }, 'no node is called x'],
   ] as [any, string][])
     for (const plane of [false, true] as any[]) {
@@ -160,6 +182,9 @@ test('for a small signal, a stage is linear around its rest', () => {
     'two field-effect stages',
     'two triodes in a row',
     'two pentodes in turn',
+    'a volume set by a current',
+    'two integrators in a loop',
+    'a follower that its input speeds up, on a soft supply',
   ]) {
     const c = circuit();
     c.V('in', '0', () => 0);

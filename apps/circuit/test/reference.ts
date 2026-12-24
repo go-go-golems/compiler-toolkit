@@ -235,6 +235,46 @@ export function circuit() {
     }));
   };
 
+  /**
+   * the two currents of a transconductance amplifier, x across its
+   * inputs and c from its control input to the supply: into c, and
+   * out of the output. Their slopes come from differences too
+   */
+  const gm = (e: any, x: number, c: number) => {
+    const I = (x: number, c: number) => {
+      const i = e.v.Is * (Math.exp(c / (e.v.n * VT)) - 1);
+      return [i, i * Math.tanh(x / (2 * VT))];
+    };
+    const d = 1e-6;
+    const mid = I(x, c);
+    const [x0, x1] = [I(x - d, c), I(x + d, c)];
+    const [c0, c1] = [I(x, c - d), I(x, c + d)];
+    const by = [0, 1].map((k) => ({
+      i: mid[k],
+      dx: (x1[k] - x0[k]) / 2 / d,
+      dc: (c1[k] - c0[k]) / 2 / d + (k ? 0 : 1e-12),
+    }));
+    return [
+      { from: e.c, to: e.b, ...by[0] },
+      { from: e.b, to: e.a, ...by[1] },
+    ];
+  };
+  const leanGm = (
+    M: Float64Array,
+    n: number,
+    e: any,
+    f: ReturnType<typeof gm>[0]
+  ) => {
+    for (const [node, out] of [[f.from, 1], [f.to, -1]]) {
+      if (!node) continue;
+      const r = (node - 1) * n - 1;
+      if (e.p) M[r + e.p] += out * f.dx;
+      if (e.m) M[r + e.m] -= out * f.dx;
+      if (e.c) M[r + e.c] += out * f.dc;
+      if (e.b) M[r + e.b] -= out * f.dc;
+    }
+  };
+
   /** the slopes of such a current in an n × n matrix */
   const lean = (
     M: Float64Array,
@@ -289,6 +329,14 @@ export function circuit() {
     /** an ideal transformer: n turns a–b for one turn c–d */
     X: (a: string, b: string, c: string, d: string, n: number) =>
       add('X', a, b, n, { p: node(c), m: node(d) }),
+    /**
+     * a transconductance amplifier: inputs + and −, output, control
+     * input, and the supply below
+     */
+    A: (p: string, m: string, o: string, ctl: string, low: string) =>
+      add('A', o, low, { Is: 1e-14, n: 2 }, {
+        p: node(p), m: node(m), c: node(ctl),
+      }),
     /** an op amp: inputs + and −, output; ideal without rails */
     OA: (
       p: string,
@@ -334,12 +382,14 @@ export function circuit() {
       let rule = 0;
       const V = (i: number) => (i ? x[i - 1] : 0);
       const bent = parts.filter(
-        (e) => e.kind === 'D' || e.rails || three(e)
+        (e) =>
+          e.kind === 'D' || e.kind === 'A' || e.rails || three(e)
       );
       for (const e of parts) {
         e.x = 0; // a capacitor's voltage or a coil's current
         e.y = 0; // the other one of the two
-        e.at = three(e) ? [0, 0] : (e.start ?? 0); // the last guess
+        // the last guess
+        e.at = three(e) || e.kind === 'A' ? [0, 0] : (e.start ?? 0);
         e.last = e.at;
       }
 
@@ -390,6 +440,14 @@ export function circuit() {
               for (const f of flows(e, u, w)) {
                 lean(M, n, e, f);
                 const rest = sign * (f.i - f.du * u - f.dw * w);
+                into(b, f.from, -rest);
+                into(b, f.to, rest);
+              }
+            } else if (e.kind === 'A') {
+              const [x, c] = e.at;
+              for (const f of gm(e, x, c)) {
+                leanGm(M, n, e, f);
+                const rest = f.i - f.dx * x - f.dc * c;
                 into(b, f.from, -rest);
                 into(b, f.to, rest);
               }
@@ -452,6 +510,23 @@ export function circuit() {
                   Math.abs(next - at[j]) > 1e-7 * (1 + Math.abs(next))
                   || Math.abs(next - was[j])
                     > 1e-6 * (1 + Math.abs(next))
+                )
+                  ok = false;
+              });
+              e.at = to;
+            } else if (e.kind === 'A') {
+              const at = [V(e.p) - V(e.m), V(e.c) - V(e.b)];
+              // the output is at its end 50 mV out: come back slowly
+              const s = was[0] < 0 ? -1 : 1;
+              const far = Math.abs(was[0]);
+              const low = far > 0.05 ? far / 4 : -4 * far - 0.1;
+              const high = far < 0.3 ? 4 * far + 0.1 : 1e6;
+              const x = Math.min(high, Math.max(low, s * at[0]));
+              const to = [s * x, climb(at[1], was[1], e.v.n * VT)];
+              to.forEach((next, j) => {
+                if (
+                  Math.abs(next - at[j]) > 1e-7
+                  || Math.abs(next - was[j]) > 1e-6
                 )
                   ok = false;
               });
@@ -539,6 +614,10 @@ export function circuit() {
           const vt = e.v.n * VT;
           const g = Math.exp((v(e.a) - v(e.b)) / vt) * (e.v.Is / vt);
           between(slopes, n, e.a, e.b, g + 1e-12);
+        } else if (e.kind === 'A') {
+          const x = v(e.p) - v(e.m);
+          for (const f of gm(e, x, v(e.c) - v(e.b)))
+            leanGm(slopes, n, e, f);
         } else if (three(e)) {
           const sign = e.v.p ? -1 : 1;
           const u = sign * (v(e.g) - v(e.b));

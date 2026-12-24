@@ -7,6 +7,7 @@ import type { Part } from './net.ts';
 import { VT, keyOf } from './net.ts';
 import { slopesAt } from './laws/derive.ts';
 import { lawOf } from './laws/devices.ts';
+import { otaAt } from './ota.ts';
 
 /**
  * the knob values of a netlist, for a kernel compiled from one of
@@ -52,6 +53,11 @@ export function slopesOf(
       const rise = Math.exp((v(e.a) - v(e.b)) / vt);
       out[`${key}.g`] = (e.v.Is / vt) * rise + 1e-12;
     }
+    if (e.kind === 'A') {
+      const at = otaAt(e.v, v(e.p!) - v(e.m!), v(e.c!) - v(e.b));
+      for (const k of ['gc', 'go', 'gm'] as const)
+        out[`${key}.${k}`] = at[k];
+    }
     const law = lawOf(e);
     if (!law) return;
     const c = v(e.g!);
@@ -83,6 +89,8 @@ export function startOf(
     if (e.kind === 'C') state.push(volts ? v : (e.v0 ?? 0), 0);
     if (e.kind === 'L') state.push(0, volts ? amps(i) : (e.i0 ?? 0));
     if (e.kind === 'D') guess.push(junction(v, e.v.n));
+    if (e.kind === 'A')
+      guess.push(at(e.p!, e.m!), junction(at(e.c!, e.b), e.v.n));
     const law = lawOf(e);
     if (law)
       for (const end of [e.b, e.a]) {

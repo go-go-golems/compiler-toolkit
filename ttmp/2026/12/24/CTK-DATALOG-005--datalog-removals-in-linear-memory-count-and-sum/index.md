@@ -3,8 +3,8 @@ Title: 'Datalog: removals in linear memory, count and sum'
 Ticket: CTK-DATALOG-005
 Status: active
 Topics:
-    - compiler
-    - datalog
+    - backend
+    - testing
 DocType: index
 Intent: long-term
 Owners: []

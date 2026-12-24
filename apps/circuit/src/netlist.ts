@@ -35,6 +35,7 @@ import { lawOf } from './laws/devices.ts';
 import type { Law } from './laws/index.ts';
 import { SLOPES, flowsOf, hasSlope } from './laws/derive.ts';
 import type { Flow } from './laws/derive.ts';
+import { OTA_TRIALS, ota } from './ota.ts';
 import type {
   Net, NetOptions, Part, PlaneOptions,
 } from './net.ts';
@@ -383,25 +384,30 @@ function check(net: Net, opts: NetOptions): void {
       refuse(`${name}: its law is for parts of kind ${e.law.kind}`);
     if (!law && !KINDS.includes(e.kind))
       refuse(`${name}: there is no part of kind ${e.kind}`);
-    const more = law ? ['g'] : e.kind === 'X' ? ['p', 'm'] : [];
+    const more = law ? ['g'] : MORE[e.kind] ?? [];
     for (const end of ['a', 'b', ...more])
       if (net.names[(e as any)[end]] === undefined)
         refuse(`${name}: its end ${end} is at no node`);
+    const curve = e.kind === 'D' || e.kind === 'A';
     const inside = law
       ? Object.fromEntries(law.params.map((p) => [p.name, p.what]))
-      : e.kind === 'D'
+      : curve
         ? DIODE
         : {};
     for (const [k, what] of Object.entries(inside))
       if (!number(e.v?.[k]))
         refuse(`${name}: it lacks the number ${k} (${what})`);
-    const own = !law && e.kind !== 'D' && e.kind !== 'OA';
+    const own = !law && !curve && e.kind !== 'OA';
     if (own && !number(e.v) && !isSignal(e.v))
       refuse(`${name}: it lacks its value v`);
   });
 }
 /** the kinds with a stamp of their own. All others follow a law */
-const KINDS = ['R', 'C', 'L', 'V', 'I', 'D', 'OA', 'X'];
+const KINDS = ['R', 'C', 'L', 'V', 'I', 'D', 'OA', 'X', 'A'];
+/** the ends that such a part has beside a and b */
+const MORE: Record<string, string[]> = {
+  X: ['p', 'm'], A: ['p', 'm', 'c'],
+};
 const DIODE = { Is: 'saturation current', n: 'ideality' };
 
 function unknowns(
@@ -867,6 +873,81 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
             });
             return;
           }
+          case 'A': {
+            const at = shape.guess.length;
+            shape.guess.push(0, 0);
+            const [x0, c0] = ['x', 'c'].map((q, j) =>
+              s.leaf(
+                'guess',
+                at + j,
+                (t) => OTA_TRIALS[t][j],
+                `${q}0_${nm}`
+              )
+            );
+            const f = ota(s, e.v, x0, c0, nm);
+            const [p, m, c] = [e.p!, e.m!, e.c!];
+            const line = (node: number, g: V, hi: number, lo: number) => {
+              if (!node) return;
+              put(S, node - 1, hi - 1, g);
+              put(S, node - 1, lo - 1, s.neg(g));
+            };
+            // out of c and into b
+            const rest = s.name(
+              s.sub(f.ic, s.mul(f.gc, c0)),
+              `rest_${nm}`
+            );
+            conduct(S, c, e.b, f.gc, s.neg(f.gc));
+            inject(c, s.neg(rest));
+            inject(e.b, rest);
+            // out of b and into a
+            const start = s.name(
+              s.sub(f.io, s.add(s.mul(f.gm, x0), s.mul(f.go, c0))),
+              `start_${nm}`
+            );
+            line(e.a, s.neg(f.gm), p, m);
+            line(e.a, s.neg(f.go), c, e.b);
+            inject(e.a, start);
+            line(e.b, f.gm, p, m);
+            line(e.b, f.go, c, e.b);
+            inject(e.b, s.neg(start));
+            /**
+             * the inputs. Beyond some 50 mV the output is at its
+             * end and the line is flat, so it says little about
+             * the way back: a try comes back by a factor of four,
+             * and goes out by no more
+             */
+            const back = (x: V): V => {
+              const less = s.op('lt', x0, s.k(0));
+              const u = s.op('select', less, s.neg(x), x);
+              const far = s.op('abs', x0);
+              const out = s.add(s.mul(far, s.k(4)), s.k(0.1));
+              const low = s.op(
+                'select',
+                s.op('lt', s.k(0.05), far),
+                s.mul(far, s.k(0.25)),
+                s.neg(out)
+              );
+              const high = s.op(
+                'select',
+                s.op('lt', far, s.k(0.3)),
+                out,
+                s.k(1e6)
+              );
+              const to = s.op('min', high, s.op('max', low, u));
+              return s.op('select', less, s.neg(to), to);
+            };
+            late.push(() => {
+              const x = s.name(s.sub(V_(p), V_(m)), `x_${nm}′`);
+              const v = s.name(s.sub(V_(c), V_(e.b)), `c_${nm}′`);
+              [back(x), climb(v, c0, e.v.n * VT)].forEach((v, j) => {
+                const next = s.name(v, `${'xc'[j]}1_${nm}`);
+                guessUpdates[at + j] = {
+                  next, ok: tol(next, j ? c0 : x0),
+                };
+              });
+            });
+            return;
+          }
           case 'OA': {
             put(S, e.a - 1, row, one);
             if (e.p) put(S, row, e.p - 1, one);
@@ -1207,6 +1288,28 @@ export function planeKernel(
             put(S, row, e.b - 1, minus);
             put(S, row, e.p! - 1, less);
             put(S, row, e.m! - 1, re(n));
+            return;
+          }
+          case 'A': {
+            const [gm, gc, go] = [
+              ['gm', 'output, by the inputs'],
+              ['gc', 'control input'],
+              ['go', 'output, by the control'],
+            ].map(([k, what]) =>
+              slope(`${key}.${k}`, 1e-4, `slope: ${what}`)
+            );
+            conduct(S, e.c!, e.b, gc, neg(gc));
+            for (const [g, hi, lo] of [
+              [gm, e.p!, e.m!],
+              [go, e.c!, e.b],
+            ] as const)
+              for (const [node, q] of [
+                [e.a, neg(g)],
+                [e.b, g],
+              ] as const) {
+                put(S, node - 1, hi - 1, q);
+                put(S, node - 1, lo - 1, neg(q));
+              }
             return;
           }
           case 'I':

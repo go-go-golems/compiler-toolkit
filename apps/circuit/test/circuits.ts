@@ -351,6 +351,68 @@ export const EXAMPLES: Record<string, Example> = {
       return 't';
     },
   },
+  'a volume set by a current': {
+    knobs: {
+      amount: [47e3, 1e4, 1e7],
+      attenuate: [1000, 100, 1e5],
+    },
+    build(c, k) {
+      c.V('low', '0', -12);
+      c.R('in', 'x', 1e5);
+      c.R('x', '0', k.attenuate);
+      c.R('0', 'ctl', k.amount);
+      c.A('x', '0', 'i', 'ctl', 'low');
+      c.R('i', 'out', 47e3);
+      c.C('i', 'out', 47e-12);
+      c.OA('0', 'i', 'out', { rails: [-10.5, 10.5] });
+      return 'out';
+    },
+  },
+  'two integrators in a loop': {
+    knobs: {
+      current: [1e5, 1e4, 1e7],
+      damping: [4.7e4, 2.2e3, 1e6],
+    },
+    build(c, k) {
+      c.V('low', '0', -12);
+      c.R('0', 'c1', k.current);
+      c.R('0', 'c2', k.current);
+      // the input, minus the low-pass, minus some of the band-pass
+      c.R('in', 's', 1e5);
+      c.R('lp', 's', 1e5);
+      c.R('bp', 's', k.damping);
+      c.R('s', 'hp', 1e5);
+      c.OA('0', 's', 'hp', { rails: [-10.5, 10.5] });
+      const stage = (from: string, ctl: string, to: string) => {
+        c.R(from, `${to}x`, 1e5);
+        c.R(`${to}x`, '0', 470);
+        c.A(`${to}x`, '0', `${to}i`, ctl, 'low');
+        c.C(`${to}i`, '0', 1e-9);
+        c.OA(`${to}i`, to, to);
+      };
+      stage('hp', 'c1', 'bp');
+      stage('bp', 'c2', 'lp');
+      return 'lp';
+    },
+  },
+  'a follower that its input speeds up, on a soft supply': {
+    knobs: {
+      amount: [1e5, 1e4, 1e7],
+      supply: [1000, 10, 1e4],
+    },
+    build(c, k) {
+      c.V('low', '0', -12);
+      c.R('vee', 'low', k.supply);
+      c.C('vee', '0', 1e-7);
+      // the signal reaches the control as well as an input
+      c.R('0', 'ctl', k.amount);
+      c.R('in', 'ctl', 1e5);
+      c.A('in', 'i', 'i', 'ctl', 'vee');
+      c.C('i', '0', 1e-9);
+      c.R('i', 'vee', 1e6);
+      return 'i';
+    },
+  },
   'two pentodes in turn': {
     knobs: { bias: [-30, -60, -5], drive: [20, 2, 80] },
     build(c, k) {

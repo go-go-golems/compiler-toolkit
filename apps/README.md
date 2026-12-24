@@ -4,7 +4,7 @@
 
 Each directory is a private npm workspace. Run `npm ci` once at the repository root with Node.js 22.18 or newer. The commands below run from that root. With `npm run … -w apps/name -- file`, the program resolves `file` inside its workspace.
 
-## Seven experiments you can run immediately
+## Eight experiments you can run immediately
 
 Each one prints the intermediate decisions. Open the source next to the output to see which parts of the compiler the example builds.
 
@@ -17,6 +17,7 @@ Each one prints the intermediate decisions. Open the source next to the output t
 | `npm run -s example -w apps/hm` | Follow calls to a polymorphic function through unification, specialization and execution. | [Function instances](hm/src/example.ts) · [Optimize the bytecode with match and Datalog](hm/README.md#reuse-local-slots-with-two-other-compilers) |
 | `npm run -s example -w apps/datalog` | Close a cycle in a graph and remove it. The number of reachable pairs goes from six to sixteen and back. | [Path maintenance](datalog/examples/paths.ts) |
 | `npm run -s example -w apps/match` | Compare the number of discriminant tests under two column choices on every Boolean input. | [Clause selection](match/src/example.ts) |
+| `npm run -s example -w apps/ask` | A SQL query with slow functions stops after twelve answers, is written to a file, and finishes in a second process. | [Saved query](ask/examples/reviews.ts) |
 
 For an interactive version of the image and relational experiments, [build the Workbench](workbench/README.md). Its language laboratory includes Halide and miniKanren alongside Scheme, Common Lisp and Elixir. The JavaScript, Typed and C pages have their own examples.
 
@@ -56,6 +57,7 @@ For an interactive version of the image and relational experiments, [build the W
 | [Equality saturation](egraph/README.md) | Which equivalent expression should the compiler extract under a given cost model? |
 | [Halide](halide/README.md) | How much temporary storage does a schedule trade for less recomputation? |
 | [miniKanren](minikanren/README.md) | Which checks are necessary for a bounded search to produce the same answers? |
+| [Ask](ask/README.md) | How can SQL with functions that take seconds ask as little as possible, and [stop half way](ask/examples/reviews.ts)? |
 | [Q1 SQL](query/README.md) | How do statistics and join order change the physical plan for [these queries](query/examples/tour.sql)? |
 | [Tix tensors](tensor/README.md) | How does [matrix multiplication](tensor/corpus/matmul.tix) in index notation become a CUDA kernel? |
 

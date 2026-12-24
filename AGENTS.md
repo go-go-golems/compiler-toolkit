@@ -18,16 +18,20 @@ Before designing, reviewing or refactoring a JavaScript or TypeScript API, read
 toolkit and application APIs. Show a minimal caller, a composed extension and passive inspection. Keep mutable
 state with its owner, preserve callback timing, and expose static or contextual help on author-facing components.
 
-Run `npm install` once at the root; `npm test` there runs every workspace. Node 22.18+ runs the TypeScript directly.
+Run `npm install` once at the root. Node 22.18+ runs the TypeScript directly.
+
+**Don't run full test suites unless the user asks for it.** ["Tests while you work"](#tests-while-you-work) says what to
+run instead.
 
 ## The toolkit (`packages/toolkit`)
 
 - **Erasable TypeScript only** (`erasableSyntaxOnly`: no enums, namespaces or parameter properties); a field the
   constructor assigns is `declare`d. `src/` type-checks against plain ES2022 with no host types, so a Node-only API
   there is an error.
-- **Tests in both modes.** `npm test` type-checks, then runs every test with `TK_CHECKS` off and on; both end with
-  `fail 0`. `npm run test:dist` builds `dist/` and runs the tests against it and its declarations. A change to `src/`
-  comes with a test; a type change with a case in `test/types.test.ts` (`expect<Equal<…>>()`, or `@ts-expect-error`).
+- **Tests in both modes.** The suite (`npm test`, run by the gate and CI) type-checks, then runs every test with
+  `TK_CHECKS` off and on; both end with `fail 0`. `npm run test:dist` builds `dist/` and runs the tests against it
+  and its declarations. A change to `src/` comes with a test; a type change with a case in `test/types.test.ts`
+  (`expect<Equal<…>>()`, or `@ts-expect-error`).
 - **QuickJS-compatible** (it runs on an ESP32-P4): nothing QuickJS lacks (`structuredClone`, `Array.prototype.at`, …),
   and one-line `import { … } from '…'` so `scripts/quickjs-check.mjs` can bundle. When `src/` changes, run
   `QJS=/path/to/qjs-run npm run test:quickjs`.
@@ -44,7 +48,27 @@ Run `npm install` once at the root; `npm test` there runs every workspace. Node 
 - Use the toolkit only as `@go-go-golems/compiler-toolkit`, never through a relative path. Apps run against its sources
   with `--conditions=ctk-source` (`customConditions: ["ctk-source"]` in their tsconfig).
 - A toolkit change an app needs goes into the toolkit with its own test, in the same PR when they belong together.
-- `npm test` runs an app's tests, in its directory or from the root.
+- `npm test` in an app's directory is its whole suite: the gate's and CI's to run, not yours.
+
+## Tests while you work
+
+"don't run full unit test suites here unless asked for" (the user, 2026-12-24). This holds for the coordinator and for
+every subagent, also at the end of a ticket; put it into every brief.
+
+- **Not without being asked:** `npm test`, at the root or in a workspace; all of a workspace's test files in another
+  way (`node --test test/*.test.ts`, a loop, several commands side by side); `npm run gate -- EVENT --here`; starting a
+  full CI run again (`gh run rerun`).
+- **Do run** the workspace's type-check and the tests of what you changed, by file and by name, in one mode:
+
+  ```sh
+  npm run check
+  node --conditions=ctk-source --test --test-name-pattern='a power has' test/slopes.test.ts
+  ```
+
+- **Whole suites run once, elsewhere:** in the gate's request for your event (next section), on uu and bling, and in the
+  pull request's CI.
+- **Say what was not run** in the report and the diary, and leave it to the user. Don't run it to be able to say more.
+- A CI run that failed before its tests (a download, a runner) is reported with its cause, and not started again.
 
 ## Gates: correct output, not identical output
 
@@ -88,8 +112,8 @@ several targets, and freezing one target's output blocks improvements for all of
     default" (the user, 2026-12-07);
   - a request outlives its client: `--detach` returns at once, `npm run gate -- wait ID` gets the verdict later,
     `explain ID` says why it waits, `hosts` what uu and bling are doing;
-  - without the server (CI, or the laptop): `npm run gate -- EVENT --here` runs the same plan on this machine,
-    in-process, through the same scheduler and executor.
+  - without the server (CI; on the laptop only when the user asks): `npm run gate -- EVENT --here` runs the same plan on
+    this machine, in-process, through the same scheduler and executor.
 - **Your ticket's own gate configuration:** a suite your branch adds, a minimum it changes, an engine it is working on
   goes into a numbered script in your ticket (`ttmp/…/<ticket>/gate/45-name.ts`, committed with the ticket), linked for
   your worktree with `npm run gate -- link ttmp/…/<ticket>/gate`. The link (`.gate.d/45-name.local.ts`) is git-ignored,

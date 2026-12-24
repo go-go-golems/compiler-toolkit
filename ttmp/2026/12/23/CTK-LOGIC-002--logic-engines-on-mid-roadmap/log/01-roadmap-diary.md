@@ -93,3 +93,20 @@ The note said that the patches apply to `main`, that three of the apps' tests fa
 ### What warrants a second pair of eyes
 
 - P3, P4 and P6 were compared on 200 programs here, not on the guide's 4,000.
+
+## Step 3: The design of CTK-DATALOG-002 is reviewed
+
+The Datalog lane delivered its guide with a prototype and measurements. I read all of it, approved it with one correction, and uploaded it to reMarkable (`/ai/2026/12/24/CTK-DATALOG-002`).
+
+### What I learned
+
+- Four statements of the parent guide or of my work packages were wrong or incomplete: how a full relation grows, the use of `lo` and `start`, a separate `evaluate`, and a test that compares only rows. The work packages are corrected. The imported guide stays as it was.
+- Comparing rows cannot find a view that is too large. Three of six mistakes planted in the prototype passed that test, and counting matches found all six.
+
+### What the design missed
+
+- `apps/sqlite` and `apps/hm` compile through `apps/datalog` with its default strategy. I found them with `grep -rln "ctk-datalog"`. SQLite evaluates each program from the start, where the new default can cost more. The build has to measure it, and that app may have to choose the old strategy.
+
+### Consequence for the final check
+
+- The change reaches `apps/sqlite` and `apps/hm`, so the checkpoint of phase 1 includes their suites.

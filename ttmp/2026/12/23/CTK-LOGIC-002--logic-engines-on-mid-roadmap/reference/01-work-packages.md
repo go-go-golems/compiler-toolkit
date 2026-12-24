@@ -39,13 +39,13 @@ To brief an agent, give it the package below, the guide sections it names, the r
 
 **Do**
 
-1. In insert variants, take the goal with view `delta` first.
-2. Measure whether round variants gain as well, and apply it there only if they do.
-3. When two goals have equally many known columns, prefer the input relation. D5 depends on this.
+1. Take the goal with view `delta` first, in insert and in round variants. Measured in CTK-DATALOG-002: with two recursive goals an insertion visits 17,561 rows instead of 66,684. First evaluations visit 15 to 41 percent more rows, and almost four times as many in one small program.
+2. When two goals have equally many known columns, and at least one, prefer the input relation. D5 depends on this.
+3. Keep the old strategy for users that evaluate a program once: `apps/sqlite` and `apps/hm` compile through this app too.
 
 **Watch out**
 
-- `score` sees only one candidate: atom, view and key. The phase is not in it, so a rule for insert variants alone needs a wider interface.
+- `score` sees atom, view and key, not the phase. A rule for all phases needs no more than that.
 - The strategy may change the work, never the rows or the reported changes.
 
 **Done when**
@@ -66,20 +66,21 @@ To brief an agent, give it the package below, the guide sections it names, the r
 **Do**
 
 1. Keep the insert variants, which `used` filters out today.
-2. Give each relation a fourth mark, `start`: where the batch began.
-3. Export `begin`, and build `evaluate` and `update` from one function that differs in the variants that run first.
-4. Return `number` from `lower`, so that the host can number new constants.
-5. Write `open(lowered)` with `insert(facts)`, `rows(name)` and `added(name)`.
-6. When a relation is full, lower again with twice the rows and insert the input rows again.
+2. Give each relation a fourth mark, `start`: where the batch began. Insert variants read from `start`, round variants from `lo`.
+3. Export `begin` and `update`. The first evaluation is an update of empty relations, so `evaluate` is not needed.
+4. Give each open database its own table of constants.
+5. Write `open(lowered)` with the words of `datalog.open`: `apply`, `relation`, `changes`, `report`.
+6. When a relation is full, copy the last complete version into a larger module and repeat the batch. Inserting the input rows again, as the guide says, takes three to four times as long and loses which rows the batch added.
 
 **Watch out**
 
-- Inside a group the delta is the last round. For later groups it is the whole batch, so `lo` goes back to `start` when the group ends.
+- Inside a group the delta is the last round. For later groups it is the whole batch.
+- A view that is too large repeats matches and leaves the rows right. Comparing rows does not show it.
 - A trap in the middle of a batch leaves the marks half moved. That instance must not be used again.
 
 **Done when**
 
-- After each of 1,000 random batches, rows and additions equal those of a new database: interpreter and Wasm, with and without `mid.standard`.
+- After each of 1,000 random batches, rows and additions equal those of a new database, and the number of matches equals that of the updated database: interpreter and Wasm, with and without `mid.standard`.
 - One test makes a relation grow three times.
 - 30 single insertions into the graph with 1,000 nodes and 2,000 edges take less than 10 ms together.
 

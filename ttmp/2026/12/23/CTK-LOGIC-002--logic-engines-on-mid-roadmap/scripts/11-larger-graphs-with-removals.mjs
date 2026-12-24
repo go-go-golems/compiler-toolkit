@@ -1,9 +1,11 @@
 // Removals on graphs of 30 to 60 nodes over long runs of batches: paths by breadth-first search, distances by Dijkstra, and
 // nodes without a path by a set difference. Shares no code with the app. Snapshots and changes() are compared after each batch.
-// node --conditions=ctk-source 11-larger-graphs-with-removals.mjs SOURCE_FOLDER SEED SECONDS
+// With `linear`, the database in linear memory: with little room, so that relations grow in the middle of a batch, and with the
+// functions for repairs from the start or from the first removal on. Old snapshots are read again at the end.
+// node --conditions=ctk-source 11-larger-graphs-with-removals.mjs SOURCE_FOLDER SEED SECONDS [linear]
 import { pathToFileURL } from 'node:url';
-const [folder, seedArg = '1', seconds = '40'] = process.argv.slice(2);
-const { datalog } = await import(pathToFileURL(`${folder}/index.ts`).href);
+const [folder, seedArg = '1', seconds = '40', linear] = process.argv.slice(2);
+const { datalog } = await import(pathToFileURL(`${folder}/index.ts`).href), mid = linear && await import(pathToFileURL(`${folder}/mid.ts`).href);
 let s = Number(seedArg) * 2654435761 >>> 0;
 const rnd = n => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n; };
 const SOURCE = {
@@ -38,12 +40,13 @@ function expected({ n, edges, closed }) {
 }
 const text = rows => new Set([...rows].map(r => r.map(v => typeof v === 'object' ? v.text : String(v)).map(x => x.replace(/^n(?=\d)/, '')).join()));
 const same = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
-const count = { databases: 0, batches: 0, repair: 0, 'gave up': 0, rebuild: 0, insert: 0, wrong: 0 }, end = Date.now() + seconds * 1000;
+const count = { databases: 0, batches: 0, repair: 0, 'gave up': 0, rebuild: 0, insert: 0, initial: 0, none: 0, grown: 0, snapshots: 0, wrong: 0 }, end = Date.now() + seconds * 1000;
 while (Date.now() < end && count.wrong < 5) {
   const kind = Object.keys(SOURCE)[rnd(3)], n = 30 + rnd(31), many = n * (1 + rnd(3)), edges = new Map(), closed = new Set();
   const node = k => datalog.string('n' + k), edge = ([x, y, w]) => [node(x), node(y), BigInt(w)];
   const compiler = datalog.compiler(SOURCE[kind] + REST, schema => { schema.input('edge', 3); schema.input('node', 1); schema.input('source', 1); schema.input('closed', 1); });
-  const db = datalog.open(compiler.get('program'), { repair: [undefined, Infinity, 0.6, 0.2][rnd(4)] ?? 0.6 });
+  const options = { repair: [undefined, Infinity, 0.6, 0.2][rnd(4)] ?? 0.6 }, program = compiler.get('program'), old = [];
+  const db = linear ? mid.open(mid.lower(program, { rows: 16 << rnd(9), repairs: rnd(2) === 1 }), options) : datalog.open(program, options);
   const add = (b, k) => { for (; k > 0; k--) { const e = [rnd(n), rnd(n), 1 + rnd(9)], key = e.join(); if (!edges.has(key)) { edges.set(key, e); b.insert('edge', ...edge(e)); } } };
   const drop = (b, k) => { for (; k > 0 && edges.size; k--) { const key = [...edges.keys()][rnd(edges.size)]; b.remove('edge', ...edge(edges.get(key))); edges.delete(key); } };
   db.apply(b => { for (let k = 0; k < n; k++) b.insert('node', node(k)); b.insert('source', node(0)); add(b, many); });
@@ -57,13 +60,16 @@ while (Date.now() < end && count.wrong < 5) {
       if (!rnd(4)) { const k = rnd(n); if (closed.delete(k)) b.remove('closed', node(k)); else { closed.add(k); b.insert('closed', node(k)); } }
     });
     count.batches++;
-    for (const c of db.report.components) if (c.mode === 'rebuild' && c.repair) count['gave up']++; else count[c.mode]++;
+    if (linear) count.grown += db.report.restarts;
+    for (const c of db.report.components ?? db.report.groups ?? []) if (c.mode === 'rebuild' && c.repair) count['gave up']++; else count[c.mode]++;
     const now = expected({ n, edges, closed });
     for (const name of NAMES) {
       const change = db.changes(name), plus = new Set([...now[name]].filter(x => !before[name].has(x))), minus = new Set([...before[name]].filter(x => !now[name].has(x)));
       if (!same(text(db.relation(name).rows()), now[name]) || !same(text(change.added), plus) || !same(text(change.removed), minus)) { count.wrong++; console.log(`${kind}, ${n} nodes, batch ${batch}: ${name} is wrong`); }
     }
     before = now;
+    if (linear && !rnd(6)) old.push([now, NAMES.map(name => db.relation(name))]);
   }
+  for (const [then, snapshots] of old) NAMES.forEach((name, k) => { count.snapshots++; if (!same(text(snapshots[k].rows()), then[name])) { count.wrong++; console.log(`${kind}, ${n} nodes: an old snapshot of ${name} is wrong`); } });
 }
 console.log(`seed ${seedArg}: ${JSON.stringify(count)}`);

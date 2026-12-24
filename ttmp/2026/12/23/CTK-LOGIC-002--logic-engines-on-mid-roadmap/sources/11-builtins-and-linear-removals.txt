@@ -1,0 +1,8 @@
+# 12-builtins-beside-javascript.mjs, on c2f26b7 (81c91c8 merged)
+seed 3: 3 rounds on stress, 180 questions (compare 12, sort 12, msort 12, keysort 12, copy 12, variables 12, univ 9, rebuild 9, chars 9, concat 9, sub 9, length 9, number 9, bagof 9, hidden 9, lists 9, occurs 9, arithmetic 9): 0 differences
+seed 2: 5 rounds on wasm, native, 300 questions (compare 20, sort 20, msort 20, keysort 20, copy 20, variables 20, univ 15, rebuild 15, chars 15, concat 15, sub 15, length 15, number 15, bagof 15, hidden 15, lists 15, occurs 15, arithmetic 15): 0 differences
+seed 4: 7 rounds on wasm-stress, 420 questions (compare 28, sort 28, msort 28, keysort 28, copy 28, variables 28, univ 21, rebuild 21, chars 21, concat 21, sub 21, length 21, number 21, bagof 21, hidden 21, lists 21, occurs 21, arithmetic 21): 0 differences
+
+# 11-larger-graphs-with-removals.mjs … linear, on 7abf0a6 (ctk/datalog-005). Seed 1 ran in the agent's worktree while files changed there
+seed 2: {"databases":4,"batches":180,"repair":354,"gave up":113,"rebuild":0,"insert":121,"initial":0,"none":492,"grown":12,"snapshots":165,"wrong":0}
+seed 3: {"databases":4,"batches":238,"repair":474,"gave up":147,"rebuild":0,"insert":195,"initial":0,"none":612,"grown":17,"snapshots":195,"wrong":0}

@@ -462,3 +462,25 @@ D6 (CTK-DATALOG-005, `b70f6ee`) keeps the old version readable during a repair: 
 ### The rule for large batches
 
 `246a1f5` counts work as soon as it is certain to come. The same repairs give up as before, only sooner. Removing all edges of a random graph costs 3 to 4 times a restart instead of 14 to 16 (laptop, the ticket's own measurement). The timing on uu comes at the end of the ticket.
+
+## Step 22: Built-in predicates are accepted, removals in linear memory are checked
+
+P5 (`81c91c8`) is merged into `ctk/logic-phase-2` as `c2f26b7`. D6 (`7abf0a6`) stays on its branch until D7 is there. The design for `count` and `sum` (`133c179`) is accepted. All results are in `sources/11-builtins-and-linear-removals.txt`.
+
+### What I did
+
+- Read the code of both packages completely.
+- Wrote `scripts/12-builtins-beside-javascript.mjs`: 18 kinds of questions whose answers are computed in JavaScript (order, sorting, texts, `bagof/3`, lists, arithmetic). 1,020 questions on four ways to run, no difference.
+- Ran scripts 07 and 10 on the new code: no difference.
+- Gave `scripts/11-larger-graphs-with-removals.mjs` the option `linear`. On the committed code: 418 batches with 828 repairs, 29 relations that grew in the middle, 360 old snapshots, nothing wrong. This is a small number, because each database compiles a module for seconds on the busy laptop. The big round runs it longer.
+
+### What I found
+
+- **`X = f(X), Y = f(Y), X = Y` never ends.** The comment in `walk.ts` promises an error for full memory. That holds only for a cycle that is not in the last argument. It was so before the ticket, and the standard leaves it open. The comment, the guide and the README get corrected.
+- **The app's tests take about 50 CPU minutes.** Each question compiles a program of its own, and one that makes names and calls terms has the whole library. The agent changes the helpers so that one program answers many questions.
+- The second test in `$unify` is not needed. It goes out, with the argument in the comment.
+- A listing in the report on the built-in predicates was from the design and not from the code. Corrected before publishing.
+
+### What was tricky
+
+- Two of my runs got no slot in `batch` within their time limit and left empty files. An empty file is no result. I ran them again.

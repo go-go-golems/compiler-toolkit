@@ -33,7 +33,7 @@
 ## Phase 3: usable languages
 
 - [x] D5 Removal by height, in the database (CTK-DATALOG-004)
-- [ ] P5 Built-in predicates (CTK-PROLOG-003)
+- [x] P5 Built-in predicates (CTK-PROLOG-003): 187 of 210 rows. Follow-ups run: cheaper tests, terms that contain themselves
 - [ ] P6 Clauses that change (CTK-PROLOG-003)
 - [x] Vault report for CTK-DATALOG-004
 - [ ] Vault reports for CTK-PROLOG-003 (two parts) and phase 3 as a whole
@@ -59,4 +59,6 @@ Phase 4 ends with a report for each ticket and one for the phase, too.
 - Registers that only a rare error path needs are saved there and not at the beginning of the function (`packages/backend/src/rv32/wrapsplit.ts` is a start for RV32). `primes` lost 5.8% as native code.
 - Floating-point numbers in Prolog: 14 rows of the conformance table.
 - A Prolog prompt that keeps its clauses from one query to the next. Each query has a database of its own now (Section 9 of the guide on clauses that change).
+- A Prolog library that is compiled once and linked to each program. A program that makes names and calls terms contains all of it now: 140 KB of Wasm and about a second until the first answer.
+- `:- use_module(library(lists)).` is refused, although the predicates are there. Accepting it for the libraries that exist is a small step.
 - P10, an interpreter for stored clauses, if a real program needs it.

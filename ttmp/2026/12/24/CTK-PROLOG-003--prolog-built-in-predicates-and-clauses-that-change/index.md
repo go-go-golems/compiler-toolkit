@@ -24,4 +24,5 @@ This ticket builds packages P5 and P6 of the [roadmap](../../23/CTK-LOGIC-002--l
 **Status:** the design of part A is being written. Part B begins when CTK-PROLOG-002 is finished.
 
 - [Brief for part A](sources/01-brief-builtins.md)
+- Part B, clauses that change: [brief](sources/02-brief-clauses.md), [guide](design-doc/02-clauses-that-change-design-and-implementation-guide.md), [diary](log/02-diary-of-part-b.md)
 - [Tasks](tasks.md) and [changelog](changelog.md)

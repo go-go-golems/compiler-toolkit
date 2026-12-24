@@ -395,8 +395,21 @@ Part A lets rows appear while a program runs, with `$symbol(name, arity)` and a 
 6. A record with `died` is in exactly one list `waiting`, or it is being given back.
 7. Between the choice point of the loop and the `$fetch` behind it, nothing calls `settle`.
 8. The area of the readers cannot run over: an entry has 40 bytes, and the frame of the loop's choice point has 44 or 48.
+9. `$erase` looks at `died` before it calls `settle`. In `retract(p(X)), retract(p(3)), fail` the first goal comes back and arrives at `p(3)`, which the second one has removed. The record waits only for the reader of this very call, and that has just ended. `settle` gives it back, and `died` would then be read in a free block.
+10. The loop finds N before anything of R is used, and `$open` runs before the body of R. What protects N while the body runs is the entry of this call. The code runs `$open` before `$fetch`, too, but nothing depends on that: between the two nothing is given back, and if `$fetch` fails, no goal has run when the call comes back.
 
 A function of the tests, `test/store.ts`, reads the memory of an engine and checks 1 to 6.
+
+**A mistake for each of the last two.** `scripts/34-planted-mistakes.ts` changes one thing at a time in a copy of the app. Its output is `sources/34-planted-mistakes.txt`.
+
+| Mistake | First random program of 200 that shows it | Tests that fail |
+| --- | --- | --- |
+| 9: `$erase` begins with `settle` | none; with a collection at every call the sixth one | a call sees … |
+| 10: `$next` runs when the call comes back | 47 | a call sees …, no clause is kept … |
+| 10: `$open` runs when the call comes back | 34 | a call sees …, no clause is kept …, a loop that changes … |
+| `$open` runs after `$fetch` | none | none, and it is no mistake |
+
+The mistake of 9 passed all tests at first. The memory of a block keeps its contents after it was given back, so `died` was right by accident. With `collect: 'stress'`, `$release` and `$pop` overwrite what they give back with -1, which means "never removed" in the place of `died`. Then the mistake destroys the lists of the store.
 
 ## 12. Errors
 
@@ -472,7 +485,7 @@ Steps, each with a commit:
 4. **Random programs** against the textbook's machine of Chapter 9.
 5. **Speed.** The kind of the first argument, and what the measurements show.
 
-**Tests.** The directed tests ask the same goals of this system and of the reference. They put one feature into the other: `retract/1` in `findall/3`, `assertz/1` in a `catch/3` that throws after some answers, a call that is still running while its clauses go, and a cut in between. The random programs contain the same mixture. After each run the memory is checked (Section 11). With `TK_CHECKS=1` a collection runs at every call. Planted mistakes at the end show that the tests see an entry that is given up too early, a stamp that is compared wrongly, and a clause that is half added.
+**Tests.** The directed tests ask the same goals of this system and of the reference. They put one feature into the other: `retract/1` in `findall/3`, `assertz/1` in a `catch/3` that throws after some answers, a call that is still running while its clauses go, and a cut in between. The random programs contain the same mixture. After each run the memory is checked (Section 11). The test of what a call sees runs with a collection at every call, and the store overwrites what it gives back. Planted mistakes at the end show that the tests see an entry that is given up too early, a stamp that is compared wrongly, and a clause that is half added.
 
 ## 16. Open points
 

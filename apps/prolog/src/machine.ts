@@ -14,6 +14,8 @@ export interface Options {
   choiceBytes?: number;
   /** what is outside of the heap while the program goes back */
   sideBytes?: number;
+  /** room for the clauses that can change. Nothing if the program has no goal that changes or reads them */
+  storeBytes?: number;
   /** when the heap is collected: when it needs room (the default), never, or at every call, with everything that is given up overwritten */
   collect?: boolean | 'stress';
   /** cells of new terms before the first collection */
@@ -57,17 +59,19 @@ export const FINDALL = { around: 0, end: 4, last: 8, list: 12, size: 16 };
 /** bytes of a note: the number of the function, E, CP, B, TR and H */
 export const NOTE = 24;
 
-/** `terms`: can a goal be a term? */
-export function areas(o: Options, terms: boolean) {
+/** `terms`: can a goal be a term? `changes`: does the program change or read clauses while it runs? */
+export function areas(o: Options, terms: boolean, changes: boolean) {
   const round = (n: number) => Math.ceil(n / PAGE) * PAGE, heapBytes = round(o.heapBytes ?? 64 << 20);
   const symbols = PAGE, heap = symbols + (terms ? round(o.symbolBytes ?? 1 << 20) : 0), env = heap + heapBytes, choice = env + round(o.envBytes ?? 16 << 20);
-  const log = choice + round(o.choiceBytes ?? 16 << 20), sides = log + round(NOTE * (o.trace ?? 0));
+  const log = choice + round(o.choiceBytes ?? 16 << 20);
+  // For store.ts: 16 bytes for each row of the symbol table; the clauses; and the calls that read, each of which has a choice point that is larger than its entry.
+  const procs = log + round(NOTE * (o.trace ?? 0)), store = procs + (changes ? heap - symbols : 0), readers = store + (changes ? round(o.storeBytes ?? 64 << 20) : 0), sides = readers + (changes ? log - choice + PAGE : 0);
   // For the collector: a bit for each word of the heap and of the environments, and for each 32 of the heap the number of marked ones in front.
   const bits = sides + round(o.sideBytes ?? 16 << 20), counts = bits + (choice - heap >>> 5) + 4, trail = round(counts + (heapBytes >>> 5) + 4);
   // Each entry of the trail is another cell of the heap. The marking stack stands above it (collect.ts).
   const end = trail + round(heapBytes + heapBytes / 3 + 64);
   if (end > 2 ** 30) throw Error('the areas are larger than 1 GB together');        // see `boxed`
-  return { ...WORDS, symbols, heap, env, choice, log, sides, bits, counts, trail, info: end, end };
+  return { ...WORDS, symbols, heap, env, choice, log, procs, store, readers, sides, bits, counts, trail, info: end, end };
 }
 /** the most bytes that one clause may write */
 export const CLAUSE = 60 << 10;
@@ -134,8 +138,8 @@ export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, 
 
 export interface Runtime { deref: number; unify: number; undo: number }
 
-export function program(o: Options, terms: boolean) {
-  const at = areas(o, terms), mems = [{ limits: { min: 0, max: 0 } }];
+export function program(o: Options, terms: boolean, changes: boolean) {
+  const at = areas(o, terms, changes), mems = [{ limits: { min: 0, max: 0 } }];
   const zero = { type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const', value: 0 }] };
   const p = mid.program({
     mems,
@@ -143,11 +147,13 @@ export function program(o: Options, terms: boolean) {
     globals: Object.keys(G).map(() => zero) as any,
   });
   const watch = o.watch ? p.importFunction('prolog', 'watch', Array(7).fill('i32'), ['i32']) : undefined;
-  /** The table of live words (collect.ts) stands behind the areas, and its size is known when all code is made. */
-  const close = (info: Uint8Array) => {
-    p.datas.push({ at: at.info, bytes: info });
-    at.end = at.info + Math.ceil(info.length / PAGE) * PAGE;
+  /** The table of live words (collect.ts) stands behind the areas, and its size is known when all code is made. Behind it are copies of other areas. */
+  const close = (info: Uint8Array, ...more: Uint8Array[]): number[] => {
+    let end = at.info;
+    const places = [info, ...more].map(bytes => { const place = end; p.datas.push({ at: place, bytes }); end += bytes.length + 3 & -4; return place; });
+    at.end = Math.ceil(end / PAGE) * PAGE;
     mems[0].limits = { min: at.end / PAGE, max: at.end / PAGE };
+    return places;
   };
   return { p, at, rt: runtime(p), watch, close };
 }

@@ -24,6 +24,8 @@ export interface Goals {
   extend: number;
   /** (goal, k, h) -> the term Name / (number of arguments + k), written at h */
   indicator: number;
+  /** (atom, number of arguments) -> a goal with new variables as arguments, written at G.h; or 0 if the program has no such name */
+  skeleton: number;
   /** (term) -> the value of an expression. If it has none of 32 bits, the error is thrown, and the word at.error says so. New cells come from G.h */
   eval: number;
   /** () -> 0: throw the error for a result that is too large */
@@ -32,7 +34,7 @@ export interface Goals {
 export const arityOf = (c: Emit, functor: V): V => c.b['i32.and'](c.b['i32.shr_u'](functor, c.i(4)), c.i(255));
 
 export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, side: { readonly error: number }): Goals {
-  const { f, define } = library<Goals>(p, rt, { body: ['$body', 2], row: ['$row', 1], extend: ['$extend', 3], indicator: ['$indicator', 3], eval: ['$eval', 1], overflow: ['$overflow', 0] });
+  const { f, define } = library<Goals>(p, rt, { body: ['$body', 2], row: ['$row', 1], extend: ['$extend', 3], indicator: ['$indicator', 3], skeleton: ['$skeleton', 2], eval: ['$eval', 1], overflow: ['$overflow', 0] });
   const isFunctor = (c: Emit, cell: V) => c.eq(c.b['i32.and'](cell, c.i(15)), FUN);
 
   // A control construct is copied, with call(X) for a variable X in the place of a goal. New cells come from G.h.
@@ -112,6 +114,24 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.ret(c.add(h, STR));
   });
 
+  define('skeleton', (c, name, n) => {
+    const { b } = c, h = c.get(G.h), found = c.label('found', ['i32']), atom = c.label('atom');
+    c.branchOut(b['i32.eqz'](n), atom);
+    c.loop('row', [c.load(c.call(f.row, name), SYM.next)], ([r], out) => {
+      c.need(r, out);
+      const cell = c.load(r, SYM.cell);
+      c.branchOut(c.eq(arityOf(c, cell), n), found, cell);
+      return [c.load(r, SYM.next)];
+    });
+    c.ret(c.i(0));
+    c.bind(atom); c.ret(name);
+    const [cell] = c.bind(found), list = c.eq(cell, symbols.functor('.', 2)), end = c.add(c.add(h, 4), b['i32.shl'](n, c.i(2)));
+    c.store(h, cell);
+    c.loop('argument', [c.add(h, 4)], ([a], out) => { c.branchOut(c.eq(a, end), out); c.store(a, a); return [c.add(a, 4)]; });
+    c.set(G.h, end);
+    c.ret(b.select(c.add(h, 4 + LIS), c.add(h, STR), list));
+  });
+
   // The arguments from left to right, and the first error counts.
   define('eval', (c, x0) => {
     const { b } = c, x = c.deref(x0), int = c.label('integer'), out = c.cold(() => c.label('thrown'));
@@ -173,13 +193,13 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
   return f;
 }
 
-/** The symbol table as it stands in memory when the run begins. `slots` has the predicates that a goal can reach, and `$none/1` for all others. */
+/** The symbol table as it stands in memory when the run begins. `slots` has the predicates that a goal can reach, and `$stored/1` or `$none/1` for all others. */
 export function table(symbols: Symbols, slots: ReadonlyMap<string, number>, at: ReturnType<typeof areas>): Uint8Array {
   const { names } = symbols, row = (n: number) => at.symbols + SYM.size * n;
   for (const key of slots.keys()) { const { name, arity } = split(key); symbols.intern(name, arity); }
   for (const { name } of names) symbols.intern(name);     // the list grows while it is read: a name without a row gets one
   if (row(names.length) > at.heap) throw Error(`the program has ${names.length} names: more than symbolBytes has room for`);
-  const words = new Int32Array(names.length * SYM.size / 4), last = new Map<string, number>(), none = slots.get('$none/1') ?? 0;
+  const words = new Int32Array(names.length * SYM.size / 4), last = new Map<string, number>(), none = slots.get('$stored/1') ?? slots.get('$none/1') ?? 0;
   names.forEach(({ name, arity }, n) => words.set([slots.get(`${name}/${arity}`) ?? none, symbols.atom(name), 0, arity ? symbols.functor(name, arity) : symbols.atom(name)], 4 * n));
   names.forEach(({ name, arity }, n) => {
     if (!arity) return;

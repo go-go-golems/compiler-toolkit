@@ -15,6 +15,13 @@ export const SUMMARIES: Readonly<Record<string, string>> = {
   'catch/3': 'Run a goal. If it throws a term that can be made equal to the second argument, run the third one instead.',
   'throw/1': 'Leave all goals up to the catch/3 that takes this term. If there is none, the run ends with it as the error.',
   'findall/3': 'Collect copies of a term, one for each answer of a goal.',
+  'dynamic/1': 'From now on these predicates, such as p/1, can change.',
+  'assertz/1': 'Add a copy of a clause behind the others of its predicate.',
+  'asserta/1': 'Add a copy of a clause in front of the others of its predicate.',
+  'retract/1': 'Remove the first clause that can be made equal to this one, and on going back the next one.',
+  'retractall/1': 'Remove all clauses whose head can be made equal to this one.',
+  'abolish/1': 'Remove a predicate such as p/1 with all its clauses.',
+  'clause/2': 'Read the clauses of a predicate that can change: head and body.',
   'true/0': 'Succeed.',
   'fail/0': 'Fail.',
   '=/2': 'Make two terms equal by giving values to variables.',
@@ -78,6 +85,63 @@ findall(T, G, L) :- '$side'(S), '$findall'(T, G, L, S).
 '$findall'(T, G, _, S) :- call(G), '$push'(T, S), fail.
 '$findall'(_, _, L, S) :- '$ask'(S), '$collected'(L, S).
 '$collected'(L, S) :- '$answers'(R, S), L = R.
+
+'$stored'(G) :- '$first'(G, R, T), !, '$barrier'(B), '$clauses'(R, T, G, Body, _), '$goal'(Body, B).
+'$stored'(G) :- '$nowhere'(G), !, '$none'(G).
+'$clauses'(R, T, H, B, F) :- '$next'(R, T, H, N), '$pick'(N, R, T, H, B, F).
+'$pick'(0, R, _, H, B, R) :- !, '$fetch'(R, H, B).
+'$pick'(_, R, T, H, B, R) :- '$open'(T), '$fetch'(R, H, B).
+'$pick'(N, _, T, H, B, F) :- '$clauses'(N, T, H, B, F).
+
+clause(H, B) :- integer(B), !, '$head'(H), throw(error(type_error(callable, B), _)).
+clause(H, B) :- '$first'(H, R, T), !, '$clauses'(R, T, H, B, _).
+clause(H, _) :- '$head'(H), '$static'(H), '$fixed'(access, private_procedure, H).
+asserta(C) :- '$parts'(C, H, B), '$add_clause'(B, H, 0).
+assertz(C) :- '$parts'(C, H, B), '$add_clause'(B, H, 1).
+'$add_clause'(B, H, Z) :- '$body'(G, B), '$put_clause'(G, H, Z).
+'$put_clause'('$wrong'(G), _, _) :- !, throw(error(type_error(callable, G), _)).
+'$put_clause'(_, H, _) :- '$static'(H), !, '$fixed'(modify, static_procedure, H).
+'$put_clause'(G, H, Z) :- '$insert'(H, G, Z).
+retract(C) :- '$parts'(C, H, B), '$retract'(H, B).
+'$retract'(H, B) :- '$first'(H, R, T), !, '$clauses'(R, T, H, B, F), '$erase'(F).
+'$retract'(H, _) :- '$static'(H), '$fixed'(modify, static_procedure, H).
+retractall(H) :- '$head'(H), '$retractall'(H).
+'$retractall'(H) :- '$retract'(H, _), fail.
+'$retractall'(H) :- '$declare'(H).
+dynamic(P) :- var(P), !, throw(error(instantiation_error, _)).
+dynamic((P , Q)) :- !, dynamic(P), dynamic(Q).
+dynamic([P|Q]) :- !, dynamic(P), dynamic(Q).
+dynamic([]) :- !.
+dynamic(P) :- '$named'(P, N, A), '$dynamic'(N, A).
+'$dynamic'(N, A) :- '$skeleton'(H, N, A), !, '$dynamic'(H).
+'$dynamic'(_, _).
+'$dynamic'(H) :- '$static'(H), !, '$fixed'(modify, static_procedure, H).
+'$dynamic'(H) :- '$declare'(H).
+abolish(P) :- '$named'(P, N, A), '$abolish'(N, A).
+'$abolish'(N, A) :- '$skeleton'(H, N, A), !, '$abolish'(H).
+'$abolish'(_, _).
+'$abolish'(H) :- '$retract'(H, _), fail.
+'$abolish'(H) :- '$forget'(H).
+
+'$parts'(C, _, _) :- var(C), !, throw(error(instantiation_error, _)).
+'$parts'((H :- B), H1, B1) :- !, H1 = H, B1 = B, '$head'(H).
+'$parts'(H, H, true) :- '$head'(H).
+'$head'(H) :- var(H), !, throw(error(instantiation_error, _)).
+'$head'(H) :- integer(H), !, throw(error(type_error(callable, H), _)).
+'$head'(_).
+'$fixed'(Action, Type, H) :- '$indicator'(I, H), throw(error(permission_error(Action, Type, I), _)).
+'$named'(P, _, _) :- var(P), !, throw(error(instantiation_error, _)).
+'$named'(N1 / A1, N, A) :- !, N = N1, A = A1, '$name'(N, A).
+'$named'(P, _, _) :- throw(error(type_error(predicate_indicator, P), _)).
+'$name'(N, _) :- var(N), !, throw(error(instantiation_error, _)).
+'$name'(_, A) :- var(A), !, throw(error(instantiation_error, _)).
+'$name'(N, A) :- integer(A), !, '$atom'(N), '$arity'(A).
+'$name'(_, A) :- throw(error(type_error(integer, A), _)).
+'$atom'(N) :- atom(N), !.
+'$atom'(N) :- throw(error(type_error(atom, N), _)).
+'$arity'(A) :- A >= 0, A =< 255, !.
+'$arity'(A) :- A < 0, !, throw(error(domain_error(not_less_than_zero, A), _)).
+'$arity'(_) :- throw(error(representation_error(max_arity), _)).
 
 X = X.
 true.

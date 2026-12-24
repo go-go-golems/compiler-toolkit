@@ -1,6 +1,6 @@
 // Terms to text that reads as the same term again. Follows the writer of the textbook (logic/textbook/lib/05.js, Chapter 5).
-import type { Cmp, Term, Var } from './cells.ts';
-import { isList } from './clauses.ts';
+import type { Term, Var } from './cells.ts';
+import { args, isList } from './clauses.ts';
 import { Operators } from './reader.ts';
 import type { Fixity } from './reader.ts';
 
@@ -17,67 +17,89 @@ const WORD = /[\p{L}\p{N}_'"]/u, SIGN = /[-+*/\\^<>=~:.?@#&$]/;
 const ESCAPES: Readonly<Record<string, string>> = { '\\': '\\\\', "'": "\\'", '\n': '\\n', '\t': '\\t', '\x07': '\\a', '\b': '\\b', '\f': '\\f', '\v': '\\v' };
 const standard = new Operators();
 
-const quoted = (s: string) => PLAIN.test(s) ? s : `'${s.replace(/[\\'\n\t\x07\b\f\v]/g, c => ESCAPES[c])}'`;
-/** a and then b, as separate tokens */
-function join(a: string, b: string): string {
-  const x = a[a.length - 1], y = b[0];
-  return WORD.test(x) && (WORD.test(y) || y === '(') || SIGN.test(x) && SIGN.test(y) ? `${a} ${b}` : a + b;
-}
+const quote = (s: string) => PLAIN.test(s) ? s : `'${s.replace(/[\\'\n\t\x07\b\f\v]/g, c => ESCAPES[c])}'`;
+
+/** What is still to be written: a text that has to be a token of its own; one that stands directly behind the last; a term where a priority of at most `max` is allowed; what is left of a list; or the beginning or the end of a prefix operator's operand. */
+type Work = { token: string } | { text: string } | { term: Term; max: number; operand?: true } | { rest: Term } | { begin: Operand } | { end: Operand };
+/** The operand of a prefix operator, before its first token is known. `minus`: a digit at its beginning would make a number. */
+interface Operand { readonly minus: boolean; brackets: boolean }
 
 class Writer {
+  readonly #out: string[] = [];
+  /** the last character */
+  #last = '';
+  #operand: Operand | undefined;
   /** none: every structure is written as name(arguments) */
   readonly #operators: Operators | undefined;
-  readonly #name: (v: Var) => string;
-  constructor(operators: Operators | undefined, name: (v: Var) => string = v => v.name) { this.#operators = operators; this.#name = name; }
+  readonly #variable: (v: Var) => string;
+  readonly #name: (s: string) => string;
+  constructor(operators: Operators | undefined, variable: (v: Var) => string = v => v.name, name = quote) { this.#operators = operators; this.#variable = variable; this.#name = name; }
 
-  /** the text of a term where a priority of at most `max` is allowed */
-  term(t: Term, max: number): string {
-    if (t.type === 'var') return this.#name(t);
-    if (t.type === 'con') return typeof t.value === 'number' ? String(t.value) : quoted(t.value);
-    if (isList(t)) return this.#list(t);
-    if (t.name === '{}' && t.args.length === 1) return `{${this.term(t.args[0], 1200)}}`;
-    const op = this.#operatorOf(t);
-    if (!op) return `${quoted(t.name)}(${t.args.map(x => this.term(x, 999)).join()})`;
-    const s = this.#operator(op, t.args);
-    return op.priority > max ? `(${s})` : s;
+  /** A term can be nested as deeply as the heap is large, so what is still to be done stands on a stack of its own. */
+  write(...first: Work[]): string {
+    for (const work = first.reverse(); work.length;) {
+      const w = work.pop()!, next = (...xs: Work[]) => { while (xs.length) work.push(xs.pop()!); };
+      if ('token' in w) this.#put(w.token);
+      else if ('text' in w) this.#put(w.text, false);
+      else if ('rest' in w) {
+        const { rest } = w;
+        if (isList(rest)) next({ text: ',' }, { term: args(rest)[0], max: 999 }, { rest: args(rest)[1] });
+        else next(...rest.type === 'con' && rest.value === '[]' ? [] : [{ text: '|' }, { term: rest, max: 999 }] as Work[], { text: ']' });
+      } else if ('begin' in w) this.#operand = w.begin;
+      else if ('end' in w) { this.#operand = undefined; if (w.end.brackets) this.#put(')', false); }
+      else next(...this.#parts(w.term, w.max, w.operand));
+    }
+    return this.#out.join('');
   }
-  /** a term beside an operator: another operator's name alone needs brackets there */
-  operand(t: Term, max: number): string {
-    const s = this.term(t, max);
-    return t.type === 'con' && typeof t.value === 'string' && (this.#operators?.prefix(t.value) || this.#operators?.other(t.value)) ? `(${s})` : s;
+  #put(s: string, apart = true): void {
+    if (!s) return;
+    const x = this.#last, y = s[0], operand = this.#operand;
+    this.#operand = undefined;
+    if (operand?.minus && /\d/.test(y)) { operand.brackets = true; this.#out.push(' ('); }               // - (1) is no number
+    else if (operand && y === '(' || apart && x && (WORD.test(x) && (WORD.test(y) || y === '(') || SIGN.test(x) && SIGN.test(y))) this.#out.push(' ');      // and - (a,b) has one argument
+    this.#out.push(s);
+    this.#last = s[s.length - 1];
+  }
+
+  #parts(t: Term, max: number, operand?: true): Work[] {
+    if (t.type === 'var') return [{ token: this.#variable(t) }];
+    if (t.type === 'con') {
+      if (typeof t.value === 'number') return [{ token: String(t.value) }];
+      const name = { token: this.#name(t.value) };        // beside an operator, the name of another one needs brackets
+      return operand && (this.#operators?.prefix(t.value) || this.#operators?.other(t.value)) ? [{ token: '(' }, name, { text: ')' }] : [name];
+    }
+    if (isList(t)) return [{ token: '[' }, { term: t.args[0], max: 999 }, { rest: t.args[1] }];
+    if (t.name === '{}' && t.args.length === 1) return [{ token: '{' }, { term: t.args[0], max: 1200 }, { text: '}' }];
+    const op = this.#operatorOf(t);
+    if (!op) return [{ token: this.#name(t.name) }, ...t.args.flatMap((x, i): Work[] => [{ text: i ? ',' : '(' }, { term: x, max: 999 }]), { text: ')' }];
+    const parts = this.#operator(op, t.args);
+    return op.priority > max ? [{ token: '(' }, ...parts, { text: ')' }] : parts;
   }
   #operatorOf(t: Term): Fixity | undefined {
     if (t.type !== 'cmp' || t.args.length > 2) return undefined;
     const prefix = t.args.length === 1 ? this.#operators?.prefix(t.name) : undefined, other = this.#operators?.other(t.name);
     return prefix ?? (other && (other.right === undefined ? 1 : 2) === t.args.length ? other : undefined);
   }
-  #operator(op: Fixity, [a, b]: Term[]): string {
-    const name = op.name === ',' ? ',' : quoted(op.name);
+  #operator(op: Fixity, [a, b]: Term[]): Work[] {
+    const name = { token: op.name === ',' ? ',' : this.#name(op.name) };
     if (op.left === undefined) {
-      const s = this.operand(a, op.right!), operand = name === '-' && /^\d/.test(s) ? `(${s})` : s;       // - (1) is no number
-      return operand[0] === '(' ? `${name} ${operand}` : join(name, operand);                              // and - (a,b) has one argument
+      const operand: Operand = { minus: op.name === '-', brackets: false };
+      return [name, { begin: operand }, { term: a, max: op.right!, operand: true }, { end: operand }];
     }
     // With & as xfy 500 beside + as yfx 500, a & b + c is read as a & (b + c): then (a & b) + c needs its brackets.
-    const left = join(this.operand(a, this.#operatorOf(a)?.right === op.priority ? op.priority - 1 : op.left), name);
-    return op.right === undefined ? left : join(left, this.operand(b, op.right));
-  }
-  #list(t: Cmp): string {
-    const items: string[] = [];
-    let rest: Term = t;
-    for (; isList(rest); rest = (rest as Cmp).args[1]) items.push(this.term((rest as Cmp).args[0], 999));
-    return `[${items.join()}${rest.type === 'con' && rest.value === '[]' ? '' : `|${this.term(rest, 999)}`}]`;
+    const left: Work[] = [{ term: a, max: this.#operatorOf(a)?.right === op.priority ? op.priority - 1 : op.left, operand: true }, name];
+    return op.right === undefined ? left : [...left, { term: b, max: op.right, operand: true }];
   }
 }
-const write = (f: () => string): string => {
-  try { return f(); } catch (e) { throw e instanceof RangeError ? Error('a term is nested too deeply to be written') : e; }
-};
 
 /** The text of a term, with operators, and with quotes where a name needs them. */
-export const writeq = (t: Term, { operators = standard, name }: WriteOptions = {}): string => write(() => new Writer(operators, name).term(t, 1200));
-/** The same without operators: `1 + 2` is `+(1,2)`. */
-export const writeCanonical = (t: Term, { name }: Omit<WriteOptions, 'operators'> = {}): string => write(() => new Writer(undefined, name).term(t, 1200));
+export const writeq = (t: Term, { operators = standard, name }: WriteOptions = {}): string => new Writer(operators, name).write({ term: t, max: 1200 });
+/** The same without quotes, for people: it may read as another term. */
+export const write = (t: Term, { operators = standard, name }: WriteOptions = {}): string => new Writer(operators, name, s => s).write({ term: t, max: 1200 });
+/** The same as `writeq` without operators: `1 + 2` is `+(1,2)`. */
+export const writeCanonical = (t: Term, { name }: Omit<WriteOptions, 'operators'> = {}): string => new Writer(undefined, name).write({ term: t, max: 1200 });
 /** `X = t`, in which t is an operand of `=`. */
-export const writeBinding = (x: string, t: Term, { operators = standard, name }: WriteOptions = {}): string => write(() => `${x} = ${new Writer(operators, name).operand(t, 699)}`);
+export const writeBinding = (x: string, t: Term, { operators = standard, name }: WriteOptions = {}): string => `${x} = ${new Writer(operators, name).write({ term: t, max: 699, operand: true })}`;
 
 /** Names for variables that have none: _A, _B … in the order in which they appear. */
 export function naming(): (v: Var) => string {

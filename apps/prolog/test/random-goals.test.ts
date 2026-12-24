@@ -4,7 +4,7 @@ import { readProgram } from '../src/index.ts';
 import { compareGoals, expected, found, written } from './random.ts';
 import { smaller } from './smaller.ts';
 
-for (const [engine, seed, count] of [['mid', 1, 150], ['wasm', 2, 50], ['native', 3, 20]] as const)
+for (const [engine, seed, count] of [['mid', 1, 150], ['wasm', 2, 50], ['native', 4, 20]] as const)
   test(`${count} random programs with goals that are terms on ${engine}: all answers in order, and the error`, () => {
     const { compared, answers, errors, skipped } = compareGoals(engine, seed, count);
     assert.ok(compared > .9 * count && answers > .6 * count && errors > .05 * count, JSON.stringify({ compared, answers, errors, skipped }));

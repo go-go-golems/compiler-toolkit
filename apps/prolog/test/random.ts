@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { answers, compile, engines, optimize, readProgram, Uncaught, writeq } from '../src/index.ts';
-import type { Clause, Options, Term, Var } from '../src/index.ts';
+import { answers, compile, engines, optimize, readProgram, Uncaught, write, writeCanonical, writeq } from '../src/index.ts';
+import type { Clause, Options, Tell, Term, Var } from '../src/index.ts';
 import { cmp, con } from '../src/cells.ts';
 import { vars } from '../src/clauses.ts';
 import { watched } from './collector.ts';
@@ -89,7 +89,7 @@ export function compare(engine: keyof typeof engines, seed: number, count: numbe
 }
 
 // ---------------------------------------------------------------------------------------------------- goals that are terms
-/** Programs in layers again, as texts, with goals that are terms, call/N, missing predicates, errors, catch/3, findall/3, a recursion r/3, and answers s/1 that wait. */
+/** Programs in layers again, as texts, with goals that are terms, call/N, built-in predicates, output, missing predicates, errors, catch/3, findall/3, a recursion r/3, and answers s/1 that wait. */
 export function sources(next: () => number): () => { source: string; goal: string } {
   const int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]): T => xs[int(xs.length)];
   const list = (n: number, f: () => string) => Array.from({ length: n }, f);
@@ -109,8 +109,42 @@ export function sources(next: () => number): () => { source: string; goal: strin
     return x < .47 ? pick(['a', 'foo(1, 2)', '- a', '(9999 * 9999)', 'f(X)', '- X']) : `(${expression(d - 1)} ${pick(['+', '-', '*', '//', 'mod', 'rem'])} ${expression(d - 1)})`;
   };
   const comparison = () => `${expression(1)} ${pick(['<', '=:=', '>=', '=\\='])} ${expression(1)}`;
+  /**
+   * A goal of a built-in predicate. Mostly a test in front of it makes sure that it gets what it needs, or nearly every program would
+   * end with an error. The order of two variables without a value is left to each system, so only ground terms are ordered.
+   */
+  const v = () => pick(vs), when = (test: string, goal: string) => `( ${test} -> ${goal} ; true )`, sure = (test: string, goal: string) => next() < .93 ? when(test, goal) : goal;
+  const items = () => `[${list(int(5), () => pick([v(), '1', '2', 'a', 'b', 'f(a, 1)'])).join(', ')}]`, name = () => pick(['f', 'a', 'b', '1']);
+  const builtins = [
+    () => { const a = term(2), b = term(2); return when(`ground(${a}-${b})`, next() < .5 ? `compare(O, ${a}, ${b}), ${v()} = O` : `${a} ${pick(['@<', '@>', '@=<', '@>='])} ${b}`); },
+    () => `${term(2)} ${pick(['==', '\\==', '\\='])} ${term(2)}`,
+    () => { const l = items(); return when(`ground(${l})`, `sort(${l}, ${pick([v(), v(), items()])})`); },
+    () => { const x = v(); return next() < .5 ? sure(`nonvar(${x})`, `functor(${x}, ${v()}, ${v()})`) : `functor(_, ${name()}, 0), ${sure(`var(${x})`, `functor(${x}, ${pick(['f', 'a'])}, ${pick(['0', '1', '2', '3'])})`)}`; },
+    () => { const x = v(); return sure(`compound(${x})`, `arg(${pick(['0', '1', '1', '2', '2', '3'])}, ${x}, ${term(1)})`); },
+    () => { const x = v(); return next() < .5 ? sure(`nonvar(${x})`, `${x} =.. ${v()}`) : `${v()} =.. ${pick([`[f|${items()}]`, `[f, ${term(1)}, ${term(1)}]`, `[${name()}]`])}`; },
+    () => `copy_term(${term(2)}, ${pick([v(), v(), term(2)])})`,
+    () => `unify_with_occurs_check(${term(2)}, ${term(2)})`,
+    () => `${pick(['ground', 'compound', 'callable', 'number', 'atomic'])}(${v()})`,
+    () => { const t = term(2); return when(`ground(${t})`, `${pick(['write', 'writeq', 'print', 'write_canonical'])}(${t})`); },
+    () => { const x = v(); return sure(`integer(${x})`, `${v()} is ${pick(['abs', 'sign', '+'])}(${x}) ${pick(['+', '*', 'div'])} ${pick([`min(${x}, 3)`, `max(${x}, 1)`, '2'])}`); },
+  ];
+  /** Predicates of a library in the textbook's system. A list without an end can have endless answers, so only one argument is unknown. */
+  const lists = [
+    () => next() < .5 ? `append(${v()}, ${v()}, ${items()})` : `append(${items()}, ${items()}, ${v()})`,
+    () => `member(${term(1)}, ${items()})`, () => `length(${items()}, ${pick([v(), '2'])})`, () => `reverse(${items()}, ${pick([v(), items()])})`, () => `select(${term(1)}, ${items()}, ${v()})`,
+    () => `maplist(${pick(['atom', 'var', '=(X)', 'p0', 'q0'])}, ${items()})`, () => `maplist(${pick(['=', 'compare(<)', 'p0', 'copy_term'])}, ${items()}, ${v()})`,
+  ];
+  /** A program with one of these can make every name. If it also runs terms as goals, all of the library is compiled with it, which takes time. */
+  const texts = [
+    () => { const x = v(); return sure(`atom(${x})`, pick([`atom_length(${x}, ${pick([v(), '1'])})`, `atom_chars(${x}, ${pick([v(), items()])})`, `atom_codes(${x}, ${v()})`, `char_code(${x}, ${v()})`])); },
+    () => { const x = v(); return sure(`var(${x})`, pick([`atom_chars(${x}, [${name() === '1' ? 'b' : 'a'}, b])`, `atom_codes(${x}, [97])`, `char_code(${x}, 98)`, `number_chars(${x}, ['1', '2'])`])); },
+    () => { const x = v(); return sure(`integer(${x})`, `number_chars(${x}, ${pick([v(), items()])})`); },
+  ];
+  /** the built-in predicates of the program: a few, because each one makes it larger */
+  let some: (() => string)[] = [];
   /** a goal of layer l with at most d constructs around each other */
   const goal = (l: number, d: number): string => {
+    if (next() < .1) return pick(some)();
     const x = next(), g = () => goal(l, d - 1), v = 'G' + ++fresh;
     /** a goal whose cuts are local: often with something behind the cut */
     const own = () => next() < .4 ? `${next() < .4 ? '!' : g()}, ${g()}` : g();
@@ -139,6 +173,7 @@ export function sources(next: () => number): () => { source: string; goal: strin
   };
   return () => {
     const out: string[] = [];
+    some = [pick(builtins), pick(next() < .5 ? builtins : lists), pick(next() < .1 ? texts : builtins)];
     for (let l = 0; l < 4; l++) for (const p of ['p', 'q']) {
       const n = arity[p + l] = 1 + int(3);
       // First a clause that calls something and fails: only the clauses behind it read what it leaves alone.
@@ -147,8 +182,8 @@ export function sources(next: () => number): () => { source: string; goal: strin
         out.push(`${p + l}(${list(n, () => term(2)).join(', ')})${next() < .25 ? '' : ' :- ' + [...next() < .15 ? [comparison(), '!'] : [], ...list(1 + int(l ? 4 : 2), () => goal(l, 3))].join(', ')}.`);
     }
     // Most of the recursion only builds terms, on the way down and on the way back, so that it seldom fails at once.
-    const some = (n: number) => list(int(n), () => next() < .3 ? goal(2, 1) : `${pick(vs)} = ${term(2)}`), head = (x: string) => next() < .8 ? x : term(1);
-    out.push(`r(0, ${head('X')}, ${head('Y')}).`, `r(N, ${head('X')}, ${head('Y')}) :- ${['N > 0', ...next() < .5 ? ['!'] : [], 'M is N - 1', ...some(2), `r(M, ${term(2)}, ${term(2)})`, ...some(3)].join(', ')}.`);
+    const several = (n: number) => list(int(n), () => next() < .3 ? goal(2, 1) : `${pick(vs)} = ${term(2)}`), head = (x: string) => next() < .8 ? x : term(1);
+    out.push(`r(0, ${head('X')}, ${head('Y')}).`, `r(N, ${head('X')}, ${head('Y')}) :- ${['N > 0', ...next() < .5 ? ['!'] : [], 'M is N - 1', ...several(2), `r(M, ${term(2)}, ${term(2)})`, ...several(3)].join(', ')}.`);
     // Answers of findall/3 wait while the run goes back into a catch/3, and there it throws. What s/1 collects is always an answer of the program.
     const caught = (d: number): string => `catch(( ${pick(vs)} = ${term(1)} ; ${d && next() < .5 ? caught(d - 1) : goal(1, 1)} ; ${pick(['throw(a)', 'X is a', goal(1, 1)])} ), ${pick(['_', 'a', 'E'])}, ( ${goal(1, 1)} ))`;
     out.push(`s(L) :- findall(${term(2)}, ( ${next() < .3 ? `${goal(1, 1)}, ` : ''}${caught(1)}${next() < .3 ? `, ${caught(0)}` : ''} ), L).`);
@@ -163,26 +198,28 @@ export function written({ clauses, goals }: Program): string {
   return [...clauses.map(c => writeq(c.body.length ? cmp(':-', c.head, conjunction(c.body)) : c.head) + '.'), '?- ' + writeq(conjunction(goals)) + '.'].join('\n');
 }
 const most = 30;
-/** what the textbook's complete system answers, or a reason why there is nothing to compare */
+/** what the textbook's complete system answers and writes, or a reason why there is nothing to compare */
 export function expected(p: Program): string[] | string {
   const system = new Prolog.System({ limit: 20000 }), goals = collected(p.goals), lines = written({ ...p, goals }).split('\n?- ');
-  try { system.load(p.clauses.length ? lines[0] : ''); } catch { return 'refused by the reference'; }
+  try { system.load(':- use_module(library(lists)).\n' + (p.clauses.length ? lines[0] : '')); } catch { return 'refused by the reference'; }
   let run: ReturnType<typeof system.ask>;
   try { run = system.ask(lines.at(-1)!, { answers: most }); } catch (e) { if (!/cyclic term/.test((e as Error).message)) throw e; return 'a term that contains itself'; }
   if (run.end === 'stopped') return 'no end';
   const values = run.answers.map(a => a.filter(([name]) => name === 'R').map(([, t]) => t));
   if (values.flat().some(hasCycle)) return 'a term that contains itself';
   const error = run.end === 'error' ? ['error ' + text([run.error])] : [];
-  return error.some(e => e.includes('…')) ? 'a term that contains itself' : [...values.map(text), ...error];
+  return error.some(e => e.includes('…')) ? 'a term that contains itself' : [...values.map(text), ...error, ...run.output ? ['writes ' + run.output] : []];
 }
-/** what the compiled program answers, `trap` at the end if the engine stops it, or a reason why there is nothing to compare */
+/** what the compiled program answers and writes, `trap` at the end if the engine stops it, or a reason why there is nothing to compare */
 export function found(p: Program, engine: string, options: Options, optimized: boolean, seen?: Seen): string[] | string {
   const c = compile(p.clauses, collected(p.goals), { ...small, ...options }), last = (xs: Term[]) => text(xs.slice(-1));
   if (optimized) optimize(c);
   const e = options.watch ? watched(c, seen) : engines[engine](c.program, c.at.end);
-  try { return answers(c, e, most).map(last); }
+  let output = '';
+  const tell: Tell = (how, t) => { output += how === 'write' ? write(t) : how === 'writeq' ? writeq(t) : writeCanonical(t); }, writes = () => output ? ['writes ' + output] : [];
+  try { return [...answers(c, e, most, tell).map(last), ...writes()]; }
   catch (x) {
-    if (x instanceof Uncaught) return [...x.found.map(last), 'error ' + text([x.term])];
+    if (x instanceof Uncaught) return [...x.found.map(last), 'error ' + text([x.term]), ...writes()];
     const { message } = x as Error;
     return CYCLE.test(message) ? message : ['trap ' + message];
   } finally { e.close(); }
@@ -207,8 +244,8 @@ export function compareGoals(engine: string, seed: number, count: number, more: 
       assert.fail(`${engine}, program ${i} of seed ${seed}, ${JSON.stringify(options)}${optimized ? ' optimized' : ''}\n${written(least)}\nwant ${same(r.want)}\ngot  ${same(r.got)}`);
     }
     out.compared++;
-    out.answers += got.length;
-    if (got.at(-1)?.startsWith('error')) out.errors++;
+    out.answers += got.filter(x => !x.startsWith('writes ')).length;
+    if (got.some(x => x.startsWith('error '))) out.errors++;
   }
   return out;
 }

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { check, compile, prolog, readProgram, SourceError } from '../src/index.ts';
 import { cmp, con, variable } from '../src/cells.ts';
 import type { Clause, Term } from '../src/cells.ts';
-import { keyOf, refusal } from '../src/clauses.ts';
+import { args, keyOf, refusal } from '../src/clauses.ts';
 import { SUMMARIES } from '../src/library.ts';
 import { library, link } from '../src/link.ts';
 import { ask, small } from './conform.ts';
@@ -32,20 +32,32 @@ test('a goal that is a term can reach the predicates whose names occur in terms,
   const text = 'p(q).\np(X) :- X = r(1).\nq.\nq(_).\nq(_, _) :- s.\nr(_).\ns.\nt.\nu(t).\nv(X) :- X.';
   const own = (goal: string) => { const { predicates, callable } = linked(text, goal); return [[...predicates.keys()].filter(k => /^[a-z]\//.test(k)), [...callable]].map(x => x.sort().join(' ')); };
   assert.deepEqual(own('p(X)'), ['p/1', '']);
-  assert.deepEqual(own('p(X), call(X)'), ['p/1 q/0 q/1 q/2 r/1 s/0', '$none/1 call/1 q/0 q/1 q/2 r/1']);
-  assert.deepEqual(own('v(w)'), ['v/1', '$none/1 call/1']);
-  assert.deepEqual(own('v(true), X = (v ; u)'), ['t/0 u/1 v/1', '$none/1 call/1 t/0 true/0 u/1 v/1']);
+  // callable/1 is there because the library has the term type_error(callable, _).
+  assert.deepEqual(own('p(X), call(X)'), ['p/1 q/0 q/1 q/2 r/1 s/0', '$none/1 call/1 callable/1 q/0 q/1 q/2 r/1']);
+  assert.deepEqual(own('v(w)'), ['v/1', '$none/1 call/1 callable/1']);
+  assert.deepEqual(own('v(true), X = (v ; u)'), ['t/0 u/1 v/1', '$none/1 call/1 callable/1 t/0 true/0 u/1 v/1']);
+});
+
+test('a program that makes names and calls terms can reach every predicate', () => {
+  const text = 'p(X) :- atom_codes(A, "p"), X = A.\nq(G) :- call(G, 1).\nr(_).\ns.', all = [...library().map(c => keyOf(c.head)).filter(k => !k.startsWith('$')), 'p/1', 'q/1', 'r/1', 's/0'];
+  assert.equal(linked(text, 'p(X)').callable.size, 0);
+  assert.ok(!linked(text, 'q(a)').callable.has('r/1'));
+  for (const goal of ['p(X), q(X)', 'q(X), p(X)']) assert.deepEqual([...linked(text, goal).callable].filter(k => !k.startsWith('$')).sort(), [...new Set(all)].sort());
+  assert.equal(ask('word(tea, 1). word(bob, 2).', 'atom_codes(A, [0\'w, 0\'o, 0\'r, 0\'d]), call(A, X, 2)').got, 'A = word, X = bob');
+  assert.equal(ask('', 'atom_chars(A, [n, o]), call(A, 1)').got, 'error existence_error(procedure,no/1)');
 });
 
 test('the library can be looked at', () => {
-  assert.deepEqual(prolog.library.get('call/2'), { summary: 'Run a goal with one more argument.' });
-  assert.deepEqual(['is/2', 'once/1', ';/2', '$goal/2', 'append/3'].map(k => prolog.library.has(k)), [true, true, true, false, false]);
+  assert.deepEqual(prolog.library.get('call/2'), { summary: 'Run a goal with one more argument.', replaceable: false });
+  assert.equal(prolog.library.get('append/3')!.replaceable, true);
+  assert.deepEqual(['is/2', 'once/1', ';/2', '$goal/2', 'append/3'].map(k => prolog.library.has(k)), [true, true, true, false, true]);
 });
 
 test('the library is complete, and calls nothing that a program can define', () => {
   const heads = new Set(library().map(c => keyOf(c.head))), syntax = [',/2', ';/2', '->/2', '!/0'];
   assert.deepEqual([...heads].filter(k => !k.startsWith('$')).sort(), Object.keys(SUMMARIES).filter(k => !syntax.includes(k)).sort());
-  for (const { body } of library()) for (const g of body) assert.ok(refusal(keyOf(g)), keyOf(g));
+  const inside = (g: Term): Term[] => ['->/2', ';/2', ',/2', '\\+/1', 'call/1'].includes(keyOf(g)) ? args(g).flatMap(inside) : [g];
+  for (const { head, body } of library()) for (const g of body.flatMap(inside)) assert.ok(g.type === 'var' || refusal(keyOf(g)) || keyOf(g) === keyOf(head), `${keyOf(head)} calls ${keyOf(g)}`);
 });
 
 test('a dynamic predicate without clauses fails', () => {

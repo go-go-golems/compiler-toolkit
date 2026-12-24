@@ -12,22 +12,27 @@ import { verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
 import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
-import { analyse, args, bounds, cells, check, checkGoals, COMPARE, expressions, has32, isCall, isFunction, isList, keyOf, parts, refusal, TESTS, vars, within } from './clauses.ts';
+import { compute, isInline, isTotal } from './arithmetic.ts';
+import { analyse, args, cells, check, checkGoals, COMPARE, expressions, isCall, isList, keyOf, parts, refusal, TESTS, vars } from './clauses.ts';
 import type { Rule } from './clauses.ts';
 import { collector, slotTable } from './collect.ts';
 import type { Slot } from './collect.ts';
+import { DIRECT } from './direct.ts';
+import type { Direct, Func } from './direct.ts';
 import { SourceError } from './errors.ts';
-import { arityOf, goals as goalFunctions, SYM, table } from './goals.ts';
+import { goals as goalFunctions } from './goals.ts';
 import type { Goals } from './goals.ts';
 import { BOUND } from './library.ts';
 import { link, split } from './link.ts';
-import { areas, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, library, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
-import type { Options } from './machine.ts';
+import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, library, MARGIN, NOTE, program, unboxed } from './machine.ts';
+import type { Needs, Options } from './machine.ts';
+import { names as nameFunctions, SYM, tables } from './names.ts';
 import { side } from './side.ts';
+import { terms as termFunctions } from './terms.ts';
+import { walks } from './walk.ts';
 
 interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
 /** functions whose second argument must not be 0 */
-const DIVISION = new Set(['///2', 'rem/2', 'mod/2']);
 /** what the switch on A1 has found out about it */
 type Known =
   | { kind: 'list' }
@@ -60,8 +65,9 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   for (const key of options.dynamic ?? []) if (refusal(key)) throw new SourceError(`${key}: ${refusal(key)}`);
   const { predicates, callable, query, unknown } = link(clauses, goals, options);
   /** Does the run need the names of functors and atoms? A goal that is a term does, and an error of arithmetic can name any of them. */
-  const named = callable.size > 0 || [...predicates.values()].flat().some(c => c.body.some(g => expressions(g).length));
-  const { p, at, rt, watch, close } = program(options, named), symbols = new Symbols(), preds = new Map<string, Predicate>();
+  const goalsOf = [...predicates.values()].flat().flatMap(c => c.body), has = (test: (key: string, g: Term) => boolean) => goalsOf.some(g => test(keyOf(g), g));
+  const needs: Needs = has(key => DIRECT[key]?.needs === 'texts') ? 'texts' : callable.size > 0 || has((key, g) => expressions(g).length > 0 || DIRECT[key]?.needs === 'rows') ? 'rows' : undefined;
+  const { p, at, rt, watch, close } = program(options, needs), symbols = new Symbols(), preds = new Map<string, Predicate>();
   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
   /** A transfer on RV32 has eight registers for its arguments. The arguments of a predicate that are left go through memory. */
   const most = 8 - head.length;
@@ -88,10 +94,14 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   // A goal that is a term finds a predicate through its row in the symbol table: the slot of a function `p/n *`, which has
   // the same parameters for all predicates and takes the arguments out of the goal.
   const guarded = preds.get('$catch/4')?.rules[0], frame = guarded && [...guarded.slots].find(([v]) => v.name === 'Frame')![1];
-  const out = side(p, rt, at, symbols, guarded && { slot: guarded.next[0], word: frame! }), lib: Goals = goalFunctions(p, rt, at, symbols, out);
+  const out = side(p, rt, at, symbols, guarded && { slot: guarded.next[0], word: frame! }), lib: Goals = goalFunctions(p, rt, at, symbols, out, has(key => key === '$functor/3'));
+  symbols.rows = at.symbols;
   /** what the code behind a table slot reads: for the collector */
   const live = new Map<number, Slot>(), reclaim = p.declare('$collect', ['i32'], ['i32']);
   const slots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));
+
+  const nameLib = nameFunctions(p, rt, at, symbols, out, () => slots.get('$none/1') ?? 0), termLib = termFunctions(p, rt, at, symbols, nameLib), walkLib = walks(p, rt, at, symbols, out, nameLib);
+  const direct = (f: Func): number => f in walkLib ? walkLib[f as keyof typeof walkLib] : f in termLib ? termLib[f as keyof typeof termLib] : nameLib[f as keyof typeof nameLib];
 
   // -------------------------------------------------------------------------------------------------- transfers
   const contSig = p.typeIndex([...head], ['i32']), retrySig = p.typeIndex([], ['i32']);
@@ -279,33 +289,13 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       c.branchOut(c.word(at.error), thrown);
       return n;
     };
-    if (term !== t || all.some(x => x.type !== 'var' && !isFunction(x))) return ask();
-    if (all.every(x => x.type === 'con' || x.type === 'cmp' && has32(bounds(x)) && !DIVISION.has(keyOf(x)))) return fast(c, s, t, thrown);     // 3 * 4: nothing can go wrong
+    if (term !== t || !all.every(isInline)) return ask();
+    const code = (wrong: Label) => compute(c, t, v => integer(c, s.vals.get(v as Var)!, wrong), wrong);
+    if (all.every(x => x.type !== 'var' && isTotal(x))) return code(thrown);             // 3 * 4: nothing can go wrong
     const slow = c.cold(() => c.label('slow')), have = c.label('number', ['i32']);
-    c.goto(have, fast(c, s, t, slow));
+    c.goto(have, code(slow));
     cold.push(() => { c.bind(slow); c.goto(have, ask()); });
     return c.bind(have)[0];
-  }
-  function fast(c: Emit, s: At, t: Term, slow: Label): V {
-    const b = c.b;
-    if (t.type === 'con') return c.i(t.value as number);
-    if (t.type === 'var') return integer(c, s.vals.get(t)!, slow);
-    const [x, y] = args(t).map(a => fast(c, s, a, slow));
-    // Intermediate results may have 32 bits. Only what can have more is tested: X - 1 cannot.
-    const exact = (op: 'add' | 'sub' | 'mul', x: V, y: V) => { if (!has32(bounds(t))) c.branchOut(b[`i32.${op}_overflow`](x, y), slow); return b[`i32.${op}`](x, y); };
-    if (DIVISION.has(keyOf(t))) c.need(y, slow);
-    switch (keyOf(t)) {
-      case '-/1': return exact('sub', c.i(0), x);
-      case '+/2': return exact('add', x, y);
-      case '-/2': return exact('sub', x, y);
-      case '*/2': return exact('mul', x, y);
-      case '///2':
-        if (within(args(t)[0])[0] === -(2 ** 31)) c.branchOut(b['i32.and'](c.eq(x, -(2 ** 31)), c.eq(y, -1)), slow);
-        return b['i32.div_s'](x, y);
-      case 'rem/2': return b['i32.rem_s'](x, y);
-      case 'mod/2': return modulo(c, x, y);
-    }
-    throw Error(keyOf(t) + ' is not a function here');
   }
   /** `fail`: where to go on if the goal has no answer. `thrown`: after an error, whose catcher is the newest choice point by then. `full`: if memory is full */
   function inline(c: Emit, s: At, r: Rule, g: Term, fail: Label, thrown: Label, full: Label) {
@@ -351,9 +341,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         if (caught) c.setWord(at.error, c.i(0));
         return match(c, s, r, x, c.load(first), fail);
       }
-      case '$no_list/1':
-        c.set(G.h, s.h);
-        return c.branchOut(c.call(out.partial, build(c, s, x)), fail);
+      case '$room/1': return ask(c, s.h, b['i32.shr_u'](build(c, s, x), c.i(1)), full);      // so many elements of a list: 8 bytes each
       case '=/2': {
         const [t, v] = x.type === 'var' && !(y.type === 'var' && !s.vals.has(y)) ? [y, x] : [x, y];
         return match(c, s, r, t, build(c, s, v), fail);
@@ -402,6 +390,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         return;
       }
     }
+    if (DIRECT[key]) return directly(c, s, r, g, DIRECT[key], fail, thrown);
     if (g.type === 'cmp' && g.name === '$add') return add(c, s, r, x, args(g).slice(1), fail);
     if (g.type === 'cmp' && COMPARE[g.name]) {
       return c.need(b[COMPARE[g.name]](number(c, s, x, thrown), number(c, s, y, thrown)), fail);
@@ -409,9 +398,20 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const z = c.deref(build(c, s, x)), kind = b['i32.and'](z, c.i(15));
     const holds: Record<string, () => V> = {
       'var/1': () => c.eq(c.tag(z), REF), 'nonvar/1': () => c.tag(z), 'atomic/1': () => c.eq(c.tag(z), IMM),
-      'atom/1': () => c.eq(kind, ATOM), 'integer/1': () => c.eq(kind, INT),
+      'atom/1': () => c.eq(kind, ATOM), 'integer/1': () => c.eq(kind, INT), 'number/1': () => c.eq(kind, INT), 'float/1': () => c.i(0),
+      'compound/1': () => b['i32.lt_u'](c.add(c.tag(z), -1), c.i(2)), 'callable/1': () => b['i32.or'](b['i32.lt_u'](c.add(c.tag(z), -1), c.i(2)), c.eq(kind, ATOM)),
     };
     c.need(holds[key](), fail);
+  }
+  /** a goal that is a call of a function of the machine (direct.ts) */
+  function directly(c: Emit, s: At, r: Rule, g: Term, { kind, func, writes, holds = (c, n) => c.eq(n, 1) }: Direct, fail: Label, thrown: Label) {
+    const all = args(g), xs = (kind === 'value' ? all.slice(1) : all).map(t => build(c, s, t));
+    if (writes) c.set(G.h, s.h);
+    const n = c.call(direct(func), ...xs);
+    if (writes) s.h = c.get(G.h);
+    if (kind === 'value') { c.need(n, thrown); return match(c, s, r, all[0], n, fail); }
+    if (fail !== thrown) c.branchOut(c.eq(n, 2), thrown);
+    c.need(holds(c, n), fail);
   }
   /** If the heap has no room for so many bytes, the next call has to collect. */
   function ask(c: Emit, h: V, bytes: V, full: Label) {
@@ -491,6 +491,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       const goal = c.deref(xs[0]);
       c.set(G.goal, goal);
       jumpTo(c, c.load(c.call(lib.row, goal), SYM.slot), contSig, ...lead(s.h));
+    } else if (keyOf(call) === '$tell/2') {               // the whole state is in memory, as at every call: the run can stop here
+      c.set(G.h, s.h);
+      xs.forEach((x, i) => c.store(c.i(at.args), x, 4 * i));
+      c.ret(c.i(3));
     } else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...given(c, xs));
   }
   /** the words of the environment that hold a value when chunk k begins, and that it or a later one reads */
@@ -664,6 +668,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     c.setWord(at.error, c.i(0));
     return c.b.call_indirect(c.load(c.get(G.b), CHOICE.alt), { sig: retrySig, table: 0, ty: 'i32' });
   });
+  const tells = [...predicates.values()].some(clauses => clauses.some(({ body }) => body.some(g => keyOf(g) === '$tell/2')));
+  const resume = tells ? exported('resume', [], c => c.b.call_indirect(...lead(c.get(G.h)), c.get(G.cp), { sig: contSig, table: 0, ty: 'i32' })) : undefined;
   exported('heap', [], c => c.b['i32.sub'](c.get(G.h), c.i(at.heap)));
   /** the first answer n times over, for measurements */
   exported('bench', ['i32'], (c, n) => {
@@ -671,7 +677,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     c.goto(loop, n, c.i(0));
     const [k, sum] = c.bind(loop);
     c.need(k, out);
-    c.goto(loop, c.add(k, -1), c.add(sum, c.call(start)));
+    const [result] = resume === undefined ? [c.call(start)] : c.loop('piece', [c.call(start)], ([x], done) => { c.need(c.eq(x, 3), done); return [c.call(resume)]; });
+    c.goto(loop, c.add(k, -1), c.add(sum, result));
     c.seal(loop);
     c.bind(out);
     return sum;
@@ -679,7 +686,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
 
   if (collect) collector(p, rt, at, { collect: reclaim, query: query.length, full: out.full, first, stress, watch }); else p.define(reclaim, b => b.ret(b['i32.const'](0)));
   live.set(p.tableIndex('$answer'), { arity: 0, live: [], raw: [] });
-  if (named) p.datas.push({ at: at.symbols, bytes: table(symbols, slots, at) });
+  if (needs) p.datas.push(...tables(symbols, slots, at, needs === 'texts'));
   close(slotTable(live, p.table.length, at.info, stress));
   const { module, ir, features, names } = p.finish();
   ir.apply(tk.seq(tk.std.verifySSA, verifyMid));

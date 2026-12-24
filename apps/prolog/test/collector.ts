@@ -79,5 +79,5 @@ export function watched(c: Compiled, seen: Seen = { collections: 0, cells: 0, ke
     return 0;
   };
   const { exports } = instantiateWeb(wasmBinary(c.program), { prolog: { watch } }) as { exports: any };
-  return { start: exports.start, redo: exports.redo, bench: exports.bench, heap: exports.heap, memory: () => new DataView(exports.memory.buffer), close() {} };
+  return { start: exports.start, redo: exports.redo, resume: exports.resume, bench: exports.bench, heap: exports.heap, memory: () => new DataView(exports.memory.buffer), close() {} };
 }

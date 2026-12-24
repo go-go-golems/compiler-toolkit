@@ -212,14 +212,15 @@ export function circuit() {
     return (op.p ? x[op.p - 1] : 0) - (op.m ? x[op.m - 1] : 0);
   };
 
-  const three = (e: any) => e.kind in LAWS;
+  const three = (e: any) => e.currents || e.kind in LAWS;
 
   /**
    * the currents of a part with three ends at u and w, and how
    * fast each of them grows with both
    */
   const flows = (e: any, u: number, w: number) => {
-    const I = (u: number, w: number) => LAWS[e.kind](e.v, u, w);
+    const law = e.currents ?? LAWS[e.kind];
+    const I = (u: number, w: number): number[] => law(e.v, u, w);
     const d = 1e-6;
     const mid = I(u, w);
     const [u0, u1] = [I(u - d, w), I(u + d, w)];
@@ -273,6 +274,18 @@ export function circuit() {
     /** a pentode with its screen at v.vs: plate, grid, cathode */
     P: (p: string, g: string, k: string, v: any = DEVICES.pentode) =>
       add('P', p, k, v, { g: node(g) }),
+    /**
+     * a device of the test's own, between a and b with the control
+     * g: its law for the compiler, and its currents for this one
+     */
+    device: (
+      a: string,
+      g: string,
+      b: string,
+      v: any,
+      law: { kind: string },
+      currents: (v: any, u: number, w: number) => number[]
+    ) => add(law.kind, a, b, v, { g: node(g), law, currents }),
     /** an ideal transformer: n turns a–b for one turn c–d */
     X: (a: string, b: string, c: string, d: string, n: number) =>
       add('X', a, b, n, { p: node(c), m: node(d) }),

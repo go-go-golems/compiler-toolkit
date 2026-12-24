@@ -66,3 +66,7 @@ A simulator writes one equation per node, then solves the system for every sampl
 
 - A device has one set of trial settings for its pivots, chosen where such parts work: at rest, hard on, hard off and turned around. A part with unusual numbers may need others.
 - Pivot checks at twelve settings can be too strict for circuits near instability. None of the examples is refused.
+
+## 2026-12-24: laws as text
+
+The last two decisions on devices changed with [CTK-CIRCUIT-003](../../../24/CTK-CIRCUIT-003--device-laws-in-two-syntaxes-with-derived-slopes/design-doc/01-one-tree-two-syntaxes-three-slopes.md). A new device is a text and no longer a function that returns currents and slopes: the slopes are derived. The trial settings for pivots and the rule for the steps are part of that text, and a part can bring a law of its own.

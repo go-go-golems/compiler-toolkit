@@ -1,4 +1,5 @@
 export * from './kernel.ts';
+export * from './laws/index.ts';
 export * from './netlist.ts';
 export * from './passes.ts';
 export * from './levels.ts';

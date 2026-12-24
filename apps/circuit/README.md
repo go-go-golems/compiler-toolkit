@@ -96,7 +96,7 @@ For the shaders, whose numbers have 24 bits, resistor currents are unknowns of t
 
 A part with three ends takes a control `g` beside its ends `a` and `b`, and its numbers in `v`: `{ kind: 'Q', a: collector, b: emitter, g: base, v: { Is: 1e-14, bf: 200, br: 2, va: 75 } }`. With `p: true` all voltages and currents are turned around, for a PNP transistor or a P-channel JFET. Each number is a knob of its own (`Q3.bf`), so another transistor of the same polarity compiles nothing. A netlist that lacks one is refused: `Q3: it lacks the number va (Early voltage)`.
 
-[`devices.ts`](src/devices.ts) has the laws: Ebers and Moll with the Early effect, the square law, Koren's triode, and his pentode with a screen at a fixed voltage and a simpler knee. A law gives up to three currents and how fast each of them grows with the two voltages from the control. In the loop, every current is the plane that touches it at the last guess.
+[`laws/devices.ts`](src/laws/devices.ts) has the laws as text: Ebers and Moll with the Early effect, the square law, Koren's triode, and his pentode with a screen at a fixed voltage and a simpler knee. A law gives up to three currents. In the loop, every current is the plane that touches it at the last guess, and its slopes are derived from the formula ([below](#a-device-of-your-own)).
 
 A small signal sees only these slopes. `slopesOf(parts, volts)` returns them, for diodes too, at the voltages where the circuit rests, as the knobs that a plane kernel asks for.
 
@@ -148,11 +148,77 @@ for (const bf of [50, 200, 800]) {
 // 800 2.17 9.48
 ```
 
+## A device of your own
+
+The law of a device is a short text. This one is a MOSFET that turns on above a threshold, and conducts in both directions:
+
+```js
+import {
+  compiler, Engine, knobsOf, parseLaws, printLaw, simulate,
+} from '@go-go-golems/ctk-circuit';
+
+const [mosfet] = parseLaws(`
+device M "MOSFET" (drain, source, gate) {
+  param k  "size of the current"
+  param Vt "threshold"
+  on(v) = pos(v - Vt)^2
+  I(drain, source) = k * (on(V(gate, source)) - on(V(gate, drain)))
+}`);
+
+// 9 V, 1 kΩ at the drain, and the input straight at the gate
+const v = { k: 2e-3, Vt: 1.5 };
+const net = {
+  names: ['0', 'in', 'supply', 'out'],
+  parts: [
+    { kind: 'V', a: 1, b: 0, v: 'signal' },
+    { kind: 'V', a: 2, b: 0, v: 9 },
+    { kind: 'R', a: 2, b: 3, v: 1e3 },
+    { kind: 'M', law: mosfet, a: 3, b: 0, g: 1, v },
+  ],
+};
+const g = compiler({ net, opts: { probe: ['out'] } });
+const engine = new Engine(g.get('opt').kernel, g.get('wasm'));
+const V0 = (t) => t; // one volt more with every step
+const o = { fs: 1, n: 5 };
+const { out } = simulate(engine, [knobsOf(net.parts)], { V0 }, o);
+console.log([...out[0][0]].map((x) => x.toFixed(2)).join(' '));
+// 9.00 9.00 8.50 4.50 1.00
+
+mosfet.params.map((p) => `${p.name}: ${p.what}`);
+// [ 'k: size of the current', 'Vt: threshold' ]
+printLaw(mosfet, 'scheme');
+```
+
+The last line gives the same law in the other syntax. `parseLaws` reads both, and tells them apart by the first parenthesis:
+
+```scheme
+(device M "MOSFET" (drain source gate)
+  (param k "size of the current")
+  (param Vt "threshold")
+  (define (on v) (expt (pos (- v Vt)) 2))
+  (current drain source (* k (- (on (V gate source)) (on (V gate drain)))))
+  (steps full))
+```
+
+| Item | Meaning |
+| --- | --- |
+| `device M "…" (a, b, g)` | its kind, what it is, and its three ends. The last one is the control `g` of a part |
+| `param k "…"` | a number that a part brings in `v`, and a knob |
+| `x = …`, `f(x, y) = …` | a value; a function, written out wherever it is used |
+| `I(a, b) = …` | the main current. `I(g, b)` and `I(g, a)` are optional |
+| `V(x, y)` | the voltage from one end to another |
+| `+ - * / ^`, `if x < y then … else …` | a power whose exponent is not a whole number needs a base above 0 |
+| `exp log sqrt abs pos softplus level` | `FUNCTIONS` says what each of them is; `VT` and `pi` are numbers |
+| `steps junction`, `plate` or `full` | how far a guess may move at once. Without it: `junction` if there is an exponential of a voltage, else `full` |
+| `trials (0, 0), (5, -4)` | `V(g, b)` and `V(g, a)` where pivots are tried. Without it: twelve general settings |
+
+A mistake is refused with its line and column: ``5:19: `Vth` is not defined here``. No slope is written anywhere. Every value in the law carries how fast it grows with each voltage it depends on ([`derive.ts`](src/laws/derive.ts)), on symbols for the loop and on numbers for `slopesOf`. A part that brings its law works in both analyses, crosses to a worker, and has the law in its cache key. `Q`, `J`, `T` and `P` can be given another law; the kinds without one, such as `R`, cannot.
+
 ## In a page
 
 Options decide what is folded in. `live(part, index)` says which values stay adjustable (all of them by default), `fixed: { fs, q }` folds in the step rate and the integration rule. The generated text keeps to 66 columns ([`fold.ts`](src/fold.ts)), because people read it.
 
-`npm run build -w apps/circuit` writes two files. `dist/circuit.cjs` is the whole compiler for a page or a worker. `dist/engine.cjs` (14 KB) only runs kernels that are already compiled: `structure(net, opts)` gives a key that two circuits share exactly when one kernel serves both, so turning a knob never compiles anything. `portable(net)` and `compileFor(source, target)` make a request and an answer that cross to a worker. `hasSimd()` says whether this engine runs the SIMD kernels.
+`npm run build -w apps/circuit` writes two files. `dist/circuit.cjs` is the whole compiler for a page or a worker. `dist/engine.cjs` (34 KB) only runs kernels that are already compiled, and has the laws for `slopesOf`: `structure(net, opts)` gives a key that two circuits share exactly when one kernel serves both, so turning a knob never compiles anything. `portable(net)` and `compileFor(source, target)` make a request and an answer that cross to a worker. `hasSimd()` says whether this engine runs the SIMD kernels.
 
 A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstract arithmetic ([`algebra.ts`](src/algebra.ts)). The interpreter runs them on numbers, the lowering on a Mid builder, the JavaScript printer on text. That is why the results agree to the bit, and why a SIMD lane has an exponential at all.
 
@@ -164,13 +230,14 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 - **Kernels** ([`kernels.test.ts`](test/kernels.test.ts)): each source runs as the JavaScript it is and compiled. They may differ in the last digits, because `Math.exp` is not this `exp`. Small sources probe the corners: helpers that write state under a condition, remainders, powers of negative numbers. Sources outside the subset have to be refused with the line and the reason.
 - **Random circuits** ([`random.test.ts`](test/random.test.ts)): networks of resistors, capacitors, coils, diodes and op amps that nobody designed, and random stages of transistors, JFETs and tubes. Both are compared over time, and over frequency around their resting point. `npm run -s fuzz -w apps/circuit -- 2000 1` runs two thousand of the first kind from number 1. With `stages` behind it, it runs the second kind, and `stages small` compares those over frequency.
 - **Small signals** ([`compile.test.ts`](test/compile.test.ts)): a stage at rest, fed with a tenth of a millivolt in time, has the gain and phase that the plane kernel gives with its slopes.
+- **Laws** ([`laws.test.ts`](test/laws.test.ts), [`slopes.test.ts`](test/slopes.test.ts), [`own-law.test.ts`](test/own-law.test.ts)): the four devices are the same in both syntaxes, and random laws survive being printed and read again. Every function and every device has the slopes that differences of its currents give. Two devices that come with their part agree with the reference simulator, which has their currents as functions.
 - **The rest** ([`compile.test.ts`](test/compile.test.ts)): what a request computes, what a page learns without compiling, where values are placed, and the last digits of `exp`, `log` and `sin`.
 
 `npm run test:gpu -w apps/circuit` runs the shaders of all twenty-four circuits on Chrome's software adapters and compares the numbers they write with 64-bit WebAssembly. It needs a browser, which `npm ci` does not install ([`gpu.mjs`](test/gpu.mjs) says how). `npm run -s bench -w apps/circuit` reports times and gates nothing.
 
 ## Limits
 
-- The parts are resistors, capacitors, coils, voltage and current sources, ideal transformers, diodes, op amps with or without rails, transistors, JFETs, triodes and pentodes. The capacitances inside a transistor or a tube are left to the netlist, and so is temperature.
+- The parts are resistors, capacitors, coils, voltage and current sources, ideal transformers, diodes, op amps with or without rails, transistors, JFETs, triodes, pentodes, and devices with three ends and a law of their own. The capacitances inside a transistor or a tube are left to the netlist, and so is temperature.
 - Newton's loop stops after 80 tries. An ideal source straight across a diode gives a large current instead of a refusal.
 - The largest number of samples per call (`block`, 1024) is fixed when compiling. Values at the knob level change only between calls, so a host that wants smooth knobs makes short calls.
 - Cache keys are specific to the analysis kind. Keep time and frequency kernels in separate caches. For frequency analysis, `sourceOf(net, opts)` selects `opts.source` or the first voltage source whose `ac` is nonzero or omitted. A change in that selection changes `structure(net, opts)`. A change to a live knob leaves the key alone.
@@ -184,7 +251,7 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 | --- | --- |
 | [`ir.ts`](src/ir.ts) | CK, the IR: one block, JavaScript meaning in every `eval`, leaves that name their rate |
 | [`net.ts`](src/net.ts), [`netlist.ts`](src/netlist.ts) | circuits as data, and the front end that eliminates |
-| [`devices.ts`](src/devices.ts) | the currents of transistors, JFETs and tubes, on symbols and on numbers |
+| [`laws/`](src/laws/index.ts) | the laws of devices: [`infix.ts`](src/laws/infix.ts) and [`scheme.ts`](src/laws/scheme.ts) read them, [`derive.ts`](src/laws/derive.ts) gives currents and slopes, [`devices.ts`](src/laws/devices.ts) has the four that are built in |
 | [`front.ts`](src/front.ts) | the front end for JavaScript kernels, on Acorn |
 | [`passes.ts`](src/passes.ts), [`levels.ts`](src/levels.ts) | folding, identities, signs, common subexpressions; placement |
 | [`lower.ts`](src/lower.ts) | CK to Mid, one emitter for one, two or four lanes |

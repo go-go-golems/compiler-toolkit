@@ -364,7 +364,9 @@ A question that is complete costs one search and no choice point for its last ro
 
 This is `reset/3` and `shift/1` without the detour. In the textbook `run` calls `reset/3` and stores what it gets. Here nothing of the evaluation would do anything between the `shift/1` and the store except pass the terms on, so the leaf that takes the goal out also stores it. Both use `$frames` and `$resume`.
 
-## 7. What a waiting goal costs
+## 7. What it costs
+
+### 7.1 Copies
 
 The frames from the goal that asks up to its evaluation are copied once when the goal begins to wait: from the stack to the heap, to the side area, and to the store. They are copied back into the heap once for each time that `'$behind'` finds the goal, and are put on the stack once for each row.
 
@@ -393,6 +395,22 @@ A third number is the search in `$behind`. `turn` goes back to the first goal wi
 | 64 | 266,240 | 6,240 | 143,394 | 0.54 |
 
 A test compares the first and the last but one of these columns: at most two goals looked at for each row.
+
+### 7.2 Times
+
+All paths in random graphs with twice as many edges as nodes, on the CPU for timing of the machine uu (`scripts/04-speed.ts paths`, results in `sources/prolog-004-speed.md`). Milliseconds, the best of 7 runs. "Each" asks `node(X), path(X, _)`, so there is one table for each node.
+
+| Recursive rule | Nodes | Rows | Datalog, Wasm | `path(_, _)`, Wasm | Each, Wasm | Each, machine code | Each, with a table for `edge` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `path(X, Y), edge(Y, Z)` | 400 | 105,376 | 20.6 | 31.2 | 26.3 | 24.0 | 25.5 |
+| `edge(X, Y), path(Y, Z)` | 400 | 105,376 | 15.4 | 26.3 | 14.2 | 10.1 | 14.6 |
+| `path(X, Y), edge(Y, Z)` | 1,000 | 671,577 | 62.9 | 485 | 360 | 226 | 149 |
+| `edge(X, Y), path(Y, Z)` | 1,000 | 671,577 | 53.4 | 215 | 92.8 | 66.7 | 99.4 |
+| `path(X, Y), path(Y, Z)` | 200 | 23,417 | 23.8 | 233 | 130 | 96.1 | 142 |
+
+- One question for all pairs has one hash table with all rows, and takes longer than one question for each node in every line.
+- In the third line more than half of the time is in `edge(Y, Z)`. It is called once for each row, and the switch on the first argument compares it with up to 1,000 constants, one after the other. As a table, `edge` is found by its hash. A better switch in `compile.ts` would help every program with many facts. It is not part of this ticket.
+- The seven programs without tables need between 0.970 and 1.029 of the time that they needed before this ticket.
 
 ## 8. Several tables that ask each other
 
@@ -535,7 +553,7 @@ If the store is full, `$allocate` gives 0. Removed clauses may still wait there 
 
 **Evaluate again until nothing changes** (linear tabling, as in B-Prolog). No goal waits. A goal that asks for an open table gets the rows that are there, and the leader runs all its clauses again until a round adds nothing. It needs none of Section 4. But each round does all the work of the earlier ones: on a circle of n nodes that can be n rounds.
 
-**Compile tabled predicates with `apps/datalog`.** For programs that are Datalog this will be faster, since rows are dense and joins are planned. It does not cover terms, arithmetic with unbounded results, calls of other predicates, or one question at a time. Both engines are timed side by side at the end of this ticket.
+**Compile tabled predicates with `apps/datalog`.** For programs that are Datalog this is faster in nearly all cases of Section 7.2, since rows are dense and joins are planned. It does not cover terms, arithmetic with unbounded results, calls of other predicates, or one question at a time.
 
 **Rest as a closed block of memory instead of a term.** A frame could stay outside of the heap. As a term it is collected, copied and stored by what exists, and a program can use it.
 

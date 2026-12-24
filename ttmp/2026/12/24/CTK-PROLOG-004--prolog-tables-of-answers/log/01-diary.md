@@ -222,3 +222,89 @@ Planted mistakes were the best use of the time here. Nineteen parts were left ou
 
 ### Code review instructions
 - `test/tables.test.ts`, then `scripts/02-planted-mistakes.ts`.
+
+## Step 6: The merge with the cheap tests, and the checks at the end
+
+`ctk/logic-phase-2` has the store and the tests in which one program answers many questions, and is merged. After that came the checks that the brief wants once: all tests in both modes, a minute of random programs, the planted mistakes, and the comparison of programs without tables. Two old tests failed because they repeat a message and an object that mention tables now. The compiler had no mistake.
+
+### Prompt Context
+**User prompt (verbatim):** (from the coordinating agent) "`fresh` in `test/together.ts` puts back memory between two questions, and it has to know every area that a run changes and `start` does not reset. If your words in the first page or the tables' buckets are of that kind, add them there."
+
+**Assistant interpretation:** Merge, and look at which words of the tables outlive a run.
+
+**Inferred user intent:** A question must have the same answer in a program of its own and among others.
+
+**Commit (code):** cff9fbd (merge), 9d94516 (README, gate, tests), dc721a5 (the check of the store)
+
+### What I did
+- Merged `1267400`. One conflict, in `tasks.md` of CTK-LOGIC-002; I took the newer text.
+- `fresh` needs nothing for tables: `start` sets all words of `TABLES`, and it puts the store back, in which all tables and buckets are.
+- README: a section on tables, `reset/3` and `shift/1`. The examples in it were run.
+- `.gate.d/10-suites-packages.ts`: 143 tests without checks and 137 with them (128 and 122 before).
+- `scripts/05-report-values.ts` prints the memory and the counts for the report.
+
+### What worked
+- `TK_CHECKS=1 node … --test test/*.test.ts` in `apps/prolog`: 137 tests, all pass, 493 s on a laptop with load 14.
+- `01-random.ts 60 20000`: "100 programs, 1528 questions, 5683 rows, all right; 117 questions were refused, 0 of them by only one of the two".
+- `02-planted-mistakes.ts` on b38e112: 21 mistakes, all noticed, the first failing test after 3 to 29 s.
+- `03-programs-without-tables.ts 1267400`: `nrev` and `zebra` are the same bytes, the other five are 5 bytes shorter. Only `$copy` differs, by two values.
+
+### What didn't work
+- `npm test`, first run on the merged tree: 143 tests, 141 pass. "looking at a program compiles nothing" expects an object without the new field `tabled`, and "every error has a place and says what is wrong" the old list of directives. Both are corrected.
+- `gate: unknown argument --label` for `npm run gate -- plan timing --label …`. Only `timing` itself takes a label.
+- `AssertionError [ERR_ASSERTION]: the newest reader of a/0 — 2097152 !== 0`, from `05-report-values.ts`. A program that never looks up a name has no table of predicates: `at.procs` and `at.store` are the same address, and `contents` in `test/store.ts` read the store as if it were that table. The check knows this case now. All test programs so far called goals that come as terms, so they all had the table.
+
+### What I learned
+- Corrections to Step 5. The first round of planted mistakes had 18 and not 19. "48 compilations" was my estimate and not a count; it was about 50. And the two mistakes with which nothing could be compiled were noticed by the *first* test, after one second. The reason was found by compiling by hand: `verify-ssa: $suspend: 3 problems` and `$answer_of: 2 problems`.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- N/A
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `git diff 9d94516~1 dc721a5 -- apps/prolog/test .gate.d`.
+
+## Step 7: Times on uu
+
+One `timing` request, r12481: all paths in random graphs beside `apps/datalog`, and the seven programs before and after. Programs without tables did not get slower. For tables the comparison shows a cost outside of them: facts are found by comparing one constant after the other.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1; the brief asks for one `timing` request with the seven programs and `path` on the graphs of `apps/datalog`)
+
+**Assistant interpretation:** One request with both parts, on one reserved CPU.
+
+**Inferred user intent:** To know what tables cost, and that others do not pay for them.
+
+**Commit (code):** with this entry
+
+### What I did
+- `gate/77-tables-speed.ts`, linked for the request and unlinked after it. `node scripts/04-speed.ts before` made `sources/before`, the app at ff80425, which is not committed and is removed again.
+- `npm run -s gate -- timing --label prolog-004-speed`: 430 s, 1 item passed. Results: `sources/prolog-004-speed.md`, `sources/prolog-004-speed.state.txt`.
+
+### What worked
+- Seven programs, now / before: 0.970 to 1.029. "Before" is ff80425, so clauses that change (CTK-PROLOG-003) are in the difference, too.
+- 1,000 nodes, 671,577 paths: Datalog 53.4 and 62.9 ms for the two linear rules, Prolog 92.8 and 360 ms with one question for each node, 215 and 485 ms with one question for all pairs.
+
+### What didn't work
+- N/A
+
+### What I learned
+- `:- table edge/2` takes the 360 ms to 149. The switch on the first argument (`among` in `compile.ts`) is a chain of comparisons, up to 1,000 here, and `edge(Y, Z)` is called for every row.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- One question for all pairs is slower than a thousand questions with the same rows. I did not measure why.
+
+### What should be done in the future
+- A search instead of the chain in the switch on A1, for predicates with many constants.
+- Best answers (`min`), Section 11 of the guide.
+
+### Code review instructions
+- Section 7.2 of the guide beside `sources/prolog-004-speed.md`.

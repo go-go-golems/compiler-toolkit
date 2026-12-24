@@ -15,7 +15,7 @@ const engines = ['mid', 'wasm'] as const;
 
 test('random batches: the rows and additions of new databases, and the matches of an updated one', () => {
   const { batches, added, restarts } = compare(7, 30);
-  assert.ok(batches === 120 && added > 100 && restarts > 20);
+  assert.ok(batches === 120 && added > 200 && restarts > 100);
 });
 
 test('two updates of a small graph, row by row', () => {

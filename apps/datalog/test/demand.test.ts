@@ -37,8 +37,8 @@ test('a question that cannot be asked is refused', () => {
 test('random programs and questions: the answers are those of the full evaluation', () => {
   const r = random(11);
   for (let i = 0; i < 300; i++) {
-    const { source, arity, constants } = r.program(), name = r.pick(['p', 'q', 's', 'p', 'q', 's', 'e', 'f', 'g']);
-    const question = { name, args: r.list(arity[name], () => r.next() < .6 ? r.pick(constants) : null) };
+    const { source, relations, constants } = r.program(), name = r.pick(['p', 'q', 's', 'p', 'q', 's', 'e', 'f', 'g']);
+    const question = { name, args: r.list(relations[name].arity, () => r.next() < .6 ? r.pick(constants) : null) };
     const fits = (row: readonly unknown[]) => row.every((x, k) => question.args[k] === null || question.args[k] === x);
     const rows = (program: Parameters<typeof datalog.open>[0], name: string) => datalog.open(program).relation(name).rows().filter(fits).map(tupleKey).sort();
     const all = rows(datalog.compiler(source).get('program'), name);

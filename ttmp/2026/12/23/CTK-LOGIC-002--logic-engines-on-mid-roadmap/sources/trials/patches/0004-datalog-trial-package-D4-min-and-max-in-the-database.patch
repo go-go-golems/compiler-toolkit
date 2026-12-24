@@ -1,0 +1,412 @@
+From 80690edc5e4dd36d88a75846803e4148f2496663 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:24:50 +0000
+Subject: [PATCH 04/11] datalog trial, package D4: min and max in the database
+
+The last column of a head may be min(...) or max(...), with a sum inside.
+Guide, Section 7. Not covered: questions about such a relation.
+---
+ apps/datalog/src/components.ts  |  9 ++++++++
+ apps/datalog/src/execute.ts     | 31 +++++++++++++++++---------
+ apps/datalog/src/incremental.ts | 10 +++++----
+ apps/datalog/src/parser.ts      | 27 ++++++++++++++++++-----
+ apps/datalog/src/relation.ts    | 39 ++++++++++++++++++++++++++++-----
+ apps/datalog/src/resolve.ts     | 34 ++++++++++++++++++++--------
+ 6 files changed, 116 insertions(+), 34 deletions(-)
+
+diff --git a/apps/datalog/src/components.ts b/apps/datalog/src/components.ts
+index 0d2de598..0fbe04fd 100644
+--- a/apps/datalog/src/components.ts
++++ b/apps/datalog/src/components.ts
+@@ -11,6 +11,7 @@ export interface Component {
+ }
+ 
+ export function components(bound: Bound): readonly Component[] {
++  const byName = (name: string) => bound.predicates.find(p => p.name === name)!;
+   const rules = bound.predicates.map((): Rule[] => []);
+   for (const rule of bound.rules) rules[rule.head.predicate.id].push(rule);
+   // Head -> body, so Tarjan finishes dependencies before their consumers.
+@@ -29,6 +30,14 @@ export function components(bound: Bound): readonly Component[] {
+       if (members.has(atom.predicate)) recursive = true;
+       else external.add(atom.predicate);
+     }
++    // A best value may still change while its group is computed. So a rule of the group may only pass it on, to a better or worse one.
++    for (const { head, body, set } of local) for (const { predicate: { name, merge }, args } of body) {
++      if (!merge || !members.has(byName(name))) continue;
++      const v = args.at(-1), places = body.flatMap(a => a.args).filter(x => x === v).length;
++      const passed = set ? set.sum.filter(x => x === v).length : Number(head.args.at(-1) === v);
++      if (typeof v !== 'number' || places > 1 || passed > 1 || head.args.slice(0, -1).includes(v) || passed && head.predicate.merge !== merge)
++        throw Error(`${head.predicate.name} reads the ${merge} of ${name} while it can still change`);
++    }
+     return Object.freeze({ predicates: Object.freeze(predicates), rules: Object.freeze(local),
+       dependencies: Object.freeze([...external]), negated: Object.freeze([...negated]), recursive });
+   }));
+diff --git a/apps/datalog/src/execute.ts b/apps/datalog/src/execute.ts
+index a881c795..77dc0ecc 100644
+--- a/apps/datalog/src/execute.ts
++++ b/apps/datalog/src/execute.ts
+@@ -9,9 +9,9 @@ export function emptyWork() {
+ }
+ export type Work = ReturnType<typeof emptyWork>;
+ 
+-export function relationOf(frontier: Frontier, id: number): Relation {
++export function relationOf(frontier: Frontier, id: number, merge?: Relation['merge']): Relation {
+   let relation = frontier.get(id);
+-  if (!relation) frontier.set(id, relation = new Relation());
++  if (!relation) frontier.set(id, relation = new Relation(merge));
+   return relation;
+ }
+ 
+@@ -27,10 +27,17 @@ const heightOf = (heights: Heights, id: number, row: Row) => heights.get(id)?.ge
+ function match(plan: Plan, current: Relation[], delta: Frontier, heights: Heights, work: Work, found: (row: Row, height: number) => boolean, { limit = Infinity, dropped, head: wanted }: { limit?: number; dropped?: Frontier; head?: Row } = {}): boolean {
+   const slots: Value[] = [];
+   const read = (op: Operand) => typeof op === 'number' ? slots[op] : op;
+-  const { head } = plan.rule;
++  const { head, set } = plan.rule;
+   const holds = (absent: Plan['absent']) => absent.every(a => !current[a.predicate.id].has(a.args.map(read)));
+   function visit(pc: number, height: number): boolean {
+-    if (pc === plan.steps.length) return found(head.args.map(read), height);
++    if (pc === plan.steps.length) {
++      if (set) slots[set.slot] = set.sum.map(x => {
++        const v = read(x);
++        if (typeof v !== 'bigint') throw Error('a sum with a value that is no number, for ' + head.predicate.name);
++        return v;
++      }).reduce((x, y) => x + y);
++      return found(head.args.map(read), height);
++    }
+     const { atom, view, key, writes } = plan.steps[pc];
+     const id = atom.predicate.id;
+     const source = view === 'delta' ? delta.get(id)! : current[id];
+@@ -61,10 +68,10 @@ function match(plan: Plan, current: Relation[], delta: Frontier, heights: Height
+   return holds(plan.absent) && visit(0, 0);
+ }
+ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, heights: Heights, work: Work) {
+-  const { id } = plan.rule.head.predicate;
++  const { id, merge } = plan.rule.head.predicate;
+   match(plan, current, delta, heights, work, (row, height) => {
+     work.attempts++;
+-    if (!current[id].has(row) && relationOf(next, id).add(row)) { work.novel++; heights.get(id)!.set(tupleKey(row), height + 1); }
++    if (!current[id].has(row) && relationOf(next, id, merge).add(row)) { work.novel++; heights.get(id)!.set(tupleKey(row), height + 1); }
+     return false;
+   });
+ }
+@@ -83,7 +90,7 @@ export function retract(schedule: Schedule, tables: Relation[], heights: Heights
+   const work = emptyWork(), { dependencies } = schedule.component, dropped: Frontier = new Map(), gone: { id: number; row: Row }[] = [];
+   const lost = dependencies.filter(p => removed.get(p.id)?.size);
+   // The lost rows take part once more, as the delta: a match can have used two of them.
+-  for (const { id } of lost) for (const row of removed.get(id)!.rows()) { tables[id].add(row); relationOf(dropped, id).add(row); }
++  for (const { id } of lost) for (const row of removed.get(id)!.rows()) { tables[id].put(row); relationOf(dropped, id).add(row); }
+   let delta: Frontier = new Map(dropped), phase: Plan['phase'] = 'insert', searches = 0;
+   for (;;) {
+     const next: Frontier = new Map();
+@@ -120,7 +127,7 @@ export interface ComponentWork extends Work {
+ // round runs. An old view is current minus that predicate's delta.
+ export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, inserted: Frontier, heights: Heights, back: { id: number; row: Row; height: number }[] = []) {
+   const work = emptyWork();
+-  const added: Frontier = new Map();
++  const added: Frontier = new Map(), lost: Frontier = new Map();
+   let delta = inserted, rounds = 0;
+   let phase: Plan['phase'] = mode === 'insert' ? 'insert' : 'seed';
+   for (;;) {
+@@ -134,8 +141,12 @@ export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, ins
+     if (phase === 'round') rounds++;
+     if (!next.size) break;
+     for (const [id, rows] of next) for (const row of rows.rows()) {
++      const { merge } = tables[id];
+       tables[id].add(row);
+-      relationOf(added, id).add(row);
++      // A better value takes the place of an old one. The old one is lost for everybody who has read it before this batch.
++      const old = merge && tables[id].replaced;
++      if (old && !added.get(id)?.holds(old)) relationOf(lost, id).add(old);
++      relationOf(added, id, merge).add(row);
+     }
+     if (!schedule.component.recursive) break;
+     delta = next;
+@@ -143,5 +154,5 @@ export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, ins
+   }
+   const stats: ComponentWork = { ...work, mode, rounds,
+     predicates: Object.freeze(schedule.component.predicates.map(p => p.name)) };
+-  return { added, stats: Object.freeze(stats) };
++  return { added, lost, stats: Object.freeze(stats) };
+ }
+diff --git a/apps/datalog/src/incremental.ts b/apps/datalog/src/incremental.ts
+index fc520a66..2bd34b7d 100644
+--- a/apps/datalog/src/incremental.ts
++++ b/apps/datalog/src/incremental.ts
+@@ -45,7 +45,7 @@ export class Database {
+     this.#program = program;
+     this.#tables = program.bound.predicates.map(predicate => {
+       this.#names.set(predicate.name, predicate);
+-      return new Relation();
++      return new Relation(predicate.merge);
+     });
+     for (const { predicate, row } of program.bound.facts) this.#tables[predicate.id].add(row);
+     for (const { id, input } of program.bound.predicates) if (!input) this.#heights.set(id, new Map());
+@@ -130,7 +130,7 @@ export class Database {
+       if (edits && !pending.has(i)) continue;
+       const { predicates, dependencies, negated } = schedule.component;
+       const lost = dependencies.some(p => removed.has(p.id)), reread = negated.some(p => added.has(p.id) || removed.has(p.id));
+-      if (lost && !reread && this.removal === 'height') {
++      if (lost && !reread && this.removal === 'height' && !predicates.some(p => p.merge)) {
+         const { gone, back, work } = retract(schedule, tables, this.#heights, removed);
+         const result = evaluate(schedule, tables, 'insert', added, this.#heights, back);
+         components.push(Object.freeze({ ...result.stats, mode: 'repair' as const, attempts: result.stats.attempts + work.attempts, visited: result.stats.visited + work.visited, probes: result.stats.probes + work.probes, scans: result.stats.scans + work.scans }));
+@@ -151,17 +151,19 @@ export class Database {
+       const prior = new Map<number, Relation>();
+       if (rebuild) for (const { id } of predicates) {
+         prior.set(id, tables[id]);
+-        tables[id] = new Relation();
++        tables[id] = new Relation(tables[id].merge);
+         this.#heights.get(id)!.clear();
+       }
+       const result = evaluate(schedule, tables, !edits ? 'initial' : rebuild ? 'rebuild' : 'insert', added, this.#heights);
+       components.push(result.stats);
+-      count += result.stats.novel;
++      for (const { id } of predicates) count += (result.added.get(id)?.size ?? 0) - (result.lost.get(id)?.size ?? 0);
+       peak = Math.max(peak, count);
+       for (const { id } of predicates) {
+         const old = prior.get(id);
+         const plus = old ? difference(tables[id], old) : result.added.get(id);
+         if (plus?.size) added.set(id, plus);
++        const worse = old ? undefined : result.lost.get(id);
++        if (worse) removed.set(id, worse);
+         if (old) {
+           count -= old.size;
+           const minus = difference(old, tables[id]);
+diff --git a/apps/datalog/src/parser.ts b/apps/datalog/src/parser.ts
+index 45307a77..5b9ba0e9 100644
+--- a/apps/datalog/src/parser.ts
++++ b/apps/datalog/src/parser.ts
+@@ -22,17 +22,21 @@ export function copyValue(value: Value): Value {
+ }
+ 
+ type Term = Value | { variable: string };
++/** how a new value of the last column meets the one that is there */
++export type Merge = 'min' | 'max';
+ interface Atom {
+   name: string;
+   terms: Term[];
+   negated?: boolean;
++  /** `min(C + W)` as the last column of a head. Its place in `terms` is empty */
++  merge?: { kind: Merge; sum: Term[] };
+   start: number;
+   end: number;
+ }
+ export interface Clause { head: Atom; body: Atom[] }
+ 
+ export function parse(source: string): Clause[] {
+-  const pattern = /\s+|%[^\r\n]*|[A-Za-z][A-Za-z0-9_]*|[+-]?\d+|"(?:[^"\\\r\n]|\\.)*"|:-|[(),.]/y;
++  const pattern = /\s+|%[^\r\n]*|[A-Za-z][A-Za-z0-9_]*|[+-]?\d+|"(?:[^"\\\r\n]|\\.)*"|:-|[(),.+]/y;
+   let offset = 0, start = 0, token = '';
+   function problem(message: string): never {
+     throw Error(message + ' at offset ' + start);
+@@ -70,23 +74,34 @@ export function parse(source: string): Clause[] {
+     read();
+     return value;
+   }
+-  function atom(): Atom {
++  function atom(isHead = false): Atom {
+     const at = start;
++    let merge: Atom['merge'];
++    const column = (): Term => {
++      if (merge) problem('only the last column of a head merges');
++      const name = token, first = term();
++      if (!isHead || !/^(min|max)$/.test(name) || !take('(')) return first;
++      const sum = [term()];
++      while (take('+') || /^[+-]\d/.test(token)) sum.push(term());
++      expect(')');
++      merge = { kind: name as Merge, sum };
++      return { variable: '' };
++    };
+     let name = token, negated = false;
+     if (!/^[a-z]/.test(name)) problem('expected predicate');
+     read();
+     if (name === 'not' && /^[a-z]/.test(token)) { negated = true; name = token; read(); }        // `not(X)` is a predicate
+     expect('(');
+-    const terms = [term()];
+-    while (take(',')) terms.push(term());
++    const terms = [column()];
++    while (take(',')) terms.push(column());
+     const end = offset;
+     expect(')');
+-    return { name, terms, start: at, end, ...negated && { negated } };
++    return { name, terms, start: at, end, ...negated && { negated }, ...merge && { merge } };
+   }
+   const clauses: Clause[] = [];
+   read();
+   while (token) {
+-    const head = atom(), body: Atom[] = [];
++    const head = atom(true), body: Atom[] = [];
+     if (head.negated) problem('a head cannot be negated');
+     if (take(':-')) {
+       body.push(atom());
+diff --git a/apps/datalog/src/relation.ts b/apps/datalog/src/relation.ts
+index de655776..3d2fc66f 100644
+--- a/apps/datalog/src/relation.ts
++++ b/apps/datalog/src/relation.ts
+@@ -1,4 +1,4 @@
+-import type { Row, Value } from './parser.ts';
++import type { Merge, Row, Value } from './parser.ts';
+ 
+ // Prefix each field with a domain tag and its length in UTF-16 code units.
+ // Arbitrary quoted strings may include digits, separators or unpaired surrogates.
+@@ -30,26 +30,55 @@ function indexRow(index: Index, row: Row) {
+   bucket.add(row);
+ }
+ 
++function better(merge: Merge, row: Row, than: Row): boolean {
++  const [x, y] = [row.at(-1), than.at(-1)];
++  if (typeof x !== 'bigint' || typeof y !== 'bigint') throw Error(`${merge} of a value that is no number`);
++  return merge === 'min' ? x < y : x > y;
++}
++
+ // Each instance owns its indexes. Rows are frozen, so frontiers and stable
+ // sets may reference the same tuple without retaining a second mutable copy.
+ export class Relation {
++  readonly merge?: Merge;
++  /** the row that the last `add` has taken the place of */
++  replaced?: Row;
++  readonly #best = new Map<string, Row>();
++  constructor(merge?: Merge) { this.merge = merge; }
+   readonly #rows = new Map<string, Row>();
+   readonly #indexes = new Map<string, Index>();
+   get size() { return this.#rows.size; }
+   rows() { return this.#rows.values(); }
+-  has(row: Row): boolean { return this.#rows.has(tupleKey(row)); }
++  /** Is the row there, or one that says more? */
++  has(row: Row): boolean {
++    if (!this.merge) return this.#rows.has(tupleKey(row));
++    const best = this.#best.get(tupleKey(row.slice(0, -1)));
++    return best !== undefined && !better(this.merge, row, best);
++  }
++  holds(row: Row): boolean { return this.#rows.has(tupleKey(row)); }
+ 
+   add(row: Row): boolean {
+     const key = tupleKey(row);
+     if (this.#rows.has(key)) return false;
+-    this.#rows.set(key, Object.freeze(row));
+-    for (const index of this.#indexes.values()) indexRow(index, row);
++    if (this.merge) {
++      const group = tupleKey(row.slice(0, -1)), best = this.#best.get(group);
++      if (best && !better(this.merge, row, best)) return false;
++      if (best) this.remove(best);
++      this.#best.set(group, row);
++      this.replaced = best;
++    }
++    this.put(row);
+     return true;
+   }
++  /** Add the row as it is, next to a better one: a removal looks at lost rows once more. */
++  put(row: Row) {
++    this.#rows.set(tupleKey(row), Object.freeze(row));
++    for (const index of this.#indexes.values()) indexRow(index, row);
++  }
+   remove(row: Row) {
+     const key = tupleKey(row), existing = this.#rows.get(key);
+     if (!existing) return;
+     this.#rows.delete(key);
++    if (this.merge && this.#best.get(tupleKey(row.slice(0, -1))) === existing) this.#best.delete(tupleKey(row.slice(0, -1)));
+     for (const index of this.#indexes.values()) {
+       const key = projection(index.columns, existing);
+       const bucket = index.buckets.get(key)!;
+@@ -72,6 +101,6 @@ export class Relation {
+ 
+ export function difference(left: Relation, right: Relation): Relation {
+   const result = new Relation();
+-  for (const row of left.rows()) if (!right.has(row)) result.add(row);
++  for (const row of left.rows()) if (!right.holds(row)) result.add(row);
+   return result;
+ }
+diff --git a/apps/datalog/src/resolve.ts b/apps/datalog/src/resolve.ts
+index c4cede7f..910538df 100644
+--- a/apps/datalog/src/resolve.ts
++++ b/apps/datalog/src/resolve.ts
+@@ -1,5 +1,5 @@
+ import { Documented } from '@go-go-golems/compiler-toolkit';
+-import type { Clause, Row, Value } from './parser.ts';
++import type { Clause, Merge, Row, Value } from './parser.ts';
+ 
+ export interface Declaration { readonly name: string; readonly arity: number }
+ export class Schema extends Documented {
+@@ -14,7 +14,7 @@ export class Schema extends Documented {
+   describe(): readonly Declaration[] { return Object.freeze(this.#inputs.slice()); }
+ }
+ 
+-export interface Predicate extends Declaration { readonly id: number; readonly input: boolean }
++export interface Predicate extends Declaration { readonly id: number; readonly input: boolean; /** the last column holds one value for each key */ readonly merge?: Merge }
+ // Only variables use JS numbers. Program integers are bigint.
+ export type Operand = number | Value;
+ export interface BoundAtom {
+@@ -30,6 +30,8 @@ export interface Rule {
+   readonly head: BoundAtom;
+   readonly body: readonly BoundAtom[];
+   readonly variables: readonly string[];
++  /** behind the last goal, this variable gets the sum of these */
++  readonly set?: { readonly slot: number; readonly sum: readonly Operand[] };
+ }
+ export interface Fact { readonly predicate: Predicate; readonly row: Row }
+ export interface Bound {
+@@ -41,7 +43,13 @@ export interface Bound {
+ export function resolve(clauses: Clause[], inputs: readonly Declaration[]): Bound {
+   const derived = new Set(clauses.filter(c => c.body.length).map(c => c.head.name));
+   const predicates: Predicate[] = [], facts: Fact[] = [], rules: Rule[] = [];
+-  const byName = new Map<string, Predicate>();
++  const byName = new Map<string, Predicate>(), merges = new Map<string, Merge | undefined>();
++  for (const { head, body } of clauses) {
++    const kind = head.merge?.kind;
++    if (kind && !body.length) throw Error(`${head.name}: a fact has no ${kind}. Give the values in an input relation`);
++    if (body.length && merges.has(head.name) && merges.get(head.name) !== kind) throw Error(`the rules of ${head.name} disagree about its last column`);
++    if (body.length) merges.set(head.name, kind);
++  }
+   function intern(name: string, arity: number, input = false): Predicate {
+     if (input && derived.has(name)) throw Error('derived predicate cannot be an input: ' + name);
+     const existing = byName.get(name);
+@@ -49,7 +57,7 @@ export function resolve(clauses: Clause[], inputs: readonly Declaration[]): Boun
+       if (existing.arity !== arity) throw Error('inconsistent arity for ' + name);
+       return existing;
+     }
+-    const predicate = Object.freeze({ id: predicates.length, name, arity, input: !derived.has(name) });
++    const merge = merges.get(name), predicate = Object.freeze({ id: predicates.length, name, arity, input: !derived.has(name), ...merge && { merge } });
+     predicates.push(predicate);
+     byName.set(name, predicate);
+     return predicate;
+@@ -65,9 +73,10 @@ export function resolve(clauses: Clause[], inputs: readonly Declaration[]): Boun
+       continue;
+     }
+     const variables = new Map<string, number>();
+-    function bind({ name, terms, start, end, negated = false }: Clause['head'], occurrence: number): BoundAtom {
++    let set: Rule['set'];
++    function bind({ name, terms, start, end, negated = false, merge }: Clause['head'], occurrence: number): BoundAtom {
+       const predicate = intern(name, terms.length);
+-      const args = terms.map(t => {
++      const operand = (t: typeof terms[number]): Operand => {
+         if (typeof t !== 'object' || !('variable' in t)) return t;
+         if (!variables.has(t.variable)) {
+           if (occurrence < 0) throw Error('unbound head variable ' + t.variable);
+@@ -75,13 +84,20 @@ export function resolve(clauses: Clause[], inputs: readonly Declaration[]): Boun
+           variables.set(t.variable, variables.size);
+         }
+         return variables.get(t.variable)!;
+-      });
++      };
++      const args = (merge ? terms.slice(0, -1) : terms).map(operand);
++      if (merge) {
++        const sum = merge.sum.map(operand);
++        if (sum.length > 1) { set = { slot: variables.size, sum }; variables.set('_sum', set.slot); }
++        args.push(set ? set.slot : sum[0]);
++      }
+       return Object.freeze({ predicate, args: Object.freeze(args), occurrence, negated, start, end });
+     }
+     // Only goals without `not` give a variable its value, wherever they stand.
+     const plain = new Map(body.flatMap((a, i) => a.negated ? [] : [[i, bind(a, i)] as const])), atoms = body.map((a, i) => plain.get(i) ?? bind(a, i));
+-    rules.push(Object.freeze({ id: rules.length, head: bind(head, -1), body: Object.freeze(atoms),
+-      variables: Object.freeze([...variables.keys()]) }));
++    const bound = bind(head, -1);
++    rules.push(Object.freeze({ id: rules.length, head: bound, body: Object.freeze(atoms),
++      variables: Object.freeze([...variables.keys()]), ...set && { set } }));
+   }
+   return Object.freeze({ rules: Object.freeze(rules), predicates: Object.freeze(predicates), facts: Object.freeze(facts) });
+ }
+-- 
+2.43.0
+

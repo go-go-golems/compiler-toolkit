@@ -1,0 +1,12 @@
+b33ce64b59428892a17b63f15a3e589912acef1c4688ad527d7e5b39dd3f776c  patches/0001-datalog-trial-package-D2-updates-in-the-Mid-version.patch
+9ad960bd8b83b84f7877ec7ff0c920ba4c64316e01ac7323899ed9f6147f317d  patches/0002-datalog-trial-package-D3-negation.patch
+04050d6dd0e55fe0f0553f8a0813efde393ca1015c39495e0ba132f4e571a743  patches/0003-datalog-trial-package-D5-removal-by-height-in-the-da.patch
+4b3d0e46373c387da769b82137eea06a45a02eeb211196f48f0d5b10824c2cc7  patches/0004-datalog-trial-package-D4-min-and-max-in-the-database.patch
+2e4a76cb68b1bfbb2ea7df7c18d5d126ef8097b47aa88fc863caa62e0a6d30b5  patches/0005-datalog-trial-package-D4-min-and-max-in-the-Mid-vers.patch
+b350c65a5c10b33cb0906183c2a7df7bf2fccb290e79262fb62cf1b6ab0994af  patches/0006-prolog-trial-packages-P3-P4-and-P6-a-library-call-N-.patch
+2b157c10875173e7618e1ec722ce25f65e1c6d51c248677bd86b667efcde04ba  patches/0007-prolog-trial-package-P7-garbage-collection.patch
+258f45b6fa795f85e9cbd0b29f08ac45c2e22b0db3947123cde25ac58205c058  patches/0008-prolog-trial-a-trace-of-the-calls.patch
+77ae9768e5f3250daeeecbb30b8f6d8f645a595b27ab21a86251a65ba80d55b2  patches/0009-prolog-trial-package-P6-skip-stored-clauses-whose-fi.patch
+66a5dda9ccb5f69827ec614299c4c8db756de16432254e7b6df1a1e54166ec33  patches/0010-prolog-trial-package-P7-shorten-the-trail-in-a-colle.patch
+143df42a6f39af7fababa7a199b8659190938f4102c828c61a64176b13b0271e  patches/0011-logic-trials-the-scripts-that-check-and-measure-them.patch
+fbc0b4cca1dfbadd83d6b82b6849229378da551057581e421a85dc02551bd75b  README.md

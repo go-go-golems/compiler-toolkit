@@ -1,0 +1,341 @@
+From 23a8f04edbe3ef4fcc30a3422f09a7def17f5f79 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:24:50 +0000
+Subject: [PATCH 02/11] datalog trial, package D3: negation
+
+"not p(X)" in the parser, the groups, the plans, the database, the Mid version and in questions.
+Guide, Section 7.
+---
+ apps/datalog/src/components.ts  |  8 ++++++--
+ apps/datalog/src/demand.ts      | 17 ++++++++++++++---
+ apps/datalog/src/execute.ts     |  5 +++--
+ apps/datalog/src/incremental.ts |  4 ++--
+ apps/datalog/src/mid.ts         | 32 +++++++++++++++++++++++++++++---
+ apps/datalog/src/parser.ts      |  8 ++++++--
+ apps/datalog/src/plan.ts        | 14 ++++++++++----
+ apps/datalog/src/resolve.ts     |  9 ++++++---
+ 8 files changed, 76 insertions(+), 21 deletions(-)
+
+diff --git a/apps/datalog/src/components.ts b/apps/datalog/src/components.ts
+index f0690347..0d2de598 100644
+--- a/apps/datalog/src/components.ts
++++ b/apps/datalog/src/components.ts
+@@ -4,6 +4,8 @@ import type { Bound, Predicate, Rule } from './resolve.ts';
+ export interface Component {
+   readonly predicates: readonly Predicate[];
+   readonly dependencies: readonly Predicate[];
++  /** the dependencies that a rule negates: any change to them can take rows away */
++  readonly negated: readonly Predicate[];
+   readonly rules: readonly Rule[];
+   readonly recursive: boolean;
+ }
+@@ -19,13 +21,15 @@ export function components(bound: Bound): readonly Component[] {
+   return Object.freeze(tk.std.scc(graph).map(predicates => {
+     const members = new Set(predicates);
+     const local = predicates.flatMap(p => rules[p.id]);
+-    const external = new Set<Predicate>();
++    const external = new Set<Predicate>(), negated = new Set<Predicate>();
+     let recursive = false;
+     for (const rule of local) for (const atom of rule.body) {
++      if (atom.negated && members.has(atom.predicate)) throw Error(`${rule.head.predicate.name} depends on its own negation, through not ${atom.predicate.name}`);
++      if (atom.negated) negated.add(atom.predicate);
+       if (members.has(atom.predicate)) recursive = true;
+       else external.add(atom.predicate);
+     }
+     return Object.freeze({ predicates: Object.freeze(predicates), rules: Object.freeze(local),
+-      dependencies: Object.freeze([...external]), recursive });
++      dependencies: Object.freeze([...external]), negated: Object.freeze([...negated]), recursive });
+   }));
+ }
+diff --git a/apps/datalog/src/demand.ts b/apps/datalog/src/demand.ts
+index 601ab648..1c9abbbf 100644
+--- a/apps/datalog/src/demand.ts
++++ b/apps/datalog/src/demand.ts
+@@ -28,8 +28,18 @@ export function demand(bound: Bound, question: Question): Bound {
+   // A relation has at least one column here, so a question without a known value carries a constant.
+   const asked = (p: Predicate, ad: string) => predicate(`ask ${p.name} ${ad}`, Math.max(1, given(Array(ad.length).fill(0), ad).length), false);
+   const some = (xs: readonly Operand[]): readonly Operand[] => xs.length ? xs : ['yes'];
+-  const atom = (p: Predicate, args: readonly Operand[], occurrence: number, at: { start: number; end: number }): BoundAtom =>
+-    Object.freeze({ predicate: p, args: Object.freeze([...args]), occurrence, start: at.start, end: at.end });
++  const atom = (p: Predicate, args: readonly Operand[], occurrence: number, at: { start: number; end: number }, negated = false): BoundAtom =>
++    Object.freeze({ predicate: p, args: Object.freeze([...args]), occurrence, negated, start: at.start, end: at.end });
++  // "Not in p" needs all of p. So a negated relation keeps its own rules, and so does everything that it reads.
++  const kept = new Set<Predicate>();
++  const whole = (p: Predicate): Predicate => {
++    const copy = predicate(p.name, p.arity, p.input);
++    if (!p.input && !kept.has(p)) {
++      kept.add(p);
++      for (const r of bound.rules) if (r.head.predicate === p) rule(atom(copy, r.head.args, -1, r.head), r.body.map(a => atom(whole(a.predicate), a.args, 0, a, a.negated)), r.variables);
++    }
++    return copy;
++  };
+   const rule = (head: BoundAtom, body: BoundAtom[], variables: readonly string[]) => {
+     if (body.length === 1 && body[0].predicate === head.predicate && body[0].args.every((a, i) => a === head.args[i])) return;      // ask p(X) :- ask p(X)
+     rules.push(Object.freeze({ id: rules.length, head, body: Object.freeze(body.map((a, i) => Object.freeze({ ...a, occurrence: i }))), variables }));
+@@ -53,10 +63,11 @@ export function demand(bound: Bound, question: Question): Bound {
+     for (const r of rulesOf(p)) {
+       const known = new Set<Operand>(given(r.head.args, ad)), body = [atom(asked(p, ad), some(given(r.head.args, ad)), 0, r.head)];
+       for (const a of r.body) {
++        if (a.negated) { body.push(atom(whole(a.predicate), a.args, 0, a, true)); continue; }
+         if (a.predicate.input) body.push(atom(predicate(a.predicate.name, a.predicate.arity, true), a.args, 0, a));
+         else {
+           const inner = pattern(a.args, known), copy = want(a.predicate, inner);
+-          rule(atom(asked(a.predicate, inner), some(given(a.args, inner)), -1, a), [...body], r.variables);
++          rule(atom(asked(a.predicate, inner), some(given(a.args, inner)), -1, a), body.filter(g => !g.negated || g.args.every(x => typeof x !== 'number' || known.has(x))), r.variables);
+           body.push(atom(copy, a.args, 0, a));
+         }
+         for (const x of a.args) known.add(x);
+diff --git a/apps/datalog/src/execute.ts b/apps/datalog/src/execute.ts
+index 099cd615..f3dae7d6 100644
+--- a/apps/datalog/src/execute.ts
++++ b/apps/datalog/src/execute.ts
+@@ -25,6 +25,7 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier,
+   const slots: Value[] = [];
+   const read = (op: Operand) => typeof op === 'number' ? slots[op] : op;
+   const { head } = plan.rule;
++  const holds = (absent: Plan['absent']) => absent.every(a => !current[a.predicate.id].has(a.args.map(read)));
+   function visit(pc: number) {
+     if (pc === plan.steps.length) {
+       work.attempts++;
+@@ -49,10 +50,10 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier,
+         if (writes[i] && typeof op === 'number') slots[op] = row[i];
+         else if (!equal(read(op), row[i])) continue rows;
+       }
+-      visit(pc + 1);
++      if (holds(plan.steps[pc].absent)) visit(pc + 1);
+     }
+   }
+-  visit(0);
++  if (holds(plan.absent)) visit(0);
+ }
+ 
+ export type Mode = 'initial' | 'insert' | 'rebuild';
+diff --git a/apps/datalog/src/incremental.ts b/apps/datalog/src/incremental.ts
+index 0670ec01..3916980b 100644
+--- a/apps/datalog/src/incremental.ts
++++ b/apps/datalog/src/incremental.ts
+@@ -124,8 +124,8 @@ export class Database {
+     const components: ComponentWork[] = [];
+     for (const [i, schedule] of plans.entries()) {
+       if (edits && !pending.has(i)) continue;
+-      const { predicates, dependencies } = schedule.component;
+-      const rebuild = dependencies.some(p => removed.has(p.id));
++      const { predicates, dependencies, negated } = schedule.component;
++      const rebuild = dependencies.some(p => removed.has(p.id)) || negated.some(p => added.has(p.id));
+       // Clear every member of the affected SCC together. Keeping even one
+       // stale relation could supply a seed for a cycle with no external proof.
+       const prior = new Map<number, Relation>();
+diff --git a/apps/datalog/src/mid.ts b/apps/datalog/src/mid.ts
+index cd27fb08..2663ebc1 100644
+--- a/apps/datalog/src/mid.ts
++++ b/apps/datalog/src/mid.ts
+@@ -8,7 +8,7 @@
+ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
+ import { tk } from '@go-go-golems/compiler-toolkit';
+ import { mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
+-import type { MidPlan, MidProgram } from '@go-go-golems/ctk-mid';
++import type { Label, MidPlan, MidProgram } from '@go-go-golems/ctk-mid';
+ import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+ import { instantiate } from '@go-go-golems/ctk-run';
+ import { instantiateWeb } from '@go-go-golems/ctk-run/web';
+@@ -19,7 +19,7 @@ import type { Row, Value } from './parser.ts';
+ import { tupleKey } from './relation.ts';
+ 
+ interface Index { columns: readonly number[]; heads: number; next: number }
+-interface Table { id: number; arity: number; rows: number; slots: number; indexes: Map<string, Index>; insert: number }
++interface Table { id: number; arity: number; rows: number; slots: number; indexes: Map<string, Index>; insert: number; has: number }
+ const access = { offset: 0, align: 2 };
+ 
+ class Emit extends MidControl {
+@@ -48,7 +48,7 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+   const take = (words: number) => { const at = end; end += 4 * words; return at; };
+   // four marks for each relation: lo, hi, n, and where the batch began
+   const lo = (id: number) => 4 * id, hi = (id: number) => 4 * id + 1, count = (id: number) => 4 * id + 2, start = (id: number) => 4 * id + 3;
+-  const tables: Table[] = bound.predicates.map(({ id, arity }) => ({ id, arity, rows: take(capacity * arity), slots: take(2 * capacity), indexes: new Map(), insert: 0 }));
++  const tables: Table[] = bound.predicates.map(({ id, arity }) => ({ id, arity, rows: take(capacity * arity), slots: take(2 * capacity), indexes: new Map(), insert: 0, has: 0 }));
+   const used = plans.flatMap(s => s.variants);
+   for (const { steps } of used) for (const { atom, key } of steps) {
+     const t = tables[atom.predicate.id];
+@@ -100,6 +100,26 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+     p.exportFunction(name, t.insert);
+   }
+ 
++  // has(row) -> 1 if it is there: the search of `insert`, for negated goals
++  for (const { id } of new Set(plans.flatMap(s => s.component.negated))) {
++    const t = tables[id];
++    t.has = p.declare('has ' + bound.predicates[id].name, Array(t.arity).fill('i32'), ['i32']);
++    p.define(t.has, (b: AnyBuilder, ...xs: V[]) => {
++      const c = new Emit(b), probe = c.label('probe', ['i32'], true), no = c.label('no'), other = c.label('other');
++      c.goto(probe, c.hash(xs, mask));
++      const [h] = c.bind(probe), r = c.load(c.word(t.slots, h));
++      c.branchOut(b['i32.eqz'](r), no);
++      const row = c.add(b['i32.mul'](c.add(r, -1), c.i(4 * t.arity)), t.rows);
++      xs.forEach((x, k) => c.branchOut(b['i32.ne'](c.load(c.add(row, 4 * k)), x), other));
++      c.ret(c.i(1));
++      c.bind(other);
++      c.goto(probe, b['i32.and'](c.add(h, 1), c.i(mask)));
++      c.seal(probe);
++      c.bind(no);
++      c.ret(c.i(0));
++    });
++  }
++
+   const rules = new Map<Plan, number>();
+   for (const plan of used) {
+     const f = p.declare(`rule ${plan.rule.id} ${plan.phase}${plan.pivot ? ' ' + plan.pivot.occurrence : ''}`, [], []);
+@@ -107,6 +127,7 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+     p.define(f, b => {
+       const c = new Emit(b), slots: V[] = [];
+       const read = (op: Operand): V => typeof op === 'number' ? slots[op] : c.i(number(op));
++      const test = (absent: Plan['absent'], otherwise: Label) => { for (const a of absent) c.branchOut(b.call(...a.args.map(read), { func: tables[a.predicate.id].has, ty: 'i32' }), otherwise); };
+       const step = (k: number) => {
+         if (k === plan.steps.length) {
+           b.call(...plan.rule.head.args.map(read), { func: tables[plan.rule.head.predicate.id].insert, ty: 'i32' });
+@@ -126,6 +147,7 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+           const x = c.load(c.add(row, 4 * i));
+           if (writes[i]) slots[op as number] = x; else c.branchOut(b['i32.ne'](x, read(op)), skip);
+         });
++        test(plan.steps[k].absent, skip);
+         step(k + 1);
+         c.goto(skip);
+         c.bind(skip);
+@@ -133,7 +155,11 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+         c.seal(loop);
+         c.bind(out);
+       };
++      const never = c.label('never');
++      test(plan.absent, never);
+       step(0);
++      c.goto(never);
++      c.bind(never);
+       c.ret();
+     });
+   }
+diff --git a/apps/datalog/src/parser.ts b/apps/datalog/src/parser.ts
+index 9de081f0..45307a77 100644
+--- a/apps/datalog/src/parser.ts
++++ b/apps/datalog/src/parser.ts
+@@ -25,6 +25,7 @@ type Term = Value | { variable: string };
+ interface Atom {
+   name: string;
+   terms: Term[];
++  negated?: boolean;
+   start: number;
+   end: number;
+ }
+@@ -70,20 +71,23 @@ export function parse(source: string): Clause[] {
+     return value;
+   }
+   function atom(): Atom {
+-    const at = start, name = token;
++    const at = start;
++    let name = token, negated = false;
+     if (!/^[a-z]/.test(name)) problem('expected predicate');
+     read();
++    if (name === 'not' && /^[a-z]/.test(token)) { negated = true; name = token; read(); }        // `not(X)` is a predicate
+     expect('(');
+     const terms = [term()];
+     while (take(',')) terms.push(term());
+     const end = offset;
+     expect(')');
+-    return { name, terms, start: at, end };
++    return { name, terms, start: at, end, ...negated && { negated } };
+   }
+   const clauses: Clause[] = [];
+   read();
+   while (token) {
+     const head = atom(), body: Atom[] = [];
++    if (head.negated) problem('a head cannot be negated');
+     if (take(':-')) {
+       body.push(atom());
+       while (take(',')) body.push(atom());
+diff --git a/apps/datalog/src/plan.ts b/apps/datalog/src/plan.ts
+index 2c6cfbc9..5e316295 100644
+--- a/apps/datalog/src/plan.ts
++++ b/apps/datalog/src/plan.ts
+@@ -29,12 +29,16 @@ export const strategies = {
+ export interface JoinStep extends Candidate {
+   // Writes are first bindings in physical order. Other columns must agree.
+   readonly writes: readonly boolean[];
++  /** negated goals whose variables are all known behind this step */
++  readonly absent: readonly BoundAtom[];
+ }
+ export interface Plan {
+   readonly rule: Rule;
+   readonly phase: 'seed' | 'insert' | 'round';
+   readonly pivot?: BoundAtom;
+   readonly steps: readonly JoinStep[];
++  /** negated goals without variables: tests before the first step */
++  readonly absent: readonly BoundAtom[];
+ }
+ export interface Schedule {
+   readonly component: Component;
+@@ -51,8 +55,10 @@ function variants(rule: Rule, component: Component, strategy: Strategy): Plan[]
+       if (atom === pivot) return 'delta';
+       return atom.occurrence < pivot.occurrence ? 'old' : 'current';
+     }
+-    const remaining = [...rule.body];
++    const remaining = rule.body.filter(a => !a.negated), negated = rule.body.filter(a => a.negated);
+     const bound = new Set<number>();
++    const ready = () => Object.freeze(negated.filter(a => a.args.every(x => typeof x !== 'number' || bound.has(x))).map(a => negated.splice(negated.indexOf(a), 1)[0]));
++    const absent = ready();
+     const steps: JoinStep[] = [];
+     while (remaining.length) {
+       const candidates = remaining.map(atom => {
+@@ -68,13 +74,13 @@ function variants(rule: Rule, component: Component, strategy: Strategy): Plan[]
+         bound.add(arg);
+         return true;
+       });
+-      steps.push(Object.freeze({ ...candidate, writes: Object.freeze(writes) }));
++      steps.push(Object.freeze({ ...candidate, writes: Object.freeze(writes), absent: ready() }));
+     }
+-    return Object.freeze({ rule, phase, pivot, steps: Object.freeze(steps) });
++    return Object.freeze({ rule, phase, pivot, steps: Object.freeze(steps), absent });
+   }
+   // Seed rules run once for initial builds and recomputations. Each body
+   // occurrence supplies a distinct insertion or recursive delta variant.
+-  const plans = rule.body.map(compile);
++  const plans = rule.body.filter(a => !a.negated).map(compile);
+   if (!rule.body.some(internal)) plans.unshift(compile());
+   return plans;
+ }
+diff --git a/apps/datalog/src/resolve.ts b/apps/datalog/src/resolve.ts
+index 3347b9bf..c4cede7f 100644
+--- a/apps/datalog/src/resolve.ts
++++ b/apps/datalog/src/resolve.ts
+@@ -21,6 +21,7 @@ export interface BoundAtom {
+   readonly predicate: Predicate;
+   readonly occurrence: number;
+   readonly args: readonly Operand[];
++  readonly negated: boolean;
+   readonly start: number;
+   readonly end: number;
+ }
+@@ -64,19 +65,21 @@ export function resolve(clauses: Clause[], inputs: readonly Declaration[]): Boun
+       continue;
+     }
+     const variables = new Map<string, number>();
+-    function bind({ name, terms, start, end }: Clause['head'], occurrence: number): BoundAtom {
++    function bind({ name, terms, start, end, negated = false }: Clause['head'], occurrence: number): BoundAtom {
+       const predicate = intern(name, terms.length);
+       const args = terms.map(t => {
+         if (typeof t !== 'object' || !('variable' in t)) return t;
+         if (!variables.has(t.variable)) {
+           if (occurrence < 0) throw Error('unbound head variable ' + t.variable);
++          if (negated) throw Error(`${t.variable} occurs only under not`);
+           variables.set(t.variable, variables.size);
+         }
+         return variables.get(t.variable)!;
+       });
+-      return Object.freeze({ predicate, args: Object.freeze(args), occurrence, start, end });
++      return Object.freeze({ predicate, args: Object.freeze(args), occurrence, negated, start, end });
+     }
+-    const atoms = body.map(bind);
++    // Only goals without `not` give a variable its value, wherever they stand.
++    const plain = new Map(body.flatMap((a, i) => a.negated ? [] : [[i, bind(a, i)] as const])), atoms = body.map((a, i) => plain.get(i) ?? bind(a, i));
+     rules.push(Object.freeze({ id: rules.length, head: bind(head, -1), body: Object.freeze(atoms),
+       variables: Object.freeze([...variables.keys()]) }));
+   }
+-- 
+2.43.0
+

@@ -1,0 +1,171 @@
+From 2d2b52e5b1c6609c051f85d6cd374630a7f055f4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:24:51 +0000
+Subject: [PATCH 09/11] prolog trial, package P6: skip stored clauses whose
+ first argument cannot match
+
+Each stored clause has a key. The export "state" shows B, TR and E for measurements.
+Guide, Section 14.
+---
+ apps/prolog/src/clauses.ts |  4 ++--
+ apps/prolog/src/compile.ts | 11 +++++++----
+ apps/prolog/src/index.ts   |  4 ++--
+ apps/prolog/src/library.ts |  2 +-
+ apps/prolog/src/machine.ts | 31 ++++++++++++++++++++++++++-----
+ 5 files changed, 38 insertions(+), 14 deletions(-)
+
+diff --git a/apps/prolog/src/clauses.ts b/apps/prolog/src/clauses.ts
+index 0dcf8b9a..099641ab 100644
+--- a/apps/prolog/src/clauses.ts
++++ b/apps/prolog/src/clauses.ts
+@@ -5,10 +5,10 @@ export const COMPARE: Readonly<Record<string, string>> = {
+   '<': 'i32.lt_s', '>': 'i32.gt_s', '=<': 'i32.le_s', '>=': 'i32.ge_s', '=:=': 'i32.eq', '=\\=': 'i32.ne',
+ };
+ /** goals that only look */
+-export const TESTS = new Set(['var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
++export const TESTS = new Set(['$known/1', 'var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
+ /** goals that are not calls */
+ const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$leave/2', '$add/3', '$known/1', '$indicator/2',
+-  '$side/1', '$ball/2', '$throw/1', '$push/1', '$results/2', '$store/1', '$first/3', '$next/3', '$fetch/2', '$erase/1']);
++  '$side/1', '$ball/2', '$throw/1', '$push/1', '$results/2', '$store/1', '$first/3', '$next/4', '$fetch/2', '$erase/1']);
+ 
+ export const keyOf = (t: Term) => t.type === 'cmp' ? `${t.name}/${t.args.length}` : t.type === 'con' ? `${t.value}/0` : 'call/1';
+ export const args = (t: Term): Term[] => t.type === 'cmp' ? t.args : [];
+diff --git a/apps/prolog/src/compile.ts b/apps/prolog/src/compile.ts
+index 797bae43..7b4145a4 100644
+--- a/apps/prolog/src/compile.ts
++++ b/apps/prolog/src/compile.ts
+@@ -349,6 +349,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+         c.store(at0, c.i(0), CLAUSE.next);
+         c.store(at0, now, CLAUSE.born);
+         c.store(at0, c.i(-1), CLAUSE.died);
++        c.store(at0, c.call(lib.key, c.deref(c.load(t, 4 - STR))), CLAUSE.key);
+         c.store(entry, at0, SYM.last);
+         c.branch(last, some, none);
+         c.bind(some); c.store(last, at0, CLAUSE.next); c.goto(done);
+@@ -357,13 +358,14 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+         return;
+       }
+       case '$first/3': {
+-        const now = c.get(G.gen), first = c.load(c.call(lib.symbol, c.deref(build(c, s, x))), SYM.first);
++        const now = c.get(G.gen), head = c.deref(build(c, s, x)), first = c.load(c.call(lib.symbol, head), SYM.first);
+         match(c, s, r, y, b['i32.or'](b['i32.shl'](now, c.i(4)), c.i(INT)), fail);
+-        return match(c, s, r, args(g)[2], toInteger(c, c.call(lib.visible, first, now)), fail);
++        return match(c, s, r, args(g)[2], toInteger(c, c.call(lib.visible, first, now, c.call(lib.key, head))), fail);
+       }
+-      case '$next/3': {
++      case '$next/4': {
+         const now = b['i32.shr_u'](c.deref(build(c, s, y)), c.i(4)), next = c.load(toAddress(c, c.deref(build(c, s, x))), CLAUSE.next);
+-        return match(c, s, r, args(g)[2], toInteger(c, c.call(lib.visible, next, now)), fail);
++        const head = c.deref(c.load(c.deref(build(c, s, args(g)[2])), 4 - STR));
++        return match(c, s, r, args(g)[3], toInteger(c, c.call(lib.visible, next, now, c.call(lib.key, head))), fail);
+       }
+       case '$fetch/2': {
+         const clause = toAddress(c, c.deref(build(c, s, x))), h = s.h, tr = c.get(G.tr);
+@@ -646,6 +648,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+   });
+   exported('redo', [], c => c.b.call_indirect(c.load(c.get(G.b), CHOICE.alt), { sig: retrySig, table: 0, ty: 'i32' }));
+   exported('collections', [], c => c.get(G.count));
++  exported('state', ['i32'], (c, k) => c.b.select(c.b.select(c.get(G.b), c.get(G.tr), c.eq(k, 0)), c.get(G.e), c.b['i32.lt_u'](k, c.i(2))));
+   exported('ball', [], c => c.get(G.ball));
+   exported('heap', [], c => c.b['i32.sub'](c.get(G.h), c.i(at.heap)));
+   /** the first answer n times over, for measurements */
+diff --git a/apps/prolog/src/index.ts b/apps/prolog/src/index.ts
+index c57cf54a..f9113aa3 100644
+--- a/apps/prolog/src/index.ts
++++ b/apps/prolog/src/index.ts
+@@ -12,7 +12,7 @@ export type { Clause, Term, Var } from './cells.ts';
+ export type { Options } from './machine.ts';
+ 
+ type Compiled = ReturnType<typeof compile>;
+-export interface Engine { start(): number; redo(): number; ball(): number; collections(): number; bench(n: number): number; heap(): number; memory(): DataView; close(): void }
++export interface Engine { start(): number; redo(): number; ball(): number; collections(): number; state?(k: number): number; bench(n: number): number; heap(): number; memory(): DataView; close(): void }
+ 
+ /** Optimize a program in place with one of Mid's plans. */
+ export function optimize({ program }: Compiled, plan: MidPlan = mid.standard as unknown as MidPlan) {
+@@ -26,7 +26,7 @@ export const engines: Record<string, (p: MidProgram, bytes: number) => Engine> =
+   },
+   wasm(program) {
+     const { exports } = instantiateWeb(wasmBinary(program)) as { exports: any };
+-    return { start: exports.start, redo: exports.redo, ball: exports.ball, collections: exports.collections, bench: exports.bench, heap: exports.heap, memory: () => new DataView(exports.memory.buffer), close() {} };
++    return { start: exports.start, redo: exports.redo, ball: exports.ball, collections: exports.collections, state: exports.state, bench: exports.bench, heap: exports.heap, memory: () => new DataView(exports.memory.buffer), close() {} };
+   },
+   native(program, bytes) {
+     const vm = nativeInstance(program), call = (name: string, ...xs: number[]) => vm.invoke(name, xs, { params: xs.map(() => 'i32' as const), results: ['i32'] } as any)[0] as number;
+diff --git a/apps/prolog/src/library.ts b/apps/prolog/src/library.ts
+index ec6afd6e..a0b2f5d9 100644
+--- a/apps/prolog/src/library.ts
++++ b/apps/prolog/src/library.ts
+@@ -63,7 +63,7 @@ clause(H, B) :- '$first'(H, Now, R), '$clauses'(R, Now, (H :- B), _).
+ retract((H :- B)) :- !, '$first'(H, Now, R), '$clauses'(R, Now, (H :- B), F), '$erase'(F).
+ retract(H) :- '$first'(H, Now, R), '$clauses'(R, Now, (H :- true), F), '$erase'(F).
+ '$clauses'(0, _, _, _) :- !, fail.
+-'$clauses'(R, Now, C, F) :- '$next'(R, Now, N), '$pick'(N, R, Now, C, F).
++'$clauses'(R, Now, C, F) :- '$next'(R, Now, C, N), '$pick'(N, R, Now, C, F).
+ '$pick'(0, R, _, C, R) :- !, '$fetch'(R, C).
+ '$pick'(_, R, _, C, R) :- '$fetch'(R, C).
+ '$pick'(N, _, Now, C, F) :- '$clauses'(N, Now, C, F).
+diff --git a/apps/prolog/src/machine.ts b/apps/prolog/src/machine.ts
+index aa3eaed4..076f7725 100644
+--- a/apps/prolog/src/machine.ts
++++ b/apps/prolog/src/machine.ts
+@@ -236,7 +236,7 @@ function runtime(p: ProgramBuilder): Runtime {
+ /** The symbol table in memory: for each symbol its predicate's slot + 1, the cell of its name, the functor with one more argument, and its first and last clause. */
+ export const SYM = { base: 1024, slot: 0, name: 4, more: 8, first: 12, last: 16, size: 20 };
+ /** a clause in the store: the next one, the generations in which it lives, and the term */
+-export const CLAUSE = { next: 0, born: 4, died: 8, term: 12, size: 16 };
++export const CLAUSE = { next: 0, born: 4, died: 8, key: 12, term: 16, size: 20 };
+ /** addresses as integers of the program: they are multiples of 4, so nothing is lost */
+ export const toInteger = (c: Emit, a: V) => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(INT));
+ export const toAddress = (c: Emit, x: V) => c.b['i32.and'](c.b['i32.shr_u'](x, c.i(2)), c.i(-4));
+@@ -244,7 +244,7 @@ export const toAddress = (c: Emit, x: V) => c.b['i32.and'](c.b['i32.shr_u'](x, c
+ export function library(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, frame: { slot: number; word: number } | undefined, answer: number) {
+   const f = {
+     symbol: p.declare('$symbol', ['i32'], ['i32']), eval: p.declare('$eval', ['i32'], ['i32']), throw: p.declare('$throw', ['i32'], ['i32']),
+-    results: p.declare('$results', ['i32', 'i32'], ['i32']), visible: p.declare('$visible', ['i32', 'i32'], ['i32']),
++    results: p.declare('$results', ['i32', 'i32'], ['i32']), visible: p.declare('$visible', ['i32', 'i32', 'i32'], ['i32']), key: p.declare('$key', ['i32'], ['i32']),
+   };
+   const define = (func: number, body: (c: Emit, ...xs: V[]) => void) => p.define(func, (b, ...xs) => body(new Emit(b, rt), ...xs));
+ 
+@@ -355,14 +355,35 @@ export function library(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof ar
+     c.ret(c.load(h));
+   });
+ 
+-  // the first clause from r on that lives in generation `now`, or 0
+-  define(f.visible, (c, r0, now) => {
++  // what the switch on A1 would look at, for a head: a constant, a functor, the tag of a list, or 0 for a variable
++  define(f.key, (c, head) => {
++    const { b } = c, some = c.label('arguments'), str = c.label('structure'), list = c.label('list'), variable = c.label('variable');
++    c.branchOut(c.eq(c.tag(head), STR), some);
++    c.ret(c.i(0));
++    c.bind(some);
++    const x = c.deref(c.load(head, 4 - STR)), t = c.tag(x);
++    c.branchOut(c.eq(t, STR), str);
++    c.branchOut(c.eq(t, LIS), list);
++    c.branchOut(c.eq(t, REF), variable);
++    c.ret(x);
++    c.bind(str); c.ret(c.load(x, -STR));
++    c.bind(list); c.ret(c.i(LIS));
++    c.bind(variable); c.ret(c.i(0));
++    void b;
++  });
++
++  // the first clause from r on that lives in generation `now` and can match the key, or 0
++  define(f.visible, (c, r0, now, key) => {
+     const { b } = c, loop = c.label('clause', ['i32'], true), out = c.label('found'), skip = c.label('skip');
+     c.goto(loop, r0);
+     const [r] = c.bind(loop);
+     c.branchOut(b['i32.eqz'](r), out);
+     c.branchOut(b['i32.gt_u'](c.load(r, CLAUSE.born), now), skip);
+-    c.branch(b['i32.gt_u'](c.load(r, CLAUSE.died), now), out, skip);
++    c.need(b['i32.gt_u'](c.load(r, CLAUSE.died), now), skip);
++    const k = c.load(r, CLAUSE.key);
++    c.branchOut(b['i32.eqz'](key), out);
++    c.branchOut(b['i32.eqz'](k), out);
++    c.branch(c.eq(k, key), out, skip);
+     c.bind(skip);
+     c.goto(loop, c.load(r, CLAUSE.next));
+     c.seal(loop);
+-- 
+2.43.0
+

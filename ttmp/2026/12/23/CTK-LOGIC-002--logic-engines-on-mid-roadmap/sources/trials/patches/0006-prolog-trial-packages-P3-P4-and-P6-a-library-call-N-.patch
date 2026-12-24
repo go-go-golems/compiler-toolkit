@@ -1,0 +1,773 @@
+From 35630ea75afab658cae4b085f6f7588f3b4fec78 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:24:50 +0000
+Subject: [PATCH 06/11] prolog trial, packages P3, P4 and P6: a library,
+ call/N, catch/3, findall/3, clauses that change
+
+library.ts is compiled in front of a program. Names with $ are goals in line in compile.ts, and
+machine.ts has the functions behind them. A cut inside ; -> and \+ works.
+Guide, Sections 13 and 14.
+Not covered: call(1) and call((fail, 1)) as type errors, call/4 and up, asserta/1, a program's own
+clauses for a dynamic predicate, the memory of removed clauses.
+---
+ apps/prolog/src/clauses.ts |  27 ++++-
+ apps/prolog/src/compile.ts | 210 +++++++++++++++++++++++++++++++++++--
+ apps/prolog/src/index.ts   |  15 ++-
+ apps/prolog/src/library.ts |  71 +++++++++++++
+ apps/prolog/src/machine.ts | 207 +++++++++++++++++++++++++++++++++++-
+ 5 files changed, 509 insertions(+), 21 deletions(-)
+ create mode 100644 apps/prolog/src/library.ts
+
+diff --git a/apps/prolog/src/clauses.ts b/apps/prolog/src/clauses.ts
+index f84d1c02..7bedc586 100644
+--- a/apps/prolog/src/clauses.ts
++++ b/apps/prolog/src/clauses.ts
+@@ -7,7 +7,8 @@ export const COMPARE: Readonly<Record<string, string>> = {
+ /** goals that only look */
+ export const TESTS = new Set(['var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
+ /** goals that are not calls */
+-const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0']);
++const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$leave/2', '$add/3', '$known/1', '$indicator/2',
++  '$side/1', '$ball/2', '$throw/1', '$reason/2', '$push/1', '$results/2', '$store/1', '$first/3', '$next/3', '$fetch/2', '$erase/1']);
+ 
+ export const keyOf = (t: Term) => t.type === 'cmp' ? `${t.name}/${t.args.length}` : t.type === 'con' ? `${t.value}/0` : 'call/1';
+ export const args = (t: Term): Term[] => t.type === 'cmp' ? t.args : [];
+@@ -43,16 +44,31 @@ export interface Rule extends Clause {
+  */
+ export function plain(body: Term[], out: Clause[], fresh: () => string): Term[] {
+   const cut: Term = { type: 'con', value: '!' }, fail: Term = { type: 'con', value: 'fail' };
++  // A cut inside a control construct has to leave the auxiliary predicate: it gets the barrier as a value.
++  const barrier = (name: string): [Term, (t: Term) => Term] => {
++    const v: Var = { type: 'var', name: '_B', ref: null };
++    const to = (t: Term): Term => {
++      const key = keyOf(t);
++      if (key === '!/0') return { type: 'cmp', name: '$cut', args: [v] };
++      if (key === '->/2') return { type: 'cmp', name: '->', args: [args(t)[0], to(args(t)[1])] };
++      return key === ',/2' || key === ';/2' ? { type: 'cmp', name: (t as { name: string }).name, args: args(t).map(to) } : t;
++    };
++    return [{ type: 'cmp', name, args: [v] }, to];
++  };
++  if (body.some(g => keyOf(g) !== '!/0' && hasCut(g))) {
++    const [set, to] = barrier('$barrier');
++    body = [set, ...body.map(g => keyOf(g) === '!/0' ? g : to(g))];
++  }
++  const condition = (t: Term): Term[] => { if (!hasCut(t)) return [t]; const [set, to] = barrier('$newest'); return [set, to(t)]; };
+   return body.flatMap((g): Term[] => {
+     const key = keyOf(g);
+     if (key === ',/2') return plain(args(g), out, fresh);
+     if (key !== ';/2' && key !== '->/2' && key !== '\\+/1') return [g];
+-    if (hasCut(g)) throw Error('a cut inside ; -> or \\+ is not supported here');
+     const own = [...new Set(vars(g))], value = fresh();
+     const head: Term = own.length ? { type: 'cmp', name: value, args: own } : { type: 'con', value };
+     const add = (...goals: Term[]) => { out.push({ head, body: plain(goals, out, fresh) }); };
+-    const one = (t: Term) => { if (keyOf(t) === '->/2') add(args(t)[0], cut, args(t)[1]); else add(t); };
+-    if (key === '\\+/1') { add(args(g)[0], cut, fail); add(); return [head]; }
++    const one = (t: Term) => { if (keyOf(t) === '->/2') add(...condition(args(t)[0]), cut, args(t)[1]); else add(t); };
++    if (key === '\\+/1') { add(...condition(args(g)[0]), cut, fail); add(); return [head]; }
+     // The cut of a condition ends this choice only, so a choice inside the left branch stays a goal.
+     let t = g;
+     for (; keyOf(t) === ';/2'; t = args(t)[1]) one(args(t)[0]);
+@@ -60,7 +76,8 @@ export function plain(body: Term[], out: Clause[], fresh: () => string): Term[]
+     return [head];
+   });
+ }
+-const hasCut = (t: Term): boolean => keyOf(t) === '!/0' || [',/2', ';/2', '->/2'].includes(keyOf(t)) && args(t).some(hasCut);
++/** a cut that ends more than the construct it stands in; the condition of `->` has cuts of its own */
++const hasCut = (t: Term): boolean => keyOf(t) === '!/0' || keyOf(t) === '->/2' && hasCut(args(t)[1]) || [',/2', ';/2'].includes(keyOf(t)) && args(t).some(hasCut);
+ 
+ export function analyse({ head, body }: Clause, n: number): Rule {
+   const chunks: Term[][] = [[]];
+diff --git a/apps/prolog/src/compile.ts b/apps/prolog/src/compile.ts
+index f260661f..65f508a9 100644
+--- a/apps/prolog/src/compile.ts
++++ b/apps/prolog/src/compile.ts
+@@ -14,7 +14,7 @@ import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
+ import type { Clause, Term, Var } from './cells.ts';
+ import { analyse, args, cells, COMPARE, isCall, isList, keyOf, plain, TESTS, vars } from './clauses.ts';
+ import type { Rule } from './clauses.ts';
+-import { CHOICE, Emit, ENV, G, integer, MARGIN, program } from './machine.ts';
++import { CHOICE, CLAUSE, Emit, ENV, G, integer, library, MARGIN, program, SYM, toAddress, toInteger } from './machine.ts';
+ import type { Options } from './machine.ts';
+ 
+ interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
+@@ -40,7 +40,14 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+   const $query: Term = query.length ? { type: 'cmp', name: '$query', args: query } : { type: 'con', value: '$query' };
+   let auxiliaries = 0;
+   for (const { head } of clauses) if (keyOf(head).startsWith('$')) throw Error(`${keyOf(head)}: names that begin with $ belong to the compiler`);
+-  for (const c of [...clauses, { head: $query, body: goals }]) {
++  const con = (value: string): Term => ({ type: 'con', value }), cmp = (name: string, ...args: Term[]): Term => args.length ? { type: 'cmp', name, args } : con(name);
++  // A dynamic predicate has one clause, which looks at the store and runs what it finds. Its cuts end this clause.
++  const dynamic = (options.dynamic ?? []).map((key): Clause => {
++    const [name, n] = key.split('/'), v = (name: string): Var => ({ type: 'var', name, ref: null });
++    const head = cmp(name, ...Array.from({ length: Number(n) }, (_, i) => v('A' + i))), b = v('B'), body = v('Body');
++    return { head, body: [cmp('$barrier', b), cmp('clause', head, body), cmp('$goal', body, b)] };
++  });
++  for (const c of [...options.library ?? [], ...dynamic, ...clauses, { head: $query, body: goals }]) {
+     const more: Clause[] = [], own = { head: c.head, body: plain(c.body, more, () => '$or' + ++auxiliaries) };
+     for (const c of [own, ...more]) {
+       const key = keyOf(c.head), arity = args(c.head).length;
+@@ -60,6 +67,12 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     r.next.push(p.tableIndex(continuation(pred, r, k)));
+   }
+ 
++  // call/N, throw/1 and the store
++  const catcher = preds.get('$catch/4')?.rules[0], word = catcher && [...catcher.slots].find(([v]) => v.name === 'Frame')?.[1];
++  const lib = library(p, rt, at, symbols, catcher && word !== undefined ? { slot: catcher.next[0], word } : undefined, p.tableIndex('$answer'));
++  const goalSlots = new Map<string, number>();
++  for (const pred of preds.values()) { p.declare(pred.key + ' *', [...head], ['i32']); goalSlots.set(pred.key, p.tableIndex(pred.key + ' *')); }
++
+   // -------------------------------------------------------------------------------------------------- transfers
+   const contSig = p.typeIndex([...head], ['i32']), retrySig = p.typeIndex([], ['i32']);
+   const lead = (h: V) => threaded ? [h] : [];
+@@ -69,11 +82,14 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     c.b['tail.call_indirect'](...xs, slot, { sig, table: 0 });
+     c.ret(c.i(0));
+   };
++  /** the rare paths of the function that is being built: they come at its end */
++  const cold: (() => void)[] = [];
+   /** a function in which `fail` goes back to the newest choice point, and `full` stops the run */
+   function define(func: number, body: (c: Emit, fail: Label, full: Label, params: V[]) => void) {
+     p.define(func, (b: AnyBuilder, ...params: V[]) => {
+       const c = new Emit(b, rt), fail = c.label('fail'), full = c.cold(() => c.label('full'));
+       body(c, fail, full, params);
++      for (let f = cold.shift(); f; f = cold.shift()) f();
+       c.bind(fail);
+       jumpTo(c, c.load(c.get(G.b), CHOICE.alt), retrySig);
+       c.bind(full);
+@@ -193,9 +209,40 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     }
+     throw Error(keyOf(t) + ' is not a function here');
+   }
++  /**
++   * A number that is not a small integer in every step: an expression from run time, or an error. The runtime looks at it
++   * again, as a term. If it finds a value, the goal goes on.
++   */
++  const FUNCTIONS = new Set(['-/1', '+/2', '-/2', '*/2', '///2', 'mod/2']);
++  const isExpression = (t: Term): boolean => t.type === 'var' || (t.type === 'con' ? typeof t.value === 'number' : FUNCTIONS.has(keyOf(t)) && t.args.every(isExpression));
++  function value(c: Emit, s: At, t: Term): V {
++    const b = c.b;
++    if (!preds.has('$error/0')) { const wrong = c.cold(() => c.label('error')); cold.push(() => { c.bind(wrong); b.unreachable(); }); return number(c, s, t, wrong); }
++    if (t.type === 'con' && typeof t.value === 'number') return number(c, s, t, undefined!);
++    for (const v of vars(t)) build(c, s, v);
++    const raising = (h: V) => {
++      const raise = c.cold(() => c.label('raise'));
++      cold.push(() => { c.bind(raise); if (!threaded) c.set(G.h, h); jump(c, preds.get('$error/0')!.func, ...lead(h)); });
++      return raise;
++    };
++    /** ask the runtime */
++    const ask = (s: At) => {
++      const h = s.h, x = build(c, s, t);                  // the term is garbage afterwards
++      c.set(G.error, c.i(0));
++      const n = c.call(lib.eval, x);
++      c.branchOut(c.get(G.error), raising(h));
++      s.h = h;
++      return n;
++    };
++    if (!isExpression(t)) return ask(s);
++    const before: At = { ...s, vals: new Map(s.vals) }, slow = c.cold(() => c.label('slow')), have = c.label('number', ['i32']);
++    c.goto(have, number(c, s, t, slow));
++    cold.push(() => { c.bind(slow); c.goto(have, ask(before)); });
++    return c.bind(have)[0];
++  }
+   /** `wrong` is where a run ends that needs an error term. This experiment only stops there. */
+   function inline(c: Emit, s: At, r: Rule, g: Term, fail: Label, wrong: Label) {
+-    const key = keyOf(g), [x, y] = args(g), b = c.b;
++    const key = keyOf(g), [x, y] = args(g), b = c.b, goal = g;
+     switch (key) {
+       case 'true/0': return;
+       case '!/0':
+@@ -206,8 +253,137 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+         const [t, v] = x.type === 'var' && !(y.type === 'var' && !s.vals.has(y)) ? [y, x] : [x, y];
+         return match(c, s, r, t, build(c, s, v), fail);
+       }
++      case '$barrier/1': return match(c, s, r, x, toInteger(c, s.b0), fail);
++      case '$newest/1': return match(c, s, r, x, toInteger(c, c.get(G.b)), fail);
++      case '$cut/1': {
++        const to = toAddress(c, c.deref(build(c, s, x)));
++        c.set(G.b, to);
++        c.set(G.hb, c.load(to, CHOICE.h));
++        return;
++      }
++      case '$leave/2': {                                  // no choice is left in the goal: nor is one needed for catch/3
++        const [frame, before] = [x, y].map(t => toAddress(c, c.deref(build(c, s, t)))), alone = c.label('alone'), done = c.label('left');
++        c.branch(c.eq(c.get(G.b), frame), alone, done);
++        c.bind(alone);
++        c.set(G.b, before);
++        c.set(G.hb, c.load(before, CHOICE.h));
++        c.goto(done);
++        c.bind(done);
++        return;
++      }
++      case '$known/1': return c.need(c.load(c.call(lib.symbol, c.deref(build(c, s, x))), SYM.slot), fail);
++      case '$indicator/2': {                              // name/arity
++        const g = c.deref(build(c, s, x)), entry = c.call(lib.symbol, g), h = s.h;
++        const arity = b.select(b['i32.and'](b['i32.shr_u'](c.load(b.select(b['i32.and'](g, c.i(-4)), c.i(at.heap - 4), c.eq(c.tag(g), STR))), c.i(4)), c.i(255)), b.select(c.i(2), c.i(0), c.eq(c.tag(g), LIS)), c.eq(c.tag(g), STR));
++        c.store(h, c.i(symbols.functor('/', 2)));
++        c.store(h, c.load(entry, SYM.name), 4);
++        c.store(h, b['i32.or'](b['i32.shl'](arity, c.i(4)), c.i(INT)), 8);
++        s.h = c.add(h, 12);
++        return match(c, s, r, y, c.add(h, STR), fail);
++      }
++      case '$add/3': {                                    // a goal with one more argument
++        const g = c.deref(build(c, s, x)), more = c.load(c.call(lib.symbol, g), SYM.more), extra = build(c, s, y), h = s.h;
++        c.need(more, fail);
++        const n = b['i32.and'](b['i32.shr_u'](more, c.i(4)), c.i(255)), loop = c.label('copy', ['i32'], true), out = c.label('copied');
++        c.store(h, more);
++        c.goto(loop, c.i(1));
++        const [k] = c.bind(loop), offset = b['i32.shl'](k, c.i(2));
++        c.branchOut(b['i32.ge_u'](k, n), out);
++        c.store(c.add(h, offset), c.load(c.add(c.add(g, -STR), offset)));
++        c.goto(loop, c.add(k, 1));
++        c.seal(loop);
++        c.bind(out);
++        c.store(c.add(h, b['i32.shl'](n, c.i(2))), extra);
++        s.h = c.add(c.add(h, b['i32.shl'](n, c.i(2))), 4);
++        return match(c, s, r, args(goal)[2], c.add(h, STR), fail);
++      }
++      case '$side/1': return match(c, s, r, x, toInteger(c, c.get(G.side)), fail);
++      case '$push/1': {
++        const side = c.get(G.side), tr = c.get(G.tr), t = build(c, s, x);
++        c.set(G.from, c.add(side, 4));
++        c.set(G.to, c.add(side, 8));
++        c.set(G.limit, c.i(at.store));
++        c.call(rt.copy, t, c.add(side, 4));
++        c.call(rt.undo, tr);
++        c.store(side, c.get(G.to));
++        c.set(G.side, c.get(G.to));
++        return;
++      }
++      case '$results/2': {
++        const list = c.call(lib.results, toAddress(c, c.deref(build(c, s, x))), s.h);
++        s.h = c.get(G.to);
++        return match(c, s, r, y, list, fail);
++      }
++      case '$throw/1':
++        return c.need(c.call(lib.throw, build(c, s, x)), fail);         // always 0: go on at the choice point that it has found
++      case '$ball/2': {
++        const ball = c.get(G.ball), h = s.h;
++        c.need(ball, fail);
++        c.set(G.from, h);
++        c.set(G.to, c.add(h, 4));
++        c.set(G.limit, c.i(at.env - MARGIN));
++        const tr = c.get(G.tr);
++        c.call(rt.copy, ball, h);
++        c.set(G.tr, tr);
++        c.set(G.ball, c.i(0));
++        c.set(G.side, toAddress(c, c.deref(build(c, s, y))));
++        s.h = c.get(G.to);
++        return match(c, s, r, x, c.load(h), fail);
++      }
++      case '$reason/2':
++        match(c, s, r, x, b['i32.or'](b['i32.shl'](c.get(G.error), c.i(4)), c.i(INT)), fail);
++        return match(c, s, r, y, c.get(G.culprit), fail);
++      case '$store/1': {                                  // a new clause at the end: visible from the next generation on
++        const at0 = c.get(G.store), tr = c.get(G.tr), t = c.deref(build(c, s, x)), entry = c.call(lib.symbol, c.deref(c.load(t, 4 - STR)));
++        c.set(G.from, c.add(at0, CLAUSE.term));
++        c.set(G.to, c.add(at0, CLAUSE.size));
++        c.set(G.limit, c.i(at.trail));
++        c.call(rt.copy, t, c.add(at0, CLAUSE.term));
++        c.call(rt.undo, tr);
++        c.set(G.store, c.get(G.to));
++        const now = c.add(c.get(G.gen), 1), last = c.load(entry, SYM.last), some = c.label('some'), none = c.label('none'), done = c.label('stored');
++        c.set(G.gen, now);
++        c.store(at0, c.i(0), CLAUSE.next);
++        c.store(at0, now, CLAUSE.born);
++        c.store(at0, c.i(-1), CLAUSE.died);
++        c.store(entry, at0, SYM.last);
++        c.branch(last, some, none);
++        c.bind(some); c.store(last, at0, CLAUSE.next); c.goto(done);
++        c.bind(none); c.store(entry, at0, SYM.first); c.goto(done);
++        c.bind(done);
++        return;
++      }
++      case '$first/3': {
++        const now = c.get(G.gen), first = c.load(c.call(lib.symbol, c.deref(build(c, s, x))), SYM.first);
++        match(c, s, r, y, b['i32.or'](b['i32.shl'](now, c.i(4)), c.i(INT)), fail);
++        return match(c, s, r, args(g)[2], toInteger(c, c.call(lib.visible, first, now)), fail);
++      }
++      case '$next/3': {
++        const now = b['i32.shr_u'](c.deref(build(c, s, y)), c.i(4)), next = c.load(toAddress(c, c.deref(build(c, s, x))), CLAUSE.next);
++        return match(c, s, r, args(g)[2], toInteger(c, c.call(lib.visible, next, now)), fail);
++      }
++      case '$fetch/2': {
++        const clause = toAddress(c, c.deref(build(c, s, x))), h = s.h, tr = c.get(G.tr);
++        c.set(G.from, h);
++        c.set(G.to, c.add(h, 4));
++        c.set(G.limit, c.i(at.env - MARGIN));
++        c.call(rt.copy, c.load(clause, CLAUSE.term), h);
++        c.call(rt.undo, tr);                              // the variables of the stored clause are free again
++        s.h = c.get(G.to);
++        return match(c, s, r, y, c.load(h), fail);
++      }
++      case '$erase/1': {
++        const clause = toAddress(c, c.deref(build(c, s, x))), now = c.add(c.get(G.gen), 1), live = c.label('live'), done = c.label('erased');
++        c.branch(c.eq(c.load(clause, CLAUSE.died), -1), live, fail);          // somebody else was faster
++        c.bind(live);
++        c.set(G.gen, now);
++        c.store(clause, now, CLAUSE.died);
++        c.goto(done);
++        c.bind(done);
++        return;
++      }
+       case 'is/2': {
+-        const n = number(c, s, y, wrong), up = b['i32.shl'](n, c.i(4));
++        const n = value(c, s, y), up = b['i32.shl'](n, c.i(4));
+         c.need(c.eq(b['i32.shr_s'](up, c.i(4)), n), wrong);
+         const cell = b['i32.or'](up, c.i(INT));
+         if (x.type === 'var' && !s.vals.has(x)) { s.vals.set(x, cell); return; }
+@@ -221,7 +397,8 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+       }
+     }
+     if (g.type === 'cmp' && COMPARE[g.name]) {
+-      return c.need(b[COMPARE[g.name]](number(c, s, x, wrong), number(c, s, y, wrong)), fail);
++      const l = value(c, s, x);
++      return c.need(b[COMPARE[g.name]](l, value(c, s, y)), fail);
+     }
+     const z = c.deref(build(c, s, x)), kind = b['i32.and'](z, c.i(15));
+     const holds: Record<string, () => V> = {
+@@ -270,7 +447,11 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     }
+     if (!threaded) c.set(G.h, s.h);
+     if (!call) jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
+-    else {
++    else if (keyOf(call) === '$run/1') {
++      const x = c.deref(xs[0]);
++      c.set(G.goal, x);
++      jumpTo(c, c.add(c.load(c.call(lib.symbol, x), SYM.slot), -1), contSig, ...lead(s.h));
++    } else {
+       const target = preds.get(keyOf(call));
+       if (!target) throw Error('no clauses for ' + keyOf(call));
+       jump(c, target.func, ...lead(s.h), ...xs);
+@@ -411,11 +592,16 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+   for (const pred of preds.values()) entry(pred);
+   while (later.length) later.shift()!();
+   for (const pred of preds.values()) continuations(pred);
++  // for call/N: the arguments come from the goal in G.goal
++  for (const pred of preds.values()) p.define(p.index(pred.key + ' *'), (b, ...h) => {
++    const c = new Emit(b, rt), g = c.get(G.goal);
++    jump(c, pred.func, ...h, ...Array.from({ length: pred.arity }, (_, k) => c.load(g, 4 * (k + 1) - STR)));
++  });
+ 
+   // -------------------------------------------------------------------------------------------------- the host's side
+   const answer = p.declare('$answer', [...head], ['i32']), noMore = p.declare('$no_more', [], ['i32']);
+   p.define(answer, (b, h) => { const c = new Emit(b, rt); if (threaded) c.set(G.h, h); c.ret(c.i(1)); });
+-  p.define(noMore, b => b.ret(b['i32.const'](0)));
++  p.define(noMore, b => { const c = new Emit(b, rt); c.ret(b.select(c.i(2), c.i(0), c.get(G.ball))); });
+   const exported = (name: string, params: 'i32'[], body: (c: Emit, ...xs: V[]) => V) => {
+     const f = p.declare(name, params, ['i32']);
+     p.define(f, (b, ...xs) => { const c = new Emit(b, rt); c.ret(body(c, ...xs)); });
+@@ -427,11 +613,13 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     for (const [offset, x] of [[CHOICE.alt, p.tableIndex('$no_more')], [CHOICE.h, at.heap], [CHOICE.tr, at.trail], [CHOICE.env, at.env + ENV.size]])
+       c.store(bottom, c.i(x), offset);
+     for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
++    for (const [g, x] of [[G.side, at.side], [G.store, at.store], [G.ball, 0], [G.gen, 1]]) c.set(g, c.i(x));
+     for (const x of xs) c.store(x, x);
+     c.set(G.h, h);
+     return c.call(preds.get(keyOf($query))!.func, ...lead(h), ...xs);
+   });
+   exported('redo', [], c => c.b.call_indirect(c.load(c.get(G.b), CHOICE.alt), { sig: retrySig, table: 0, ty: 'i32' }));
++  exported('ball', [], c => c.get(G.ball));
+   exported('heap', [], c => c.b['i32.sub'](c.get(G.h), c.i(at.heap)));
+   /** the first answer n times over, for measurements */
+   exported('bench', ['i32'], (c, n) => {
+@@ -445,6 +633,14 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     return sum;
+   });
+ 
++  for (const { name, arity } of [...symbols.names]) { symbols.atom(name); if (preds.has(`${name}/${arity + 1}`)) symbols.functor(name, arity + 1); }
++  const table = new Int32Array(symbols.names.length * SYM.size / 4);
++  symbols.names.forEach(({ name, arity }, n) => {
++    const more = preds.has(`${name}/${arity + 1}`) ? symbols.functor(name, arity + 1) : 0;
++    table.set([(goalSlots.get(`${name}/${arity}`) ?? -1) + 1, symbols.atom(name), more, 0, 0], n * SYM.size / 4);
++  });
++  if (SYM.base + table.byteLength > at.heap) throw Error('too many symbols');
++  p.datas.push({ at: SYM.base, bytes: new Uint8Array(table.buffer) });
+   const { module, ir, features } = p.finish();
+   ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+   return { program: { module, ir, features }, symbols, query, at };
+diff --git a/apps/prolog/src/index.ts b/apps/prolog/src/index.ts
+index 84cb66b3..aacf6bf9 100644
+--- a/apps/prolog/src/index.ts
++++ b/apps/prolog/src/index.ts
+@@ -12,7 +12,7 @@ export type { Clause, Term, Var } from './cells.ts';
+ export type { Options } from './machine.ts';
+ 
+ type Compiled = ReturnType<typeof compile>;
+-export interface Engine { start(): number; redo(): number; bench(n: number): number; heap(): number; memory(): DataView; close(): void }
++export interface Engine { start(): number; redo(): number; ball(): number; bench(n: number): number; heap(): number; memory(): DataView; close(): void }
+ 
+ /** Optimize a program in place with one of Mid's plans. */
+ export function optimize({ program }: Compiled, plan: MidPlan = mid.standard as unknown as MidPlan) {
+@@ -22,23 +22,30 @@ export function optimize({ program }: Compiled, plan: MidPlan = mid.standard as
+ export const engines: Record<string, (p: MidProgram, bytes: number) => Engine> = {
+   mid(program) {
+     const vm = instantiate(program), call = (name: string, ...xs: number[]) => vm.invoke(name, xs)[0] as number;
+-    return { start: () => call('start'), redo: () => call('redo'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => vm.mem0().dv, close() {} };
++    return { start: () => call('start'), redo: () => call('redo'), ball: () => call('ball'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => vm.mem0().dv, close() {} };
+   },
+   wasm(program) {
+     const { exports } = instantiateWeb(wasmBinary(program)) as { exports: any };
+-    return { start: exports.start, redo: exports.redo, bench: exports.bench, heap: exports.heap, memory: () => new DataView(exports.memory.buffer), close() {} };
++    return { start: exports.start, redo: exports.redo, ball: exports.ball, bench: exports.bench, heap: exports.heap, memory: () => new DataView(exports.memory.buffer), close() {} };
+   },
+   native(program, bytes) {
+     const vm = nativeInstance(program), call = (name: string, ...xs: number[]) => vm.invoke(name, xs, { params: xs.map(() => 'i32' as const), results: ['i32'] } as any)[0] as number;
+-    return { start: () => call('start'), redo: () => call('redo'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => vm.snapshot(0, bytes), close: () => vm.close() };
++    return { start: () => call('start'), redo: () => call('redo'), ball: () => call('ball'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => vm.snapshot(0, bytes), close: () => vm.close() };
+   },
+ };
+ 
++/** a term that no catch/3 wanted, and the answers in front of it */
++export class Uncaught extends Error {
++  readonly term: Term;
++  readonly found: Term[][];
++  constructor(term: Term, found: Term[][]) { super('uncaught'); this.term = term; this.found = found; }
++}
+ /** Up to `limit` answers, each as the values of the query's variables. Nothing is searched behind the last of them. */
+ export function answers(c: Compiled, e: Engine, limit = 1000): Term[][] {
+   const out: Term[][] = [];
+   for (let more = limit > 0 && e.start(); more; more = out.length < limit && e.redo()) {
+     const dv = e.memory();
++    if (more === 2) throw new Uncaught(c.symbols.read(dv, dv.getInt32(e.ball(), true)), out);
+     out.push(c.query.map((_, i) => c.symbols.read(dv, c.at.heap + 4 * i)));
+   }
+   return out;
+diff --git a/apps/prolog/src/library.ts b/apps/prolog/src/library.ts
+new file mode 100644
+index 00000000..9cd3ea53
+--- /dev/null
++++ b/apps/prolog/src/library.ts
+@@ -0,0 +1,71 @@
++// Control constructs written in Prolog. Names with $ are goals in line (compile.ts) or predicates of this file.
++export const LIBRARY = String.raw`
++call(G) :- '$barrier'(B), '$goal'(G, B).
++call(F, X) :- '$add'(F, X, G), call(G).
++call(F, X, Y) :- '$add'(F, X, G), '$add'(G, Y, H), call(H).
++once(G) :- call(G), !.
++
++'$goal'(G, _) :- var(G), !, throw(error(instantiation_error, _)).
++'$goal'(true, _) :- !.
++'$goal'(!, B) :- !, '$cut'(B).
++'$goal'((X , Y), B) :- !, '$goal'(X, B), '$goal'(Y, B).
++'$goal'((X ; Y), B) :- !, '$or'(X, Y, B).
++'$goal'((C -> T), B) :- !, call(C), !, '$goal'(T, B).
++'$goal'(\+ G, _) :- !, '$not'(G).
++'$goal'(G, _) :- '$known'(G), !, '$run'(G).
++'$goal'(G, _) :- '$indicator'(G, I), throw(error(existence_error(procedure, I), _)).
++'$not'(G) :- call(G), !, fail.
++'$not'(_).
++'$or'(X, Y, B) :- nonvar(X), X = (C -> T), !, '$ite'(C, T, Y, B).
++'$or'(X, _, B) :- '$goal'(X, B).
++'$or'(_, Y, B) :- '$goal'(Y, B).
++'$ite'(C, T, _, B) :- call(C), !, '$goal'(T, B).
++'$ite'(_, _, E, B) :- '$goal'(E, B).
++
++catch(G, C, R) :- '$side'(S), '$catch'(G, C, R, S).
++'$catch'(G, _, _, _) :- '$barrier'(Before), '$newest'(Frame), '$goal'(G, Frame), '$leave'(Frame, Before).
++'$catch'(_, C, R, S) :- '$ball'(E, S), '$caught'(E, C, R).
++'$caught'(E, C, R) :- E = C, !, call(R).
++'$caught'(E, _, _) :- '$throw'(E).
++throw(E) :- var(E), !, throw(error(instantiation_error, _)).
++throw(E) :- '$throw'(E).
++'$error' :- '$reason'(K, X), '$raise'(K, X).
++'$raise'(1, _) :- throw(error(instantiation_error, _)).
++'$raise'(2, X) :- '$indicator'(X, I), throw(error(type_error(evaluable, I), _)).
++'$raise'(3, _) :- throw(error(evaluation_error(zero_divisor), _)).
++'$raise'(4, _) :- throw(error(evaluation_error(int_overflow), _)).
++
++findall(T, G, L) :- '$partial'(L, L), '$side'(S), '$findall'(T, G), '$results'(S, L).
++'$partial'(L, _) :- var(L), !.
++'$partial'([], _) :- !.
++'$partial'([_|T], L) :- !, '$partial'(T, L).
++'$partial'(_, L) :- throw(error(type_error(list, L), _)).
++'$findall'(T, G) :- call(G), '$push'(T), fail.
++'$findall'(_, _).
++
++X = X.
++X is E :- X is E.
++X < Y :- X < Y.
++X > Y :- X > Y.
++X =< Y :- X =< Y.
++X >= Y :- X >= Y.
++X =:= Y :- X =:= Y.
++X =\= Y :- X =\= Y.
++var(X) :- var(X).
++nonvar(X) :- nonvar(X).
++atom(X) :- atom(X).
++integer(X) :- integer(X).
++atomic(X) :- atomic(X).
++fail :- fail.
++
++assertz((H :- B)) :- !, '$store'((H :- B)).
++assertz(H) :- '$store'((H :- true)).
++clause(H, B) :- '$first'(H, Now, R), '$clauses'(R, Now, (H :- B), _).
++retract((H :- B)) :- !, '$first'(H, Now, R), '$clauses'(R, Now, (H :- B), F), '$erase'(F).
++retract(H) :- '$first'(H, Now, R), '$clauses'(R, Now, (H :- true), F), '$erase'(F).
++'$clauses'(0, _, _, _) :- !, fail.
++'$clauses'(R, Now, C, F) :- '$next'(R, Now, N), '$pick'(N, R, Now, C, F).
++'$pick'(0, R, _, C, R) :- !, '$fetch'(R, C).
++'$pick'(_, R, _, C, R) :- '$fetch'(R, C).
++'$pick'(N, _, Now, C, F) :- '$clauses'(N, Now, C, F).
++`;
+diff --git a/apps/prolog/src/machine.ts b/apps/prolog/src/machine.ts
+index 86d83dae..84eec3fe 100644
+--- a/apps/prolog/src/machine.ts
++++ b/apps/prolog/src/machine.ts
+@@ -5,6 +5,7 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
+ import { mid, MidControl } from '@go-go-golems/ctk-mid';
+ import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
+ import { IMM, INT, LIS, REF, STR } from './cells.ts';
++import type { Clause, Symbols } from './cells.ts';
+ 
+ const PAGE = 65536;
+ export interface Options {
+@@ -18,10 +19,15 @@ export interface Options {
+   index?: boolean;
+   /** run the tests in front of a cut before a choice point is made */
+   shallow?: boolean;
++  sideBytes?: number;
++  storeBytes?: number;
++  library?: Clause[];
++  /** predicates such as p/2 whose clauses come and go */
++  dynamic?: string[];
+ }
+ 
+ // Machine registers that stay in globals.
+-export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5 };
++export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5, to: 6, from: 7, limit: 8, side: 9, ball: 10, goal: 11, error: 12, culprit: 13, gen: 14, store: 15 };
+ /** An environment: its Yi below, two words at E. */
+ export const ENV = { prev: 0, cp: 4, size: 8 };
+ /** A choice point: the arguments below, these words at B. */
+@@ -30,8 +36,8 @@ export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
+ export function areas(o: Options) {
+   const round = (n: number) => Math.ceil(n / PAGE) * PAGE;
+   const heap = PAGE, env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
+-  const trail = choice + round(o.choiceBytes ?? 16 << 20), end = trail + round(o.trailBytes ?? 8 << 20);
+-  return { heap, env, choice, trail, end };
++  const side = choice + round(o.choiceBytes ?? 16 << 20), store = side + round(o.sideBytes ?? 16 << 20), trail = store + round(o.storeBytes ?? 16 << 20), end = trail + round(o.trailBytes ?? 8 << 20);
++  return { heap, env, choice, side, store, trail, end };
+ }
+ /** what may be written between two tests of an area. The trail lies at the end of memory, where a store traps. */
+ export const MARGIN = 65536;
+@@ -77,7 +83,7 @@ export class Emit extends MidControl {
+   }
+ }
+ 
+-export interface Runtime { deref: number; unify: number; undo: number }
++export interface Runtime { deref: number; unify: number; undo: number; copy: number }
+ 
+ export function program(o: Options) {
+   const at = areas(o);
+@@ -91,7 +97,7 @@ export function program(o: Options) {
+ }
+ 
+ function runtime(p: ProgramBuilder): Runtime {
+-  const rt = { deref: p.declare('$deref', ['i32'], ['i32']), unify: p.declare('$unify', ['i32', 'i32'], ['i32']), undo: p.declare('$undo', ['i32'], ['i32']) };
++  const rt = { deref: p.declare('$deref', ['i32'], ['i32']), unify: p.declare('$unify', ['i32', 'i32'], ['i32']), undo: p.declare('$undo', ['i32'], ['i32']), copy: p.declare('$copy', ['i32', 'i32'], ['i32']) };
+ 
+   p.define(rt.deref, (b, first) => {                      // first is a reference
+     const c = new Emit(b, rt), loop = c.label('loop', ['i32'], true), more = c.label('more'), out = c.label('out', ['i32']);
+@@ -164,9 +170,200 @@ function runtime(p: ProgramBuilder): Runtime {
+     c.set(G.tr, mark);
+     c.ret(c.i(0));
+   });
++
++  // Write a copy of x at `dest`. New blocks are taken from G.to. A variable of x is bound to its copy, always with a
++  // note on the trail, so a later occurrence leads into the target, which begins at G.from.
++  p.define(rt.copy, (b, x0, dest0) => {
++    const c = new Emit(b, rt), loop = c.label('cell', ['i32', 'i32'], true), done = c.label('done');
++    const full = c.cold(() => c.label('full')), variable = c.label('variable'), list = c.label('list'), str = c.label('structure');
++    const take = (words: V) => { const at = c.get(G.to), end = c.add(at, words); c.branchOut(b['i32.gt_u'](end, c.get(G.limit)), full); c.set(G.to, end); return at; };
++    c.goto(loop, x0, dest0);
++    const [first, dest] = c.bind(loop), x = c.deref(first), t = c.tag(x);
++    c.branchOut(c.eq(t, REF), variable);
++    c.branchOut(c.eq(t, LIS), list);
++    c.branchOut(c.eq(t, STR), str);
++    c.store(dest, x);
++    c.goto(done);
++    c.bind(variable);
++    const known = c.label('known'), fresh = c.label('fresh'), from = c.get(G.from);
++    c.branch(b['i32.lt_u'](b['i32.sub'](x, from), b['i32.sub'](c.get(G.to), from)), known, fresh);
++    c.bind(known);
++    c.store(dest, x);
++    c.goto(done);
++    c.bind(fresh);
++    c.store(dest, dest);
++    c.store(x, dest);
++    const tr = c.get(G.tr);
++    c.store(tr, x);
++    c.set(G.tr, c.add(tr, 4));
++    c.goto(done);
++    c.bind(list);
++    const cons = take(c.i(8));
++    c.store(dest, c.add(cons, LIS));
++    c.call(rt.copy, c.load(x, -LIS), cons);
++    c.goto(loop, c.load(x, 4 - LIS), c.add(cons, 4));
++    c.bind(str);
++    const f = c.load(x, -STR), last = b['i32.shl'](b['i32.and'](b['i32.shr_u'](f, c.i(4)), c.i(255)), c.i(2)), base = take(c.add(last, 4));
++    c.store(dest, c.add(base, STR));
++    c.store(base, f);
++    const args = c.label('args', ['i32'], true), rest = c.label('last'), arg = c.label('arg');
++    c.goto(args, c.i(4));
++    const [k] = c.bind(args);
++    c.branch(b['i32.ge_u'](k, last), rest, arg);
++    c.bind(arg);
++    c.call(rt.copy, c.load(c.add(x, k), -STR), c.add(base, k));
++    c.goto(args, c.add(k, 4));
++    c.seal(args);
++    c.bind(rest);
++    c.goto(loop, c.load(c.add(x, last), -STR), c.add(base, last));
++    c.seal(loop);
++    c.bind(done);
++    c.ret(c.i(0));
++    c.bind(full);
++    b.unreachable();
++  });
+   return rt;
+ }
+ 
++/** The symbol table in memory: for each symbol its predicate's slot + 1, the cell of its name, the functor with one more argument, and its first and last clause. */
++export const SYM = { base: 1024, slot: 0, name: 4, more: 8, first: 12, last: 16, size: 20 };
++/** a clause in the store: the next one, the generations in which it lives, and the term */
++export const CLAUSE = { next: 0, born: 4, died: 8, term: 12, size: 16 };
++/** addresses as integers of the program: they are multiples of 4, so nothing is lost */
++export const toInteger = (c: Emit, a: V) => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(INT));
++export const toAddress = (c: Emit, x: V) => c.b['i32.and'](c.b['i32.shr_u'](x, c.i(2)), c.i(-4));
++
++export function library(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, frame: { slot: number; word: number } | undefined, answer: number) {
++  const f = {
++    symbol: p.declare('$symbol', ['i32'], ['i32']), eval: p.declare('$eval', ['i32'], ['i32']), throw: p.declare('$throw', ['i32'], ['i32']),
++    results: p.declare('$results', ['i32', 'i32'], ['i32']), visible: p.declare('$visible', ['i32', 'i32'], ['i32']),
++  };
++  const define = (func: number, body: (c: Emit, ...xs: V[]) => void) => p.define(func, (b, ...xs) => body(new Emit(b, rt), ...xs));
++
++  // the address of the symbol table's entry for a goal
++  define(f.symbol, (c, x) => {
++    const { b } = c, str = c.label('structure'), atom = c.label('atom'), out = c.label('out', ['i32']);
++    const pair = c.label('pair');
++    c.branchOut(c.eq(c.tag(x), LIS), pair);
++    c.branch(c.eq(c.tag(x), STR), str, atom);
++    c.bind(pair);
++    c.goto(out, c.i(symbols.intern('.', 2)));
++    c.bind(str);
++    c.goto(out, b['i32.shr_u'](c.load(x, -STR), c.i(12)));
++    c.bind(atom);
++    c.goto(out, b['i32.shr_u'](x, c.i(4)));
++    const [n] = c.bind(out);
++    c.ret(c.add(b['i32.mul'](n, c.i(SYM.size)), SYM.base));
++  });
++
++  // The value of an expression at run time. An error leaves its kind in G.error.
++  define(f.eval, (c, x0) => {
++    const { b } = c, x = c.deref(x0), bad = c.label('error', ['i32']), int = c.label('integer'), unbound = c.label('unbound'), other = c.label('other'), str = c.label('structure');
++    c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), int);
++    c.branchOut(c.eq(c.tag(x), REF), unbound);
++    c.branch(c.eq(c.tag(x), STR), str, other);
++    c.bind(int); c.ret(b['i32.shr_s'](x, c.i(4)));
++    c.bind(unbound); c.goto(bad, c.i(1));
++    c.bind(other); c.goto(bad, c.i(2));
++    c.bind(str);
++    const functor = c.load(x, -STR), two = c.label('two');
++    c.branchOut(c.eq(functor, symbols.functor('-', 1)), two);
++    const binary: Record<string, (l: V, r: V) => V> = {
++      '+': (l, r) => { overflow(b['i32.add_overflow'](l, r)); return b['i32.add'](l, r); }, '-': (l, r) => { overflow(b['i32.sub_overflow'](l, r)); return b['i32.sub'](l, r); },
++      '*': (l, r) => { overflow(b['i32.mul_overflow'](l, r)); return b['i32.mul'](l, r); },
++      '//': (l, r) => { zero(r); return b['i32.div_s'](l, r); },
++      mod: (l, r) => { zero(r); const m = b['i32.rem_s'](l, r); return b.select(c.add(m, r), m, b['i32.and'](b['i32.ne'](m, c.i(0)), b['i32.lt_s'](b['i32.xor'](m, r), c.i(0)))); },
++    };
++    const failed = c.label('failed');
++    const overflow = (v: V) => { const l = c.label('overflow'); c.branchOut(v, l); pending.push(() => { c.bind(l); c.goto(bad, c.i(4)); }); };
++    const zero = (v: V) => { const l = c.label('zero'); c.branchOut(b['i32.eqz'](v), l); pending.push(() => { c.bind(l); c.goto(bad, c.i(3)); }); };
++    const pending: (() => void)[] = [];
++    const operand = (k: number) => { const v = c.call(f.eval, c.load(x, 4 * k - STR)); c.branchOut(c.get(G.error), failed); return v; };
++    for (const [name, op] of Object.entries(binary)) {
++      const yes = c.label('is'), no = c.label('not');
++      c.branch(c.eq(functor, symbols.functor(name, 2)), yes, no);
++      c.bind(yes);
++      const l = operand(1), r = operand(2);
++      c.ret(op(l, r));
++      c.bind(no);
++    }
++    c.goto(bad, c.i(2));
++    c.bind(two);
++    const v = operand(1);
++    overflow(b['i32.sub_overflow'](c.i(0), v));
++    c.ret(b['i32.sub'](c.i(0), v));
++    for (const f of pending) f();
++    const [kind] = c.bind(bad);
++    c.set(G.error, kind);
++    c.set(G.culprit, x);
++    c.goto(failed);
++    c.bind(failed);
++    c.ret(c.i(0));
++  });
++
++  // Copy the ball out, and make the choice point of the innermost catch/3 that is still running the newest one.
++  define(f.throw, (c, ball) => {
++    const side = c.get(G.side), tr = c.get(G.tr);
++    c.set(G.from, side);
++    c.set(G.to, c.add(side, 4));
++    c.set(G.limit, c.i(at.store));
++    c.call(rt.copy, ball, side);
++    c.call(rt.undo, tr);
++    c.set(G.ball, side);
++    c.set(G.side, c.get(G.to));
++    const loop = c.label('frame', ['i32', 'i32'], true), out = c.label('nobody');
++    c.goto(loop, c.get(G.cp), c.get(G.e));
++    const [cp, e] = c.bind(loop);
++    c.branchOut(c.eq(cp, answer), out);
++    const found = frame && c.label('found');
++    if (found) c.branchOut(c.eq(cp, frame.slot), found);
++    c.goto(loop, c.load(e, ENV.cp), c.load(e, ENV.prev));
++    c.seal(loop);
++    if (found) { c.bind(found); c.set(G.b, toAddress(c, c.load(e, -4 * (frame.word + 1)))); c.ret(c.i(0)); }
++    c.bind(out);
++    c.set(G.b, c.i(at.choice));
++    c.ret(c.i(0));
++  });
++
++  // The copies from `from` to the end of the side area as a list on the heap, which begins at h.
++  define(f.results, (c, from, h) => {
++    const { b } = c, tr = c.get(G.tr), loop = c.label('copy', ['i32', 'i32'], true), out = c.label('end');
++    c.set(G.from, h);
++    c.set(G.to, c.add(h, 4));
++    c.set(G.limit, c.i(at.env - MARGIN));
++    c.goto(loop, from, h);
++    const [r, dest] = c.bind(loop);
++    c.branchOut(b['i32.ge_u'](r, c.get(G.side)), out);
++    const cons = c.get(G.to);
++    c.set(G.to, c.add(cons, 8));
++    c.store(dest, c.add(cons, LIS));
++    c.call(rt.copy, c.load(r, 4), cons);
++    c.goto(loop, c.load(r), c.add(cons, 4));
++    c.seal(loop);
++    c.bind(out);
++    c.store(dest, c.i(symbols.atom('[]')));
++    c.set(G.tr, tr);                                       // the copies are given up: nothing to undo
++    c.set(G.side, from);
++    c.ret(c.load(h));
++  });
++
++  // the first clause from r on that lives in generation `now`, or 0
++  define(f.visible, (c, r0, now) => {
++    const { b } = c, loop = c.label('clause', ['i32'], true), out = c.label('found'), skip = c.label('skip');
++    c.goto(loop, r0);
++    const [r] = c.bind(loop);
++    c.branchOut(b['i32.eqz'](r), out);
++    c.branchOut(b['i32.gt_u'](c.load(r, CLAUSE.born), now), skip);
++    c.branch(b['i32.gt_u'](c.load(r, CLAUSE.died), now), out, skip);
++    c.bind(skip);
++    c.goto(loop, c.load(r, CLAUSE.next));
++    c.seal(loop);
++    c.bind(out);
++    c.ret(r);
++  });
++  return f;
++}
++
+ /** A label without parameters that goes on to one with parameters: `branch` takes only the former. */
+ export function hop(c: MidControl, to: Label, ...args: V[]): Label {
+   const from = (c.b as any).current, l = c.label('hop');
+-- 
+2.43.0
+

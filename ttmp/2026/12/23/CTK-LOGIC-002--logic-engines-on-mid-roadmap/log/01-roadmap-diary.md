@@ -661,3 +661,7 @@ The two Prolog halves of phase 4 now work together (CTK-PROLOG-006). The work ha
 
 - Two mistakes in 208 items, and none in the 177 items of the checkpoint. The first one needed 394 and 842 random programs with the seeds that found it.
 - The round had to end before I could say that phase 4 is finished. The draft of the report already said it.
+
+### What was not run again
+
+I submitted the whole round a second time (`r12529`) and cancelled it after 40 of 208 items. The user: "only run the whole suite when necessary really." It was not necessary: the eleven items that failed pass with their seeds, and the other 197 had passed. The corrections change one condition in `follow` and one label in `shift/1`. So no long round has run on `9c4372f` as a whole.

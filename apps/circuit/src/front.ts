@@ -522,11 +522,13 @@ class Body {
           this.depth > 1
           && Array.isArray(v)
           && id.type === 'Identifier'
-          && this.env.get(id.name)?.kind === 'state'
+          // A global array can be mutated through the returned
+          // reference even if no assignment names it directly.
+          && !this.find(id.name)
         )
           fail(
             id,
-            `\`${id.name}\` is state: return its elements, as in `
+            `\`${id.name}\` is global: return its elements, as in `
               + `[${id.name}[0], …]`
           );
         const always = this.op(n, 'bool', true as any);
@@ -673,7 +675,10 @@ class Body {
     const q = op('trunc', op('div', a, c));
     const p = op('mul', c, q);
     let r = op('sub', a, p);
-    if (k && Number.isInteger(Math.log2(Math.abs(k)))) return r;
+    // log2 can round to an integer for a neighbour of a power
+    // of two. Only an exact power makes multiplication a shift.
+    if (k && 2 ** Math.trunc(Math.log2(Math.abs(k))) === Math.abs(k))
+      return r;
     if (k === null || !Number.isInteger(k)) {
       // c · q has more digits than p holds. Halves of the factors
       // give the rest (Dekker's product)
@@ -687,7 +692,14 @@ class Body {
       let e = op('sub', p, op('mul', ch, qh));
       e = op('sub', e, op('mul', cl, qh));
       e = op('sub', e, op('mul', ch, ql));
-      r = op('sub', r, op('sub', op('mul', cl, ql), e));
+      // For |a| < |c| the answer is a. Splitting a very large
+      // divisor can overflow even though its product with q is 0.
+      r = op(
+        'select',
+        op('eq', q, this.k(n, 0)),
+        a,
+        op('sub', r, op('sub', op('mul', cl, ql), e))
+      );
     }
     // a quotient just below a whole number can be rounded up to it
     const zero = this.k(n, 0);

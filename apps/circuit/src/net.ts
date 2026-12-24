@@ -75,7 +75,7 @@ export interface NetOptions {
 
 /** what a kernel over frequencies can be told besides */
 export interface PlaneOptions extends NetOptions {
-  /** the part that is the unit source. Default: the first V */
+  /** Unit source index. Defaults to the first V with ac !== 0. */
   source?: number;
   /** s = jω only */
   axis?: boolean;
@@ -90,6 +90,12 @@ export interface PlaneOptions extends NetOptions {
 
 export const isSignal = (v: unknown): boolean =>
   typeof v === 'function' || v === 'signal';
+
+// Keep the implicit excitation used for the matrix and its cache key identical.
+export function sourceOf(net: Net, opts: PlaneOptions): number {
+  return opts.source
+    ?? net.parts.findIndex((e) => e.kind === 'V' && e.ac !== 0);
+}
 
 /**
  * a key two requests share exactly when one compiled kernel serves
@@ -128,10 +134,10 @@ export function structure(net: Net, opts: PlaneOptions): string {
       opts.currents?.(e) ? 'i' : '',
     ].join(':');
   });
-  const { fixed, leak, named, source, axis, currents } = opts;
+  const { fixed, leak, named, axis, currents } = opts;
   const rest = [
     opts.probe.map((p) => net.names.indexOf(p)),
-    fixed?.fs, fixed?.q, leak, named, source, axis, !!currents,
+    fixed?.fs, fixed?.q, leak, named, sourceOf(net, opts), axis, !!currents,
   ];
   return `${parts.join(' ')}|${rest.join(';')}`;
 }

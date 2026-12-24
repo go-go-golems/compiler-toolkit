@@ -103,6 +103,14 @@ export const CORNERS: Record<string, [string, number[]]> = {
     kernel('if (x > 0) return twice(); return n;', COUNT),
     [-1, 1, -1, 1, 1, -1, 1],
   ],
+  'a helper returning its own local array shadowing state': [
+    kernel(
+      'z[0] += x; const a = local(); a[0] += x; return a[0] + z[0];',
+      'const z = [0];\n'
+        + "function local() { 'use kernel'; const z = [1]; return z; }\n"
+    ),
+    [2, -1],
+  ],
   'the remainder of a tenth': [
     kernel('return x % 0.1;'),
     [1, 0.35, -0.7, 5.3, -1, 1e9 + 0.05, 0.1, 0.09],
@@ -141,6 +149,14 @@ export const REFUSED: Record<string, [string, string]> = {
   'a second name for state': [
     kernel('const b = z; b[0] += x; return z[0];', 'const z = [0];\n'),
     'second name for `z`',
+  ],
+  'a global array written only through a helper result': [
+    kernel(
+      'const b = all(); b[0] = x; return z[0];',
+      'const z = [0];\n'
+        + "function all() { 'use kernel'; return z; }\n"
+    ),
+    'return its elements',
   ],
   'state handed out by a helper': [
     kernel(

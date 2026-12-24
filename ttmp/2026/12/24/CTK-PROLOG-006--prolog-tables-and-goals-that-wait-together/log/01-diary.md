@@ -38,7 +38,7 @@ The tables of CTK-PROLOG-004 and the waiting goals of CTK-PROLOG-005 were built 
 
 ## Step 2: The combination
 
-All ten changes of the guide went in at once, since most programs need several of them. After that 12 of the 14 programs were right. The other two had wrong expectations: my reading of the answers left out unnamed variables, and `cut(X)` with `freeze(X, X = 2)` has no answer at all.
+All ten changes of the guide went in at once, since most programs need several of them. After that 10 of the 14 programs were right. The other four were right too, and my expectations wrong: the script read an answer without variables as no answer, and `cut(X)` with `freeze(X, X = 2)` has none at all.
 
 **Commits:** `3353e19` (combination), `b7764e4` (stored clauses).
 

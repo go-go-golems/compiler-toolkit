@@ -41,7 +41,6 @@ const REMAT: ReadonlySet<string> = new Set(['li', 'ctxaddr']);
 export function splitEntryRanges(fn: Fn<any>): number {
   const entry = fn.entry as AnyBlock;
   const succs = (b: AnyBlock): AnyBlock[] => b.succs as AnyBlock[];
-  const hasCall = (b: AnyBlock) => (b.values() as V[]).some(v => CALLS.has(v.kind));
   const needs = (b: AnyBlock) => (b.values() as V[]).some(v => FRAME_OPS.has(v.kind));
   const t = entry.terminator as V | null;
   if (!t || !t.targets || t.targets.length < 2 || needs(entry)) return 0;

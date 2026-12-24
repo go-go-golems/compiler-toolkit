@@ -5,6 +5,7 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { mid, MidControl } from '@go-go-golems/ctk-mid';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { IMM, INT, LIS, REF, STR } from './cells.ts';
+import type { Clause } from './cells.ts';
 
 const PAGE = 65536;
 export interface Options {
@@ -18,20 +19,35 @@ export interface Options {
   index?: boolean;
   /** run the tests in front of a cut before a choice point is made */
   shallow?: boolean;
+  /** room for the symbol table, if a goal can be a term: 16 bytes for each name with each number of arguments */
+  symbolBytes?: number;
+  /** predicates such as `p/2` that may have no clauses: a call to them fails */
+  dynamic?: readonly string[];
+  /** note this many calls, for `trace` */
+  trace?: number;
+  /** the clauses behind call/N, once/1, throw/1 and so on. Their names may begin with $. Default: library.ts */
+  library?: readonly Clause[];
 }
 
 // Machine registers that stay in globals.
-export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5 };
+export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5, goal: 6 };
 /** An environment: its Yi below, two words at E. */
 export const ENV = { prev: 0, cp: 4, size: 8 };
 /** A choice point: the arguments below, these words at B. */
 export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
 
-export function areas(o: Options) {
+/** Words of the first page: the term of an uncaught error, the end of the notes in the log, and up to 255 arguments of a call that have no register. */
+export const WORDS = { error: 16, noted: 20, args: 32 };
+/** bytes of a note: the number of the function, E, CP, B, TR and H */
+export const NOTE = 24;
+
+/** `terms`: can a goal be a term? */
+export function areas(o: Options, terms: boolean) {
   const round = (n: number) => Math.ceil(n / PAGE) * PAGE;
-  const heap = PAGE, env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
-  const trail = choice + round(o.choiceBytes ?? 16 << 20), end = trail + round(o.trailBytes ?? 8 << 20);
-  return { heap, env, choice, trail, end };
+  const symbols = PAGE, heap = symbols + (terms ? round(o.symbolBytes ?? 1 << 20) : 0), env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
+  const log = choice + round(o.choiceBytes ?? 16 << 20), trail = log + round(NOTE * (o.trace ?? 0)), end = trail + round(o.trailBytes ?? 8 << 20);
+  if (end > 2 ** 30) throw Error('the areas are larger than 1 GB together');        // see `boxed`
+  return { ...WORDS, symbols, heap, env, choice, log, trail, end };
 }
 /** what may be written between two tests of an area. The trail lies at the end of memory, where a store traps. */
 export const MARGIN = 65536;
@@ -77,10 +93,14 @@ export class Emit extends MidControl {
   }
 }
 
+/** An address as an integer of the program, and back. It is a multiple of 4 below 2 ** 30, so nothing is lost. */
+export const boxed = (c: Emit, a: V): V => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(INT));
+export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, c.i(2)), c.i(-4));
+
 export interface Runtime { deref: number; unify: number; undo: number }
 
-export function program(o: Options) {
-  const at = areas(o);
+export function program(o: Options, terms: boolean) {
+  const at = areas(o, terms);
   const zero = { type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const', value: 0 }] };
   const p = mid.program({
     mems: [{ limits: { min: at.end / PAGE, max: at.end / PAGE } }],
@@ -181,4 +201,9 @@ export function integer(c: Emit, x: V, otherwise: Label): V {
   const y = c.deref(x);
   c.need(c.eq(c.b['i32.and'](y, c.i(15)), INT), otherwise);
   return c.b['i32.shr_s'](y, c.i(4));
+}
+/** The remainder with the sign of the divisor, which is not 0. */
+export function modulo(c: Emit, x: V, y: V): V {
+  const { b } = c, m = b['i32.rem_s'](x, y), other = b['i32.lt_s'](b['i32.xor'](m, y), c.i(0));
+  return b.select(b['i32.add'](m, y), m, b['i32.and'](b['i32.ne'](m, c.i(0)), other));
 }

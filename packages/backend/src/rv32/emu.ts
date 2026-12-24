@@ -19,7 +19,7 @@
 // externref the host's value + 1, a funcref a function object's address; 0 is null); a v128 is a bigint of 128 bits,
 // byte 0 of the value the lowest (so word k is bits 32k … 32k+31), passed and stored as its four words.
 
-import { Machine, RETURN_ADDRESS, Rv32Fault, fromUtf8, loadImage, readImage } from '@go-go-golems/rv32';
+import { Machine, Rv32Fault, fromUtf8, loadImage, readImage } from '@go-go-golems/rv32';
 import type { Region } from '@go-go-golems/rv32';
 import type { FuncType, Limits, ValType } from '@go-go-golems/ctk-mid';
 import { CTX32, CTX_SYMBOL, FUNC32, RT, TABLE32, TRAP, TRAP_SYMBOL } from './abi.ts';

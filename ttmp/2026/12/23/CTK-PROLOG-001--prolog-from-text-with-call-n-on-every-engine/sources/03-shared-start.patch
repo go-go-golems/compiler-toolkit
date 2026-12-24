@@ -1,0 +1,347 @@
+diff --git a/apps/prolog/src/cells.ts b/apps/prolog/src/cells.ts
+index 6783032..dbd4fa8 100644
+--- a/apps/prolog/src/cells.ts
++++ b/apps/prolog/src/cells.ts
+@@ -16,7 +16,13 @@ export interface Var { type: 'var'; name: string; ref: Term | null }
+ export interface Con { type: 'con'; value: string | number }
+ export interface Cmp { type: 'cmp'; name: string; args: Term[] }
+ export type Term = Var | Con | Cmp;
+-export interface Clause { head: Term; body: Term[] }
++/** a place in a program's text, counted from 1 */
++export interface Position { line: number; column: number }
++export interface Clause { head: Term; body: Term[]; at?: Position }
++
++export const con = (value: string | number): Con => ({ type: 'con', value });
++export const cmp = (name: string, ...args: Term[]): Con | Cmp => args.length ? { type: 'cmp', name, args } : con(name);
++export const variable = (name: string): Var => ({ type: 'var', name, ref: null });
+ 
+ /** Names shared by the compiled program and the host that prints its answers. */
+ export class Symbols {
+diff --git a/apps/prolog/src/clauses.ts b/apps/prolog/src/clauses.ts
+index f84d1c0..06263f9 100644
+--- a/apps/prolog/src/clauses.ts
++++ b/apps/prolog/src/clauses.ts
+@@ -1,5 +1,7 @@
+ // What the code generator needs to know about a clause: where its calls are, and which variables outlive one.
++import { cmp, con } from './cells.ts';
+ import type { Clause, Term, Var } from './cells.ts';
++import { SourceError } from './errors.ts';
+ 
+ export const COMPARE: Readonly<Record<string, string>> = {
+   '<': 'i32.lt_s', '>': 'i32.gt_s', '=<': 'i32.le_s', '>=': 'i32.ge_s', '=:=': 'i32.eq', '=\\=': 'i32.ne',
+@@ -20,6 +22,11 @@ export function* vars(t: Term): Generator<Var> {
+ export const cells = (t: Term): number =>
+   t.type !== 'cmp' ? 0 : t.args.length + (isList(t) ? 0 : 1) + t.args.reduce((n, a) => n + cells(a), 0);
+ 
++/** Refuse, with its place, a clause that a program cannot have. */
++export function check(clauses: readonly Clause[]): void {
++  for (const { head, at } of clauses) if (keyOf(head).startsWith('$')) throw new SourceError(`${keyOf(head)}: names that begin with $ belong to the compiler`, at);
++}
++
+ export interface Rule extends Clause {
+   /** its position among the clauses of its predicate */
+   n: number;
+@@ -42,14 +49,13 @@ export interface Rule extends Clause {
+  * out: this experiment refuses it.
+  */
+ export function plain(body: Term[], out: Clause[], fresh: () => string): Term[] {
+-  const cut: Term = { type: 'con', value: '!' }, fail: Term = { type: 'con', value: 'fail' };
++  const cut = con('!'), fail = con('fail');
+   return body.flatMap((g): Term[] => {
+     const key = keyOf(g);
+     if (key === ',/2') return plain(args(g), out, fresh);
+     if (key !== ';/2' && key !== '->/2' && key !== '\\+/1') return [g];
+     if (hasCut(g)) throw Error('a cut inside ; -> or \\+ is not supported here');
+-    const own = [...new Set(vars(g))], value = fresh();
+-    const head: Term = own.length ? { type: 'cmp', name: value, args: own } : { type: 'con', value };
++    const head = cmp(fresh(), ...new Set(vars(g)));
+     const add = (...goals: Term[]) => { out.push({ head, body: plain(goals, out, fresh) }); };
+     const one = (t: Term) => { if (keyOf(t) === '->/2') add(args(t)[0], cut, args(t)[1]); else add(t); };
+     if (key === '\\+/1') { add(args(g)[0], cut, fail); add(); return [head]; }
+diff --git a/apps/prolog/src/compile.ts b/apps/prolog/src/compile.ts
+index f260661..5f11cbd 100644
+--- a/apps/prolog/src/compile.ts
++++ b/apps/prolog/src/compile.ts
+@@ -9,12 +9,12 @@
+ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
+ import { tk } from '@go-go-golems/compiler-toolkit';
+ import { verifyMid } from '@go-go-golems/ctk-mid';
+-import type { Label } from '@go-go-golems/ctk-mid';
+-import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
++import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
++import { ATOM, cmp, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
+ import type { Clause, Term, Var } from './cells.ts';
+-import { analyse, args, cells, COMPARE, isCall, isList, keyOf, plain, TESTS, vars } from './clauses.ts';
++import { analyse, args, cells, check, COMPARE, isCall, isList, keyOf, plain, TESTS, vars } from './clauses.ts';
+ import type { Rule } from './clauses.ts';
+-import { CHOICE, Emit, ENV, G, integer, MARGIN, program } from './machine.ts';
++import { areas, CHOICE, Emit, ENV, G, integer, MARGIN, program } from './machine.ts';
+ import type { Options } from './machine.ts';
+ 
+ interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
+@@ -30,25 +30,35 @@ const LARGE = 32;
+ /** the machine at one point of the code: the heap's top, the values of the clause's variables, the cut barrier */
+ interface At { h: V; vals: Map<Var, V>; b0: V }
+ 
+-export function compile(clauses: Clause[], goals: Term[], options: Options = {}) {
+-  const { heapTop = 'argument', index = true, shallow = true } = options;
++export interface Compiled {
++  readonly program: MidProgram;
++  readonly symbols: Symbols;
++  /** the query's variables, whose values stand at `at.heap` in this order */
++  readonly query: readonly Var[];
++  /** where the areas of memory begin */
++  readonly at: ReturnType<typeof areas>;
++}
++
++export function compile(clauses: readonly Clause[], goals: Term[], options: Options = {}): Compiled {
++  const { heapTop = 'argument', index = true, shallow = true, dynamic = [], library = [] } = options;
+   const { p, at, rt } = program(options), symbols = new Symbols(), preds = new Map<string, Predicate>();
+   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
+ 
+   // The query is a clause, and its variables are the arguments of `$query`.
+   const query = [...new Set(goals.flatMap(g => [...vars(g)]))].filter(v => !v.name.startsWith('_'));
+-  const $query: Term = query.length ? { type: 'cmp', name: '$query', args: query } : { type: 'con', value: '$query' };
++  const $query = cmp('$query', ...query);
+   let auxiliaries = 0;
+-  for (const { head } of clauses) if (keyOf(head).startsWith('$')) throw Error(`${keyOf(head)}: names that begin with $ belong to the compiler`);
+-  for (const c of [...clauses, { head: $query, body: goals }]) {
++  check(clauses);
++  const declare = (key: string, arity: number): Predicate => {
++    let pred = preds.get(key);
++    if (!pred) preds.set(key, pred = { key, arity, rules: [], retries: new Map(), func: p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']) });
++    return pred;
++  };
++  for (const key of dynamic) declare(key, Number(key.slice(key.lastIndexOf('/') + 1)));
++  for (const c of [...clauses, { head: $query, body: goals }, ...library]) {
+     const more: Clause[] = [], own = { head: c.head, body: plain(c.body, more, () => '$or' + ++auxiliaries) };
+     for (const c of [own, ...more]) {
+-      const key = keyOf(c.head), arity = args(c.head).length;
+-      let pred = preds.get(key);
+-      if (!pred) {
+-        const func = p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']);
+-        preds.set(key, pred = { key, arity, rules: [], retries: new Map(), func });
+-      }
++      const key = keyOf(c.head), pred = declare(key, args(c.head).length);
+       const terms = [c.head, ...c.body], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
+       if (4 * words > MARGIN) throw Error(`a clause of ${key} can write ${words} cells: more than the heap test keeps free`);
+       pred.rules.push(analyse(c, pred.rules.length));
+diff --git a/apps/prolog/src/engines.ts b/apps/prolog/src/engines.ts
+new file mode 100644
+index 0000000..28ec0e1
+--- /dev/null
++++ b/apps/prolog/src/engines.ts
+@@ -0,0 +1,30 @@
++import { mid } from '@go-go-golems/ctk-mid';
++import type { MidPlan, MidProgram } from '@go-go-golems/ctk-mid';
++import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
++import { instantiate } from '@go-go-golems/ctk-run';
++import { instantiateWeb } from '@go-go-golems/ctk-run/web';
++import { nativeInstance } from '@go-go-golems/ctk-run/instance';
++import type { Compiled } from './compile.ts';
++
++/** A compiled program that can run. `start` and `redo` return 1 for an answer, 0 at the end, 2 for an uncaught error. */
++export interface Engine { start(): number; redo(): number; bench(n: number): number; heap(): number; memory(): DataView; close(): void }
++
++/** Optimize a program in place with one of Mid's plans. */
++export function optimize({ program }: Compiled, plan: MidPlan = mid.standard as unknown as MidPlan) {
++  (plan as any).run(program.ir, {});
++  return program;
++}
++export const engines: Record<string, (p: MidProgram, bytes: number) => Engine> = {
++  mid(program) {
++    const vm = instantiate(program), call = (name: string, ...xs: number[]) => vm.invoke(name, xs)[0] as number;
++    return { start: () => call('start'), redo: () => call('redo'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => vm.mem0().dv, close() {} };
++  },
++  wasm(program) {
++    const { exports } = instantiateWeb(wasmBinary(program)) as { exports: any };
++    return { start: exports.start, redo: exports.redo, bench: exports.bench, heap: exports.heap, memory: () => new DataView(exports.memory.buffer), close() {} };
++  },
++  native(program, bytes) {
++    const vm = nativeInstance(program), call = (name: string, ...xs: number[]) => vm.invoke(name, xs, { params: xs.map(() => 'i32' as const), results: ['i32'] } as any)[0] as number;
++    return { start: () => call('start'), redo: () => call('redo'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => vm.snapshot(0, bytes), close: () => vm.close() };
++  },
++};
+diff --git a/apps/prolog/src/errors.ts b/apps/prolog/src/errors.ts
+new file mode 100644
+index 0000000..b65d319
+--- /dev/null
++++ b/apps/prolog/src/errors.ts
+@@ -0,0 +1,22 @@
++import type { Position, Term } from './cells.ts';
++
++/** A program or a goal that cannot be compiled: a mistake in its text, or something outside the subset. */
++export class SourceError extends Error {
++  readonly at?: Position;
++  constructor(message: string, at?: Position) {
++    super(at ? `line ${at.line}, column ${at.column}: ${message}` : message);
++    this.name = 'SourceError';
++    this.at = at;
++  }
++}
++
++/** An error that nothing in the program has caught. The run is over. `found` are the answers in front of it. */
++export class Uncaught extends Error {
++  readonly term: Term;
++  readonly found: Term[][] = [];
++  constructor(term: Term) {
++    super('an error that the program does not catch');
++    this.name = 'Uncaught';
++    this.term = term;
++  }
++}
+diff --git a/apps/prolog/src/index.ts b/apps/prolog/src/index.ts
+index 84cb66b..72ab6a7 100644
+--- a/apps/prolog/src/index.ts
++++ b/apps/prolog/src/index.ts
+@@ -1,45 +1,9 @@
+-import { mid } from '@go-go-golems/ctk-mid';
+-import type { MidPlan, MidProgram } from '@go-go-golems/ctk-mid';
+-import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+-import { instantiate } from '@go-go-golems/ctk-run';
+-import { instantiateWeb } from '@go-go-golems/ctk-run/web';
+-import { nativeInstance } from '@go-go-golems/ctk-run/instance';
+-import { compile } from './compile.ts';
+-import type { Term } from './cells.ts';
+-
++export { check } from './clauses.ts';
+ export { compile } from './compile.ts';
+-export type { Clause, Term, Var } from './cells.ts';
++export type { Compiled } from './compile.ts';
++export { engines, optimize } from './engines.ts';
++export type { Engine } from './engines.ts';
++export { answers, solutions } from './run.ts';
++export { SourceError, Uncaught } from './errors.ts';
++export type { Clause, Position, Term, Var } from './cells.ts';
+ export type { Options } from './machine.ts';
+-
+-type Compiled = ReturnType<typeof compile>;
+-export interface Engine { start(): number; redo(): number; bench(n: number): number; heap(): number; memory(): DataView; close(): void }
+-
+-/** Optimize a program in place with one of Mid's plans. */
+-export function optimize({ program }: Compiled, plan: MidPlan = mid.standard as unknown as MidPlan) {
+-  (plan as any).run(program.ir, {});
+-  return program;
+-}
+-export const engines: Record<string, (p: MidProgram, bytes: number) => Engine> = {
+-  mid(program) {
+-    const vm = instantiate(program), call = (name: string, ...xs: number[]) => vm.invoke(name, xs)[0] as number;
+-    return { start: () => call('start'), redo: () => call('redo'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => vm.mem0().dv, close() {} };
+-  },
+-  wasm(program) {
+-    const { exports } = instantiateWeb(wasmBinary(program)) as { exports: any };
+-    return { start: exports.start, redo: exports.redo, bench: exports.bench, heap: exports.heap, memory: () => new DataView(exports.memory.buffer), close() {} };
+-  },
+-  native(program, bytes) {
+-    const vm = nativeInstance(program), call = (name: string, ...xs: number[]) => vm.invoke(name, xs, { params: xs.map(() => 'i32' as const), results: ['i32'] } as any)[0] as number;
+-    return { start: () => call('start'), redo: () => call('redo'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => vm.snapshot(0, bytes), close: () => vm.close() };
+-  },
+-};
+-
+-/** Up to `limit` answers, each as the values of the query's variables. Nothing is searched behind the last of them. */
+-export function answers(c: Compiled, e: Engine, limit = 1000): Term[][] {
+-  const out: Term[][] = [];
+-  for (let more = limit > 0 && e.start(); more; more = out.length < limit && e.redo()) {
+-    const dv = e.memory();
+-    out.push(c.query.map((_, i) => c.symbols.read(dv, c.at.heap + 4 * i)));
+-  }
+-  return out;
+-}
+diff --git a/apps/prolog/src/machine.ts b/apps/prolog/src/machine.ts
+index 86d83da..91c5e7a 100644
+--- a/apps/prolog/src/machine.ts
++++ b/apps/prolog/src/machine.ts
+@@ -5,6 +5,7 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
+ import { mid, MidControl } from '@go-go-golems/ctk-mid';
+ import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
+ import { IMM, INT, LIS, REF, STR } from './cells.ts';
++import type { Clause } from './cells.ts';
+ 
+ const PAGE = 65536;
+ export interface Options {
+@@ -18,6 +19,10 @@ export interface Options {
+   index?: boolean;
+   /** run the tests in front of a cut before a choice point is made */
+   shallow?: boolean;
++  /** predicates such as `p/2` that may have no clauses: a call to them fails */
++  dynamic?: readonly string[];
++  /** clauses that are compiled with the program, whose names may begin with $ */
++  library?: readonly Clause[];
+ }
+ 
+ // Machine registers that stay in globals.
+@@ -27,11 +32,14 @@ export const ENV = { prev: 0, cp: 4, size: 8 };
+ /** A choice point: the arguments below, these words at B. */
+ export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
+ 
++/** the word of the first page that holds the term of an uncaught error */
++export const ERROR = 16;
++
+ export function areas(o: Options) {
+   const round = (n: number) => Math.ceil(n / PAGE) * PAGE;
+   const heap = PAGE, env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
+   const trail = choice + round(o.choiceBytes ?? 16 << 20), end = trail + round(o.trailBytes ?? 8 << 20);
+-  return { heap, env, choice, trail, end };
++  return { error: ERROR, heap, env, choice, trail, end };
+ }
+ /** what may be written between two tests of an area. The trail lies at the end of memory, where a store traps. */
+ export const MARGIN = 65536;
+diff --git a/apps/prolog/src/run.ts b/apps/prolog/src/run.ts
+new file mode 100644
+index 0000000..f76dea5
+--- /dev/null
++++ b/apps/prolog/src/run.ts
+@@ -0,0 +1,23 @@
++// The host's side of a run: start, look at the answer in memory, go back for the next one.
++import type { Term } from './cells.ts';
++import type { Compiled } from './compile.ts';
++import type { Engine } from './engines.ts';
++import { Uncaught } from './errors.ts';
++
++/** The answers one after the other, each as the values of the query's variables. The next one is searched when it is asked for. */
++export function* solutions(c: Compiled, e: Engine): Generator<Term[], void, void> {
++  for (let more = e.start(); more; more = e.redo()) {
++    const dv = e.memory();
++    if (more === 2) throw new Uncaught(c.symbols.read(dv, dv.getInt32(c.at.error, true)));
++    yield c.query.map((_, i) => c.symbols.read(dv, c.at.heap + 4 * i));
++  }
++}
++
++/** Up to `limit` answers. Nothing is searched behind the last of them. */
++export function answers(c: Compiled, e: Engine, limit = 1000): Term[][] {
++  const out: Term[][] = [];
++  if (limit <= 0) return out;
++  try { for (const values of solutions(c, e)) if (out.push(values) === limit) break; }
++  catch (x) { if (x instanceof Uncaught) x.found.push(...out); throw x; }
++  return out;
++}
+diff --git a/apps/prolog/test/run.test.ts b/apps/prolog/test/run.test.ts
+new file mode 100644
+index 0000000..3cdbcf6
+--- /dev/null
++++ b/apps/prolog/test/run.test.ts
+@@ -0,0 +1,24 @@
++// The host's side: answers one by one, predicates without clauses, and places in the text.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { answers, compile, engines, solutions, SourceError } from '../src/index.ts';
++import { load, text } from './reference.ts';
++
++const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
++test('the next answer is searched when it is asked for', () => {
++  const { clauses, goals } = load('p(1). p(2). p(N) :- p(N).', 'p(X)'), c = compile(clauses, goals, small), e = engines.wasm(c.program, c.at.end);
++  const run = solutions(c, e);
++  assert.deepEqual([run.next().value, run.next().value].map(v => text(v as any)), ['1', '2']);
++  assert.equal(answers(c, e, 0).length, 0);
++  assert.equal(answers(c, e, 3).map(text).join(), '1,2,1');
++});
++test('a call to a dynamic predicate without clauses fails', () => {
++  const { clauses, goals } = load('p(X) :- q(X). p(3).', 'p(X)');
++  assert.throws(() => compile(clauses, goals, small), /no clauses for q\/1/);
++  const c = compile(clauses, goals, { ...small, dynamic: ['q/1'] });
++  for (const engine of ['mid', 'wasm']) assert.equal(answers(c, engines[engine](c.program, c.at.end)).map(text).join(), '3');
++});
++test('a refused clause is named with its place', () => {
++  const { clauses, goals } = load("'$p'(1).", 'true');
++  assert.throws(() => compile([{ ...clauses[0], at: { line: 7, column: 3 } }], goals, small), (e: unknown) => e instanceof SourceError && e.at?.line === 7 && /line 7, column 3: \$p\/1/.test(e.message));
++});

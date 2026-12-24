@@ -1,0 +1,332 @@
+
+### 01-trial-gaps.ts (in the checkout with the trials)
+call((p(Y), X = !, X))             | book: Y = 1, X = ! ; Y = 2, X = ! | trial: Y = 1, X = !
+call((X = (fail, 1), X))           | book: error type_error(callable,(fail,1)) | trial: no
+call((p(Y), fail, X))              | book: no | trial: no
+map(size, [7, 50], L)              | book: L = [small,large] | trial: no
+call(size, 7, S)                   | book: S = small | trial: no
+call(nosuch, 7)                    | book: error existence_error(procedure,nosuch/1) | trial: no
+call(nosuch, 7, 8)                 | book: error existence_error(procedure,nosuch/2) | trial: no
+call((fail, 1))                    | book: error type_error(callable,(fail,1)) | trial: no
+call('$cut'(5))                    | book: error existence_error(procedure,'$cut'/1) | trial: error error(existence_error(procedure,/('$cut',1)),_0)
+call('$goal'(true, 0))             | book: error existence_error(procedure,'$goal'/2) | trial: yes
+call(1)                            | book: error type_error(callable,1) | trial: error error(existence_error(procedure,/(-,0)),_0)
+call((fail, \+ 1))                 | book: no | trial: no
+\+ 1                               | book: error type_error(callable,1) | trial: JS: no clauses for 1/0
+\+ (fail, 1)                       | book: error type_error(callable,(fail,1)) | trial: yes
+call([a])                          | book: error existence_error(procedure,'.'/2) | trial: error error(existence_error(procedure,/('.',2)),_0)
+call(call)                         | book: error existence_error(procedure,call/0) | trial: error error(existence_error(procedure,/(call,0)),_0)
+call(call, p, X)                   | book: X = 1 ; X = 2 | trial: error error(existence_error(procedure,/(_0,2)),_1)
+call(',', p(X), X > 1)             | book: X = 2 | trial: no
+call(;, p(X), X = 9)               | book: X = 1 ; X = 2 ; X = 9 | trial: no
+X = p, call(X, 1)                  | book: X = p | trial: X = p
+call(X is 1 + 2)                   | book: X = 3 | trial: X = 3
+E = 1 + 2, call(X is E)            | book: E = 1+2, X = 3 | trial: E = +(1,2), X = 3
+once(p(X))                         | book: X = 1 | trial: X = 1
+G = (p(X), !), G                   | book: G = (p(1),!), X = 1 | trial: JS: verify-mid: $query/2: 1 problem
+  tail.call (tail.call) in matched7: 1 arguments, the call
+
+### 02-goals.ts
+ok   call((p(Y), X = !, X))             | Y = 1, X = ! ; Y = 2, X = ! 
+ok   call((X = (fail, 1), X))           | error type_error(callable,(fail,1)) 
+ok   call((p(Y), fail, X))              | no 
+ok   map(size, [7, 50], L)              | L = [small,large] 
+ok   call(size, 7, S)                   | S = small 
+ok   call(nosuch, 7)                    | error existence_error(procedure,nosuch/1) 
+ok   call(nosuch, 7, 8)                 | error existence_error(procedure,nosuch/2) 
+ok   call((fail, 1))                    | error type_error(callable,(fail,1)) 
+ok   call(1)                            | error type_error(callable,1) 
+ok   call(X)                            | error instantiation_error 
+ok   call(X, 1)                         | error instantiation_error 
+ok   call(1, 2)                         | error type_error(callable,1) 
+ok   G = '$cut'(5), call(G)             | error existence_error(procedure,'$cut'/1) 
+ok   G = '$goal'(true, 0), G            | error existence_error(procedure,'$goal'/2) 
+ok   call((fail, \+ 1))                 | no 
+ok   \+ 1                               | error type_error(callable,1) 
+ok   \+ (fail, 1)                       | error type_error(callable,(fail,1)) 
+ok   call([a])                          | no 
+ok   call(call)                         | error existence_error(procedure,call/0) 
+ok   call(call, p, X)                   | X = 1 ; X = 2 
+ok   call(',', p(X), X > 1)             | X = 2 
+ok   call(;, p(X), X = 9)               | X = 1 ; X = 2 ; X = 9 
+ok   X = p, call(X, 1)                  | X = p 
+ok   call(X is 1 + 2)                   | X = 3 
+BAD  E = 1 + 2, call(X is E)            | E = 1+2, X = 3 | got: JS: unreachable
+ok   once(p(X))                         | X = 1 
+ok   G = (p(X), !), G                   | G = (p(1),!), X = 1 
+ok   nosuch(X, a)                       | error existence_error(procedure,nosuch/2) 
+ok   p(X), nosuch                       | error existence_error(procedure,nosuch/0) 
+ok   throw(a)                           | error a 
+ok   p(X), throw(f(X, Y))               | error f(1,_A) 
+ok   throw(X)                           | error instantiation_error 
+ok   w(X)                               | X = 1 
+ok   z(X)                               | X = 2 ; X = 3 
+ok   y(X)                               | X = 1 ; X = 2 
+ok   G = w(X), G                        | G = w(1), X = 1 
+ok   G = (p(X) -> X = 1 ; true), call(G) | G = (p(1)->1=1;true), X = 1 
+BAD  G = \+ p(3), G                     | error syntax_error | got: JS: the operator \+ has priority 900, and at most 699 is allowed here
+ok   G = (\+ p(X)), G                   | no 
+ok   call(five(1), 2, 3, 4, 5)          | yes 
+ok   call(five, 1, 2, 3, 4, 5)          | yes 
+ok   call(call, call, call, p, X)       | X = 1 ; X = 2 
+ok   G = [X|Y], G                       | G = [1|done], X = 1, Y = done ; G = [2|done], X = 2, Y = done 
+ok   call('.', X, Y)                    | X = 1, Y = done ; X = 2, Y = done 
+ok   call('.'(X), Y)                    | X = 1, Y = done ; X = 2, Y = done 
+ok   G = (p(X), \+ X = 1), G            | G = (p(2),\+2=1), X = 2 
+ok   once(X)                            | error instantiation_error 
+ok   G = once(p(X)), G                  | G = once(p(1)), X = 1 
+ok   G = (X = 1 ; X = 2), G, X > 1      | G = (2=1;2=2), X = 2 
+ok   call((!, fail ; true))             | no 
+ok   G = (!, fail ; true), G            | no 
+ok   G = ((p(X), ! -> true ; X = 5)), G | G = (p(1),!->true;1=5), X = 1 
+ok   fail ; p(X)                        | X = 1 ; X = 2 
+BAD  call(foo:bar)                      | error existence_error(procedure,foo:bar/0) | got: error error(existence_error(procedure,(:)/2),_)
+ok   call(-)                            | error existence_error(procedure,(-)/0) 
+ok   G = -(3), G                        | error existence_error(procedure,(-)/1) 
+ok   p(X), G = (X > 1), G               | X = 2, G = (2>1) 
+ok   G = (Y = 1, X = Y), G              | G = (1=1,1=1), Y = 1, X = 1 
+BAD  findall(X, p(X), L)                | L = [1,2] | got: error error(existence_error(procedure,findall/3),_)
+ok   r(Y, !)                            | Y = 1 
+ok   r(3, 1)                            | error type_error(callable,(p(3),1)) 
+ok   s(Y, !)                            | Y = 2 
+ok   s(Y, true)                         | Y = 2 
+ok   v(Y, !)                            | no 
+ok   v(Y, true)                         | Y = 2 
+ok   n(1)                               | error type_error(callable,(fail,1)) 
+ok   n(true)                            | yes 
+ok   X = !, call((p(Y), X))             | X = !, Y = 1 
+ok   X = 1, once((fail, X))             | error type_error(callable,(fail,1)) 
+4 differ
+
+### 04-table.ts tokens operators minus
+tokens         10 of 11   on the engine 5, by the host 5
+operators      19 of 26   on the engine 7, by the host 12
+minus          13 of 14   on the engine 8, by the host 5
+writing        20 of 21   on the engine 0, by the host 20
+quoted text    0 of 10    on the engine 0, by the host 0
+order          0 of 16    on the engine 0, by the host 0
+types          7 of 23    on the engine 7, by the host 0
+errors         1 of 22    on the engine 1, by the host 0
+arithmetic     8 of 18    on the engine 8, by the host 0
+control        26 of 41   on the engine 26, by the host 0
+modules        0 of 8     on the engine 0, by the host 0
+all 104 of 210
+7 tokens:  ?- X = 1.5e3 | want X = 1500.0 | got compiler: 1500.0: only 28-bit integers here
+12 operators:  ?- X is 2 ^ 3 ^ 2 | want X = 512 | got compiler: ^/2 is not a function here
+31 operators:  ?- op(1000, xfy, ',') | want error permission_error(modify,operator,',') | got error existence_error(procedure,op/3)
+32 operators:  ?- op(500, xfy, {}) | want error permission_error(create,operator,{}) | got error existence_error(procedure,op/3)
+33 operators:  ?- op(P, xfx, F) | want error instantiation_error | got error existence_error(procedure,op/3)
+34 operators:  ?- op(1201, xfx, ++) | want error domain_error(operator_priority,1201) | got error existence_error(procedure,op/3)
+35 operators:  ?- op(30, xfx, 3) | want error type_error(list,3) | got error existence_error(procedure,op/3)
+36 operators:  ?- op(700, yfy, ++) | want error domain_error(operator_specifier,yfy) | got error existence_error(procedure,op/3)
+50 minus:  ?- compound(+1) | want yes | got error existence_error(procedure,compound/1)
+
+### 05-library-cost.ts
+nrev           | main: 15 fns 3543 B 44 ms | reach: 15 fns 3563 B 38 ms | all: 39 fns 8869 B 88 ms
+tak            | main: 14 fns 1980 B 26 ms | reach: 14 fns 2000 B 21 ms | all: 38 fns 7280 B 71 ms
+qsort          | main: 18 fns 5550 B 60 ms | reach: 18 fns 5570 B 66 ms | all: 42 fns 10878 B 133 ms
+queens         | main: 23 fns 5779 B 92 ms | reach: 23 fns 5799 B 87 ms | all: 47 fns 11095 B 169 ms
+deriv          | main: 49 fns 19740 B 268 ms | reach: 49 fns 19778 B 254 ms | all: 73 fns 25249 B 311 ms
+zebra          | main: 29 fns 6280 B 81 ms | reach: 29 fns 6307 B 80 ms | all: 54 fns 12106 B 137 ms
+primes         | main: 20 fns 4713 B 66 ms | reach: 20 fns 4733 B 61 ms | all: 44 fns 10033 B 116 ms
+all, ask nrev  | main: 105 fns 39557 B 523 ms | reach: 15 fns 3027 B 37 ms | all: 39 fns 8334 B 94 ms
+all, ask G     | reach: 37 fns 9063 B 112 ms | all: 40 fns 9442 B 118 ms
+
+### 06-call-speed.ts
+wasm    none                                 check in Prolog 5.8 ns   check in Mid 5.6 ns
+wasm    p(N)                                 check in Prolog 10.3 ns   check in Mid 10.3 ns
+wasm    call(p(N))                           check in Prolog 10.3 ns   check in Mid 10.3 ns
+wasm    G = p(N), call(G)                    check in Prolog 55.6 ns   check in Mid 45.0 ns
+wasm    G = p, call(G, N)                    check in Prolog 70.5 ns   check in Mid 60.5 ns
+wasm    G = (p(N), p(N)), call(G)            check in Prolog 120.8 ns   check in Mid 78.4 ns
+wasm    G = (p(N) -> true ; fail), call(G)   check in Prolog 159.5 ns   check in Mid 91.8 ns
+native  none                                 check in Prolog 5.4 ns   check in Mid 5.5 ns
+native  p(N)                                 check in Prolog 13.4 ns   check in Mid 13.3 ns
+native  call(p(N))                           check in Prolog 13.2 ns   check in Mid 12.9 ns
+native  G = p(N), call(G)                    check in Prolog 35.5 ns   check in Mid 24.3 ns
+native  G = p, call(G, N)                    check in Prolog 49.6 ns   check in Mid 42.2 ns
+native  G = (p(N), p(N)), call(G)            check in Prolog 64.6 ns   check in Mid 35.6 ns
+native  G = (p(N) -> true ; fail), call(G)   check in Prolog 61.8 ns   check in Mid 36.9 ns
+
+### 07-seven-programs.ts
+wasm    nrev    main 1.77 1.90   prototype 1.74 2.02
+wasm    tak     main 638.73 727.29   prototype 685.85 798.70
+wasm    qsort   main 3.83 4.08   prototype 4.24 4.43
+wasm    queens  main 541.51 574.92   prototype 538.03 581.39
+wasm    deriv   main 0.75 0.79   prototype 0.73 0.77
+wasm    zebra   main 710.87 760.02   prototype 705.98 748.03
+wasm    primes  main 8.19 8.71   prototype 8.34 8.78
+native  nrev    main 2.03 2.29   prototype 2.05 2.41
+native  tak     main 693.40 763.72   prototype 688.73 756.25
+native  qsort   main 5.63 7.84   prototype 5.07 8.10
+native  queens  main 627.14 700.96   prototype 588.67 680.38
+native  deriv   main 1.02 1.48   prototype 0.97 1.53
+native  zebra   main 826.34 1211.13   prototype 814.25 1134.91
+native  primes  main 9.41 13.11   prototype 10.32 13.81
+
+### 08-long-loops.ts
+loop(0) :- !. loop(N) :- M is N - 1, G = loop(M), call(G). 
+   prototype 1000: yes, 10000: yes, 100000: yes, 1000000: yes
+loop(0) :- !. loop(N) :- M is N - 1, G = (N > 0 -> true ; fail), call(G), call(loop, M). 
+   prototype 1000: yes, 10000: yes, 100000: yes, 1000000: yes
+loop(0) :- !. loop(N) :- M is N - 1, G = (N < 0), \+ G, once((G ; true)), loop(M). 
+   prototype 1000: yes, 10000: yes, 100000: yes, 1000000: yes
+p(1). p(2). p(3). loop(0) :- !. loop(N) :- ( p(X), X > 1, ! ; true ), M is N - 1, loop(M). 
+   prototype 1000: yes, 10000: yes, 100000: memory access out of bounds
+p(1). p(2). p(3). loop(0) :- !. loop(N) :- ( p(X), X > 1 -> true ; true ), M is N - 1, loop(M). 
+   prototype 1000: yes, 10000: yes, 100000: memory access out of bounds
+   main      1000: yes, 10000: yes, 100000: memory access out of bounds
+p(1). p(2). p(3). q(X) :- p(X), X > 1, !. loop(0) :- !. loop(N) :- q(_), M is N - 1, loop(M). 
+   prototype 1000: yes, 10000: yes, 100000: memory access out of bounds
+   main      1000: yes, 10000: yes, 100000: memory access out of bounds
+
+### 09-rv32.ts
+G = (p(X), X > 1), G | G = (p(2),2>1), X = 2 ; G = (p(3),3>1), X = 3 | wasm G = (p(2),2>1), X = 2 ; G = (p(3),3>1), X = 3 | 1395 ms for both
+call(p, X), throw(late(X)) | error late(1) | wasm error late(1) | 632 ms for both
+nosuch(1) | error error(existence_error(procedure,nosuch/1),_) | wasm error error(existence_error(procedure,nosuch/1),_) | 132 ms for both
+nrev    | heapTop argument: same answers, 31859.701000003988 cycles, 7612 B, 223 ms | heapTop global: same answers, 31889.70100000428 cycles, 7624 B, 234 ms
+deriv   | heapTop argument: same answers, 17681.249999999687 cycles, 49592 B, 772 ms | heapTop global: same answers, 17784.249999999687 cycles, 49604 B, 874 ms
+qsort   | heapTop argument: same answers, 66032.48200001742 cycles, 12104 B, 272 ms | heapTop global: same answers, 66185.48200001742 cycles, 12116 B, 239 ms
+primes  | heapTop argument: same answers, 115810.4190000387 cycles, 9732 B, 363 ms | heapTop global: same answers, 116083.4190000387 cycles, 9756 B, 284 ms
+
+### 10-walkthrough.ts
+
+== program
+:- op(700, xfx, likes).
+ann likes tea.
+bob likes milk.
+bob likes tea.
+first(G, X) :- ( call(G, X), ! ; X = none ).
+?- first(likes(bob), X)
+
+== tokens of the last clause
+first:name:open@0  (:(@5  G:var@6  ,:,@7  X:var@9  ):)@10  :-:name@12  (:(@15  call:name:open@17  (:(@21  G:var@22  ,:,@23  X:var@25  ):)@26  ,:,@27  !:name@29  ;:name@31  X:var@33  =:name@35  none:name@37  ):)@42  .:end@43  :eof@44
+
+== clauses as canonical terms
+likes(ann,tea).
+likes(bob,milk).
+likes(bob,tea).
+first(G,X) :- ;(','(call(G,X),!),=(X,none)).
+
+== the last clause without control constructs
+first(G,X) :- '$barrier'(_B), '$or1'(G,X,_B).
+   chunks ['$barrier'(_B), '$or1'(G,X,_B)] | environment -1 words  
+'$or1'(G,X,_B) :- call(G,X), '$cut'(_B).
+   chunks [call(G,X)] ['$cut'(_B)] | environment 1 words Y0 = _B 
+'$or1'(G,X,_B) :- =(X,none).
+   chunks [=(X,none)] | environment -1 words  
+
+== functions
+$deref  $unify  $undo  $body  $row  $extend  $indicator  $eval  $query/1  first/2  $or1/3  call/2  call/1  $goal/2  throw/1  $or/3  $once/1  $none/1  likes/2  $ite/4  $or1/3 or 2 #0  $or/3 or 3 #0  $or/3 or 3 #1  likes/2 or 2,3 #0  likes/2 or 3 #1  $ite/4 or 2 #0  likes/2 or 3 #2  $or1/3 1.1  $goal/2 2.1  $goal/2 4.1  $once/1 1.1  $ite/4 1.1  $none/1 *  call/1 *  likes/2 *  $answer  $no_more  start  redo  heap  bench
+41 functions; predicates of the library: 31
+
+== areas
+error 16  noted 20  symbols 65536  heap 131072  env 4325376  choice 5373952  log 6422528  trail 6422528  end 7471104
+
+== rows of the symbol table
+  0 ,/2       at 65536: slot 5 ($none/1 *), name 467, next 0, cell 43
+  3 call/1    at 65584: slot 6 (call/1 *), name 515, next 0, cell 12315
+ 12 likes/1   at 65728: slot 5 ($none/1 *), name 643, next 65984 (likes/2), cell 49179
+ 13 bob/0     at 65744: slot 5 ($none/1 *), name 211, next 0, cell 211
+ 26 none/0    at 65952: slot 5 ($none/1 *), name 419, next 0, cell 419
+ 28 likes/2   at 65984: slot 7 (likes/2 *), name 643, next 0, cell 114731
+ 29 ,/0       at 66000: slot 5 ($none/1 *), name 467, next 65536 (,/2), cell 467
+ 32 call/0    at 66048: slot 5 ($none/1 *), name 515, next 65584 (call/1), cell 515
+ 40 likes/0   at 66176: slot 5 ($none/1 *), name 643, next 65728 (likes/1), cell 643
+
+== heap behind the first answer
+  0      403 atom milk
+  1    49179 functor likes/1
+  2      211 atom bob
+  3   114731 functor likes/2
+  4      211 atom bob
+  5   131072 REF 0
+  6   131085 STR 3
+  7        0 not written
+  8        0 not written
+
+== the calls
+$query/1         E 0   CP $answer        B 0   trail 0  H 1
+first/2          E 0   CP $answer        B 0   trail 0  H 3
+$or1/3           E 0   CP $answer        B 0   trail 0  H 3
+call/2           E 3   CP $or1/3 1.1     B 9   trail 0  H 3
+call/1           E 3   CP $or1/3 1.1     B 9   trail 0  H 6
+$goal/2          E 3   CP $or1/3 1.1     B 9   trail 0  H 9
+likes/2          E 3   CP $or1/3 1.1     B 9   trail 0  H 9
+$or1/3 1.1       E 3   CP $or1/3 1.1     B 17  trail 1  H 9
+entered 8 functions
+
+== answers
+?- first(likes(bob), X)               X = milk
+?- first(likes(ann), X)               X = tea
+?- first(likes(cid), X)               X = none
+?- first(hates(bob), X)               error error(existence_error(procedure,hates/2),_)
+?- first(G, X)                        error error(instantiation_error,_)
+?- Who likes tea                      Who = ann ; Who = bob
+?- G = (Who likes D, D = tea), G      G = (ann likes tea,tea=tea), Who = ann, D = tea ; G = (bob likes tea,tea=tea), Who = bob, D = tea
+
+### 11-definitions.ts
+once(X) :- X = 1. ?- once(X)                                       refused: once/1: is built in and cannot be defined again
+call(X, Y) :- X = Y. ?- true                                       refused: call/2: is built in and cannot be defined again
+(a , b) :- a. ?- true                                              refused: ,/2: is built in and cannot be defined again
+X = Y :- true. ?- true                                             refused: =/2: is built in and cannot be defined again
+'$goal'(X, Y) :- X = Y. ?- true                                    refused: $goal/2: names that begin with $ belong to the compiler
+p :- '$cut'(1). ?- p                                               refused: $cut/1: names that begin with $ belong to the compiler
+p(X) :- X = '$cut'(1). ?- p(X)                                     X = '$cut'(1)
+append([], L, L). ?- append(X, a, a)                               X = []
+findall(X, G, L) :- L = own(X, G). ?- findall(a, b, L)             L = own(a,b)
+p. ?- p, 1                                                         refused: a number cannot be a goal
+p :- q, 1. ?- p                                                    refused: a number cannot be a goal
+:- dynamic(q/1). p(X) :- q(X). p(0). ?- p(X)                       X = 0
+:- dynamic(q/1). p(G) :- G = q(_), call(G). p(0). ?- p(X)          X = 0
+mid start, redo, redo, redo, start: 1 2 0 0 1
+mid term { type: 'con', value: 2 } answers before it 1
+wasm start, redo, redo, redo, start: 1 2 0 0 1
+wasm term { type: 'con', value: 2 } answers before it 1
+native start, redo, redo, redo, start: 1 2 0 0 1
+native term { type: 'con', value: 2 } answers before it 1
+
+### 12-function-sizes.ts
+  293 $goal/2
+  139 $or/3
+  118 $unify
+   88 p/1
+   86 $eval
+   85 $extend
+   79 $body
+   68 $ite/4
+   58 $query/2
+   55 call/1
+   51 $indicator
+   43 throw/1
+   41 p/1 or 2 #0
+   38 $none/1
+   38 $ite/4 or 2 #0
+   35 $or/3 or 3 #0
+   35 $or/3 or 3 #1
+   32 bench
+   30 $once/1
+   27 $row
+   23 start
+   21 $ite/4 1.1
+   16 $once/1 1.1
+   14 $goal/2 2.1
+   14 $goal/2 4.1
+   13 $undo
+    9 $deref
+    5 call/1 *
+    5 p/1 *
+    4 $none/1 *
+    4 redo
+    4 heap
+    3 $answer
+    2 $no_more 6654 bytes 1576 values
+
+### 03-random.ts 51 1000 wasm
+998 of 1000 programs compared on wasm, seed 51: 826 with goals as terms, 1029 answers, 410 end with an error { 'run Maximum call stack size exceed': 1, 'no end': 1 }
+
+### 03-random.ts 52 200 native
+199 of 200 programs compared on native, seed 52: 160 with goals as terms, 203 answers, 75 end with an error { 'run Maximum call stack size exceed': 1 }
+
+### 03-random.ts 53 300 mid
+300 of 300 programs compared on mid, seed 53: 251 with goals as terms, 327 answers, 127 end with an error {}

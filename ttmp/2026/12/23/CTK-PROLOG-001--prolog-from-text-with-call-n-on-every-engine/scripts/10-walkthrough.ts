@@ -1,0 +1,33 @@
+// One small program from text to answers: every value that the design guide prints.
+import { answers, engines } from '../apps/prolog/src/index.ts';
+import { analyse, keyOf, plain } from '../apps/prolog/src/clauses.ts';
+import { SYM } from '../apps/prolog/src/machine.ts';
+import { build, library, read, solve } from './solve.ts';
+import { trace } from './trace.ts';
+const { Prolog } = globalThis as any;
+const P = ':- op(700, xfx, likes).\nann likes tea.\nbob likes milk.\nbob likes tea.\nfirst(G, X) :- ( call(G, X), ! ; X = none ).\n', Q = 'first(likes(bob), X)';
+const title = (s: string) => console.log('\n== ' + s), canonical = (t: any) => Prolog.canonical(t, { name: (v: any) => v.name });
+const clause = (c: any) => canonical(c.head) + (c.body.length ? ' :- ' + c.body.map(canonical).join(', ') : '') + '.';
+title('program'); console.log(P + '?- ' + Q);
+title('tokens of the last clause');
+const last = P.trimEnd().split('\n').at(-1)!; console.log(Prolog.tokenize(last).map((t: any) => `${t.text === 'the end of the text' ? '' : t.text}:${t.kind}${t.open ? ':open' : ''}@${t.pos}`).join('  '));
+title('clauses as canonical terms');
+const { clauses } = read(P); for (const c of clauses) console.log(clause(c));
+title('the last clause without control constructs');
+const out: any[] = []; const c = clauses.at(-1)!, own = { head: c.head, body: plain(c.body, out, () => '$or1') };
+for (const x of [own, ...out]) { const r = analyse(x as any, 0); console.log(clause(x)); console.log('   chunks', r.chunks.map(g => '[' + g.map(canonical).join(', ') + ']').join(' '), '| environment', r.size, 'words', [...r.slots].map(([v, n]) => `Y${n} = ${v.name}`).join(' '), r.level === undefined ? '' : `level = word ${r.level}`); }
+title('functions');
+const compiled = build(P, Q, { opt: true }), { at, symbols } = compiled; const names = compiled.program.ir.fns.map(f => f.name); console.log(names.join('  '));
+console.log(names.length, 'functions; predicates of the library:', [...new Set(library.map(c => keyOf(c.head)))].length);
+title('areas'); console.log(Object.entries(at).map(([k, v]) => `${k} ${v}`).join('  '));
+title('rows of the symbol table');
+const e = engines.wasm(compiled.program, at.end); const found = answers(compiled, e, 1), dv = e.memory(), slots = (compiled.program.module as any).elems[0].init.map((x: any) => x[0].x), byIndex = new Map(compiled.program.ir.fns.map(f => [f.meta.index, f.name]));
+symbols.names.forEach(({ name, arity }, n) => { const row = at.symbols + SYM.size * n, w = [0, 4, 8, 12].map(o => dv.getInt32(row + o, true)); if (['likes', 'bob', 'none', 'first', 'call', ','].includes(name)) console.log(`${String(n).padStart(3)} ${`${name}/${arity}`.padEnd(9)} at ${row}: slot ${w[0]} (${byIndex.get(slots[w[0]])}), name ${w[1]}, next ${w[2]}${w[2] ? ` (${symbols.names[(w[2] - at.symbols) / 16].name}/${symbols.names[(w[2] - at.symbols) / 16].arity})` : ''}, cell ${w[3]}`); });
+title('heap behind the first answer');
+const cell = (x: number) => { const s = symbols.names, t = x & 3; return x === 0 ? 'not written' : t === 0 ? `REF ${(x - at.heap) / 4}` : t === 1 ? `STR ${(x - 1 - at.heap) / 4}` : t === 2 ? `LIS ${(x - 2 - at.heap) / 4}` : (x & 15) === 3 ? `atom ${s[x >>> 4].name}` : (x & 15) === 7 ? `int ${x >> 4}` : `functor ${s[x >>> 12].name}/${x >>> 4 & 255}`; };
+for (let i = 0; i < e.heap() / 4; i++) console.log(String(i).padStart(3), String(dv.getInt32(at.heap + 4 * i, true)).padStart(8), cell(dv.getInt32(at.heap + 4 * i, true)));
+e.close();
+title('the calls'); for (const r of trace(P, Q, { limit: 1 }).rows) console.log(`${r.name.padEnd(16)} E ${String(r.e).padEnd(3)} CP ${String(r.cp).padEnd(14)} B ${String(r.b).padEnd(3)} trail ${String(r.tr).padEnd(2)} H ${r.h}`);
+console.log('entered', trace(P, Q, { limit: 1 }).rows.length, 'functions');
+title('answers');
+for (const q of [Q, 'first(likes(ann), X)', 'first(likes(cid), X)', 'first(hates(bob), X)', 'first(G, X)', 'Who likes tea', 'G = (Who likes D, D = tea), G']) console.log('?- ' + q.padEnd(34), solve(P, q));

@@ -1,0 +1,60 @@
+// RISC-V code on the emulator against Wasm and the book's machine, and its cycles. Not a part of npm test:
+// npm run -s rv32 -w apps/prolog
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { answers, compile, engines, optimize } from '../src/index.ts';
+import type { Compiled, Options } from '../src/index.ts';
+import { rv32, rv32Model } from '../src/rv32.ts';
+import { PROGRAMS } from '../bench/programs.mjs';
+import { ask, MANY } from './conform.ts';
+import { compare, compareGoals } from './random.ts';
+import { load, text } from './reference.ts';
+
+const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
+const names = Object.keys(PROGRAMS).filter(name => name !== 'tak');                        // minutes on the emulator
+const build = (name: string, options: Options, optimized = true): Compiled => {
+  const { clauses, goals } = load(PROGRAMS[name].p, PROGRAMS[name].q), c = compile(clauses, goals, { ...small, ...options });
+  if (optimized) optimize(c);
+  return c;
+};
+engines.rv32 = rv32;
+
+for (const name of names) test(`${name}: all answers of Wasm, in order`, () => {
+  for (const optimized of [false, true]) {
+    const c = build(name, {}, optimized), want = answers(c, engines.wasm({ ...c.program, ir: c.program.ir.clone() }, c.at.end)).map(text);
+    for (let twice = 0; twice < 2; twice++) assert.deepEqual(answers(c, rv32(c.program, c.at.end)).map(text), want);         // the program stays as it was
+  }
+});
+
+test('100 random programs: the answers of the book\'s machine', () => {
+  const compared = compare('rv32', 4, 100);
+  assert.ok(compared > 90, `only ${compared} compared`);
+});
+
+test('50 random programs with goals that are terms: the answers and errors of the book\'s complete system', () => {
+  const { compared, errors } = compareGoals('rv32', 5, 50);
+  assert.ok(compared > 45 && errors > 5, `only ${compared} compared, ${errors} errors`);
+});
+
+test('arguments that have no register', () => {
+  for (const goal of MANY.goals) assert.equal(ask(MANY.program, goal, { engine: rv32 }).got, ask(MANY.program, goal).got, goal);
+});
+
+test('a full area stops the run', () => {
+  const { clauses, goals } = load('grow(L) :- grow([a|L]).', 'grow([])'), c = compile(clauses, goals, small);
+  assert.throws(() => rv32(c.program, c.at.end).start(), /unreachable|out of bounds/);
+});
+
+test('cycles of the second run on the ESP32-P4', () => {
+  const rows = names.filter(name => name !== 'queens' && name !== 'zebra').map(name => {       // a million cycles and more
+    const [argument, global] = (['argument', 'global'] as const).map(heapTop => {
+      const c = build(name, { heapTop }), e = rv32Model(c.program);
+      assert.equal(e.start(), 1);
+      const warm = e.cycles();
+      assert.equal(e.start(), 1);
+      return { cycles: Math.round(e.cycles() - warm).toLocaleString('en-US'), bytes: e.codeBytes.toLocaleString('en-US') };
+    });
+    return `| ${name} | ${argument.cycles} | ${global.cycles} | ${argument.bytes} B |`;
+  });
+  console.log(["| Program | Cycles, heapTop 'argument' | Cycles, heapTop 'global' | Code |", '|---|---:|---:|---:|', ...rows].join('\n'));
+});

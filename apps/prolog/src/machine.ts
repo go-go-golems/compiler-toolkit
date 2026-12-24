@@ -53,7 +53,7 @@ export function areas(o: Options, terms: boolean) {
   // Each entry of the trail is another cell of the heap, so a trail of the heap's size is never full.
   const trail = sides + round(o.sideBytes ?? 16 << 20), end = trail + heapBytes;
   if (end > 2 ** 30) throw Error('the areas are larger than 1 GB together');        // see `boxed`
-  return { ...WORDS, symbols, heap, env, choice, log, sides, trail, end };
+  return { ...WORDS, symbols, heap, env, choice, log, sides, trail, info: end, end };
 }
 /** the most bytes that one clause may write */
 export const CLAUSE = 60 << 10;
@@ -111,14 +111,20 @@ export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, 
 export interface Runtime { deref: number; unify: number; undo: number }
 
 export function program(o: Options, terms: boolean) {
-  const at = areas(o, terms);
+  const at = areas(o, terms), mems = [{ limits: { min: 0, max: 0 } }];
   const zero = { type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const', value: 0 }] };
   const p = mid.program({
-    mems: [{ limits: { min: at.end / PAGE, max: at.end / PAGE } }],
+    mems,
     exports: [{ name: 'memory', kind: 'memory', index: 0 }],
     globals: Object.keys(G).map(() => zero) as any,
   });
-  return { p, at, rt: runtime(p) };
+  /** The table of live words (collect.ts) stands behind the areas, and its size is known when all code is made. */
+  const close = (info: Uint8Array) => {
+    p.datas.push({ at: at.info, bytes: info });
+    at.end = at.info + Math.ceil(info.length / PAGE) * PAGE;
+    mems[0].limits = { min: at.end / PAGE, max: at.end / PAGE };
+  };
+  return { p, at, rt: runtime(p), close };
 }
 
 function runtime(p: ProgramBuilder): Runtime {

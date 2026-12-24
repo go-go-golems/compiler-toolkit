@@ -14,6 +14,8 @@ import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
 import { analyse, args, cells, check, checkArithmetic, checkGoals, COMPARE, isCall, isList, keyOf, parts, refusal, TESTS, vars } from './clauses.ts';
 import type { Rule } from './clauses.ts';
+import { slotTable } from './collect.ts';
+import type { Slot } from './collect.ts';
 import { SourceError } from './errors.ts';
 import { arityOf, goals as goalFunctions, SYM, table } from './goals.ts';
 import type { Goals } from './goals.ts';
@@ -55,7 +57,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   checkGoals(goals);
   for (const key of options.dynamic ?? []) if (refusal(key)) throw new SourceError(`${key}: ${refusal(key)}`);
   const { predicates, callable, query, unknown } = link(clauses, goals, options);
-  const { p, at, rt } = program(options, callable.size > 0), symbols = new Symbols(), preds = new Map<string, Predicate>();
+  const { p, at, rt, close } = program(options, callable.size > 0), symbols = new Symbols(), preds = new Map<string, Predicate>();
   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
   /** A transfer on RV32 has eight registers for its arguments. The arguments of a predicate that are left go through memory. */
   const most = 8 - head.length;
@@ -83,6 +85,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   // A goal that is a term finds a predicate through its row in the symbol table: the slot of a function `p/n *`, which has
   // the same parameters for all predicates and takes the arguments out of the goal.
   const out = side(p, rt, at, symbols);
+  /** what the code behind a table slot reads: for the collector */
+  const live = new Map<number, Slot>();
   const lib = callable.size ? goalFunctions(p, rt, at, symbols) : {} as Goals;
   const slots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));
 
@@ -366,8 +370,14 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     } else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...given(c, xs));
     end();
   }
-  const continuations = (pred: Predicate) => pred.rules.forEach(r => r.next.forEach((_, i) => {
+  /** the words of the environment that hold a value when chunk k begins, and that it or a later one reads */
+  function alive(r: Rule, k: number): number[] {
+    const before = new Set([r.head, ...r.chunks.slice(0, k).flat()].flatMap(t => [...vars(t)])), later = new Set(r.chunks.slice(k).flat().flatMap(g => [...vars(g)]));
+    return [...r.slots].filter(([v]) => before.has(v) && later.has(v)).map(([, slot]) => 4 * (slot + 1));
+  }
+  const continuations = (pred: Predicate) => pred.rules.forEach(r => r.next.forEach((slot, i) => {
     const k = i + 1;
+    live.set(slot, { arity: 0, live: alive(r, k) });
     define(p.index(continuation(pred, r, k)), (c, fail, full, params) => {
       const e = c.get(G.e), b0 = r.level === undefined ? c.i(0) : c.load(e, -4 * (r.level + 1));
       const s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(), b0 };
@@ -449,6 +459,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     if (slot !== undefined) return slot;
     const name = `${pred.key} or ${rules.map(r => r.n + 1)} #${pred.retries.size}`, func = p.declare(name, [], ['i32']);
     pred.retries.set(key, slot = p.tableIndex(name));
+    const used = Array.from({ length: pred.arity }, (_, k) => k).filter(k => rules.some(r => !unused(r, args(r.head)[k])));
+    live.set(slot, { arity: pred.arity, live: used.map(k => 4 * (k + 1)) });
     later.push(() => define(func, (c, fail, full) => {
       const b = c.get(G.b), h = c.load(b, CHOICE.h), size = CHOICE.size + 4 * pred.arity;
       c.set(G.e, c.load(b, CHOICE.e));
@@ -542,7 +554,9 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     return sum;
   });
 
+  live.set(p.tableIndex('$answer'), { arity: 0, live: [] });
   if (callable.size) p.datas.push({ at: at.symbols, bytes: table(symbols, slots, at) });
+  close(slotTable(live, p.table.length, at.info));
   const { module, ir, features, names } = p.finish();
   ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   return { program: { module, ir, features }, symbols, query, unknown: [...unknown], names: { functions: names, slots: p.table }, at };

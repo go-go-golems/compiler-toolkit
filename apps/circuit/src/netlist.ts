@@ -31,6 +31,10 @@ import type { Kernel, Knob, Roots, Shape } from './kernel.ts';
 
 export * from './net.ts';
 import { VT, isSignal, keyOf, sourceOf } from './net.ts';
+import { lawOf } from './laws/devices.ts';
+import type { Law } from './laws/index.ts';
+import { SLOPES, flowsOf, hasSlope } from './laws/derive.ts';
+import type { Flow } from './laws/derive.ts';
 import type {
   Net, NetOptions, Part, PlaneOptions,
 } from './net.ts';
@@ -357,6 +361,49 @@ const label = (net: Net, e: Part): string => {
   return `${e.kind} ${node(e.a)}–${node(e.b)}`;
 };
 
+/**
+ * A netlist in JavaScript meets no type checker, and what it lacks
+ * would come out as NaN or as silence. So it is refused here, by
+ * the name of the part
+ */
+function check(net: Net, opts: NetOptions): void {
+  const refuse = (why: string): never => {
+    throw new Error(why);
+  };
+  const number = (x: unknown) =>
+    typeof x === 'number' && !Number.isNaN(x);
+  for (const p of opts.probe)
+    if (!net.names.includes(p)) refuse(`no node is called ${p}`);
+  net.parts.forEach((e, i) => {
+    const name = keyOf(e, i, opts.named);
+    const law = lawOf(e);
+    if (e.law && KINDS.includes(e.kind))
+      refuse(`${name}: a part of kind ${e.kind} cannot have a law`);
+    if (e.law && e.law.kind !== e.kind)
+      refuse(`${name}: its law is for parts of kind ${e.law.kind}`);
+    if (!law && !KINDS.includes(e.kind))
+      refuse(`${name}: there is no part of kind ${e.kind}`);
+    const more = law ? ['g'] : e.kind === 'X' ? ['p', 'm'] : [];
+    for (const end of ['a', 'b', ...more])
+      if (net.names[(e as any)[end]] === undefined)
+        refuse(`${name}: its end ${end} is at no node`);
+    const inside = law
+      ? Object.fromEntries(law.params.map((p) => [p.name, p.what]))
+      : e.kind === 'D'
+        ? DIODE
+        : {};
+    for (const [k, what] of Object.entries(inside))
+      if (!number(e.v?.[k]))
+        refuse(`${name}: it lacks the number ${k} (${what})`);
+    const own = !law && e.kind !== 'D' && e.kind !== 'OA';
+    if (own && !number(e.v) && !isSignal(e.v))
+      refuse(`${name}: it lacks its value v`);
+  });
+}
+/** the kinds with a stamp of their own. All others follow a law */
+const KINDS = ['R', 'C', 'L', 'V', 'I', 'D', 'OA', 'X'];
+const DIODE = { Is: 'saturation current', n: 'ideality' };
+
 function unknowns(
   net: Net,
   currents: (e: Part) => boolean = () => false
@@ -368,6 +415,7 @@ function unknowns(
       e.kind !== 'V'
       && e.kind !== 'L'
       && e.kind !== 'OA'
+      && e.kind !== 'X'
       && !currents(e)
     )
       return -1;
@@ -387,6 +435,29 @@ const around = (s: Sym, x: number) => {
   );
   return (k: number) => x * f[k];
 };
+
+/**
+ * settings for a slope at rest. A closed diode has 1 pS and a
+ * transistor that is wide open 0.1 S, so a pivot that holds for
+ * one of them may not hold for the other
+ */
+const anySlope = (s: Sym, sign: number) => {
+  const f = Array.from(
+    { length: TRIES },
+    () => sign * 10 ** (11 * s.r() - 12)
+  );
+  return (k: number) => f[k];
+};
+
+/**
+ * where a pivot is tried when a law does not say: the voltages from
+ * the control to b and to a of a device at rest, open, closed, and
+ * turned around
+ */
+const TRIALS: Law['trials'] = [
+  [0, 0], [0.6, -4], [1.5, -5], [-1, -6], [3, -1], [5, -4], [5, 3],
+  [-5, -20], [0.3, 0.1], [1, 2], [2.5, -12], [-0.4, 0.5],
+];
 
 /**
  * a resistance that cannot reach zero: by what is known about it,
@@ -412,6 +483,7 @@ export interface NetKernel extends Kernel {
  * with time
  */
 export function timeKernel(net: Net, opts: NetOptions): NetKernel {
+  check(net, opts);
   const { n, branch, names } = unknowns(net);
   const order: string[] = [];
   const trace: Step[] = [];
@@ -429,11 +501,12 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
         key: string,
         value: number,
         lab: string,
-        name = key
+        name = key,
+        at = around(s, value)
       ): V => {
         if (!shape.knobs.some((q) => q.key === key))
           shape.knobs.push({ key, value, label: lab } as Knob);
-        return s.leaf('knob', key, around(s, value), name);
+        return s.leaf('knob', key, at, name);
       };
       const state = (name: string, value: number): V => {
         shape.state.push(value);
@@ -491,12 +564,35 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
           : e.a === 0
             ? s.neg(V_(e.b))
             : s.sub(V_(e.a), V_(e.b));
-      const tol = (next: V, old: V) =>
+      const tol = (next: V, old: V, part = 1e-6) =>
         s.op(
           'le',
           s.op('abs', s.sub(next, old)),
-          s.add(s.k(1e-6), s.mul(s.k(1e-6), s.op('abs', next)))
+          s.add(s.k(1e-6), s.mul(s.k(part), s.op('abs', next)))
         );
+
+      /**
+       * the next guess for a junction whose current grows by e for
+       * each vt. Where its curve is about to rise, the line that
+       * touches it is still flat, and a step up along it goes far
+       * too high. The current on the line is the better guide: go
+       * to where the junction carries it. Below 0 V the curve has
+       * no rise to follow
+       */
+      const climb = (v: V, old: V, vt: number): V => {
+        const from = s.op('max', old, s.k(0));
+        const steps = s.mul(s.sub(v, from), s.k(1 / vt));
+        const rise = s.mul(
+          s.k(vt),
+          s.op('log', s.add(one, steps))
+        );
+        return s.op(
+          'select',
+          s.op('lt', from, v),
+          s.add(from, rise),
+          v
+        );
+      };
 
       net.parts.forEach((e, i) => {
         const key = keyOf(e, i, opts.named);
@@ -508,6 +604,126 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
             : live
               ? knob(key, x, label(net, e), nm)
               : s.k(x);
+        const law = lawOf(e);
+        if (law) {
+          const c = e.g!;
+          const turn = (x: V) => (e.v.p ? s.neg(x) : x);
+          const par = (name: string): V =>
+            live
+              ? knob(
+                  `${key}.${name}`,
+                  e.v[name],
+                  law.params.find((q) => q.name === name)!.what,
+                  `${name}_${nm}`,
+                  () => e.v[name]
+                )
+              : s.k(e.v[name]);
+          const trials = law.trials.length ? law.trials : TRIALS;
+          const at = shape.guess.length;
+          shape.guess.push(0, 0);
+          const at0 = ['u', 'w'].map((q, j) =>
+            s.leaf(
+              'guess',
+              at + j,
+              (t) => trials[t % trials.length][j],
+              `${q}0_${nm}`
+            )
+          );
+          const [u0, w0] = at0;
+          // each current as the plane that touches it at the
+          // guess
+          const line = (from: number, to: number, f: Flow<V>) => {
+            const [i, du, dw] = f;
+            const start = s.sum([
+              i,
+              ...(du ? [s.neg(s.mul(du, u0))] : []),
+              ...(dw ? [s.neg(s.mul(dw, w0))] : []),
+            ])!;
+            for (const [node, out] of [
+              [from, true],
+              [to, false],
+            ] as const) {
+              if (!node) continue;
+              const add = (x: number, g: V) =>
+                x && put(S, node - 1, x - 1, out ? g : s.neg(g));
+              if (du) {
+                add(c, du);
+                add(e.b, s.neg(du));
+              }
+              if (dw) {
+                add(c, dw);
+                add(e.a, s.neg(dw));
+              }
+              inject(node, turn(out ? s.neg(start) : start));
+            }
+          };
+          /**
+           * from the plate to the cathode of a tube: below the
+           * knee of a pentode, or of a triode whose grid is
+           * positive, the current falls to zero within a few
+           * volts, and above it hardly changes. A full step from
+           * one side would land far out on the other. Below 0 V
+           * the curve is flat, so the last stop on the way down is
+           * just above, where it still has its slope
+           */
+          const knee = (u: V, w: V): V => {
+            const old = s.sub(u0, w0);
+            const v = s.sub(u, w);
+            const low = s.op(
+              'max',
+              s.sub(s.mul(old, s.k(0.25)), s.k(2)),
+              s.k(1e-3)
+            );
+            const high = s.add(
+              s.mul(s.op('max', old, s.k(0)), s.k(4)),
+              s.k(40)
+            );
+            return s.op(
+              'min',
+              high,
+              s.op(
+                'select',
+                // well above that stop, so that rounding cannot
+                // hold the search there
+                s.op('lt', s.k(2e-3), old),
+                s.op('max', low, v),
+                v
+              )
+            );
+          };
+          const [main, gb, ga] = flowsOf(law, s, par, u0, w0, nm);
+          line(e.a, e.b, main);
+          if (gb) line(c, e.b, gb);
+          if (ga) line(c, e.a, ga);
+          late.push(() => {
+            const [u, w] = [e.b, e.a].map((node, j) =>
+              s.name(
+                turn(s.sub(V_(c), V_(node))),
+                `${'uw'[j]}_${nm}′`
+              )
+            );
+            // the current of a tube grows no faster than a power
+            // of its grid voltage, so that one needs no help
+            const next = {
+              junction: () => [climb(u, u0, VT), climb(w, w0, VT)],
+              plate: () => [u, s.sub(u, knee(u, w))],
+              full: () => [u, w],
+            }[law.steps]();
+            next.forEach((v, j) => {
+              const name = s.name(v, `${'uw'[j]}1_${nm}`);
+              guessUpdates[at + j] = {
+                next: name,
+                // hundreds of volts, and a knee of a few
+                ok: tol(
+                  name,
+                  at0[j],
+                  law.steps === 'plate' ? 1e-8 : 1e-6
+                ),
+              };
+            });
+          });
+          return;
+        }
         const row = branch[i];
         const kcl = () => {
           put(S, e.a - 1, row, one);
@@ -589,6 +805,19 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
             put(S, row, e.b - 1, s.k(-1));
             S.rhs[row].push(value(e.v, () => 1));
             return;
+          case 'X': {
+            // the voltages stand in the ratio of the turns, the
+            // currents the other way round
+            const n = value(e.v, around(s, e.v));
+            kcl();
+            put(S, e.p! - 1, row, s.neg(n));
+            put(S, e.m! - 1, row, n);
+            put(S, row, e.a - 1, one);
+            put(S, row, e.b - 1, s.k(-1));
+            put(S, row, e.p! - 1, s.neg(n));
+            put(S, row, e.m! - 1, n);
+            return;
+          }
           case 'I': {
             const v = value(e.v, () => 1e-3);
             inject(e.a, s.neg(v));
@@ -633,26 +862,7 @@ export function timeKernel(net: Net, opts: NetOptions): NetKernel {
             inject(e.b, c);
             late.push(() => {
               const v = s.name(across(e), `v_${nm}`);
-              // where the curve is about to rise, the line that
-              // touches it is still flat, and a step up along it
-              // goes far too high. The current on the line is the
-              // better guide: go to where the diode carries it.
-              // Below 0 V the curve has no rise to follow
-              const from = s.op('max', v0, s.k(0));
-              const steps = s.mul(s.sub(v, from), s.k(1 / vt));
-              const rise = s.mul(
-                s.k(vt),
-                s.op('log', s.add(one, steps))
-              );
-              const next = s.name(
-                s.op(
-                  'select',
-                  s.op('lt', from, v),
-                  s.add(from, rise),
-                  v
-                ),
-                `v1_${nm}`
-              );
+              const next = s.name(climb(v, v0, vt), `v1_${nm}`);
               guessUpdates[at] = { next, ok: tol(next, v0) };
             });
             return;
@@ -814,6 +1024,7 @@ export function planeKernel(
   net: Net,
   opts: PlaneOptions
 ): NetKernel {
+  check(net, opts);
   const { n, branch, names } = unknowns(
     net,
     opts.currents ?? ((e) => e.kind === 'R')
@@ -831,10 +1042,18 @@ export function planeKernel(
     shape,
     (b: any): Roots => {
       const s = new Sym(b);
-      const knob = (key: string, value: number, lab: string): V => {
+      const knob = (
+        key: string,
+        value: number,
+        lab: string,
+        at = around(s, value)
+      ): V => {
         shape.knobs.push({ key, value, label: lab } as Knob);
-        return s.leaf('knob', key, around(s, value), key);
+        return s.leaf('knob', key, at, key);
       };
+      /** one of slopesOf's numbers: how a current grows at rest */
+      const slope = (key: string, value: number, lab: string): Cx =>
+        re(knob(key, value, lab, anySlope(s, Math.sign(value))));
       const opt = (
         f: 'add' | 'sub',
         a: V | null,
@@ -908,6 +1127,34 @@ export function planeKernel(
         const key = keyOf(e, i, opts.named);
         const live = opts.live ? opts.live(e, i) : true;
         const row = branch[i];
+        const law = lawOf(e);
+        if (law) {
+          // its currents, straight around where the part rests
+          const node = { a: e.a, b: e.b, g: e.g! };
+          const [a, b, g] = law.ends;
+          const called = { a, b, g };
+          for (const way of SLOPES) {
+            if (!hasSlope(law, way)) continue;
+            const { from, to, low } = way;
+            // a higher voltage at a gives more current, and so a
+            // lower one from the control to a
+            const usual = way.key === 'w' ? -1e-4 : 1e-4;
+            const q = slope(
+              `${key}.${way.key}`,
+              usual,
+              `slope of I(${called[from]}, ${called[to]}) with `
+                + `V(${g}, ${called[low]})`
+            );
+            for (const [at, x] of [
+              [node[from], q],
+              [node[to], neg(q)],
+            ] as const) {
+              put(S, at - 1, node.g - 1, x);
+              put(S, at - 1, node[low] - 1, neg(x));
+            }
+          }
+          return;
+        }
         const value = (x: any): V =>
           live ? knob(key, x, label(net, e)) : s.k(x);
         switch (e.kind) {
@@ -941,12 +1188,25 @@ export function planeKernel(
             return;
           }
           case 'D': {
-            const g = knob(
+            const g = slope(
               `${key}.g`,
               1e-6,
               'slope of the diode at its resting voltage'
             );
-            conduct(S, e.a, e.b, re(g), re(s.neg(g)));
+            conduct(S, e.a, e.b, g, neg(g));
+            return;
+          }
+          case 'X': {
+            const n = value(e.v);
+            const less = re(s.neg(n));
+            put(S, e.a - 1, row, one);
+            put(S, e.b - 1, row, minus);
+            put(S, e.p! - 1, row, less);
+            put(S, e.m! - 1, row, re(n));
+            put(S, row, e.a - 1, one);
+            put(S, row, e.b - 1, minus);
+            put(S, row, e.p! - 1, less);
+            put(S, row, e.m! - 1, re(n));
             return;
           }
           case 'I':

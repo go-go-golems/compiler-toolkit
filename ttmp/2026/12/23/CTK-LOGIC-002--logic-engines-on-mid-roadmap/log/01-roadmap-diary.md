@@ -520,3 +520,51 @@ D6 and D7 are done at `845da9e` on `ctk/datalog-005`, with two published reports
 ### What I learned
 
 - A check is only worth something after it has found a mistake. That holds for the coordinator's scripts as much as for the tests of the apps. The scripts 07 and 10 to 13 have not had this trial. The big round begins with it.
+
+## Step 25: The checks are checked, part A of CTK-PROLOG-003 is merged, tables and waiting goals begin
+
+The built-in predicates are finished, with a published report and a guide as built on the reMarkable. Phase 4 runs in two worktrees: tables (CTK-PROLOG-004, `logic-datalog`) and goals that wait (CTK-PROLOG-005, `logic-reader`). The agent for clauses that change merges the last changes of part A, and after that the big round can begin.
+
+### What I did
+
+- Reviewed the design guide for tables (`a26e130`). One mistake would have lost answers: the evaluation of a table asked once whether the table leads its group, and completed it later. A goal that is put back in between can ask for an older table, and then the group belongs to that one. The program with `a/1` and `b/1` in Section 8.1 of the guide shows it. I ran it on the textbook's machine (`Tabling.record`), which joins the groups at this point. Corrected in `913fca8`, and a test by name.
+- Reviewed the merge of part A into part B (`6aa9280`). No finding.
+- Wrote `scripts/15-do-the-checks-notice.py`. It plants mistakes in a copy of the app and runs my own scripts 07 and 10 to 13 on it (`sources/14-do-the-checks-notice.md`).
+- Merged the follow-up of part A (`e0b6945`) and `main` with the pull request 139 (`13b595b`). Type checks of the toolkit, `apps/prolog` and `apps/datalog` pass on the merged tree. No test has run on it yet.
+
+### What didn't work
+
+- Script 11 did not see 4 of the 8 mistakes that were planted at first. Its graphs had 30 nodes and more, and there nearly every row has several reasons to stay, so a wrong step was made good by another one. Half of the graphs have 6 to 17 nodes now, and there are joins in which two relations lose rows in the same batch.
+- Script 12 did not see that a name made at run time was made twice, because it compared texts. It compares with `==/2` now.
+- One mistake was refused by the verifier, and the script counted that as noticed. That proves nothing, so it has a line of its own now. Five were not planted at the first attempt, because the text of the code had changed since.
+
+### What the scripts still do not see
+
+- 07: an entry of the trail that is dropped without a reset, HB that is not corrected, a term that stays marked as thrown. The random programs of the app with a collection at every call see them (CTK-PROLOG-002, `scripts/15-planted-in-the-app.ts`). So the big round needs those for a long time, and not only the scripts here.
+- 07 and 12: a sum that needs more than 32 bits. The app's own arithmetic test is the one for that.
+- 11: ranks that are not copied when a relation grows. The random batches of the app see it (CTK-DATALOG-005, `scripts/04-mistakes.py`).
+
+### What to know for the big round
+
+- `npm test` of `apps/prolog` takes 6 CPU minutes instead of 60. For that it runs 150 random programs in both modes together, where it was 540 in each. `npm run fuzz` makes up for it in the big round. None of the 150 runs as machine code any more, so the gate would compare no random program on AArch64. A few native ones come back after the merge of part B (`random.test.ts`, `random-goals.test.ts`, and the counts in `.gate.d`).
+- The pull request 143 (regions in the toolkit) is open and changes shared passes. It is not part of this work. If it reaches `main` before the big round, the round includes it.
+
+## Step 26: The design for goals that wait is accepted
+
+`c618a45` on `ctk/prolog-005`. It departs from the guide of this ticket in three places, and I agree with all of them: `deref` returns a plain reference and only the variable's own cell has the new form, a goal that is added needs no old content on the trail, and the rest of a clause is a function that goes on, as behind a call, and not a term.
+
+### What I checked
+
+- The collector's early reset against both new kinds of entries, and a record of which only the value is still needed.
+- What a goal in line leaves behind when it fails or throws after it has bound something.
+- The chain of environments when the clause has one of its own already.
+
+### What the guides do not say: the packages meet
+
+- **`retract/1` and goals that wait.** For the last clause that fits, `retract/1` opens no reader, because nothing could run between reading the clause and removing it. A woken goal can. If it removes the same clause, the block is given back and used again, and `retract/1` removes another clause by its address. Settled in CTK-PROLOG-005 when it merges the clauses.
+- **Tables and goals that wait.** The clauses of a table run with the caller's variables. A goal on one of them would reject rows inside of the evaluation, and the table would be complete without them. The evaluation needs a copy of the question. Both agents know it. To be settled when the two branches are combined, with a test: `freeze(X, X > 1), path(a, X)`, and then `path(a, Y)`.
+
+### What I learned
+
+- Each package was right alone. Both problems come from an assumption that was true when the code was written: that no goal runs between two steps of the library. Whoever adds a place where goals can run has to look for all code that relies on this.
+

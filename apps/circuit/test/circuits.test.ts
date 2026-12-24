@@ -25,9 +25,13 @@ const bits = (x: ArrayLike<number>, n = x.length) =>
   new BigUint64Array(Float64Array.from(x).buffer, 0, n);
 
 /** the largest |a − b|, as a part of the largest |b| */
-const off = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+const off = (
+  a: ArrayLike<number>,
+  b: ArrayLike<number>,
+  floor = 1e-3
+) => {
   let d = 0;
-  let top = 1e-3;
+  let top = floor;
   for (let i = 0; i < b.length; i++) {
     d = Math.max(d, Math.abs(a[i] - b[i]));
     top = Math.max(top, Math.abs(b[i]));
@@ -37,18 +41,7 @@ const off = (a: ArrayLike<number>, b: ArrayLike<number>) => {
 
 const at = (net: ck.Net) => ({
   knobs: ck.knobsOf(net.parts),
-  from: {
-    state: net.parts.flatMap((e) =>
-      e.kind === 'C' || e.kind === 'L'
-        ? [0, 0]
-        : e.lag
-          ? [e.start!]
-          : []
-    ),
-    guess: net.parts.flatMap((e) =>
-      e.rails ? [e.start!] : e.kind === 'D' ? [0] : []
-    ),
-  },
+  from: ck.startOf(net.parts),
 });
 
 const wasm = (e: ck.Engine, nets: ck.Net[], n = N, over = 1) => {
@@ -104,7 +97,7 @@ for (const [name, example] of Object.entries(EXAMPLES)) {
   });
   const opts = { probe: [all[0].out] };
   const linear = all[0].net.parts.every(
-    (e) => e.kind !== 'D' && !e.rails
+    (e) => e.kind !== 'D' && e.g === undefined && !e.rails
   );
 
   test(`${name}, over time`, () => {
@@ -152,8 +145,6 @@ for (const [name, example] of Object.entries(EXAMPLES)) {
     assert.ok(pairs);
   });
 
-  if (!linear) continue;
-
   test(`${name}, over frequency`, () => {
     const g = ck.compiler({ net: all[0].net, opts, plane: true });
     const k = g.get('opt').kernel;
@@ -165,19 +156,31 @@ for (const [name, example] of Object.entries(EXAMPLES)) {
       k,
       ck.lower(k, { shape: 'f32x4', pack: 'points' })
     );
-    for (const { knobs, c, out, net } of all) {
+    const runs = all.map(({ knobs, c, out, net }) => {
       const say = JSON.stringify(knobs);
-      const kn = [ck.knobsOf(net.parts)];
-      const [[re, i]] = [ck.respond(one, kn, s)[0]];
-      const want = c.ac(FREQS, out);
-      const flat = (a: ArrayLike<number>, b: ArrayLike<number>) =>
-        want.flatMap((_, j) => [a[j], b[j]]);
-      const both = flat(re, i);
-      assert.ok(off(both, want.flat()) < 1e-10, say);
-      const [a, b] = ck.respond(two, kn, s)[0];
-      assert.deepEqual(bits(flat(a, b)), bits(both), say);
-      const [p, q] = ck.respond(four, kn, s)[0];
-      assert.ok(off(flat(p, q), both) < 2e-5, say);
+      const { volts } = c.rest();
+      const kn = {
+        ...ck.knobsOf(net.parts),
+        ...ck.slopesOf(net.parts, volts),
+      };
+      const by = (e: ck.Engine) => {
+        const [[re, i]] = ck.respond(e, [kn], s);
+        return im.flatMap((_, j) => [re[j], i[j]]);
+      };
+      const got = by(one);
+      const far = off(got, c.ac(FREQS, out, volts).flat());
+      // the reference measures slopes by differences
+      assert.ok(far < (linear ? 1e-10 : 1e-5), `${say}: ${far}`);
+      assert.deepEqual(bits(by(two)), bits(got), say);
+      return { say, got, short: by(four) };
+    });
+    // 24 bits do not reach far below the loudest setting: a volume
+    // knob at zero leaves what two large numbers differ by
+    const loud = Math.max(...runs.flatMap((q) => q.got.map(Math.abs)));
+    for (const { say, got, short } of runs) {
+      const far = off(short, got, loud / 1000);
+      const limit = linear ? 2e-5 : 2e-4;
+      assert.ok(far < limit, `${say}, 32 bits: ${far}`);
     }
   });
 }

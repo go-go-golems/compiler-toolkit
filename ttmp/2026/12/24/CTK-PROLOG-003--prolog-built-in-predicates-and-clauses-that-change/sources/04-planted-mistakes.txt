@@ -1,15 +1,15 @@
 | Planted | Tests | that fail | s |
 |---|---:|---|---:|
-| room: copy_term/2 does not ask for room | 3 | a full table of names, texts or terms is an error of the program, and it goes on behind it: `list(50000, L), full(( msort(L, M), copy_term(L-M, _), copy_term(L-M, _) )), L = [50000|_] on wasm` | 57 |
-| room: term_variables/2 does not ask for room | 2 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage: `length(L, 50000), term_variables(L, _), term_variables(L, _), term_variables(L, V), V == L on wasm` | 21 |
-| nothing | 7 | none | 102 |
-| symbols: a new text is in no bucket | 2 | a name that is made while the program runs is the same atom as everywhere else: `atom_chars(X, [n, e, w]), atom_concat(n, ew, Y), X == Y on mid` | 19 |
-| symbols: a new functor is not in the chain of its name | 2 | a name that is made while the program runs is the same atom as everywhere else: `atom_chars(N, [n, e, w]), functor(S, N, 2), functor(T, N, 2), arg(1, S, 1), S = T on mid` | 15 |
-| room: the trail does not see the work stack | 3 | none | 64 |
-| symbols: the names of the program are in no bucket | 2 | atoms and numbers as texts; a name that is made while the program runs is the same atom as everywhere else: `number_chars(12, ['1'|T]) on mid` | 9 |
-| symbols: a new row has no function | 1 | a name that is made while the program runs is the same atom as everywhere else: `atom_chars(N, [n, o, n, e]), call(N) on mid` | 8 |
-| symbols: no room is kept for names that exist | 1 | a full table of names, texts or terms is an error of the program, and it goes on behind it: `full(names(100000)), atom_codes(tea, L), atom_codes(X, L), X == tea on wasm` | 11 |
-| order: names before the number of arguments | 1 | the order of terms, and terms that are the same: `compare(O, f(X, 1), f(X, 2)) on mid` | 1 |
-| order: a list is smaller than every structure | 1 | the order of terms, and terms that are the same: `compare(O, [a], f(b)) on mid` | 2 |
-| variables: they keep the marks | 1 | terms and their parts: `term_variables(f(X, g(Y, X), Z), L) on mid` | 6 |
-batch node $T/scripts/04-planted-mistakes.mjs  349.02s user 7.25s system 222% cpu 2:40.03 total
+| room: copy_term/2 does not ask for room | 2 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 32 |
+| nothing | 6 | none | 36 |
+| room: a walk through two terms does not see the trail | 2 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 19 |
+| room: term_variables/2 does not ask for room | 2 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 37 |
+| room: a walk through one term does not see the trail | 2 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 17 |
+| symbols: a new text is in no bucket | 2 | a name that is made while the program runs is the same atom as everywhere else: `Expected values to be strictly deep-equal:` | 24 |
+| symbols: a new functor is not in the chain of its name | 2 | a name that is made while the program runs is the same atom as everywhere else: `Expected values to be strictly deep-equal:` | 25 |
+| symbols: the names of the program are in no bucket | 2 | atoms and numbers as texts; a name that is made while the program runs is the same atom as everywhere else: `Expected values to be strictly deep-equal:` | 16 |
+| symbols: no room is kept for names that exist | 1 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 15 |
+| symbols: a new row has no function | 1 | a name that is made while the program runs is the same atom as everywhere else: `Expected values to be strictly deep-equal:` | 26 |
+| order: names before the number of arguments | 1 | the order of terms, and terms that are the same: `Expected values to be strictly deep-equal:` | 26 |
+| order: a list is smaller than every structure | 1 | the order of terms, and terms that are the same: `Expected values to be strictly deep-equal:` | 29 |
+| variables: they keep the marks | 1 | terms and their parts: `Expected values to be strictly deep-equal:` | 25 |

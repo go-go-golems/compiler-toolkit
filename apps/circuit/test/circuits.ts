@@ -1,6 +1,7 @@
 // circuits.ts — circuits from guitar pedals and synthesizers, small
 // to large. `knobs` gives each control its middle and its two ends;
 // the tests turn them one at a time.
+import { DEVICES } from './reference.ts';
 import type { Circuit } from './reference.ts';
 
 export interface Example {
@@ -206,6 +207,168 @@ export const EXAMPLES: Record<string, Example> = {
       c.R('m', 'g', 4.7e3);
       c.C('g', '0', 47e-9);
       return 'out';
+    },
+  },
+  'a transistor that clips in its own feedback': {
+    knobs: { feedback: [470e3, 100e3, 2e6], gain: [150, 10, 1e3] },
+    build(c, k) {
+      // the middle stage of a Big Muff
+      c.V('vcc', '0', 9);
+      c.C('in', 'x', 100e-9);
+      c.R('x', 'b', 10e3);
+      c.R('b', '0', 100e3);
+      c.R('c', 'b', k.feedback);
+      c.C('c', 'b', 470e-12);
+      c.C('c', 'y', 1e-6);
+      c.D('y', 'b');
+      c.D('b', 'y');
+      c.R('vcc', 'c', 10e3);
+      c.R('e', '0', k.gain);
+      c.Q('c', 'b', 'e');
+      c.C('c', 'out', 100e-9);
+      c.R('out', '0', 100e3);
+      return 'out';
+    },
+  },
+  'a fuzz of two germanium transistors': {
+    knobs: { fuzz: [0.9, 0, 1], volume: turn },
+    build(c, k) {
+      const ge = DEVICES.germanium;
+      c.V('neg', '0', -9);
+      c.C('in', 'b', 2.2e-6);
+      c.Q('c1', 'b', '0', ge);
+      c.R('neg', 'c1', 33e3);
+      c.Q('c2', 'c1', 'e', { ...ge, bf: 120 });
+      c.R('neg', 'm', 470);
+      c.R('m', 'c2', 8.2e3);
+      c.R('e', 'b', 100e3);
+      // the pot from the emitter to ground, a capacitor at its wiper
+      c.R('e', 'w', track(1e3, k.fuzz));
+      c.R('w', '0', track(1e3, 1 - k.fuzz));
+      c.C('w', '0', 20e-6);
+      c.C('m', 'o', 10e-9);
+      volume(c, 'o', 'out', k.volume);
+      return 'out';
+    },
+  },
+  'a pair with a mirror': {
+    knobs: { tail: [11.3e3, 1e3, 1e6], load: [10e3, 100, 1e6] },
+    build(c, k) {
+      const pnp = { ...DEVICES.npn, p: true };
+      c.V('vp', '0', 12);
+      c.V('vn', '0', -12);
+      c.R('in', 'x', 100e3);
+      c.R('x', '0', 1e3);
+      c.Q('a', 'x', 'e');
+      c.Q('out', '0', 'e');
+      c.Q('a', 'a', 'vp', pnp);
+      c.Q('out', 'a', 'vp', pnp);
+      c.R('e', 'vn', k.tail);
+      c.R('out', '0', k.load);
+      return 'out';
+    },
+  },
+  'a field-effect transistor as a resistor': {
+    knobs: { gate: [-0.9, -3, 0.2], C: [10e-9, 1e-9, 1e-6] },
+    build(c, k) {
+      c.V('gate', '0', k.gate);
+      c.R('gate', 'g', 1e6);
+      // half of the signal at the gate straightens the channel
+      c.R('out', 'g', 1e6);
+      c.R('in', 'out', 10e3);
+      c.J('out', 'g', '0');
+      c.C('out', '0', k.C);
+      return 'out';
+    },
+  },
+  'a signal across all three, in both directions': {
+    knobs: { control: [0.6, -1, 1], R: [10e3, 100, 300e3] },
+    build(c, k) {
+      c.V('g', '0', k.control);
+      c.R('g', 'b', 10e3);
+      c.R('in', 'q', k.R);
+      c.Q('q', 'b', '0');
+      c.R('in', 'j', k.R);
+      c.J('j', 'b', '0');
+      c.R('in', 't', k.R);
+      c.T('t', 'b', '0');
+      for (const end of ['q', 'j', 't']) c.R(end, 'out', 100e3);
+      c.R('out', '0', 100e3);
+      return 'out';
+    },
+  },
+  'two field-effect stages': {
+    knobs: { drain: [4.7e3, 500, 47e3], source: [1e3, 100, 10e3] },
+    build(c, k) {
+      const p = { ...DEVICES.jfet, p: true };
+      c.V('vcc', '0', 9);
+      c.R('in', 'g', 1e6);
+      c.J('d', 'g', 's');
+      c.R('vcc', 'd', k.drain);
+      c.R('s', '0', k.source);
+      c.C('s', '0', 1e-6);
+      c.J('out', 'd', 'vcc', p);
+      c.R('out', '0', 2.2e3);
+      return 'out';
+    },
+  },
+  'two triodes in a row': {
+    knobs: { drive: [1e6, 1, 5e6], cathode: [1.5e3, 200, 20e3] },
+    build(c, k) {
+      c.V('b', '0', 300);
+      c.R('in', 'g1', 68e3);
+      c.T('p1', 'g1', 'k1');
+      c.C('p1', 'g1', 2.4e-12);
+      c.R('b', 'p1', 100e3);
+      c.R('k1', '0', k.cathode);
+      c.C('k1', '0', 1e-6);
+      c.C('p1', 'x', 22e-9);
+      c.R('x', 'g2', 470e3 + k.drive);
+      c.R('g2', '0', 1e6);
+      c.T('p2', 'g2', 'k2');
+      c.R('b', 'p2', 100e3);
+      c.R('k2', '0', 1.5e3);
+      c.C('p2', 'out', 22e-9);
+      c.R('out', '0', 1e6);
+      return 'out';
+    },
+  },
+  'a transformer and a loudspeaker': {
+    knobs: { turns: [30, 5, 100], source: [2e3, 100, 40e3] },
+    build(c, k) {
+      c.R('in', 'p', k.source);
+      // what is left of the core when the current in both windings
+      // cancels, and what the windings do not share
+      c.L('p', '0', 40);
+      c.X('p', '0', 's', '0', k.turns);
+      c.L('s', 't', 50e-6);
+      // the coil, and the cone on its spring
+      c.R('t', 'u', 6.5);
+      c.L('u', 'v', 0.6e-3);
+      c.R('v', '0', 50);
+      c.L('v', '0', 25e-3);
+      c.C('v', '0', 160e-6);
+      return 't';
+    },
+  },
+  'two pentodes in turn': {
+    knobs: { bias: [-30, -60, -5], drive: [20, 2, 80] },
+    build(c, k) {
+      c.V('b', '0', 400);
+      c.V('bias', '0', k.bias);
+      // one grid up, the other one down
+      c.X('in', '0', 'x', 'bias', 1 / k.drive);
+      c.X('in', '0', 'bias', 'y', 1 / k.drive);
+      c.R('x', 'g1', 4.7e3);
+      c.R('y', 'g2', 4.7e3);
+      c.P('p1', 'g1', '0');
+      c.P('p2', 'g2', '0');
+      c.X('p1', 'b', 's', '0', 12);
+      c.X('b', 'p2', 's', '0', 12);
+      c.R('s', 't', 6.5);
+      c.L('t', '0', 0.6e-3);
+      c.R('s', '0', 200);
+      return 's';
     },
   },
   'guitar, booster, clipper, tone, volume': {

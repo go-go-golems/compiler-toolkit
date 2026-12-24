@@ -7,6 +7,7 @@ import type { OperatorType } from '../src/reader.ts';
 import { cmp, con, variable } from '../src/cells.ts';
 import type { Term, Var } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
+import { once } from './conform.ts';
 import { numbers } from './random.ts';
 import { text } from './reference.ts';
 import type { Row } from './reference.ts';
@@ -15,7 +16,7 @@ const { Prolog } = globalThis as unknown as { Prolog: any }, TABLE: readonly Row
 const named = (v: Var) => v.name;
 const flags = { double_quotes: 'chars' } as const;
 
-test('4000 random terms with random operators: the text of the textbook, which reads as the same term', () => {
+once('4000 random terms with random operators: the text of the textbook, which reads as the same term', () => {
   const next = numbers(7), int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]) => xs[int(xs.length)];
   const names = ['a', 'b', 'mod', 'is', '-', '+', '*', '=', '\\', '\\+', '~', '&', ':-', ';', '|', '^'];
   const odd = [...names, '[]', '{}', '', 'a b', "don't", '\n', '\x07', '/*', '/**/', '.', '..', '!', ',', 'é', 'Abc', '_x', '1a', 'a1', '\\\\', '%', '"', '😀', '$x', '(', ' '];
@@ -82,12 +83,12 @@ test('variables: their names, or _A, _B in the order in which they appear', () =
   assert.equal(many.map(last).slice(-3).join(), '_Z,_A1,_B1');
 });
 
-test('a term is written without a stack, however long or deep it is', () => {
+once('a term is written without a stack, however long or deep it is', () => {
   const list = Array.from({ length: 200_000 }, (_, i) => i).reduceRight<Term>((t, i) => cmp('.', con(i), t), con('[]'));
   assert.equal(writeq(list).length, 1_288_891);
   let deep: Term = con(0), left: Term = con(0), minus: Term = con(0);
-  for (let i = 0; i < 1e6; i++) { deep = cmp('s', deep); left = cmp('-', left, con(1)); minus = cmp('-', minus); }
-  assert.equal(writeq(deep), 's('.repeat(1e6) + '0' + ')'.repeat(1e6));
-  assert.equal(writeq(left), '0' + '-1'.repeat(1e6));
-  assert.equal(writeq(minus), '- '.repeat(1e6) + '(0)');
+  for (let i = 0; i < 2e5; i++) { deep = cmp('s', deep); left = cmp('-', left, con(1)); minus = cmp('-', minus); }
+  assert.equal(writeq(deep), 's('.repeat(2e5) + '0' + ')'.repeat(2e5));
+  assert.equal(writeq(left), '0' + '-1'.repeat(2e5));
+  assert.equal(writeq(minus), '- '.repeat(2e5) + '(0)');
 });

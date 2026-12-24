@@ -1,6 +1,6 @@
 # Compiler Toolkit
 
-[Quick start](#quick-start) · [Concepts](#concepts) · [API overview](#api-overview) · [Manual](docs/guide.md) · [Reference](docs/guide.md#19-reference) · [Version notes](#status)
+[Quick start](#quick-start) · [Concepts](#concepts) · [Circuit example](#which-gates-and-writes-survive) · [API overview](#api-overview) · [Manual](docs/guide.md) · [Reference](docs/guide.md#19-reference) · [Version notes](#status)
 
 `@go-go-golems/compiler-toolkit` is a dependency-free library for writing compilers in TypeScript and JavaScript. Define an intermediate representation (IR) by declaring its operations. Each declaration adds a typed builder method. Supply an `eval` function to interpret the operation, then compare the results of a program before and after a pass.
 
@@ -83,7 +83,9 @@ Append the JavaScript blocks to `scale.mjs` in order. Each one builds on the pre
 |---|---|
 | `args` | the number of arguments, or `'*'` for any number (default 0) |
 | `attrs` | `{ name: type }`, with the types `i32`, `i12`, `i8`, `u8`, `u5`, `u16`, `int`, `num`, `str`, `bool` and `any`; a trailing `?` makes an attribute optional |
-| `eval(args, attrs, ctx)` | the op's meaning: its result from its arguments' values |
+| `eval(args, attrs, ctx, value)` | the operation’s meaning. The fourth argument is the value being executed |
+| `commutative` | allow rules and common subexpression elimination to exchange the two arguments |
+| `into` | argument index naming the destination of a write, for `sweep` |
 | `effect` | any truthy value: the op has a side effect, so it is not pure (`dce` keeps it, `fold` leaves it) |
 | `terminator`, `control` | a block terminator, and `control(args, targets, ctx, value)`, which says where execution goes |
 | `result` | `false`, or a function of the attributes, for an op that defines no value; such values take no id |
@@ -401,7 +403,7 @@ names (`%x`, `%i1`) carry over.
 `tk.std` holds:
 
 - passes: `fold` (evaluates pure ops whose arguments are constants, with their `eval` lambdas), `dce` (erases unused
-  pure values and phis), `verifySSA` (throws unless the function is well-formed SSA);
+  pure values and phis), [`cse` and `sweep`](#which-gates-and-writes-survive) (share computations and remove unobserved state), `verifySSA` (throws unless the function is well-formed SSA);
 - graph algorithms: `depthFirst` (orders and retreating edges), `dominators`, `loops` (natural loops, with
   preheaders), `scc` (Tarjan);
 - `dataflow`, a worklist solver, forward or backward, with lattices in `tk.lattice` (`sets`, `constants`);
@@ -509,6 +511,68 @@ mod.fn('scale').values().filter(isConst).map(v => v.value); // [3]
 
 [Section 18 of the guide](docs/guide.md#18-typescript) covers the rest: narrowing, fragments, and the types to name.
 
+## Which gates and writes survive?
+
+Two outputs of a circuit both need the same bit. One computes `a & b` and the other computes `b & a`.
+A register also saves the bit for the next cycle, but nothing reads it. We want one AND gate, two
+outputs and no register. How can a compiler tell which operations to keep?
+
+This example uses the **workspace sources**. Save it separately as `gates.mjs` at the repository root
+and run `node --conditions=ctk-source gates.mjs`. One call to `run` models one clock cycle.
+
+```js
+import { tk } from '@go-go-golems/compiler-toolkit';
+
+const Circuit = tk.ir('circuit').use(tk.frag.cfg)
+  .op('and', { args: 2, commutative: true, eval: ([a, b]) => a & b })
+  .op('reg', { attrs: { key: 'str' }, eval: (_, { key }, m) => m.now[key] })
+  .op('next', { args: 2, effect: 'write', into: 0, result: false,
+    eval: ([, bit], _, m, v) => { m.next[v.arg(0).key] = bit } })
+  .op('out', { args: 1, attrs: { pin: 'str' }, effect: 'write', result: false,
+    eval: ([bit], { pin }, m) => { m.pins[pin] = bit } });
+
+const mod = Circuit.module();
+const step = mod.fn('step', ['a', 'b'], (b, x, y) => {
+  const bit = b.and(x, y);
+  b.out(bit, 'left');
+  b.out(b.and(y, x), 'right');
+  b.next(b.reg('unused'), bit);
+  b.ret(bit);
+});
+
+function checkPins() {
+  for (const x of [0, 1]) for (const y of [0, 1]) {
+    const m = { now: { unused: 0 }, next: {}, pins: {} };
+    mod.run('step', [x, y], m);
+    if (m.pins.left !== (x & y) || m.pins.right !== (x & y)) throw Error('wrong pin');
+  }
+  console.log(['and', 'out', 'reg', 'next'].map(op => step.values(op).length));
+}
+
+checkPins();                         // [2, 2, 1, 1]
+step.apply(tk.std.cse);
+checkPins();                         // [1, 2, 1, 1]
+step.apply(tk.std.sweep);
+checkPins();                         // [1, 2, 0, 0]
+```
+
+The check compares the two visible pins with their specification on every possible input pair.
+The four counts show how the implementation changes.
+
+- **Share a value.** Common subexpression elimination (`cse`) can reuse the first AND because it
+  executes before both uses and the operation declares that exchanging its inputs preserves its
+  result. Neither write to an output pin can be shared.
+- **Remove unobserved state.** The first argument of `next` identifies the register it writes.
+  The declaration `into: 0` lets `sweep` discard that write if nothing live observes the register.
+  An ordinary write such as `out` remains observable. Only declare `into` when the destination
+  value identifies all reads that can observe the write.
+- **Try a change.** Give `b.reg('unused')` a variable and pass that same value to both `next` and
+  `b.ret` instead of returning `bit`. The return now observes the register. Both the register and
+  its update survive the sweep, and the pin check still passes.
+
+[Compile a four-bit counter](docs/circuits.md) to see how a single word becomes a list of wires
+and how to compare the outputs over many cycles.
+
 ## API overview
 
 | Call | Makes | Its main members |
@@ -526,7 +590,7 @@ mod.fn('scale').values().filter(isConst).map(v => v.value); // [3]
 | `tk.replay(input)` | checkpoints for a module and its pipeline | `run`, `clear` |
 | `tk.analysis(name, f, { on })` | an analysis | used with `fn.get(analysis)` |
 | `tk.seq`, `tk.fixpoint`, `tk.when`, `tk.choose`, `tk.ifChanged` | a combined pass | `applyTo` |
-| `tk.lower(from, to, name?)` | a lowering | `op`, `run` |
+| `tk.lower(from, to, name?, options?)` | a lowering, optionally to several values per input | `op`, `same`, `params`, `run` |
 | `tk.instrument(inst, f)`, `tk.stage(name, f)` | `f()`, instrumented; `f()` as a named step | |
 | `tk.instruments` | the built-in instruments | `trace`, `time`, `verify`, `skip`, `only`, `fuel` |
 | `tk.attr(name, { follows })` | a side table | `set`, `get`, `has`, `delete` |
@@ -562,19 +626,21 @@ mod.fn('scale').values().filter(isConst).map(v => v.value); // [3]
 | `src/std/graph.ts` | `depthFirst`, `dominators`, `loops`, `scc` |
 | `src/std/dataflow.ts` | the worklist solver |
 | `src/std/lattice.ts` | `sets`, `constants` |
-| `src/std/passes.ts` | `fold`, `dce`, `verifySSA` |
+| `src/std/passes.ts` | `fold`, `dce`, `sweep`, `cse`, `verifySSA` |
 | `src/std/asm.ts` | assembly text from a machine IR, with traceable lines |
 | `dist/` | built by `npm run build` (and before packing): the JavaScript and the declarations; not in git |
 | `test/examples.test.ts` | the design doc's examples, as tests |
 | `test/more.test.ts` | errors a pass author meets, regressions, and 300 random programs through optimization and lowering |
 | `test/blocks.test.ts` | editing existing functions: builders on them, adding, removing and ordering blocks, `moveTo`, `setAttr` |
 | `test/instrument.test.ts` | instruments: the events, skipping, `ifChanged`, and each built-in |
+| `test/circuits.test.ts` | a small hardware compiler: commutative patterns, `sweep`, `cse`, lowerings from words to bits |
 | `test/types.test.ts` | what the types say: typed builders and values, narrowing, fragments, passes, lowerings, stage graphs |
 | `scripts/quickjs-check.mjs` | the tests under QuickJS |
 | `scripts/checks-cost.bench.ts` | what the checks mode costs |
 | `scripts/doc-outputs.ts` | the design doc's example 14 listings |
 | `tsconfig.json`, `tsconfig.build.json`, `tsconfig.dist.json` | the type check of everything; the build; the tests checked against `dist/` |
 | `docs/guide.md` | the manual |
+| `docs/circuits.md` | how to build a hardware compiler with the toolkit |
 | `docs/design.md` | the design document |
 
 ## Testing
@@ -602,7 +668,13 @@ The commands below describe the package scripts, run from `packages/toolkit`. Fo
 
 The API can change between 0.x minor versions. The [manual](docs/guide.md) describes the sources in this checkout.
 
-**Unreleased changes.** Replace `pass.about(text)` with `pass.doc({ summary: text })` and read `pass.help().summary` in place of `pass.text`. Pipeline builders mutate. Derive a preset before editing it, assign IDs with `step(id, pass)` and select the occurrence to edit with `plan.steps().get(id)`. Replay uses those IDs. See [pipeline editing](docs/guide.md#8-combining-passes) and [API design](docs/api-design.md).
+**Unreleased changes.** `eval` receives the value as its fourth argument. Ops can be `commutative` (rules match both orders) and can name the object of their effect (`into`). `tk.std.cse` and `tk.std.sweep` are new. A lowering made with `{ many: true }` turns a value into a list of values, and `.same(...)` copies ops that both IRs have. A stage with `{ same }` can keep its old value. See [Compiling circuits](docs/circuits.md).
+
+Two mistakes are errors now. An op cannot be called like a method of the builder (`at`, `before`, `block`, `id`, `loc`,
+`origin`), because `b.before(…)` would not make it: rename the op. And `tk.fixpoint(a, b)`, which never ran `b`, asks for
+`tk.fixpoint(tk.seq(a, b))`.
+
+Replace `pass.about(text)` with `pass.doc({ summary: text })` and read `pass.help().summary` in place of `pass.text`. Pipeline builders mutate. Derive a preset before editing it, assign IDs with `step(id, pass)` and select the occurrence to edit with `plan.steps().get(id)`. Replay uses those IDs. See [pipeline editing](docs/guide.md#8-combining-passes) and [API design](docs/api-design.md).
 
 **Version 0.3.** `Value.uses` can appear in any creation order and `Block.preds` can appear in any block order. Changing only a terminator's operands or attributes leaves `cfgRevision` unchanged. See [analysis caching](docs/guide.md#9-analyses-and-the-revision-cache).
 
@@ -626,6 +698,8 @@ The toolkit started in [compiler-workbench](https://github.com/wesen/2026-11-24-
 
 - [The guide](docs/guide.md), the toolkit's manual: each part of the toolkit by task, with runnable examples, and a
   reference of every public function and option.
+- [Compiling circuits](docs/circuits.md) builds a small hardware compiler: words, a pass for clock enables, a lowering to
+  gates, and a check after every pass.
 - [The design doc](docs/design.md) presents the API in fourteen examples, from simple to complex, with the reasons for each decision.
 - [API design](docs/api-design.md) demonstrates composing, documenting and inspecting a compiler.
 - [Optimization studies](docs/optimization-studies.md) explains how to compare pass activity and replay across modules.

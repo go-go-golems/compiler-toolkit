@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { engines, optimize, prolog, readGoal, solutions, SourceError, Uncaught, writeq } from '../src/index.ts';
 import type { EngineFactory } from '../src/index.ts';
 import type { Cmp } from '../src/cells.ts';
-import { small } from './conform.ts';
+import { check, once, small } from './conform.ts';
 
 const LIKES = `
   :- op(700, xfx, likes).
@@ -41,10 +41,11 @@ test('the smallest caller', () => {
 });
 
 test('an answer as text reads as a goal', () => {
-  for (const [goal, want] of [
-    ['bob likes tea', ['yes']], ['X = Y', ['Y = X']], ['X = f(Y, _, Z, Y)', ['X = f(Y,_A,Z,Y)']], ['app(X, Y, [1|T])', ['X = [], Y = [1|T]', 'X = [1], T = Y', 'X = [1,_A], T = [_A|Y]']], ['_X = 1', ['yes']],
-    ['X = (a, b), Y = (:-), Z = - 1, U = (a likes b)', ['X = (a,b), Y = (:-), Z = -1, U = (a likes b)']], ["X = 'B c'", ["X = 'B c'"]], ['X = [Y, Z, _A], Z = _B, U = _B', ['X = [Y,Z,_A], U = Z']], ['1 = 2', []],
-  ] as [string, string[]][]) assert.deepEqual(lines(goal, undefined, 3), want, goal);
+  assert.deepEqual(lines('app(X, Y, [1|T])', undefined, 3), ['X = [], Y = [1|T]', 'X = [1], T = Y', 'X = [1,_A], T = [_A|Y]']);
+  check([
+    ['bob likes tea', 'yes'], ['X = Y', 'Y = X'], ['X = f(Y, _, Z, Y)', 'X = f(Y,_A,Z,Y)'], ['_X = 1', 'yes'],
+    ['X = (a, b), Y = (:-), Z = - 1, U = (a likes b)', 'X = (a,b), Y = (:-), Z = -1, U = (a likes b)'], ["X = 'B c'", "X = 'B c'"], ['X = [Y, Z, _A], Z = _B, U = _B', 'X = [Y,Z,_A], U = Z'], ['1 = 2', 'no'],
+  ], LIKES);
 });
 
 test('an answer keeps its terms, in which a variable is one object', () => {
@@ -195,16 +196,15 @@ test('a number as a goal is reported when the goal is read', () => {
   assert.throws(() => prolog.open('p :- q, 1.'), SourceError);
 });
 
-test('the terminal command', () => {
+once('the terminal command', () => {
   const dir = mkdtempSync(join(tmpdir(), 'prolog-')), file = join(dir, 'likes.pl'), bin = fileURLToPath(new URL('../bin/prolog.mjs', import.meta.url)), flags = ['--conditions=ctk-source', '--stack-size=4000', bin];
   const run = (args: string[], input = '') => { const r = spawnSync(process.execPath, [...flags, ...args], { input, encoding: 'utf8' }); return [r.status, r.stdout, r.stderr]; };
   try {
     writeFileSync(file, LIKES);
     assert.deepEqual(run([file, 'Who likes D', '--limit', '1', '--plan', 'none', '--engine', 'mid']), [0, 'Who = ann, D = tea\n...\n', '']);
-    assert.deepEqual(run([file, 'tea likes X']), [0, 'no\n', '']);
     const mistake = 'goal: line 1, column 8: the text ends in the middle of a term\n';
     assert.deepEqual(run([file, 'X likes']), [1, '', mistake]);
-    assert.deepEqual(run([file], 'X likes milk.\n\n% nothing\nX likes\nann likes X\n'), [0, 'X = bob\nX = tea\n', mistake]);
+    assert.deepEqual(run([file], 'X likes milk.\n\n% nothing\nX likes\ntea likes X\nann likes X\n'), [0, 'X = bob\nno\nX = tea\n', mistake]);
     writeFileSync(file, 'p(1).\np(2.');
     assert.deepEqual(run([file, 'p(X)']), [1, '', `${file}: line 2, column 4: expected , or ) but found a full stop\n`]);
   } finally { rmSync(dir, { recursive: true }); }

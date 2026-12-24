@@ -11,16 +11,17 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../../../../../', import.meta.url)), app = join(root, 'apps/prolog');
 /** what is wrong; file, text, other text; the name of the tests in builtins.test.ts */
 const MISTAKES = [
-  ['nothing', [], 'terms and their parts|atoms and numbers|a name that is made|room|full table|the order of terms|a million'],
-  ['room: copy_term/2 does not ask for room', [['library.ts', "'$push'(T, S), '$ask'(S), '$copied'(C, S)", "'$push'(T, S), '$copied'(C, S)"]], 'terms and their parts|room|full table'],
+  ['nothing', [], 'terms and their parts|atoms and numbers|a name that is made|room|the order of terms|a million'],
+  ['room: copy_term/2 does not ask for room', [['library.ts', "'$push'(T, S), '$ask'(S), '$copied'(C, S)", "'$push'(T, S), '$copied'(C, S)"]], 'terms and their parts|room'],
   ['room: term_variables/2 does not ask for room', [['library.ts', "'$free'(N, T), '$room'(N), '$listed'", "'$free'(N, T), '$listed'"]], 'terms and their parts|room'],
-  ['room: the trail does not see the work stack', [['walk.ts', 'c.assign(v, t, () => apart(c, sp, full));', 'c.assign(v, t);']], 'a million|room|full table'],
+  ['room: a walk through two terms does not see the trail', [['walk.ts', 'const top = c.add(sp1, -12);\n    apart(c, top, full);\n', "const top = c.add(sp1, -12);\n    c.branchOut(c.b['i32.lt_u'](top, c.i(8)), full);\n"]], 'a million|room'],
+  ['room: a walk through one term does not see the trail', [['walk.ts', 'const top = c.add(sp1, -8);\n    apart(c, top, full);\n', "const top = c.add(sp1, -8);\n    c.branchOut(c.b['i32.lt_u'](top, c.i(8)), full);\n"]], 'a million|room'],
   ['symbols: a new text is in no bucket', [['names.ts', '    c.store(bucket, text);\n', '']], 'atoms and numbers|a name that is made'],
   ['symbols: a new functor is not in the chain of its name', [['names.ts', '    c.store(first, r, SYM.next);\n', '']], 'terms and their parts|a name that is made'],
   ['symbols: the names of the program are in no bucket', [['names.ts', 'c.bind(first); c.call(f.index); c.goto(have);', 'c.bind(first); c.goto(have);']], 'atoms and numbers|a name that is made'],
-  ['symbols: no room is kept for names that exist', [['names.ts', 'const SPARE = 4096;', 'const SPARE = 0;']], 'full table'],
+  ['symbols: no room is kept for names that exist', [['names.ts', 'const SPARE = 4096;', 'const SPARE = 0;']], 'room'],
   ['symbols: a new row has no function', [['names.ts', 'c.store(r, c.i(none()), SYM.slot); c.store(r, cell, SYM.name);', 'c.store(r, cell, SYM.name);']], 'a name that is made'],
-  ['order: names before the number of arguments', [['walk.ts', "c.branch(c.eq(n, m), names, arities);", 'c.goto(names); void arities;'], ['walk.ts', "    c.bind(arities); sign(b['i32.lt_s'](n, m));\n", '']], 'the order of terms'],
+  ['order: names before the number of arguments', [['walk.ts', "c.branch(c.eq(n, m), names, arities);", 'c.branch(c.eq(n, n), names, arities);']], 'the order of terms'],
   ['order: a list is smaller than every structure', [['walk.ts', 'c.bind(left); c.goto(functors, c.i(DOT), c.load(y, -STR));', 'c.bind(left); c.ret(c.i(-1));']], 'the order of terms'],
   ['variables: they keep the marks', [['walk.ts', "    const n = b['i32.shr_u'](b['i32.sub'](c.get(G.tr), mark), c.i(2));\n    c.call(rt.undo, mark);", "    const n = b['i32.shr_u'](b['i32.sub'](c.get(G.tr), mark), c.i(2));"]], 'terms and their parts'],
 ];

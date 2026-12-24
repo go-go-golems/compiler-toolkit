@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { prolog } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
-import { agree, ask, MANY, small } from './conform.ts';
+import { agree, ask, CHECKS, MANY, small } from './conform.ts';
 
 test('a cut inside ; and -> reaches the clause around it, and one in a condition or in \\+ does not', () => agree(`p(1). p(2). p(3).
   a(X) :- ( p(X), ! ; X = 9 ).  a(10).
@@ -19,8 +19,8 @@ test('a cut inside ; and -> reaches the clause around it, and one in a condition
 
 const steps = { envBytes: 1 << 17, choiceBytes: 1 << 17, heapBytes: 1 << 28 };
 test('a million steps through goals that are terms need no stack and leave no choice point', () => {
-  for (const body of ['M is N - 1, G = loop(M), call(G)', 'M is N - 1, G = (N > 0 -> true ; fail), call(G), call(loop, M)', 'M is N - 1, G = (N < 0), \\+ G, once((G ; true)), loop(M)'])
-    assert.equal(ask(`loop(0) :- !.\nloop(N) :- ${body}.`, 'loop(1000000)', { compile: steps }).got, 'yes', body);
+  const program = ['G = loop0(M), call(G)', 'G = (N > 0 -> true ; fail), call(G), call(loop1, M)', 'G = (N < 0), \\+ G, once((G ; true)), loop2(M)'].map((body, i) => `loop${i}(0) :- !.\nloop${i}(N) :- M is N - 1, ${body}.`).join('\n');
+  assert.deepEqual(ask(program, ['loop0(1000000)', 'loop1(1000000)', 'loop2(1000000)'], { plan: CHECKS ? false : undefined, compile: steps }).map(r => r.got), ['yes', 'yes', 'yes']);
 });
 
 test('arguments behind the seventh', () => agree(MANY.program, MANY.goals));

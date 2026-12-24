@@ -20,7 +20,7 @@ RelatedFiles:
       Note: exp, log and sin over an abstract arithmetic
 ExternalSources: []
 Summary: Why the simulator runs once on symbols, why values are placed by rate and not by annotation, and why the kernel brings its own exponential.
-LastUpdated: 2026-12-23T23:03:05.490723216Z
+LastUpdated: 2026-12-24T04:52:55.468254000Z
 WhatFor: The reasons behind apps/circuit
 WhenToUse: Before changing the front end, the levels or the lowering
 ---
@@ -41,7 +41,7 @@ A simulator writes one equation per node, then solves the system for every sampl
 
 **Choose the order of elimination by rate.** An operation inside Newton's loop runs about three times per sample, one at the knob level once per block. So the cost of a pivot is the number of pairs it touches, weighted by the rate of the fastest member. That leaves the diodes' voltages for last, and it finds by itself the small system that a person derives by hand.
 
-**Check pivots at compile time, by samples.** A numeric solver compares magnitudes as it goes. Here each entry carries its value at twelve settings, and a pivot has to be large within its row or its column at all of them. That is evidence, not proof: a circuit can be made that is singular at a thirteenth setting. The tests turn every knob to both ends for this reason.
+**Check pivots at compile time, by samples.** A numeric solver compares magnitudes as it goes. Here each entry carries its value at twelve settings, and a pivot has to be large within its row or its column at all of them. That is evidence, not proof: a circuit can be made that is singular at a thirteenth setting. The tests turn every knob to both ends for this reason. The slopes of a small signal are the hardest case, because they run over eleven decades, and they are tried over all of them.
 
 **Place values by the rate of their leaves, without annotations.** An IR with one block makes this a single walk. A value that Newton's loop does not need for its own exit moves behind the loop.
 
@@ -51,6 +51,12 @@ A simulator writes one equation per node, then solves the system for every sampl
 
 **Make resistor currents unknowns for 32-bit targets.** As a conductance, 1 Ω beside 1 MΩ takes the digits of its neighbour. On a tone control with three knobs the error of 32-bit lanes was 3 % before this and 5 parts in a million after, with the same number of operations.
 
+**Give a part with three ends two voltages and up to three currents.** The voltages are those from the control to the other two ends. In them, a transistor, a JFET and a tube have the same shape: a main current, and a current from the control to each end. One stamp serves them all, and a new device is a function that returns currents and slopes.
+
+**Give each curve a rule for its steps.** Newton's method goes in circles where a curve bends sharply within one step. A junction takes the diode's rule on each of its two voltages. A tube conducts well a few volts above its cathode and not at all below it, so a step may quarter the plate voltage and not more, and it stops once at 1 mV on the way below 0 V. While triodes took the plain step, 104 of 2,000 random stages had samples for which 80 tries were not enough. Now none has.
+
+**Write the laws of the devices once, over an arithmetic.** On symbols they become part of the loop. On numbers they give the slopes that a plane kernel needs. The reference simulator in the tests has its own version of the laws, without slopes: it measures them by differences.
+
 ## Alternatives
 
 - *Generate code per part and call a solver.* Smaller code and no compile-time search, but a call and a loop for every try, and nothing for shaders.
@@ -58,5 +64,9 @@ A simulator writes one equation per node, then solves the system for every sampl
 
 ## Open
 
-- Parts whose current depends on two voltages. A transistor needs a stamp with four slopes and a rule for steps that overshoot.
+- A device has one set of trial settings for its pivots, chosen where such parts work: at rest, hard on, hard off and turned around. A part with unusual numbers may need others.
 - Pivot checks at twelve settings can be too strict for circuits near instability. None of the examples is refused.
+
+## 2026-12-24: laws as text
+
+The last two decisions on devices changed with [CTK-CIRCUIT-003](../../../24/CTK-CIRCUIT-003--device-laws-in-two-syntaxes-with-derived-slopes/design-doc/01-one-tree-two-syntaxes-three-slopes.md). A new device is a text and no longer a function that returns currents and slopes: the slopes are derived. The trial settings for pivots and the rule for the steps are part of that text, and a part can bring a law of its own.

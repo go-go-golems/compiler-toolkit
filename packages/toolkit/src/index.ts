@@ -17,7 +17,7 @@ import { StageGraph } from './stages.ts';
 import { asGraph, depthFirst, dominators, loops, scc } from './std/graph.ts';
 import { dataflow } from './std/dataflow.ts';
 import { sets, constants, TOP } from './std/lattice.ts';
-import { fold, dce, verifySSA } from './std/passes.ts';
+import { fold, dce, cse, sweep, verifySSA } from './std/passes.ts';
 import { liveness } from './std/liveness.ts';
 import { ssaBuilder } from './std/ssa.ts';
 import { asm } from './std/asm.ts';
@@ -53,14 +53,18 @@ const tkObject = {
   stage,
   /** the built-in instruments */
   instruments: named('tk.instruments', { trace, time, verify, skip, only, fuel }),
-  /** a lowering from one IR to another */
-  lower: <F extends Shape, T extends Shape>(from: IR<F>, to: IR<T>, name?: string): Lowering<F, T> =>
-    new Lowering(from, to, name),
+  /** a lowering from one IR to another; with { many: true }, a source value stands for a list of target values */
+  lower: <F extends Shape, T extends Shape, const O extends { many?: boolean } = {}>(
+    from: IR<F>,
+    to: IR<T>,
+    name?: string,
+    opts?: O,
+  ): Lowering<F, T, O extends { many: true } ? true : false> => new Lowering(from, to, name, !!opts?.many) as any,
   attr,
   /** a compilation as a graph of stages */
   graph: (name: string): StageGraph => new StageGraph(name),
   view: named('tk.view', { graph: <N>(spec: GraphView<N>) => asGraph(spec) }),
-  std: named('tk.std', { fold, dce, verifySSA, ssaBuilder, liveness, dataflow, dominators, loops, scc, depthFirst, asm }),
+  std: named('tk.std', { fold, dce, cse, sweep, verifySSA, ssaBuilder, liveness, dataflow, dominators, loops, scc, depthFirst, asm }),
   lattice: named('tk.lattice', { sets, constants, TOP }),
   regs: REGS,
   checks,

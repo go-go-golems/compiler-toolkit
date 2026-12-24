@@ -381,7 +381,7 @@ The two halves of this ticket were built at the same time, and then merged. Thes
 | Place | What holds | Test |
 | --- | --- | --- |
 | The slot in a new row | `$symbol` and `$atom` write one slot into every new row. `compile.ts` chooses it: that of `$stored/1` in a program with a store, otherwise that of `$none/1` | a run forgets … |
-| The entry `PROC` of a new row | Zero means "unknown", and the memory is zero when a run begins for the first time. A second `start` finds the rows of the first one, and writes zeros over their entries (Section 4.4) | a run forgets … |
+| The entry `PROC` of a new row | Zero means "unknown", and the memory is zero when a run begins for the first time. A second `start` finds the rows of the first one, and writes zeros over their entries (Section 4.4). It finds them by `nextRow`. So a host that puts the symbol table and `nextRow` back must put the entries back, too: the areas from `symbols` to `heap` and from `procs` to `store`. Only `test/together.ts` does this | a run forgets … |
 | `dynamic/1` and `abolish/1` with a name that is computed | They use `functor/3` | a clause with names … |
 | A stored clause with a name that the run has made | An atom is the number of its row, and rows do not move. So a copy needs no change when texts are added | a clause with names … |
 | Names at run time and permission errors | `kind` 2 is written for each static predicate, and each has a row, so `$symbol` finds it and makes no second one | a stored clause and … |
@@ -411,7 +411,7 @@ The two halves of this ticket were built at the same time, and then merged. Thes
 
 A function of the tests, `test/store.ts`, reads the memory of an engine and checks 1 to 6.
 
-**A mistake for each of the last three.** `scripts/34-planted-mistakes.ts` changes one thing at a time in a copy of the app. Its output is `sources/34-planted-mistakes.txt`.
+**A mistake for each of the last three.** `scripts/34-planted-mistakes.ts` changes one thing at a time in a copy of the app. Its output is `sources/34-planted-mistakes.txt`, with the commit for each result. All of these commits are from before the second merge, in which the tests got their present form.
 
 | Mistake | First random program of 200 that shows it | Tests that fail |
 | --- | --- | --- |
@@ -487,7 +487,8 @@ The hash table belongs to P9, and it should then serve the calls of dynamic pred
 | `src/machine.ts` | three areas and the option `storeBytes` |
 | `src/side.ts` | `$copy` takes the second cell of its list as an argument |
 | `test/store.ts`, `test/store.test.ts` (new) | the check of the memory, and the directed tests |
-| `test/random.ts` | programs that change themselves |
+| `test/random.ts` | programs that change themselves, ten in one compiled program |
+| `test/together.ts` | what the store knows about each name goes back between two questions |
 
 Steps, each with a commit:
 
@@ -497,7 +498,7 @@ Steps, each with a commit:
 4. **Random programs** against the textbook's machine of Chapter 9.
 5. **Speed.** The kind of the first argument, and what the measurements show.
 
-**Tests.** The directed tests ask the same goals of this system and of the reference. They put one feature into the other: `retract/1` in `findall/3`, `assertz/1` in a `catch/3` that throws after some answers, a call that is still running while its clauses go, and a cut in between. The random programs contain the same mixture. After each run the memory is checked (Section 11). The test of what a call sees runs with a collection at every call, and the store overwrites what it gives back. Planted mistakes at the end show that the tests see an entry that is given up too early, a stamp that is compared wrongly, and a clause that is half added.
+**Tests.** The directed tests ask the same goals of this system and of the reference. They put one feature into the other: `retract/1` in `findall/3`, `assertz/1` in a `catch/3` that throws after some answers, a call that is still running while its clauses go, and a cut in between. The random programs contain the same mixture. After each run the memory is checked (Section 11). Each test compiles one program that answers all of its goals (`test/together.ts`). The first run of `npm test` uses Wasm and native code, with a collection at every call, and then the store also overwrites what it gives back. The second run uses the interpreter without the optimizer, and Wasm for long loops. Planted mistakes at the end show that the tests see an entry that is given up too early, a stamp that is compared wrongly, and a clause that is half added.
 
 ## 16. Open points
 

@@ -92,13 +92,18 @@ export const simplify = tk
 
 /**
  * Minus signs move outward until they meet and cancel, which also
- * lets cse see that g · v and (−g) · v are one product.
+ * lets cse see that g · v and (−g) · v are one product. Two that
+ * meet cancel here and not in the next round: every rule on their
+ * way out would move both of them.
  * The last two rules can turn a zero's sign around, and nothing
  * else: x − y and −(y − x) are the same number otherwise.
  * A circuit never divides by a zero, so no later value can tell.
  */
 const signs = tk
   .rules('signs', CK)
+  .rule('neg-neg')
+  .match('neg(neg(x))')
+  .to(({ x }: any) => x)
   .rule('mul-out')
   .match('mul(neg(x), y)')
   .to(({ x, y }: any, b: any) => b.neg(b.mul(x, y)))

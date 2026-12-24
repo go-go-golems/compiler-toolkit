@@ -1,6 +1,8 @@
 // Walks through terms: unification, equality, order, and the variables of a term. None of them calls itself for an argument:
 // what is left to do stands on a work stack at the end of the trail's area, which grows down, towards the trail. So a term
-// may be nested as deeply as the heap has room for it, and one that contains itself ends with an error for full memory.
+// may be nested as deeply as the heap has room for it. A walk need not end if a term contains itself: when each turn leaves
+// something on the work stack, the walk ends with an error for full memory, but the last argument leaves nothing there, and
+// `X = f(X), Y = f(Y), X = Y` goes on for ever. The standard leaves such terms open; unify_with_occurs_check/2 makes none.
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { BAR, IMM, INT, LIS, REF, STR } from './cells.ts';
@@ -11,7 +13,12 @@ import type { areas, Runtime } from './machine.ts';
 
 /** bytes that stay free between the trail and the work stack */
 const GAP = 64;
-/** Go to `full` if the work stack may not reach down to sp, or if the trail may not grow. */
+/**
+ * Go to `full` if the work stack may not reach down to sp. Each push does this first. An entry of the trail needs no test, although
+ * $unify and $note write some during a walk: for each entry of 8 or 12 bytes that a walk takes from the work stack it writes at
+ * most one of 4 bytes, and one more for the argument that it has in hand, and a push leaves 64 bytes free. With an empty work
+ * stack the whole area belongs to the trail, and it is larger than the heap.
+ */
 export const apart = (c: Emit, sp: V, full: Label) => c.branchOut(c.b['i32.lt_u'](sp, c.add(c.get(G.tr), GAP)), full);
 /** The variable number n of a term. For the ranges of this kind of cell see `isBarrier` in machine.ts. */
 export const numbered = (c: Emit, n: V): V => c.b['i32.or'](c.b['i32.shl'](c.add(n, 1), c.i(4)), c.i(BAR));
@@ -151,7 +158,7 @@ export function walks(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
       c.goto(one, y, x);
       const [v, t] = c.bind(one);
       if (checked) c.branchOut(c.call(f.occurs, v, t, sp), no);
-      c.assign(v, t, () => apart(c, sp, full));
+      c.assign(v, t);
       next();
       c.bind(go);
     }, () => c.goto(no));
@@ -229,8 +236,7 @@ export function walks(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
   // A variable that has been noted holds a constant, so it is noted once.
   const note = (c: Emit, x: V, value: (tr: V, mark: V) => V) => {
     const mark = c.get(G.tr), full = overflow(c);
-    variables(c, x, c.i(at.end), full, (v, sp) => {
-      apart(c, sp, full);
+    variables(c, x, c.i(at.end), full, v => {
       const tr = c.get(G.tr);
       c.store(tr, v);
       c.set(G.tr, c.add(tr, 4));

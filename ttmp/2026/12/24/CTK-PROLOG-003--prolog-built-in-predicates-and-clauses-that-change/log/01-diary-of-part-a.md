@@ -242,3 +242,73 @@ One `npm test` with checks off and on, random programs for some minutes, planted
 
 ### What was tricky to build
 - (nothing)
+
+## Step 8: After the review: the cost of the tests, cyclic terms, and a test that was not needed
+
+The coordinator accepted part A at 81c91c8 and sent three points. One compiled program now answers many questions, and `npm test` takes a tenth of the CPU time that it took. On the way I found two mistakes in my own checks: one planted mistake had never been a proof of anything, and the first form of the batching hid another one.
+
+### Prompt Context
+**Message of the coordinator (an agent; verbatim):**
+
+> **1. The tests cost too much: about 50 CPU minutes for one `npm test`.** The user wants no more testing than needed, and part B and the tables of P9 will add to it.
+> - I measured a program that makes names and calls terms: about 4 s for compiling, optimizing and the Wasm binary on the busy laptop, against 0.3 s for a small one. The profile is flat, so it is the size.
+> - `ask` compiles such a program for each question. Let one compiled program answer many. For example, each goal becomes a clause `row(K, [X, Y]) :- Goal`, and one query walks through `K` with a `catch/3` around each row, so that an error is an outcome like the others. What a row writes comes through the pause, between the marks of its row.
+> - Keep the names `ask` and `agree`, and give `check` in `builtins.test.ts` and the table in `conform.test.ts` the same treatment. Part B uses these helpers, so its tests gain from it at the merge.
+> - A few questions still need a program of their own: uncaught errors, refused programs, a query that is given up, a small heap. Keep those few.
+> - For each question one engine in each mode is enough, as you do in `check`. The table does not have to run on Wasm and again on the interpreter.
+> - Goal: at most 6 CPU minutes for both modes together, and the same questions as now. Please check with your planted mistakes that the tests still see what they saw. Set `minutes` and `jobs` in the gate's suite from what you measure.
+>
+> **2. Terms that contain themselves.** The first lines of `walk.ts` say that such a term ends with an error for full memory. That holds only if the walk leaves something on the stack. If the cycle goes through the last argument, it never ends: `X = f(X), Y = f(Y), X = Y`, `X = [a|X], ground(X)`, and `X = f(X), Y = f(Y), X == Y` ran for 10 s without an end. It was like this before your ticket, and the standard leaves it open, so no change of the code. Correct the comment, the guide and the README (a sentence with the example and `unify_with_occurs_check/2` as the remedy).
+>
+> **3. The second test in `$unify` (invariant 4).** I agree that it is not needed. A walk makes at most one entry of 4 bytes in the trail for each entry of 12 bytes that it takes from the work stack, each push leaves 64 bytes free, and with an empty stack the trail's area is larger than the heap. Take it out, with the parameter `room` of `assign`, and put this argument into the comment. The same holds for `$note` (4 bytes against 8).
+
+**Commit (code):** d46e7e3 (points 2 and 3) and 9c16314 (point 1, and the sentence in the README on point 2)
+
+### What I did
+- `test/together.ts`: question k becomes a clause of a predicate `goal k`, and the query is a tree of `( write(host) -> Left ; Right )`. In each pause the host goes left (`resume`) or right (`redo`, so that `write/1` fails). This differs from the example in the message: there is no `catch/3` around a question, and each question is a run of its own from `start` on. So uncaught errors, a query that is given up and full memory need no program of their own either.
+- `ask(program, goals)` in `test/conform.ts` gives the outcomes of many goals. `questions(program)` joins the questions of several tests in one program. `check` and `agree` use it, and so do the table, `errors`, `goals`, `control`, `programs`, `collect` and the random programs (ten in one program; `renamed` gives each its own names).
+- One engine for each question in each run of `npm test`. The first run: Wasm, optimized, a collection at every call. The second one, with `TK_CHECKS=1`: the interpreter for the large programs, without the optimizer.
+- `npm test` runs all files of a run in one process (`--experimental-test-isolation=none`; Node 22 knows the flag only by this name). The gate's runner reads the script and still has a process for each file. I checked with `GATED_ITEMS` that it reads the new script and reports a failing test and a file that does not load.
+- Points 2 and 3: `walk.ts`, `machine.ts`, the README, and Sections 5.2, 5.3, 12, 13 and 15.1 of the guide.
+
+### Numbers
+CPU time (`/usr/bin/time`, user + sys) on the laptop with a load of 11 to 22:
+
+| | checks off | checks on |
+|---|---:|---:|
+| before, 81c91c8 | about 1,028 s | about 2,607 s |
+| one process for each file, two at a time | 231 s (134 s of wall time) | 197 s (109 s) |
+| one process for all | 176 s | 182 s |
+
+The final tree, `batch /usr/bin/time … npm test -w apps/prolog`: user 360.49 s, sys 8.85 s, 115 and 110 tests, none fails. Of these, 5 s are the type check. So it is at the goal of 6 minutes and not clearly below it.
+
+### What is less than before
+The questions that are written down are all still asked; I compared the texts in the test files with those of 81c91c8. These are fewer or smaller:
+- The seven classic programs run in seven combinations of engine, options and optimizer over both runs. Before, there were eight combinations of options and optimizer, each on up to three engines, in each run.
+- Random programs in `npm test`: 90 instead of 240, with goals that are terms 30 instead of 220, with every collection compared 30 instead of 80. `npm run -s fuzz` compares as many as one likes.
+- The 300 random arithmetic expressions are divided between the two runs.
+- Five tests that neither compile nor run a program, or run one in another process, run only once (`once`). Therefore the counts of the two runs differ.
+- The writer's test without a stack uses terms 200,000 deep instead of a million. The test of sorting in a small heap has 50,000 elements in 4 MB instead of 100,000 in 8 MB, because it shares the program and its areas with the other goals about room.
+
+### What didn't work
+- **The names of the questions before.** `start` empties the heap but not the tables of names, because a query of this system has one run. In the first form of `together`, all goals behind the first `full(names(100000))` met a table that was full already, and they passed too easily. I saw it because a new goal for the table of texts failed in the unchanged program: `error resource_error(memory)`. The host puts the tables back before each question now. In the process of machine code it can only read, so there the names stay. No question that fills a table runs there.
+- **A case was lost.** With all goals of the room test in one program, the table of symbols was always full before the table of texts. The planted mistake "no room is kept for names that exist" was not seen any more (`none`). One goal fills the texts with long names first and then with short ones.
+- **A planted mistake that was no proof.** "Names before the number of arguments" left a label without a block, and the verifier of Mid refused the program: `verify-ssa: $compare: 1 problem`, `arities33 has no terminator`. The old `ask` made an outcome `refused: …` of that, so the list of Step 6 says that a test saw it. I repeated it on 81c91c8 and got the same message. It is planted as a comparison that is always true now, and `the order of terms` sees it. The new mistake in `variables` had the same defect at first.
+- `npm run -s fuzz -- wasm 7 30` found a difference: the error of the textbook showed `'lists:length'([],2)`, ours `length([],2)`. The textbook gives the predicates of its module `lists` other names in the goals of a program. `expected` in `random.ts` takes the module's name away again.
+
+### What I learned
+- In the last round of Step 6 I only looked whether a test failed. The reason has to be read too: a copy that does not compile fails as well.
+
+### What was tricky to build
+- Ten random programs in one: their predicates have the same names, and the names also appear as terms that are called. `renamed` changes both.
+
+### Checks
+- `scripts/04-planted-mistakes.mjs`: 12 mistakes, all seen by the outcome of a question, and the copy without one passes (`sources/04-planted-mistakes.txt`).
+- `npm run -s fuzz -w apps/prolog -- wasm 7 200`: "192 of 200 programs compared, no difference; 270 answers, 168 runs end with an error; not compared: {"no end":8}".
+- `npm run -s rv32 -w apps/prolog`: 11 tests, none fails.
+
+### What warrants a second pair of eyes
+- `fresh` in `test/together.ts`. In part B, `start` calls a reset of the clauses. The tables that `fresh` puts back also hold the first word of each row, which `assertz/1` may change.
+
+### Code review instructions
+- `test/together.ts` first, then `ask` and `questions` in `test/conform.ts`. The changes in the other test files follow from these.

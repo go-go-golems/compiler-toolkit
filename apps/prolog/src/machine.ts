@@ -136,13 +136,12 @@ export class Emit extends MidControl {
     this.goto(done, this.call(this.rt.deref, x));
     return this.bind(done)[0];
   }
-  /** r is the address of a variable without a value. Older than the newest choice point: note it, after `room` has tested the trail. */
-  assign(r: V, x: V, room = () => {}) {
+  /** r is the address of a variable without a value. If it is older than the newest choice point, the trail notes it. */
+  assign(r: V, x: V) {
     this.store(r, x);
     const old = this.label('old'), done = this.label('bound');
     this.branch(this.b['i32.lt_u'](r, this.get(G.hb)), old, done);
     this.bind(old);
-    room();
     const tr = this.get(G.tr);
     this.store(tr, r);
     this.set(G.tr, this.add(tr, 4));

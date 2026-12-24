@@ -1,13 +1,13 @@
 // What is compiled, what a program may define, and calls to predicates that do not exist.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { check, compile, prolog, readProgram, SourceError } from '../src/index.ts';
+import { check as refuse, compile, prolog, readProgram, SourceError } from '../src/index.ts';
 import { cmp, con, variable } from '../src/cells.ts';
 import type { Clause, Term } from '../src/cells.ts';
 import { args, keyOf, refusal } from '../src/clauses.ts';
 import { SUMMARIES } from '../src/library.ts';
 import { library, link } from '../src/link.ts';
-import { ask, small } from './conform.ts';
+import { ask, check, CHECKS, small } from './conform.ts';
 
 const goals = (text: string) => readProgram(`goal :- ${text}.`).clauses[0].body;
 const linked = (text: string, goal: string) => link(readProgram(text).clauses, goals(goal));
@@ -23,8 +23,7 @@ test('only what the query can reach is linked, in the order in which it is reach
 test('a call to a predicate that does not exist ends the run with its error, after the answers in front of it', () => {
   const text = 'p(1).\np(X) :- q(X, 2).\np(3).';
   assert.deepEqual([...linked(text, 'p(X), r').unknown], ['r/0', 'q/2']);
-  for (const engine of ['mid', 'wasm', 'native'] as const) for (const plan of [false, undefined] as const)
-    assert.equal(ask(text, 'p(X)', { engine, plan }).got, 'X = 1 ; error existence_error(procedure,q/2)');
+  for (const engine of ['mid', 'wasm', 'native'] as const) assert.equal(ask(text, 'p(X)', { engine, plan: CHECKS ? false : undefined }).got, 'X = 1 ; error existence_error(procedure,q/2)');
   for (const [goal, want] of [['p(X), nosuch, p(Y)', 'error existence_error(procedure,nosuch/0)'], ['X = 1 ; nosuch', 'X = 1 ; error existence_error(procedure,nosuch/0)'], ['fail, nosuch', 'no']]) assert.equal(ask(text, goal).got, want);
 });
 
@@ -43,8 +42,7 @@ test('a program that makes names and calls terms can reach every predicate', () 
   assert.equal(linked(text, 'p(X)').callable.size, 0);
   assert.ok(!linked(text, 'q(a)').callable.has('r/1'));
   for (const goal of ['p(X), q(X)', 'q(X), p(X)']) assert.deepEqual([...linked(text, goal).callable].filter(k => !k.startsWith('$')).sort(), [...new Set(all)].sort());
-  assert.equal(ask('word(tea, 1). word(bob, 2).', 'atom_codes(A, [0\'w, 0\'o, 0\'r, 0\'d]), call(A, X, 2)').got, 'A = word, X = bob');
-  assert.equal(ask('', 'atom_chars(A, [n, o]), call(A, 1)').got, 'error existence_error(procedure,no/1)');
+  check([["atom_codes(A, [0'w, 0'o, 0'r, 0'd]), call(A, X, 2)", 'A = word, X = bob'], ['atom_chars(A, [n, o]), call(A, 1)', 'error existence_error(procedure,no/1)']], 'word(tea, 1). word(bob, 2).');
 });
 
 test('the library can be looked at', () => {
@@ -72,9 +70,9 @@ test('what a program cannot define or call is refused with its place', () => {
     ['X = X.', /=\/2: is built in/], ['true.', /built in/], ['X < Y :- X = Y.', /built in/], ['once(_).', /built in/], ['call(_, _).', /call\/2: is built in/], ['throw(_).', /built in/],
     ["'$run'(_).", /belong to the compiler/], ["p :- '$cut'(5).", /\$cut\/1: names that begin with \$/], ["p(X) :- X is '$eval'(1) + 1.", /\$eval\/1: names/], ["p :- q ; \\+ once(( r, '$x' )).", /belong to the compiler/],
     ['p :- q, 1.', /a number cannot be a goal/], ['p :- ( q -> 1 ; true ).', /a number cannot be a goal/],
-  ] as [string, RegExp][]) assert.throws(() => check(readProgram(text).clauses.map(c => ({ ...c, at }))), place(message), text);
-  for (const text of ["p('$cut'(1)).", 'append([], L, L).', 'call(1, 2, 3, 4, 5, 6, 7, 8, 9).', 'p :- \\+ 1.', 'true(1).']) check(readProgram(text).clauses);
-  assert.throws(() => check([{ head: { type: 'con', value: 1 }, body: [], at }]), place(/head of a clause/));
+  ] as [string, RegExp][]) assert.throws(() => refuse(readProgram(text).clauses.map(c => ({ ...c, at }))), place(message), text);
+  for (const text of ["p('$cut'(1)).", 'append([], L, L).', 'call(1, 2, 3, 4, 5, 6, 7, 8, 9).', 'p :- \\+ 1.', 'true(1).']) refuse(readProgram(text).clauses);
+  assert.throws(() => refuse([{ head: { type: 'con', value: 1 }, body: [], at }]), place(/head of a clause/));
   assert.throws(() => compile([], goals('true, ( fail ; 1 )')), /a number cannot be a goal/);
   assert.equal(refusal(':-/1'), undefined);
 });

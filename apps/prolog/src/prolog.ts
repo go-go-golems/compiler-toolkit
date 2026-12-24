@@ -87,7 +87,7 @@ export const prolog = {
       compile: goal => build(read(goal)),
       query(goal) {
         const goals = read(goal);
-        return new Run(operators, (how, t) => put(how === 'write' ? write(t, { operators }) : how === 'writeq' ? writeq(t, { operators }) : writeCanonical(t)), () => {
+        return new Run(operators, (how, t) => put(told(how, t, operators)), () => {
           const compiled = build(goals);
           if (plan !== false) optimize(compiled, plan);
           return { compiled, engine: make(compiled.program, compiled.at.end) };
@@ -153,11 +153,14 @@ class Run implements Answers {
 /** of the standard's error(Kind, Details) the first part, because this system puts nothing into the second */
 const kindOf = (t: Term) => keyOf(t) === 'error/2' ? args(t)[0] : t;
 
+/** the text that a goal writes, from what the engine tells */
+export const told = (how: string, t: Term, operators: Operators): string => how === 'write' ? write(t, { operators }) : how === 'writeq' ? writeq(t, { operators }) : writeCanonical(t);
+
 /**
  * The terms of an answer with one object for each variable. A variable of the goal keeps its name; of several that were
  * made equal the first one counts. All others are _A, _B … in the order in which they appear.
  */
-function named(query: readonly Var[], values: readonly Term[]): Term[] {
+export function named(query: readonly Var[], values: readonly Term[]): Term[] {
   const vars = new Map<string, Var>(), other = naming(), out = [...values];
   values.forEach((v, i) => { if (v.type === 'var' && !vars.has(v.name)) vars.set(v.name, variable(query[i].name)); });
   // The terms were read from memory for this answer, so they can be changed. A list may be longer than the host's stack is deep.
@@ -173,7 +176,7 @@ function named(query: readonly Var[], values: readonly Term[]): Term[] {
   }
   return out;
 }
-function answer(query: readonly Var[], terms: readonly Term[], operators: Operators): Answer {
+export function answer(query: readonly Var[], terms: readonly Term[], operators: Operators): Answer {
   return {
     bindings: new Map(query.map((v, i) => [v.name, terms[i]])),
     toString: () => query.flatMap((v, i) => { const t = terms[i]; return t.type === 'var' && t.name === v.name ? [] : [writeBinding(v.name, t, { operators })]; }).join(', ') || 'yes',

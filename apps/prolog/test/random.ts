@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { answers, compile, engines, optimize, readProgram, solutions, Uncaught, write, writeCanonical, writeq } from '../src/index.ts';
+import { answers, engines, readProgram, solutions, Uncaught, write, writeCanonical, writeq } from '../src/index.ts';
 import type { Clause, Options, Tell, Term, Var } from '../src/index.ts';
 import { cmp, con } from '../src/cells.ts';
 import { args, keyOf, vars } from '../src/clauses.ts';
 import { watched } from './collector.ts';
 import type { Seen } from './collector.ts';
-import { small } from './conform.ts';
+import { CHECKS, large, stress } from './conform.ts';
 import { hasCycle, load, Prolog, reference, show, text } from './reference.ts';
 import { smaller } from './smaller.ts';
+import { renamed, shown, together } from './together.ts';
 import type { Program } from './smaller.ts';
 import { contents } from './store.ts';
 
@@ -66,25 +67,40 @@ const CYCLE = /contains itself|call stack/;
 /** what was compared, why other programs were left out, and the collections of an engine that compares them, too (the option `watch`) */
 export interface Compared { compared: number; answers: number; errors: number; skipped: Record<string, number>; seen: Seen }
 const nothing = (): Compared => ({ compared: 0, answers: 0, errors: 0, skipped: {}, seen: { collections: 0, cells: 0, kept: 0 } });
-const skip = ({ skipped }: Compared, why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
+const skip = ({ skipped }: Compared, why: string): void => { skipped[why] = (skipped[why] ?? 0) + 1; };
 
+/** The interpreter and the collector gain nothing from the optimizer, and with its checks the optimizer takes most of the time. */
+const optimizing = (engine: string, { watch }: Options) => engine !== 'mid' && !watch && !CHECKS;
+/** So many programs are compiled as one: they have their options from the first of them. */
+const TOGETHER = 10;
+/** The items in groups. What a group has in common is worked out from its first item. */
+function* groups<T>(items: Iterable<T>): Generator<T[]> {
+  let group: T[] = [];
+  for (const x of items) if (group.push(x) === TOGETHER) { yield group; group = []; }
+  if (group.length) yield group;
+}
 /** Compare `count` programs with the book's machine: all answers, in order. */
 export function compare(engine: keyof typeof engines, seed: number, count: number, more: Options = {}): Compared {
   const r = random(seed), out = nothing();
-  for (let i = 0; i < count; i++) {
-    const { clauses, goals, vars } = r.program(), want = reference(clauses, goals, vars, 40);
-    const options = r.pick(OPTIONS), optimized = r.next() < .6;
-    if (!want) { skip(out, 'the reference gives up'); continue; }
-    const c = compile(clauses, goals, { ...small, ...options, ...more });
-    if (optimized) optimize(c);
+  const programs = Array.from({ length: count }, (_, i) => {
+    const { clauses, goals } = r.program(), p = renamed(clauses, goals, `_${i}`);
+    return { ...p, want: reference(p.clauses, p.goals, shown(p.goals), 40), options: r.pick(OPTIONS), optimized: r.next() < .6 && optimizing(engine, more) };
+  });
+  for (const group of groups(programs)) {
+    const [{ options, optimized }] = group, ps = group.filter(p => p.want || skip(out, 'the reference gives up'));
+    if (!ps.length) continue;
+    const { compiled: c, ask, values } = together(ps.flatMap(p => p.clauses), ps.map(p => p.goals), { ...stress, ...options, ...more }, optimized ? undefined : false);
     const e = more.watch ? watched(c, out.seen) : engines[engine](c.program, c.at.end);
-    let got: string[];
-    try { got = answers(c, e, 40).map(text); }
-    catch (x) { const { message } = x as Error; if (!CYCLE.test(message)) throw x; skip(out, message); continue; }
-    finally { e.close(); }
-    assert.deepEqual(got, want, `${engine} ${JSON.stringify(options)}${optimized ? ' optimized' : ''}\n${show(clauses)}`);
-    out.compared++;
-    out.answers += got.length;
+    try {
+      for (const [k, { clauses, want }] of ps.entries()) {
+        let got: string[];
+        try { got = answers(c, ask(e, k), 40).map(a => text(values(a))); }
+        catch (x) { const { message } = x as Error; if (!CYCLE.test(message)) throw x; skip(out, message); continue; }
+        assert.deepEqual(got, want, `${engine} ${JSON.stringify(options)}${optimized ? ' optimized' : ''}\n${show(clauses)}`);
+        out.compared++;
+        out.answers += got.length;
+      }
+    } finally { e.close(); }
   }
   return out;
 }
@@ -209,20 +225,24 @@ export function expected(p: Program): string[] | string {
   const values = run.answers.map(a => a.filter(([name]) => name === 'R').map(([, t]) => t));
   if (values.flat().some(hasCycle)) return 'a term that contains itself';
   const error = run.end === 'error' ? ['error ' + text([run.error])] : [];
-  return error.some(e => e.includes('…')) ? 'a term that contains itself' : [...values.map(text), ...error, ...run.output ? ['writes ' + run.output] : []];
+  // The textbook gives the predicates of its module lists other names in the goals of a program, and an error can show such a goal.
+  return error.some(e => e.includes('…')) ? 'a term that contains itself' : [...values.map(text), ...error, ...run.output ? ['writes ' + run.output] : []].map(x => x.replace(/'lists:(\w+)'/g, '$1'));
 }
-/** what the compiled program answers and writes, `trap` at the end if the engine stops it, or a reason why there is nothing to compare */
-export function found(p: Program, engine: string, options: Options, optimized: boolean, seen?: Seen): string[] | string {
-  const c = compile(p.clauses, collected(p.goals), { ...small, ...options }), last = (xs: Term[]) => text(xs.slice(-1));
-  if (optimized) optimize(c);
+/** what the compiled programs answer and write, `trap` at the end if the engine stops one, or a reason why there is nothing to compare */
+export function found(ps: readonly Program[], engine: string, options: Options, optimized: boolean, seen?: Seen): (string[] | string)[] {
+  const { compiled: c, ask, values } = together(ps.flatMap(p => p.clauses), ps.map(p => collected(p.goals)), { ...stress, ...options }, optimized ? undefined : false), last = (xs: Term[]) => text(values(xs).slice(-1));
   const e = options.watch ? watched(c, seen) : engines[engine](c.program, c.at.end);
-  let output = '';
-  const tell: Tell = (how, t) => { output += how === 'write' ? write(t) : how === 'writeq' ? writeq(t) : writeCanonical(t); }, writes = () => output ? ['writes ' + output] : [];
-  try { return [...answers(c, e, most, tell).map(last), ...writes()]; }
-  catch (x) {
-    if (x instanceof Uncaught) return [...x.found.map(last), 'error ' + text([x.term]), ...writes()];
-    const { message } = x as Error;
-    return CYCLE.test(message) ? message : ['trap ' + message];
+  try {
+    return ps.map((_, k) => {
+      let output = '';
+      const tell: Tell = (how, t) => { output += how === 'write' ? write(t) : how === 'writeq' ? writeq(t) : writeCanonical(t); }, writes = () => output ? ['writes ' + output] : [];
+      try { return [...answers(c, ask(e, k), most, tell).map(last), ...writes()]; }
+      catch (x) {
+        if (x instanceof Uncaught) return [...x.found.map(last), 'error ' + text([x.term]), ...writes()];
+        const { message } = x as Error;
+        return CYCLE.test(message) ? message : ['trap ' + message];
+      }
+    });
   } finally { e.close(); }
 }
 /** the outcome without the second argument of error/2, which the standard leaves open */
@@ -234,22 +254,28 @@ interface Kind { sources: typeof sources; expected: typeof expected; found: type
 export const compareGoals = (engine: string, seed: number, count: number, more: Options = {}): Compared => compareWith({ sources, expected, found }, engine, seed, count, more);
 function compareWith({ sources, expected, found }: Kind, engine: string, seed: number, count: number, more: Options): Compared {
   const next = numbers(seed), program = sources(next), out = nothing();
-  for (let i = 0; i < count; i++) {
-    const { source, goal } = program(), p: Program = { clauses: readProgram(source).clauses, goals: readProgram(`q :- ${goal}.`).clauses[0].body };
-    const options: Options = { ...OPTIONS[Math.floor(OPTIONS.length * next())], ...more }, optimized = next() < .5;
-    const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized, out.seen);
-    if (typeof want === 'string' || typeof got === 'string') { skip(out, got as string); continue; }
-    if (same(got) !== same(want)) {
-      const trapped = (xs: string[]) => !!xs.at(-1)?.startsWith('trap'), both = (p: Program) => {
-        const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized);
-        return typeof want === 'string' || typeof got === 'string' ? undefined : { want, got };
-      };
-      const least = smaller(p, p => { const r = both(p); return !!r && trapped(r.got) === trapped(got) && same(r.got) !== same(r.want); }), r = both(least)!;
-      assert.fail(`${engine}, program ${i} of seed ${seed}, ${JSON.stringify(options)}${optimized ? ' optimized' : ''}\n${written(least)}\nwant ${same(r.want)}\ngot  ${same(r.got)}`);
+  const programs = Array.from({ length: count }, (_, i) => {
+    const { source, goal } = program(), p = renamed(readProgram(source).clauses, readProgram(`q :- ${goal}.`).clauses[0].body, `_${i}`);
+    return { i, p, want: expected(p), options: { ...OPTIONS[Math.floor(OPTIONS.length * next())], ...more } as Options, optimized: next() < .5 && optimizing(engine, more) };
+  });
+  for (const group of groups(programs)) {
+    const [{ options, optimized }] = group, able = group.filter(({ want }) => typeof want !== 'string' || skip(out, want));
+    for (const [k, got] of (able.length ? found(able.map(({ p }) => p), engine, options, optimized, out.seen) : []).entries()) {
+      const { i, p } = able[k], want = able[k].want as string[];
+      if (typeof got === 'string') { skip(out, got); continue; }
+      if (same(got) !== same(want)) {
+        const trapped = (xs: string[]) => !!xs.at(-1)?.startsWith('trap'), both = (p: Program) => {
+          const want = expected(p), [got] = typeof want === 'string' ? [want] : found([p], engine, options, optimized);
+          return typeof want === 'string' || typeof got === 'string' ? undefined : { want, got };
+        };
+        const least = smaller(p, p => { const r = both(p); return !!r && trapped(r.got) === trapped(got) && same(r.got) !== same(r.want); }), alone = both(least);
+        const r = alone && same(alone.got) !== same(alone.want) ? alone : { want, got };        // otherwise it is only wrong together with the others
+        assert.fail(`${engine}, program ${i} of seed ${seed}, ${JSON.stringify(options)}${optimized ? ' optimized' : ''}\n${written(least)}\nwant ${same(r.want)}\ngot  ${same(r.got)}`);
+      }
+      out.compared++;
+      out.answers += got.filter(x => !x.startsWith('writes ')).length;
+      if (got.some(x => x.startsWith('error '))) out.errors++;
     }
-    out.compared++;
-    out.answers += got.filter(x => !x.startsWith('writes ')).length;
-    if (got.some(x => x.startsWith('error '))) out.errors++;
   }
   return out;
 }
@@ -257,6 +283,8 @@ function compareWith({ sources, expected, found }: Kind, engine: string, seed: n
 // ---------------------------------------------------------------------------------------------------- programs that change themselves
 /** `d/1`, `e/2` and `c/0` can change, `n/1` appears while a program runs, `p/1` and `q/2` are fixed. One feature stands inside the other, with several answers on both sides. */
 const DYNAMIC = ['d/1', 'e/2', 'c/0'];
+/** also with the names that they have as one of many programs */
+const dynamic = (clauses: readonly Clause[]) => [...new Set([...DYNAMIC, ...clauses.map(c => keyOf(c.head)).filter(key => /^[cde]_/.test(key))])];
 function changing(next: () => number): () => { source: string; goal: string } {
   const int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]): T => xs[int(xs.length)];
   const list = (n: number, f: () => string) => Array.from({ length: n }, f), vs = ['X', 'Y', 'Z', 'U'];
@@ -310,7 +338,7 @@ const flat = (t: Term): Term => {
 function expectedChanges(p: Program): string[] | string {
   const lines = written({ ...p, goals: collected(p.goals) }).split('\n?- '), out: string[] = [];
   try {
-    const { machine, vars } = load(`:- dynamic((${DYNAMIC.join(', ')})).\n${p.clauses.length ? lines[0] : ''}`, lines.at(-1)!.replace(/\.$/, ''), { limit: 30000 }), at = vars.findIndex(v => v.name === 'R');
+    const { machine, vars } = load(`:- dynamic((${dynamic(p.clauses).join(', ')})).\n${p.clauses.length ? lines[0] : ''}`, lines.at(-1)!.replace(/\.$/, ''), { limit: 30000 }), at = vars.findIndex(v => v.name === 'R');
     try {
       while (out.length < most && machine.next()) {
         const value = machine.values(vars)[at];
@@ -326,19 +354,23 @@ function expectedChanges(p: Program): string[] | string {
   } catch (e) { return 'refused by the reference'; }
   return out;
 }
-/** what the compiled program answers. After each answer the store is looked at, and `waiting` counts clauses that wait for a call then */
-const foundChanges = (waiting: { count: number }) => (p: Program, engine: string, options: Options, optimized: boolean): string[] | string => {
-  const c = compile(p.clauses, collected(p.goals), { ...small, storeBytes: 1 << 16, dynamic: DYNAMIC, ...options }), out: string[] = [];
-  if (optimized) optimize(c);
+/** what the compiled programs answer. After each answer the store is looked at, and `waiting` counts clauses that wait for a call then */
+const foundChanges = (waiting: { count: number }) => (ps: readonly Program[], engine: string, options: Options, optimized: boolean): (string[] | string)[] => {
+  const clauses = ps.flatMap(p => p.clauses), { compiled: c, ask, values } = together(clauses, ps.map(p => collected(p.goals)), { ...large, storeBytes: 1 << 16, dynamic: dynamic(clauses), ...options }, optimized ? undefined : false);
   const e = engines[engine](c.program, c.at.end), look = () => { if (c.at.readers > c.at.store) waiting.count += contents(c, e).waiting; };
   try {
-    for (const values of solutions(c, e)) { look(); if (out.push(text([flat(values.at(-1)!)])) === most) return out; }
-    look();
-    return out;
-  } catch (x) {
-    if (x instanceof Uncaught) { look(); return [...out, 'error ' + text([x.term])]; }
-    const { message } = x as Error;
-    return CYCLE.test(message) ? message : [...out, 'trap ' + message];
+    return ps.map((_, k) => {
+      const out: string[] = [];
+      try {
+        for (const answer of solutions(c, ask(e, k))) { look(); if (out.push(text([flat(values(answer).at(-1)!)])) === most) return out; }
+        look();
+        return out;
+      } catch (x) {
+        if (x instanceof Uncaught) { look(); return [...out, 'error ' + text([x.term])]; }
+        const { message } = x as Error;
+        return CYCLE.test(message) ? message : [...out, 'trap ' + message];
+      }
+    });
   } finally { e.close(); }
 };
 /** Compare `count` programs that change themselves with the textbook's machine: all answers in order, the error, and the clauses at the end. */

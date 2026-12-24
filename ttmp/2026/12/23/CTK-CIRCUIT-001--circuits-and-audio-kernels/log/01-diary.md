@@ -16,7 +16,7 @@ RelatedFiles:
       Note: Circuits from a number
 ExternalSources: []
 Summary: From a compiler inside a book project to apps/circuit, its tests and what failed on the way.
-LastUpdated: 2026-12-23T23:03:06.139044235Z
+LastUpdated: 2026-12-24T04:52:55.468254000Z
 WhatFor: Reviewing the change and resuming the work
 WhenToUse: Before continuing CTK-CIRCUIT-001
 ---
@@ -189,3 +189,78 @@ Read Body.stmt and Body.rem in apps/circuit/src/front.ts, then sourceOf in net.t
 ### Technical details
 
 The planner preview used npm run -s gate -- plan checkpoint --base 1c3b9de. For the review update the test request used the actual pre-fix branch head 16f13ce to isolate the edited circuit workspace.
+
+## Step 5: Transistors, JFETs, tubes and transformers
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok continue the textbook
+
+**Assistant interpretation:** The next chapters of the book are about transistors, tubes and guitar amplifiers, so the compiler behind their figures needs them. They were meant for the open pull request. It was merged while I still worked on them, so they are a second one.
+
+**Inferred user intent:** The new chapters should run on compiled circuits like the ones before.
+
+**Commits:** 55c53ab
+
+### What I did
+
+- The laws of the three devices came from the book's simulator, which agrees with ngspice on fifteen circuits: the resting voltages to four decimals, and the waves as closely as the step sizes allow.
+- `devices.ts` has them over an abstract arithmetic. `flows` returns up to three currents with their slopes for two voltages.
+- A pentode is a fourth law for the same stamp. Its screen stands at a fixed voltage. The knee is an algebraic one with the slope and the height of Koren's arctangent, because the IR has no arctangent.
+- An ideal transformer is one more unknown, its current, and one more equation, the ratio of the turns.
+- A plane kernel asks for the slopes as knobs. `slopesOf` computes them where a circuit rests. `startOf` gives the state and the guesses for a run from there. Until now every host had to know that layout.
+
+### What failed
+
+- With a gate voltage of −3 V the kernel and the reference differed by 4·10⁻⁶ of the peak, and tighter tolerances changed nothing on either side. The reference gave every control two resistors of 10¹² Ω, also where no junction conducts. The compiler gives a trace of slope to the junctions only, as it does for diodes. A gate behind 1 MΩ shows the difference.
+- The first version of the test for small signals was off by 40 % on the clipping stage of a Big Muff. The kernel was right. Behind its diodes stands a capacitor that charges through them, and two seconds after switching on it is still charging. The test finds the resting point with steps of a thousand seconds now.
+- Two pentodes that drive a loudspeaker in turn ran out of tries whenever a plate came close to its cathode. Below the knee the current falls to zero within a few volts, and a full step from one side lands far out on the other. A step may now quarter the plate voltage and not more.
+- With that rule the same circuit was still off by 1.7·10⁻⁶ of the peak at one sample. There a plate was 250 V below its cathode, and the slope was still that of the knee. The search crept, and stopped when its steps were small. The slope is zero there now, and the difference 10⁻¹².
+- The first long run of random stages had two that differed from the reference, seeds 1330 and 1773. Their triodes have a positive grid, and then a triode has a knee as well. The plane that touches it at 60 V leads below 0 V, where the tube is closed, and from there the next one leads back to the supply, for all 80 tries. The rule for pentodes serves both tubes now.
+- With that change the test for signals in both directions failed. A tube that has to go below 0 V makes its last stop at 1 mV, and the rule let go of it only below 1 mV. Rounding kept its voltage a hair above, so it stayed there. The rule lets go at 2 mV now. Pentodes had had the same fault. Before the two changes the reference could not settle 104 of the first 2,000 random stages, and now it settles all of them.
+- Of the first sixteen new places broken on purpose, two went unnoticed: a triode that conducts backwards, and a request to a worker that loses the control of a part. Both have a test now.
+
+### What a reviewer should look at
+
+- The stamp in `netlist.ts`, where `p: true` turns voltages and currents around, `climb`, which now serves diodes and junctions, and `knee` for the tubes.
+- The trial settings `PLACES` in `devices.ts`.
+
+## Step 6: Every circuit over frequency
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> and open a PR to ctk
+
+**Assistant interpretation:** The branch gets the parts of step 5, and main is merged into it. A pull request of its own follows, because the first one is merged.
+
+**Inferred user intent:** The same as in step 2.
+
+**Commits:** af8be6d, b15ea5c, a9cd3de, 98a71f8
+
+### What I did
+
+- Merged main (SQLite, computed goto, the meaning checks). Its merge of the planner's fixtures was right: `npm run plans:update -w tools/gate` changes nothing.
+- The shaders had only seen linear circuits. To run the new parts through them I needed their slopes at rest, and with those every circuit has a frequency response. So `circuits.test.ts` compares all twenty-four over frequency now, and `random.test.ts` compares two hundred random circuits that way. The reference measures its slopes by differences.
+- Merged main again when pull request 136 and the logic applications were in (7bb2556). Six files had conflicts, each because both sides had added something. The 13 places in `front.ts` and `net.ts`, where the last review fixes are, were broken again on the merged code. The other outputs in `sources/` are from b15ea5c.
+- Gave the README a program with one transistor, from its circuit to its gain.
+
+### What failed
+
+- One of the first 300 random stages was refused: `signs: the rules fired 10000 times in k_plane (the last was sub-out): they may not terminate`. The kernel has 460 values. Minus signs move outward in this pass, and two that meet were left for the next round. Until then every rule above them moved both, one after the other. With `neg(neg(x)) → x` in the same pass that kernel takes 761 firings, and four low-pass stages with feedback 235 instead of 7,455. My first version moved all rules about signs into the pass. That changed the order in which they meet, and the current of a diode's companion source lost its name in the listing.
+- The version on main refuses circuits without transistors for the same reason, though rarely: over frequency, one of the first 3,000 random circuits (seed 2339).
+- A pivot of a plane kernel was tried with slopes within a decade of 1 µS or 100 µS. A closed diode has 1 pS and a transistor that is wide open 0.1 S. They are tried over eleven decades now. On 1,200 random circuits the largest difference from the reference fell from 1.3·10⁻⁶ to 1.1·10⁻⁷ of the peak.
+- Two triodes in a row were off by 2.7·10⁻⁵ over frequency. The compiler gave a plate a trace of 1 nS, which helps Newton's method and which `slopesOf` passed on. It is 1 pS now, as for diodes. What was left came from the reference, which had such a trace between grid and plate, where the tube multiplies it by its gain.
+- In 32 bits a volume control at zero is off by up to 1 %. The output is what two numbers differ by that are 10⁵ times larger. No single order of elimination is right for both ends of the knob, so the test compares nothing with less than a thousandth of the loudest setting, and the README says so.
+- The README's new program first gave zeros. It asked for a kernel over time with `plane: undefined`, and the compiler only looked whether the key was there. It looks at the value now.
+- The automated review of pull request 140 found that `startOf(parts)` gave `undefined` for an op amp with rails and no `start`. An exclamation mark had hidden it from the type checker, and every netlist in the tests says where its op amps start. A test compares `startOf` with the kernel's own beginning now.
+- Looking for more of the same kind, I left things out of netlists. A transistor without `va` gave NaN over frequency, one without `g` was a different circuit in the two kernels, a transformer without `m` ended in an error of the compiler, and a part of an unknown kind was passed over. All of these are refused by name now.
+
+### What a reviewer should look at
+
+- `signs` in `passes.ts`: is there another pair of rules that leaves work for the next round?
+- `anySlope` in `netlist.ts`.
+

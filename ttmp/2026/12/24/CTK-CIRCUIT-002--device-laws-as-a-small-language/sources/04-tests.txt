@@ -1,0 +1,21 @@
+circuits-frequency     checks=off exit=0    7s ℹ tests 24 ℹ pass 24 ℹ fail 0 ℹ skipped 0 
+circuits-frequency     checks=on  exit=0   12s ℹ tests 24 ℹ pass 24 ℹ fail 0 ℹ skipped 0 
+circuits-time          checks=off exit=0   23s ℹ tests 24 ℹ pass 24 ℹ fail 0 ℹ skipped 0 
+circuits-time          checks=on  exit=0   40s ℹ tests 24 ℹ pass 24 ℹ fail 0 ℹ skipped 0 
+compile                checks=off exit=0    9s ℹ tests 16 ℹ pass 16 ℹ fail 0 ℹ skipped 0 
+compile                checks=on  exit=0   12s ℹ tests 16 ℹ pass 16 ℹ fail 0 ℹ skipped 0 
+kernels                checks=off exit=0    4s ℹ tests 33 ℹ pass 33 ℹ fail 0 ℹ skipped 0 
+kernels                checks=on  exit=0    5s ℹ tests 33 ℹ pass 33 ℹ fail 0 ℹ skipped 0 
+random-1               checks=off exit=0   57s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+random-1               checks=on  exit=0  113s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+random-2               checks=off exit=0   59s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+random-2               checks=on  exit=0  104s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+random-3               checks=off exit=0   28s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+random-3               checks=on  exit=0   41s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+random-4               checks=off exit=0   30s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+random-4               checks=on  exit=0   47s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+random-5               checks=off exit=0    6s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+random-5               checks=on  exit=0   11s ℹ tests 1 ℹ pass 1 ℹ fail 0 ℹ skipped 0 
+types ok
+total checks=off: tests 102, pass 102, fail 0
+total checks=on: tests 102, pass 102, fail 0

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answers, engines, prolog, solutions, writeq } from '../src/index.ts';
 import type { OpenOptions, Options } from '../src/index.ts';
-import { ask, large, small } from './conform.ts';
+import { ask, CHECKS, large, small, stress } from './conform.ts';
 import { compareChanges } from './random.ts';
 import { Index } from './reference.ts';
 import { contents } from './store.ts';
@@ -20,11 +20,18 @@ function textbook(goal: string): string {
   const { answers, end, error } = Index.solve(P, goal, { answers: 8 });
   return [...answers.length > 7 ? [...answers.slice(0, 6), '...'] : answers, ...end === 'error' ? [`error ${error!.replace(/^error\((.*), _\w*\)$/, '$1')}`] : []].join(' ; ') || 'no';
 }
-const plain = (s: string) => s.replace(/_\w+/g, '_').replace(/\s/g, '');
-const ways = [{}, { engine: 'native' }, { plan: false, compile: { ...small, heapTop: 'global', index: false } }, { plan: false, compile: { ...small, shallow: false } }] satisfies OpenOptions[];
-/** on the interpreter, and in turns in four other ways. `collect`: 'stress' also overwrites what the store gives back */
-const agree = (goals: string[], collect: Options['collect'] = true) => goals.forEach((goal, i) => { const want = plain(textbook(goal)); for (const how of [{ engine: 'mid', plan: false, compile: { ...small, collect } }, ways[i % 4]] satisfies OpenOptions[]) assert.equal(plain(ask(P, goal, how).got), want, `${goal} ${JSON.stringify(how)}`); });
-const run = (program: string, goal: string, options: Options = {}, engine = 'wasm') => { const c = prolog.open(program, { compile: { ...large, ...options } }).compile(goal); return { c, e: engines[engine](c.program, c.at.end) }; };
+const nameless = (s: string) => s.replace(/_\w+/g, '_').replace(/\s/g, '');
+/** without the optimizer in the second run of `npm test`, where the checks make it slow */
+const plain = CHECKS ? { plan: false } as const : {}, engine = CHECKS ? 'mid' : 'wasm', other = CHECKS ? 'mid' : 'native';
+/** In the first run on Wasm and natively, with a collection at every call, which also overwrites what the store gives back. That takes the interpreter too long. */
+const ways = [{ engine, ...plain, compile: CHECKS ? { ...large, heapTop: 'global', index: false } : stress }, { engine: other, ...plain, compile: CHECKS ? { ...large, shallow: false } : stress }] satisfies OpenOptions[];
+/** the outcomes of the goals are these, in each way, and each time from one program */
+const check = (program: string, rows: readonly (readonly [goal: string, want: string])[], same = (s: string) => s) => {
+  for (const how of ways) for (const [i, { got }] of ask(program, rows.map(([goal]) => goal), how).entries()) assert.equal(same(got), same(rows[i][1]), `${rows[i][0]} ${how.engine} ${JSON.stringify(how.compile)}`);
+};
+const agree = (goals: string[]) => check(P, goals.map(goal => [goal, textbook(goal)]), nameless);
+/** on Wasm also in the second run: the interpreter needs a minute for some of these loops */
+const run = (program: string, goal: string, options: Options = {}, on: string = 'wasm') => { const c = prolog.open(program, { ...plain, compile: { ...large, ...options } }).compile(goal); return { c, e: engines[on](c.program, c.at.end) }; };
 
 test('the predicates that change clauses, and their errors', () => {
   agree(['assertz(_)', 'assertz(4)', 'assertz((foo :- 4))', 'assertz((foo :- X, 4))', 'assertz((atom(_) :- true))', 'assertz(s(3))', 'assertz((_ :- foo))', 'assertz((4 :- foo))', 'assertz((foo :- X)), clause(foo, B)',
@@ -33,10 +40,10 @@ test('the predicates that change clauses, and their errors', () => {
     'retract((x :- in_win(_)))', 'retract((atom(_) :- X))', 'retract(X)', 'retract(4)', 'retract(p(X)), X >= 2', 'retract(s(1))', 'retract((4 :- X))', 'retract((r(X, Y) :- B)), r(2, Z)', 'retract((r(9, _) :- B))',
     'retractall(p(_)), p(X)', 'retractall(new(_)), new(X)', 'retractall(s(1))', 'retractall(X)', 'retractall(p(2)), all(L)', 'dynamic(foo/3), foo(1, 2, 3)', 'dynamic(X)', 'dynamic(foo)', 'dynamic(foo/a)', 'dynamic(foo/_)', 'dynamic(atom/1)', 'dynamic((a1/1, b1/2)), a1(X)', 'dynamic([a1/1, b1/2]), b1(X, X)']);
   // where the textbook has no answer or another one, the standard decides
-  for (const [goal, want] of [['clause(4, 5)', 'error type_error(callable,4)'], ['dynamic(s/1)', 'error permission_error(modify,static_procedure,s/1)'], ['dynamic(foo/(-1))', 'error domain_error(not_less_than_zero,-1)'],
+  check(P, [['clause(4, 5)', 'error type_error(callable,4)'], ['dynamic(s/1)', 'error permission_error(modify,static_procedure,s/1)'], ['dynamic(foo/(-1))', 'error domain_error(not_less_than_zero,-1)'],
     ['abolish(p/1), p(X)', 'error existence_error(procedure,p/1)'], ['abolish(p/1), assertz(p(7)), p(X)', 'X = 7'], ['p(X), abolish(p/1)', 'X = 1 ; X = 2 ; X = 3'], ['abolish(foo/2)', 'yes'], ['abolish(foo/_)', 'error instantiation_error'], ['abolish(foo)', 'error type_error(predicate_indicator,foo)'],
     ['abolish(foo(_))', 'error type_error(predicate_indicator,foo(_A))'], ['abolish(1/2)', 'error type_error(atom,1)'], ['abolish(foo/a)', 'error type_error(integer,a)'], ['abolish(abolish/1)', 'error permission_error(modify,static_procedure,abolish/1)'], ['abolish(foo/300)', 'error representation_error(max_arity)'],
-    ['assertz((a, b))', 'error permission_error(modify,static_procedure,(\',\')/2)'], ['assertz((a :- (b, c), d)), clause(a, B)', 'B = ((b,c),d)']]) assert.equal(ask(P, goal).got, want, goal);
+    ['assertz((a, b))', 'error permission_error(modify,static_procedure,(\',\')/2)'], ['assertz((a :- (b, c), d)), clause(a, B)', 'B = ((b,c),d)']]);
 });
 
 test('a stored body has its control constructs, and a cut in it ends its own predicate', () => agree(['r(1, Y)', 'r(2, Y)', 'r(X, Y)', 'm(X), r(X, Y)', 'assertz((p(7) :- !)), assertz(p(8)), all(L)', 'assertz((c(X) :- X = 1, !)), assertz(c(2)), findall(Y, c(Y), L)',
@@ -52,7 +59,7 @@ test('a call sees the clauses that were there when it began, whatever happens ar
   'catch(( m(X), assertz(p(X)), X = 2, throw(e) ), e, all(L))', 'catch(( p(X), assertz(p(X)), X = 3, throw(e) ), e, retract(p(Y)))', 'p(X), catch(( retract(p(Y)), Y = 3, throw(e(Y)) ), e(Z), all(L))', 'findall(X, catch(( p(X), retractall(p(_)), X > 1, throw(e) ), e, p(X)), L)',
   'p(X), p(Y), retract(p(Y)), all(L)', 'p(X), \\+ ( p(Y), retract(p(Y)), fail ), assertz(p(X)), all(L)', 'once(p(X)), retract(p(X)), all(L)', 'p(X), ( retract(p(X)), ! ; true ), all(L)', 'p(X), clause(p(Y), true), retract(p(X)), Y >= X',
   'drain, all(L)', 'drain, assertz(p(1)), asserta(p(0)), all(L)', 'findall(X, ( p(X), once(drain), assertz(p(X)) ), L), all(M)', 'next(X), next(Y), all(L)', 'n(5, \\+ \\+ next(_)), all(L)', 'p(X), n(3, \\+ \\+ next(_)), all(L)',
-], 'stress'));
+]));
 
 test('no clause is kept longer than a call can read it', () => {
   const { c, e } = run(`${P}\n go(1) :- p(_), assertz(p(4)), retract(p(2)).  go(2) :- !, n(50, ( assertz(p(5)), retract(p(5)) )).  go(3) :- retractall(p(_)).  go(4).`, 'once(m(_)), go(X)');
@@ -86,7 +93,7 @@ test('a full store is an error that a program can catch, and nothing is half add
     count(N) :- p(_), retract(k(M)), K is M + 1, assertz(k(K)), fail.  count(N) :- retract(k(N)).
     last(X, X, []) :- !.  last(_, X, [Y|L]) :- last(Y, X, L).`;
   const options = { storeBytes: 1 << 16, collect: true };
-  for (const engine of ['mid', 'wasm', 'native']) {
+  for (const engine of CHECKS ? ['wasm'] : ['wasm', 'native']) {
     const { c, e } = run(program, 'catch(fill(1), error(E, _), true), ( X = 1 ; retractall(p(_)), list(5000, L), assertz(p(L)), X = 2 ; catch(assertz(p(L)), error(resource_error(R), _), X = 3) ; list(8000, L), catch(assertz(q(L)), error(resource_error(R), _), ( X = 4 )), catch(q(_), error(F, _), true) )', options, engine);
     let used = 0;
     for (const values of solutions(c, e)) {
@@ -98,8 +105,8 @@ test('a full store is an error that a program can catch, and nothing is half add
     assert.ok(used > 40000);
     e.close();
   }
-  assert.equal(ask(program, 'list(9000, L), catch(assertz(q(L)), error(E, _), true), L = [_|_], catch(q(_), error(F, _), true), L = [a|_]', { compile: options }).got, 'no');
-  assert.equal(ask(program, 'list(9000, L), catch(assertz(q(L)), error(E, _), true), catch(q(_), error(F, _), true), L = [X|_], X = 9000, M = E-F, throw(M)', { compile: options }).got, 'error resource_error(memory)-existence_error(procedure,q/1)');
+  assert.deepEqual(ask(program, ['list(9000, L), catch(assertz(q(L)), error(E, _), true), L = [_|_], catch(q(_), error(F, _), true), L = [a|_]',
+    'list(9000, L), catch(assertz(q(L)), error(E, _), true), catch(q(_), error(F, _), true), L = [X|_], X = 9000, M = E-F, throw(M)'], { ...plain, compile: options }).map(o => o.got), ['no', 'error resource_error(memory)-existence_error(procedure,q/1)']);
 });
 
 test('a large clause gets room in the heap before it is copied', () => {
@@ -113,25 +120,26 @@ test('a large clause gets room in the heap before it is copied', () => {
 });
 
 test('a program that changes no clauses has no store, and a run begins with the clauses of the text', () => {
-  const c = prolog.open(P, { compile: small }).compile('p(X), r(X, Y)');
+  const c = prolog.open(P, { ...plain, compile: small }).compile('p(X), r(X, Y)');
   assert.equal(c.at.readers, c.at.procs);
   assert.ok(!c.names.functions.some(name => /stored|clause/.test(name)));
   const { c: d, e } = run(P, 'next(X), all(L)');
   for (let i = 0; i < 3; i++) assert.equal(answers(d, e).length, 1);
   assert.deepEqual([contents(d, e).clauses, e.bench(5)], [6, 5]);
-  const program = prolog.open(P), one = program.query('p(X), retract(p(3))'), two = program.query('p(X)');
+  const program = prolog.open(P, plain), one = program.query('p(X), retract(p(3))'), two = program.query('p(X)');
   assert.deepEqual([one.first()?.toString(), two.all().map(String).join()], ['X = 1', 'X = 1,X = 2,X = 3']);
   assert.throws(() => prolog.open(P, { compile: { storeBytes: 1 << 16 } }).compile(`assertz(p([${Array.from({ length: 40 }, (_, i) => i)}])), p(X)`) && prolog.open(`:- dynamic(q/1).\n${'q([1, 2, 3, 4, 5, 6, 7, 8]). '.repeat(900)}`, { compile: { storeBytes: 1 << 16 } }).compile('retract(q(X))'), /more than storeBytes/);
 });
 
 test('a run forgets the predicates that the last one made and named', () => {
   const make = "atom_concat(foo_, '1', N), G =.. [N, a], catch(( call(G), R = known ), error(R, _), true), assertz(G), H =.. [N, X], call(H)", missing = 'existence_error(procedure,foo_1/1)';
-  for (const engine of ['mid', 'wasm', 'native']) {
-    const { c, e } = run(P, make, {}, engine), R = c.query.findIndex(v => v.name === 'R');
-    for (let i = 0; i < 3; i++) assert.deepEqual(answers(c, e).map(values => writeq(values[R])), [missing], `${engine}, run ${i + 1}`);
-    e.close();
-  }
-  const program = prolog.open(P);
+  const { c, e } = run(P, make), R = c.query.findIndex(v => v.name === 'R');
+  for (let i = 0; i < 3; i++) assert.deepEqual(answers(c, e).map(values => writeq(values[R])), [missing], `run ${i + 1}`);
+  e.close();
+  // `together` puts the tables of names back between two questions, and what the store knows about each name. Machine code keeps the names
+  const once = `N = foo_1, G = foo_1(a), R = ${missing}, H = foo_1(a), X = a`;
+  check(P, [[make, once], [make, once], ["atom_concat(bar_, '1', N), G =.. [N, X], call(G)", 'error existence_error(procedure,bar_1/1)']]);
+  const program = prolog.open(P, plain);
   assert.equal(program.query(make).all().length, 1);
   assert.throws(() => program.query("atom_concat(foo_, '1', N), G =.. [N, X], call(G)").all(), /existence_error.*foo_1/);
 });
@@ -141,30 +149,29 @@ test('a clause with names that the run has made is read back, also after more na
     all(L) :- findall(N-K, name(N, K), L).  make(0) :- !.  make(N) :- key(N, K), assertz(name(N, K)), M is N - 1, make(M).
     key(N, K) :- number_codes(N, C), atom_codes(A, C), atom_concat(a_name_that_is_longer_than_a_block_, A, K).
     right(0) :- !.  right(N) :- name(N, K), key(N, J), K == J, M is N - 1, right(M).`;
-  for (const engine of ['mid', 'wasm'] as const) for (const [goal, want] of [['make(30), right(30), key(77, _), retract(name(7, K)), \\+ name(7, _), key(7, K), name(-1, X)', 'K = a_name_that_is_longer_than_a_block_7, X = minus_x'],
-    ["atom_concat(foo_, '1', N), assertz((bar(X) :- ( X = N ; X = f(N) ))), key(1, _), bar(Y)", 'N = foo_1, Y = foo_1 ; N = foo_1, Y = f(foo_1)'], ["atom_concat(foo_, '1', N), dynamic(N/1), G =.. [N, X], \\+ G, assertz((G :- X = b)), G", 'N = foo_1, G = foo_1(b), X = b']])
-    assert.equal(ask(program, goal, { engine, compile: { ...small, collect: 'stress' } }).got, want, `${goal} ${engine}`);
+  check(program, [['make(30), right(30), key(77, _), retract(name(7, K)), \\+ name(7, _), key(7, K), name(-1, X)', 'K = a_name_that_is_longer_than_a_block_7, X = minus_x'],
+    ["atom_concat(foo_, '1', N), assertz((bar(X) :- ( X = N ; X = f(N) ))), key(1, _), bar(Y)", 'N = foo_1, Y = foo_1 ; N = foo_1, Y = f(foo_1)'], ["atom_concat(foo_, '1', N), dynamic(N/1), G =.. [N, X], \\+ G, assertz((G :- X = b)), G", 'N = foo_1, G = foo_1(b), X = b']]);
 });
 
 test('a stored clause and the built-in predicates', () => {
   const program = `:- dynamic(p/1).  p(1).  p(2).  p(3).  all(L) :- findall(X, p(X), L).  :- dynamic(append/3).  append(a, b, c).
     :- dynamic(foo/1).  foo(X) :- X == 1, atom_length(abc, N), N @> 2, X =.. L, L = [_|_].`;
   const body = 'A==1,atom_length(abc,_A),_A@>2,A=.._B,_B=[_C|_D]';
-  for (const [goal, want] of [
+  check(program, [
     // goals of the clause that would be code in line if it were compiled
     ['clause(foo(A), B)', `B = (${body})`], ['retract((foo(A) :- B)), \\+ foo(1)', `B = (${body})`], ['foo(1), retractall(p(0))', 'yes'], ['foo(2), retractall(p(0))', 'no'],
     ['assertz((g(X) :- X @< b, functor(X, N, 0), atom_length(N, 1))), g(a), clause(g(Y), B)', 'B = (Y@<b,functor(Y,_A,0),atom_length(_A,1))'],
     // one of the predicates that a program can define itself: this one does
     ['append(X, Y, Z), retract(append(X, Y, Z)), assertz(append(1)), \\+ append(_, _, _)', 'X = a, Y = b, Z = c'], ['assertz(member(1, 2))', 'error permission_error(modify,static_procedure,member/2)'],
     ['p(X), write(X), assertz(p(9)), fail ; all(L)', 'writes 123 ; L = [1,2,3,9,9,9]'], ['setof(X, p(X), L), retract(p(2)), bagof(X, p(X), M)', 'L = [1,2,3], M = [1,3]'], ['forall(p(X), retract(p(X))), all(L)', 'L = []'],
-    ['p(X), copy_term(p(X), G), assertz(G), all(L)', 'X = 1, G = p(1), L = [1,2,3,1] ; X = 2, G = p(2), L = [1,2,3,1,2] ; X = 3, G = p(3), L = [1,2,3,1,2,3]']]) for (const engine of ['mid', 'wasm'] as const) assert.equal(ask(program, goal, { engine }).got, want, `${goal} ${engine}`);
+    ['p(X), copy_term(p(X), G), assertz(G), all(L)', 'X = 1, G = p(1), L = [1,2,3,1] ; X = 2, G = p(2), L = [1,2,3,1,2] ; X = 3, G = p(3), L = [1,2,3,1,2,3]']]);
   // A stored clause is the only place with these functions, so they are compiled for it. Without `retractall/1` this program would have no
   // store, and with `functor/3` or `=..` it would have all functions.
-  for (const engine of ['mid', 'wasm'] as const) assert.equal(ask(':- dynamic(f/1).  f(max(1, 2)).  f(X) :- X is min(7, 4) + 1.', 'f(E), X is E, retractall(f(0))', { engine }).got, 'E = max(1,2), X = 2 ; E = 5, X = 5');
+  check(':- dynamic(f/1).  f(max(1, 2)).  f(X) :- X is min(7, 4) + 1.', [['f(E), X is E, retractall(f(0))', 'E = max(1,2), X = 2 ; E = 5, X = 5']]);
 });
 
-for (const [engine, seed, count] of [['mid', 1, 100], ['wasm', 2, 20], ['native', 3, 20]] as const)
+for (const [engine, seed, count, options] of CHECKS ? [['mid', 1, 40, {}]] as const : [['wasm', 2, 80, { collect: 'stress' }], ['native', 3, 20, {}]] as const)
   test(`${count} random programs that change themselves on ${engine}`, () => {
-    const { compared, answers, errors, skipped, waiting } = compareChanges(engine, seed, count);
+    const { compared, answers, errors, skipped, waiting } = compareChanges(engine, seed, count, options);
     assert.ok(compared > .8 * count && answers > 1.5 * count && waiting > 0, JSON.stringify({ compared, answers, errors, skipped, waiting }));
   });

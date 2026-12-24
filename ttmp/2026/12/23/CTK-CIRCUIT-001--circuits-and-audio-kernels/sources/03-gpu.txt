@@ -1,8 +1,26 @@
-dist/circuit.cjs 703 KB node_modules/acorn 211, packages/mid 187, packages/toolkit 125, packages/backend 77, src/netlist.ts 26, src/front.ts 23, src/print.ts 11, src/lower.ts 10
-ok   one resistor and one capacitor         GLSL 115200 points: 99.9% within 2.2e-7, all within 3.3e-7; WGSL (google swiftshader) within 1.9e-7
-ok   a coupling capacitor                   GLSL 115200 points: 99.9% within 2.1e-7, all within 3.0e-7; WGSL (google swiftshader) within 1.7e-7
-ok   a pickup, its cable and an amplifier   GLSL 115200 points: 99.9% within 5.0e-7, all within 9.4e-6; WGSL (google swiftshader) within 2.4e-7
-ok   a tone control with one knob           GLSL 115200 points: 99.9% within 4.2e-6, all within 1.3e-5; WGSL (google swiftshader) within 3.6e-7
-ok   a tone stack with three knobs          GLSL 115200 points: 99.9% within 5.3e-6, all within 1.8e-5; WGSL (google swiftshader) within 6.5e-7
-ok   four low-pass stages with feedback     GLSL 115200 points: 99.9% within 1.4e-6, all within 1.2e-5; WGSL (google swiftshader) within 3.2e-6
-all 6 passed
+dist/circuit.cjs 726 KB node_modules/acorn 211, packages/mid 192, packages/toolkit 125, packages/backend 78, src/netlist.ts 30, src/front.ts 27, src/print.ts 11, src/lower.ts 10
+ok   one resistor and one capacitor                 GLSL 115200 points: 99.9% within 2.2e-7, all within 3.3e-7; WGSL (google swiftshader) within 1.9e-7
+ok   a coupling capacitor                           GLSL 115200 points: 99.9% within 2.1e-7, all within 3.0e-7; WGSL (google swiftshader) within 1.7e-7
+ok   a pickup, its cable and an amplifier           GLSL 115200 points: 99.9% within 4.9e-7, all within 6.3e-6; WGSL (google swiftshader) within 2.4e-7
+ok   a tone control with one knob                   GLSL 115200 points: 99.9% within 4.2e-6, all within 1.3e-5; WGSL (google swiftshader) within 3.6e-7
+ok   a tone stack with three knobs                  GLSL 115200 points: 99.9% within 5.2e-6, all within 1.6e-5; WGSL (google swiftshader) within 6.5e-7
+ok   four low-pass stages with feedback             GLSL 115200 points: 99.9% within 1.4e-6, all within 1.2e-5; WGSL (google swiftshader) within 3.2e-6
+ok   a booster between two rails                    GLSL 115200 points: 99.9% within 3.6e-7, all within 4.5e-7; WGSL (google swiftshader) within 4.2e-7
+ok   a second-order filter that saturates           GLSL 115200 points: 99.9% within 8.8e-7, all within 5.1e-6; WGSL (google swiftshader) within 5.1e-6
+ok   an oscillator with a square and a triangle     GLSL 115200 points: 99.9% within 2.4e-7, all within 3.2e-7; WGSL (google swiftshader) within 3.4e-7
+ok   two diodes against each other                  GLSL 115200 points: 99.9% within 2.3e-7, all within 3.1e-7; WGSL (google swiftshader) within 2.0e-7
+ok   a gate: diodes that a current opens            GLSL 115200 points: 99.9% within 3.2e-7, all within 4.1e-7; WGSL (google swiftshader) within 2.4e-6
+ok   a voltage doubler                              GLSL 115200 points: 99.9% within 3.2e-7, all within 3.9e-7; WGSL (google swiftshader) within 3.2e-7
+ok   diodes in the feedback of an op amp            GLSL 115200 points: 99.9% within 3.4e-6, all within 6.9e-6; WGSL (google swiftshader) within 2.6e-7
+ok   a transistor that clips in its own feedback    GLSL 115200 points: 99.9% within 1.1e-4, all within 2.5e-4; WGSL (google swiftshader) within 3.3e-5
+ok   a fuzz of two germanium transistors            GLSL 115200 points: 99.9% within 5.1e-5, all within 1.0e-4; WGSL (google swiftshader) within 3.2e-5
+ok   a pair with a mirror                           GLSL 115200 points: 99.9% within 5.1e-8, all within 5.1e-8; WGSL (google swiftshader) within 3.3e-7
+ok   a field-effect transistor as a resistor        GLSL 115200 points: 99.9% within 2.2e-7, all within 2.8e-7; WGSL (google swiftshader) within 2.5e-7
+ok   a signal across all three, in both directions  GLSL 115200 points: 99.9% within 4.9e-8, all within 4.9e-8; WGSL (google swiftshader) within 1.7e-4
+ok   two field-effect stages                        GLSL 115200 points: 99.9% within 1.2e-6, all within 2.5e-6; WGSL (google swiftshader) within 4.2e-7
+ok   two triodes in a row                           GLSL 115200 points: 99.9% within 4.1e-5, all within 7.9e-5; WGSL (google swiftshader) within 4.9e-6
+ok   a transformer and a loudspeaker                GLSL 115200 points: 99.9% within 6.6e-7, all within 6.7e-6; WGSL (google swiftshader) within 3.1e-7
+ok   two pentodes in turn                           GLSL 115200 points: 99.9% within 2.9e-7, all within 4.1e-7; WGSL (google swiftshader) within 3.3e-7
+ok   guitar, booster, clipper, tone, volume         GLSL 115200 points: 99.9% within 5.4e-5, all within 8.5e-4; WGSL (google swiftshader) within 4.1e-5
+ok   the same with a buffer between the stages      GLSL 115200 points: 99.9% within 1.6e-6, all within 1.9e-5; WGSL (google swiftshader) within 4.2e-7
+all 24 passed

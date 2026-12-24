@@ -26,9 +26,9 @@ The steps are described in Section 17 of the design guide.
 - [x] B1 Linking: `src/link.ts`, `check`, positions in errors
 - [x] B2 Cuts as values, in every position
 - [x] B3 `throw/1` and the result 2 on all engines
-- [ ] B4 `call/1` to `call/8`: `src/goals.ts`, the symbol table, `src/library.ts`
-- [ ] B5 Trace, shrinker, random generator
-- [ ] B6 Measure size, build time and speed on the finished code
+- [x] B4 `call/1` to `call/8`: `src/goals.ts`, the symbol table, `src/library.ts`
+- [x] B5 Trace, shrinker, random generator
+- [x] B6 Measure size, build time and speed on the finished code
 
 ## Together
 

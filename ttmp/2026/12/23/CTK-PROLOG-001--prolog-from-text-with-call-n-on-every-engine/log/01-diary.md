@@ -426,3 +426,165 @@ The new `plain` replaces the one that refused inner cuts. A barrier is now a val
 
 ### Technical details
 - N/A
+
+## Step 10: Goals as terms (B4)
+
+The largest step: the functions behind goals that are terms, the symbol table, the library, and the part of the linker that finds the predicates that such goals can reach.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Step B4 of the guide.
+**Inferred user intent:** see Step 1
+**Commit (code):** "prolog: goals that are terms: call/1 to call/8, once/1, \\+/1 and a variable in the place of a goal"
+
+### What I did
+- `src/goals.ts`: `$body`, `$row`, `$extend`, `$indicator`, `$eval`, and `table`, which writes the symbol table. `src/library.ts`: the clauses. `src/link.ts`: `callable`. `src/compile.ts`: `$body/2`, `$indicator/2`, `$add/3..9`, `$run/1`, and one function `p/n *` for each callable predicate.
+- `test/goals.test.ts`: 78 goals against the textbook's complete system. `test/control.test.ts`: loops of a million steps in areas of 128 KB, and the room for symbols. `test/link.test.ts`: what is linked by name, and that the library defines all public names and calls nothing that a program can define.
+
+### Why
+- See the guide, Section 9.
+
+### What worked
+- All tests of the seven new and changed files, 29 of 30 in the first complete run. The last one was a mistake in the test (below).
+
+### What didn't work
+- `src/link.ts(34,77): error TS2550: Property 'groupBy' does not exist on type 'MapConstructor'`: the app's library is ES2022. A loop does it.
+- Two goals of the test were wrong and not the compiler: `G = \+ p(3), G` is a syntax error (`the operator \+ has priority 900, and at most 699 is allowed here`), and the textbook calls a variable `X` that has no value by its name.
+- Five variants for each goal cost 750 ms, 338 of them for optimized native code. The tests now run every goal on the interpreter and optimized on Wasm, and take turns with native code, `heapTop: 'global'` and plain Wasm. `scripts/02-goals.ts` still has all variants.
+
+### What I learned
+- The linker reads names from the terms of the library's clauses as well. The prototype left them out. With `catch/3` a program could take `error` out of an error term and call it.
+
+### What was tricky to build
+- `'$eval'(E)` is a function inside arithmetic, not a goal. `check` looked only at goals, so a program could have written `X is '$eval'(1)`. In a program without goals as terms that function does not exist, and the compiler would have failed. `checkGoals` looks into expressions now.
+
+### What warrants a second pair of eyes
+- `offer` and `mention` in `src/link.ts`: they decide which predicates exist for a goal that is a term.
+
+### What should be done in the future
+- P5 makes names at run time. Then all predicates of the program have to be offered.
+
+### Code review instructions
+- `src/library.ts`, then `src/goals.ts`, then `$body/2`, `add` and `$run/1` in `src/compile.ts`.
+
+### Technical details
+- N/A
+
+## Step 11: Trace, random programs and the shrinker (B5)
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Step B5 of the guide.
+**Inferred user intent:** see Step 1
+**Commit (code):** "prolog: a trace of the calls, random programs with goals that are terms, and a shrinker for failing ones"
+
+### What I did
+- `src/trace.ts`, `test/smaller.ts`, `sources`, `expected`, `found` and `compareGoals` in `test/random.ts`, `test/random-goals.test.ts`, `test/trace.test.ts`, `bench/fuzz.mjs`, the README section "Goals as terms".
+- Planted mistakes in copies of the app and ran `bench/fuzz.mjs wasm 1 300` on each.
+
+### Why
+- A comparison that never fails says little. The planted mistakes show what it finds, and what the shrinker makes of it.
+
+### What worked
+- `closed(t) ? alone(t) : [call(t)]` replaced by `alone(t)`, the design mistake of Step 5: found at program 55, reported as `p3(2):-G7980=1,\+ (G7980,G7982=X).`, with `want error error(type_error(callable,...` and `got  error error(type_error(callable,1))`.
+- `$newest` replaced by the clause's own barrier: found at program 4, reported as one clause with three goals.
+- `analyse` without a word for `$barrier` behind a call: found at program 10, two clauses.
+- The trace of the guide's example is the table of Section 7.4, on three engines, optimized or not, with both places of the heap's top.
+
+### What didn't work
+- The first version of the generator did not find the wrong `$newest` in 300 programs. A cut in a condition was seldom followed by a goal that fails. Conditions are now conjunctions in 4 of 10 cases, and 4 of 10 of those begin with a cut.
+- Leaving out `c.set(G.hb, ...)` after a cut is not found, and cannot be: `hb` is then too high, so more variables than necessary are noted on the trail. The answers stay right.
+- The shrinker stopped at a program with a goal that could be left out. `cmp('r')` of `test/random.ts` printed `r()`, which the reference refuses. The file now uses `con` and `cmp` of `src/cells.ts`.
+
+### What I learned
+- 310 ms of the 700 ms that a random program needs on Wasm are the encoder of the Wasm backend, and running takes 0.7 ms. `npm test` therefore has 150 programs on the interpreter, 50 on Wasm and 20 native ones.
+
+### What was tricky to build
+- While a program gets smaller it can change into another known difference: arithmetic without a value is a trap here and an error in the reference. A smaller program counts only if it also ends with a trap when the first one did, and does not when it did not.
+
+### What warrants a second pair of eyes
+- `save` compares with the beginning of the log and not with that of the trail. In the prototype a full area of choice points could have run into the log.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `test/smaller.ts` and `compareGoals`.
+
+### Technical details
+- `batch` allows four jobs at a time, and two of the places are taken by browsers that have been running for days (`batch --list`). My checks often waited for minutes.
+
+## Step 12: Size, build time and speed (B6)
+
+The open question of the guide was whether the seven programs without goals as terms get slower. They cannot: their code is the same as before.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1. The coordinator: "write the measurement script and measure the seven programs on the laptop, old and new alternately in one process, at a size that finishes in about a minute. Do not send a timing request yourself; tell me the exact command".
+**Assistant interpretation:** Step B6, with a script that also runs on uu.
+**Inferred user intent:** see Step 1
+**Commit (code):** the commit that contains this entry
+
+### What I did
+- `sources/before/`: the five source files of the app at `7bb2556`, so that both versions run in one process and on a machine without the repository's history.
+- `scripts/13-before-and-after.ts size` and `speed`; `scripts/14-same-code.ts`, which compares the WebAssembly of both versions section by section.
+- `gate/75-speed.ts`, which lets `npm run gate -- timing --label prolog-001-speed` run the script on a timing CPU. I linked it, ran `npm run -s gate -- plan timing`, which sends nothing, and unlinked it.
+
+### Why
+- `speed` builds each version three times. Where V8 or the linker puts a function can change its speed, and then the numbers of the same code differ from build to build.
+
+### What worked
+- Size: a program without goals as terms grows by 5 to 12 bytes, 5 of them for the new global variable. With them it grows by 5.3 to 5.8 KB and 24 or 25 functions.
+
+| Program | Before | Now | With goals that are terms |
+|---|---:|---:|---:|
+| nrev | 3543 B, 15 functions, 78 ms | 3548 B, 15 functions, 78 ms | 8852 B, 39 functions, 197 ms |
+| tak | 1980 B, 14 functions, 51 ms | 1985 B, 14 functions, 50 ms | 7265 B, 38 functions, 171 ms |
+| qsort | 5550 B, 18 functions, 89 ms | 5555 B, 18 functions, 120 ms | 10857 B, 42 functions, 242 ms |
+| queens | 5779 B, 23 functions, 154 ms | 5784 B, 23 functions, 113 ms | 11075 B, 47 functions, 220 ms |
+| deriv | 19740 B, 49 functions, 392 ms | 19745 B, 49 functions, 358 ms | 25081 B, 73 functions, 514 ms |
+| zebra | 6280 B, 29 functions, 135 ms | 6292 B, 29 functions, 113 ms | 12065 B, 54 functions, 205 ms |
+| primes | 4713 B, 20 functions, 109 ms | 4718 B, 20 functions, 131 ms | 10016 B, 44 functions, 188 ms |
+| all in one text, query `nrev(...)` | 39557 B, 105 functions, 846 ms | 3012 B, 15 functions, 31 ms | 8317 B, 39 functions, 75 ms |
+| the same, query `G = nrev(...), G` | refused | 9039 B, 37 functions, 80 ms | |
+
+- `scripts/14-same-code.ts`: the code sections have the same number of bytes in six programs, and zebra has 7 more. They differ because the functions stand in another order: the linker lists them as it reaches them. In a temporary copy of the app whose linker keeps the old order, the code of nrev, tak, qsort, queens and deriv is identical byte for byte. In zebra and primes the auxiliary predicates of `\+` and `;` still had another order.
+
+### What didn't work
+- Speed on the laptop (load 6 to 8), best time of each of three builds in µs:
+
+| Engine | Program | Before | Now | Middle / middle |
+|---|---|---:|---:|---:|
+| wasm | nrev | 3.72 3.81 4.07 | 3.67 4.15 4.28 | 1.088 |
+| wasm | tak | 1.02e+3 1.09e+3 1.21e+3 | 1.03e+3 1.26e+3 1.26e+3 | 1.154 |
+| wasm | qsort | 6.24 6.38 6.87 | 6.10 6.66 6.75 | 1.044 |
+| wasm | queens | 966 971 987 | 911 945 986 | 0.973 |
+| wasm | deriv | 1.40 1.45 1.49 | 1.35 1.39 1.58 | 0.960 |
+| wasm | zebra | 1.04e+3 1.05e+3 1.11e+3 | 1.05e+3 1.14e+3 1.17e+3 | 1.090 |
+| wasm | primes | 11.0 12.1 12.1 | 10.9 11.8 11.9 | 0.977 |
+| native | nrev | 2.61 2.66 2.77 | 2.54 2.66 2.66 | 0.999 |
+| native | tak | 665 671 684 | 657 700 716 | 1.043 |
+| native | qsort | 4.06 4.30 4.33 | 4.04 4.08 4.52 | 0.948 |
+| native | queens | 908 949 969 | 873 882 886 | 0.928 |
+| native | deriv | 0.798 0.829 0.838 | 0.810 0.814 0.819 | 0.982 |
+| native | zebra | 587 592 596 | 585 591 600 | 0.997 |
+| native | primes | 6.76 6.83 6.95 | 6.86 6.95 7.08 | 1.017 |
+
+  Builds of the same version differ by up to 22 percent (tak on Wasm, now: 1030 to 1260), so ratios between 0.93 and 1.15 say nothing here.
+
+### What I learned
+- The guide's worry about qsort on Wasm (1, 7 and 11 percent slower) was measured with the prototype. It had 1 MB of symbols in front of the heap in every program, so all addresses in its code were others. In the finished app the code for qsort is the same as before.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The order of the functions is the only difference that is left. If a timing run shows one, that is where it comes from.
+
+### What should be done in the future
+- The timing run on uu.
+
+### Code review instructions
+- `scripts/14-same-code.ts`.
+
+### Technical details
+- For uu, from the repository's root: `npm run gate -- link ttmp/2026/12/23/CTK-PROLOG-001--prolog-from-text-with-call-n-on-every-engine/gate`, `npm run gate -- timing --label prolog-001-speed`, `npm run gate -- unlink`. The table comes back as `sources/prolog-001-speed.md`.

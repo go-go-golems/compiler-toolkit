@@ -4,7 +4,7 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { mid, MidControl } from '@go-go-golems/ctk-mid';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { INT } from './cells.ts';
+import { INT, WAIT } from './cells.ts';
 import type { Clause } from './cells.ts';
 
 const PAGE = 65536;
@@ -38,8 +38,8 @@ export interface Options {
   library?: readonly Clause[];
 }
 
-// Machine registers that stay in globals.
-export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5, goal: 6, max: 7 };
+// Machine registers that stay in globals. `woken`: the entry on the trail of the first variable whose goals have to run now, or 0 (wait.ts).
+export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5, goal: 6, max: 7, woken: 8 };
 /** An environment: its Yi below, two words at E. */
 export const ENV = { prev: 0, cp: 4, size: 8 };
 /** A choice point: the arguments below, these words at B. */
@@ -83,6 +83,8 @@ export const MARGIN = 128 << 10;
 
 export class Emit extends MidControl {
   readonly rt: Runtime;
+  /** how often code was emitted that can give a value to a variable */
+  binds = 0;
   constructor(b: AnyBuilder, rt: Runtime) { super(b); this.rt = rt; }
   i(n: number): V { return this.b['i32.const'](n | 0); }
   get(g: number): V { return this.b['global.get']({ global: g, ty: 'i32' }); }
@@ -100,7 +102,7 @@ export class Emit extends MidControl {
   add(x: V, n: number | V): V { return typeof n === 'number' ? (n === 0 ? x : this.b['i32.add'](x, this.i(n))) : this.b['i32.add'](x, n); }
   tag(x: V): V { return this.b['i32.and'](x, this.i(3)); }
   eq(x: V, y: V | number): V { return this.b['i32.eq'](x, typeof y === 'number' ? this.i(y) : y); }
-  call(f: number, ...args: V[]): V { return this.b.call(...args, { func: f, ty: 'i32' }); }
+  call(f: number, ...args: V[]): V { if (f === this.rt.unify) this.binds++; return this.b.call(...args, { func: f, ty: 'i32' }); }
   /** Continue only if c is not zero. */
   need(c: V, otherwise: Label) { this.branchOut(this.b['i32.eqz'](c), otherwise); }
   /** Go on while `body` gives new values. It leaves through `out`, and the result is what the values were then. */
@@ -121,10 +123,25 @@ export class Emit extends MidControl {
     this.goto(done, this.call(this.rt.deref, x));
     return this.bind(done)[0];
   }
-  /** r is the address of a variable without a value. If it is older than the newest choice point, the trail notes it. */
+  /**
+   * r is the address of a variable without a value. If it is older than the newest choice point, the trail notes it. A variable
+   * with goals is noted always, because the entries say whose goals have to run.
+   */
   assign(r: V, x: V) {
-    this.store(r, x);
+    this.binds++;
     const old = this.label('old'), done = this.label('bound');
+    if (this.rt.waits) {
+      const goals = this.cold(() => this.label('goals')), plain = this.label('plain'), was = this.load(r);
+      this.store(r, x);
+      this.branch(this.eq(was, r), plain, goals);
+      this.bind(goals);
+      const tr = this.get(G.tr), first = this.get(G.woken);
+      this.store(tr, this.add(r, GOT));
+      this.set(G.tr, this.add(tr, 4));
+      this.set(G.woken, this.b.select(first, tr, first));
+      this.goto(done);
+      this.bind(plain);
+    } else this.store(r, x);
     this.branch(this.b['i32.lt_u'](r, this.get(G.hb)), old, done);
     this.bind(old);
     const tr = this.get(G.tr);
@@ -136,13 +153,17 @@ export class Emit extends MidControl {
 }
 
 /** An address as an integer of the program, and back. It is a multiple of 4 below 2 ** 30, so nothing is lost. */
-export const boxed = (c: Emit, a: V): V => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(INT));
+export const boxed = (c: Emit, a: V, kind = INT): V => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(kind));
 export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, c.i(2)), c.i(-4));
+/** What the cell at p contains if it is a variable without a value that has goals. This word stands nowhere else (wait.ts). */
+export const own = (c: Emit, p: V): V => boxed(c, p, WAIT);
+/** the marks of the entries on the trail that are no plain variables: one with goals got a value, or the cell for its goals got one more */
+export const GOT = 1, ADDED = 2;
 
-/** `unify` is defined in walk.ts */
-export interface Runtime { deref: number; unify: number; undo: number }
+/** `unify` is defined in walk.ts. `waits`: can a goal wait for the value of a variable? Then wait.ts defines the other two */
+export interface Runtime { deref: number; unify: number; undo: number; readonly waits: boolean }
 
-export function program(o: Options, needs: Needs) {
+export function program(o: Options, needs: Needs, waits: boolean) {
   const at = areas(o, needs), mems = [{ limits: { min: 0, max: 0 } }];
   const zero = { type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const', value: 0 }] };
   const p = mid.program({
@@ -157,11 +178,12 @@ export function program(o: Options, needs: Needs) {
     at.end = at.info + Math.ceil(info.length / PAGE) * PAGE;
     mems[0].limits = { min: at.end / PAGE, max: at.end / PAGE };
   };
-  return { p, at, rt: runtime(p), watch, close };
+  return { p, at, rt: runtime(p, waits), watch, close };
 }
 
-function runtime(p: ProgramBuilder): Runtime {
-  const rt = { deref: p.declare('$deref', ['i32'], ['i32']), unify: p.declare('$unify', ['i32', 'i32'], ['i32']), undo: p.declare('$undo', ['i32'], ['i32']) };
+function runtime(p: ProgramBuilder, waits: boolean): Runtime {
+  const rt = { deref: p.declare('$deref', ['i32'], ['i32']), unify: p.declare('$unify', ['i32', 'i32'], ['i32']), undo: p.declare('$undo', ['i32'], ['i32']), waits };
+  if (waits) return rt;
 
   p.define(rt.deref, (b, first) => {                      // first is a reference
     const c = new Emit(b, rt), loop = c.label('loop', ['i32'], true), more = c.label('more'), out = c.label('out', ['i32']);

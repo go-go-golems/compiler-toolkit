@@ -142,9 +142,9 @@ export function walks(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
       c.bind(xv);
       c.branchOut(c.eq(c.tag(y), REF), both);
       c.goto(one, x, y);
-      c.bind(both);                                       // the younger variable refers to the older one
-      const younger = b['i32.gt_u'](x, y);
-      c.goto(one, b.select(x, y, younger), b.select(y, x, younger));
+      c.bind(both);                                       // the younger variable refers to the older one, and a plain one to one with goals
+      const younger = b['i32.gt_u'](x, y), plain = (v: V) => c.eq(c.load(v), v), left = rt.waits ? b.select(younger, plain(x), c.eq(plain(x), plain(y))) : younger;
+      c.goto(one, b.select(x, y, left), b.select(y, x, left));
       c.bind(yv);
       c.goto(one, y, x);
       const [v, t] = c.bind(one);
@@ -224,12 +224,12 @@ export function walks(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.bind(yes); c.ret(c.i(1));
     close(c, full, 2);
   });
-  // A variable that has been noted holds a constant, so it is noted once.
+  // A variable that has been noted holds a constant, so it is noted once. The note has the mark that $undo needs.
   define('note', (c, x) => {
-    const mark = c.get(G.tr), full = overflow(c);
+    const { b } = c, mark = c.get(G.tr), full = overflow(c);
     variables(c, x, c.i(at.end), full, v => {
       const tr = c.get(G.tr);
-      c.store(tr, v);
+      c.store(tr, rt.waits ? c.add(v, b['i32.ne'](c.load(v), v)) : v);
       c.set(G.tr, c.add(tr, 4));
       c.store(v, c.i(INT));
     });
@@ -250,7 +250,7 @@ export function walks(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     const end = c.get(G.tr), nil = c.i(symbols.constant('[]'));
     const [, top] = c.loop('variable', [mark, h], ([t, h], out) => {
       c.branchOut(c.eq(t, end), out);
-      c.store(h, c.load(t));
+      c.store(h, rt.waits ? b['i32.and'](c.load(t), c.i(-4)) : c.load(t));
       c.store(h, b.select(c.add(h, 8 + LIS), nil, b['i32.lt_u'](c.add(t, 4), end)), 4);
       return [c.add(t, 4), c.add(h, 8)];
     });

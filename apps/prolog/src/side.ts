@@ -5,7 +5,7 @@ import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { IMM, LIS, STR } from './cells.ts';
 import type { Symbols } from './cells.ts';
-import { CHOICE, ENV, FINDALL, G, library, unboxed } from './machine.ts';
+import { CHOICE, ENV, FINDALL, G, library, own, unboxed } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
 
 export interface Side {
@@ -58,8 +58,8 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
       c.bind(ref);                                        // x is an address
       c.branchOut(above(x), known, x);                    // the copy of a variable
       const y = c.load(x);
-      c.branch(c.eq(x, y), free, bound);
-      c.bind(free);                                       // the variable lives in this cell from now on
+      c.branch(rt.waits ? b['i32.or'](c.eq(x, y), c.eq(y, own(c, x))) : c.eq(x, y), free, bound);
+      c.bind(free);                                       // the variable lives in this cell from now on, without goals
       c.store(scan, scan);
       c.store(notes, x); c.store(notes, y, 4);
       c.store(x, scan);

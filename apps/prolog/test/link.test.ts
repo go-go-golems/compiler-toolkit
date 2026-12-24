@@ -5,8 +5,8 @@ import { check as refuse, compile, prolog, readProgram, SourceError } from '../s
 import { cmp, con, variable } from '../src/cells.ts';
 import type { Clause, Term } from '../src/cells.ts';
 import { args, keyOf, refusal } from '../src/clauses.ts';
-import { SUMMARIES } from '../src/library.ts';
-import { library, link } from '../src/link.ts';
+import { LATE, SUMMARIES } from '../src/library.ts';
+import { library, link, split } from '../src/link.ts';
 import { ask, check, CHECKS, small } from './conform.ts';
 
 const goals = (text: string) => readProgram(`goal :- ${text}.`).clauses[0].body;
@@ -37,11 +37,13 @@ test('a goal that is a term can reach the predicates whose names occur in terms,
   assert.deepEqual(own('v(true), X = (v ; u)'), ['t/0 u/1 v/1', '$none/1 call/1 callable/1 t/0 true/0 u/1 v/1']);
 });
 
-test('a program that makes names and calls terms can reach every predicate', () => {
-  const text = 'p(X) :- atom_codes(A, "p"), X = A.\nq(G) :- call(G, 1).\nr(_).\ns.', all = [...library().map(c => keyOf(c.head)).filter(k => !k.startsWith('$')), 'p/1', 'q/1', 'r/1', 's/0'];
+test('a program that makes names and calls terms can reach every predicate, but those that cost all others something only if it has their names', () => {
+  const text = 'p(X) :- atom_codes(A, "p"), X = A.\nq(G) :- call(G, 1).\nr(_).\ns.', all = [...library().map(c => keyOf(c.head)).filter(k => !k.startsWith('$') && !LATE.has(split(k).name)), 'p/1', 'q/1', 'r/1', 's/0'];
   assert.equal(linked(text, 'p(X)').callable.size, 0);
   assert.ok(!linked(text, 'q(a)').callable.has('r/1'));
   for (const goal of ['p(X), q(X)', 'q(X), p(X)']) assert.deepEqual([...linked(text, goal).callable].filter(k => !k.startsWith('$')).sort(), [...new Set(all)].sort());
+  const { callable } = linked(text + '\nt(dif).\nwhen(_).', 'p(X), q(X), t(Y)');
+  assert.deepEqual(['dif/2', 'freeze/2', 'when/1', 'when/2', '$wake/1'].map(k => callable.has(k)), [true, false, true, true, false]);
   check([["atom_codes(A, [0'w, 0'o, 0'r, 0'd]), call(A, X, 2)", 'A = word, X = bob'], ['atom_chars(A, [n, o]), call(A, 1)', 'error existence_error(procedure,no/1)']], 'word(tea, 1). word(bob, 2).');
 });
 

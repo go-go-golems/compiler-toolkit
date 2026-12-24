@@ -1,7 +1,7 @@
 // Questions to this system, and their outcomes as one line of text each, in the form of the textbook's conformance table.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { check as refuse, engines, naming, Operators, prolog, readGoal, readProgram, solutions, SourceError, Uncaught, writeq } from '../src/index.ts';
+import { check as refuse, engines, naming, Operators, prolog, readGoal, readProgram, solutions, SourceError, Uncaught, waiting, writeq } from '../src/index.ts';
 import type { OpenOptions, Options, Source, Term } from '../src/index.ts';
 import { con, variable } from '../src/cells.ts';
 import { args, keyOf } from '../src/clauses.ts';
@@ -70,7 +70,10 @@ export function ask(program: string, goal: string | readonly string[], { engine 
   let k = 0;
   const answers = function* (k: number) {
     const query = shown(goals[k]);
-    for (const terms of solutions(many.compiled, many.ask(e, k), (how, t) => { output += told(how, t, operators); })) yield answer(query, named(query, many.values(terms)), operators);
+    for (const terms of solutions(many.compiled, many.ask(e, k), (how, t) => { output += told(how, t, operators); })) {
+      const all = named(query, [...many.values(terms), ...waiting(many.compiled, e)]);
+      yield answer(query, all.slice(0, query.length), operators, all.slice(query.length));
+    }
   };
   try { return terms.map(t => { output = ''; return 'got' in t ? t : outcome(answers(k++), () => output); }); } finally { e.close(); }
 }

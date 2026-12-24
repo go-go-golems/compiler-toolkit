@@ -12,6 +12,7 @@
 - [x] Step 6: `bagof/3`, `setof/3`, `forall/2`, `between/3`, lists; a program's own definition wins outside of the standard
 - [x] The round at the end: `npm test`, random programs for a minute, planted mistakes, README, test counts, timing on uu
 - [x] Report for the vault (written; the coordinator commits it there)
+- [x] After the review: one compiled program answers many questions in the tests, terms that contain themselves, no second test in `$unify`
 
 ## Part B: clauses that change (P6), after CTK-PROLOG-002
 

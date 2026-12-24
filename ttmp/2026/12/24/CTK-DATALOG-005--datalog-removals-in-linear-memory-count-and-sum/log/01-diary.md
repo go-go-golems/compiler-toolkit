@@ -125,6 +125,12 @@ See step 1.
 - The first `npm test` failed at `gave > 800` in `incremental.test.ts`, 92 of 93 passed. The threshold was right. In `maintain`, a `break` for a sum that is too large for linear memory ended the whole program, so the JavaScript database lost its remaining batches, too. With the `break` corrected, the same seed gives up 998 repairs.
 - Five of my first expectations in `removals.test.ts` were wrong, among them the order of facts: linear memory reads the newest edge first, so `path(a,b)` was not the lowest row.
 - My first run of `04-mistakes.py` was useless, and so was a part of the second. The script copied the source again for each mistake, and I went on editing. It takes one copy at the start now.
+- The run that was to be the final one was invalid, too, and looked like a success: the first six mistakes were all `noticed: it does not end`. No earlier run had a single one of these, so I looked. Three things were wrong.
+  - `batch` had held the script back for 3.5 minutes, and by then I had begun with part B. The copy "at the start" was a mixture: `mid.ts` of part A beside `resolve.ts` and eight other files of part B. This app fails without any mistake.
+  - The script took a run over its fixed limit of 200 s for a noticed mistake.
+  - It stopped only `node --test`, not its children. Six of them went on in an endless loop and slowed everything else down. Stopped by their process ids after a look at their working directories.
+  - The runner is `scripts/mistakes.py` now. It takes the app from a commit with `git archive`, runs it once without a mistake and ends if that fails, sets the limit to four times that time, and stops the whole process group.
+- With that runner, two mistakes were not noticed that earlier runs had noticed: `kept: rows that came back are new` and `a new match: negated goals in front of the pivot are only tested now`. Each had been found by one of 224 random programs. The corrected `break` in `maintain` changed which programs the seed gives, and that one was gone. The first of them loses rows: a new row does not meet an old one that has come back in the same batch. Both have a test by name now (7abf0a6).
 
 ### What I learned
 - Four mistakes were not noticed at first by about 220 random programs and the directed tests. Two of them broke the heap: the random programs never have more than a few rows in it. One left rows of a repair that had given up visible to the next round. The last one made a repair where an insertion was enough. Only `mode` shows that, and only for a negated input, because `settle` corrects the mark of a derived relation. My first test for it used a derived one and did not notice it either. Each has a test now.
@@ -132,6 +138,9 @@ See step 1.
   - The hash table may be used for best values that still improve. A match that it leaves out uses a value that has been replaced already.
   - `settle` need not test the link of the row that it finds. A lost row was the newest with its columns, so a valid one that is there now can only be a copy.
   - The host need not sort the removals of a batch before its insertions.
+
+- A mistake that one random program finds is not covered. The next change of the generator can lose it.
+- `npm test` (93 passed, 0 failed, with checks off and on) and the random programs did run on part A's code. `npm test` ended at 10:13:02 and the random programs were loaded at 10:13:05. My first change for part B was at 10:16, and no app code differs between 90b84d9 and 47dee53.
 
 ### What was tricky to build
 - `matches` after a repair that gives up while it puts rows back. The rows that are back already lie behind the old `hi`. If a restart only moves `base`, the first round reads them as new rows.
@@ -149,3 +158,61 @@ See step 1.
 
 ### Technical details
 - `scripts/02-weights.ts` (weights), `03-modules.ts` (sizes and speed of the modules), `04-mistakes.py` (planted mistakes), `05-removals.ts` (removals, table of §10), `06-on-uu.sh` with `gate/58-datalog-005.ts` (the `timing` request r12454).
+
+## Step 4: The guide for part B
+
+The guide `design-doc/02-…` answers four questions: what is counted, where a sum may stand, how an update finds the difference, and what linear memory has to keep for it.
+
+### Prompt Context
+**User prompt (verbatim, through the coordinator, in part):** "Part B follows directly after part A."
+
+### What I did
+- Read how Soufflé and Datomic count, and §15.6 to §15.11 of the logic textbook of this repository.
+- Decided: a sum is over all matches of all rules for a key. An update adds what the new matches give and subtracts what the lost ones gave.
+
+### Why
+- Part A already finds each lost and each new match exactly once, to count work. For a sum the same enumeration is the result.
+
+### What I learned
+- The number of matches has to be kept beside the sum. A sum of 0 is a row, and a key without a match is none.
+
+### What was tricky to build
+- In the module without repairs, a relation that starts again can have copies of old rows among its new ones. A sum must not add them. So it starts again if such a relation has changed at all.
+
+### What didn't work, what warrants a second pair of eyes, what should be done in the future
+- N/A
+
+### Code review instructions
+- §2 and §4 of the guide first. §2 says what `count` means when two rows give the same value.
+
+## Step 5: count and sum in both databases
+
+### Prompt Context
+**User prompt (verbatim, through the coordinator, in part):** "Go on building. […] Testing stays as in the brief: directed tests while building, then one `npm test`, a minute of random programs and one timing request."
+
+### What I did
+- `Predicate.best` is `Predicate.aggregate` now: `min`, `max` or `sum`. `count(Y)` becomes a sum of 1.
+- `src/execute.ts`: `Tally` collects what the matches of a batch add to each key. `src/repair.ts` gives it the lost ones.
+- `src/mid.ts`: `tally` and `finish`, 64 bits for the number of matches and for the sum on the way. `settle` in the module without repairs counts rows that are really new.
+- `test/sums.test.ts`: eight tests by name. The naive search in `test/heights.ts` adds up every match again and compares the sum and the number of matches of each key. Random programs have two relations with sums. The textbook computes the same programs.
+
+### Why
+- One mechanism for both words, because rules of one relation can mix them, for example `sum(0)` to give every node a row.
+
+### What worked
+- After one mistake in the generator, all four databases agreed on the first program by name, and then on 151 random ones with 596 batches (seeds 41 to 44).
+
+### What didn't work
+- `TkError: block other9 already ends with jump: b.at(another block) first`. The row number was computed before the label where it is used.
+- The textbook evaluator says `the rules for u disagree about its last column: count and sum`. It does not mix them in one relation. In the random programs, only `v` mixes them, and the text for the textbook has `sum(1)` instead of `count`.
+- `compare` found `20 matches, not 13`. It expects that linear memory needs no more matches than the database, apart from known cases. A sum in the module without repairs is a new one: it starts again although the relation that it reads has only gained rows. `compare` now looks at exactly that condition, and `sums again` counts it.
+
+### What I learned
+- The view that skips copies of old rows cost only time before. With sums, a mistake in it makes a wrong result.
+
+### What was tricky to build
+- A key can lose its last match and gain another in one batch. So a row is only judged when all matches are known (`finish`), and not when its number reaches 0.
+
+### What warrants a second pair of eyes
+- The condition in `update` under which a sum starts again in the module without repairs.
+- `tally`: three cases for the row that the hash table finds (from before this computation, from this batch, visible).

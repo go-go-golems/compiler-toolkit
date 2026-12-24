@@ -10,13 +10,18 @@
 - [x] The module with repairs: `remove`, lost rows, views, every group starts again
 - [x] Repair: `lost`, `check`, the heap, heights
 - [x] Weights, limit, report, switch at the first removal, growth and failures in the middle
-- [ ] README, tests, counts of the gate
-- [ ] Once at the end: `npm test`, a minute of random programs, planted mistakes, one `timing` request
+- [x] README, tests, counts of the gate
+- [x] Once at the end: `npm test`, random programs, planted mistakes (`sources/08-…`), one `timing` request (`sources/06-…`)
 - [ ] Report for the vault
 
 ## Part B: count and sum (D7)
 
-- [ ] Guide
-- [ ] Review by the coordinator, while the work goes on
-- [ ] To be filled in from the guide's steps
+- [x] Guide
+- [x] Review by the coordinator, while the work goes on
+- [x] Parser, `resolve`, `aggregate` instead of `best`, a sum in its own group is refused
+- [x] The JavaScript database, with random programs, the naive loop and the textbook
+- [x] Linear memory: `tally`, `finish`, copies of `number`, both modules
+- [x] From the review: README example for joins that multiply, `number` and `total` in the table of words, a test for a sum over best values
+- [ ] README, counts of the gate
+- [ ] Once at the end: `npm test`, random programs, planted mistakes, one `timing` request
 - [ ] Report for the vault

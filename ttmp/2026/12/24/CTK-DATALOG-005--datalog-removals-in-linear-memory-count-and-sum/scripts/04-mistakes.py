@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Planted mistakes in the repairs of linear memory. Does a comparison of random programs notice them, or a directed test?
 From the repository root: batch python3 <this file> [name …]   (3 at the same time)"""
-import os, re, shutil, signal, subprocess, sys, tempfile
-from concurrent.futures import ThreadPoolExecutor
-ROOT, APP = os.getcwd(), 'apps/datalog'
+import os, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mistakes import run
 M, L = 'mid.ts', 'linear.ts'
 MISTAKES = {
   # fate, link, slot
@@ -57,32 +58,4 @@ MISTAKES = {
   'after the switch the old instance is thrown away at once': (L, "      if (!from.instance.lowered.groups) {", "      if (!from.instance.lowered.groups) { this.#version = { ...from, before: from.now };"),
 }
 SEEDS = [('6', '80', ['not', 'best']), ('4', '64', ['not']), ('5', '48', ['best']), ('3', '32', [])]
-def copy(to):
-    shutil.copytree(f'{ROOT}/{APP}', to, ignore=shutil.ignore_patterns('node_modules', 'dist'))
-def plant(name):
-    file, old, new = MISTAKES[name]
-    root = tempfile.mkdtemp(dir=folder)
-    os.mkdir(f'{root}/apps')
-    shutil.copytree(f'{folder}/app', f'{root}/{APP}')
-    for link in ('packages', 'node_modules', 'logic'): os.symlink(f'{ROOT}/{link}', f'{root}/{link}')
-    path = f'{root}/{APP}/src/{file}'; text = open(path).read()
-    if text.count(old) != 1: return name, f'NOT PLANTED: {text.count(old)} places'
-    open(path, 'w').write(text.replace(old, new))
-    code = f"import {{ maintain }} from '{root}/{APP}/test/updates.ts'; const [seed, n, ...f] = process.argv.slice(2); maintain(+seed, +n, Object.fromEntries(f.map(x => [x, true])));"
-    open(f'{root}/{APP}/run.ts', 'w').write(code)
-    try:
-        directed = subprocess.run(['node', '--conditions=ctk-source', '--test', 'test/removals.test.ts'], cwd=f'{root}/{APP}', capture_output=True, text=True, timeout=200).stdout if os.path.exists(f'{ROOT}/{APP}/test/removals.test.ts') else ''
-        failed = [l[2:60] for l in directed.splitlines() if re.match('✖ (?!failing)', l)]
-        said = [f'directed: {" | ".join(dict.fromkeys(failed))}'] if failed else []
-        for seed, n, features in SEEDS:
-            r = subprocess.run(['node', '--conditions=ctk-source', 'run.ts', seed, n, *features], cwd=f'{root}/{APP}', capture_output=True, text=True, timeout=200)
-            if r.returncode:
-                why = next((l for l in r.stderr.splitlines() if re.search('Error|remembers|has height|snapshot', l)), '?')
-                return name, ' '.join(said) + f' random {" ".join(features) or "plain"}: {why[:110]}'
-        return name, ' '.join(said) or 'NOT NOTICED'
-    except subprocess.TimeoutExpired: return name, 'noticed: it does not end'
-    finally: shutil.rmtree(root)
-signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
-with tempfile.TemporaryDirectory(prefix='ctk-datalog-005-') as folder, ThreadPoolExecutor(3) as pool:
-    copy(f'{folder}/app')                                             # the tree can change while this runs
-    for name, said in pool.map(plant, sys.argv[1:] or MISTAKES): print(f'{name:76} {said}', flush=True)
+run('7abf0a6', MISTAKES, ['test/removals.test.ts'], SEEDS)                # the end of part A

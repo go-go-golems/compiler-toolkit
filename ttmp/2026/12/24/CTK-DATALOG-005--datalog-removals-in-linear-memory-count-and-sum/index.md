@@ -18,11 +18,12 @@ WhenToUse: ""
 
 # Datalog: removals in linear memory, count and sum
 
-This ticket builds packages D6 and D7 of the [roadmap](../../23/CTK-LOGIC-002--logic-engines-on-mid-roadmap/ROADMAP.md), the Datalog half of phase 4. The database in linear memory can only take new facts so far, and no Datalog rule can count.
+This ticket builds packages D6 and D7 of the [roadmap](../../23/CTK-LOGIC-002--logic-engines-on-mid-roadmap/ROADMAP.md), the Datalog half of phase 4. Before it, the database in linear memory could only take new facts, and no Datalog rule could count.
 
-**Status:** part A is designed and being built.
+**Status:** part A is finished. Part B is built, and its measurements are missing.
 
 - [Guide for part A](design-doc/01-datalog-removals-in-linear-memory-design-and-implementation-guide.md)
+- [Guide for part B](design-doc/02-datalog-count-and-sum-design-and-implementation-guide.md)
 - [Diary](log/01-diary.md)
 - [Brief](sources/01-brief.md)
 - [Tasks](tasks.md) and [changelog](changelog.md)

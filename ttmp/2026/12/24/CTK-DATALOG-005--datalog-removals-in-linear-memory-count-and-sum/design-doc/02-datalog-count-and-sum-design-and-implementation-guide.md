@@ -169,11 +169,11 @@ group with a sum:
 
 Nobody overwrites a row that a version contains. So a changed sum is a new row, and the old one gets a fate, as with a better value. Each row of such a relation has two more words of 64 bits:
 
-| Word | States | From when to when |
-|---|---|---|
-| `number[r]` | how many matches are in the sum of *r* | from the end of the group for good |
-| `total[r]` | the sum so far, for a row of this batch | from the first match of the batch for this key to the end of the group |
-| last column of *r* | the sum | from the end of the group for good. Before it, nobody can see the row. |
+| Word | States | From when to when | Read by |
+|---|---|---|---|
+| `number[r]` | how many matches are in the sum of *r* | from the end of the group for good | `tally`, when a later batch changes the sum; `finish`; the host, when it copies rows |
+| `total[r]` | the sum so far, for a row of this batch | from the first match of the batch for this key to the end of the group | `tally` and `finish`, only for rows behind `hi` |
+| last column of *r* | the sum | from the end of the group for good. Before it, nobody can see the row. | every goal on the relation, `tally`, `again`, `settle`, snapshots |
 
 ```
 tally(key, value, by):                          by is 1 or -1, value has its sign
@@ -190,6 +190,8 @@ finish:  for each new row r:
 ```
 
 `tally` is called with -1 by the functions that follow lost matches, and with +1 by all rules. A repair of such a group has neither a queue nor a search. If it gives up, the group starts behind its rows, as every other one.
+
+A row that `finish` kills keeps its slot in the hash table. So `settle` looks up the old sum, finds a dead row, and counts the old one as lost.
 
 If the sum of a key is the same as before, for example after 5 went and 3 and 2 came, the new row is a copy of the old one with another `number`. Links and `settle` recognise it, so later groups see no change.
 

@@ -34,30 +34,48 @@ export const strategies = {
 export interface JoinStep extends Candidate {
   // Writes are first bindings in physical order. Other columns must agree.
   readonly writes: readonly boolean[];
+  /** Negated goals whose variables are all known behind this step. */
+  readonly absent: readonly BoundAtom[];
 }
 export interface Plan {
   readonly rule: Rule;
-  readonly phase: 'seed' | 'insert' | 'round';
+  readonly phase: 'seed' | 'insert' | 'round' | 'check';
   readonly pivot?: BoundAtom;
+  /** Negated goals without variables, to test before the first step. */
+  readonly absent: readonly BoundAtom[];
   readonly steps: readonly JoinStep[];
+  /** The goals whose best value goes into the head's while it can still change, the pivot first. */
+  readonly passes: readonly BoundAtom[];
 }
 export interface Schedule {
   readonly component: Component;
   readonly variants: readonly Plan[];
+  /** For each negated goal, a variant that begins with rows of its relation: new ones take matches away, and lost ones make some. */
+  readonly negated: readonly Plan[];
+  /** For each rule, a plan that knows a row of the head from the start, except its best value: which matches give it? */
+  readonly checks: readonly Plan[];
 }
 
-function variants(rule: Rule, component: Component, strategy: Strategy): Plan[] {
+function variants(rule: Rule, component: Component, strategy: Strategy) {
   const internal = (a: BoundAtom) => component.predicates.includes(a.predicate);
-  function compile(pivot?: BoundAtom): Plan {
-    const phase = !pivot ? 'seed' : internal(pivot) ? 'round' : 'insert';
+  const plain = rule.body.filter(a => !a.negated);
+  function compile(pivot?: BoundAtom, check = false): Plan {
+    const phase = check ? 'check' : !pivot ? 'seed' : internal(pivot) ? 'round' : 'insert';
     // Partition witnesses in logical order, before choosing a physical order.
     function view(atom: BoundAtom): View {
       if (!pivot || internal(atom) !== internal(pivot)) return 'current';
       if (atom === pivot) return 'delta';
       return atom.occurrence < pivot.occurrence ? 'old' : 'current';
     }
-    const remaining = [...rule.body];
-    const bound = new Set<number>();
+    const remaining = pivot?.negated ? [...plain, pivot] : plain.slice();
+    const bound = new Set<number>(check ? rule.head.args.filter(x => typeof x === 'number' && x !== rule.sum?.slot) as number[] : []);
+    const waiting = new Set(rule.body.filter(a => a.negated && a !== pivot));
+    const ready = () => {
+      const now = [...waiting].filter(a => a.args.every(x => typeof x !== 'number' || bound.has(x)));
+      for (const a of now) waiting.delete(a);
+      return Object.freeze(now);
+    };
+    const absent = ready();
     const steps: JoinStep[] = [];
     while (remaining.length) {
       const candidates = remaining.map(atom => {
@@ -73,22 +91,28 @@ function variants(rule: Rule, component: Component, strategy: Strategy): Plan[] 
         bound.add(arg);
         return true;
       });
-      steps.push(Object.freeze({ ...candidate, writes: Object.freeze(writes) }));
+      steps.push(Object.freeze({ ...candidate, writes: Object.freeze(writes), absent: ready() }));
     }
-    return Object.freeze({ rule, phase, pivot, steps: Object.freeze(steps) });
+    const passes = phase !== 'round' ? [] : plain.filter(a => internal(a) && a.predicate.best && rule.sum?.of.includes(a.args.at(-1)!));
+    return Object.freeze({ rule, phase, pivot, absent, steps: Object.freeze(steps), passes: Object.freeze(pivot && passes.includes(pivot) ? [pivot] : passes) });
   }
   // Seed rules run once for initial builds and recomputations. Each body
   // occurrence supplies a distinct insertion or recursive delta variant.
-  const plans = rule.body.map(compile);
+  const plans = plain.map(a => compile(a));
   if (!rule.body.some(internal)) plans.unshift(compile());
-  return plans;
+  return { plans, negated: rule.body.filter(a => a.negated).map(a => compile(a)), check: compile(undefined, true) };
 }
 
 export function plan(components: readonly Component[], strategy: Strategy): readonly Schedule[] {
-  return Object.freeze(components.filter(c => c.rules.length).map(component => Object.freeze({
-    component,
-    variants: Object.freeze(component.rules.flatMap(r => variants(r, component, strategy))),
-  })));
+  return Object.freeze(components.filter(c => c.rules.length).map(component => {
+    const made = component.rules.map(r => variants(r, component, strategy));
+    return Object.freeze({
+      component,
+      variants: Object.freeze(made.flatMap(m => m.plans)),
+      negated: Object.freeze(made.flatMap(m => m.negated)),
+      checks: Object.freeze(made.map(m => m.check)),
+    });
+  }));
 }
 
 export interface Program {

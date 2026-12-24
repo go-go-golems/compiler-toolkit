@@ -1,6 +1,6 @@
 f(N, X), ok(X, N) in a heap of 1 MB. The term needs 32 bytes for each step.
 
-| N | Before | Prototype |
+| N | Before | Now |
 |---:|---|---|
 | 1000 | yes | yes |
 | 20000 | yes | yes |

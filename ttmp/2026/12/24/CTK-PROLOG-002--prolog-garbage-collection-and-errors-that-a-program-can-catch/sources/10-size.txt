@@ -1,21 +1,9 @@
 | Program | Before | Without a collector | With it | its predicates, before | now | collector | errors, goals | slot table | live words |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| nrev | 3548 | 4465 | 7341 | 3207 | 3779 | 2778 | 108 | 84 | 8 for 5 slots |
-| tak | 1985 | 5108 | 7953 | 1676 | 2349 | 2778 | 1724 | 120 | 17 for 5 slots |
-| qsort | 5555 | 8659 | 11565 | 5129 | 5825 | 2778 | 1728 | 136 | 24 for 8 slots |
-| queens | 5784 | 9574 | 12630 | 5300 | 6867 | 2778 | 1728 | 108 | 25 for 10 slots |
-| deriv | 19745 | 23547 | 26330 | 18726 | 19702 | 2869 | 1725 | 232 | 77 for 36 slots |
-| zebra | 6292 | 7625 | 10647 | 5717 | 6359 | 2809 | 109 | 128 | 32 for 17 slots |
-| primes | 4718 | 8114 | 11098 | 4280 | 5387 | 2778 | 1726 | 104 | 13 for 8 slots |
-
-With all goals of the query as terms (`03-size.ts goals`):
-
-| Program | Before | Without a collector | With it | its predicates, before | now | collector | errors, goals | slot table | live words |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| nrev | 8852 | 10686 | 13643 | 7521 | 8137 | 2778 | 1225 | 188 | 21 for 16 slots |
-| tak | 7265 | 10332 | 13259 | 5974 | 6690 | 2778 | 1986 | 224 | 30 for 16 slots |
-| qsort | 10857 | 13896 | 16883 | 9443 | 10183 | 2778 | 1995 | 240 | 37 for 19 slots |
-| queens | 11075 | 14765 | 17906 | 9601 | 11197 | 2777 | 1987 | 196 | 38 for 21 slots |
-| deriv | 25081 | 28718 | 31466 | 22978 | 23877 | 2869 | 1993 | 336 | 90 for 47 slots |
-| zebra | 12065 | 13890 | 16991 | 10053 | 10739 | 2809 | 1228 | 220 | 45 for 29 slots |
-| primes | 10016 | 13312 | 16381 | 8588 | 9727 | 2777 | 1982 | 192 | 26 for 19 slots |
+| nrev | 3548 | 4014 | 7103 | 3207 | 3335 | 2927 | 224 | 96 | 8 for 8 slots |
+| tak | 1985 | 4989 | 8038 | 1676 | 1973 | 2913 | 1943 | 128 | 17 for 7 slots |
+| qsort | 5555 | 8418 | 11575 | 5129 | 5374 | 2988 | 1868 | 148 | 24 for 11 slots |
+| queens | 5784 | 8868 | 12040 | 5300 | 5736 | 2960 | 1947 | 132 | 25 for 16 slots |
+| deriv | 19745 | 22726 | 25997 | 18726 | 18799 | 3079 | 1945 | 256 | 77 for 42 slots |
+| zebra | 6292 | 6651 | 9739 | 5717 | 5711 | 2910 | 226 | 148 | 32 for 22 slots |
+| primes | 4718 | 7686 | 10839 | 4280 | 4593 | 2960 | 1945 | 124 | 13 for 13 slots |

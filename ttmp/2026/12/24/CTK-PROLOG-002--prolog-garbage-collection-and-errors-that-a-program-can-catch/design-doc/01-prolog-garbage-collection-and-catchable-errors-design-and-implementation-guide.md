@@ -35,7 +35,7 @@ Analysis, design and implementation guide for ticket CTK-PROLOG-002 (packages P7
 
 This guide is written for somebody who knows TypeScript and has seen neither Prolog nor this repository. It stands alone: Sections 2 and 3 repeat what is needed from the guide of CTK-PROLOG-001. Sections 4 to 8 design the collector (P7). Sections 9 to 12 design `throw/1`, `catch/3`, `findall/3` and errors of arithmetic (P4). Sections 13 to 15 say what differs between the engines and what everything costs. Sections 16 to 22 are for the person who builds it: invariants, failures, decisions, interfaces, steps and tests.
 
-The design was tried on a **prototype** first, the patch `sources/01-prototype.patch`. After the code was finished, all addresses, cells and tables of this guide were produced again with it, by the script that is named beside each of them. Where a number is the prototype's, the text says so. Section 20.1 lists what the finished code does differently.
+The design was tried on a **prototype** first, the patch `sources/01-prototype.patch`. After the code was finished, the addresses and cells of the example and most tables were produced again with it, by the script that is named beside each of them. Four things are still **the prototype's**: the times for the option `first` (Section 4.3), the milliseconds in Section 8.2, the patch in Section 15.2, and the first table of Section 21.3. Section 20.1 lists what the finished code does differently.
 
 ## 1. The task
 
@@ -337,7 +337,7 @@ A **root** is a place outside of the heap from which the run can reach a cell. I
 | The trail | No. It is corrected | An entry says "make this cell a variable again". That is only of interest if somebody can still read the cell. |
 | `H` in choice points, `hb` | No. They are corrected | They are boundaries between cells. `H` can be the address of a cell that does not exist. |
 | The level of a clause with a cut | No. It is not in any list | A word of an environment with the address of a choice point, without a tag. Choice points do not move. |
-| Barriers (the cut of a goal that is a term, `$newest`, `$top`) | They look like integers | `boxed(a)` stores an address of the choice points or of the side area as an integer cell. Those areas do not move, so the collector can copy it like any other integer. |
+| Barriers (the cut of a goal that is a term, `$newest`, `$in_findall`) | They look like integers | `boxed(a)` stores an address of the choice points or of the side area as an integer cell. Those areas do not move, so the collector can copy it like any other integer. |
 | The global `goal` | No | `$run` sets it and jumps to `p/n *`, which loads the arguments from it and jumps to `p/n`. There is no test between the two. |
 | The word for a thrown term, `WORDS.error`, and the side area | No | Copies there lead to nothing outside of themselves (Section 9). |
 | Words that `$body` has reserved and not written | No | `$body` reserves three words for its result and uses the second and third only for a goal that is wrong. If it finds a number deep inside a goal, the pairs it has made so far stay half written. No cell leads to such words, so they are never marked. This is one reason to mark from the roots, and not to read the heap from one end to the other. |
@@ -565,7 +565,7 @@ A collector that copies live cells to a new heap in the order in which it meets 
 
 `HB` is not in the table. If it keeps its old, too large value, more variables count as old and are noted on the trail. That costs memory and gives no wrong answer.
 
-`scripts/07-planted-mistakes.ts` makes these mistakes on purpose, together with the omission of each kind of root. Section 21.3 has the results.
+`scripts/07-planted-mistakes.ts` and `15-planted-in-the-app.ts` make these mistakes on purpose, together with the omission of each kind of root. Section 21.3 has the results.
 
 ## 8. When memory is full
 
@@ -586,6 +586,8 @@ The same error is thrown when the environments, the choice points or the side ar
 The error needs room itself. `$full` writes its 28 bytes behind the side area, of which 64 bytes are always kept free. A `catch/3` may have no room to take the error either. Then its call fails, and `$full` runs again for the next `catch/3` outside. The new error is written **in place of** the one that is being thrown, which nobody will read any more. So a thousand such levels need 28 bytes and not 28,000. The prototype wrote them one behind the other.
 
 ### 8.2 Large and deep terms
+
+`scripts/04-limits.ts wasm`. Outcomes and collections are the same for the finished code and for the prototype, also in machine code. The milliseconds are the prototype's.
 
 | Program | Outcome | Collections | ms |
 |---|---|---:|---:|
@@ -694,18 +696,19 @@ The trial called itself for each argument. That overflows the host's stack for d
 
 A shared term is copied once. A term that contains itself gives a copy that contains itself, of the same size. So **nothing fills up**, and the package's step "give a term that contains itself a clear error" is not needed for `throw/1` and `findall/3`: they work. The host still refuses to print such a term, as today.
 
-This is `L = [V, S, S], S = f(V, T), T = g(T)` as an answer of `findall/3` (`scripts/08-example.ts`). "side 0" is the start of the side area:
+This is `L = [V, S, S], S = f(V, T), T = g(T)` as an answer of `findall/3` (`scripts/08-example.ts`). "side 0" is the start of the side area. Words 2 to 5 are explained in Section 11:
 
 ```text
- side                              side
-   0  where the list's end is: 3     8  f/2
-   1  LIS side 2   the answers       9  REF side 4    V, the same variable
-   2  LIS side 4   the first one    10  STR side 13   T
-   3  []           the list's end   11  REF side 6    the second S: that of side 6
-   4  REF side 4   V, new variable  12  []
-   5  LIS side 6                    13  g/1
-   6  STR side 8   S                14  STR side 13   T contains itself, as the original
-   7  LIS side 11
+ side                                      side
+   2  side 0    the findall/3 around it     11  LIS side 15
+   3  side 19   the end of its answers      12  f/2
+   4  side 7    where the list ends         13  REF side 8    V, the same variable
+   5  LIS side 6   the answers              14  STR side 17   T
+   6  LIS side 8   the first one            15  REF side 10   the second S: that of side 10
+   7  []           the list's end           16  []
+   8  REF side 8   V, new variable          17  g/1
+   9  LIS side 10                           18  STR side 17   T contains itself, as the original
+  10  STR side 12  S
 ```
 
 ### 9.3 Functions of the side area
@@ -715,21 +718,21 @@ All stand in a new file `src/side.ts`. None of them is in a program that does no
 | Function | What it does |
 |---|---|
 | `$copy(x) -> a` | Section 9.2. 0: no room |
-| `$fetch(from, s) -> h` | Bring everything between `from` and the end back to the heap top, and set the end to `s` |
-| `$push(x, s) -> 0 \| 1` | Append a copy of `x` to the list whose header stands at `s`. 0: no room, the error is thrown |
+| `$fetch(from, end) -> h` | Bring everything from `from` on back to the heap top, and let the area end at `end` |
+| `$push(x, s) -> 0 \| 1` | Append a copy of `x` to the answers of the `findall/3` at `s`. 0: no room, the error is thrown |
 | `$throw(x)` | Copy `x` and find the catcher (Section 10) |
 | `$error(formal)` | Throw `error(formal, _)` |
 | `$full()` | Throw `error(resource_error(memory), _)` in the reserved words |
 | `$partial(x) -> 0 \| 1` | Is `x` a list, or could it become one? For the third argument of `findall/3` |
 
-`WORDS.side` is the end of the side area. `WORDS.error` is the address of the thrown copy, or 0.
+`WORDS.side` is the end of the side area. `WORDS.error` is the address of the thrown copy, or 0. `WORDS.findall` is the `findall/3` that runs and began last.
 
 ## 10. `throw/1` and `catch/3`
 
 ### 10.1 The library clauses
 
 ```prolog
-catch(G, C, R) :- '$top'(S), '$catch'(G, C, R, S).
+catch(G, C, R) :- '$in_findall'(S), '$catch'(G, C, R, S).
 '$catch'(G, _, _, _) :-
     '$barrier'(Before), '$newest'(Frame), call(G), '$leave'(Frame, Before).
 '$catch'(_, C, R, S) :- '$thrown', '$ask', '$caught'(C, R, S).
@@ -742,13 +745,13 @@ throw(_) :- '$throw'(error(instantiation_error, _)).
 
 | Goal in line | Meaning |
 |---|---|
-| `'$top'(S)` | `S` is the end of the side area, as an integer |
+| `'$in_findall'(S)` | `S` is the `findall/3` that runs and began last (Section 11), as an integer |
 | `'$barrier'(B)` | `B` is the choice point that was the newest when the clause was called |
 | `'$newest'(F)` | `F` is the newest choice point now. In `'$catch'` that is its own, made for its second clause |
 | `'$leave'(F, B)` | If `F` is still the newest choice point, the goal has no other answer: remove `F`. Otherwise do nothing |
 | `'$thrown'` | Fail if no term is thrown: the goal has simply failed |
 | `'$ask'` | Section 8.3, for the thrown term |
-| `'$ball'(E, S)` | `E` is the thrown term, back in the heap. The side area ends at `S` again, which also removes the answers of every `findall/3` that was left. `WORDS.error := 0` |
+| `'$ball'(E, S)` | `E` is the thrown term, back in the heap. The side area ends behind the answers of `S` again, which removes every `findall/3` that the error has ended. `S` is the one that runs. `WORDS.error := 0` |
 
 ### 10.2 Which `catch/3` is still running
 
@@ -811,9 +814,28 @@ findall(T, G, L) :- '$side'(S), '$findall'(T, G, L, S).
 '$collected'(L, S) :- '$answers'(R, S), L = R.
 ```
 
-`'$side'(S)` writes two words at the end of the side area, where the end of the list has to be written and the list itself, `[]`. `'$push'` appends one copy. When `G` has no more answers, the second clause brings the whole list back at once.
+`'$side'(S)` writes four words at the end of the side area (`FINDALL` in `src/machine.ts`):
 
-A `findall/3` inside of the goal of another one writes behind the answers that the outer one has so far, and takes its part away before the outer one goes on. An error inside of the goal leaves answers in the side area. The `catch/3` that takes the error resets the area to its own `S`.
+| Word at `S` | Name | What it is |
+|---:|---|---|
+| 0 | `around` | The `findall/3` in whose goal this one runs |
+| 1 | `end` | The end of the answers of this one. Behind it stands the next `findall/3` inside its goal, or a term that is thrown |
+| 2 | `last` | Where the end of the list has to be written |
+| 3 | `list` | The list of the answers, at first `[]` |
+
+`'$push'` appends one copy. When `G` has no more answers, the second clause brings the whole list back at once, and the `findall/3` around it is the one that runs again.
+
+A `findall/3` inside of the goal of another one writes behind the answers that the outer one has so far, and takes its part away before the outer one goes on. So those that run form a stack. Only an error can end one of them early. The side area begins with two words of the same form for the program itself: outside of every `findall/3` nothing belongs into the area.
+
+**An error must keep some answers and remove others.** In `findall(X, catch((X = 1 ; X = 2 ; throw(a)), a, X = 3), L)` the goal of the `catch/3` has given two answers, and they wait in the side area when it throws. They belong to a `findall/3` around the `catch/3`, which goes on, so `L` is `[1,2,3]`. In `catch(findall(X, (q(X) ; throw(a)), _), a, true)` the answers belong to one inside, which is over. `catch/3` cannot note where the area ends when it begins, because in the first example the answers came later. It notes **which** `findall/3` it runs in. That one is the same for as long as the `catch/3` can be entered again, and word 1 says where its answers end now.
+
+```text
+ '$push'(x, S):     cell := $copy(x);   S.last^ := LIS cell;   S.last := cell + 4;   S.end := WORDS.side
+ '$ball'(E, S):     E := $fetch(WORDS.error, S.end);   WORDS.findall := S;   WORDS.error := 0
+ '$answers'(R, S):  R := $fetch(S.list, S);            WORDS.findall := S.around
+```
+
+My design noted the end, and gave `[3]` for the first example. The review found it, after 2,100 random programs had not (Section 21.3).
 
 `'$no_list'` tests the third argument first, as the standard asks. It stops after as many steps as the heap has list cells, because a longer list contains itself.
 
@@ -863,7 +885,7 @@ The collector, the copies and the errors are functions in Mid. WebAssembly, x86-
 | WebAssembly, native | The areas are address space. Pages that are never touched need no memory. |
 | All | A clause keeps its values in registers across the call in the cold block of an expression. The backends save registers at the entry of a function, also when only a cold block needs them. Section 15.2 has the cost. |
 
-`scripts/10-rv32.ts` ran 80 random programs on the RV32 emulator with a collection at every call: 79 agree with the reference. One was skipped, as the comparison does with programs that the reference cannot finish or that build terms which contain themselves. It is run by hand and is not part of `npm test`.
+`scripts/10-rv32.ts` ran 80 random programs on the RV32 emulator with a collection at every call: all agree with the reference. It is run by hand and is not part of `npm test`.
 
 ## 14. Why native `tak` became slower in the last ticket
 
@@ -881,7 +903,7 @@ The collector, the copies and the errors are functions in Mid. WebAssembly, x86-
 | 32 | 1,778 | 1,778 |
 | 48 | 1,794 | 1,801 |
 
-This was measured on the laptop (Tiger Lake). The timing machine has another processor, so there the same cause is likely but not shown. For this ticket it has a consequence: **a difference of 3% between two versions says nothing if each was built once.** `scripts/05-cost.ts` therefore builds each version four times, with all code moved by 0, 16, 32 and 48 bytes, and compares the least with the least and the greatest with the greatest.
+This was measured on the laptop (Tiger Lake). The timing machine has another processor, so there the same cause is likely but not shown. For this ticket it has a consequence: **a difference of 3% between two versions says nothing if each was built once.** The request on uu for this ticket builds each version once, because the user asked for no more measurements than needed. So Section 15.2 takes a difference in machine code seriously only from about 5% on, and looks at the instructions as well.
 
 ## 15. What it costs
 
@@ -906,48 +928,77 @@ Bytes of optimized WebAssembly (`scripts/03-size.ts`). "Predicates" are the prog
 
 ### 15.2 Speed
 
-Native x86-64 on the laptop (`scripts/05-cost.ts native 8`), against the version before the ticket. The instructions repeat to 0.03%. The cycles are the least and the greatest of four places in memory; other programs were running, so differences of about 3% say nothing:
+`scripts/16-before-and-after.ts` compares five versions: the app before the ticket (`0fcee33`), with the collector alone (`4a5192a`), and now, the last two also with the option `collect: false`. So the columns show the collector and the errors separately. These programs never collect; `first` is larger than what they write. They pay for the tests and not for collections.
 
-| Program | No collector: instructions | Cycles, least | Greatest | With it: instructions | Cycles, least | Greatest |
+Native x86-64, instructions for one run. They repeat to 0.03%:
+
+| Program | Before | Collector alone, `collect: false` | Collector alone | Now, `collect: false` | Now |
+|---|---:|---:|---:|---:|---:|
+| `nrev` | 28,994 | +0.0% | +2.0% | +0.0% | +3.0% |
+| `tak` | 8,059,796 | +0.0% | +1.3% | +4.5% | +5.9% |
+| `qsort` | 48,556 | +0.0% | +0.8% | +2.3% | +3.1% |
+| `queens` | 5,430,526 | +0.0% | +0.5% | +2.6% | +2.9% |
+| `deriv` | 8,948 | +0.2% | +1.1% | +0.2% | +0.9% |
+| `zebra` | 5,839,451 | +0.0% | +0.3% | +0.0% | +0.3% |
+| `primes` | 93,056 | 0.0% | +0.6% | +5.2% | +5.8% |
+
+RV32, cycles on the model of the ESP32-P4. These numbers are exact and repeat:
+
+| Program | Cycles before | Collector alone, `collect: false` | Collector alone | Now, `collect: false` | Now |
+|---|---:|---:|---:|---:|---:|
+| `nrev` | 31,860 | +0.1% | +2.2% | +0.1% | +1.6% |
+| `qsort` | 66,032 | -0.2% | +0.4% | +7.8% | +8.3% |
+| `deriv` | 17,681 | +0.1% | +0.7% | +0.2% | +0.7% |
+| `primes` | 115,810 | 0.0% | +2.5% | +14.4% | +14.9% |
+
+WebAssembly, instructions of V8's optimized code, without its first tier (`--no-liftoff`). The first tier counts calls, and V8 inlines more with these counts, so in normal use `nrev` needed only 25,703 before the ticket:
+
+| Program | Before | Collector alone, `collect: false` | Collector alone | Now, `collect: false` | Now |
+|---|---:|---:|---:|---:|---:|
+| `nrev` | 29,672 | +0.1% | +2.0% | +0.1% | +11.3% |
+| `tak` | 9,353,115 | +0.4% | +5.1% | +6.1% | +6.2% |
+| `qsort` | 52,246 | -0.1% | +2.8% | +1.8% | +1.9% |
+| `queens` | 5,925,958 | +0.1% | +4.2% | +2.2% | +2.7% |
+| `deriv` | 9,972 | +0.2% | +0.7% | +0.1% | +0.6% |
+| `zebra` | 6,741,402 | +4.4% | +1.8% | +4.3% | -0.3% |
+| `primes` | 102,409 | +0.7% | +3.3% | +3.9% | +5.7% |
+
+**Time**, on a reserved CPU of uu (request r12444, commit 4609b34, `gate/75-speed.ts`, `sources/prolog-002-speed.md`). The change after it only touches `findall/3`, which none of these programs calls:
+
+| Program | Machine code before, µs | Now | | WebAssembly before, µs | Now | |
 |---|---:|---:|---:|---:|---:|---:|
-| `nrev` | +0.0% | 1.001 | 1.013 | +2.0% | 0.993 | 1.045 |
-| `tak` | +4.5% | 1.054 | 0.992 | +5.9% | 1.067 | 1.007 |
-| `qsort` | +2.3% | 1.010 | 1.043 | +3.1% | 1.005 | 0.941 |
-| `queens` | +2.6% | 1.064 | 1.020 | +3.1% | 1.087 | 1.010 |
-| `deriv` | +0.2% | 0.999 | 0.983 | +1.1% | 1.005 | 0.986 |
-| `zebra` | +0.0% | 1.009 | 1.005 | +0.3% | 1.014 | 1.036 |
-| `primes` | +5.2% | 1.061 | 1.060 | +5.7% | 1.044 | 1.048 |
+| `nrev` | 1.59 | 1.66 | +4.4% | 1.72 | 2.08 | +21.1% |
+| `tak` | 536 | 544 | +1.5% | 706 | 750 | +6.2% |
+| `qsort` | 3.00 | 3.24 | +8.1% | 3.92 | 4.11 | +4.7% |
+| `queens` | 361 | 368 | +1.8% | 473 | 540 | +14.3% |
+| `deriv` | 0.653 | 0.652 | -0.1% | 0.78 | 0.784 | +0.5% |
+| `zebra` | 521 | 532 | +2.2% | 624 | 632 | +1.2% |
+| `primes` | 5.57 | 5.89 | +5.8% | 8.58 | 9.25 | +7.8% |
 
-WebAssembly, in instructions of V8's optimized code (`scripts/14-cost-wasm.ts`). I first measured the time. The same program (`queens`) gave 1.36 and then 1.02 of the old time, because other programs were running. So only the instructions are shown. Three counts of one version lie less than 1% apart, for `deriv` 9%:
+Six numbers are above 5%. My explanations, of which only the one for `nrev` was tested:
 
-| Program | Instructions before | Without the collector | With it |
-|---|---:|---:|---:|
-| `nrev` | 29,630 | +9.0% | +12.3% |
-| `tak` | 9,350,816 | +3.8% | +4.1% |
-| `qsort` | 52,158 | +2.1% | +4.2% |
-| `queens` | 5,919,538 | +1.4% | +4.4% |
-| `deriv` | 9,991 | +0.1% | +0.7% |
-| `zebra` | 6,753,136 | +4.1% | +1.6% |
-| `primes` | 102,377 | +4.1% | +6.2% |
+- **`nrev` on WebAssembly, +21%**: V8 does not inline `app/3` any more. See below.
+- **`queens` on WebAssembly, +14%**: it executes only 2.7% more instructions if V8 leaves out its first tier. In normal use V8 inlines by the counts of the first tier, so the likely cause is the one of `nrev`: one function less is inlined. Not examined.
+- **`primes`, +7.8% and +5.8%, and `tak` on WebAssembly, +6.2%**: this is what the counts of instructions say, 5.7%, 5.8% and 6.2%. The cause is the frame for the cold calls of arithmetic, described below.
+- **`qsort` as machine code, +8.1%**: 3.1% are instructions. The rest may be the place of a function in memory, which alone made 3% in Section 14. Each version was built only once here.
 
-RV32, on the model of the ESP32-P4 (`scripts/10-rv32.ts`). These numbers are exact and repeat:
+**The collector costs little on x86-64**: from 0.3% (`zebra`) to 3.0% (`nrev`). Its part in the hot code is one load and one comparison with a global instead of a constant for each call.
 
-| Program | Cycles before | Now | Factor |
-|---|---:|---:|---:|
-| `nrev` | 31,860 | 32,573 | 1.022 |
-| `qsort` | 66,032 | 71,374 | 1.081 |
-| `deriv` | 17,681 | 17,828 | 1.008 |
-| `primes` | 115,810 | 135,415 | 1.169 |
+**On WebAssembly `nrev` pays for V8's limits, not for new instructions.** V8 inlines a function into another one only if it has at most 500 bytes, and only while a budget lasts that depends on the whole module. Before the ticket, `app/3` had 499 bytes. V8 inlined it, and its most frequent caller is `app/3` itself. Now `app/3` has 513 bytes, and V8 does not. This can be shown with V8's options (one run of `nrev`, called as `bench`):
 
-These programs never collect; `first` is larger than what they write. So they pay for the tests and not for collections.
+| V8's options | Before | Collector alone, `collect: false` | Collector alone | Now, `collect: false` | Now |
+|---|---:|---:|---:|---:|---:|
+| none | 25,703 | 31,778 | 30,233 | 31,773 | 32,210 |
+| `--wasm-inlining-max-size=400` | 31,850 | 31,858 | 30,312 | 31,851 | 32,297 |
+| `--wasm-inlining-max-size=2000`, and a budget ten times as large | 24,092 | 24,034 | 23,417 | 24,069 | 23,697 |
 
-**The collector costs little on x86-64**: from 0.3% (`zebra`) to 1.9% (`nrev`) more instructions than the same version without it. Its part is one load and one comparison with a global instead of a constant for each call.
+If V8 inlines `app/3` in every version, or in none, no version needs more than 1.4% above the first column. So nothing in the generated code of `nrev` can be made cheaper to get the difference back. What would help is a loop in Mid: a clause whose last goal calls its own predicate could jump to the first block of the same function. Then no engine has to inline anything. That is an optimization for a ticket of its own.
 
-**On WebAssembly the ticket costs more**: up to 6% more instructions, and 12% for `nrev`. For `nrev`, `tak` and `primes`, most of that is there without the collector too. `nrev` has no arithmetic; its new code is the error for full memory in place of `unreachable`. V8 makes 8,300 bytes of code for `app/3` where it made 5,752, and the first instructions of the function are the same. I have not found out where the additional ones are executed. `zebra` needs fewer instructions with the collector than without it, so V8's own decisions play a part, probably about inlining. The time has to be measured on uu when the code is built.
+A second effect is smaller and has no fixed sign. V8 also unrolls and peels loops, and it decides by the size of whole functions. While I built this, two modules of `nrev` that differed only in `$full`, which never ran, and in the numbers of some symbols gave +2% and +12%. With `--no-wasm-loop-unrolling` both gave +3%.
 
-**Errors of arithmetic cost more than their tests.** The tests existed before; they led to `unreachable`. Now a function goes on behind a cold call, so the values that live there must survive it. The register allocator puts them into registers that every function must save for its caller, and the function saves these at its entry, on the hot path. On RV32 many predicates had no frame at all before.
+**Errors of arithmetic cost more than their tests.** The tests existed before; they led to `unreachable`. Now a function goes on behind a cold call, so the values that live there must survive it. The register allocator puts them into registers that every function must save for its caller, and the function saves these at its entry, on the hot path. On RV32 many predicates had no frame at all before. For `remove/3` of `primes`, x86-64 code saved one register at the entry before, and saves four now.
 
-I tried to keep these values in memory around the cold call, and to move the collector's call out of the entry (`sources/02-frames-aside.patch`):
+On the prototype I tried to keep these values in memory around the cold call, and to move the collector's call out of the entry (`sources/02-frames-aside.patch`). The second half is in the finished code now, as `$collect/n`. All numbers of this table are the prototype's:
 
 | Program | RV32 cycles, the design | With the patch | x86-64 instructions, the design | With the patch |
 |---|---:|---:|---:|---:|
@@ -972,6 +1023,7 @@ This helps on RV32. On x86-64 the instructions change by at most 1%, in both dir
 8. **`WORDS.error` is 0 exactly when no term is being thrown.** `'$thrown'` and `$no_more` read it.
 9. **A `catch/3` catches if and only if its continuation is in the chain.**
 10. **The query's variables are the first cells of the heap, in their order.** The host relies on it.
+11. **`WORDS.findall` is the innermost `findall/3` in the chain of continuations**, except while a term is thrown. Everything in the side area belongs to one that runs, or is the term that is thrown.
 
 ## 17. Failure behaviour and defects
 
@@ -1030,6 +1082,8 @@ All three are corrected in this ticket, in a commit of its own (`eca2379`), with
 | One generation | Collect only young cells | Needs to know which old cells refer to young ones. The trail knows only those older than `hb`. Worth a ticket when a program spends its time in collections |
 | Breadth-first copies | Recursion with a limit (step 5 of P4) | The limit would refuse terms that fit into memory |
 | Copies relative to a base, brought back by adding a number | Copy again on the way back | Twice the work, and `$copy` would need to know two areas |
+| `catch/3` notes the `findall/3` that it runs in | It notes the end of the side area | Loses answers that came later (Section 11) |
+| | Look for a `findall/3` along the chain, between the error and the `catch/3` | The chain has it only while its goal runs. When the heap has no room for the answers, it does not |
 | Find the catcher along the chain | Mark the choice point when the `catch/3` is left | The mark would have to be undone when the run goes back into the goal |
 | | A register for the newest running `catch/3` | Every environment and choice point would have to save it |
 | `$eval` gets the expression as a term | A table from places in the code to expressions | A second description of each expression. Building the term is code that exists |
@@ -1138,6 +1192,7 @@ The steps were built in this order, with one commit each for steps 1 to 4, one f
 | `trailBytes` | An option | Gone. The trail and the marking stack have room for the worst case |
 | `rem` | Not in the design | One line in the fast code, one in `$eval`. It came up in the review |
 | Conformance table | 131 of 210 | 132: the 17 rows of P4, and `X is -7 rem 2` |
+| A `findall/3` in the side area | Two words; `catch/3` notes the end of the area | Four words; `catch/3` notes the `findall/3` (Section 11) |
 | Parameters of `collector` | Eight, one after the other | One object, `CollectorOptions` |
 
 ## 21. Tests
@@ -1161,20 +1216,20 @@ The steps were built in this order, with one commit each for steps 1 to 4, one f
 
 **No program may be left out in silence.** Until now `test/random.ts` skipped a program without a word when the engine ended with `out of bounds`. In the stress mode this is exactly what a missing root leads to. The new comparison accepts one reason on the side of the engine, a term that contains itself, and counts every program that it leaves out with the reason.
 
-The prototype agrees with the reference on 2,094 random programs and errors, and 4,372 collections agree with the host's collector (`sources/12-random.txt`). The programs that are missing in the table were left out, each with a reason in the file: the reference gives up, or a term contains itself.
+The finished code agrees with the reference on 2,087 of 2,100 random programs, and 4,954 collections agree with the host's collector (`scripts/06-random.ts`, `sources/12-random.txt`). The other 13 programs were left out, each with a reason in the file: the reference gives up, a term contains itself, or a run has no end.
 
 | Mode | Engine | Seed | Programs without goals as terms | With them | Collections compared |
 |---|---|---:|---:|---:|---:|
-| watch | wasm | 202 | 197 of 200 | 199 of 200 | 4,283 |
-| normal | wasm | 201 | 293 of 300 | 300 of 300 | - |
-| few | wasm | 203 | 198 of 200 | 200 of 200 | 89 |
-| stress | mid | 206 | 39 of 40 | 40 of 40 | - |
-| stress | native | 204 | 152 of 160 | 159 of 160 | - |
-| normal | native | 205 | 157 of 160 | 160 of 160 | - |
+| watch | wasm | 302 | 195 of 200 | 199 of 200 | 4,678 |
+| normal | wasm | 301 | 345 of 350 | 350 of 350 | - |
+| few | wasm | 303 | 197 of 200 | 199 of 200 | 276 |
+| stress | native | 304 | 159 of 160 | 160 of 160 | - |
+| normal | native | 305 | 99 of 100 | 100 of 100 | - |
+| stress | mid | 306 | 39 of 40 | 40 of 40 | - |
 
 ### 21.3 Do the tests find the mistakes?
 
-`scripts/07-planted-mistakes.ts` leaves out one thing at a time and counts which tests notice. There are 20 random programs of each kind, and 26 fixed programs that were written for these mistakes. "11 of 16" means that the comparison was ended after 16 programs, because three of them ran without an end and had to be stopped.
+**On the prototype**, `scripts/07-planted-mistakes.ts` left out one thing at a time and counted which tests noticed. There were 20 random programs of each kind, and 26 fixed programs that were written for these mistakes. "11 of 16" means that the comparison was ended after 16 programs, because three of them ran without an end and had to be stopped.
 
 | Left out or changed | Random programs of 20 without goals as terms | of 20 with them | the same, each collection compared with the host's | Fixed programs |
 |---|---:|---:|---:|---|
@@ -1208,8 +1263,20 @@ The prototype agrees with the reference on 2,094 random programs and errors, and
 
 Two things follow for the tests of this ticket:
 
-- **Random programs are not enough.** Several mistakes are noticed by none of the 60. Random programs are small, they seldom make a deep recursion, and they seldom leave a variable that only a choice point can still read. For each row of the table there has to be a fixed program. The generator gets these situations in steps 5 and 12, and the table is made again.
+- **Random programs are not enough.** Several mistakes are noticed by none of the 60. Random programs are small, they seldom make a deep recursion, and they seldom leave a variable that only a choice point can still read. For each row of the table there has to be a fixed program.
 - **Answers are not enough.** Some mistakes only waste memory: a choice point that is marked before its trail, an entry that stays, `HB`. They show only when the memory is compared.
+
+**On the finished code** this was repeated for 22 of now 34 mistakes with the app's own tests (`scripts/15-planted-in-the-app.ts`, `sources/17-planted-in-the-app.txt`). The run was ended before the others; for these the table above is all there is. Two things were wrong with the tests, and one with the design:
+
+- A goal that finds no room for its body: no test failed when it gave up instead of beginning again. The program for it collected too early, so the goal had room.
+- `'$ask'` in front of a thrown term: no test failed without it, because in all of them the heap had room. The term has to be older than the `catch/3`.
+- While I looked for these programs I found that errors for full memory pile up (Section 8.1).
+
+All three have a fixed program now, and each fails when the mistake is planted.
+
+**One mistake was in the design, and no test or random program found it**: an error that is caught inside of a `findall/3` removed its answers (Section 11). The coordinator found it by reading the code. The random programs had 0 differences in 400 even after I put the shape into the places where a `findall/3` already stood, because such a list seldom reaches an answer of the program. Now every program has a predicate `s/1` with this shape, and its answer is always one of the program: with the mistake, each of 10 runs of 40 programs finds a difference.
+
+ For each of the 22, at least one of the app's fixed tests fails.
 
 ### 21.4 Tests that change
 
@@ -1232,13 +1299,12 @@ On the prototype, 11 of the app's tests failed. I looked at each failure: all of
 
 - The table of live words is the most fragile part. Each later change to chunks or environments (P5, P6, P9) has to keep it right. The stress mode is the protection, so new predicates have to go into the random generator.
 - `$copy` changes the source while it runs. An engine that is stopped in the middle, by a signal or by `close`, leaves it changed. Today nothing interrupts a run.
-- The native numbers come from a laptop. The timing machine has to repeat them (`gate/`, as in CTK-PROLOG-001).
 
 **Decided in the review, 2026-12-24.** (1) The app gets no special code for frames. A ticket for the backends is proposed to the user, and its author starts from `packages/backend/src/rv32/wrapsplit.ts`, which already keeps some paths free of a frame. (2) The textbook is corrected in a commit of its own, with tests. (3) Together with P5. (4) First in this ticket: `main` has had the defect since before phase 1, with the default sizes, too (`sources/07-heap-overrun-by-returns.txt` of CTK-LOGIC-002).
 
 **Questions that were open for the review**
 
-1. **The frame for cold blocks.** On RV32, `primes` is 17% slower. Proposal: a ticket for the backends (Section 15.2), and no special code in `apps/prolog`.
+1. **The frame for cold blocks.** On RV32, `primes` is 15% slower. Proposal: a ticket for the backends (Section 15.2), and no special code in `apps/prolog`.
 2. **The three mistakes of the textbook** (Section 17.2). Proposal: correct `logic/textbook/lib/05.js` in a commit of its own.
 3. **`$unify`, `$eval` and `$body` call themselves.** With the marking stack's area there is now a place for a stack of their own, but a collection never runs at that time, so it is free. It would remove the limit of Section 8.2. Proposal: together with P5, which adds `copy_term/2`, `compare/3` and others with the same question.
 4. **The heap test at returns is a defect on `main`.** Proposal: step 1 goes into the pull request of phase 1, or first into this one.
@@ -1261,9 +1327,13 @@ A label marked `cold` is laid out behind the other blocks. A loop's head has to 
 | File | What to read it for |
 |---|---|
 | `apps/prolog/src/machine.ts` | Areas, registers, `Emit` |
-| `apps/prolog/src/compile.ts` | `entry`, `body`, `choose`, `save`, `retry`, `inline` |
+| `apps/prolog/src/compile.ts` | `entry`, `test`, `collecting`, `body`, `choose`, `save`, `retry`, `inline`, `number` |
+| `apps/prolog/src/collect.ts` | Sections 6 and 7 |
+| `apps/prolog/src/side.ts` | Sections 9 and 10 |
 | `apps/prolog/src/goals.ts` | `$body`, `$row`, the symbol table |
 | `apps/prolog/src/library.ts` | The predicates that are written in Prolog |
+| `apps/prolog/test/collect.test.ts`, `errors.test.ts` | One fixed program for each root and each rule of this guide |
+| `apps/prolog/test/collector.ts` | The collector once more, with sets and maps |
 | `apps/prolog/test/random.ts` | The generator of programs, and the comparison |
 | `logic/textbook/lib/05.js`, `10.js` | The reference; the book's own collector (Chapter 10) |
 | `sources/01-prototype.patch` | The whole design as running code |
@@ -1271,14 +1341,17 @@ A label marked `cold` is laid out behind the other blocks. A loop's head has to 
 ### 23.3 Commands
 
 ```sh
-T=ttmp/2026/12/24/CTK-PROLOG-002--prolog-garbage-collection-and-errors-that-a-program-can-catch
-$T/scripts/00-prototype.sh /some/new/dir && cd /some/new/dir
+cd ttmp/2026/12/24/CTK-PROLOG-002--prolog-garbage-collection-and-errors-that-a-program-can-catch
 run() { node --conditions=ctk-source --stack-size=4000 "$@"; }
-run p7/08-example.ts                       # every value of the examples
-run p7/06-random.ts watch 1 100            # random programs, every collection compared
-run p7/04-limits.ts native                 # Section 8.2
-run p7/07-planted-mistakes.ts 20           # Section 21.3, about 20 minutes
-npm test -w apps/prolog                    # in the repository itself
+run scripts/08-example.ts                  # every value of the examples
+run scripts/06-random.ts watch 1 100       # random programs, every collection compared
+run scripts/04-limits.ts native            # Section 8.2
+run scripts/16-before-and-after.ts native  # Section 15.2; also size, wasm, rv32, time
+npm test -w apps/prolog                    # in the root of the repository
+
+# Section 21.3, about 40 minutes for each third
+BASE=HEAD PATCH=none scripts/00-prototype.sh /some/new/dir && cd /some/new/dir
+run p7/15-planted-in-the-app.ts 25 0/3
 ```
 
 ### 23.4 Outputs
@@ -1299,6 +1372,11 @@ npm test -w apps/prolog                    # in the repository itself
 | [10-size.txt](../sources/10-size.txt) | Bytes of the seven programs |
 | [11-rv32.txt](../sources/11-rv32.txt) | RV32: random programs and cycles |
 | [12-random.txt](../sources/12-random.txt) | Random programs against the reference |
-| [13-planted-mistakes.txt](../sources/13-planted-mistakes.txt) | Which tests notice which mistake |
-| [14-cost-native.txt](../sources/14-cost-native.txt) | Cycles of the seven programs as machine code, for the design and for the patch |
-| [15-cost-wasm.txt](../sources/15-cost-wasm.txt) | Instructions of the seven programs as WebAssembly |
+| [13-planted-mistakes.txt](../sources/13-planted-mistakes.txt) | Which tests noticed which mistake in the prototype |
+| [14-cost-native.txt](../sources/14-cost-native.txt) | The prototype: cycles of the seven programs as machine code, for the design and for the patch |
+| [15-cost-wasm.txt](../sources/15-cost-wasm.txt) | The prototype: instructions of the seven programs as WebAssembly |
+| [16-cost.txt](../sources/16-cost.txt) | The finished code: size, instructions and RV32 cycles of five versions |
+| [17-planted-in-the-app.txt](../sources/17-planted-in-the-app.txt) | Which of the app's tests notice which mistake |
+| [prolog-002-speed.md](../sources/prolog-002-speed.md) | Times on uu, before and now (r12444) |
+| [18-iso-errors-and-long-runs.txt](../sources/18-iso-errors-and-long-runs.txt) | The coordinator's check of the finished code |
+| [versions](../sources/versions) | The app before the ticket (`0fcee33`) and with the collector alone (`4a5192a`), for `16-before-and-after.ts` |

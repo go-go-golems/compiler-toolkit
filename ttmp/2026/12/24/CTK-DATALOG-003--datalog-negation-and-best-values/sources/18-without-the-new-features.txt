@@ -1,0 +1,47 @@
+Programs without `not`, `min` and `max`: before this ticket, before the fix, and after it
+========================================================================================
+
+1. Times on uu. Each run is a `timing` request with the items datalog-first and datalog-thirty of 04-timed.sh of
+   CTK-LOGIC-002: scripts 18-first-evaluation.ts (medians of 9) and 17-thirty.ts (medians of 45) of CTK-DATALOG-002.
+   before = 86832aa (ctk/logic-002, phase 1), now = deb7287, fixed = the first version of the fix (one key per new row
+   where there were seven), final = the second one (the holders in the table of rows).
+   In the runs before and now took turns; fixed and final came after them. In milliseconds.
+
+           two recursive goals    same generation     path, linear     30 insertions
+            indexed    delta     indexed  delta     indexed  delta     all   generated
+before 1       1384     1447         673    700         461    457     4.09    3.84
+before 2       1354     1419         672    692         466    459     3.96    3.74
+before 3       1366     1436         661    689         460    459     4.07    3.80
+now 1          1476     1544         756    790         542    535     4.03    3.82
+now 2          1460     1527         759    779         532    533     3.98    3.77
+now 3          1463     1527         760    785         538    534     3.93    3.70
+fixed 1        1295     1354         518    554         325    325     3.99    3.76
+fixed 2        1300     1356         520    540         325    324     3.92    3.67
+fixed 3        1303     1354         513    545         325    322     3.96    3.69
+final 1        1237     1303         506    524         310    313     3.96    3.73
+final 2        1236     1302         507    527         315    309     3.88    3.61
+final 3        1237     1298         508    526         311    313     3.91    3.67
+
+   Clocks 3790 to 3799 MHz before and after each item; the other CPUs of the group idle (at most 0.9 %).
+
+2. Text keys built in one first evaluation (counted in tupleKey and prefixKey), indexed and delta
+   (before / now / final; the probes of the indexes are among them)
+   path, two recursive goals    3,169,044 / 3,239,695 / 2,836,414     3,166,123 / 3,236,774 / 2,833,493
+   same generation                998,939 / 1,313,293 /   639,823     1,094,657 / 1,409,011 /   735,541
+   path, linear                   644,952 /   961,880 /   317,661       644,952 /   961,880 /   317,661
+
+3. Instructions on the laptop: python3 scripts/18-without-the-new-features.py ../datalog-003-before .   (final)
+
+   million instructions each                         before       now
+   first:path, two recursive goals:indexed          12095.7   11387.6    -5.9 %
+   first:path, two recursive goals:delta            12400.1   11701.2    -5.6 %
+   first:same generation:indexed                     4377.2    3414.6   -22.0 %
+   first:same generation:delta                       4548.8    3578.8   -21.3 %
+   first:path, linear:indexed                        2826.5    1944.5   -31.2 %
+   first:path, linear:delta                          2844.8    1954.7   -31.3 %
+   batches:path, linear:insertions                    177.0     120.7   -31.8 %
+   batches:path, linear:removals                     2970.8    1945.3   -34.5 %
+   linear:path, linear:open                           269.0     263.5    -2.0 %
+   linear:path, linear:insertions                     288.0     275.6    -4.3 %
+   compile:same generation:mid                         24.2      24.2    +0.1 %
+   compile:same generation:program                     0.56      0.62   +11.3 %

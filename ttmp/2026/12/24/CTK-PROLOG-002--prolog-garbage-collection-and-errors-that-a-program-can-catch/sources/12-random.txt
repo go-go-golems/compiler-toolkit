@@ -1,6 +1,8 @@
-watch, wasm, seed 202: 197 of 200 programs with clauses and 199 of 200 with goals as terms agree (218 answers, 116 errors). Skipped: {"the reference gives up":3} and {"a term that contains itself cannot be printed":1}; 4283 collections compared, 61753 of 67186 cells kept; 246 s
-normal, wasm, seed 201: 293 of 300 programs with clauses and 300 of 300 with goals as terms agree (325 answers, 184 errors). Skipped: {"the reference gives up":7} and {}; 0 collections compared, 0 of 0 cells kept; 146 s
-few, wasm, seed 203: 198 of 200 programs with clauses and 200 of 200 with goals as terms agree (219 answers, 121 errors). Skipped: {"the reference gives up":2} and {}; 89 collections compared, 3445 of 5064 cells kept; 214 s
-stress, mid, seed 206: 39 of 40 programs with clauses and 40 of 40 with goals as terms agree (33 answers, 19 errors). Skipped: {"the reference gives up":1} and {}; 0 collections compared, 0 of 0 cells kept; 8 s
-stress, native, seed 204: 152 of 160 programs with clauses and 159 of 160 with goals as terms agree (177 answers, 87 errors). Skipped: {"the reference gives up":8} and {"no end":1}; 0 collections compared, 0 of 0 cells kept; 178 s
-normal, native, seed 205: 157 of 160 programs with clauses and 160 of 160 with goals as terms agree (177 answers, 83 errors). Skipped: {"the reference gives up":3} and {}; 0 collections compared, 0 of 0 cells kept; 224 s
+| Engine | Mode | Seed | Without goals as terms | Left out | With them | Left out | Answers | Errors | Collections compared | s |
+|---|---|---:|---:|---|---:|---|---:|---:|---|---:|
+| wasm | watch | 302 | 195 of 200 | {"the reference gives up":5} | 199 of 200 | {"a term that contains itself cannot be printed":1} | 384 | 141 | 4678: 62162 of 67452 cells kept | 165 |
+| wasm | normal | 301 | 345 of 350 | {"the reference gives up":5} | 350 of 350 | {} | 603 | 250 |  | 302 |
+| wasm | few | 303 | 197 of 200 | {"the reference gives up":3} | 199 of 200 | {"no end":1} | 460 | 145 | 276: 4934 of 6010 cells kept | 189 |
+| native | stress | 304 | 159 of 160 | {"the reference gives up":1} | 160 of 160 | {} | 310 | 113 |  | 281 |
+| native | normal | 305 | 99 of 100 | {"the reference gives up":1} | 100 of 100 | {} | 212 | 74 |  | 172 |
+| mid | stress | 306 | 39 of 40 | {"the reference gives up":1} | 40 of 40 | {} | 106 | 28 |  | 28 |

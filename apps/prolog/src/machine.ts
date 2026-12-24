@@ -47,10 +47,16 @@ export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
 
 /**
  * Words of the first page: the term that is thrown, or 0; the end of the notes in the log; the end of the side area; the
- * bytes that the next collection has to make free; how many collections there were; the next free row of the symbol table and
- * the next free text (names.ts); whether the texts are in their buckets; and up to 255 arguments of a call.
+ * bytes that the next collection has to make free; how many collections there were; the findall/3 that
+ * runs and began last; the next free row of the symbol table and the next free text (names.ts); whether the texts are in their
+ * buckets; and up to 255 arguments of a call.
  */
-export const WORDS = { error: 16, noted: 20, side: 24, want: 28, collections: 32, nextRow: 36, nextText: 40, indexed: 44, args: 64 };
+export const WORDS = { error: 16, noted: 20, side: 24, want: 28, collections: 32, findall: 36, nextRow: 40, nextText: 44, indexed: 48, args: 64 };
+/**
+ * A findall/3 that runs, in the side area: the one around it; the end of its answers; where the end of their list has to be
+ * written; and the list. The area begins with the first two words for the program itself.
+ */
+export const FINDALL = { around: 0, end: 4, last: 8, list: 12, size: 16 };
 /** bytes of a note: the number of the function, E, CP, B, TR and H */
 export const NOTE = 24;
 

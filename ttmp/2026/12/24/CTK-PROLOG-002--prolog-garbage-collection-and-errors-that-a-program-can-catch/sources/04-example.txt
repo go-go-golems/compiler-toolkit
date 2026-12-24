@@ -7,133 +7,141 @@ pick(_, K, Z) :- K = none, Z = K.
 step.
 end(Y, Y). 
 ?- go(Z).
-symbols 65536  heap 131072  env 327680  choice 458752  log 589824  sides 589824  bits 720896  counts 731140  trail 786432  end 1179648  info 1114112
+symbols 65536  heap 65536  env 262144  choice 393216  log 524288  sides 524288  bits 655360  counts 665604  trail 720896  info 1048576  end 1114112
 
 collection 1, before: arguments 0  H heap 17  E env 4  CP pick/3 1.1  B choice 9  TR trail 2
-  heap   0     131133  STR heap 15
+  heap   0      65597  STR heap 15
   heap   1         43  functor p/2
   heap   2         23  integer 1
   heap   3         39  integer 2
-  heap   4     131093  STR heap 5
+  heap   4      65557  STR heap 5
   heap   5         43  functor p/2
   heap   6         39  integer 2
   heap   7         23  integer 1
-  heap   8     131109  STR heap 9
+  heap   8      65573  STR heap 9
   heap   9         43  functor p/2
   heap  10         23  integer 1
   heap  11         39  integer 2
-  heap  12     131125  STR heap 13
+  heap  12      65589  STR heap 13
   heap  13       4123  functor tried/1
-  heap  14     131104  REF heap 8
+  heap  14      65568  REF heap 8
   heap  15       8219  functor r/1
-  heap  16     131136  REF heap 16
+  heap  16      65600  REF heap 16
   env   0          0  slot 0 go/1 1.1
   env   1          0  slot 0 go/1 1.1
-  env   2     131136  REF heap 16
-  env   3     131104  REF heap 8
-  env   4     327680  REF env 0
-  env   5          5  STR 4
-  choice   0          4  slot 4 $no_more
+  env   2      65600  REF heap 16
+  env   3      65568  REF heap 8
+  env   4     262144  REF env 0
+  env   5         11  functor p/0
+  choice   0         10  LIS 8
   choice   1          0  slot 0 go/1 1.1
   choice   2          0  slot 0 go/1 1.1
-  choice   3     786432  REF trail 0
-  choice   4     131072  REF heap 0
-  choice   5     327688  REF env 2
-  choice   6     131072  REF heap 0
-  choice   7     131120  REF heap 12
-  choice   8     131104  REF heap 8
-  choice   9          3  atom p
-  choice  10     327680  REF env 0
-  choice  11          5  STR 4
-  choice  12     786432  REF trail 0
-  choice  13     131124  REF heap 13
-  choice  14     327688  REF env 2
-  trail   0     131120  REF heap 12
-  trail   1     131072  REF heap 0
+  choice   3     720896  REF trail 0
+  choice   4      65536  REF heap 0
+  choice   5     262152  REF env 2
+  choice   6      65536  REF heap 0
+  choice   7      65584  REF heap 12
+  choice   8      65568  REF heap 8
+  choice   9          6  LIS 4
+  choice  10     262144  REF env 0
+  choice  11         11  functor p/0
+  choice  12     720896  REF trail 0
+  choice  13      65588  REF heap 13
+  choice  14     262152  REF env 2
+  trail   0      65584  REF heap 12
+  trail   1      65536  REF heap 0
 
 collection 1, after marking and the trail: arguments 0  H heap 17  E env 4  CP pick/3 1.1  B choice 9  TR trail 2
-  heap   0 *      131133  STR heap 15
+  heap   0 *       65597  STR heap 15
   heap   1            43  functor p/2
   heap   2            23  integer 1
   heap   3            39  integer 2
-  heap   4        131093  STR heap 5
+  heap   4         65557  STR heap 5
   heap   5            43  functor p/2
   heap   6            39  integer 2
   heap   7            23  integer 1
-  heap   8 *      131109  STR heap 9
+  heap   8 *       65573  STR heap 9
   heap   9 *          43  functor p/2
   heap  10 *          23  integer 1
   heap  11 *          39  integer 2
-  heap  12 *      131120  REF heap 12
+  heap  12 *       65584  REF heap 12
   heap  13          4123  functor tried/1
-  heap  14        131104  REF heap 8
+  heap  14         65568  REF heap 8
   heap  15 *        8219  functor r/1
-  heap  16 *      131136  REF heap 16
+  heap  16 *       65600  REF heap 16
   the word of bits: 11001111100000001
   trail   0          0  slot 0 go/1 1.1
-  trail   1     131072  REF heap 0
-  trail   2     131109  STR heap 9
+  trail   1      65536  REF heap 0
+  trail   2      65573  STR heap 9
   choice points: TR 1
 
 collection 1, after it: arguments 0  H heap 8  E env 4  CP pick/3 1.1  B choice 9  TR trail 1
-  heap   0     131097  STR heap 6
-  heap   1     131081  STR heap 2
+  heap   0      65561  STR heap 6
+  heap   1      65545  STR heap 2
   heap   2         43  functor p/2
   heap   3         23  integer 1
   heap   4         39  integer 2
-  heap   5     131092  REF heap 5
+  heap   5      65556  REF heap 5
   heap   6       8219  functor r/1
-  heap   7     131100  REF heap 7
+  heap   7      65564  REF heap 7
   env   0          0  slot 0 go/1 1.1
   env   1          0  slot 0 go/1 1.1
-  env   2     131100  REF heap 7
-  env   3     131076  REF heap 1
-  env   4     327680  REF env 0
-  env   5          5  STR 4
-  choice   0          4  slot 4 $no_more
+  env   2      65564  REF heap 7
+  env   3      65540  REF heap 1
+  env   4     262144  REF env 0
+  env   5         11  functor p/0
+  choice   0         10  LIS 8
   choice   1          0  slot 0 go/1 1.1
   choice   2          0  slot 0 go/1 1.1
-  choice   3     786432  REF trail 0
-  choice   4     131072  REF heap 0
-  choice   5     327688  REF env 2
-  choice   6     131072  REF heap 0
-  choice   7     131092  REF heap 5
-  choice   8     131104  REF heap 8
-  choice   9          3  atom p
-  choice  10     327680  REF env 0
-  choice  11          5  STR 4
-  choice  12     786432  REF trail 0
-  choice  13     131096  REF heap 6
-  choice  14     327688  REF env 2
-  trail   0     131072  REF heap 0
+  choice   3     720896  REF trail 0
+  choice   4      65536  REF heap 0
+  choice   5     262152  REF env 2
+  choice   6      65536  REF heap 0
+  choice   7      65556  REF heap 5
+  choice   8      65568  REF heap 8
+  choice   9          6  LIS 4
+  choice  10     262144  REF env 0
+  choice  11         11  functor p/0
+  choice  12     720896  REF trail 0
+  choice  13      65560  REF heap 6
+  choice  14     262152  REF env 2
+  trail   0      65536  REF heap 0
 
 answers r(p(1,2)) ; none
 
 == the table of live words of this program
-  slot  0  record at 1114152  [0, 4, 8, 0]  go/1 1.1
-  slot  1  record at 1114168  [0, 4, 12, 0]  go/1 1.2
-  slot  2  record at 1114152  [0, 4, 8, 0]  pick/3 1.1
-  slot  3  record at 1114136  [12, 8, 12, 0]  pick/3 or 2 #0
-  slot  4  no record                         $no_more
-  slot  5  record at 1114184  [0, 0]  $answer
+  slot  0  record at 1048640  [0, 4, 8, 0]  go/1 1.1
+  slot  1  record at 1048656  [0, 4, 12, 0]  go/1 1.2
+  slot  2  record at 1048640  [0, 4, 8, 0]  pick/3 1.1
+  slot  3  no record                         $query/1
+  slot  4  no record                         go/1
+  slot  5  no record                         swap/2
+  slot  6  record at 1048624  [12, 8, 12, 0]  pick/3 or 2 #0
+  slot  7  no record                         pick/3
+  slot  8  no record                         step/0
+  slot  9  no record                         end/2
+  slot 10  no record                         $no_more
+  slot 11  record at 1048672  [0, 0]  $answer
 
 == the copy of a term that is shared and contains itself: ?- L = [V, f(V, T), f(V, T)], T = g(T), findall(L, true, [_])
 answers 1
-  sides   0     589836  REF sides 3
-  sides   1     589834  LIS sides 2
-  sides   2     589842  LIS sides 4
-  sides   3         19  atom []
-  sides   4     589840  REF sides 4
+  sides   2     589824  REF sides 0
+  sides   3     589900  REF sides 19
+  sides   4     589852  REF sides 7
   sides   5     589850  LIS sides 6
-  sides   6     589857  STR sides 8
-  sides   7     589870  LIS sides 11
-  sides   8       8235  functor f/2
-  sides   9     589840  REF sides 4
-  sides  10     589877  STR sides 13
-  sides  11     589848  REF sides 6
-  sides  12         19  atom []
-  sides  13      12315  functor g/1
-  sides  14     589877  STR sides 13
+  sides   6     589858  LIS sides 8
+  sides   7         19  atom []
+  sides   8     589856  REF sides 8
+  sides   9     589866  LIS sides 10
+  sides  10     589873  STR sides 12
+  sides  11     589886  LIS sides 15
+  sides  12       8235  functor f/2
+  sides  13     589856  REF sides 8
+  sides  14     589893  STR sides 17
+  sides  15     589864  REF sides 10
+  sides  16         19  atom []
+  sides  17      12315  functor g/1
+  sides  18     589893  STR sides 17
 
 == catch/3: the calls, the newest environment, the newest choice point
 
@@ -212,4 +220,4 @@ error late
   throw/1                      E 0   CP $answer        B 0   trail 1  H 7
 
 == the area behind a call: how many bytes the areas have with the default sizes
-symbols 65536  heap 1114112  env 68222976  choice 85000192  log 101777408  sides 101777408  bits 118554624  counts 121176068  trail 123338752  end 212926464  info 212860928
+symbols 65536  heap 65536  env 67174400  choice 83951616  log 100728832  sides 100728832  bits 117506048  counts 120127492  trail 122290176  info 211812352  end 211877888

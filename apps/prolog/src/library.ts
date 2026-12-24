@@ -102,7 +102,7 @@ once(G) :- call(G), !.
 throw(E) :- nonvar(E), !, '$throw'(E).
 throw(_) :- '$throw'(error(instantiation_error, _)).
 
-catch(G, C, R) :- '$top'(S), '$catch'(G, C, R, S).
+catch(G, C, R) :- '$in_findall'(S), '$catch'(G, C, R, S).
 '$catch'(G, _, _, _) :- '$barrier'(Before), '$newest'(Frame), call(G), '$leave'(Frame, Before).
 '$catch'(_, C, R, S) :- '$thrown', '$ask', '$caught'(C, R, S).
 '$caught'(C, R, S) :- '$ball'(E, S), '$handle'(E, C, R).

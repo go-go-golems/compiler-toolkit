@@ -1,8 +1,8 @@
 // How deep a term may be nested before a function of the machine that calls itself fills the host's stack, and what happens
-// then: $unify (all arguments but the last), $eval and $body. In the copy that 00-prototype.sh makes:
-//   node --conditions=ctk-source --stack-size=4000 p7/09-depth.ts
-import { answers, compile, engines, optimize, readGoal, readProgram, Uncaught, writeq } from '../apps/prolog/src/index.ts';
-import { conjuncts } from '../apps/prolog/src/reader.ts';
+// then: $unify (all arguments but the last), $eval and $body.
+//   node --conditions=ctk-source --stack-size=4000 scripts/09-depth.ts
+import { answers, compile, engines, optimize, readGoal, readProgram, Uncaught, writeq } from '../../../../../../apps/prolog/src/index.ts';
+import { conjuncts } from '../../../../../../apps/prolog/src/reader.ts';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 

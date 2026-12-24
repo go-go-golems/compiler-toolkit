@@ -1,0 +1,9 @@
+seed 1: {
+  programs: 303,
+  functions: 11550,
+  'with other operations': Set(2) { 'begin', 'update' },
+  batches: 900,
+  rows: 36936,
+  'Wasm bytes before': 1943354,
+  'and after': 2007477
+}

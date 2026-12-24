@@ -89,7 +89,7 @@ export function compare(engine: keyof typeof engines, seed: number, count: numbe
 }
 
 // ---------------------------------------------------------------------------------------------------- goals that are terms
-/** Programs in layers again, as texts, with goals that are terms, call/N, missing predicates, errors, catch/3, findall/3, and a recursion r/3. */
+/** Programs in layers again, as texts, with goals that are terms, call/N, missing predicates, errors, catch/3, findall/3, a recursion r/3, and answers s/1 that wait. */
 export function sources(next: () => number): () => { source: string; goal: string } {
   const int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]): T => xs[int(xs.length)];
   const list = (n: number, f: () => string) => Array.from({ length: n }, f);
@@ -149,7 +149,10 @@ export function sources(next: () => number): () => { source: string; goal: strin
     // Most of the recursion only builds terms, on the way down and on the way back, so that it seldom fails at once.
     const some = (n: number) => list(int(n), () => next() < .3 ? goal(2, 1) : `${pick(vs)} = ${term(2)}`), head = (x: string) => next() < .8 ? x : term(1);
     out.push(`r(0, ${head('X')}, ${head('Y')}).`, `r(N, ${head('X')}, ${head('Y')}) :- ${['N > 0', ...next() < .5 ? ['!'] : [], 'M is N - 1', ...some(2), `r(M, ${term(2)}, ${term(2)})`, ...some(3)].join(', ')}.`);
-    return { source: out.join('\n'), goal: `p3(${['A', 'B', 'C'].slice(0, arity.p3).join(', ')})` };
+    // Answers of findall/3 wait while the run goes back into a catch/3, and there it throws. What s/1 collects is always an answer of the program.
+    const caught = (d: number): string => `catch(( ${pick(vs)} = ${term(1)} ; ${d && next() < .5 ? caught(d - 1) : goal(1, 1)} ; ${pick(['throw(a)', 'X is a', goal(1, 1)])} ), ${pick(['_', 'a', 'E'])}, ( ${goal(1, 1)} ))`;
+    out.push(`s(L) :- findall(${term(2)}, ( ${next() < .3 ? `${goal(1, 1)}, ` : ''}${caught(1)}${next() < .3 ? `, ${caught(0)}` : ''} ), L).`);
+    return { source: out.join('\n'), goal: `( s(A) ; p3(${['A', 'B', 'C'].slice(0, arity.p3).join(', ')}) )` };
   };
 }
 
@@ -164,7 +167,8 @@ const most = 30;
 export function expected(p: Program): string[] | string {
   const system = new Prolog.System({ limit: 20000 }), goals = collected(p.goals), lines = written({ ...p, goals }).split('\n?- ');
   try { system.load(p.clauses.length ? lines[0] : ''); } catch { return 'refused by the reference'; }
-  const run = system.ask(lines.at(-1)!, { answers: most });
+  let run: ReturnType<typeof system.ask>;
+  try { run = system.ask(lines.at(-1)!, { answers: most }); } catch (e) { if (!/cyclic term/.test((e as Error).message)) throw e; return 'a term that contains itself'; }
   if (run.end === 'stopped') return 'no end';
   const values = run.answers.map(a => a.filter(([name]) => name === 'R').map(([, t]) => t));
   if (values.flat().some(hasCycle)) return 'a term that contains itself';

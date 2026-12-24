@@ -1,9 +1,9 @@
-// The examples of the design guide, on the prototype: the whole memory before, during and after one collection; the copy of a
-// term; and the choice points and environments while catch/3 runs. In the copy that 00-prototype.sh makes:
-//   node --conditions=ctk-source --stack-size=4000 p7/08-example.ts
-import { answers, compile, engines, readGoal, readProgram, trace, Uncaught, writeq } from '../apps/prolog/src/index.ts';
-import type { Compiled } from '../apps/prolog/src/index.ts';
-import { conjuncts } from '../apps/prolog/src/reader.ts';
+// The examples of the design guide: the whole memory before, during and after one collection; the copy of a
+// term; and the choice points and environments while catch/3 runs.
+//   node --conditions=ctk-source --stack-size=4000 scripts/08-example.ts
+import { answers, compile, engines, readGoal, readProgram, trace, Uncaught, writeq } from '../../../../../../apps/prolog/src/index.ts';
+import type { Compiled } from '../../../../../../apps/prolog/src/index.ts';
+import { conjuncts } from '../../../../../../apps/prolog/src/reader.ts';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 
@@ -57,8 +57,9 @@ title('the copy of a term that is shared and contains itself: ?- L = [V, f(V, T)
 {
   const c = make('t :- L = [V, S, S], S = f(V, T), T = g(T), findall(L, u, _). u.', 't', {}), e = engines.wasm(c.program, c.at.end);
   console.log('answers', answers(c, e, 1).length);
-  const m = e.memory(); let top = 0; while (m.getInt32(c.at.sides + 4 * top, true)) top++;
-  area(c, m, 'sides', 0, top);
+  const m = e.memory(); let top = 2;                                    // behind the two words for the program itself
+  while (m.getInt32(c.at.sides + 4 * top, true)) top++;
+  area(c, m, 'sides', 2, top - 2);
 }
 
 title('catch/3: the calls, the newest environment, the newest choice point');

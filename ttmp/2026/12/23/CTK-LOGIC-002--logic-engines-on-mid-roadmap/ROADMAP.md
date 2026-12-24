@@ -159,7 +159,7 @@ The guide's "Rules for every brief" (§18) applies, together with [AGENTS.md](..
 
 1. **Comparison first.** Connect the reference and see it fail before writing the feature. Add the feature to the random generator, so it occurs together with the others.
 2. **Look at the trial first**, if there is one for the package ([how](reference/02-experiments.md)). The patches are in [sources/trials](sources/trials/README.md).
-3. **Final verdict.** Work inside the two apps reaches no shared compiler code, so it ends with a narrowed checkpoint on x86-64 and AArch64. P1 is the exception: it removes two unused names in `packages/backend`, so phase 1 gets the full `pr` verdict. Run `npm run gate -- plan checkpoint --base origin/main` to see what that reaches.
+3. **Testing (changed on 2026-12-24 by the user: no more than needed while building, the big testing at the end).** A ticket runs targeted tests while it is built, and ends with one `npm test` of its app, one minute of random programs and one `timing` request. It sends no checkpoint. Phases 2 and 3 share one pull request. The coordinator then does the big testing once, on the merged tree: long random runs, all planted mistakes, `npm run rv32`, the gate's full verdict on x86-64 and AArch64, and GitHub's CI. Phase 1 got the full `pr` verdict (r12294).
 4. **Test counts** in `.gate.d/10-suites-packages.ts` rise with the tests: 40 for Datalog and 82 for Prolog after phase 1.
 5. **RV32 emulator tests** are a command of their own, never part of `npm test`.
 6. **Speed** is reported, not gated. Programs that do not use a new feature are measured before and after, alternately, in one process.

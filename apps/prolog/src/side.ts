@@ -5,7 +5,7 @@ import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { IMM, LIS, STR } from './cells.ts';
 import type { Symbols } from './cells.ts';
-import { CHOICE, ENV, G, library, unboxed } from './machine.ts';
+import { CHOICE, ENV, FINDALL, G, library, unboxed } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
 
 export interface Side {
@@ -17,9 +17,9 @@ export interface Side {
   full: number;
   /** (formal) -> 0: throw error(Formal, _) */
   error: number;
-  /** (term, S) -> 1: the answer is the last one in the list at S; or 0 if there is no room, and the error is thrown */
+  /** (term, S) -> 1: the answer is the last one of the findall/3 at S; or 0 if there is no room, and the error is thrown */
   push: number;
-  /** (from, S) -> what stands from `from` to the end of the side area is in the heap now, at the old top, and the area ends at S */
+  /** (from, end) -> what stands from `from` to the end of the side area is in the heap now, at the old top, and the area ends at `end` */
   fetch: number;
 }
 /** words that are always free behind the side area, for the error that it is full */
@@ -147,17 +147,17 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
     c.ret(c.call(f.throw, c.add(h, STR)));
   });
 
-  // Two words stand at S: where the end of the list has to be written, and the list.
   define('push', (c, x, s) => {
     const cell = c.call(f.copy, x), full = c.cold(() => c.label('full'));
     c.need(cell, full);
-    c.store(c.load(s), c.add(cell, LIS));
-    c.store(s, c.add(cell, 4));
+    c.store(c.load(s, FINDALL.last), c.add(cell, LIS));
+    c.store(s, c.add(cell, 4), FINDALL.last);
+    c.store(s, c.word(at.side), FINDALL.end);
     c.ret(c.i(1));
     c.bind(full);
     c.ret(c.call(f.full));
   });
-  define('fetch', (c, from, s) => {
+  define('fetch', (c, from, last) => {
     const { b } = c, to = c.get(G.h), end = c.word(at.side), by = b['i32.sub'](to, from);
     c.loop('cell', [from], ([a], out) => {
       c.branchOut(c.eq(a, end), out);
@@ -166,7 +166,7 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
       return [c.add(a, 4)];
     });
     c.set(G.h, c.add(end, by));
-    c.setWord(at.side, s);
+    c.setWord(at.side, last);
     c.ret(to);
   });
   return f;

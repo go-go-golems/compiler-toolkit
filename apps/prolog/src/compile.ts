@@ -24,7 +24,7 @@ import { goals as goalFunctions } from './goals.ts';
 import type { Goals } from './goals.ts';
 import { BOUND } from './library.ts';
 import { link, split } from './link.ts';
-import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, G, integer, library, MARGIN, NOTE, program, unboxed } from './machine.ts';
+import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, library, MARGIN, NOTE, program, unboxed } from './machine.ts';
 import type { Needs, Options } from './machine.ts';
 import { names as nameFunctions, SYM, tables } from './names.ts';
 import { side } from './side.ts';
@@ -317,25 +317,28 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         c.call(out.throw, build(c, s, x));
         return c.goto(thrown);
       case '$thrown/0': return c.need(c.word(at.error), fail);
-      case '$top/1': return match(c, s, r, x, boxed(c, c.word(at.side)), fail);
-      case '$side/1': {                                   // an empty list of answers, and where its end is
-        const start = c.word(at.side);
+      case '$in_findall/1': return match(c, s, r, x, boxed(c, c.word(at.findall)), fail);
+      case '$side/1': {                                   // a findall/3 begins, without answers
+        const start = c.word(at.side), end = c.add(start, FINDALL.size);
         c.branchOut(b['i32.gt_u'](start, c.i(at.bits - 128)), full);
-        c.store(start, c.add(start, 4));
-        c.store(start, c.i(symbols.constant('[]')), 4);
-        c.setWord(at.side, c.add(start, 8));
+        for (const [word, x] of [[FINDALL.around, c.word(at.findall)], [FINDALL.end, end], [FINDALL.last, c.add(start, FINDALL.list)], [FINDALL.list, c.i(symbols.constant('[]'))]] as const) c.store(start, x, word);
+        c.setWord(at.findall, start);
+        c.setWord(at.side, end);
         return match(c, s, r, x, boxed(c, start), fail);
       }
       case '$push/2': return c.need(c.call(out.push, build(c, s, x), unboxed(c, build(c, s, y))), thrown);
       // The call behind this goal finds room for everything from a place in the side area on.
       case '$ask/0': return ask(c, s.h, b['i32.sub'](c.word(at.side), c.word(at.error)), full);
       case '$ask/1': return ask(c, s.h, b['i32.sub'](c.word(at.side), unboxed(c, build(c, s, x))), full);
-      case '$answers/2': case '$ball/2': {                // the list at S, or the term that is thrown, moves into the heap
-        const to = unboxed(c, build(c, s, y)), from = key === '$ball/2' ? c.word(at.error) : c.add(to, 4);
+      // The answers of the findall/3 at S move into the heap, or the term that is thrown does. Then S is the findall/3 around the
+      // catch/3. What stands behind its answers belongs to those that the error has ended.
+      case '$answers/2': case '$ball/2': {
+        const at0 = unboxed(c, build(c, s, y)), caught = key === '$ball/2';
         c.set(G.h, s.h);
-        const first = c.call(out.fetch, from, to);
+        const first = c.call(out.fetch, caught ? c.word(at.error) : c.add(at0, FINDALL.list), caught ? c.load(at0, FINDALL.end) : at0);
         s.h = c.get(G.h);
-        if (key === '$ball/2') c.setWord(at.error, c.i(0));
+        c.setWord(at.findall, caught ? at0 : c.load(at0, FINDALL.around));
+        if (caught) c.setWord(at.error, c.i(0));
         return match(c, s, r, x, c.load(first), fail);
       }
       case '$room/1': return ask(c, s.h, b['i32.shr_u'](build(c, s, x), c.i(1)), full);      // so many elements of a list: 8 bytes each
@@ -651,7 +654,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       c.store(bottom, c.i(x), offset);
     for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
     if (trace) c.setWord(at.noted, c.i(at.log));
-    for (const [word, x] of [[at.error, 0], [at.side, at.sides], [at.want, 0], [at.collections, 0]]) c.setWord(word, c.i(x));
+    for (const [word, x] of [[at.error, 0], [at.findall, at.sides], [at.sides + FINDALL.end, at.sides + 8], [at.side, at.sides + 8], [at.want, 0], [at.collections, 0]]) c.setWord(word, c.i(x));
     c.set(G.max, c.i(stress ? 0 : Math.min(at.env - MARGIN, at.heap + 4 * first)));
     for (const x of xs) c.store(x, x);
     c.set(G.h, h);

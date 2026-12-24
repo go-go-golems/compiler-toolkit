@@ -1,0 +1,8 @@
+all pairs, 400 nodes, 4,000 edges
+  as designed           165 ms (135 to 216)    254820 dead rows, 64 MB
+  without origins       166 ms (145 to 215)    254820 dead rows, 60 MB
+  always a new row      172 ms (146 to 196)    423870 dead rows, 64 MB
+two recursive goals, 150 nodes, 1,500 edges
+  as designed           147 ms (137 to 194)     17434 dead rows, 64 MB
+  without origins       157 ms (122 to 180)     17434 dead rows, 60 MB
+  always a new row      285 ms (260 to 356)     68805 dead rows, 64 MB

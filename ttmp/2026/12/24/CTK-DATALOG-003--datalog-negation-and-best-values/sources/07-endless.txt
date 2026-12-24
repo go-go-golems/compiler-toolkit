@@ -1,0 +1,20 @@
+a circle that improves
+  two nodes                                 database    3.69  the min improves without end, each time around dist(b) -> dist(a) -> dist(b)
+  two nodes                                 Wasm         102  the min improves without end, each time around dist(b) -> dist(a) -> dist(b)
+  one of 400 nodes, 4,000 edges, from one   database      51  the min improves without end, each time around dist(n5) -> dist(n6) -> dist(n7) -> dist(n5)
+  one of 400 nodes, 4,000 edges, from one   Wasm          69  the min improves without end, each time around dist(n7) -> dist(n5) -> dist(n6) -> dist(n7)
+  the same, all pairs                       Wasm         400  the min improves without end, each time around dist(n82,n5) -> dist(n82,n6) -> dist(n82,n7) -> dist(n82,n5)
+  100 nodes, 1,000 edges, all pairs         database    3242  the min improves without end, each time around dist(n7,n7) -> dist(n7,n5) -> dist(n7,n6) -> dist(n7,n7)
+  100 nodes, 1,000 edges, all pairs         Wasm          83  the min improves without end, each time around dist(n39,n6) -> dist(n39,n7) -> dist(n39,n5) -> dist(n39,n6)
+  a circle of 1,000 nodes, 1 less each time database      37  the min improves without end, each time around dist(n49) -> dist(n50) -> dist(n51) -> dist(n52) -> dist(n53) -> dist(n54) -> dist(n55) -> … 993 more - …
+  a circle of 1,000 nodes, 1 less each time Wasm          76  the min improves without end, each time around dist(n25) -> dist(n26) -> dist(n27) -> dist(n28) -> dist(n29) -> dist(n30) -> dist(n31) -> … 993 more - …
+  two recursive goals                       database    8.19  the min improves without end, each time around dist(b,b) -> dist(b,b)
+  two recursive goals                       Wasm          30  the min improves without end, each time around dist(b,a) -> dist(b,a)
+no circle, but many rounds
+  a line of 1000 edges, each -1             database      16  ends, 1001 rows, 1001 rounds
+  a line of 1000 edges, each -1             Wasm          60  ends, 1001 rows, 16 ms in generated code
+  a line of 20000 edges, each -1            database     379  ends, 20001 rows, 20001 rounds
+  a line of 20000 edges, each -1            Wasm         254  ends, 20001 rows, 138 ms in generated code
+a relation without a value in the middle of the circle: it is found once, so the value starts anew
+  no error                                  database    0.17  ends, 1 rows, 3 rounds
+  no error                                  Wasm          49  ends, 1 rows, 0.17 ms in generated code

@@ -9,7 +9,7 @@ export default (g: GateConfig) => {
     ...t,
     what: 'timed runs of the logic engines, one item per script',
     workspaces: ['apps/datalog', 'apps/prolog'],
-    inputs: { ...t.inputs, paths: [...t.inputs.paths, 'ttmp/2026/12/23/**'] },
+    inputs: { ...t.inputs, paths: [...t.inputs.paths, 'ttmp/2026/12/23/**', 'ttmp/2026/12/24/**'] },
     list: ['bash', script, 'items', '{args}'],
     argv: ['bash', script, 'measure', '{label}', '{commit}', '{item}'],
     results: { ...t.results, files: ['{label}.md', '{label}.state.txt'] },

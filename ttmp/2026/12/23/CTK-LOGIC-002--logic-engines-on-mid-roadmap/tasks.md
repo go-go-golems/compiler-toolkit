@@ -16,22 +16,29 @@
 - [x] P1 RV32 engine (CTK-PROLOG-001)
 - [x] P2 Reader, writer, programs as text (CTK-PROLOG-001)
 - [x] P3 Library, cuts in control constructs, call/N (CTK-PROLOG-001)
-- [ ] Pull request for phase 1: verdict `pr`, GitHub CI
+- [x] Pull request for phase 1: verdict `pr`, GitHub CI ([#141](https://github.com/go-go-golems/compiler-toolkit/pull/141), r12294), merged 2026-12-24
 - [x] Vault reports for CTK-DATALOG-002 and CTK-PROLOG-001
+- [x] Vault report for phase 1 as a whole
 
 ## Phase 2: robust core
 
-- [ ] D3 Negation (CTK-DATALOG-003)
-- [ ] D4 min and max (CTK-DATALOG-003)
-- [ ] P7 Garbage collection (CTK-PROLOG-002)
-- [ ] P4 throw, catch/3, arithmetic errors, findall/3 (CTK-PROLOG-002)
+- [x] D3 Negation (CTK-DATALOG-003)
+- [x] D4 min and max (CTK-DATALOG-003)
+- [x] P7 Garbage collection (CTK-PROLOG-002)
+- [x] P4 throw, catch/3, arithmetic errors, findall/3 (CTK-PROLOG-002)
+- [x] Vault report for CTK-DATALOG-003
+- [x] Vault report for CTK-PROLOG-002
+- [ ] Vault report for phase 2 as a whole
 
 ## Phase 3: usable languages
 
-- [ ] D5 Removal by height, in the database (CTK-DATALOG-004)
+- [x] D5 Removal by height, in the database (CTK-DATALOG-004)
 - [ ] P5 Built-in predicates (CTK-PROLOG-003)
 - [ ] P6 Clauses that change (CTK-PROLOG-003)
-- [ ] Decide whether phase 4 is worth it
+- [x] Vault report for CTK-DATALOG-004
+- [ ] Vault reports for CTK-PROLOG-003 (two parts) and phase 3 as a whole
+- [ ] Big testing of phases 2 and 3 on the merged tree, then one pull request
+- [x] Decide whether phase 4 is worth it: yes, the user, 2026-12-24 ("continue all the way to phase 4")
 
 ## Phase 4: untried features
 
@@ -43,3 +50,12 @@
 ## Phase 5: on demand
 
 - [ ] P10 Interpreter for stored clauses (CTK-PROLOG-006)
+
+Phase 4 ends with a report for each ticket and one for the phase, too.
+
+## Proposals for the user, not started
+
+- A predicate whose last goal calls itself becomes a loop in Mid. `nrev` as Wasm lost 21% because V8 no longer inlines `app/3` (513 bytes, and the limit is 500).
+- Registers that only a rare error path needs are saved there and not at the beginning of the function (`packages/backend/src/rv32/wrapsplit.ts` is a start for RV32). `primes` lost 5.8% as native code.
+- Floating-point numbers in Prolog: 14 rows of the conformance table.
+- P10, an interpreter for stored clauses, if a real program needs it.

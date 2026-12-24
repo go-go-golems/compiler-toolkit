@@ -18,7 +18,7 @@
 - [x] P3 Library, cuts in control constructs, call/N (CTK-PROLOG-001)
 - [x] Pull request for phase 1: verdict `pr`, GitHub CI ([#141](https://github.com/go-go-golems/compiler-toolkit/pull/141), r12294), merged 2026-12-24
 - [x] Vault reports for CTK-DATALOG-002 and CTK-PROLOG-001
-- [ ] Vault report for phase 1 as a whole
+- [x] Vault report for phase 1 as a whole
 
 ## Phase 2: robust core
 
@@ -32,10 +32,11 @@
 
 ## Phase 3: usable languages
 
-- [ ] D5 Removal by height, in the database (CTK-DATALOG-004)
+- [x] D5 Removal by height, in the database (CTK-DATALOG-004)
 - [ ] P5 Built-in predicates (CTK-PROLOG-003)
 - [ ] P6 Clauses that change (CTK-PROLOG-003)
-- [ ] Vault reports for CTK-DATALOG-004, CTK-PROLOG-003 (two parts) and phase 3 as a whole
+- [x] Vault report for CTK-DATALOG-004
+- [ ] Vault reports for CTK-PROLOG-003 (two parts) and phase 3 as a whole
 - [ ] Big testing of phases 2 and 3 on the merged tree, then one pull request
 - [x] Decide whether phase 4 is worth it: yes, the user, 2026-12-24 ("continue all the way to phase 4")
 

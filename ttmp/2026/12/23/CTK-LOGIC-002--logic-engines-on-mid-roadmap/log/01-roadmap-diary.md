@@ -371,3 +371,30 @@ Removals by height get their heights from the order of the rows in the tables, s
 ### Why
 
 - A repair that may cost as much as a restart is never more than twice as expensive as the better choice. With 0.6 the random graphs of the guide take 10.4 s, with 0.4 they take 15.7 s.
+
+## Step 17: CTK-DATALOG-004 is accepted, and phase 1 has its report
+
+Removals by height are built (`2bea4a2`), reviewed and merged. The report on phase 1 as a whole is written. Its author read all sources again and found statements of mine that were wrong.
+
+### What I did
+
+- Read `repair.ts` and the changes to the evaluator, the database and the plans. No finding.
+- Ran my own evaluators against the finished code. The output is in `sources/10-removals-finished.txt`.
+  - `scripts/06`, seed 131: 346 programs, 2,007 batches, 755 removals. `scripts/09`, seed 31: 503 programs, 1,946 batches. No difference.
+  - `scripts/11` is new: graphs with 30 to 60 nodes, up to 60 batches each, against breadth-first search and Dijkstra. Seeds 1 and 2: 307 databases, 18,312 batches, 33,077 repairs, 20,923 that gave up. No wrong row and no wrong list of changes.
+- Read both articles, looked at their figures, and published them.
+- Left the slow case for later: a batch that removes half of the facts takes 231 ms instead of 27.8. The attempt costs at most about one computation of the old version, and `{ repair: 0 }` avoids it. CTK-DATALOG-005 has to answer the same question for linear memory, so it gets both.
+
+### What didn't work
+
+- `scripts/11` failed three times before it checked anything: `compiler.get('program')`, `insert` and `rows()` are the right names, and I had guessed others.
+
+### Corrections
+
+- **Step 9 says that r12118 passed. That is wrong.** All required items were fine, but the server's verdict was FAIL, because six recommended items did not run in time. r12294, on the final tree, is the PASS that counted for the merge.
+- The README of `apps/prolog` said that AArch64 code is not run. The gate runs all 82 tests on AArch64. Corrected.
+- Two review comments on #141 were open when I merged it, and I had not looked for any. One is a real defect: the reader turns `'a""b'` into `a"b`. CTK-PROLOG-003 fixes it. The other one is not a defect.
+
+### What I learned
+
+- Before a pull request is called ready, its review comments have to be read, not only its checks.

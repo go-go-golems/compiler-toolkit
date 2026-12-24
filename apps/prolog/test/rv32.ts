@@ -9,6 +9,8 @@ import { PROGRAMS } from '../bench/programs.mjs';
 import { ask, MANY } from './conform.ts';
 import { compare, compareGoals } from './random.ts';
 import { load, text } from './reference.ts';
+import { besideTextbook, run } from './tables.ts';
+import { compareWaiting } from './waiting.ts';
 
 const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18 };
 const names = Object.keys(PROGRAMS).filter(name => name !== 'tak');                        // minutes on the emulator
@@ -38,6 +40,15 @@ test('50 random programs with goals that are terms: the answers and errors of th
 
 test('arguments that have no register', () => {
   assert.deepEqual(ask(MANY.program, MANY.goals, { engine: rv32 }), ask(MANY.program, MANY.goals));
+});
+
+test('random programs with tables, and with goals that wait, beside the book; and both in one program', () => {
+  const { questions, rows } = besideTextbook(21, 6, [{ engine: 'rv32' as 'wasm' }]), { compared, left } = compareWaiting('rv32', 22, 20);
+  assert(questions > 30 && rows > 200 && compared > 15 && left > 10, JSON.stringify({ questions, rows, compared, left }));
+  const both = `:- table on/1, open/2.
+    edge(a, b). edge(b, c). edge(c, a). edge(c, d).   on(X) :- freeze(Z, on(Z)), on(Z), edge(Z, X).   on(a).   open(X, Y) :- dif(X, Y).
+    question(on, X, on(X)).   question(caller, X, ( dif(X, a), on(X) )).   question(open, x, open(_, 1)).\n`;
+  assert.deepEqual([...run(both, { engine: 'rv32' as 'wasm' }).rows], [...run(both).rows]);
 });
 
 test('a full area is an error of the program', () => {

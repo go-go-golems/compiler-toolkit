@@ -405,3 +405,9 @@ src/run.ts a diode at rest has the slope of 0 V
       const rise = Math.exp((v(e.a) - v(e.b)) / vt);
 --
       const rise = 1;
+====
+src/compile.ts the key plane asks for a plane kernel, whatever it holds
+--
+        : s.plane
+--
+        : 'plane' in s

@@ -100,6 +100,54 @@ A part with three ends takes a control `g` beside its ends `a` and `b`, and its 
 
 A small signal sees only these slopes. `slopesOf(parts, volts)` returns them, for diodes too, at the voltages where the circuit rests, as the knobs that a plane kernel asks for.
 
+This program finds where a stage with one transistor rests, and how much louder it makes a quiet tone. Two kernels serve all three transistors.
+
+```js
+import {
+  compiler, Engine, knobsOf, respond, simulate, slopesOf,
+} from '@go-go-golems/ctk-circuit';
+
+// 9 V, 10 kΩ at the collector, 1 kΩ at the emitter
+const names = ['0', 'in', 'base', 'out', 'emitter', 'supply'];
+const npn = { Is: 1e-14, bf: 200, br: 2, va: 75 };
+const parts = [
+  { kind: 'V', a: 1, b: 0, v: 'signal' },
+  { kind: 'V', a: 5, b: 0, v: 9 },
+  { kind: 'C', a: 1, b: 2, v: 100e-9 },
+  { kind: 'R', a: 3, b: 2, v: 1e6 },
+  { kind: 'R', a: 5, b: 3, v: 10e3 },
+  { kind: 'R', a: 4, b: 0, v: 1e3 },
+  { kind: 'Q', a: 3, b: 4, g: 2, v: npn },
+];
+const engine = (opts, plane) => {
+  const g = compiler({ net: { names, parts }, opts, plane });
+  return new Engine(g.get('opt').kernel, g.get('wasm'));
+};
+const time = engine({ probe: names.slice(1) });
+const plane = engine({ probe: ['out'] }, true);
+
+const stage = (bf) => {
+  npn.bf = bf; // a knob: nothing is compiled again
+  const knobs = knobsOf(parts);
+  // a second of silence gives the voltages where it rests
+  const o = { fs: 8000, n: 8000 };
+  const { out } = simulate(time, [knobs], { V0: () => 0 }, o);
+  const rest = [0, ...out[0].map((v) => v.at(-1))];
+  // around them, the gain for a quiet tone of 440 Hz
+  const small = { ...knobs, ...slopesOf(parts, rest) };
+  const s = { re: [0], im: [2 * Math.PI * 440] };
+  const [[re, im]] = respond(plane, [small], s);
+  return [rest[3], Math.hypot(re[0], im[0])];
+};
+for (const bf of [50, 200, 800]) {
+  const [volts, gain] = stage(bf);
+  console.log(bf, volts.toFixed(2), gain.toFixed(2));
+}
+// 50 6.14 8.83
+// 200 3.71 9.34
+// 800 2.17 9.48
+```
+
 ## In a page
 
 Options decide what is folded in. `live(part, index)` says which values stay adjustable (all of them by default), `fixed: { fs, q }` folds in the step rate and the integration rule. The generated text keeps to 66 columns ([`fold.ts`](src/fold.ts)), because people read it.
@@ -118,7 +166,7 @@ A kernel imports nothing. `exp`, `log` and `sin` are written once over an abstra
 - **Small signals** ([`compile.test.ts`](test/compile.test.ts)): a stage at rest, fed with a tenth of a millivolt in time, has the gain and phase that the plane kernel gives with its slopes.
 - **The rest** ([`compile.test.ts`](test/compile.test.ts)): what a request computes, what a page learns without compiling, where values are placed, and the last digits of `exp`, `log` and `sin`.
 
-`npm run test:gpu -w apps/circuit` runs the shaders of all twenty-four circuits on Chrome's software adapters and compares the numbers they write with 64-bit WebAssembly. It needs Playwright, which the repository does not install ([`gpu.mjs`](test/gpu.mjs) says how). `npm run -s bench -w apps/circuit` reports times and gates nothing.
+`npm run test:gpu -w apps/circuit` runs the shaders of all twenty-four circuits on Chrome's software adapters and compares the numbers they write with 64-bit WebAssembly. It needs a browser, which `npm ci` does not install ([`gpu.mjs`](test/gpu.mjs) says how). `npm run -s bench -w apps/circuit` reports times and gates nothing.
 
 ## Limits
 

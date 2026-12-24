@@ -239,19 +239,23 @@ The planner preview used npm run -s gate -- plan checkpoint --base 1c3b9de. For 
 
 **Inferred user intent:** The same as in step 2.
 
-**Commits:** af8be6d, b15ea5c
+**Commits:** af8be6d, b15ea5c, a9cd3de
 
 ### What I did
 
 - Merged main (SQLite, computed goto, the meaning checks). Its merge of the planner's fixtures was right: `npm run plans:update -w tools/gate` changes nothing.
 - The shaders had only seen linear circuits. To run the new parts through them I needed their slopes at rest, and with those every circuit has a frequency response. So `circuits.test.ts` compares all twenty-four over frequency now, and `random.test.ts` compares two hundred random circuits that way. The reference measures its slopes by differences.
+- Merged main again when pull request 136 and the logic applications were in (7bb2556). Six files had conflicts, each because both sides had added something. The 13 places in `front.ts` and `net.ts`, where the last review fixes are, were broken again on the merged code. The other outputs in `sources/` are from b15ea5c.
+- Gave the README a program with one transistor, from its circuit to its gain.
 
 ### What failed
 
 - One of the first 300 random stages was refused: `signs: the rules fired 10000 times in k_plane (the last was sub-out): they may not terminate`. The kernel has 460 values. Minus signs move outward in this pass, and two that meet were left for the next round. Until then every rule above them moved both, one after the other. With `neg(neg(x)) → x` in the same pass that kernel takes 761 firings, and four low-pass stages with feedback 235 instead of 7,455. My first version moved all rules about signs into the pass. That changed the order in which they meet, and the current of a diode's companion source lost its name in the listing.
+- The version on main refuses circuits without transistors for the same reason, though rarely: over frequency, one of the first 3,000 random circuits (seed 2339).
 - A pivot of a plane kernel was tried with slopes within a decade of 1 µS or 100 µS. A closed diode has 1 pS and a transistor that is wide open 0.1 S. They are tried over eleven decades now. On 1,200 random circuits the largest difference from the reference fell from 1.3·10⁻⁶ to 1.1·10⁻⁷ of the peak.
 - Two triodes in a row were off by 2.7·10⁻⁵ over frequency. The compiler gave a plate a trace of 1 nS, which helps Newton's method and which `slopesOf` passed on. It is 1 pS now, as for diodes. What was left came from the reference, which had such a trace between grid and plate, where the tube multiplies it by its gain.
 - In 32 bits a volume control at zero is off by up to 1 %. The output is what two numbers differ by that are 10⁵ times larger. No single order of elimination is right for both ends of the knob, so the test compares nothing with less than a thousandth of the loudest setting, and the README says so.
+- The README's new program first gave zeros. It asked for a kernel over time with `plane: undefined`, and the compiler only looked whether the key was there. It looks at the value now.
 
 ### What a reviewer should look at
 

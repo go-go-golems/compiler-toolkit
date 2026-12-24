@@ -41,6 +41,15 @@ test('a request computes what it depends on, once', () => {
   assert.equal(g.runs('wasm'), 0);
 });
 
+test('a kernel over time, unless plane is true', () => {
+  const net = filter(1e3, 1e-7);
+  const kind = (plane?: any) =>
+    ck.compiler({ net, opts, plane }).get('opt').kernel.shape.kind;
+  assert.deepEqual([undefined, false, true].map(kind), [
+    'time', 'time', 'plane',
+  ]);
+});
+
 test('one kernel serves every circuit of the same structure', () => {
   const slow = filter(10e3, 1e-6);
   const fast = filter(1e3, 1e-8);

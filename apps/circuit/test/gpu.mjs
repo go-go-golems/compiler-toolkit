@@ -7,10 +7,11 @@
 // circuit. Diodes, transistors and tubes take part with their
 // slopes where the circuit rests.
 //
-// Chrome's software adapters are enough. Playwright is not a
-// dependency of this repository:
+// Chrome's software adapters are enough. Playwright comes with the
+// repository's textbooks, a browser for it does not:
 //
-//   npm i --no-save playwright && npm run test:gpu -w apps/circuit
+//   npx playwright install chromium
+//   npm run test:gpu -w apps/circuit
 //
 // CHROME names another browser than the one Playwright brings.
 import { createServer } from 'node:http';

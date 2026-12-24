@@ -30,7 +30,7 @@ noticed src/netlist.ts: a stamp for the wrong half of a floating coil. 5 tests f
 noticed src/front.ts: a helper writes state whether it is called or not. 5 tests fail, first: as in JavaScript: a call that writes state, under an if
 noticed src/front.ts: both arms of ?: run without their condition. 1 tests fail, first: as in JavaScript: a call that writes state, in one arm of ?:
 noticed src/front.ts: the right of && runs without its condition. 1 tests fail, first: as in JavaScript: a call that writes state, right of && and ||
-noticed src/front.ts: a remainder without what the product lost. 2 tests fail, first: as in JavaScript: the remainder of a tenth
+noticed src/front.ts: a remainder without what the product lost. 3 tests fail, first: as in JavaScript: the remainder of a tenth
 noticed src/front.ts: a quotient rounded up is not put right. 2 tests fail, first: as in JavaScript: the remainder of a tenth
 noticed src/front.ts: odd powers of negative numbers come out positive. 1 tests fail, first: as in JavaScript: negative numbers to an input
 noticed src/net.ts: the key forgets the folded step rate. 1 tests fail, first: what is folded in is part of the key
@@ -60,4 +60,5 @@ noticed src/netlist.ts: a transformer turned around for a plane. 3 tests fail, f
 noticed src/passes.ts: signs pile up until the next round. 1 tests fail, first: random stages, around the point where they rest
 noticed src/netlist.ts: a small signal finds no way into the control. 6 tests fail, first: a transistor that clips in its own feedback, over frequency
 noticed src/run.ts: a diode at rest has the slope of 0 V. 3 tests fail, first: a gate: diodes that a current opens, over frequency
-62 places, 0 not noticed
+noticed src/compile.ts: the key plane asks for a plane kernel, whatever it holds. 1 tests fail, first: a kernel over time, unless plane is true
+63 places, 0 not noticed

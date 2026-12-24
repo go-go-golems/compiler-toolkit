@@ -1,0 +1,8 @@
+a transistor that clips in its own feedback	46/21/192/19	4190	3.408
+a fuzz of two germanium transistors	64/16/208/20	4374	2.282
+a pair with a mirror	25/1/363/0	7052	3.177
+a field-effect transistor as a resistor	18/5/97/2	2075	2.000
+a signal across all three, in both directions	57/3/308/6	7183	3.428
+two field-effect stages	22/4/220/2	3924	3.432
+two triodes in a row	67/22/259/20	7490	3.595
+two pentodes in turn	56/10/207/10	7041	4.127

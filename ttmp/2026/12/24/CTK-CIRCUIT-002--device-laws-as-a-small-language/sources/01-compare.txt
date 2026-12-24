@@ -1,0 +1,6 @@
+J: the Scheme text and the infix text give the same AST
+Q main.i 0.0e+0  main.du 1.0e-3  main.dw 1.0e-3  g-b.i 0.0e+0  g-b.du 4.2e-16  g-a.i 0.0e+0  g-a.dw 3.0e-16
+J main.i 0.0e+0  main.du 1.0e-3  main.dw 1.0e-3  g-b.i 2.2e-16  g-b.du 3.1e-16  g-a.i 2.2e-16  g-a.dw 2.9e-16
+T main.i 0.0e+0  main.du 3.3e-7  main.dw 3.3e-7  g-b.i 7.9e-14  g-b.du 2.1e-15
+P main.i 4.3e-12  main.du 1.1e-12  main.dw 2.4e-13  g-b.i 2.5e-14  g-b.du 2.1e-15
+a slope that is absent: ok

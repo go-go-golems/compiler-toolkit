@@ -60,9 +60,9 @@ export function contents({ at, symbols }: Compiled, engine: Engine, others: Read
       assert(!before || long(before) < long(x + REC.born), 'and no older one can');
     }
   }
-  // The clauses of each predicate, and that each leads to nothing outside of itself.
-  const found = new Set<number>();
-  for (let n = 0; n < symbols.names.length; n++) {
+  // The clauses of each predicate, and that each leads to nothing outside of itself. A program that has only tables may know no names.
+  const found = new Set<number>(), names = at.store > at.procs ? symbols.names.length : 0;
+  for (let n = 0; n < names; n++) {
     const proc = at.procs + PROC.size * n, name = `${symbols.names[n].name}/${symbols.names[n].arity}`;
     assert.equal(word(proc + PROC.reader), newest.get(proc) ?? 0, `the newest reader of ${name}`);
     let x = word(proc + PROC.last), first = 0;

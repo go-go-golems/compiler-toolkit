@@ -1,0 +1,1 @@
+seeds from 20000: 100 programs, 1528 questions, 5683 rows, all right; 117 questions were refused, 0 of them by only one of the two

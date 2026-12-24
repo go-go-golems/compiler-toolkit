@@ -21,7 +21,7 @@ WhenToUse: At the start of a review or of the implementation
 
 This ticket builds packages D3 and D4 of the [roadmap](../../23/CTK-LOGIC-002--logic-engines-on-mid-roadmap/ROADMAP.md). D3 adds negated goals, `alone(X) :- node(X), not reach(X).` D4 adds relations that keep one value for each key, `dist(Y, min(C + W)) :- dist(X, C), edge(X, Y, W).` Both have to work in the database, in linear memory, in updates and with questions.
 
-**Status:** both packages are built in `apps/datalog`, and `apps/sqlite` refuses them. The code waits for its review. The prototype of the design step is still in `scripts/prototype/`.
+**Status:** both packages are built in `apps/datalog`, and `apps/sqlite` refuses them. The code is reviewed. Programs that use neither are faster than before (Section 17 of the guide). The prototype of the design step is still in `scripts/prototype/`.
 
 - [Design and implementation guide](design-doc/01-datalog-negation-and-best-values-design-and-implementation-guide.md): start here. Section 9 has the restart of a group, Section 10 better values, Section 6 the check for programs that never end.
 - [Diary](log/01-diary.md): what was tried and what failed, among it three mistakes that random programs did not find at first.

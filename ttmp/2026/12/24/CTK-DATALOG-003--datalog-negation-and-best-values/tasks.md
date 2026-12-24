@@ -27,5 +27,13 @@ The numbers are those of the guide's Section 18, the tests those of Section 19.
 - [x] 10. README, example, gate counts and fixtures
 - [x] The mistakes planted again in the finished code
 - [x] Everything that the README and the guide cite measured again, and the guide corrected
-- [ ] Review of the code by the coordinator
+- [x] Review of the code by the coordinator
 - [x] "Done when" of D3 and D4 checked, with the output in the diary
+
+## Step 3: after the review
+
+- [x] Programs without the new features are not slower than in phase 1, measured on uu
+- [x] The times in the README and the guide come from uu
+- [x] Random graphs with hundreds of rounds, in relations that take turns, in `npm test` and `npm run fuzz`
+- [ ] The affected mistakes planted again
+- [ ] The report for the vault, reviewed by the coordinator

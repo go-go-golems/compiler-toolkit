@@ -1,5 +1,5 @@
 npm run gate -- timing --label d3-new-1 -- datalog-again datalog-best datalog-dead datalog-endless datalog-variants
-The tree is that of the next commit. All times in milliseconds unless it says otherwise.
+The tree has the sources of commit 4bdf5a3. All times in milliseconds unless it says otherwise.
 
 commit deb7287+
 == datalog-again

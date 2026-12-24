@@ -444,3 +444,101 @@ See step 8.
 
 ### Code review instructions
 - `sources/16-finished-code.txt` beside the tables of the guide.
+
+## Step 17: Programs without the new features had become slower
+
+The coordinator read the code, found it correct, and timed it on uu. Programs that use neither `not` nor best values were 6 to 17% slower in the database than in phase 1. The guide had promised that they pay nothing, and I had compared plans, rows, matches and generated functions, but not the time.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "D3 and D4 are correct as far as I can tell, but programs without the new features got slower in the database. Please fix that, then write the vault report.
+
+**What I checked**
+- I read the whole change. The origin fix is right, and so was your correction of the design: I had agreed to the wrong claim.
+- `06-naive-negation-best.mjs`, seeds 91 to 93 without `keyed`: 1,864 programs, 10,822 batches, no difference.
+- New: `scripts/09-long-lines.mjs SOURCE_FOLDER SEED SECONDS` in the parent ticket, against Bellman-Ford, with graphs that improve for up to 391 rounds. 4,008 batches in seeds 2 and 3, 1,191 of them with more than 64 rounds, no difference. Without your fix it finds 163 wrong results in 917 batches.
+- I merged your branch into `ctk/logic-phase-2` (`deb7287`), so you can fast-forward `ctk/datalog-003` to it. It has the timings and the scripts below.
+
+**1. The slowdown.** On uu, programs without `not`, `min` and `max`, medians of 9 (`sources/timing/logic-datalog-1.md` is phase 1, `logic-d3d4-1.md` is now):
+
+| First evaluation in the database | before | now |
+| --- | --- | --- |
+| path, two recursive goals: indexed / delta | 1376 / 1443 ms | 1469 / 1536 ms |
+| same generation, 400: indexed / delta | 665 / 679 ms | 772 / 799 ms |
+| path, linear, 400: indexed / delta | 460 / 461 ms | 548 / 545 ms |
+
+- A likely cause, which I have not measured: `Relation.add` calls `covers`, which builds the text key, and then builds it again to store the row. A new row goes through three `add`s. Look at `join` and `evaluate`, too (`free`, `passes.indexOf`, `holder`).
+- The 30 insertions in linear memory went from 3.95 to 4.19 ms, and from 3.69 to 3.94 ms in generated code. That is one run each, so it may be noise. You found that only `begin` and `update` differ. Find out whether it is real.
+- Goal: no program without the new features is measurably slower. If something remains, explain it with numbers.
+- Time it on uu, before and after with the same script and several times each: `npm run gate -- link <parent ticket>/gate`, then `npm run gate -- timing --label LABEL --out DIR -- datalog-first datalog-thirty` (`scripts/04-timed.sh` has the items). For "before", make a temporary worktree at `ctk/logic-002`. Unlink afterwards, and do not commit the link.
+
+**2. Numbers.** Replace the laptop times in the README and the guide with those from uu, and run the new features' items again after the fix (`datalog-again datalog-best datalog-dead datalog-endless datalog-variants`). One correction to an earlier message of mine: my script checked 70,536 old snapshots, not 72,000.
+
+**3. Tests.** Take what you need from `09-long-lines.mjs` into `npm run fuzz` if your graphs do not already cover it: several relations that take turns, `max` as well as `min`, and lines beyond 128 rounds. Run both of my scripts again on the final code, two new seeds each.
+
+**4. The vault report**, after 1 to 3. As for CTK-DATALOG-002: a deep technical article in textbook style, no analogies, in `Projects/2026/12/24` of the vault, figures in `_assets/`. Do not commit or push there; I review it first. The mistake with the origins belongs in it: what the argument needs, why the wrong claim looked right, and why two independent checks missed it.
+
+The leftover folders `apps/.mistake-1393325-*` and the `__pycache__`: leave them, and do not try another way to delete them. I will tell the user. Keep the diary, commit as you go, and report back when the article is ready."
+**Assistant interpretation:** Find what costs the time, remove it, show it with numbers from uu, then renew the other numbers, add long lines to the tests, and write the article.
+**Inferred user intent:** New features must not cost anything for programs that do not use them, and every published number must come from a machine that can measure it.
+**Commit (code):** 4bdf5a3 — "datalog: a new row builds one text key in the database, not seven"
+
+### What I did
+- Fast-forwarded the branch to `deb7287`, and made the worktree `compiler-toolkit-wt/datalog-003-before` at `ctk/logic-002` (86832aa) with `batch npm ci`.
+- Linked the parent's gate folder in both, and sent six timing requests in turns: before, now, before, now, before, now. Then three for each version of the fix. Unlinked in both. → `sources/18-without-the-new-features.txt`
+- Counted the text keys in a first evaluation (`19-count-keys.ts` with a loader hook): the linear path builds 644,952 in phase 1 and 961,880 now.
+- Counted instructions with `perf stat` in both trees (`18-without-the-new-features.py`), because the laptop's clock was of no use: two runs of the same program took 1.1 and 4.3 s.
+- First version of the fix: `join` builds the key of a result once and passes it on to `covers` and to each `add`. `passes.indexOf` runs only in groups with origins, and an empty `absent` calls nothing.
+- Second version: a best relation is keyed by the columns without the best value. So `#holders` is gone, and `has`, `covers`, `holder`, `add` and `remove` all start from the same key.
+
+### Why
+- A new row had cost four keys in phase 1 (`has`, and one in each of three `add`s). `add` began to call `covers` and then built the key again, which makes seven. A key is a new string made of all columns. Everything else in `join` is small beside it.
+
+### What worked
+- Medians of the three runs, indexed: two recursive goals 1,366 → 1,463 → 1,237 ms, same generation 672 → 759 → 507, linear path 461 → 538 → 311. The delta strategy moves in the same way.
+- Best values gain most. All distances between 400 nodes in the database: 13.1 s before the fix, 4.8 s after it.
+- The 30 insertions are not slower: 3.93 to 4.09 ms in all six runs, and the two versions are mixed. In generated code 3.74 to 3.84 before and 3.70 to 3.82 now. The 4.19 was one run.
+
+### What didn't work
+- The first version of the second fix gave `tupleKey` an optional parameter for the number of columns. One test failed: `random groups with weights of any sign`, where the app had a row that the naive evaluation did not have. The app was right. The tests' helper `sorted` is `Array.from(rows, tupleKey)`, and `Array.from` passes the index as the second argument. So it shortened every key, the texts of two rounds looked alike, and the naive evaluation stopped too early. The other tests that use this helper passed all the same. `tupleKey` has one parameter again, and the prefix is a function of its own that nobody else can call.
+- `18-without-the-new-features.ts` first called `b.delete`, which does not exist: `TypeError: b.delete is not a function`. It is `remove`.
+
+### What I learned
+- "The same matches" says nothing about the cost of a match. A comparison of counts needs a comparison of times or instructions beside it. Instructions work on a busy laptop.
+- An optional parameter on a function that is also used as a callback changes its callers without a type error.
+
+### What was tricky
+- The runs above 10 ms among the 45 repetitions of the 30 insertions: one or two in every version. They contain a large garbage collection. In 45 runs on the laptop there are 37 to 41 of these in both versions, and where they fall is chance.
+
+### What warrants a second pair of eyes
+- `Relation.keyOf` and the callers that pass a key: the relation that gets the key must have the same `best` as the one that made it. In `evaluate` these are `next`, the table and `added`. `lost` has no `best`, so it builds its own.
+- What remains: making a plan needs 0.62 million instructions instead of 0.56, less than a tenth of a millisecond.
+
+### Code review instructions
+- `git show 4bdf5a3`, then `sources/18-without-the-new-features.txt`.
+
+## Step 18: Long lines in the tests, and all numbers from uu
+
+The tests now have random graphs that improve for hundreds of rounds, in up to three relations that take turns. The coordinator's script showed that such graphs find the mistake with the origins at once. All times in the README and the guide come from uu now.
+
+### Prompt Context
+See step 17, parts 2 and 3.
+**Commit (code):** c7a97cc — "datalog: random graphs that improve for hundreds of rounds, in relations that take turns"
+
+### What I did
+- `lines` in `test/endless.ts`: a cheap line through 40 to 239 nodes in random order, dearer edges beside it, weights of any sign, `min` or `max`, one to three relations that take turns, and a negated relation behind them. Afterwards single edges, and sometimes one that closes a circle without end. Compared with Bellman and Ford's algorithm. 12 graphs in `npm test`, more in `npm run fuzz`. Before this, `origins` and `shortest` had one relation and few rounds.
+- The gate expects 75 tests now.
+- The items `datalog-again datalog-best datalog-dead datalog-endless datalog-variants` on uu after the fix → `sources/19-new-features-on-uu.txt`.
+- `npm run speed` on uu for the README, three runs, with a gate script of this ticket (`gate/56-datalog-speed.ts`, linked and unlinked) → `sources/20-speed-on-uu.txt`. The parent's items do not contain this program.
+- README and guide: all times, Section 7 (one map, one key), Section 17 (the slowdown), Sections 19 and 23.
+- Coordinator's scripts on the final code: `09-long-lines.mjs` with the seeds 11 and 12, `06-naive-negation-best.mjs` with 101 and 102. No difference. 5,379 batches of random programs, 3,954 batches of long lines with up to 433 rounds.
+- `npm run fuzz` with the seeds 401 and 402, 150 programs of each kind, and `npm test` of `apps/datalog` (75 of 75) and `apps/sqlite` (22 of 22), with checks off and on. No difference. → `sources/22-random-final.txt`
+
+- `21-one-origin.ts`: one graph with the rows and origins in memory, with and without the fix, for the article → `sources/21-one-origin.txt`
+
+### What I learned
+- The wrong origin is in the memory of every graph of this shape. It gives a wrong answer only if the check comes in exactly the right round: for 2 of 100 lengths.
+- The guide's statement about origins had only the half that finds endless programs. The other half, that the value is made from the origin's value, is what keeps programs that end from being refused. Section 12 has both now.
+- The coordinator corrected a number: his first script checked 70,536 old snapshots. Step 8 quotes his message with 72,000.
+
+### Code review instructions
+- `lines` in `test/endless.ts`, and Section 17 of the guide.

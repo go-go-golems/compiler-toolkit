@@ -8,3 +8,7 @@
 - Fixed five places where a kernel left JavaScript or two circuits shared a key, all found by the automated review, and refused second names for arrays.
 - Replaced SPICE's rule for a diode's steps by a shorter one, in the compiler and in the reference.
 - Broke the final code in 37 places. All are noticed.
+
+## 2026-12-23
+
+Verified the five PR 136 findings, corrected remaining global array, remainder and implicit AC source cases in 2025732, and passed focused gate r12109 on both architectures.

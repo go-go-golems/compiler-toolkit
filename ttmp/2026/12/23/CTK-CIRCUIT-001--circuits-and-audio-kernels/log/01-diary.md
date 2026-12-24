@@ -126,3 +126,66 @@ The figures of an interactive textbook about analog music circuits simulate circ
 
 - `rem()` and `pow()` in `front.ts`. The first is right while the quotient is below 2⁵³, and the README says so.
 - `reached()` and `under()` in `front.ts`, which carry a condition into a call.
+
+## Step 4: Verify the five PR threads against the updated head
+
+The review concerned 43322a8. At 16f13ce, e3c35e2 had already fixed the five examples. I checked the remaining cases where the same shortcuts could give the wrong answer.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> Address the code review issues in : https://github.com/go-go-golems/compiler-toolkit/pull/136
+
+**Assistant interpretation** Check all unresolved findings and push any remaining fixes on the PR branch.
+
+**Inferred user intent** Keep the supported kernel subset faithful to its JavaScript and reuse a compiled matrix only when its inputs match.
+
+**Commit (code)** 2025732
+
+### What I did
+
+- Verified call guards and negative powers against the existing JavaScript comparisons. Kept the existing single-name array rule. A helper returning a global list now fails even when no assignment directly names that list. A local list shadowing a global remains valid.
+- Required a power of two to round-trip before skipping the compensated product. Selected the dividend for a zero quotient even when splitting the divisor overflows.
+- Shared the effective AC source choice between structure and planeKernel. Added four cases and extended the dynamic remainder check.
+
+### Why
+
+A global array described as constant by the direct-write scan can still be mutated by an alias. A rounded logarithm cannot prove a multiplication exact. An omitted source index can still select different voltage sources.
+
+### What worked
+
+From apps/circuit, node --conditions=ctk-source test/kernels.test.ts passed 33 and node --conditions=ctk-source test/compile.test.ts passed 10. The fixture generator produced no diff. The focused request below passed all 17 items. Both uu and bling ran 65 tests with checks off and on. Typechecking passed on uu. The scheduler omitted test/tools/gate for this change. The README and ticket edits came after submission.
+
+```sh
+npm run -s gate -- test --base 16f13ce --suites test/apps/circuit,typecheck/apps/circuit,test/tools/gate --detach
+npm run -s gate -- wait r12109
+```
+
+### What didn't work
+
+The initial GitHub thread and comment calls used repository_full_name and returned "repo_full_name [required]: Missing required property". Retried with repo_full_name. In the sandbox, `cd apps/circuit && node --conditions=ctk-source --test --test-name-pattern 'as in JavaScript|% |refused' test/kernels.test.ts` reported "test failed" without cases. With normal worker pipes the new constant test reported "Error: Unexpected token" at line 1, column 46. Fixed the escaped interpolation in its kernel source. Automatic approval for a combined repeat and plan timed out. Running the two files directly and requesting the plan separately worked.
+
+### What I learned
+
+A two-source network with the first source disabled by ac=0 changed the first node response from 1 to 0 with an identical key. The same probe found a helper alias returning 0 instead of 7.
+
+### What was tricky to build
+
+For c = 2⁻²⁰ × (1 + Number.EPSILON), Math.log2(c) rounds to -20. The generated remainder of 3*c by c was zero while JavaScript returned 2.117582368135751e-22. A separate probe found 1 % Number.MAX_VALUE producing NaN instead of 1.
+
+### What warrants a second pair of eyes
+
+The explicit AC source must override the per-part ac flags. Keep caches separate by analysis kind. The remainder comparison still disregards signed zero.
+
+### What should be done in the future
+
+The full PR checkpoint and physical GPU checks remain separate from this focused review run.
+
+### Code review instructions
+
+Read Body.stmt and Body.rem in apps/circuit/src/front.ts, then sourceOf in net.ts and its caller in netlist.ts. Compare the helper cases in test/kernels.ts with the exact numeric assertions in test/kernels.test.ts and the two-source example in test/compile.test.ts.
+
+### Technical details
+
+The planner preview used npm run -s gate -- plan checkpoint --base 1c3b9de. For the review update the test request used the actual pre-fix branch head 16f13ce to isolate the edited circuit workspace.

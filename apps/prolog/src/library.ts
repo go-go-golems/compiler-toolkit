@@ -476,9 +476,7 @@ setof(T, G, L) :- '$bag'(T, G, set, L).
 '$variants'([U-T|P], V, K, R) :- '$variant'(U, V), !, U = V, K = [T|J], '$variants'(P, V, J, R).
 '$variants'([X|P], V, K, [X|R]) :- '$variants'(P, V, K, R).
 '$variant'(U, V) :- \+ \+ '$renamed'(U, V).
-'$renamed'(U, V) :- term_variables(U, X), term_variables(V, Y), '$numbered'(X, Y, 0), U == V.
-'$numbered'([], [], _).
-'$numbered'(['$v'(N)|X], ['$v'(N)|Y], N) :- M is N + 1, '$numbered'(X, Y, M).
+'$renamed'(U, V) :- term_variables(U, X), term_variables(V, Y), X = Y, U == V.
 
 forall(C, A) :- \+ ( call(C), \+ call(A) ).
 between(L, H, X) :- '$must'(integer, L), '$known'(H), '$may'(integer, X), '$last_of'(H, N), '$in'(X, L, N).

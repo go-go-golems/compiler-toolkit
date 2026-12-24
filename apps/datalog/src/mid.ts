@@ -104,8 +104,6 @@ interface Use {
   readonly asked?: readonly V[];
   /** Leaves the function when the repair has spent too much. Then every row that is read counts. */
   readonly leave?: () => void;
-  /** Rows can be found that are not visible yet. Then the hash table does not lead to the visible ones. */
-  readonly growing?: boolean;
 }
 
 /** `insert` variants over empty relations do the work of `seed` variants, unless a rule has nothing but negated goals. */
@@ -139,16 +137,13 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   if (end % 8) take(1);
   const heap = take(2 * queue), groupOf: Readonly<Record<number, Group>> = Object.fromEntries(groups.flatMap(group => group.plan.component.predicates.map(({ id }) => [id, group])));
   const isInside = (plan: Plan, { predicate }: BoundAtom) => groupOf[predicate.id] === groupOf[plan.rule.head.predicate.id];
-  /** Can the hash table find the row? It knows all columns, or all but a best value. */
-  const direct = ({ atom, atom: { predicate }, key }: JoinStep, plan: Plan, growing = false) => {
-    const known = predicate.arity - (predicate.best ? 1 : 0);
-    return repairs && key[known - 1] === known - 1 && !(growing && predicate.best && isInside(plan, atom));
-  };
+  // Can the hash table find the row? It knows all columns, or all but a best value. If a better value has been found that
+  // is not visible yet, it leads there, and the match is left out. The next round finds one with the better value.
+  const direct = ({ atom: { predicate }, key }: JoinStep) => { const known = predicate.arity - (predicate.best ? 1 : 0); return repairs && key[known - 1] === known - 1; };
   const variants = plans.flatMap(s => s.variants.filter(needed));
-  const joins = [...variants.map(plan => ({ plan, growing: true })), ...repairs ? plans.flatMap(s => [...s.negated, ...s.checks]).map(plan => ({ plan, growing: false })) : []];
-  for (const { plan, growing } of joins) for (const step of plan.steps) {
+  for (const plan of [...variants, ...repairs ? plans.flatMap(s => [...s.negated, ...s.checks]) : []]) for (const step of plan.steps) {
     const { atom, key } = step, { indexes, room } = tables[atom.predicate.id];
-    if (key.length && !indexes.has(key.join()) && !direct(step, plan, growing)) indexes.set(key.join(), { columns: key, heads: take(room), next: take(room) });
+    if (key.length && !indexes.has(key.join()) && !direct(step)) indexes.set(key.join(), { columns: key, heads: take(room), next: take(room) });
   }
   if (end > Math.min(limit, 2 ** 32)) throw Error(`the relations need ${end} bytes, more than ${limit < 2 ** 32 ? 'the limit of ' + limit : '4 GB'}: ask for fewer rows`);
   const pages = Math.ceil(end / 65536), constants = new Constants();
@@ -320,7 +315,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   }));
 
   /** The body of a function that goes through the matches of a plan. */
-  function join(c: Emit, plan: Plan, { reads, absent, found, asked, leave, growing }: Use) {
+  function join(c: Emit, plan: Plan, { reads, absent, found, asked, leave }: Use) {
     const { b } = c, { head, body, sum } = plan.rule, target = tables[head.predicate.id], slots: V[] = [];
     const read = (x: Operand): V => typeof x === 'number' ? slots[x] : c.i(constants.word(x));
     const test = (goals: readonly BoundAtom[], otherwise: Label) => {
@@ -375,7 +370,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
         c.bind(skip);
       };
       if (one) return visit(one);
-      if (direct(plan.steps[k], plan, growing)) {
+      if (direct(plan.steps[k])) {
         const known = t.arity - (t.best ? 1 : 0), hit = c.label('hit'), { r } = search(c, t, keys.slice(0, known), hit, skip);
         c.bind(hit);
         // The newest row, or behind `to`, the newest one from before the batch.
@@ -428,7 +423,6 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   const rules = new Map(variants.map(plan => [plan, define('rule ' + occurs(plan), 0, [], c => {
     const mark = plan.phase === 'round' ? lo : start, exact = repairs && plan.phase === 'insert';
     join(c, plan, {
-      growing: true,
       found: add(plan),
       // In front of an insert pivot, a negated goal has to hold before the batch, too. Otherwise that goal's own plan has found the match.
       absent: a => exact && a.occurrence < plan.pivot!.occurrence ? 3 : 1,
@@ -560,7 +554,6 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
       found: add(plan),
       absent: a => inFront(a) ? 3 : 1,
       reads: (c, { atom }, t) => atom === pivot ? { from: o, to: o, one: o } : inFront(atom) && !isInside(plan, atom) ? kept(c, t) : now(c, t),
-      growing: true,
     });
     c.ret();
   })]) : []);

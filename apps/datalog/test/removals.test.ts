@@ -57,6 +57,8 @@ test('better values without any loss: the rows that they replace have the fates 
     db.apply(b => b.remove('w', 'c', 'x', 5n).insert('w', 'a', 'z', 1n).insert('w', 'b', 'z', 1n));
     assert.deepEqual([change(db, 'm'), change(db, 'p')], [['a1 b1', 'a3 b3'], ['a1 b1', 'a3 b3']]);
     assert.deepEqual([work(db)[0].slice(0, 2), [...rememberedInMemory(db, g.get('program'))]], [['m', 'repair'], []]);
+    db.apply(b => b.remove('w', 'a', 'x', 5n));                      // a match is lost, but not one with the best value
+    assert.deepEqual(work(db)[0], ['m', 'repair', [1, 0, 0, 0]]);
   }
 });
 
@@ -89,6 +91,9 @@ test('a negated relation that gains or loses rows', () => {
     step(b => b.insert('closed', 'a'), ['', 'a b'], ['a b', '']);
     step(b => b.remove('closed', 'a').remove('closed', 'c'), ['a b c', ''], ['', 'a b c']);
     assert.deepEqual(work(db).map(w => w[1]), ['repair', 'insert', 'repair']);
+    // A relation that only loses rows takes nothing away from who negates it.
+    db.apply(b => b.insert('edge', 's', 'c').insert('closed', 'b')).apply(b => b.remove('closed', 'b'));
+    assert.deepEqual([change(db, 'reach'), work(db).map(w => w[1])], [['b', ''], ['repair', 'insert', 'repair']]);
   }
 });
 
@@ -102,6 +107,20 @@ test('a repair gives up at the limit, and the result is the same', () => {
     const { searches, out, back } = all[1].report.groups![0].repair!;
     assert.deepEqual([searches > 5 && searches < 78, out, back, all[2].report.groups![0].repair], [true, 0, 0, undefined]);
   }
+});
+
+test('a repair can give up at any point, also while it puts rows back', () => {
+  const next = numbers(5), node = () => 'n' + Math.floor(next() * 7), edges = Array.from({ length: 14 }, () => [node(), node()]), g = from(edges.map(e => `edge(${e}). `).join('') + paths);
+  const run = (share: number) => {
+    const db = open(g.get('mid'), { engine: 'mid', repair: share / 1024 }).apply(b => b.remove('edge', ...edges[2]).remove('edge', ...edges[5]).insert('edge', 'n1', 'n9'));
+    assert.deepEqual([...rememberedInMemory(db, g.get('program'))], []);
+    return { mode: work(db)[0][1], back: work(db)[0][2]![3], size: db.relation('path').size };
+  };
+  let low = 0, high = 4096;                                          // the smallest limit that is enough
+  while (high - low > 1) { const share = (low + high) >> 1; if (run(share).mode === 'repair') high = share; else low = share; }
+  const { back, size } = run(high);
+  assert.ok(back);
+  for (let share = low; share > low - 90; share -= 3) { const less = run(share); assert.deepEqual([less.mode, less.size], ['rebuild', size]); }
 });
 
 test('the first removal makes the larger module. A growth keeps it, and so does a failed batch', () => {

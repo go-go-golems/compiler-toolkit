@@ -40,7 +40,6 @@ MISTAKES = {
   'the first match that gives a key back is enough': (M, "c.goto(on, t.best ? c.i(0) : made);", "c.goto(on, made);"),
   'a row that is in doubt is not compared in its best value': (M, "      if (t.best) c.branchOut(b['i32.ne'](c.load(bestOf(c, t, old)), xs[t.arity - 1]), no);\n", ""),
   'lost matches are not counted': (M, "        more(c, g, 'matches', -1);\n", ""),
-  'the hash table is used for best values that still improve': (M, "!(growing && predicate.best && isInside(plan, atom))", "true"),
   # starting again, settle
   'a restart keeps the number of matches': (M, "        if (repairs) tell(c, g, 'matches', c.i(0));\n", ""),
   'a restart reads the version before': (M, "if (repairs) c.set(was(d), c.i(-1));", ""),
@@ -60,11 +59,13 @@ MISTAKES = {
   'after the switch the old instance is thrown away at once': (L, "      if (!from.instance.lowered.groups) {", "      if (!from.instance.lowered.groups) { this.#version = { ...from, before: from.now };"),
 }
 SEEDS = [('6', '80', ['not', 'best']), ('4', '64', ['not']), ('5', '48', ['best']), ('3', '32', [])]
+def copy(to):
+    shutil.copytree(f'{ROOT}/{APP}', to, ignore=shutil.ignore_patterns('node_modules', 'dist'))
 def plant(name):
     file, old, new = MISTAKES[name]
     root = tempfile.mkdtemp(dir=folder)
     os.mkdir(f'{root}/apps')
-    shutil.copytree(f'{ROOT}/{APP}', f'{root}/{APP}', ignore=shutil.ignore_patterns('node_modules', 'dist'))
+    shutil.copytree(f'{folder}/app', f'{root}/{APP}')
     for link in ('packages', 'node_modules', 'logic'): os.symlink(f'{ROOT}/{link}', f'{root}/{link}')
     path = f'{root}/{APP}/src/{file}'; text = open(path).read()
     if text.count(old) != 1: return name, f'NOT PLANTED: {text.count(old)} places'
@@ -85,4 +86,5 @@ def plant(name):
     finally: shutil.rmtree(root)
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
 with tempfile.TemporaryDirectory(prefix='ctk-datalog-005-') as folder, ThreadPoolExecutor(3) as pool:
+    copy(f'{folder}/app')                                             # the tree can change while this runs
     for name, said in pool.map(plant, sys.argv[1:] or MISTAKES): print(f'{name:76} {said}', flush=True)

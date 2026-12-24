@@ -52,7 +52,7 @@ for (const [name, changes] of chosen) for (const [file, from] of changes) { cons
 
 /** A mistake with which nothing can be compiled says nothing. */
 const compiles = (dir: string) => execFileSync(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', '--input-type=module', '-e',
-  `const { prolog } = await import('${dir}src/index.ts'); prolog.open(':- table p/1.\np(1).').compile('p(X), abolish_all_tables');`], { stdio: 'ignore' });
+  `const { prolog } = await import('${dir}src/index.ts'); prolog.open(':- table p/1. p(1).').compile('p(X), abolish_all_tables');`], { stdio: 'ignore' });
 /** One test, without `--test`, whose own process would go on when it is stopped. */
 const run = (dir: string, test: string, limit: number) => new Promise<Result>(done => {
   const child = spawn(process.execPath, ['--max-old-space-size=3000', '--conditions=ctk-source', '--stack-size=4000', '--test-name-pattern=' + test, `${dir}test/tables.test.ts`], { env: { ...process.env, NODE_TEST_CONTEXT: undefined, TK_CHECKS: '0' }, stdio: 'ignore' });
@@ -63,6 +63,7 @@ const run = (dir: string, test: string, limit: number) => new Promise<Result>(do
 });
 const timed = async (test: string) => { const start = performance.now(); if (await run(clean, test, 600000) !== 'right') throw Error(`${test} fails without a mistake`); return performance.now() - start; };
 const normal: number[] = [];
+compiles(clean);
 for (const t of TESTS) normal.push(await timed(t));
 console.error(`${commit} without a mistake: every test passes, in ${normal.map(t => (t / 1000).toFixed(1)).join(', ')} s`);
 if (!k) console.log(`apps/prolog at ${commit}\n\n| Left out or changed | The first test that fails |\n|---|---|`);

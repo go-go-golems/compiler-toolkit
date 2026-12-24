@@ -236,7 +236,7 @@ The guide `design-doc/02-…` answers four questions: what is counted, where a s
 - One `timing` request, r12467 (`sources/11-uu-sums.md`), for four programs without sums before and after, and six with sums.
 
 ### What worked
-- `npm test` at 81e9e7e: 105 passed, 0 failed, with checks off and with checks on. Two tests came later (107 now), and one of them was extended twice. I ran `sums.test.ts` or the changed test after each change, not all of `npm test` again. `src/` has not changed since 81e9e7e.
+- `npm test` at 81e9e7e: 105 passed, 0 failed, with checks off and with checks on. Two tests came later (107 now), and each of them was extended once. I ran `sums.test.ts` or the changed test after each change, not all of `npm test` again. `src/` has not changed since 81e9e7e.
 - Random programs: 1,318 batches with removals in linear memory, 431 of them with sums, without a difference (`sources/13-…`).
 - No program without sums is slower. The largest difference is one of two runs of `two goals, memory, plain`, 39.8 against 33.1 ms. The other pair is 30.8 against 30.7 ms.
 

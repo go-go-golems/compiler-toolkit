@@ -14,6 +14,6 @@ for (const [name, { p, q }] of Object.entries(PROGRAMS)) {
   t = performance.now(); const w = wasmBinary({ ...c.program, ...copy() }); const t3 = performance.now() - t;
   const row = [name.padEnd(7), 'clauses', cl.length, 'functions', c.program.ir.fns.length, 'values', c.program.ir.fns.reduce((n, f) => n + f.size, 0), 'wasm bytes', w.length, `lower ${t1.toFixed(0)} opt ${t2.toFixed(0)} wasm ${t3.toFixed(0)} ms`];
   for (const target of ['x64', 'a64']) { const m = copy(); try { t = performance.now(); const { asm } = compileMid(m.module, m.ir, { target }); row.push(`${target} ${asm.split('\n').filter(l => /^\s+[a-z]/.test(l)).length} instructions ${(performance.now() - t).toFixed(0)} ms`); } catch (e) { row.push(target + ' ' + e.message.slice(0, 100)); } }
-  if (name === 'nrev') { const m = copy(); try { compileRv32Mid(m.module, m.ir); row.push('rv32 ok'); } catch (e) { row.push('rv32: ' + e.message.slice(0, 160)); } }
+  { const m = copy(); t = performance.now(); const { assembled } = compileRv32Mid(m.module, m.ir); row.push(`rv32 ${assembled.bytes.length} bytes ${(performance.now() - t).toFixed(0)} ms`); }
   console.log(row.join(' '));
 }

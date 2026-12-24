@@ -1,0 +1,243 @@
+
+== repeated evaluation: every round applies both rules to all known rows
+  round 1: 4 matches, new: ab bc ca cd
+  round 2: 8 matches, new: ac ba bd cb
+  round 3: 12 matches, new: aa ad bb cc
+  round 4: 16 matches, new: none
+{ rounds: 4, matches: 40, rows: 12 }
+400 nodes, 800 edges: repeated { rounds: 21, matches: 2859948, rows: 105376 } | with deltas: 211485 matches, 105376 rows, 20 rounds
+1000 nodes, 2000 edges: repeated { rounds: 26, matches: 22848036, rows: 671577 } | with deltas: 1348127 matches, 671577 rows, 25 rounds
+
+== one more edge in random graphs: medians of 15 edges
+  path, linear, 400 nodes, indexed: 106357 visited, 327 matches, 0 new rows
+  path, linear, 400 nodes, delta: 328 visited, 327 matches, 0 new rows
+  path, two recursive goals, 200 nodes, indexed: 66684 visited, 17271 matches, 145 new rows
+  path, two recursive goals, 200 nodes, delta: 17561 visited, 17271 matches, 145 new rows
+  same generation, 400 nodes, indexed: 215907 visited, 1312 matches, 0 new rows
+  same generation, 400 nodes, delta: 1972 visited, 1312 matches, 0 new rows
+  path, linear, 1000 nodes, delta, 30 edges together: 101686 visited, 74214 matches, 27442 new rows; median 826 matches
+  new rows by edge, sorted: 9142 4996 2524 2506 2479 1639 842 841 825 825 823 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0; edges without a new path: 19
+
+== the variants
+linear, indexed
+  seed   rule 0  edge(0,1) current
+  insert rule 0  edge(0,1) delta
+  round  rule 1  path(0,1) delta, then edge(1,2) current key {0}
+  insert rule 1  path(0,1) current, then edge(1,2) delta key {0}
+linear, delta
+  seed   rule 0  edge(0,1) current
+  insert rule 0  edge(0,1) delta
+  round  rule 1  path(0,1) delta, then edge(1,2) current key {0}
+  insert rule 1  edge(1,2) delta, then path(0,1) current key {1}
+two recursive goals, indexed
+  seed   rule 0  edge(0,1) current
+  insert rule 0  edge(0,1) delta
+  round  rule 1  path(0,1) delta, then path(1,2) current key {0}
+  round  rule 1  path(0,1) old, then path(1,2) delta key {0}
+two recursive goals, delta
+  seed   rule 0  edge(0,1) current
+  insert rule 0  edge(0,1) delta
+  round  rule 1  path(0,1) delta, then path(1,2) current key {0}
+  round  rule 1  path(1,2) delta, then path(0,1) old key {1}
+
+== the database: rows visited, matches, new rows, rounds
+  linear, indexed                   first            28 visited, 16 matches, 12 new, 3 rounds, 12 paths
+  linear, indexed                   edge(d,e)        20 visited, 4 matches, 4 new, 1 rounds, 16 paths
+  linear, indexed                   edge(e,a)        41 visited, 16 matches, 9 new, 5 rounds, 25 paths
+  linear, delta                     first            28 visited, 16 matches, 12 new, 3 rounds, 12 paths
+  linear, delta                     edge(d,e)        9 visited, 4 matches, 4 new, 1 rounds, 16 paths
+  linear, delta                     edge(e,a)        26 visited, 16 matches, 9 new, 5 rounds, 25 paths
+  two goals, indexed                first            76 visited, 40 matches, 12 new, 3 rounds, 12 paths
+  two goals, indexed                edge(d,e)        46 visited, 13 matches, 4 new, 2 rounds, 16 paths
+  two goals, indexed                edge(e,a)        151 visited, 78 matches, 9 new, 3 rounds, 25 paths
+  two goals, delta                  first            76 visited, 40 matches, 12 new, 3 rounds, 12 paths
+  two goals, delta                  edge(d,e)        21 visited, 13 matches, 4 new, 2 rounds, 16 paths
+  two goals, delta                  edge(e,a)        104 visited, 78 matches, 9 new, 3 rounds, 25 paths
+  two goals, old reads current      first            76 visited, 52 matches, 12 new, 3 rounds, 12 paths
+  two goals, old reads current      edge(d,e)        21 visited, 13 matches, 4 new, 2 rounds, 16 paths
+  two goals, old reads current      edge(e,a)        104 visited, 86 matches, 9 new, 3 rounds, 25 paths
+
+== the module, with room for 16 rows
+edge: id 0, room 16, rows at 65536; path: id 1, room 16, rows at 65792 | end 66304
+functions: insert edge, insert path, restore edge, restore path, advance edge, advance path, rule 0 insert 0, rule 1 round 0, rule 1 insert 1, begin, update, size of edge, size of path
+words: a 0, b 1, c 2, d 3, e 4
+
+== marks (start lo hi n) after each function: the first evaluation
+  advance edge      edge 0 0 0 0 | path 0 0 0 0
+  advance path      edge 0 0 0 0 | path 0 0 0 0
+  (begin)           edge 0 0 0 0 | path 0 0 0 0
+  (rows inserted)   edge 0 0 0 4 | path 0 0 0 0
+  advance edge      edge 0 0 4 4 | path 0 0 0 0
+  rule 0 insert 0   edge 0 0 4 4 | path 0 0 0 4
+  rule 1 insert 1   edge 0 0 4 4 | path 0 0 0 4
+  advance path      edge 0 0 4 4 | path 0 0 4 4
+  rule 1 round 0    edge 0 0 4 4 | path 0 0 4 8
+  advance path      edge 0 0 4 4 | path 0 4 8 8
+  rule 1 round 0    edge 0 0 4 4 | path 0 4 8 12
+  advance path      edge 0 0 4 4 | path 0 8 12 12
+  rule 1 round 0    edge 0 0 4 4 | path 0 8 12 12
+  advance path      edge 0 0 4 4 | path 0 12 12 12
+matches 16
+
+== marks (start lo hi n) after each function: edge(d,e)
+  advance edge      edge 0 4 4 4 | path 0 12 12 12
+  advance path      edge 4 4 4 4 | path 0 12 12 12
+  (begin)           edge 4 4 4 4 | path 12 12 12 12
+  (rows inserted)   edge 4 4 4 5 | path 12 12 12 12
+  advance edge      edge 4 4 5 5 | path 12 12 12 12
+  rule 0 insert 0   edge 4 4 5 5 | path 12 12 12 13
+  rule 1 insert 1   edge 4 4 5 5 | path 12 12 12 16
+  advance path      edge 4 4 5 5 | path 12 12 16 16
+  rule 1 round 0    edge 4 4 5 5 | path 12 12 16 16
+  advance path      edge 4 4 5 5 | path 12 16 16 16
+matches 4
+
+== matches of every call of a rule
+one recursive goal
+  batch ab bc ca cd
+    rule 0 insert 0   4 matches, new: cd ca bc ab
+    rule 1 insert 1   0 matches, new: none
+    rule 1 round 0    4 matches, new: ac bd ba cb
+    rule 1 round 0    4 matches, new: cc bb ad aa
+    rule 1 round 0    4 matches, new: none
+    all: 16 matches
+  batch de
+    rule 0 insert 0   1 matches, new: de
+    rule 1 insert 1   3 matches, new: ae be ce
+    rule 1 round 0    0 matches, new: none
+    all: 4 matches
+  batch ea
+    rule 0 insert 0   1 matches, new: ea
+    rule 1 insert 1   4 matches, new: da
+    rule 1 round 0    2 matches, new: db eb
+    rule 1 round 0    2 matches, new: ec dc
+    rule 1 round 0    4 matches, new: dd ed
+    rule 1 round 0    2 matches, new: ee
+    rule 1 round 0    1 matches, new: none
+    all: 16 matches
+two recursive goals
+  batch ab bc ca cd
+    rule 0 insert 0   4 matches, new: cd ca bc ab
+    rule 1 round 0    4 matches, new: ac ba bd cb
+    rule 1 round 0    8 matches, new: cc bb aa ad
+    rule 1 round 1    4 matches, new: none
+    rule 1 round 0    12 matches, new: none
+    rule 1 round 1    8 matches, new: none
+    all: 40 matches
+two recursive goals, old reads current
+  batch ab bc ca cd
+    rule 0 insert 0   4 matches, new: cd ca bc ab
+    rule 1 round 0    4 matches, new: ac ba bd cb
+    rule 1 round 1    4 matches, new: none
+    rule 1 round 0    8 matches, new: cc bb aa ad
+    rule 1 round 1    8 matches, new: none
+    rule 1 round 0    12 matches, new: none
+    rule 1 round 1    12 matches, new: none
+    all: 52 matches
+
+== memory after edge(d,e)
+edge rows at 65536: 0:ab 1:bc 2:ca 3:cd 4:de
+edge slots at 65664: 5 0 0 0 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 4 0 0 0 0 0 0 0 0 3 0
+path rows at 65792: 0:cd 1:ca 2:bc 3:ab 4:ac 5:bd 6:ba 7:cb 8:cc 9:bb 10:ad 11:aa 12:de 13:ae 14:be 15:ce
+path slots at 65920: 13 9 10 12 0 3 0 0 0 15 0 0 0 0 0 0 0 0 14 11 1 4 0 7 6 8 5 16 0 0 2 0
+edge index {0}: heads at 66048, next at 66112
+   heads[2] = 2 -> 1:bc
+   heads[3] = 1 -> 0:ab
+   heads[5] = 4 -> 3:cd -> 2:ca
+   heads[15] = 5 -> 4:de
+path index {1}: heads at 66176, next at 66240
+   heads[2] = 10 -> 9:bb -> 7:cb -> 3:ab
+   heads[3] = 12 -> 11:aa -> 6:ba -> 1:ca
+   heads[4] = 16 -> 15:ce -> 14:be -> 13:ae -> 12:de
+   heads[5] = 9 -> 8:cc -> 4:ac -> 2:bc
+   heads[15] = 11 -> 10:ad -> 5:bd -> 0:cd
+
+== edge(d,e) again, but `begin` has not moved `start`
+matches 20 | paths 16
+
+== the open database, with room for 16 rows
+version 0: added cd ca bc ab ac bd ba cb cc bb ad aa | restarts 0 | edge 4 of 16, path 12 of 16
+version 1: added de ae be ce | restarts 0 | edge 5 of 16, path 16 of 16
+version 2: added ea da db eb ec dc dd ed ee | restarts 1 | edge 6 of 16, path 25 of 32
+the snapshot of version 0: cd ca bc ab ac bd ba cb cc bb ad aa
+the same rows in the same order as with room for 64: true
+
+== the function `rule 1 insert 1`
+fn rule 1 insert 1() {
+  entry:
+    %0 = global.get global=0, ty="i32"
+    %1 = global.get global=2, ty="i32"
+    jump row1(%1)
+  row1:
+    %2 = arg
+    %3 = i32.const -1
+    %4 = i32.add %2, %3
+    %5 = i32.le_u %2, %0
+    br %5, done2(), ok4()
+  done2:
+    ret
+  next3:
+    jump row1(%4)
+  ok4:
+    %6 = i32.const 8
+    %7 = i32.mul %4, %6
+    %8 = i32.const 65536
+    %9 = i32.add %7, %8
+    %10 = i32.const 0
+    %11 = i32.add %9, %10
+    %12 = i32.load %11 align=4
+    %13 = i32.const 4
+    %14 = i32.add %9, %13
+    %15 = i32.load %14 align=4
+    %16 = i32.const 0
+    %17 = global.get global=6, ty="i32"
+    %19 = i32.const -1640531527
+    %20 = i32.const 15
+    %21 = i32.shr_u %19, %20
+    %22 = i32.xor %19, %21
+    %23 = i32.xor %22, %12
+    %24 = i32.const -2048144789
+    %25 = i32.mul %23, %24
+    %26 = i32.const 13
+    %27 = i32.shr_u %25, %26
+    %28 = i32.xor %25, %27
+    %29 = i32.const 15
+    %30 = i32.and %28, %29
+    %31 = i32.const 2
+    %32 = i32.shl %30, %31
+    %33 = i32.const 66176
+    %34 = i32.add %32, %33
+    %35 = i32.load %34 align=4
+    jump row5(%35)
+  row5:
+    %18 = arg
+    %36 = i32.const -1
+    %37 = i32.add %18, %36
+    %38 = i32.le_u %18, %16
+    br %38, done6(), ok8()
+  done6:
+    jump next3()
+  next7:
+    %51 = i32.const 2
+    %52 = i32.shl %37, %51
+    %53 = i32.const 66240
+    %54 = i32.add %52, %53
+    %55 = i32.load %54 align=4
+    jump row5(%55)
+  ok8:
+    %39 = i32.const 8
+    %40 = i32.mul %37, %39
+    %41 = i32.const 65792
+    %42 = i32.add %40, %41
+    %43 = i32.const 0
+    %44 = i32.add %42, %43
+    %45 = i32.load %44 align=4
+    %46 = i32.const 4
+    %47 = i32.add %42, %46
+    %48 = i32.load %47 align=4
+    %49 = i32.ne %48, %12
+    br %49, next7(), ok9()
+  ok9:
+    %50 = call insert path(%45, %15)
+    jump next7()
+}

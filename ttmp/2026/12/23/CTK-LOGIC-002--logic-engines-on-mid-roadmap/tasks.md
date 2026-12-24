@@ -1,0 +1,45 @@
+# Tasks
+
+## Roadmap
+
+- [x] Import the implementation guide unchanged
+- [x] Write the roadmap, the work packages and the experiments page
+- [x] Record the baseline of both apps, and measure D1's effect
+- [x] Receive the author's trials and import them
+- [x] Reproduce the claimed results ([table](reference/02-experiments.md#what-we-reproduced))
+
+## Phase 1: foundations
+
+- [x] Test tools: conformance adapter, program shrinker, call trace (CTK-PROLOG-001)
+- [x] D1 Begin insert variants with the delta (CTK-DATALOG-002)
+- [x] D2 Updates in the Mid version (CTK-DATALOG-002)
+- [x] P1 RV32 engine (CTK-PROLOG-001)
+- [x] P2 Reader, writer, programs as text (CTK-PROLOG-001)
+- [x] P3 Library, cuts in control constructs, call/N (CTK-PROLOG-001)
+- [ ] Pull request for phase 1: verdict `pr`, GitHub CI
+- [x] Vault reports for CTK-DATALOG-002 and CTK-PROLOG-001
+
+## Phase 2: robust core
+
+- [ ] D3 Negation (CTK-DATALOG-003)
+- [ ] D4 min and max (CTK-DATALOG-003)
+- [ ] P7 Garbage collection (CTK-PROLOG-002)
+- [ ] P4 throw, catch/3, arithmetic errors, findall/3 (CTK-PROLOG-002)
+
+## Phase 3: usable languages
+
+- [ ] D5 Removal by height, in the database (CTK-DATALOG-004)
+- [ ] P5 Built-in predicates (CTK-PROLOG-003)
+- [ ] P6 Clauses that change (CTK-PROLOG-003)
+- [ ] Decide whether phase 4 is worth it
+
+## Phase 4: untried features
+
+- [ ] D6 Removal in the Mid version (CTK-DATALOG-005)
+- [ ] D7 count and sum (CTK-DATALOG-005)
+- [ ] P9 Tables of answers (CTK-PROLOG-004)
+- [ ] P8 Goals that wait for a value (CTK-PROLOG-005)
+
+## Phase 5: on demand
+
+- [ ] P10 Interpreter for stored clauses (CTK-PROLOG-006)

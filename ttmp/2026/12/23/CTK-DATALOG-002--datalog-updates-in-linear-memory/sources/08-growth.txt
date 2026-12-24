@@ -1,0 +1,19 @@
+mid.standard: open 172.0 ms, of it the first evaluation 115.1 ms; 30 single insertions together 7.58 ms (medians of 9)
+no optimizer: open 154.7 ms, of it the first evaluation 106.9 ms; 30 single insertions together 7.28 ms (medians of 9)
+paths: 699019
+
+open with room for 16384 paths: 497.9 ms
+   path 16384 -> 32768: lower 6.3 ms, build 33.8 ms, copy 0 rows 0.2 ms
+   path 32768 -> 65536: lower 3.8 ms, build 29.8 ms, copy 0 rows 0.1 ms
+   path 65536 -> 131072: lower 5.3 ms, build 39.4 ms, copy 0 rows 0.1 ms
+   path 131072 -> 262144: lower 3.7 ms, build 33.0 ms, copy 0 rows 0.1 ms
+   path 262144 -> 524288: lower 4.7 ms, build 21.2 ms, copy 0 rows 0.1 ms
+   path 524288 -> 1048576: lower 5.4 ms, build 37.1 ms, copy 0 rows 0.1 ms
+full after the first evaluation: 30 insertions, slowest 1.34 ms, 0 growths, 699019 paths
+with room: 30 insertions, slowest 1.36 ms, 0 growths, 699019 paths
+the rows are the same, in the same order
+path, linear, 671577 rows of path: evaluate again 128.4 ms, insert each row 219.5 ms, copy and restore 45.7 ms (medians of 9)
+same generation, 697919 rows of sg: evaluate again 195.4 ms, insert each row 226.7 ms, copy and restore 52.4 ms (medians of 9)
+one batch of 60 edges, room for 524288 paths: 499279 -> 525072 paths, 25793 added, 115.4 ms
+   path 524288 -> 1048576: lower 5.2 ms, build 38.1 ms, copy 501027 rows 44.8 ms
+one batch of 60 edges, room for 1048576 paths: 499279 -> 525072 paths, 25793 added, 9.6 ms

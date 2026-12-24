@@ -1,0 +1,24 @@
+path, linear, 1000 nodes, most known columns (today), 32 runs, alternately
+   first evaluation (best): today 76.5, in insert 66.5, before reading 76.2, when hi moves 73.3 ms, (median): today 98.6, in insert 88.3, before reading 100.1, when hi moves 98.9 ms
+    first inserted edge (best): in insert 2.590, before reading 2.523, when hi moves 2.418 ms, the next 14, each (median): in insert 2.289, before reading 2.258, when hi moves 2.400 ms
+path, linear, 1000 nodes, delta first in both, 32 runs, alternately
+   first evaluation (best): today 67.6, in insert 65.3, before reading 62.1, when hi moves 67.6 ms, (median): today 102.0, in insert 108.5, before reading 99.8, when hi moves 105.3 ms
+    first inserted edge (best): in insert 0.128, before reading 3.546, when hi moves 0.125 ms, the next 14, each (median): in insert 0.123, before reading 0.133, when hi moves 0.122 ms
+same generation, 1000 nodes, most known columns (today), 16 runs, alternately
+   first evaluation (best): today 117.8, in insert 111.1, before reading 115.1, when hi moves 111.3 ms, (median): today 150.0, in insert 149.6, before reading 154.3, when hi moves 142.4 ms
+    first inserted edge (best): in insert 7.727, before reading 7.514, when hi moves 7.501 ms, the next 14, each (median): in insert 7.555, before reading 7.945, when hi moves 7.501 ms
+same generation, 1000 nodes, delta first in both, 16 runs, alternately
+   first evaluation (best): today 117.7, in insert 150.8, before reading 117.1, when hi moves 123.5 ms, (median): today 135.1, in insert 176.9, before reading 127.0, when hi moves 135.9 ms
+    first inserted edge (best): in insert 0.292, before reading 6.608, when hi moves 0.284 ms, the next 14, each (median): in insert 0.220, before reading 0.221, when hi moves 0.207 ms
+path, two recursive goals, 200 nodes, most known columns (today), 32 runs, alternately
+   first evaluation (best): today 28.5, in insert 28.3, before reading 25.7, when hi moves 26.1 ms, (median): today 31.3, in insert 31.8, before reading 29.1, when hi moves 29.8 ms
+    first inserted edge (best): in insert 0.215, before reading 0.209, when hi moves 0.211 ms, the next 14, each (median): in insert 0.231, before reading 0.232, when hi moves 0.224 ms
+path, two recursive goals, 200 nodes, delta first in both, 32 runs, alternately
+   first evaluation (best): today 28.5, in insert 28.1, before reading 25.0, when hi moves 22.5 ms, (median): today 32.8, in insert 32.2, before reading 29.3, when hi moves 28.7 ms
+    first inserted edge (best): in insert 0.049, before reading 0.044, when hi moves 0.053 ms, the next 14, each (median): in insert 0.110, before reading 0.110, when hi moves 0.095 ms
+triangles, 4000 nodes, most known columns (today), 16 runs, alternately
+   first evaluation (best): today 51.9, in insert 53.3, before reading 48.8, when hi moves 50.3 ms, (median): today 107.0, in insert 107.9, before reading 112.6, when hi moves 97.0 ms
+    first inserted edge (best): in insert 19.621, before reading 19.681, when hi moves 19.662 ms, the next 14, each (median): in insert 29.267, before reading 30.351, when hi moves 28.339 ms
+triangles, 4000 nodes, delta first in both, 16 runs, alternately
+   first evaluation (best): today 106.8, in insert 121.4, before reading 127.1, when hi moves 106.4 ms, (median): today 195.5, in insert 174.2, before reading 213.2, when hi moves 204.8 ms
+    first inserted edge (best): in insert 0.017, before reading 4.003, when hi moves 0.128 ms, the next 14, each (median): in insert 0.005, before reading 0.007, when hi moves 0.005 ms

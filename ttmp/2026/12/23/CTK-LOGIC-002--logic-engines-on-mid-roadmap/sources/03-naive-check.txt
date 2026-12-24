@@ -1,0 +1,6 @@
+scripts/03-naive-check.mjs WORKTREE SEED 40, 2026-12-24. Seeds 1 to 3 before e1483fe, seeds 4 and 5 after it
+seed 1: {"programs":267,"batches":1068,"rows":10990,"restarts":253,"thrown":282,"skipped":0}
+seed 2: {"programs":309,"batches":1236,"rows":12081,"restarts":308,"thrown":308,"skipped":0}
+seed 3: {"programs":281,"batches":1124,"rows":11082,"restarts":283,"thrown":309,"skipped":0}
+seed 4: {"programs":570,"batches":2280,"rows":22632,"restarts":593,"thrown":533,"skipped":0}
+seed 5: {"programs":474,"batches":1896,"rows":19486,"restarts":515,"thrown":460,"skipped":0}

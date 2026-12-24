@@ -11,7 +11,8 @@ export type { Bound, BoundAtom, Declaration, Operand, Predicate, Rule, Schema } 
 export type { Component } from './components.ts';
 export type { Candidate, JoinStep, Plan, Program, Schedule, Strategy, View } from './plan.ts';
 export type { ComponentWork, Work } from './execute.ts';
-export type { Batch, Changes, Database, Report, Snapshot } from './incremental.ts';
+export type { Batch, Insertions } from './batch.ts';
+export type { Changes, Database, Report, Snapshot } from './incremental.ts';
 
 function compiler(source: string, inputs?: (schema: Schema) => void) {
   const schema = new Schema().doc({ summary: 'Declare empty input relations by name and arity.' });
@@ -21,7 +22,7 @@ function compiler(source: string, inputs?: (schema: Schema) => void) {
     .doc({ summary: 'Compile positive Datalog into indexed, incremental fixed-point plans.' })
     .node('source', () => source)
     .node('inputs', () => declarations)
-    .node('strategy', (): Strategy => strategies.indexed)
+    .node('strategy', (): Strategy => strategies.delta)
     .node('syntax', ['source'], parse)
     .node('bound', ['syntax', 'inputs'], resolve)
     .node('components', ['bound'], components)

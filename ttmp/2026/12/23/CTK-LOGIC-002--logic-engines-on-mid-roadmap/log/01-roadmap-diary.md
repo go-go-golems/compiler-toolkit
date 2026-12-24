@@ -1,0 +1,235 @@
+---
+Title: Roadmap diary
+Ticket: CTK-LOGIC-002
+Status: active
+Topics:
+    - frontend
+    - backend
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "How the roadmap was made, what was measured, and what failed."
+LastUpdated: 2026-12-23T23:55:00-05:00
+WhatFor: "Resuming or reviewing the roadmap"
+WhenToUse: "Before changing the plan"
+---
+
+# Roadmap diary
+
+## Step 1: From the guide to a parent ticket
+
+**User prompts (verbatim)**
+
+> how would you split this into phases?
+
+> ok, create a roadmap ticket that acts as a parent for all these, and write things out in detail and import the implementation guide as well. I'm asking for all the experiments the writer did so you have something to go on.
+
+### What I did
+
+- Created CTK-LOGIC-002 and imported the guide unchanged as `sources/01-logic-engines-on-mid-implementation-guide.md` (sha256 `bbd9cbed6a60ec1615c021125368ba00da056a65ff36230fc2f1a55478bd7e50`, equal to the file in Downloads).
+- Wrote the roadmap, the 17 work packages and the experiments page.
+- Compared the guide with CTK-LOGIC-001 and the sources. `apps/datalog` and `apps/prolog` have not changed since the commit that the guide links to.
+- Ran both apps' tests on `4664768`, Node 24.18.0: Datalog 28 of 28 and Prolog 16 of 16, with checks off and on. The type checks pass.
+- Measured D1 through the public `strategy` interface, without changing the app: `scripts/01-delta-first.mjs`, output in `sources/02-delta-first.txt`.
+
+### What I found
+
+- P9's brief leaves out P6, whose store its steps use. P5 in practice needs P4. The roadmap has both.
+- CTK-LOGIC-001 and the guide differ on Datalog's storage, on generating the clause interpreter, on larger numbers and on where tables live. The roadmap says which one applies, or leaves the decision open.
+- The two unused names that P1 has to remove are still in `packages/backend/src/rv32`.
+
+### What didn't work
+
+- The first Prolog test run failed: `Error: Cannot find module '@go-go-golems/ctk-logic-textbook/engines'`. `node_modules` was older than the workspace `logic/textbook`. I added that one link by hand (`node_modules/@go-go-golems/ctk-logic-textbook`), as `npm install` would, and the tests passed.
+- I started CTK-LOGIC-001's RV32 script, which failed on the same missing module. I did not repeat it, because AGENTS.md reserves the emulator for explicit requests. P1's results are therefore the author's claim only.
+
+### Not done
+
+- None of the author's other experiments was reproduced. They have not arrived.
+- No child ticket was created. Their ids are reserved in the roadmap.
+- Nothing was committed.
+
+### What warrants a second pair of eyes
+
+- The collector before `catch/3` (P7 before P4). It delays error handling to have the stress test early.
+- The open decisions at the end of the roadmap.
+
+## Step 2: The trials arrive, and phase 1 starts
+
+The guide's author sent a zip with the trial code. I checked that it is what it says, reran it, and set up two lanes for phase 1. Nothing in the reruns contradicts the guide.
+
+### Prompt Context
+
+**User prompt (verbatim, without the pasted note)**
+
+> Ok look at @~/Downloads/logic-engine-trials.zip and here's a note as well: […]
+>
+> Then, create the first couple of tickets and for each Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> Then, implement them, in subagents if appropriate, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each milestone,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+>
+> Create and fill out new tickets as you progress and check them off in the parent ticket.
+
+The note said that the patches apply to `main`, that three of the apps' tests fail on purpose, and which packages have no trial.
+
+### What I did
+
+- Applied the eleven patches to `7bb25562` in a detached worktree and compared it with the zipped tree: no difference.
+- Stored patches, README and checksums in `sources/trials`, and wrote `scripts/02-run-trials.sh`, which holds the command I had first typed by hand.
+- Ran 20 trial scripts and recorded the results in [the experiments page](../reference/02-experiments.md).
+- Created CTK-DATALOG-002 and CTK-PROLOG-001 with a brief each, on branches of their own from `ctk/logic-002`.
+
+### What I learned
+
+- The trial raises the errors of `call/N` with `throw`, which the roadmap plans for phase 2 (P4). The design of CTK-PROLOG-001 has to say what an error is before `catch/3` exists.
+- Two tickets of one phase share a pull request. The roadmap said one each; the user prefers fewer pull requests and one final check for work that is merged together.
+
+### What warrants a second pair of eyes
+
+- P3, P4 and P6 were compared on 200 programs here, not on the guide's 4,000.
+
+## Step 3: The design of CTK-DATALOG-002 is reviewed
+
+The Datalog lane delivered its guide with a prototype and measurements. I read all of it, approved it with one correction, and uploaded it to reMarkable (`/ai/2026/12/24/CTK-DATALOG-002`).
+
+### What I learned
+
+- Four statements of the parent guide or of my work packages were wrong or incomplete: how a full relation grows, the use of `lo` and `start`, a separate `evaluate`, and a test that compares only rows. The work packages are corrected. The imported guide stays as it was.
+- Comparing rows cannot find a view that is too large. Three of six mistakes planted in the prototype passed that test, and counting matches found all six.
+
+### What the design missed
+
+- `apps/sqlite` and `apps/hm` compile through `apps/datalog` with its default strategy. I found them with `grep -rln "ctk-datalog"`. SQLite evaluates each program from the start, where the new default can cost more. The build has to measure it, and that app may have to choose the old strategy.
+
+### Consequence for the final check
+
+- The change reaches `apps/sqlite` and `apps/hm`, so the checkpoint of phase 1 includes their suites.
+
+## Step 4: The design of CTK-PROLOG-001 is reviewed, and two agents build it
+
+The Prolog lane delivered its guide with a prototype of P3. I read all of it, approved it, and uploaded it to reMarkable (`/ai/2026/12/24/CTK-PROLOG-001`). Then I committed its shared starting patch and gave the two parts to two agents in worktrees of their own.
+
+### What I did
+
+- Applied `sources/03-shared-start.patch`: type check clean, 19 of 19 tests with checks off and on. Committed as `f3a8abb` on `ctk/prolog-001`.
+- Created `ctk/prolog-001-reader` for part A (P1, P2). Part B (P3) stays on `ctk/prolog-001`.
+- Decided the three open questions: no reset of the trail at the bottom choice point, since P7 shortens the trail; an early `SourceError` for a goal that cannot be one; goals in line are listed in `prolog.library`.
+- Corrected P1, P2 and P3 in the work packages.
+
+### What I learned
+
+- The trial's `call/N` has seven defects that its README does not list. My reruns could not show them: its random programs never contain such goals.
+- The design itself had one error of the same kind. It expanded `once(G)` although a variable inside `G` can hold a cut. More than 2,000 random programs passed before one showed it. How often a generator produces a case matters more than the number of programs.
+
+### What warrants a second pair of eyes
+
+- qsort on Wasm was slower in all three laptop runs of the prototype (1, 7 and 11 percent). It has to be measured on uu before the pull request.
+
+## Step 5: Part A of CTK-PROLOG-001 (P1, P2) is built and reviewed
+
+The agent for the reader, the writer, the RV32 engine and `prolog.open` finished on `ctk/prolog-001-reader` (`ca775f4` to `2a51dd9`). I read the interface, the reader and the change to the native engine, and tried them with inputs of my own.
+
+### What I did
+
+- Read `src/prolog.ts`, `src/reader.ts`, `src/rv32.ts`, `bin/prolog.mjs`, the changes in `src/engines.ts` and `packages/backend`, and the list of expected failures in `test/conform.test.ts`.
+- Ran three programs, eight texts with mistakes and sixteen terms through `prolog.open` and `writeq`. Every mistake was reported with a place that fits it. Fifteen terms read back as the same text. The sixteenth, `a= \+b`, is refused, because `\+` has priority 900 and `=` allows 699.
+- Read a view of the engine's memory that was taken before `redo()`. On Wasm and in machine code it shows the later answer.
+
+### What I learned
+
+- The agent reports 52 tests in each mode: 51 pass, none fails, one is marked `todo` until part B is merged. I did not repeat the full run. The merged branch gets one.
+- 90 of 210 conformance rows pass before part B, and 114 are expected after it, not 110.
+
+### What warrants a second pair of eyes
+
+- The native engine now copies a page of memory when it is read for the first time. `solutions` reads each answer before it goes on, so this is safe there. The comment promises the memory "at this moment", which is wrong for a view that is kept. It is corrected in the merge.
+
+### What should be done in the future
+
+- Fourteen rows of the conformance table need floats, and no package of the roadmap has them. This is a decision for the end of phase 3.
+
+## Step 6: CTK-DATALOG-002 (D1, D2) is reviewed, corrected in one place, merged and timed
+
+The Datalog lane delivered both packages. I read the code, compared both databases with an evaluator of my own, found the cause of a slowdown that the agent had reported, and merged the branch into `ctk/logic-002` (`9094bde`).
+
+### What I did
+
+- `scripts/03-naive-check.mjs`: 1,901 random programs, 7,604 batches, 1,952 growths and 1,892 batches that threw, without a difference.
+- `src/execute.ts` (`e1483fe`): `join` finds the rows of a delta by identity instead of a text key per candidate.
+- Suites after the change, checks off and on: datalog 40 of 40, hm 33 of 33, sqlite 21 of 21.
+- `gate/55-logic-timing.ts` and `scripts/04-timed.sh` replace the timed command of the gate for this ticket. Request r12113 ran on tree `5ace487a96b45e93`.
+
+### What worked
+
+Timed on uu's reserved processors at 3.8 GHz (`sources/timing/logic-datalog-1.md`):
+
+| Measurement | Result |
+| --- | --- |
+| 30 single insertions, 1,000 nodes, 45 runs | median 3.95 ms, from 3.73 to 11.56 ms, 44 of 45 below 10 ms |
+| First evaluation, two recursive goals, old and new order | 1,376 and 1,443 ms |
+| First evaluation, same generation | 665 and 679 ms |
+| First evaluation, one recursive goal | 460 and 461 ms |
+
+So the condition of D2 is met by the median, and the new default order costs up to 5% in a first evaluation of these programs.
+
+### What didn't work
+
+- The first naive check failed with `Error: expected symbol, quoted string or bigint`: I had written integers as numbers.
+- `npm run gate -- plan timing --label x` answers `gate: unknown argument --label`. `plan` takes no label, so I sent the request without a plan.
+
+### What warrants a second pair of eyes
+
+- One run of 45 took 11.56 ms. The script does not print the order of the runs, so I do not know whether it was the first one.
+
+### What should be done in the future
+
+- `gate/55-logic-timing.local.ts` is linked in this worktree. It has to be unlinked before the final request.
+
+## Step 7: CTK-PROLOG-001 is reviewed, merged and timed
+
+Part B and the merge of both Prolog parts came back finished. I read the compiler, the linker, the library and the goal functions, tried goals of my own, and merged the branch. Phase 1 is now one tree.
+
+### What I did
+
+- `scripts/05-iso-goals.mjs`: 58 goals on the interpreter, Wasm and native code. 54 have an outcome that follows from the standard, and all 54 agree. The other four are only printed, and I looked at them. Two with long loops do not run on the interpreter. (Corrected 2026-12-24: this entry first claimed all 58.)
+- Merged `ctk/prolog-001` (`efb4b95`). One conflict, in the test counts of `.gate.d/10-suites-packages.ts`: both new counts are kept.
+- On the merged tree: Prolog's type check and 82 of 82 with checks off, Datalog 40 of 40 in both modes, `npm run rv32` 11 of 11, `tools/gate` 292 of 292. Prolog with checks on ran in the lane before the merge, and runs again in the gate.
+
+### What worked
+
+- Request r12116 on uu: the seven programs take between 0.996 and 1.009 of the time before on Wasm, and between 0.988 and 1.036 natively. The slowdown of qsort that the prototype showed on the laptop is gone (1.002).
+
+### What warrants a second pair of eyes
+
+- Native `tak` is 3.6% slower in all three builds. The cause is not known.
+- `packages/backend` lost two unused names. That is a change to shared code for the gate, so phase 1 gets the full `pr` verdict.
+
+### What should be done in the future
+
+- Phase 2: CTK-DATALOG-003 (D3, D4) and CTK-PROLOG-002 (P7, P4).
+
+## Step 8: The reports are published, and pull request #141 is open
+
+Both agents wrote their project reports for the vault. I read them against the code and the committed outputs, pinned their links to a commit, and published them. Phase 1 is pull request #141, a draft until the gate and GitHub Actions pass.
+
+### What I did
+
+- "What decides the cost of one new fact in a Datalog database" and "What a Prolog compiler needs when a goal can be a term", both in `Projects/2026/12/24` of go-go-parc.
+- Corrected a sentence that was wrong in the README, in `plan.ts` and in work package D2: an update does not cost what it adds. It costs the matches that its new rows take part in, and an edge with hundreds of matches can add nothing.
+- Corrected my own count in Step 7: 54 goals with a stated outcome, not 58.
+- `npm run gate -- pr`, request r12118. Its verdict is recorded in the pull request.
+- Opened the phase 2 tickets: CTK-DATALOG-003 on `ctk/datalog-003` and CTK-PROLOG-002 on `ctk/prolog-002`.
+
+### What was tricky to build
+
+- The reports link to files of this branch. The links name a commit, so they stay valid when the branch is merged or deleted.
+
+### What should be done in the future
+
+- Find out why native `tak` is 3.6% slower.

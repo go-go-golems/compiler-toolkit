@@ -24,6 +24,11 @@ export const strategies = {
   indexed: new Strategy('indexed', c => c.key.length).doc({
     summary: 'Prefer the most bound columns. Source position breaks ties.',
   }),
+  delta: new Strategy('delta', ({ atom, view, key }) => view === 'delta' ? Infinity
+    : key.length + (key.length && atom.predicate.input ? .5 : 0)).doc({
+    summary: 'Begin with the new rows. Then prefer the most bound columns, and an input relation on a tie.',
+    detail: 'An update reads little more than the matches of its new rows. A first evaluation can visit more rows than with `indexed`.',
+  }),
 };
 
 export interface JoinStep extends Candidate {

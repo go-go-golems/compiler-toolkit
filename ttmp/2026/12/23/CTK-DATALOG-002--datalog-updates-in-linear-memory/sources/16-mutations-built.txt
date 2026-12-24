@@ -1,0 +1,21 @@
+nothing: all pass
+an insert variant reads the last round: 1 failed: random batches: the rows and additions of new databases, and
+a round variant reads the whole batch: 1 failed: random batches: the rows and additions of new databases, and
+begin does not move start: 1 failed: random batches: the rows and additions of new databases, and
+an old view reads the delta too: 1 failed: random batches: the rows and additions of new databases, and
+an old view on a chain is not cut off: 1 failed: random batches: the rows and additions of new databases, and
+input relations do not advance: 8 failed: random batches: the rows and additions of new databases, and; two updates of a small graph, row by row; a full relation grows inside a batch, and nobody can tell; a growth that is refused loses the batch and nothing else; a module is built once, again for each growth, and once more; pieces of a batch fit both databases, unless they remove; another question is an update; databases of one compiled program are independent
+the insert variants do not run: 8 failed: random batches: the rows and additions of new databases, and; two updates of a small graph, row by row; a full relation grows inside a batch, and nobody can tell; a growth that is refused loses the batch and nothing else; a module is built once, again for each growth, and once more; pieces of a batch fit both databases, unless they remove; another question is an update; databases of one compiled program are independent
+the indexes miss the first new row: 8 failed: random batches: the rows and additions of new databases, and; two updates of a small graph, row by row; a full relation grows inside a batch, and nobody can tell; a growth that is refused loses the batch and nothing else; a module is built once, again for each growth, and once more; pieces of a batch fit both databases, unless they remove; another question is an update; databases of one compiled program are independent
+restore leaves out the last row: 4 failed: random batches: the rows and additions of new databases, and; a full relation grows inside a batch, and nobody can tell; a growth that is refused loses the batch and nothing else; a module is built once, again for each growth, and once more
+a relation takes one row too many: 1 failed: it does not end
+resized forgets the other relations: 2 failed: a full relation grows inside a batch, and nobody can tell; a module is built once, again for each growth, and once more
+resized forgets the limit: 2 failed: a growth that is refused loses the batch and nothing else; a module is built once, again for each growth, and once more
+a failed batch leaves its instance in use: 2 failed: a growth that is refused loses the batch and nothing else; a module is built once, again for each growth, and once more
+no instance is ever clean: 1 failed: a module is built once, again for each growth, and once more
+rows are copied from the start of memory: 1 failed: random batches: the rows and additions of new databases, and
+the new program is kept before the batch is complete: 1 failed: random batches: the rows and additions of new databases, and
+the additions begin at the wrong version: 6 failed: random batches: the rows and additions of new databases, and; two updates of a small graph, row by row; a growth that is refused loses the batch and nothing else; a mistake in a batch changes nothing; another question is an update; databases of one compiled program are independent
+databases share their constants (the rows stay right: only the table grows for all): NOT NOTICED
+an integer and a symbol are the same constant: 1 failed: random batches: the rows and additions of new databases, and
+1 not noticed

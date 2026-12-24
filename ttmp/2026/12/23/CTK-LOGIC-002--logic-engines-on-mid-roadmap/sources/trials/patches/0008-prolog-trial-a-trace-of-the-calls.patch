@@ -1,0 +1,62 @@
+From 99531e11ef18f2621ea38f7da4d528135c160d18 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:24:51 +0000
+Subject: [PATCH 08/11] prolog trial: a trace of the calls
+
+The option trace notes every function that is entered, with the registers, in the store's area.
+Guide, Sections 11 and 17.
+---
+ apps/prolog/src/compile.ts | 7 ++++++-
+ apps/prolog/src/machine.ts | 4 +++-
+ 2 files changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/apps/prolog/src/compile.ts b/apps/prolog/src/compile.ts
+index 38f5cacf..797bae43 100644
+--- a/apps/prolog/src/compile.ts
++++ b/apps/prolog/src/compile.ts
+@@ -89,6 +89,11 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+   function define(func: number, body: (c: Emit, fail: Label, full: Label, params: V[]) => void) {
+     p.define(func, (b: AnyBuilder, ...params: V[]) => {
+       const c = new Emit(b, rt), fail = c.label('fail'), full = c.cold(() => c.label('full'));
++      if (options.trace) {
++        const log = c.get(G.log);
++        [c.i(func), c.get(G.e), c.get(G.cp), c.get(G.b), c.get(G.tr), params[0] ?? c.load(c.get(G.b), CHOICE.h)].forEach((x, k) => c.store(log, x, 4 * k));
++        c.set(G.log, c.add(log, 24));
++      }
+       body(c, fail, full, params);
+       for (let f = cold.shift(); f; f = cold.shift()) f();
+       c.bind(fail);
+@@ -634,7 +639,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     for (const [offset, x] of [[CHOICE.alt, p.tableIndex('$no_more')], [CHOICE.h, at.heap], [CHOICE.tr, at.trail], [CHOICE.env, at.env + ENV.size]])
+       c.store(bottom, c.i(x), offset);
+     for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
+-    for (const [g, x] of [[G.side, at.side], [G.store, at.store], [G.ball, 0], [G.gen, 1], [G.count, 0], [G.max, options.collect === 'stress' ? 0 : Math.min(at.heap + 4 * (options.first ?? 16384), at.env - MARGIN)]]) c.set(g, c.i(x));
++    for (const [g, x] of [[G.side, at.side], [G.store, at.store], [G.ball, 0], [G.gen, 1], [G.count, 0], [G.log, at.store], [G.max, options.collect === 'stress' ? 0 : Math.min(at.heap + 4 * (options.first ?? 16384), at.env - MARGIN)]]) c.set(g, c.i(x));
+     for (const x of xs) c.store(x, x);
+     c.set(G.h, h);
+     return c.call(preds.get(keyOf($query))!.func, ...lead(h), ...xs);
+diff --git a/apps/prolog/src/machine.ts b/apps/prolog/src/machine.ts
+index 4d1108be..aa3eaed4 100644
+--- a/apps/prolog/src/machine.ts
++++ b/apps/prolog/src/machine.ts
+@@ -23,6 +23,8 @@ export interface Options {
+   storeBytes?: number;
+   /** reclaim the heap: 'stress' does so at every call, and overwrites what is given up */
+   collect?: boolean | 'stress';
++  /** note each function that is entered, with the machine's registers, in the store's area */
++  trace?: boolean;
+   /** cells in use at the first collection */
+   first?: number;
+   library?: Clause[];
+@@ -31,7 +33,7 @@ export interface Options {
+ }
+ 
+ // Machine registers that stay in globals.
+-export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5, to: 6, from: 7, limit: 8, side: 9, ball: 10, goal: 11, error: 12, culprit: 13, gen: 14, store: 15, max: 16, count: 17 };
++export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5, to: 6, from: 7, limit: 8, side: 9, ball: 10, goal: 11, error: 12, culprit: 13, gen: 14, store: 15, max: 16, count: 17, log: 18 };
+ /** An environment: its Yi below, two words at E. */
+ export const ENV = { prev: 0, cp: 4, size: 8 };
+ /** A choice point: the arguments below, these words at B. */
+-- 
+2.43.0
+

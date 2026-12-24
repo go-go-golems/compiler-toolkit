@@ -1,0 +1,143 @@
+From b01a209dc385985aa37b9a0a65acb78161eaf8b0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:24:50 +0000
+Subject: [PATCH 01/11] datalog trial, package D2: updates in the Mid version
+
+An open program takes batches of new facts, and each batch costs what it adds: a fourth mark
+for each relation, the functions begin and update, and open() on the host's side.
+Guide, Section 6. Not covered: relations that grow, and rows that are removed.
+---
+ apps/datalog/src/mid.ts | 89 +++++++++++++++++++++++++++++------------
+ 1 file changed, 63 insertions(+), 26 deletions(-)
+
+diff --git a/apps/datalog/src/mid.ts b/apps/datalog/src/mid.ts
+index d05fa0af..cd27fb08 100644
+--- a/apps/datalog/src/mid.ts
++++ b/apps/datalog/src/mid.ts
+@@ -46,10 +46,10 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+   const mask = 2 * capacity - 1;
+   let end = 65536;
+   const take = (words: number) => { const at = end; end += 4 * words; return at; };
+-  // three counters for each relation: lo, hi, n
+-  const lo = (id: number) => 3 * id, hi = (id: number) => 3 * id + 1, count = (id: number) => 3 * id + 2;
++  // four marks for each relation: lo, hi, n, and where the batch began
++  const lo = (id: number) => 4 * id, hi = (id: number) => 4 * id + 1, count = (id: number) => 4 * id + 2, start = (id: number) => 4 * id + 3;
+   const tables: Table[] = bound.predicates.map(({ id, arity }) => ({ id, arity, rows: take(capacity * arity), slots: take(2 * capacity), indexes: new Map(), insert: 0 }));
+-  const used = plans.flatMap(s => s.variants.filter(v => v.phase !== 'insert'));
++  const used = plans.flatMap(s => s.variants);
+   for (const { steps } of used) for (const { atom, key } of steps) {
+     const t = tables[atom.predicate.id];
+     if (key.length && !t.indexes.has(key.join())) t.indexes.set(key.join(), { columns: key, heads: take(capacity), next: take(capacity) });
+@@ -58,7 +58,7 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+   if (pages > 65536) throw Error(`${tables.length} relations with ${capacity} rows each need more than 4 GB: ask for fewer rows`);
+   const p = mid.program({
+     mems: [{ limits: { min: pages, max: pages } }], exports: [{ name: 'memory', kind: 'memory', index: 0 }],
+-    globals: Array.from({ length: 3 * tables.length }, () => ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: 0 }] })) as any,
++    globals: Array.from({ length: 4 * tables.length }, () => ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: 0 }] })) as any,
+   });
+   const numbers = new Map<string, number>(), values: Value[] = [];
+   const number = (v: Value) => { const k = tupleKey([v]); let n = numbers.get(k); if (n === undefined) { numbers.set(k, n = values.length); values.push(v); } return n; };
+@@ -138,29 +138,45 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+     });
+   }
+ 
+-  const evaluate = p.declare('evaluate', [], []);
+-  p.define(evaluate, b => {
+-    const c = new Emit(b), derived = new Set(plans.flatMap(s => s.component.predicates));
+-    for (const q of bound.predicates) if (!derived.has(q)) c.set(hi(q.id), c.get(count(q.id)));
+-    for (const { component: { predicates, recursive }, variants } of plans) {
+-      const run = (phase: string) => { for (const v of variants) if (v.phase === phase) b.call({ func: rules.get(v)!, ty: '' }); };
+-      const advance = () => { for (const { id } of predicates) { c.set(lo(id), c.get(hi(id))); c.set(hi(id), c.get(count(id))); } };
+-      run('seed');
+-      advance();
+-      if (!recursive) continue;
+-      const round = c.label('round', [], true), done = c.label('settled');
+-      c.goto(round);
+-      c.bind(round);
+-      c.branchOut(b['i32.eqz'](predicates.map(({ id }) => b['i32.sub'](c.get(hi(id)), c.get(lo(id)))).reduce((x, y) => b['i32.or'](x, y))), done);
+-      run('round');
+-      advance();
+-      c.goto(round);
+-      c.seal(round);
+-      c.bind(done);
+-    }
++  // `evaluate` computes everything from the start. `begin` closes the last batch: then the host inserts new input rows,
++  // and `update` derives what follows from them.
++  const passes = (name: string, first: 'seed' | 'insert') => {
++    const f = p.declare(name, [], []);
++    p.define(f, b => {
++      const c = new Emit(b), derived = new Set(plans.flatMap(s => s.component.predicates));
++      for (const q of bound.predicates) if (!derived.has(q)) c.set(hi(q.id), c.get(count(q.id)));
++      for (const { component: { predicates, recursive }, variants } of plans) {
++        const run = (phase: string) => { for (const v of variants) if (v.phase === phase) b.call({ func: rules.get(v)!, ty: '' }); };
++        const advance = () => { for (const { id } of predicates) { c.set(lo(id), c.get(hi(id))); c.set(hi(id), c.get(count(id))); } };
++        run(first);
++        advance();
++        if (recursive) {
++          const round = c.label('round', [], true), done = c.label('settled');
++          c.goto(round);
++          c.bind(round);
++          c.branchOut(b['i32.eqz'](predicates.map(({ id }) => b['i32.sub'](c.get(hi(id)), c.get(lo(id)))).reduce((x, y) => b['i32.or'](x, y))), done);
++          run('round');
++          advance();
++          c.goto(round);
++          c.seal(round);
++          c.bind(done);
++        }
++        // for the groups that read this one, the delta is everything that the batch has added
++        for (const { id } of predicates) c.set(lo(id), c.get(start(id)));
++      }
++      c.ret();
++    });
++    p.exportFunction(name, f);
++  };
++  passes('evaluate', 'seed');
++  passes('update', 'insert');
++  const begin = p.declare('begin', [], []);
++  p.define(begin, b => {
++    const c = new Emit(b);
++    for (const { id } of bound.predicates) for (const mark of [start, lo, hi]) c.set(mark(id), c.get(count(id)));
+     c.ret();
+   });
+-  p.exportFunction('evaluate', evaluate);
++  p.exportFunction('begin', begin);
+   for (const { id, name } of bound.predicates) {
+     const f = p.declare('size of ' + name, [], ['i32']);
+     p.define(f, b => { const c = new Emit(b); c.ret(c.get(count(id))); });
+@@ -169,7 +185,7 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+   const program: MidProgram = p.finish();
+   program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+   return {
+-    program, bytes: end,
++    program, bytes: end, number,
+     facts: bound.facts.map(f => ({ name: f.predicate.name, row: f.row.map(number) })),
+     /** the rows of a relation, read from the program's memory */
+     rows(memory: DataView, name: string, size: number): Row[] {
+@@ -205,3 +221,24 @@ export function evaluate(lowered: ReturnType<typeof lower>, { engine = 'wasm', p
+   call('evaluate');
+   return { ms: performance.now() - start, rows: (name: string) => lowered.rows(memory(), name, call('size of ' + name)) };
+ }
++
++/** An open program: facts can be added, and only what is new is derived. */
++export function open(lowered: ReturnType<typeof lower>, { plan }: { plan?: MidPlan } = {}) {
++  const program = { ...lowered.program, ir: lowered.program.ir.clone() };
++  if (plan) plan.run(program.ir, {} as never);
++  const { exports } = instantiateWeb(wasmBinary(program)) as { exports: any };
++  const size = (name: string): number => exports['size of ' + name](), before = new Map<string, number>();
++  const rows = (name: string) => lowered.rows(new DataView(exports.memory.buffer), name, size(name));
++  for (const { name, row } of lowered.facts) exports['insert ' + name](...row);
++  exports.evaluate();
++  return {
++    size, rows,
++    insert(facts: readonly (readonly [string, ...Value[]])[], names: readonly string[] = []) {
++      exports.begin();
++      for (const name of names) before.set(name, size(name));
++      for (const [name, ...row] of facts) exports['insert ' + name](...row.map(lowered.number));
++      exports.update();
++    },
++    added: (name: string) => rows(name).slice(before.get(name)),
++  };
++}
+-- 
+2.43.0
+

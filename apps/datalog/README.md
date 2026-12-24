@@ -1,6 +1,6 @@
 # Incremental Datalog
 
-[Application catalog](../README.md) · [Planner](src/plan.ts) · [Database](src/incremental.ts) · [Example](examples/paths.ts)
+[Application catalog](../README.md) · [Planner](src/plan.ts) · [Database](src/incremental.ts) · [Linear memory](src/mid.ts) · [Example](examples/paths.ts)
 
 Datalog rules define a set of facts. This compiler turns the rules into indexed joins and computes the least fixed point of each recursive component. An open database maintains those results as you insert and delete input facts.
 
@@ -64,16 +64,27 @@ const outputs = g.stages().filter(s => !!s.label);
 console.table(outputs.describe());
 console.log(outputs.get('plans').help({ revision: 2 }));
 
-const deltaFirst = datalog.strategy('delta first', candidate =>
-  candidate.view === 'delta' ? Infinity : candidate.key.length
-).doc({ summary: 'Start each variant with its new rows.' });
-g.set('strategy', deltaFirst);
+const { delta } = datalog.strategies;
+const edgeFirst = datalog.strategy('edge first', candidate =>
+  candidate.atom.predicate.name === 'edge' ? Infinity : delta.score(candidate)
+).doc({ summary: 'Read the edges first. This program has few of them.' });
+g.set('strategy', edgeFirst);
 const alternative = datalog.open(g.get('program'));
 console.log(g.runs('components')); // 1, shared across both policies
 console.log(alternative.relation('path').size); // 6
 ```
 
-Inspecting a handle or requesting help runs no compiler stage. A strategy callback runs during planning. It receives one candidate at a time and returns a score. The highest score wins, with ties going to the first remaining source occurrence. The default `datalog.strategies.indexed` prefers the most bound columns. `datalog.strategies.source` gives every candidate the same score. Setting another strategy invalidates `plans` and `program`. Previously opened instances keep their original plans.
+Inspecting a handle or requesting help runs no compiler stage. A strategy callback runs during planning. It receives one candidate at a time and returns a score. The highest score wins, with ties going to the first remaining source occurrence. Three strategies are built in:
+
+| `datalog.strategies` | Order of the goals |
+| --- | --- |
+| `delta` (default) | The new rows first. Then the most bound columns, and an input relation on a tie |
+| `indexed` | The most bound columns |
+| `source` | The order of the source |
+
+With `delta` an update reads little more than the matches that its new rows take part in, however large the relations are. In a graph with 105,376 paths, one more edge visits 328 rows, and 106,357 with `indexed`. A first evaluation can be dearer: up to 41% more visited rows in four larger programs that we measured, and four times as many in a small one whose rule has a constant that few rows match. If you evaluate a program once, compare it with `indexed`. The choice never changes a result.
+
+Setting another strategy invalidates `plans` and `program`. Previously opened instances keep their original plans.
 
 | Stage | Result |
 | --- | --- |
@@ -84,7 +95,7 @@ Inspecting a handle or requesting help runs no compiler stage. A strategy callba
 | `plans` | Schedules with a seed variant where applicable and one delta variant per body occurrence |
 | `program` | Immutable execution plan with reverse edges for scheduling consumers |
 
-## Two experiments that extend the graph
+## Ask one question
 
 `withQuestion(graph, question)` from `@go-go-golems/ctk-datalog/demand` puts a stage between `bound` and `components`. It rewrites the rules so that only what a question needs is derived (magic sets). The planner and the database stay as they are, and because the question is an input relation, an open database can be asked something else by an ordinary update.
 
@@ -99,7 +110,29 @@ some.apply(b => b.insert('question', 'x'));
 console.log(some.changes(answersOf(question)).added); // [ [ 'x', 'y' ] ]
 ```
 
-`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as Mid functions over relations in linear memory. `evaluate(graph.get('mid'))` runs them once as WebAssembly. A relation has room for 2^20 rows, unless `withMid(graph, { rows })` names another power of two. `npm run -s speed -w apps/datalog` compares it with the database on four workloads. On one shared x86-64 machine the evaluation took 1/36 to 1/66 of the database's time, and 1/7 to 1/17 with building the module and reading every row back as strings. It evaluates from the start only. Updates still belong to the database.
+## Updates in linear memory
+
+`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as [Mid](../../packages/mid/README.md) functions over relations in linear memory. `open(graph.get('mid'))` runs them as WebAssembly. What it returns works like the database of `datalog.open`, except that facts can only be added.
+
+```js
+import { open, withMid } from '@go-go-golems/ctk-datalog/mid';
+
+const compiled = withMid(datalog.compiler('edge(a,b). edge(b,c). edge(c,d). path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).'));
+const linear = open(compiled.get('mid'));
+linear.apply(b => b.insert('edge', 'd', 'a'));
+console.log(linear.relation('path').size, linear.changes('path').added.length); // 16 10
+console.table(linear.report.relations); // name, rows, added, room
+```
+
+- **Batches.** `apply` records and checks the rows, then the generated code derives what follows from them. If a row is refused or the callback throws, nothing has happened. A piece of a batch that is typed `Insertions` fits both databases, one typed `Batch` can also remove.
+- **Room.** A relation has room for 2^20 rows. `withMid(graph, { rows: { path: 2 ** 22 } })` gives one relation more or less, and `rows: 1024` all of them. Memory that is not used costs address space only. When a relation is full, the database builds the program with twice the room, copies its rows and runs the batch again. This happens inside `apply`, and only `report.restarts` and the time show it.
+- **Limit.** `withMid(graph, { limit })` is the most bytes of linear memory, 4 GB unless given. A batch that needs more throws and is lost. The database keeps the version before it, and the next batch works.
+- **Snapshots** read their rows from linear memory when `rows()` is called. A snapshot that you keep also keeps the memory it reads from, even after a growth.
+- **Options.** `open(lowered, { engine: 'mid' })` runs on Mid's interpreter. `plan` takes passes such as `mid.standard`. They made no measurable difference to WebAssembly here.
+
+`npm run -s speed -w apps/datalog` compares the two databases on four programs. One example is reachability in a graph with 1,000 nodes and 2,000 edges, which has 671,577 rows. On a laptop with other work running, the first evaluation took 5 to 9 s in the database and 0.1 to 0.2 s in generated code. After that, one more edge took 2 to 3 ms and 0.1 to 0.2 ms. Building the module and reading all rows back as strings costs more than the evaluation. So linear memory pays off for large results and for many updates.
+
+`npm run -s fuzz -w apps/datalog -- [seed] [programs]` compares random programs and batches with new databases: rows, changes and the number of matches.
 
 ## Supported syntax
 
@@ -123,4 +156,4 @@ term   = Variable | symbol | signedInteger | quotedString
 
 Read `db.report` for the version, materialized row count, peak logical rows and per-component work. Peak rows include both old and replacement tables during a rebuild. This is a tuple count, not a memory estimate. Each component reports its mode, recursive rounds, scans, probes, index builds, candidates visited, head tuples attempted and novel tuples. During a rebuild novel tuples include previously supported rows that were rederived. Use `changes` for the observable difference.
 
-[Tests](test/incremental.test.ts) compare fresh and maintained results with breadth-first search over every directed graph on three vertices, with both single and repeated recursive occurrences.
+[Tests](test/incremental.test.ts) compare fresh and maintained results with breadth-first search over every directed graph on three vertices, with both single and repeated recursive occurrences. [The tests in linear memory](test/linear.test.ts) also count matches, because a view that is too large repeats work and leaves the result right.

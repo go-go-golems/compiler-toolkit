@@ -1,0 +1,11 @@
+the default of datalog.compiler: indexed
+apps/sqlite: strategy agenda first, 450 programs, sha256 of their bytecode and IR 15c31e50f7af912d
+apps/hm, examples/slots.ts, the default: 707 visited, 109 matches, 8.9 ms, slots 4->2,2->2
+apps/hm, examples/slots.ts, most known columns: 707 visited, 109 matches, 1.9 ms, slots 4->2,2->2
+apps/hm, examples/slots.ts, delta first, input on a tie: 455 visited, 109 matches, 2.0 ms, slots 4->2,2->2
+apps/hm, 30 nested lets, the default: 17082 visited, 2442 matches, 25.8 ms, slots 30->2
+apps/hm, 30 nested lets, most known columns: 17082 visited, 2442 matches, 24.8 ms, slots 30->2
+apps/hm, 30 nested lets, delta first, input on a tie: 8585 visited, 2442 matches, 16.6 ms, slots 30->2
+apps/hm, 120 nested lets, the default: 268137 visited, 36777 matches, 319.5 ms, slots 120->2
+apps/hm, 120 nested lets, most known columns: 268137 visited, 36777 matches, 330.9 ms, slots 120->2
+apps/hm, 120 nested lets, delta first, input on a tie: 126170 visited, 36777 matches, 236.7 ms, slots 120->2

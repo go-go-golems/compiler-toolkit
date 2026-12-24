@@ -53,6 +53,8 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
+  // CTK-ASK-001: half of its time are random queries at every stage, and in the engine with pauses and saves
+  { ws: 'apps/ask', expect: { 'checks-off': at(31), 'checks-on': at(31) }, arch: ['x64', 'arm64'], minutes: 2 },
   { ws: 'apps/minikanren', expect: { 'checks-off': at(50), 'checks-on': at(50) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/egraph', expect: { 'checks-off': at(16), 'checks-on': at(16) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/common-lisp', expect: { 'checks-off': at(62), 'checks-on': at(62) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },

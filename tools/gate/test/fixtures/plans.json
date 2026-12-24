@@ -13269,7 +13269,7 @@
    "cores": 2,
    "upTo": 16,
    "batch": 1,
-   "minutes": 3,
+   "minutes": 5,
    "timeoutMin": 20,
    "items": "listed",
    "engine": null,

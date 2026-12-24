@@ -1,0 +1,29 @@
+# node --conditions=ctk-source 21-one-origin.ts 61 62: the finished code
+length 61
+  database:      o 1, n 2, k 3
+  linear memory: o 1, n 2, k 3
+  update(64) returns 1, and dist has 66 rows:
+    row 60: l60 0  origin row 59: l59 0
+    row 61: l61 0  origin row 60: l60 0
+    row 62: o 1    origin row 61: l61 0
+    row 63: k 10   origin row 61: l61 0, heir row 65
+    row 64: n 2    origin row 62: o 1
+    row 65: k 3    origin row 64: n 2
+
+# the same with --import ./21-one-origin.hook.mjs: a value improved in place keeps the first origin
+length 61
+  database:      o 1, n 2, k 3
+  linear memory: the min improves without end, each time around dist(n) -> dist(k) -> dist(n)
+  update(64) returns 1, and dist has 66 rows:
+    row 60: l60 0  origin row 59: l59 0
+    row 61: l61 0  origin row 60: l60 0
+    row 62: o 1    origin row 61: l61 0
+    row 63: k 10   origin row 61: l61 0, heir row 65
+    row 64: n 2    origin row 63: k 10
+    row 65: k 3    origin row 64: n 2
+
+# with the hook, lengths 40 to 139: those with another result than the database
+length 61: database: o 1, n 2, k 3; linear memory: the min improves without end, each time around dist(n) -> dist(k) -> dist(n)
+length 125: database: o 1, n 2, k 3; linear memory: the min improves without end, each time around dist(n) -> dist(k) -> dist(n)
+
+# the finished code, lengths 40 to 139

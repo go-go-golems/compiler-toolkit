@@ -1,5 +1,5 @@
 // More random programs than `npm test` has time for: npm run -s fuzz -w apps/datalog -- [seed] [programs]
-import { endless, shortest } from './endless.ts';
+import { endless, lines, shortest } from './endless.ts';
 import { compare, maintain, questions } from './updates.ts';
 
 const [seed = 21, programs = 100] = process.argv.slice(2).map(Number);
@@ -11,3 +11,4 @@ for (const features of [{}, { not: true }, { best: true }, { not: true, best: tr
 }
 console.log('\nweights of any sign beside a naive evaluation:', endless(seed, programs));
 console.log('distances beside three loops:', shortest(seed, programs));
+console.log('hundreds of rounds, beside Bellman and Ford:', lines(seed, programs));

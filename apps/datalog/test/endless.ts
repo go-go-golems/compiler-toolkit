@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { datalog } from '../src/index.ts';
 import type { Database, Program, Row } from '../src/index.ts';
 import { instantiate } from '@go-go-golems/ctk-run';
+import type { Insertions } from '../src/batch.ts';
 import { Constants } from '../src/constants.ts';
 import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase } from '../src/mid.ts';
@@ -139,6 +140,63 @@ export function shortest(seed: number, graphs: number) {
       done.rows += want.length;
       done['negative weights'] += added.filter(e => e[2] < 0).length;
       if (batch < 5) done.better += db.changes('d').removed.length; else done.removed += db.changes('d').removed.length;
+    }
+    done.graphs++;
+  }
+  return done;
+}
+/**
+ * Values that improve for hundreds of rounds, in up to three relations that take turns, beside Bellman and Ford's
+ * algorithm. Both executors look for an endless line after 64, 128, … rounds. So to see a wrong line, or to miss one,
+ * they need graphs that still improve then. A last edge may close a circle that improves for ever.
+ */
+export function lines(seed: number, graphs: number) {
+  const { int, list, pick, next } = random(seed), done = { graphs: 0, batches: 0, endless: 0, 'over 64 rounds': 0, 'over 128': 0, longest: 0 };
+  const compiled = [1, 2, 3].flatMap(turns => (['min', 'max'] as const).map(best => ({ turns, sign: best === 'min' ? 1 : -1, g: withMid(datalog.compiler([
+    `d0(X, ${best}(C)) :- s(X, C).`, ...list(turns, () => 0).map((_, k) => `d${(k + 1) % turns}(Y, ${best}(C + W)) :- d${k}(X, C), w(X, Y, W).`),
+    'near(X) :- d0(X, C). far(X) :- node(X), not near(X).'].join('\n'), s => s.input('s', 2).input('w', 3).input('node', 1))) })));
+  for (let i = 0; i < graphs; i++) {
+    const { turns, sign, g } = pick(compiled), nodes = 40 + int(200), height = list(nodes, () => int(200));
+    // A cheap line through all nodes, and dearer edges that arrive earlier. Heights make weights negative, but no circle.
+    const names = list(nodes, () => next()).map((x, n) => [x, n]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const edge = (a: number, b: number, cost: number) => [names[a], names[b], cost + height[a] - height[b]] as const;
+    const edges = [...list(nodes - 1, () => 0).map((_, a) => edge(a, a + 1, 0)),
+      ...list(int(3 * nodes), () => { const a = int(nodes - 1), b = Math.min(nodes - 1, a + 1 + int(12)); return edge(a, b, 1 + int(40) + b - a); }),
+      ...list(int(nodes), () => edge(int(nodes), int(nodes), 1 + int(20)))];
+    const later = list(int(5), () => [edges.splice(int(edges.length), 1)[0]]);
+    if (next() < .4) { const a = int(nodes - 1), b = a + 1 + int(nodes - 1 - a); later.push([edge(b, a, -1)], [edge(0, nodes - 1, 0)]); }
+    const row = ([a, b, w]: readonly number[]) => [a, b, sign * w].map(BigInt), dbs = [datalog.open(g.get('program')), open(g.get('mid'))];
+    let now: (typeof edges[number])[] = [], want: Map<string, string[]> | undefined;
+    for (const [batch, added] of [edges, ...later].entries()) {
+      const d = list(turns, () => Array<number>(nodes).fill(Infinity));
+      d[0][names[0]] = 0;
+      let round = 0;
+      for (let better = true; better && round <= turns * nodes; round++) {
+        better = false;
+        for (const [a, b, w] of [...now, ...added]) for (let k = 0; k < turns; k++) {
+          const to = d[(k + 1) % turns];
+          if (d[k][a] + w < to[b]) { to[b] = d[k][a] + w; better = true; }
+        }
+      }
+      const ends = round <= turns * nodes, about = () => `graph ${i}, ${nodes} nodes, ${turns} relations, batch ${batch}`;
+      for (const db of dbs) {
+        const change = () => db.apply((b: Insertions) => {
+          if (!batch) { b.insert('s', BigInt(names[0]), 0n); for (const n of names) b.insert('node', BigInt(n)); }
+          for (const e of added) b.insert('w', ...row(e));
+        });
+        if (ends) change(); else assert.throws(change, /improves without end/, about());
+      }
+      if (ends) {
+        now = [...now, ...added];
+        const far = names.filter(n => d[0][n] === Infinity).map(n => [BigInt(n)]);
+        want = new Map([['far', sorted(far)], ...d.map((to, k) => [`d${k}`, sorted(to.flatMap((w, n) => w === Infinity ? [] : [[n, sign * w].map(BigInt)]))] as const)]);
+        const rounds = Math.max(...(dbs[0] as Database).report.components.map(c => c.rounds));
+        if (rounds > 64) done['over 64 rounds']++;
+        if (rounds > 128) done['over 128']++;
+        done.longest = Math.max(done.longest, rounds);
+      } else done.endless++;                                         // and both still have the last version
+      for (const db of dbs) for (const [name, rows] of want!) assert.deepEqual(sorted(db.relation(name).rows()), rows, `${name}, ${about()}`);
+      done.batches++;
     }
     done.graphs++;
   }

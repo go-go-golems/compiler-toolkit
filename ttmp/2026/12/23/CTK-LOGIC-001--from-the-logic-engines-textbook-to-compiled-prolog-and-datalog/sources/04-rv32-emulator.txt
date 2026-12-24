@@ -1,0 +1,10 @@
+# scripts/01-rv32-emulator.ts on this branch with af9b90ec (pull request 133) merged into it, in a scratch copy
+nrev: 1 answer, the same as the textbook's machine
+tak: 1 answer, the same as the textbook's machine
+qsort: 1 answer, the same as the textbook's machine
+queens: 5 answers, the same as the textbook's machine
+deriv: 1 answer, the same as the textbook's machine
+zebra: 1 answer, the same as the textbook's machine
+primes: 1 answer, the same as the textbook's machine
+random programs, seed 21: 99 of 100 compared, no difference
+random programs, seed 22: 100 of 100 compared, no difference

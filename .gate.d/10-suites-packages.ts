@@ -49,7 +49,9 @@ const TESTS: TestSpec[] = [
   // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
   { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/hm', expect: { 'checks-off': at(33), 'checks-on': at(33) }, arch: ['x64', 'arm64'] },
-  { ws: 'apps/datalog', expect: { 'checks-off': at(20), 'checks-on': at(20) }, arch: ['x64', 'arm64'] },
+  { ws: 'apps/datalog', expect: { 'checks-off': at(28), 'checks-on': at(28) }, arch: ['x64', 'arm64'] },
+  // an experiment: all answers against the logic textbook's machine, on Mid, as Wasm and natively
+  { ws: 'apps/prolog', expect: { 'checks-off': at(16), 'checks-on': at(16) }, arch: ['x64', 'arm64'], minutes: 2, inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
   // CTK-CIRCUIT-001: every target against a reference simulator, and the interpreter, the JavaScript text, Wasm and SIMD

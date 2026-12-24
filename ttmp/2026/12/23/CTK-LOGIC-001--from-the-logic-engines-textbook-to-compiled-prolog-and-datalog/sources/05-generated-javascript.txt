@@ -1,0 +1,4 @@
+# scripts/02-generated-javascript.mjs, milliseconds
+# Node v22.24.0, 2026-12-23T23:49:10Z
+path, linear, 400 nodes, 800 edges, 105376 rows: database 451, generated JavaScript 264, Wasm 12.1
+path, two recursive goals, 200 nodes, 400 edges, 23417 rows: database 989, generated JavaScript 941, Wasm 29.8

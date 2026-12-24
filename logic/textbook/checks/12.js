@@ -1,0 +1,87 @@
+// checks/12.js: the numbers and claims of Chapter 12, and Engine D against the evaluators of Chapter 1.
+const assert = require('assert'), fs = require('fs'), { L, V } = require('../harness/load.js')(12, 'DL12'), D = Datalog, eq = assert.deepEqual;
+const E = DL12.edges, G = E(DL12.ring), rec = (p, o) => D.record(p, o), C = (r) => r.count, per = (r) => r.rounds.map((q) => q.joins.reduce((a, j) => a + j.matches.length, 0)), added = (r) => r.rounds.map((q) => q.added.map((a) => a.row.join('')).sort().join(' '));
+const rows = (r, rel) => [...r.db.get(rel)].map((x) => x.join('')).sort().join(' '), chain = (n) => DL12.big['a chain'](n);
+const text = fs.readFileSync(__dirname + '/../chapters/12.md', 'utf8'), says = (s) => assert(text.includes(s), 'the text no longer says: ' + s);
+
+// 12.1: a nested term is refused
+assert.throws(() => D.program('p(s(X)) :- p(X).'), /term inside a term/);
+// 12.2: the safety test, and what the instances of an unsafe rule give
+{ const inst = (s) => [...L.bottomUp(L.instances(L.parseProgram(s)))].filter((f) => f.startsWith('likes')), P = DL12.facts + 'likes(X,Y) :- person(X).\n';
+  eq(inst(P).length, 6); assert(inst(P).includes('likes(ann,car)')); eq(inst(P + 'colour(red).').length, 8); assert.throws(() => D.program(P), /not safe: Y/); assert.throws(() => D.program('p(X).'), /not safe/);
+  const bad = (r) => D.unsafe(D.program(r, { allowUnsafe: true }).rules[0]); eq(bad('friend(X,Y) :- person(X), likes(X,Z).'), ['Y']); eq(bad('known(X,X) :- likes(Y,X).'), []); assert.throws(() => D.program('next(X, s(X)) :- number(X).'));
+  eq(D.program('p(X) :- edge(Z,c), q(X).').rules[0].body[0], { rel: 'edge', args: [{ var: 'Z' }, { value: 'c' }] }); eq(DL12.safeCases.map(([t]) => !D.unsafe(D.program(DL12.facts + t, { allowUnsafe: true }).rules.at(-1)).length), [true, false, true, true, false, true, false]); }
+// 12.3: a billion instances, 998 matches; the table: 20 row tests, 4 matches; one line of the figure per match
+{ const c = C(rec(chain(1000) + DL12.stepRules['two edges'][0], { keep: false })); eq([1000 ** 3, c.matches], [1e9, 998]); assert(c.tests < 1e6);
+  const r = D.program(DL12.one).rules[1], src = [DL12.ring, DL12.ring].map((l) => l.map((e) => [...e])); D.count.tests = 0; const env = [...D.join(r.body, src)]; eq([D.count.tests, env.length], [20, 4]); eq(env.map((e) => D.build(r.head, e).join('')), ['ac', 'ba', 'bd', 'cb']);
+  for (const [rule, db] of Object.entries(DL12.joinCases)) { const q = D.program(rule).rules[0], s = q.body.map((g) => db[g.rel]); D.count.tests = 0; const n = [...D.join(q.body, s)].length, tests = D.count.tests, ev = DL12.joinEvents(q.body, s); eq([ev.length, ev.filter((e) => e.full).length], [tests, n]); }
+  // the interactive: the counted instances are Chapter 1's; matching loses on 8 nodes with 3 edges each and wins with 1
+  for (const [k, [t, v]] of Object.entries(DL12.stepRules)) eq(L.instances(L.parseProgram(DL12.belt(8, 2) + t)).filter((q) => q.body.length).length, 8 ** v, k);
+  const m = (rule, n, d) => Book.sketches['12/instances'].setup({ rule, d }).rows.find((q) => q.n === n); assert(m('two edges', 8, 1).tests < 512 && m('two edges', 8, 2).tests < 512 && m('two edges', 8, 3).tests > 512); assert(m('two edges', 40, 1).all > 30 * m('two edges', 40, 1).tests); }
+// 12.4: a relation is a set of rows by content; exercise 12.2
+{ const R = new D.Relation(2); eq([R.add(['a', 'b']), R.add(['a', 'b']), R.size, R.has(['a', 'b']), R.has(['a', 1]), R.add(['a', '1']), R.add(['a', 1])], [true, false, 1, true, false, true, true]);
+  const r = rec('r(1,2). r(2,2). r(2,3). t(X,Z) :- r(X,Y), r(Y,Z), r(X,Z).'); eq([C(r).tests, C(r).matches, rows(r, 't')], [24, 3, '12 22 23']); }
+// 12.5: naive evaluation: 40 matches, 136 row tests; Chapter 1 paid 420 rule checks
+{ const r = rec(G + DL12.one, { method: 'naive' }); eq(per(r), [4, 8, 12, 16]); eq([C(r).matches, C(r).tests, C(r).facts, C(r).rounds], [40, 136, 12, 4]); eq(L.runBottomUp(L.graphRules('abcd', DL12.ring)).checks, 420); eq(r.rounds[3].added.length, 0); }
+// 12.6: semi-naive evaluation: 16 matches, four of them for known rows; exercise 12.3; check 12.2
+{ const r = rec(G + DL12.one); eq(per(r), [4, 4, 4, 4]); eq([C(r).matches, C(r).facts, C(r).tests], [16, 12, 64]); says('from 136 to 64'); eq(r.rounds.flatMap((q) => q.joins.flatMap((j) => j.matches)).filter((m) => !m.isNew).length, 4); eq(added(r), ['ab bc ca cd', 'ac ba bd cb', 'aa ad bb cc', '']);
+  const uses = r.rounds.map((q) => q.joins.flatMap((j) => j.rule.n === 2 ? j.matches : []).filter((m) => m.env.X === 'a' && m.env.Z === 'b').length); eq(uses, [0, 1, 0, 0]);
+  const x = E(['ab', 'ac', 'bd', 'cd', 'de']) + DL12.one, s = rec(x), n = rec(x, { method: 'naive' }); eq(added(s), ['ab ac bd cd de', 'ad be ce', 'ae', '']); eq([per(s), C(s).matches, per(n), C(n).matches], [[5, 4, 1, 0], 10, [5, 9, 10, 10], 34]);
+  const y = rec(E(['ax', 'xb', 'bc', 'ay', 'yz', 'zu', 'ue', 'eb']) + DL12.one), when = (a, b) => 1 + added(y).findIndex((t) => t.split(' ').includes(a + b)); eq([when('a', 'b'), when('a', 'e')], [2, 4]); eq(y.rounds.filter((q) => q.joins.some((j) => j.matches.some((m) => m.env.X === 'a' && m.env.Z === 'b' && m.env.Y === 'c'))).map((q) => q.n), [3]); }
+// 12.7: only new with new finds 8 of 12; either mixed block repairs it; the chain gives powers of two
+const combos = [['delta', 'delta'], ['delta', 'old'], ['old', 'delta']], only = (...i) => ({ versions: DL12.only(i.map((k) => combos[k])) });
+{ const P = G + DL12.two; eq(added(rec(P, only(0))), ['ab bc ca cd', 'ac ba bd cb', '']); eq([[0, 1], [0, 2], [0, 1, 2], [1, 2]].map((l) => C(rec(P, only(...l))).facts), [12, 12, 12, 4]);
+  eq([...rec(chain(17) + DL12.two, only(0)).db.get('path')].filter((q) => q[0] === 'n0').map((q) => +q[1].slice(1)), [1, 2, 4, 8, 16]);
+  const T = DL12.tool + DL12.built, w = (o) => rec(T, o).rounds.map((q) => q.added.map((a) => a.row[0]).join(' ')).filter(Boolean).join(' | '); eq(w(), 'main util data | lib | app test | pack | release'); eq([w(only(1, 2)), w(only(0, 2)), w(only(0, 1))], ['main util data', 'main util data | lib | test', 'main util data | lib | app']);
+  const V2 = (src, g) => { const q = D.program(src); return D.versions(q.rules.at(-1), g).map((v) => v.join(', ')); }; eq(V2(DL12.two, ['path']), ['delta, all', 'old, delta']); eq(V2(DL12.built, ['built']), ['all, delta, all', 'all, old, delta']); eq(V2('p(X,Y) :- p(X,U), p(U,V), p(V,Y).', ['p']), ['delta, all, all', 'old, delta, all', 'old, old, delta']);
+  eq(C(rec(P)).matches, 40); eq(C(rec(P, { versions: DL12.only([['delta', 'all'], ['all', 'delta']]) })).matches, 52);
+  // exercise 12.3: without old A with new B, d and e are lost; f is found in round 3
+  const X = 'source(a). source(b). needs(c,a,b). needs(d,a,c). needs(e,c,d). needs(f,c,a).\n' + DL12.built; eq([rows(rec(X), 'built'), rows(rec(X, only(0, 1)), 'built')], ['a b c d e f', 'a b c f']); eq(added(rec(X, only(0, 1)))[2], 'f');
+  // the hand run of 12.8: 3 + 1 + 2 + 1 + 1 matches, each target by one version; exercise 12.4
+  const by = (r) => r.rounds.map((q) => q.joins.map((j) => j.matches.map((m) => m.row.join('')).join(' ')).join(' | ')); eq(by(rec(T)), ['main util data | ', 'lib | ', 'app | test', 'pack | ', ' | release', ' | ']); const y = rec(E(['ab', 'bc', 'cb']) + DL12.two); eq(by(y), ['ab bc cb | ', 'ac bb cc | ', 'ab ac bc bb cb cc | ab bc cb']); eq([C(y).matches, C(y).facts], [15, 6]); eq(added(y)[2], '');
+  // each of the 7 combinations fits exactly one version
+  const vs = D.versions(D.program('p(X,Y) :- p(X,U), p(U,V), p(V,Y).').rules[0], ['p']), fit = (c) => vs.map((v, i) => v.every((s, j) => s === 'all' || (s === 'delta') === c[j]) ? i : -1).filter((i) => i >= 0); for (let c = 1; c < 8; c++) eq(fit([4, 2, 1].map((b) => !!(c & b))).length, 1); eq(fit([true, false, true]), [0]); }
+{ // the twelve cases of the puzzle: the rounds of the parts name the forgotten combination, and all three occur
+  const seen = new Set(); for (let n = 1; n <= 12; n++) { const c = DL12.faultCase(n); assert(c, 'case ' + n); for (const [, A, B] of c.clue) { const a = c.when.get(A), b = c.when.get(B); eq(a === b ? 0 : a > b ? 1 : 2, c.fault); } seen.add(c.fault); eq(rec(c.src).db.get('built').size, 10); } eq(seen.size, 3); }
+// 12.8: numbers, the usage listing, exercise 12.5
+{ eq([...D.factsOf(D.seminaive(D.program(G + DL12.one)))], [...D.factsOf(D.evaluate(D.program(G + DL12.one)))]); const db = D.evaluate(D.program(G + DL12.one)); eq([db.get('path').size, db.get('path').has(['a', 'd']), [...db.get('path')].length], [12, true, 12]); eq(C(rec(G + DL12.two, { method: 'naive' })).matches, 72);
+  const src = fs.readFileSync(__dirname + '/../lib/12.js', 'utf8'), without = (cut) => { assert(src.includes(cut)); const keep = globalThis.Datalog; require('vm').runInThisContext(`(function(){${src.replace(cut, '')}})`)(); const b = globalThis.Datalog; globalThis.Datalog = keep; return b; };
+  assert.throws(() => without('!this.old.has(row) && ').record(G + DL12.one, { max: 5000 }), /stopped after/); const loop = 'edge(a,a).\n' + DL12.one, w = without(' && !this.delta.has(row)').record(loop, { max: 500 }); eq([w.count.matches, C(rec(loop)).matches, w.count.rounds], [3, 2, 3]); }
+// 12.9: components, sizes, joins; check 12.3
+{ const P = D.program(G + DL12.odd), names = (p) => D.components(p).map((c) => c.rels.slice().sort().join(' ')); eq([...D.restsOn(P)].map(([k, v]) => [k, v.size]), [['odd', 2], ['even', 2], ['both', 3], ['loop', 4]]); eq(names(P), ['even odd', 'both', 'loop']);
+  const a = rec(P), b = rec(P, { components: D.oneLoop }), n = rec(P, { method: 'naive' }); eq([C(a).joins, C(a).matches, C(a).tests, C(b).joins, C(b).matches, C(b).tests], [17, 43, 292, 45, 43, 352]); eq(b.rounds.map((q) => q.joins.length), Array(9).fill(5)); eq(b.rounds[3].joins.map((j) => j.rule.n), [2, 3, 4, 4, 5]); says('from 292 to 352'); eq(a.rounds.filter((q) => q.rels.join() === 'both' || q.rels.join() === 'loop').length, 2);
+  eq(names(D.program('p(X) :- q(X), e(X). q(X) :- r(X). r(X) :- p(X). r(X) :- e(X). s(X) :- r(X), t(X).')), ['p q r', 's']);
+  const many = D.components(D.program(DL12.layers['rings and exits'])).length; eq(many, 5); }
+// 12.10: a chain of 20 nodes; the double rule needs fewer rounds and more matches on chains and rings
+{ const q = [DL12.one, DL12.two].map((r) => C(rec(chain(20) + r, { keep: false }))); console.log('chain of 20:', q.map((c) => `${c.rounds} rounds, ${c.matches} matches`).join('; ')); eq(q.map((c) => [c.rounds, c.matches]), [[20, 190], [7, 1159]]); says('after 7 rounds instead of 20'); says('1,159 rule matches instead of 190'); eq([DL12.one, DL12.two].map((r) => C(rec(chain(5) + r)).matches), [10, 14]);
+  for (const g of Object.keys(DL12.big)) for (const r of Book.sketches['12/work'].setup({ graph: g })) { assert(r.two[1].matches >= r.one[1].matches && r.two[1].rounds <= r.one[1].rounds); eq(r.one[1].facts, r.two[0].facts); } }
+// interactive 12.2: matching needs more tests than instances from 3 edges per node on, 24 rows
+{ const c = [1, 2, 3, 4].map((d) => Book.sketches['12/instances'].setup({ rule: 'two edges', d }).rows[0]); eq(c.map((q) => q.tests > q.all), [false, false, true, true]); eq(DL12.belt(8, 3).trim().split('\n').length, 24); }
+// random programs: both evaluators give Chapter 1's facts, and semi-naive makes one match per instance whose body holds, each once
+{ const r = L.rng(12), pick = (l) => l[Math.floor(r() * l.length)]; let mutual = 0, twice = 0, n = 0;
+  for (let i = 0; i < 500; i++) {
+    const ar = { e: 2, f: 1, p: 2, q: 1, s: 2 }, val = () => pick(['a', 'b', 'c']), src = []; for (let k = 0; k < 6; k++) { const g = pick(['e', 'e', 'f']); src.push(`${g}(${Array.from({ length: ar[g] }, val)}).`); } if (r() < .3) src.push(`p(${val()},${val()}).`);
+    for (let k = 0; k < 5; k++) { const body = Array.from({ length: 1 + Math.floor(r() * 3) }, () => { const g = pick(['e', 'f', 'p', 'q', 's', 'p']); return `${g}(${Array.from({ length: ar[g] }, () => r() < .1 ? val() : pick(['X', 'Y', 'Z']))})`; }), vs = [...new Set(body.join().match(/[XYZ]/g) || [])], h = pick(['p', 'q', 's']); src.push(`${h}(${Array.from({ length: ar[h] }, () => vs.length && r() < .95 ? pick(vs) : val())}) :- ${body.join(', ')}.`); }
+    const p = D.program(src.join('\n')), a = rec(p), b = rec(p, { method: 'naive', keep: false }), c = rec(p, { components: D.oneLoop }), inst = L.instances(L.parseProgram(src.join('\n')), ['a', 'b', 'c']), least = L.bottomUp(inst), show = (d) => [...D.factsOf(d)].sort().join(' '), want = [...least].sort().join(' ');
+    eq(show(a.db), want); eq(show(b.db), want); eq(show(c.db), want); D.count.tests = 0; const plain = D.evaluate(p); eq([show(plain), D.count.tests], [want, C(a).tests]);
+    const holds = inst.filter((q) => q.body.length && q.body.every((f) => least.has(f))).length; eq(C(a).matches, holds); eq(C(c).matches, holds); assert(C(b).matches >= holds);
+    const made = a.rounds.flatMap((q) => q.joins.flatMap((j) => j.matches.map((m) => j.rule.n + JSON.stringify(Object.entries(m.env).sort())))); eq(new Set(made).size, made.length);
+    const cs = D.components(p), at = new Map(cs.flatMap((k, i) => k.rels.map((x) => [x, i]))); for (const q of p.rules) for (const g of q.body) if (p.derived.has(g.rel)) assert(at.get(g.rel) <= at.get(q.head.rel)); if (cs.some((k) => k.rels.length > 1)) mutual++; if (p.rules.some((q) => q.body.filter((g) => p.derived.has(g.rel)).length > 1)) twice++; n++;
+  } assert(mutual > 100 && twice > 200); console.log(`${n} random programs, ${mutual} with mutually recursive relations`); }
+// the replaceable parts: another join and another store give the same result
+{ const p = D.program(G + DL12.odd), back = function* (body, sources) { const o = body.map((_, i) => body.length - 1 - i); yield* D.join(o.map((i) => body[i]), o.map((i) => sources[i])); }; class Store extends D.Relation { empty() { Store.made++; return new Store(this.arity); } } Store.made = 0;
+  const want = [...D.factsOf(D.naive(p))].sort(); eq([...D.factsOf(D.seminaive(p, { join: back }))].sort(), want); eq([...D.factsOf(D.seminaive(p, { relation: (_, n) => new Store(n) }))].sort(), want); assert(Store.made > 0); }
+// every interactive draws at every step and in every option without NaN, and within a stable height
+for (const [id, d] of Object.entries(Book.sketches)) if (id.startsWith('12/')) { const opts = Object.entries(d.params || {}).flatMap(([k, q]) => q.options ? q.options.map((o) => ({ [k]: o })) : [{}]); for (const o of opts.length ? opts : [{}]) { const f = Book.frame(d, o), hs = new Set(); for (let k = 0; k <= f.n; k++) { const g = Book.frame(d, o, k); assert(!/NaN|undefined/.test(g.svg + g.say), id + JSON.stringify(o) + k); hs.add(g.svg.match(/viewBox="0 0 \d+ ([\d.]+)"/)[1]); } eq(hs.size, 1, `${id} ${JSON.stringify(o)} changes its height: ${[...hs]}`); } }
+// the hand run: playing the listed matches reaches 16 and ends
+{ const d = Book.sketches['12/by-hand'], m = d.setup({ graph: 'the running graph' }), s = d.init(); let guard = 0; while (!s.over && guard++ < 60) { const n = s.done.length; d.act('one', { s, m }); if (s.done.length === n) d.act('end', { s, m }); } assert(s.over); eq(s.total + m.e.length, 16); assert(/16 rule matches for 12/.test(s.note)); }
+{ const d = Book.sketches['12/components'], m = d.setup({ program: 'odd and even' }), s = d.init(); d.act('go:both', { s, m }); assert(/Not yet/.test(s.note)); for (const r of ['odd', 'both', 'loop']) d.act('go:' + r, { s, m }); assert(/Everything is finished/.test(s.note)); }
+// the bench: every example runs, and every goal has a solution that passes
+{ const pg = Book.playgrounds.datalog, ctx = (src) => { const p = D.program(src); p.text = src.trim(); const run = D.record(p, { max: 30000, maxTests: 1500000 }); return { p, run, naive: () => D.record(p, { method: 'naive', max: 30000, maxTests: 1500000 }), rows: (r) => run.db.has(r) ? [...run.db.get(r)].map((q) => q.join(',')).sort().join(' ') : '' }; };
+  for (const [k, e] of Object.entries(pg.examples)) if (e.p) { const c = ctx(e.p); assert(C(c.run).facts > 0, k); c.naive(); D.record(c.p, { components: D.oneLoop, max: 30000, maxTests: 1500000 }); } assert(Object.keys(pg.examples).length >= 6);
+  const X = pg.examples, sol = [X.paths.p + 'ring(X) :- path(X,X).', 'e(a). p(X) :- e(X). p(X) :- q(X). q(X) :- p(X).', chain(22) + DL12.one, 's(a). n(b,a,a). n(c,a,b). p(X) :- s(X). p(T) :- n(T,A,B), p(A), p(B).', X['a long chain'].p.replace('edge(Z,Y)', 'path(Z,Y)')];
+  pg.goals.forEach((g, i) => assert(g.run(ctx(sol[i])), 'goal ' + (i + 1))); assert(!pg.goals[4].run(ctx(X['a long chain'].p)) && !pg.goals[0].run(ctx(X.paths.p)) && !pg.goals[2].run(ctx(X.paths.p)));
+  // what the "Try it" sentences promise
+  eq(rows(ctx(X.paths.p + 'edge(d,a).').run, 'path').split(' ').length, 16); { const c = ctx(X['what can be built'].p + 'needs(final, release, main).').run, q = c.rounds.find((z) => z.added.some((a) => a.row[0] === 'final')); eq([q.n, q.joins.find((j) => j.matches.some((m) => m.row[0] === 'final')).version.join(' ')], [6, 'all delta all']); } }
+says('40 rule matches to find 12 rows'); says('takes 45 joins instead of 17'); { const own = (r) => fs.readFileSync(__dirname + '/../lib/12.js', 'utf8').match(new RegExp('//@region ' + r + '\\n([\\s\\S]*?)//@end'))[1]; for (const r of ['dl_group', 'dl_evaluate']) assert(!/use|parts|watch|\/\/#/.test(own(r)), r + ' is no longer the plain listing'); }
+console.log('checks/12 ok');

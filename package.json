@@ -8,6 +8,7 @@
     "packages/*",
     "apps/*",
     "os/*",
+    "logic/*",
     "tools/bench",
     "tools/bench-js",
     "tools/gate"

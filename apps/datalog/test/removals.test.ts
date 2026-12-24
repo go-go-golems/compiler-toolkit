@@ -8,6 +8,8 @@ import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase, LinearOptions, LowerOptions } from '../src/mid.ts';
 import { compile, message, text } from './directed.ts';
 import { rememberedInMemory } from './heights.ts';
+import { numbers } from './random.ts';
+import { sorted } from './reference.ts';
 
 const engines = ['mid', 'wasm'] as const;
 const paths = 'path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).', small = 'edge(a,c). edge(c,b). edge(b,c). edge(a,b). ' + paths;    // read from the last one, so path(a,b) is the lowest row
@@ -123,6 +125,27 @@ test('the first removal makes the larger module. A growth keeps it, and so does 
   assert.deepEqual([built, change(db, 'm')], [3, ['c2 d3 e4', 'c5 d6 e7']]);
   db.apply(b => { for (let i = 0; i < 16; i++) b.insert('w', 'e', 'x' + i, 1n); });
   assert.deepEqual([built > 3, db.relation('m').size, !!db.report.groups, text(old.rows())], [true, 21, true, 'a0 b1 c2 d3']);
+});
+
+test('graphs with hundreds of rows in the queue', () => {
+  const both = 'odd(X,Y) :- edge(X,Y). odd(X,Z) :- even(X,Y), edge(Y,Z). even(X,Z) :- odd(X,Y), edge(Y,Z).';
+  let out = 0;
+  for (const [k, rules] of [paths, 'path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), path(Y,Z).', both].entries()) {
+    const next = numbers(k + 1), node = () => 'n' + Math.floor(next() * 24), edges = new Map(Array.from({ length: 40 }, () => [node(), node()] as const).map(e => [String(e), e]));
+    const facts = () => [...edges.values()].map(e => `edge(${e}). `).join(''), names = k === 2 ? ['odd', 'even'] : ['path'];
+    const g = from(facts() + rules, { rows: 4096, repairs: true }), db = open(g.get('mid'), { repair: Infinity });
+    for (let i = 0; i < 12; i++) {
+      const gone = [...edges.values()].filter(() => next() < .06), more = [node(), node()] as const;
+      for (const e of gone) edges.delete(String(e));
+      db.apply(b => { for (const e of gone) b.remove('edge', ...e); if (i % 2) b.insert('edge', ...more); });
+      if (i % 2) edges.set(String(more), more);
+      const fresh = datalog.open(from(facts() + rules).get('program'));
+      for (const name of names) assert.deepEqual(sorted(db.relation(name).rows()), sorted(fresh.relation(name).rows()));
+      out += db.report.groups![0].repair?.out ?? 0;
+    }
+    if (k !== 1) assert.deepEqual([...rememberedInMemory(db, g.get('program'))], []);
+  }
+  assert.ok(out > 1000, String(out));
 });
 
 test('an edge that comes and goes: dead rows are left behind, and the heights of two relations stay right', () => {

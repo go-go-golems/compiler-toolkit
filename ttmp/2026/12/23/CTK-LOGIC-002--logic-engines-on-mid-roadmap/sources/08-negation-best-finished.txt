@@ -1,0 +1,13 @@
+apps/datalog on ctk/datalog-003 at 60d417e, laptop, 2026-12-24
+
+scripts/06-naive-negation-best.mjs, without 'keyed':
+seed 91: {"programs":548,"batches":3172,"removals":1029,"symbol":19,"endless":89,"too large":8,"changes with removed rows":1464,"growths":454,"snapshots":24390,"refused programs":0}
+seed 92: {"programs":594,"batches":3454,"removals":1224,"symbol":24,"endless":72,"too large":14,"changes with removed rows":1872,"growths":514,"snapshots":27412,"refused programs":0}
+seed 93: {"programs":722,"batches":4196,"removals":1381,"symbol":33,"endless":94,"too large":9,"changes with removed rows":2025,"growths":606,"snapshots":32268,"refused programs":0}
+
+scripts/09-long-lines.mjs:
+seed 2: {"programs":516,"batches":1985,"endless":168,"over 64 rounds":574,"over 128":238,"longest run":391,"differences":0}
+seed 3: {"programs":521,"batches":2023,"endless":167,"over 64 rounds":617,"over 128":235,"longest run":314,"differences":0}
+
+scripts/09-long-lines.mjs on a copy without the store of the origin in insert (what 9279e87 added), the last line of it:
+seed 1: {"programs":242,"batches":917,"endless":83,"over 64 rounds":268,"over 128":125,"longest run":391,"differences":163}

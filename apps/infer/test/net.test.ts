@@ -25,6 +25,13 @@ test('Q/DQ rules reach an integer kernel and stay within one step of the referen
   after.data.forEach((y, i) => assert.ok(Math.abs(y - before.data[i]) <= 0.05 + 1e-6));
 });
 
+test('an integer kernel adds whole numbers: a sum above 2^24 is exact', () => {
+  const n = 2000, scale = 0.500001 / (n * 127 * 127), ones = (shape: number[]): Tensor => ({ shape, data: new Int8Array(n).fill(127) });
+  const m = Net.module();
+  m.fn('f', ['a', 'b'], (b, x, y) => { b.ret(b.qmatmul(x, y, { scale })); });
+  assert.deepEqual([...(m.run('f', [ones([1, n]), ones([n, 1])]) as Tensor).data], [1]);
+});
+
 test('a float graph becomes Tix, then one CUDA unit', () => {
   const m = Net.module();
   m.fn('mlp', ['x'], (b, x) => {

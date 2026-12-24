@@ -13,21 +13,22 @@ const flip = (t: Tensor): Tensor => {
   const [r, c] = t.shape, at = (i: number) => t.data[(i % r) * c + Math.floor(i / r)];
   return t.data instanceof Int8Array ? i8([c, r], at) : f32([c, r], at);
 };
-const product = (a: Tensor, b: Tensor, out: (sum: number) => number, make: typeof f32): Tensor => {
+/** `add` puts one more product into the sum, in the arithmetic of the kernel. */
+const product = (a: Tensor, b: Tensor, add: (sum: number, x: number, y: number) => number, out: (sum: number) => number, make: typeof f32): Tensor => {
   const [M, K] = a.shape, N = b.shape[1];
-  return make([M, N], ij => { let s = 0; for (let k = 0; k < K; k++) s = Math.fround(s + Math.fround(a.data[Math.floor(ij / N) * K + k] * b.data[k * N + ij % N])); return out(s); });
+  return make([M, N], ij => { let s = 0; for (let k = 0; k < K; k++) s = add(s, a.data[Math.floor(ij / N) * K + k], b.data[k * N + ij % N]); return out(s); });
 };
 
 export const Net = tk.ir('net').use(tk.frag.cfg)
   .op('weight', { attrs: { value: 'any' }, eval: (_, { value }) => value, format: v => `weight [${v.attrs.value.shape}]` })
-  .op('matmul', { args: 2, eval: ([a, b]) => product(a, b, x => x, f32) })
+  .op('matmul', { args: 2, eval: ([a, b]) => product(a, b, (s, x, y) => Math.fround(s + Math.fround(x * y)), x => x, f32) })
   .op('add', { args: 2, eval: ([a, b]) => f32(a.shape, i => a.data[i] + b.data[i % b.data.length]) })
   .op('relu', { args: 1, eval: ([x]) => f32(x.shape, i => Math.max(0, x.data[i])) })
   .op('transpose', { args: 1, eval: ([x]) => flip(x) })
   .op('q', { args: 1, attrs: { scale: 'num' }, eval: ([x], { scale }) => i8(x.shape, i => clamp(even(x.data[i] / scale))) })
   .op('dq', { args: 1, attrs: { scale: 'num' }, eval: ([x], { scale }) => f32(x.shape, i => x.data[i] * scale) })
-  // the integer kernel's meaning: an exact 32-bit sum, scaled once
-  .op('qmatmul', { args: 2, attrs: { scale: 'num' }, eval: ([a, b], { scale }) => product(a, b, x => clamp(even(x * scale)), i8) });
+  // the integer kernel's meaning: a sum in 32-bit integers, scaled once
+  .op('qmatmul', { args: 2, attrs: { scale: 'num' }, eval: ([a, b], { scale }) => product(a, b, (s, x, y) => (s + x * y) | 0, x => clamp(even(x * scale)), i8) });
 export type NetFn = FnOf<typeof Net>;
 export type NetModule = ModuleOf<typeof Net>;
 

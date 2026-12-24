@@ -63,6 +63,7 @@ Open `apps/workbench/dist/workbench-languages.html` directly. Choose **Halide ·
 | Build a specialized target | [Yul and the EVM](apps/evm/README.md) | Yul → a 256-bit IR → stack instructions → bytecode |
 | Specialize polymorphic code | [Hindley–Milner](apps/hm/README.md) | Inference → checked Core → instances → closure bytecode |
 | Maintain recursive queries | [Datalog](apps/datalog/README.md) | Dependency components → indexed joins → incremental updates |
+| Stop a compiled program while it waits | [SQL with slow functions](apps/ask/README.md) | A plan that asks late → one row, cut at every question → Mid → WebAssembly that can be saved |
 | Compile ordered patterns | [Pattern matching](apps/match/README.md) | Checked matrix → coverage witnesses and decision graphs |
 | Measure which passes do useful work | [Optimization studies](packages/toolkit/docs/optimization-studies.md) | Run a baseline, edit one pass occurrence and compare the results |
 

@@ -3,7 +3,7 @@
 // back into the heap by adding one number to each address.
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { IMM, LIS, REF, STR } from './cells.ts';
+import { IMM, LIS, STR } from './cells.ts';
 import type { Symbols } from './cells.ts';
 import { CHOICE, ENV, G, library, unboxed } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
@@ -21,15 +21,13 @@ export interface Side {
   push: number;
   /** (from, S) -> what stands from `from` to the end of the side area is in the heap now, at the old top, and the area ends at S */
   fetch: number;
-  /** (term) -> is it a list, or could it become one? */
-  partial: number;
 }
 /** words that are always free behind the side area, for the error that it is full */
 const LAST = 64;
 
 /** `catcher`: the table slot of the code behind the goal of catch/3, and the word of its environment that has the choice point */
 export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, catcher?: { slot: number; word: number }): Side {
-  const { f, define } = library<Side>(p, rt, { copy: ['$copy', 1], throw: ['$throw', 1], full: ['$full', 0], error: ['$error', 1], push: ['$push', 2], fetch: ['$fetch', 2], partial: ['$partial', 1] });
+  const { f, define } = library<Side>(p, rt, { copy: ['$copy', 1], throw: ['$throw', 1], full: ['$full', 0], error: ['$error', 1], push: ['$push', 2], fetch: ['$fetch', 2] });
   const NIL = symbols.constant('[]');
 
   // Copy breadth first, without a stack: `scan` runs over the cells that are copied and not yet corrected. A block or a variable
@@ -170,18 +168,6 @@ export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas
     c.set(G.h, c.add(end, by));
     c.setWord(at.side, s);
     c.ret(to);
-  });
-  // A list in the heap has no more cells than the heap: one that seems to have more contains itself.
-  define('partial', (c, x0) => {
-    const { b } = c, no = c.label('no');
-    const [last] = c.loop('list', [c.deref(x0), b['i32.shr_u'](b['i32.sub'](c.get(G.h), c.i(at.heap)), c.i(3))], ([x, left], out) => {
-      c.need(c.eq(c.tag(x), LIS), out);
-      c.branchOut(b['i32.lt_s'](left, c.i(0)), no);
-      return [c.deref(c.load(x, 4 - LIS)), c.add(left, -1)];
-    });
-    c.ret(b['i32.or'](c.eq(c.tag(last), REF), c.eq(last, NIL)));
-    c.bind(no);
-    c.ret(c.i(0));
   });
   return f;
 }

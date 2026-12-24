@@ -1,19 +1,15 @@
 // Goals that are terms: the functions of the compiled program that check them, find their predicates, add arguments and
 // compute expressions, and the symbol table that they read. The walk through control constructs is library.ts.
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
-import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { FUN, IMM, INT, LIS, REF, STR } from './cells.ts';
+import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
+import { FUNCTIONS } from './arithmetic.ts';
+import { FUN, INT, LIS, REF, STR } from './cells.ts';
 import type { Symbols } from './cells.ts';
 import { split } from './link.ts';
-import { areas, Emit, G, library, MARGIN, modulo } from './machine.ts';
-import type { Runtime } from './machine.ts';
-
-/**
- * A row of the symbol table. Row n belongs to symbol n: the table slot of the function that runs a goal with this name and
- * number of arguments, the cell of the name, the row with the same name and another number of arguments above zero, and
- * the symbol's own cell. The chain of a name begins in the row of the plain name.
- */
-export const SYM = { slot: 0, name: 4, next: 8, cell: 12, size: 16 };
+import { arityOf, G, library, MARGIN } from './machine.ts';
+import type { areas, Emit, Runtime } from './machine.ts';
+import { SYM } from './names.ts';
+import { apart } from './walk.ts';
 
 export interface Goals {
   /** (term, dest) -> 1 and the goal, ready for `$goal`, in the cell at dest; or 0 if a number stands in the place of a goal; or 2 if the heap has no room */
@@ -29,19 +25,21 @@ export interface Goals {
   /** () -> 0: throw the error for a result that is too large */
   overflow: number;
 }
-export const arityOf = (c: Emit, functor: V): V => c.b['i32.and'](c.b['i32.shr_u'](functor, c.i(4)), c.i(255));
 
-export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, side: { readonly error: number }): Goals {
+/** `all`: can an expression have a function that is not in the program? */
+export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, side: { readonly error: number; readonly full: number }, all: boolean): Goals {
   const { f, define } = library<Goals>(p, rt, { body: ['$body', 2], row: ['$row', 1], extend: ['$extend', 3], indicator: ['$indicator', 3], eval: ['$eval', 1], overflow: ['$overflow', 0] });
   const isFunctor = (c: Emit, cell: V) => c.eq(c.b['i32.and'](cell, c.i(15)), FUN);
 
-  // A control construct is copied, with call(X) for a variable X in the place of a goal. New cells come from G.h.
+  // A control construct is copied, with call(X) for a variable X in the place of a goal. New cells come from G.h. The right side
+  // of a construct waits on the work stack (walk.ts) with the place of its copy. That needs no test: a construct takes 12 bytes
+  // of the heap, an entry has 8, and the trail has at most 4 for each cell that was in use. Together they fit in the trail's area.
   define('body', (c, x0, dest0) => {
-    const { b } = c, loop = c.label('goal', ['i32', 'i32'], true), full = c.cold(() => c.label('full'));
-    const variable = c.label('variable'), str = c.label('structure'), control = c.label('control'), other = c.label('other'), no = c.label('no');
+    const { b } = c, loop = c.label('goal', ['i32', 'i32', 'i32'], true), full = c.cold(() => c.label('full')), next = c.label('next'), bottom = c.i(at.end);
+    const variable = c.label('variable'), str = c.label('structure'), control = c.label('control'), other = c.label('other'), no = c.label('no'), done = c.label('done');
     const take = (words: number) => { const h = c.get(G.h); c.branchOut(b['i32.gt_u'](h, c.i(at.env - MARGIN)), full); c.set(G.h, c.add(h, 4 * words)); return h; };
-    c.goto(loop, x0, dest0);
-    const [x1, dest] = c.bind(loop), x = c.deref(x1);
+    c.goto(loop, x0, dest0, bottom);
+    const [x1, dest, sp] = c.bind(loop), x = c.deref(x1);
     c.branchOut(c.eq(c.tag(x), REF), variable);
     c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), no);
     c.branch(c.eq(c.tag(x), STR), str, other);
@@ -49,24 +47,26 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     const functor = c.load(x, -STR);
     for (const name of [',', ';', '->']) c.branchOut(c.eq(functor, symbols.functor(name, 2)), control);
     c.goto(other);
-    c.bind(other);
-    c.store(dest, x);
-    c.ret(c.i(1));
-    c.bind(control);                                      // the second argument is the long side of (a, b, c): no call for it
-    const pair = take(3);
+    c.bind(control);
+    const pair = take(3), top = c.add(sp, -8);
     c.store(pair, functor);
     c.store(dest, c.add(pair, STR));
-    const left = c.call(f.body, c.load(x, 4 - STR), c.add(pair, 4)), stop = c.label('stop');
-    c.branchOut(b['i32.ne'](left, c.i(1)), stop);
-    c.goto(loop, c.load(x, 8 - STR), c.add(pair, 8));
-    c.seal(loop);
+    c.store(top, c.load(x, 8 - STR)); c.store(top, c.add(pair, 8), 4);
+    c.goto(loop, c.load(x, 4 - STR), c.add(pair, 4), top);
     c.bind(variable);
     const call = take(2);
     c.store(call, c.i(symbols.functor('call', 1)));
     c.store(call, x, 4);
     c.store(dest, c.add(call, STR));
-    c.ret(c.i(1));
-    c.bind(stop); c.ret(left);
+    c.goto(next);
+    c.bind(other);
+    c.store(dest, x);
+    c.goto(next);
+    c.bind(next);
+    c.branchOut(c.eq(sp, bottom), done);
+    c.goto(loop, c.load(sp), c.load(sp, 4), c.add(sp, 8));
+    c.seal(loop);
+    c.bind(done); c.ret(c.i(1));
     c.bind(no); c.ret(c.i(0));
     c.bind(full); c.ret(c.i(2));
   });
@@ -112,56 +112,88 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.ret(c.add(h, STR));
   });
 
-  // The arguments from left to right, and the first error counts.
+  // The arguments from left to right, and the first error counts. An expression waits on the work stack (walk.ts) for its operands:
+  // first its address, and with the bit LEFT and the value of the left operand, when it needs the right one.
+  const LEFT = 2;
   define('eval', (c, x0) => {
-    const { b } = c, x = c.deref(x0), int = c.label('integer'), out = c.cold(() => c.label('thrown'));
-    const [free, unknown, overflow, zero] = ['instantiation', 'no_function', 'overflow', 'zero'].map(n => c.cold(() => c.label(n)));
-    const [str, atom, constant, unary, binary] = ['structure', 'atom', 'constant', 'unary', 'binary'].map(n => c.label(n));
-    c.branch(c.eq(c.tag(x), IMM), constant, atom);
-    c.bind(constant);
-    c.branch(c.eq(b['i32.and'](x, c.i(15)), INT), int, unknown);
-    c.bind(atom);
+    const { b } = c, term = c.label('term', ['i32', 'i32'], true), value = c.label('value', ['i32', 'i32'], true), bottom = c.i(at.end);
+    let zero: Label | undefined;
+    const [full, overflow] = ['full', 'overflow'].map(n => c.cold(() => c.label(n))), [free, int, other, str] = ['instantiation', 'integer', 'other', 'structure'].map(n => c.label(n));
+    const unknown = c.cold(() => c.label('no_function', ['i32']));
+    /** a power that is no integer, with its base. Only a program with powers has the label */
+    let fraction: Label | undefined;
+    const functions = Object.keys(FUNCTIONS).map(split).filter(({ name, arity }) => all || symbols.has(name, arity));
+    const is = (f: V, { name, arity }: { name: string; arity: number }) => c.eq(f, symbols.functor(name, arity)), any = (xs: V[]) => xs.length ? xs.reduce((x, y) => b['i32.or'](x, y)) : c.i(0);
+    c.goto(term, x0, bottom);
+    const [t, sp] = c.bind(term), x = c.deref(t);
+    c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), int);
     c.branchOut(c.eq(c.tag(x), REF), free);
-    c.branch(c.eq(c.tag(x), STR), str, unknown);
+    c.branch(c.eq(c.tag(x), STR), str, other);
+    c.bind(other); c.goto(unknown, x);
+    c.bind(int); c.goto(value, b['i32.shr_s'](x, c.i(4)), sp);
     c.bind(str);
-    const functor = c.load(x, -STR), is = (name: string, n: number) => c.eq(functor, symbols.functor(name, n));
-    const other = c.label('other');
-    c.branch(is('-', 1), unary, other);
-    c.bind(other);
-    c.need(['+', '-', '*', '//', 'rem', 'mod'].map(n => is(n, 2)).reduce((x, y) => b['i32.or'](x, y)), unknown);
-    c.goto(binary);
-    const value = (offset: number) => { const v = c.call(f.eval, c.load(x, offset - STR)); c.branchOut(c.word(at.error), out); return v; };
-    const exact = (op: 'add' | 'sub' | 'mul', x: V, y: V) => { c.branchOut(b[`i32.${op}_overflow`](x, y), overflow); return b[`i32.${op}`](x, y); };
-    c.bind(unary);
-    c.ret(exact('sub', c.i(0), value(4)));
+    const known = c.label('function'), top = c.add(sp, -8), f0 = c.load(x, -STR);
+    c.branch(any(functions.map(f => is(f0, f))), known, other);
+    c.bind(known);
+    apart(c, top, full);
+    c.store(top, x);
+    c.goto(term, c.load(x, 4 - STR), top);
+
+    const [v, sp1] = c.bind(value), done = c.label('done'), [first, second, unary, binary] = ['first', 'second', 'unary', 'binary'].map(n => c.label(n));
+    c.branchOut(c.eq(sp1, bottom), done);
+    const entry = c.load(sp1), up = c.add(sp1, 8);
+    c.branch(b['i32.and'](entry, c.i(LEFT)), second, first);
+    c.bind(first);
+    const f1 = c.load(entry, -STR);
+    c.branch(c.eq(arityOf(c, f1), 1), unary, binary);
     c.bind(binary);
-    const l = value(4), r = value(8);
-    const when = (name: string, value: () => V) => {
-      const yes = c.label('is'), no = c.label('not');
-      c.branch(is(name, 2), yes, no);
-      c.bind(yes); c.ret(value()); c.bind(no);
+    c.store(sp1, c.add(entry, LEFT)); c.store(sp1, v, 4);
+    c.goto(term, c.load(entry, 8 - STR), sp1);
+    c.seal(term);
+    /** the functions with so many arguments, one test after the other. The last one needs none */
+    const choose = (n: number, f: V, x: V, y: V, term: () => V) => {
+      const mine = functions.filter(({ arity }) => arity === n);
+      mine.forEach((g, i) => {
+        const no = i < mine.length - 1 ? c.label('no') : undefined;
+        if (no) { const yes = c.label('is'); c.branch(is(f, g), yes, no); c.bind(yes); }
+        let out: Label | undefined;
+        const exact = (op: 'add' | 'sub' | 'mul', x: V, y: V) => { c.branchOut(b[`i32.${op}_overflow`](x, y), overflow); return b[`i32.${op}`](x, y); };
+        c.goto(value, FUNCTIONS[`${g.name}/${n}`].code(c, { exact, least: true, overflow, get zero() { zero ??= c.cold(() => c.label('zero')); return zero; }, get fraction() { return out ??= c.cold(() => c.label('no_integer')); } }, x, y), up);
+        if (out) { c.bind(out); c.goto(fraction ??= c.cold(() => c.label('fraction', ['i32'])), x); }
+        if (no) c.bind(no);
+      });
+      if (!mine.length) { c.goto(unknown, term()); }
     };
-    when('+', () => exact('add', l, r));
-    when('-', () => exact('sub', l, r));
-    when('*', () => exact('mul', l, r));
-    c.need(r, zero);
-    when('//', () => { c.branchOut(b['i32.and'](c.eq(l, -0x80000000), c.eq(r, -1)), overflow); return b['i32.div_s'](l, r); });
-    when('rem', () => b['i32.rem_s'](l, r));
-    c.ret(modulo(c, l, r));
-    c.bind(int); c.ret(b['i32.shr_s'](x, c.i(4)));
-    c.bind(out); c.ret(c.i(0));
+    c.bind(unary); choose(1, f1, v, v, () => entry);
+    c.bind(second);
+    const whole = c.add(entry, -LEFT);
+    choose(2, c.load(whole, -STR), c.load(sp1, 4), v, () => whole);
+    c.seal(value);
+    c.bind(done); c.ret(v);
+
     // the error's first argument, built at the top of the heap
     const raise = (formal: (h: V) => [V, number]) => { const h = c.get(G.h), [cell, words] = formal(h); c.set(G.h, c.add(h, 4 * words)); c.ret(c.call(side.error, cell)); };
-    const one = (name: string, x: string) => (h: V): [V, number] => { c.store(h, c.i(symbols.functor(name, 1))); c.store(h, c.i(symbols.constant(x)), 4); return [c.add(h, STR), 2]; };
     c.bind(free); raise(() => [c.i(symbols.constant('instantiation_error')), 0]);
-    c.bind(unknown); raise(h => {
+    const [culprit] = c.bind(unknown); raise(h => {
       c.store(h, c.i(symbols.functor('type_error', 2)));
       c.store(h, c.i(symbols.constant('evaluable')), 4);
-      c.store(h, c.call(f.indicator, x, c.i(0), c.add(h, 12)), 8);
+      c.store(h, c.call(f.indicator, culprit, c.i(0), c.add(h, 12)), 8);
       return [c.add(h, STR), 6];
     });
+    if (fraction) {
+      const [base] = c.bind(fraction), large = c.label('large'), small = c.label('small'), up = b['i32.shl'](base, c.i(4));      // 2 ^ -1 is no integer
+      c.branch(c.eq(b['i32.shr_s'](up, c.i(4)), base), small, large);
+      c.bind(large); c.goto(overflow);
+      c.bind(small); raise(h => {
+        c.store(h, c.i(symbols.functor('type_error', 2)));
+        c.store(h, c.i(symbols.constant('float')), 4);
+        c.store(h, b['i32.or'](up, c.i(INT)), 8);
+        return [c.add(h, STR), 3];
+      });
+    }
     c.bind(overflow); c.ret(c.call(f.overflow));
-    c.bind(zero); raise(one('evaluation_error', 'zero_divisor'));
+    if (zero) c.bind(zero), raise(h => { c.store(h, c.i(symbols.functor('evaluation_error', 1))); c.store(h, c.i(symbols.constant('zero_divisor')), 4); return [c.add(h, STR), 2]; });
+    c.bind(full); c.ret(c.call(side.full));
   });
   define('overflow', c => {
     const h = c.get(G.h);
@@ -171,20 +203,4 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.ret(c.call(side.error, c.add(h, STR)));
   });
   return f;
-}
-
-/** The symbol table as it stands in memory when the run begins. `slots` has the predicates that a goal can reach, and `$none/1` for all others. */
-export function table(symbols: Symbols, slots: ReadonlyMap<string, number>, at: ReturnType<typeof areas>): Uint8Array {
-  const { names } = symbols, row = (n: number) => at.symbols + SYM.size * n;
-  for (const key of slots.keys()) { const { name, arity } = split(key); symbols.intern(name, arity); }
-  for (const { name } of names) symbols.intern(name);     // the list grows while it is read: a name without a row gets one
-  if (row(names.length) > at.heap) throw Error(`the program has ${names.length} names: more than symbolBytes has room for`);
-  const words = new Int32Array(names.length * SYM.size / 4), last = new Map<string, number>(), none = slots.get('$none/1') ?? 0;
-  names.forEach(({ name, arity }, n) => words.set([slots.get(`${name}/${arity}`) ?? none, symbols.atom(name), 0, arity ? symbols.functor(name, arity) : symbols.atom(name)], 4 * n));
-  names.forEach(({ name, arity }, n) => {
-    if (!arity) return;
-    words[4 * (last.get(name) ?? symbols.intern(name)) + SYM.next / 4] = row(n);
-    last.set(name, n);
-  });
-  return new Uint8Array(words.buffer);
 }

@@ -10,7 +10,8 @@ export interface Outcome { got: string; by: 'engine' | 'host' }
 
 /** The second run of `npm test`, with TK_CHECKS=1, collects at every call and overwrites what is given up: a cell that the collector forgets is an error then. */
 export const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, sideBytes: 1 << 18, ...process.env['TK_CHECKS'] === '1' ? { collect: 'stress' } : {} };
-const kind = (t: Term) => `error ${writeq(keyOf(t) === 'error/2' ? args(t)[0] : t, { name: naming() })}`;
+/** The argument of syntax_error says what is wrong, in the words of each system. */
+const kind = (t: Term) => `error ${writeq(keyOf(t) === 'error/2' ? args(t)[0] : t, { name: naming() }).replace(/^syntax_error\(.*/s, 'syntax_error')}`;
 const MOST = 6;
 /** what the reader refuses although the standard allows it */
 const OUTSIDE = /is a float|only 28-bit integers|is not a directive/;

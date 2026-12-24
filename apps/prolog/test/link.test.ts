@@ -32,9 +32,19 @@ test('a goal that is a term can reach the predicates whose names occur in terms,
   const text = 'p(q).\np(X) :- X = r(1).\nq.\nq(_).\nq(_, _) :- s.\nr(_).\ns.\nt.\nu(t).\nv(X) :- X.';
   const own = (goal: string) => { const { predicates, callable } = linked(text, goal); return [[...predicates.keys()].filter(k => /^[a-z]\//.test(k)), [...callable]].map(x => x.sort().join(' ')); };
   assert.deepEqual(own('p(X)'), ['p/1', '']);
-  assert.deepEqual(own('p(X), call(X)'), ['p/1 q/0 q/1 q/2 r/1 s/0', '$none/1 call/1 q/0 q/1 q/2 r/1']);
-  assert.deepEqual(own('v(w)'), ['v/1', '$none/1 call/1']);
-  assert.deepEqual(own('v(true), X = (v ; u)'), ['t/0 u/1 v/1', '$none/1 call/1 t/0 true/0 u/1 v/1']);
+  // callable/1 is there because the library has the term type_error(callable, _).
+  assert.deepEqual(own('p(X), call(X)'), ['p/1 q/0 q/1 q/2 r/1 s/0', '$none/1 call/1 callable/1 q/0 q/1 q/2 r/1']);
+  assert.deepEqual(own('v(w)'), ['v/1', '$none/1 call/1 callable/1']);
+  assert.deepEqual(own('v(true), X = (v ; u)'), ['t/0 u/1 v/1', '$none/1 call/1 callable/1 t/0 true/0 u/1 v/1']);
+});
+
+test('a program that makes names and calls terms can reach every predicate', () => {
+  const text = 'p(X) :- atom_codes(A, "p"), X = A.\nq(G) :- call(G, 1).\nr(_).\ns.', all = [...library().map(c => keyOf(c.head)).filter(k => !k.startsWith('$')), 'p/1', 'q/1', 'r/1', 's/0'];
+  assert.equal(linked(text, 'p(X)').callable.size, 0);
+  assert.ok(!linked(text, 'q(a)').callable.has('r/1'));
+  for (const goal of ['p(X), q(X)', 'q(X), p(X)']) assert.deepEqual([...linked(text, goal).callable].filter(k => !k.startsWith('$')).sort(), [...new Set(all)].sort());
+  assert.equal(ask('word(tea, 1). word(bob, 2).', 'atom_codes(A, [0\'w, 0\'o, 0\'r, 0\'d]), call(A, X, 2)').got, 'A = word, X = bob');
+  assert.equal(ask('', 'atom_chars(A, [n, o]), call(A, 1)').got, 'error existence_error(procedure,no/1)');
 });
 
 test('the library can be looked at', () => {

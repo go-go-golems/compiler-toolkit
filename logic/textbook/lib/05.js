@@ -79,8 +79,8 @@ function unquote(s, fail) {                         // the characters between th
   return s.slice(1, -1).replace(/''|""|\\(?:x([\da-fA-F]+)\\|([0-7]+)\\|([^]))/g, (m, hex, oct, c) => hex ? String.fromCodePoint(parseInt(hex, 16)) : oct ? String.fromCodePoint(parseInt(oct, 8)) : c === undefined ? (m[0] === s[0] ? m[0] : m) : ESCAPES[c] ?? fail(`\\${c} is not an escape`));
 }
 const escape = (s, q) => s.replace(/[\\\n\t\x07\b\f\v]/g, (c) => '\\' + { '\\': '\\', '\n': 'n', '\t': 't', '\x07': 'a', '\b': 'b', '\f': 'f', '\v': 'v' }[c]).replace(new RegExp(q, 'g'), `\\${q}`);
-function numberOf(s) {
-  if (s.startsWith("0'")) return s[2] === '\\' ? unquote(`'${s.slice(2)}'`, () => { throw instantiationError(); }).codePointAt(0) : s.codePointAt(2);
+function numberOf(s, fail) {
+  if (s.startsWith("0'")) return s[2] === '\\' ? unquote(`'${s.slice(2)}'`, fail).codePointAt(0) : s.codePointAt(2);
   return /[.]/.test(s) ? float(+s) : Number.isSafeInteger(+s) ? +s : null;
 }
 
@@ -137,7 +137,7 @@ class Reader {
   //@end
   get before() { return this.tokens[this.at - 1]; }
   signsNumber(t) { return this.token.kind === 'number' && (this.flags.spaced_minus !== 'compound' || t.pos + t.text.length === this.token.pos); }      // is the next token a number that the sign t belongs to?
-  number(t, sign = 1) { const v = numberOf(t.text); if (v === null) this.fail(`${t.text} is larger than max_integer`, t); return con(v instanceof Float ? float(sign * v.x) : sign * v || 0); }
+  number(t, sign = 1) { const v = numberOf(t.text, (m) => this.fail(m, t)); if (v === null) this.fail(`${t.text} is larger than max_integer`, t); return con(v instanceof Float ? float(sign * v.x) : sign * v || 0); }
   unquoted(t) { return unquote(t.text, (m) => this.fail(m, t)); }
   name(t) {                                         // [] and {} are names of two marks
     if (t.kind === 'name') return this.value(t);

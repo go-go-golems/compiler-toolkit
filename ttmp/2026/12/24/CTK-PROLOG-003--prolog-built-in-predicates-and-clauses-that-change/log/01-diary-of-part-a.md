@@ -174,7 +174,7 @@ Step 6 of the guide: `bagof/3`, `setof/3`, `forall/2`, `between/3` and the usual
 **Commit (code):** the commit of this diary entry
 
 ### What I did
-- 25 predicates in `library.ts`. `EXTRAS` holds those that a program can define itself, with `msort/2` and `print/1`, which are not in the standard either. `prolog.library` says which ones are `replaceable`.
+- 24 predicates in `library.ts`. `EXTRAS` holds those that a program can define itself, with `msort/2` and `print/1`, which are not in the standard either. `prolog.library` says which ones are `replaceable`.
 - The test that the library calls nothing a program can define looks into control constructs now, and lets a predicate call itself.
 - The guide: Sections 3.3, 3.4, 4.1 (who writes word 0), 4.5, 4.7 (cost), 8.5 (a run that is given up), 11, 14, 15.
 - Lists in the random programs. The reference gets `:- use_module(library(lists))` in front of each program.

@@ -486,6 +486,7 @@ A power with a negative exponent is an integer only for the bases 1 and -1. For 
 | What | Reason |
 |---|---|
 | Floats, and with them `/`, `float/1` as a function, `truncate/1`, … | The user decides about them after phase 3. 14 rows |
+| Escapes in a character as a number: `number_chars(X, ['0', '\'', '\\', n])` | It gives a syntax error instead of 10. The text of a program can have them |
 | Modules, and the directive `use_module/1` | No package has them. 9 rows. The predicates of `library(lists)` are there without it (Section 3.3) |
 | `op/3` while a program runs | The program has been read by then. It would only change how later goals write. As a directive it works |
 | Files, streams, `read/1` | They need the reader in the running system and a design for handles |

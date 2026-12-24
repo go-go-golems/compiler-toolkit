@@ -1,5 +1,5 @@
 // What the code generator needs to know about a clause: where its calls are, and which variables outlive one.
-import { cmp, con } from './cells.ts';
+import { cmp, con, variable } from './cells.ts';
 import type { Clause, Position, Term, Var } from './cells.ts';
 import { SourceError } from './errors.ts';
 import { SUMMARIES } from './library.ts';
@@ -10,7 +10,7 @@ export const COMPARE: Readonly<Record<string, string>> = {
 /** goals that only look */
 export const TESTS = new Set(['var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
 /** goals that are not calls, for programs and for the library */
-const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$throw/1']);
+const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0', '$barrier/1', '$newest/1', '$cut/1', '$throw/1']);
 /** functions of compiled arithmetic */
 const FUNCTIONS = new Set(['-/1', '+/2', '-/2', '*/2', '///2', 'mod/2']);
 
@@ -60,6 +60,23 @@ const OPEN = new Set([',/2', ';/2', '->/2']);
 const isBody = (t: Term): boolean => t.type === 'var' || (OPEN.has(keyOf(t)) ? args(t).every(isBody) : t.type === 'cmp' || typeof t.value === 'string');
 /** the goals that a goal can run, also those that `plain` takes out of the argument of a predicate */
 const inside = (g: Term): Term[] => OPEN.has(keyOf(g)) || ['\\+/1', 'once/1', 'call/1'].includes(keyOf(g)) ? args(g).flatMap(inside) : [g];
+/** Is every goal of the body known? `call`, `once` and `\\+` read their argument when they run, with the values that its variables have then. */
+const closed = (t: Term): boolean => t.type !== 'var' && (OPEN.has(keyOf(t)) ? args(t).every(closed) : isBody(t));
+/** Has it a cut that reaches the clause around it? The condition of `->` keeps its cuts. */
+const hasCut = (t: Term): boolean => keyOf(t) === '!/0' || OPEN.has(keyOf(t)) && args(t).slice(keyOf(t) === '->/2' ? 1 : 0).some(hasCut);
+/** the same goal, but its cuts go to the barrier b, which is a value */
+function cutsTo(b: Var, t: Term): Term {
+  const key = keyOf(t);
+  if (key === '!/0') return cmp('$cut', b);
+  if (key === '->/2') return cmp('->', args(t)[0], cutsTo(b, args(t)[1]));
+  return t.type === 'cmp' && OPEN.has(key) ? cmp(t.name, ...t.args.map(a => cutsTo(b, a))) : t;
+}
+/** a goal whose cuts are its own: they go back to the choice points that there are when it begins */
+function alone(t: Term): Term[] {
+  if (!hasCut(t)) return [t];
+  const b = variable('_B');
+  return [cmp('$newest', b), cutsTo(b, t)];
+}
 
 export interface Rule extends Clause {
   /** its position among the clauses of its predicate */
@@ -68,7 +85,7 @@ export interface Rule extends Clause {
   chunks: Term[][];
   /** the variables that outlive a call, with their words in the environment */
   slots: Map<Var, number>;
-  /** the word of the cut barrier, if a cut stands behind a call */
+  /** the word of the cut barrier, if a cut or `$barrier` stands behind a call */
   level?: number;
   /** words of the environment, -1 if the clause needs none */
   size: number;
@@ -77,30 +94,42 @@ export interface Rule extends Clause {
   next: number[];
 }
 
+const conjuncts = (t: Term): Term[] => keyOf(t) === ',/2' ? args(t).flatMap(conjuncts) : [t];
+
 /**
- * `;`, `->` and `\+` become predicates of their own, whose clauses are added to `out`. The cut that ends a condition is
- * the ordinary cut of such a clause. A cut of the program inside one of these constructs would have to reach further
- * out: this experiment refuses it.
+ * The goals of a body without control constructs. `;`, `->`, `\+`, and `once/1` and `call/1` of a known goal become
+ * predicates of their own, whose clauses are added to `out`. The cut that ends a condition is the ordinary cut of such a
+ * clause. A cut of the program that has to reach further out gets its barrier as an argument.
  */
-export function plain(body: Term[], out: Clause[], fresh: () => string): Term[] {
-  const cut = con('!'), fail = con('fail');
-  return body.flatMap((g): Term[] => {
-    const key = keyOf(g);
-    if (key === ',/2') return plain(args(g), out, fresh);
-    if (key !== ';/2' && key !== '->/2' && key !== '\\+/1') return [g];
-    if (hasCut(g)) throw Error('a cut inside ; -> or \\+ is not supported here');
+export function plain(body: readonly Term[], out: Clause[], fresh: () => string): Term[] {
+  let goals = body.flatMap(conjuncts);
+  // The barrier stands directly in front of the first goal that needs it, because a clause can do without a choice point
+  // only as long as it has nothing but tests in front of a cut.
+  const first = goals.findIndex(g => keyOf(g) !== '!/0' && hasCut(g));
+  if (first >= 0) {
+    const b = variable('_B');
+    goals = [...goals.slice(0, first), cmp('$barrier', b), ...goals.slice(first).map(g => keyOf(g) === '!/0' ? g : cutsTo(b, g))];
+  }
+  const cut = con('!'), argument = (t: Term): Term[] => closed(t) ? alone(t) : [cmp('call', t)];
+  return goals.flatMap((g): Term[] => {
+    if (g.type === 'var') return [cmp('call', g)];
+    const key = keyOf(g), [x] = args(g), known = (key === 'call/1' || key === 'once/1') && closed(x);
+    if (key === 'call/1' && known && !hasCut(x)) return plain([x], out, fresh);
+    if (![';/2', '->/2', '\\+/1'].includes(key) && !known) return [g];
     const head = cmp(fresh(), ...new Set(vars(g)));
     const add = (...goals: Term[]) => { out.push({ head, body: plain(goals, out, fresh) }); };
-    const one = (t: Term) => { if (keyOf(t) === '->/2') add(args(t)[0], cut, args(t)[1]); else add(t); };
-    if (key === '\\+/1') { add(args(g)[0], cut, fail); add(); return [head]; }
-    // The cut of a condition ends this choice only, so a choice inside the left branch stays a goal.
-    let t = g;
-    for (; keyOf(t) === ';/2'; t = args(t)[1]) one(args(t)[0]);
-    one(t);
+    const one = (t: Term) => { if (keyOf(t) === '->/2') add(...alone(args(t)[0]), cut, args(t)[1]); else add(t); };
+    if (key === '\\+/1') { add(...argument(x), cut, con('fail')); add(); }
+    else if (key === 'once/1') add(...alone(x), cut);
+    else if (key === 'call/1') add(x);
+    else {                                                // the cut of a condition ends this choice only, so a choice in the left branch stays a goal
+      let t: Term = g;
+      for (; keyOf(t) === ';/2'; t = args(t)[1]) one(args(t)[0]);
+      one(t);
+    }
     return [head];
   });
 }
-const hasCut = (t: Term): boolean => keyOf(t) === '!/0' || [',/2', ';/2', '->/2'].includes(keyOf(t)) && args(t).some(hasCut);
 
 export function analyse({ head, body }: Clause, n: number): Rule {
   const chunks: Term[][] = [[]];
@@ -117,6 +146,6 @@ export function analyse({ head, body }: Clause, n: number): Rule {
   chunks.forEach((goals, k) => goals.forEach(g => see(g, k)));
   const slots = new Map<Var, number>();
   for (const [v, k] of first) if (last.get(v) !== k) slots.set(v, slots.size);
-  const level = chunks.slice(1).flat().some(g => keyOf(g) === '!/0') ? slots.size : undefined;
+  const level = chunks.slice(1).flat().some(g => ['!/0', '$barrier/1'].includes(keyOf(g))) ? slots.size : undefined;
   return { head, body, n, chunks, slots, level, uses, next: [], size: chunks.length > 1 ? slots.size + (level === undefined ? 0 : 1) : -1 };
 }

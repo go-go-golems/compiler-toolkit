@@ -36,16 +36,16 @@ function random(seed: number) {
           return cmp(x < .85 ? pick(['f', 'g']) : '.', term(d - 1), term(d - 1));
         };
         const look = () => cmp(pick(['var', 'nonvar', 'atom', 'integer']), pick(vs));
-        const goal = (d: number, top = false): Term => {
+        const goal = (d: number): Term => {
           const x = next(), g = () => goal(d - 1);
-          if (l === 0 || x < .2) return pick([() => cmp('=', term(1), term(2)), look, look, () => con('true'), () => con(top ? '!' : 'true')])();
+          if (l === 0 || x < .2) return pick([() => cmp('=', term(1), term(2)), look, look, () => con('true'), () => con('!')])();
           if (d && x < .27) return cmp(';', g(), g());
           if (d && x < .36) return cmp(';', cmp('->', g(), g()), g());
           if (d && x < .4) return cmp('\\+', g());
           const q = pick(['p', 'q']) + int(l);
           return cmp(q, ...list(arity[q], () => term(2)));
         };
-        clauses.push({ head: cmp(p + l, ...list(n, () => term(3))), body: list(int(l ? 5 : 3), () => goal(2, true)) });
+        clauses.push({ head: cmp(p + l, ...list(n, () => term(3))), body: list(int(l ? 5 : 3), () => goal(2)) });
       }
     }
     const vs = [variable('A'), variable('B')], args = list(arity.p3, () => pick([...vs, con(1)]));

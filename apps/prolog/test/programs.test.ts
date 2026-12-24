@@ -88,7 +88,6 @@ test('what the experiment does not do is refused when the program is compiled', 
   const p = 'q(1).\nq(2).\n';
   for (const [program, query, message] of [
     ["'$query'(1).", 'X = 1', /belong to the compiler/],
-    ['p(X) :- ( X = 1, ! ; X = 2 ).', 'p(X)', /a cut inside/],
     [p, 'q(X), X is foo + 1', /foo\/0 is not a function/],
     [p, 'q(X), X = 1.5', /only 28-bit integers/],
     [p, 'X is 134217728', /only 28-bit integers/],

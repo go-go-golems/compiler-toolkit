@@ -39,6 +39,7 @@ export function areas(o: Options) {
   const round = (n: number) => Math.ceil(n / PAGE) * PAGE;
   const heap = PAGE, env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
   const trail = choice + round(o.choiceBytes ?? 16 << 20), end = trail + round(o.trailBytes ?? 8 << 20);
+  if (end > 2 ** 30) throw Error('the areas are larger than 1 GB together');        // see `boxed`
   return { error: ERROR, heap, env, choice, trail, end };
 }
 /** what may be written between two tests of an area. The trail lies at the end of memory, where a store traps. */
@@ -84,6 +85,10 @@ export class Emit extends MidControl {
     this.bind(done);
   }
 }
+
+/** An address as an integer of the program, and back. It is a multiple of 4 below 2 ** 30, so nothing is lost. */
+export const boxed = (c: Emit, a: V): V => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(INT));
+export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, c.i(2)), c.i(-4));
 
 export interface Runtime { deref: number; unify: number; undo: number }
 

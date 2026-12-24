@@ -16,7 +16,7 @@ import { analyse, args, cells, check, checkArithmetic, checkGoals, COMPARE, isCa
 import type { Rule } from './clauses.ts';
 import { SourceError } from './errors.ts';
 import { link, split } from './link.ts';
-import { areas, CHOICE, Emit, ENV, G, integer, MARGIN, program } from './machine.ts';
+import { areas, boxed, CHOICE, Emit, ENV, G, integer, MARGIN, program, unboxed } from './machine.ts';
 import type { Options } from './machine.ts';
 
 interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
@@ -185,6 +185,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   }
 
   // -------------------------------------------------------------------------------------------------- goals in line
+  function cut(c: Emit, b0: V) {
+    c.set(G.b, b0);
+    c.set(G.hb, c.load(b0, CHOICE.h));
+  }
   function number(c: Emit, s: At, t: Term, wrong: Label): V {
     const b = c.b;
     if (t.type === 'con' && typeof t.value === 'number') return c.i(t.value);
@@ -211,10 +215,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const key = keyOf(g), [x, y] = args(g), b = c.b;
     switch (key) {
       case 'true/0': return;
-      case '!/0':
-        c.set(G.b, s.b0);
-        c.set(G.hb, c.load(s.b0, CHOICE.h));
-        return;
+      case '!/0': return cut(c, s.b0);
+      case '$barrier/1': return match(c, s, r, x, boxed(c, s.b0), fail);
+      case '$newest/1': return match(c, s, r, x, boxed(c, c.get(G.b)), fail);
+      case '$cut/1': return cut(c, unboxed(c, build(c, s, x)));
       case '=/2': {
         const [t, v] = x.type === 'var' && !(y.type === 'var' && !s.vals.has(y)) ? [y, x] : [x, y];
         return match(c, s, r, t, build(c, s, v), fail);
@@ -350,10 +354,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       if (rest.length) {
         const alt = c.i(retry(pred, rest, known));
         if (kept) c.store(c.get(G.b), alt, CHOICE.alt); else save(c, call, alt, full);
-      } else if (kept) {
-        c.set(G.b, b0);
-        c.set(G.hb, c.load(b0, CHOICE.h));
-      }
+      } else if (kept) cut(c, b0);
       heads(fail);
       return body(c, s, r, 0, fail, full);
     }

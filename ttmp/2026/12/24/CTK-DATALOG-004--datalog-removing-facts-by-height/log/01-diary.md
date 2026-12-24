@@ -142,3 +142,93 @@ See step 1. During this step the coordinator passed on a new instruction of the 
 
 ### Technical details
 - `sources/05-…` has the planted mistakes before the generator was changed.
+
+## Step 4: Building it in the app
+
+The coordinator accepted the design while I was building. The repair is now in `apps/datalog`, in the shape of the prototype, with two differences: the default limit, and what the estimate of a restart counts.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "The design of CTK-DATALOG-004 is accepted. Use 0.6 as the default limit, and go on building. [...] Write the argument into §10, measure the chain at 0.6 in the timing request at the end, and report what it is. If it is clearly above 2.2, take 0.5. [...] §4 and §9 change what an *insertion* costs when a negated relation loses a row. Say it in the README, too. [...] `datalog.open(program, { repair })`: the option's text should say that it changes only the time and never a result."
+
+**Assistant interpretation:** Move the prototype into the app, adapt the tests that expect a restart, write the directed tests, and test once at the end.
+
+**Inferred user intent:** Progress, with the checks where the argument is subtle.
+
+### What I did
+- `src/components.ts`, `plan.ts`, `relation.ts`, `execute.ts`, `incremental.ts`, `index.ts`, and the new `src/repair.ts`.
+- `test/repair.test.ts` (8 tests), `test/heights.ts` (naive check, limits), and `test/updates.ts` with shares ∞, 0.6 and 0.2 in turns.
+- README, `examples/distances.ts`, 83 tests in `.gate.d/10-suites-packages.ts`.
+- `node --conditions=ctk-source --test test/repair.test.ts test/incremental.test.ts test/best.test.ts test/negation.test.ts` after each change, on Node only.
+- Commit 082bb91.
+
+### Why
+- The estimate of a restart now counts the rows of the relations that a group reads. In `three-ways`, the group `near` gave up in 12 of 16 batches, because it has few rows and reads a large relation.
+
+### What worked
+- Six of the eight new tests passed at the first try. The other two used a wrong name of a stage and a wrong order of goals in what they expected.
+
+### What didn't work
+- `programs.map(datalog.open)` in `test/incremental.test.ts` passes the index as the options: `error TS2345` in the type check, as the guide had said.
+- The comparison with linear memory counts matches. A negated relation that loses rows is an insertion in the database and a restart in linear memory. So linear memory may have more matches in that case, and the test names it (`negated and lost`).
+
+### What I learned
+- The report of a repair that gave up has `out: 0`, because nothing was taken out. The cost of the searches alone is still enough to check in a test that it did not give up too early.
+
+### What was tricky to build
+- The random stream of the tests must not change with the options, or other seeds would be needed for the thresholds. The share is chosen from the number of the program.
+
+### What warrants a second pair of eyes
+- `Incremental.#retract` and the undo list in `src/incremental.ts`: what is taken back when a batch fails after a repair.
+
+### What should be done in the future
+- See step 5.
+
+### Code review instructions
+- `src/repair.ts` beside §6 of the guide, then the group loop in `src/incremental.ts`.
+- `npm test -w apps/datalog`
+
+### Technical details
+- N/A
+
+## Step 5: The final round
+
+Everything passed, and the repair does what it was built for. The measurement also shows one kind of batch that is slower than before this ticket: a batch that removes a large part of all facts.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "At the end one `npm test` of `apps/datalog` with checks off and on, one minute of random programs that include removals on both sides of the fallback, and a handful of planted mistakes where the argument is subtle (heights, the fallback, undo). **Speed:** one `timing` request at the end: removals before and after, and `datalog-first` to see that insertions do not pay."
+
+### What I did
+- `batch npm test -w apps/datalog`: 83 of 83, with checks off and on. `apps/sqlite/test/ir.test.ts`, which uses the database: 8 of 8.
+- One minute of `maintain` in all four kinds, seeds 1000 to 1009: 2,336 programs, 9,180 batches, 20,567 repairs finished, 11,956 gave up, no difference.
+- `scripts/13-mistakes-in-the-app.py`: 18 of 18 noticed → `sources/09-mistakes-in-the-app.txt`.
+- `npm run gate -- timing --label d5-final-1 --out DIR -- without-removals fallback three-ways` → `sources/07-…`. `before` is the app at 8b3389e, copied to `scripts/before` for the measurement and deleted after it.
+- `npm run gate -- timing --label d5-final-2 --out DIR -- datalog-first` → `sources/08-…`.
+
+### Why
+- The second request was needed because I had forgotten `datalog-first` in the first one.
+
+### What worked
+- Programs that never remove anything take the same time and memory before and after, in seven cases with three runs each.
+- The chain at a share of 0.6: 1.70 times a restart with one recursive goal and 2.16 with two (first removal: 1.91 and 2.15). The condition for 0.5 was "clearly above 2.2", so 0.6 stays.
+
+### What didn't work
+- A ring of 80 nodes with two recursive goals takes 2.50 times a restart, more than any chain.
+- Removing half of 600 edges takes 8.3 times a restart, and removing all of them 14.7 times (9.6 and 17.7 at the first removal). The limit is a share of what the *old* version cost, and the new version is much smaller. With a share of 0.4 it was 8.75 and 8.72. So the argument "never more than twice the better choice" needs a condition: the new version costs about as much as the old one. §10 and the README say so.
+
+### What I learned
+- The times of `datalog-first` are lower than in the parent's last run (1,263 against 1,376 ms with two recursive goals, 316 against 460 ms with one), with the same number of rows visited. It is another request with another option of Node, so this is no effect of the change. Only before and after within one request can be compared.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- Whether batches that remove most facts are common enough to matter.
+
+### What should be done in the future
+- If they are: start again at once when a batch removes a large share of the rows that a group reads. The share has to be measured first.
+
+### Code review instructions
+- `sources/07-…`, item `fallback`, beside §10 of the guide.
+
+### Technical details
+- N/A

@@ -1,11 +1,11 @@
 // When does a repair cost more than starting again? One batch of removals on graphs of different shapes: starting again,
 // a repair without a limit, and repairs that give up after a share of the matches that starting again would make.
 // From the repository root: node --expose-gc --conditions=ctk-source <this file> [share…]
-import { datalog } from './prototype/index.ts';
+import { datalog } from '../../../../../../apps/datalog/src/index.ts';
 import { RULES, chain, edges, facts, median, ms, time } from './graphs.ts';
 import type { Edge } from './graphs.ts';
 
-const shares = process.argv.slice(2).map(Number); if (!shares.length) shares.push(.2, .3, .4);
+const shares = process.argv.slice(2).map(Number); if (!shares.length) shares.push(.5, .6);
 const ring = (n: number): Edge[] => Array.from({ length: n }, (_, i) => [`n${i}`, `n${(i + 1) % n}`]);
 const part = (list: readonly Edge[], share: number) => list.filter((_, i) => i % Math.round(1 / share) === 0);
 const c400 = chain(400), c120 = chain(120), r = edges(300, 600), d = edges(120, 1200), p = edges(120, 240);

@@ -1,6 +1,7 @@
 // What do heights cost a program that never removes anything? First evaluations, and batches that insert, in one process
 // for each variant:
-//   app      apps/datalog as it is
+//   before   apps/datalog as it was before this ticket, in ./before (08-on-uu.sh says how to make it)
+//   now      apps/datalog
 //   new      the prototype: nothing per row, the heights are made at the first removal
 // Commit 21afe66 also measured heights from the start, in three forms (../sources/04-uu-first-measurements.md).
 // From the repository root: node --expose-gc --conditions=ctk-source <this file> VARIANT CASE [REPEAT]
@@ -11,7 +12,7 @@ import { RULES, edges, facts, median, ms } from './graphs.ts';
 import { numbers } from '../../../../../../apps/datalog/test/random.ts';
 
 const [variant, what, repeat] = process.argv.slice(2);
-const { datalog } = await import(variant === 'app' ? '../../../../../../apps/datalog/src/index.ts' : './prototype/index.ts') as typeof import('./prototype/index.ts');
+const { datalog } = await import({ before: './before/index.ts', now: '../../../../../../apps/datalog/src/index.ts' }[variant] ?? './prototype/index.ts') as typeof import('../../../../../../apps/datalog/src/index.ts');
 const next = numbers(4), weighted = (nodes: number, count: number) => facts(edges(nodes, count).map(e => [...e, BigInt(1 + Math.floor(next() * 99))]));
 const texts: Record<string, () => string> = {
   linear: () => graph(400, 800, 1).facts('path, linear') + rules['path, linear'],

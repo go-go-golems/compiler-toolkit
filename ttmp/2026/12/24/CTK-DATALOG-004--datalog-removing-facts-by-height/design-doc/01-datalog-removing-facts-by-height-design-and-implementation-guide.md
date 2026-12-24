@@ -24,7 +24,7 @@ RelatedFiles:
       Note: The naive check of heights and match counts
 ExternalSources: []
 Summary: 'How the Datalog database takes rows out without computing their group again: heights read from the order of the tables, a repair that decides row by row, a limit, and what has to be true at each step.'
-LastUpdated: 2026-12-24T09:40:00-05:00
+LastUpdated: 2026-12-24T14:00:00-05:00
 WhatFor: 'Understanding, reviewing and building D5'
 WhenToUse: 'Before changing how apps/datalog removes rows'
 ---
@@ -39,7 +39,7 @@ The words *fact, rule, goal, group, round, variant* and *view* are explained in 
 
 ## 1. What we build, in one page
 
-A database holds facts and the rows that rules derive from them. When a fact is removed today, each group of relations that reads it is emptied and computed from the start. For one edge of a graph with 1,000 nodes and 2,000 edges that takes 3.1 seconds, although only about 1,300 of 663,000 paths change.
+A database holds facts and the rows that rules derive from them. Before this ticket, removing a fact emptied each group of relations that reads it and computed it from the start. For one edge of a graph with 1,000 nodes and 2,000 edges that takes 3.1 seconds, although only about 1,300 of 663,000 paths change.
 
 D5 replaces this by a **repair**:
 
@@ -57,20 +57,21 @@ The decisions:
 | Height of a row that comes later | The number of the round that found it, counted on over all batches | 5 |
 | Which losses are repaired? | All three: removed facts, replaced best values, new rows in a negated relation | 4 |
 | Which groups still start again? | Those with a rule that ignores a best value of its own group | 8 |
-| When does a repair give up? | When its cost passes 0.4 of what computing the group would cost | 10 |
+| When does a repair give up? | When its cost passes 0.6 of what computing the group would cost | 10 |
 | What if it gives up, or a batch fails? | Until it is finished, a repair changes nothing in the tables | 6, 11 |
 
-The effect, from `T/sources/06-uu-the-simplified-prototype.md`:
+The effect, from `T/sources/07-uu-the-app-before-and-after.md`. Each row has the medians of the same batches in the app before this ticket and after it.
 
-| Batch | today | repair |
-|---|---|---|
-| one edge less, 1,000 nodes, 2,000 edges, `path` with one recursive goal | 3,089 ms | 47 ms |
-| the same with 150 nodes, 300 edges, two recursive goals | 531 ms | 15 ms |
-| one node closed, 20,000 nodes, `not closed(Y)` | 77 ms | 0.2 ms |
-| one weighted edge less, 20,000 nodes, 100,000 edges, `min` distance | 344 ms | 0.13 ms |
-| a program that never removes anything | 1 | 1, within the noise |
+| Batch | before | after | the first such batch |
+|---|---|---|---|
+| one edge less, 1,000 nodes, 2,000 edges, `path` with one recursive goal | 3,059 ms | 48.7 ms | 457 ms |
+| the same with 150 nodes, 300 edges, two recursive goals | 554 ms | 11.5 ms | 13.8 ms |
+| one node closed, 20,000 nodes, `not closed(Y)` | 77.1 ms | 0.20 ms | 20.9 ms |
+| one weighted edge less, 20,000 nodes, 100,000 edges, `min` distance | 334 ms | 0.14 ms | 4.6 ms |
+| half of all edges less, 300 nodes, 600 edges | 27.8 ms | 231 ms | 268 ms |
+| first evaluations and batches that only insert | | no difference beyond the noise | |
 
-The first two rows are means, the others medians.
+The fifth row is a loss, and §10 explains it. In the first row, single removals differ a lot: the mean of ten is 98.9 ms, with the first one in it.
 
 ## 2. What a removal has to find out
 
@@ -150,7 +151,7 @@ Each goal reads its relation through a **view**: `delta` (only the new rows), `c
 
 `Strategy.score` puts the goals in an order. `strategies.delta` begins with the pivot, and then takes the goal with the most known columns.
 
-### A batch today
+### A batch before this ticket
 
 ```
 apply(edit):
@@ -334,36 +335,48 @@ A repair counts its cost in rows read, plus 8 for each search and 8 for each row
 
 ```
 cost of the repair   = 2 * (rows read + 8 * (searches + rows out))
-cost of a restart    = matches of the group + 8 * rows of the group
+cost of a restart    = matches of the group + 8 * rows of the group + rows of the relations that it reads
 give up when           cost of the repair > repair * cost of a restart
 ```
 
-`repair` is an option of the database, 0.4 by default. The limit also holds inside a search, so one bad join order cannot run away.
+`repair` is an option of the database, 0.6 by default. The limit also holds inside a search, so one bad join order cannot run away.
+
+The third term of a restart was missing in the prototype. Without it, a group with few rows that reads a large relation always gave up, although computing it again means reading all of that relation.
 
 **Can the estimate be wrong for a group that has changed much?** The parent's guide proposes the matches of the last full computation. For a group that has grown by insertions, that number is far too small. We keep the present number of matches instead: a full computation sets it, insertions add theirs, and a repair subtracts the lost ones. For groups without best values it is exact, and the test compares it with a naive count after each batch. With best values it can be too high, because replaced rows leave their matches behind. A repair then gives up later than it should, and the next restart corrects the number.
 
-It is an estimate for the **old** version. If most facts are removed at once, the new version is much cheaper than that. Removing all 600 edges took 15.7 ms by starting again, and 8.7 times as long with a repair that gives up. It is bounded by a share of what the old version cost.
-
 ### Which share
 
-Two goals are in conflict here:
+Say that a repair may take as long as starting again, and gives up then. If it would have needed longer, the batch costs two restarts, and the better choice would have cost one. If it finishes before, it was the better choice. So a batch never costs more than twice the better of the two choices. A smaller limit saves time on hopeless repairs and loses it on repairs that were almost finished. A larger one does the opposite.
 
-| share | chain, middle edge, one goal / two goals | 25 batches of one removal and one insertion, sum over nine programs |
+The limit is in units of rows, and it should be the share where the *time* of a given-up repair is about one restart. The table has the time of such a batch as a multiple of starting again. One restart is in each number, so 2 is the goal. The first number is for a group that has heights already, the second for its first removal (`T/sources/07`, item `fallback`):
+
+| Case that gives up | share 0.5 | share 0.6 |
 |---|---|---|
-| 0 (always start again) | 1 | 43.5 s |
-| 0.1 | not measured | 24.6 s |
-| 0.2 | 1.56 / 1.68 | 19.3 s |
-| **0.4** | 1.72 / 1.86 | 15.7 s |
-| 0.6 | not measured | 10.4 s |
-| 1 | not measured on uu | 8.6 s |
+| chain of 400, middle edge, one recursive goal | 1.62 / 1.93 | 1.70 / 1.91 |
+| chain of 120, middle edge, two recursive goals | 2.06 / 2.09 | 2.16 / 2.15 |
+| chain of 300, middle edge, two relations | 1.53 / 1.70 | 1.63 / 1.93 |
+| ring of 300, one edge, one recursive goal | 2.02 / 2.28 | 2.07 / 2.28 |
+| ring of 80, one edge, two recursive goals | 2.31 / 2.30 | 2.50 / 2.52 |
 
-The first column is a multiple of starting again, once heights exist. At the very first removal it is 0.03 to 0.2 more.
+A ring is the worst case for one edge: each path that used the edge has no other way. The other side is what is lost when a repair gives up too early. 25 batches of one removal and one insertion in nine programs took 43.5 s when every group started again, 24.6 s with a share of 0.1, 19.3 s with 0.2, 15.7 s with 0.4, 10.4 s with 0.6 and 8.6 s with 1 (`T/sources/04`, with the prototype). So **0.6** is the default. The parent's guide asks for at most 1.5 on the chain. No share from 0.2 up reaches that.
 
-**The parent asks for at most 1.5 on the chain. No share from 0.2 up reaches that**, and 0.1, which might, gives away more than half of the gain that 0.6 has on random graphs. The default is 0.4 for now. It is one constant, and the coordinator decides whether the 1.5 or the sum matters more.
+### Where the bound of two does not hold
+
+The estimate describes the **old** version, because that is what the database knows. If a batch removes a large part of the facts, the new version is much cheaper to compute, and the repair may spend a share of the old cost before it gives up:
+
+| Random graph, 300 nodes, 600 edges | starting again | share 0.6 | multiple |
+|---|---|---|---|
+| 5 % of the edges removed | 237 ms | 356 ms | 1.5 |
+| 10 % | 181 ms | 331 ms | 1.8 |
+| half | 27.8 ms | 231 ms | 8.3 (first removal 9.6) |
+| all | 16.3 ms | 240 ms | 14.7 (first removal 17.7) |
+
+The batch then takes about as long as one computation of the old version, which was 234 to 237 ms. Before this ticket, it took the time in the first column. A program that often removes most of its facts at once should open the database with `{ repair: 0 }`. The database could look at the share of the input rows that a batch removes, and start again at once if it is large. That is not built, because no measurement says yet where that share lies.
 
 ### The state at that moment
 
-`retract` has changed nothing. The caller forgets its result and starts the group again, exactly as today.
+`retract` has changed nothing. The caller forgets its result and starts the group again, exactly as before.
 
 ## 11. A batch that fails
 
@@ -390,16 +403,16 @@ A batch that starts a group again puts the old tables back as objects, with thei
 ### Interface
 
 ```ts
-datalog.open(program, { repair: 0.4 });
+datalog.open(program, { repair: 0.6 });
 
 export interface Options {
-  /** How much a repair may cost, as a share of computing the group again.
-   *  0: never repair. Infinity: never give up. */
+  /** How much a repair may cost, as a share of computing the group again. This changes only the time, never a result.
+   *  0: always compute it again. Infinity: never. By default 0.6. */
   readonly repair?: number;
 }
 ```
 
-A trap: `programs.map(datalog.open)` now passes the index as the options. A test in `test/incremental.test.ts` does that and has to change to `map(p => datalog.open(p))`. An index is a number without a field `repair`, so nothing fails, but the type check refuses it.
+A trap: `programs.map(datalog.open)` now passes the index as the options. An index is a number without a field `repair`, so nothing fails, but the type check refuses it. Write `map(p => datalog.open(p))`.
 
 ### Report
 
@@ -430,7 +443,7 @@ A `rebuild` with this field is a repair that gave up. Then `out` and `back` are 
 
 ### Strategies
 
-A user strategy scores three more kinds of candidates. They have the same shape as today.
+A user strategy scores three more kinds of candidates. They have the same shape as before.
 
 - In a plan for one row, all views are `current`, and `key` already has the columns that the head knows.
 - In a plan for a negated pivot, that goal has the view `delta` and `atom.negated` is true.
@@ -449,27 +462,29 @@ Rows in linear memory never move, and their numbers grow with time. So the row n
 
 What carries over is the order of decisions, the table of what each goal reads, `repairable`, and the plans in `Schedule`. Nothing here is in the way: `variants` keeps its content, and `mid.ts` ignores the new lists. One thing is open there: a repair that gives up must not have marked rows as dead, or it needs an undo list in memory.
 
-## 14. Building it
+## 14. How it was built
 
-Each step ends with a commit and its own small test.
+The code is in commit `082bb91`, in the shape of the prototype. It was built in this order:
 
-1. **Plans.** `components.ts`: `repairable` and `read` (the relations read by positive goals). `plan.ts`: `Schedule.negated` and `Schedule.checks`. *Test:* which groups are repairable, and the order of a check plan.
-2. **Relation.** `relation.ts`: `get` returns the stored object, `starting` finds a row by its first columns, `difference` works for relations with different keys. *Test:* through step 4.
-3. **Insertions.** `execute.ts`: `Past`, the count of rounds, the log, heights if they exist, `negated` plans in the first round, and rows to put back. The inner loop of `join` stays as it is. *Test:* a negated relation that loses rows is an `insert`.
-4. **Repair.** `repair.ts` as in §6, and `incremental.ts`: the option, the report, undo. *Test:* the directed cases, and the random comparison with the naive check.
-5. **Existing tests** that describe the old behaviour. `incremental.test.ts` and `best.test.ts` expect `rebuild` after a removal, `negation.test.ts` after a change of a negated relation. They will expect `repair`, or open with `{ repair: 0 }` where the restart itself is the subject. `test/updates.ts` compares match counts of the database and of linear memory, which still starts again, so its database gets `{ repair: 0 }`.
+1. **Plans.** `components.ts`: `repairable` and `read` (the relations read by positive goals). `plan.ts`: `Schedule.negated` and `Schedule.checks`.
+2. **Relation.** `relation.ts`: `get` returns the stored object, `starting` finds a row by its first columns, `difference` works for relations with different keys.
+3. **Insertions.** `execute.ts`: `Past`, the count of rounds, the log, heights if they exist, `negated` plans in the first round, and rows to put back. The inner loop of `join` stays as it was.
+4. **Repair.** `repair.ts` as in §6, and `incremental.ts`: the option, the report, undo.
+5. **Tests.** `test/repair.test.ts` has the directed cases, the kinds of groups and the order of check plans. `test/heights.ts` has the naive check, and `test/updates.ts` calls it after each random batch. Where a restart is the subject of an older test, it opens the database with `{ repair: 0 }`. So does the comparison of match counts with linear memory, which still starts again.
 6. **README**, `examples/distances.ts`, counts in `.gate.d/10-suites-packages.ts`.
+
+What differs from the first version of this guide: the default is 0.6 and not 0.4, and the estimate of a restart counts the relations that a group reads (§10).
 
 One thing to know before touching `join`: we first used one search for insertions and repairs, with a callback per match. That cost 1.7 % more instructions in programs without removals, where the noise was 0.2 %. So the two loops are separate on purpose.
 
 ## 15. Test plan
 
-- **Random programs** in four kinds: plain, with `not`, with best values, with both. Eight batches each. After each batch: rows, `changes`, counts, `peakLiveRows`, heights and match counts by the naive search.
-- **Both sides of each limit.** Shares are drawn from ∞, ∞, 0.5 and 0.2, so that repairs finish and give up. The test checks that no repair costs more than its limit, and that none gives up before it.
-- **Batches that only insert**, two in five, so that a failed insertion is followed by a removal. The first generator did not have them, and two planted mistakes in the undo step were not noticed.
-- **Directed cases** for what random programs do not reach: a failed batch with many rounds in a group of two relations; a failed batch that improves a value, before and after the first repair; two rows of a cycle; two removed rows in one match; a chain; a graph emptied edge by edge.
-- **Planted mistakes** where the argument is subtle: "lower" against "not higher", heights of failed batches, the views of `follow`, the limit.
-- **Speed** on uu, once at the end: removals before and after, and first evaluations.
+- **Random programs** in four kinds: plain, with `not`, with best values, with both (`test/updates.ts`, `maintain`). After each batch: rows, `changes`, `peakLiveRows`, and heights and match counts by the naive search.
+- **Both sides of each limit.** The databases of a program get the shares ∞, 0.6 and 0.2 in turns, so that repairs finish and give up. The test checks that no repair costs more than its limit, and that none gives up before it.
+- **Directed cases** for what random programs rarely reach: a failed batch with many rounds in a group of two relations; a failed batch that improves a value, before and after the first repair; two rows of a cycle; two removed rows in one match; a chain; a graph emptied edge by edge.
+- **Planted mistakes** where the argument is subtle: `T/scripts/13-mistakes-in-the-app.py` changes a copy of the app in 18 ways. The tests notice all of them (`T/sources/09-mistakes-in-the-app.txt`). Three are noticed by the directed cases alone, all in the undo step.
+- **One minute of random programs** at the end: 2,336 programs, 9,180 batches, 20,567 finished repairs and 11,956 that gave up, no difference.
+- **Speed** on uu, once at the end: `T/sources/07` and `08`.
 
 ## 16. What else was considered
 

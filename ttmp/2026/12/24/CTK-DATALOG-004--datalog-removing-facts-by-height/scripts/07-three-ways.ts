@@ -1,10 +1,10 @@
 // The three ways to lose a row: a fact is removed, a better value takes a place, and a negated relation gains a row. The
-// app as it is beside the prototype, medians of 30 batches.
+// app before this ticket (./before, see 08-on-uu.sh) beside the app now, medians of 30 batches.
 // From the repository root: node --conditions=ctk-source <this file>
-import { datalog as app } from '../../../../../../apps/datalog/src/index.ts';
-import { datalog } from './prototype/index.ts';
+import { datalog as app } from './before/index.ts';
+import { datalog } from '../../../../../../apps/datalog/src/index.ts';
 import { numbers } from '../../../../../../apps/datalog/test/random.ts';
-import { edges, facts, median, ms, time } from './graphs.ts';
+import { RULES, edges, facts, mean, median, ms, time } from './graphs.ts';
 
 type Edit = readonly [name: string, row: readonly (string | bigint)[], present: boolean];
 const next = numbers(8), int = (n: number) => Math.floor(next() * n), names = (n: number) => Array.from({ length: n }, (_, i) => ['n' + i]);
@@ -17,7 +17,7 @@ function run(what: string, text: string, batches: readonly (readonly Edit[])[]) 
     if (dbs[0].report.rows !== dbs[1].report.rows) throw Error('other rows');
   }
   const [a, b] = times.map(median);
-  console.log(`${what}\n  today ${ms(a)} ms, prototype ${ms(b)} ms (slowest ${ms(Math.max(...times[1]))}, the first ${ms(times[1][0])}); ${[...modes].map(([m, n]) => `${m} ${n}`).join(', ')}`);
+  console.log(`${what}\n  before ${ms(a)} ms (mean ${ms(mean(times[0]))}), now ${ms(b)} ms (mean ${ms(mean(times[1]))}, slowest ${ms(Math.max(...times[1]))}, the first ${ms(times[1][0])}); ${[...modes].map(([m, n]) => `${m} ${n}`).join(', ')}`);
 }
 const shuffled = <T>(xs: readonly T[]) => xs.map(x => [next(), x] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 const DIST = 'dist(X, min(C)) :- source(X, C). dist(Y, min(C + W)) :- dist(X, C), edge(X, Y, W). ';
@@ -40,4 +40,8 @@ const DIST = 'dist(X, min(C)) :- source(X, C). dist(Y, min(C + W)) :- dist(X, C)
 {
   const list = weighted(150, 1500, 1), text = facts(list) + 'dist(X,Y,min(W)) :- edge(X,Y,W). dist(X,Z,min(C + W)) :- dist(X,Y,C), edge(Y,Z,W).';
   run('a weighted edge less, all pairs of 150 nodes, 1,500 edges', text, shuffled(list).slice(0, 30).map(e => [['edge', e, false]]));
+}
+for (const [rules, nodes, count, removals] of [['linear', 1000, 2000, 10], ['linear', 400, 800, 20], ['pairs', 150, 300, 20], ['both', 200, 400, 20]] as const) {
+  const list = edges(nodes, count);
+  run(`an edge less, ${rules}, ${nodes} nodes, ${count} edges`, facts(list) + RULES[rules], Array.from({ length: removals }, (_, k) => [['edge', list[k * 7], false]]));
 }

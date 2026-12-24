@@ -90,7 +90,7 @@ the min improves without end, each time around dist(b) -> dist(a) -> dist(b)
 
 A batch in which a rule fails changes nothing: rows, `changes`, version and report are those from before.
 
-**What an update costs.** About as much as it changes. A component continues with the rows that are new, and it takes out the rows that are not derived any more. If its rows are the same in the end, the components behind it do not run.
+**What an update costs.** Usually much less than a new evaluation. A component continues with the rows that are new, and it takes out the rows that are not derived any more. If its rows are the same in the end, the components behind it do not run.
 
 | A relation | A component with a plain goal on it | A component with `not` on it |
 | --- | --- | --- |
@@ -99,6 +99,8 @@ A batch in which a rule fails changes nothing: rows, `changes`, version and repo
 | gains a better value for a known key | does both | does both |
 
 To take rows out, a component looks at each row that has lost a match. The row stays if other rows still give it, and rows in a circle do not count for each other. When this costs more than computing the component again would, it gives up and starts again. This is likely when a large part of the rows goes, and for very small components. `datalog.open(program, { repair })` sets the limit as a share of the cost of starting again: 0.6 unless given, 0 to start again always, `Infinity` never. It changes only the time, never a result.
+
+For example, one edge less in a graph with 1,000 nodes and 2,000 edges takes 49 ms, and 3.1 s with `repair: 0`. The first removal takes 0.46 s, because the heights and indexes are made then. A repair that gives up makes the batch about twice as slow as starting again, and 2.5 times in the worst case that we found for one edge. The limit is a share of what the rows from before the batch cost. So a batch that removes half of the facts can take 8 times as long as with `repair: 0`, and one that removes all of them 15 times. Use `repair: 0` if most of your batches are like that.
 
 Two kinds of components start again more often. One with a rule that ignores a best value of its own component always does. One with several relations that need each other, among them one with best values, does so the first time that it loses a row.
 

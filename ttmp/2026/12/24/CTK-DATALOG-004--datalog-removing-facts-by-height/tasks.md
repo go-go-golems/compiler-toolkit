@@ -7,13 +7,13 @@
 - [x] Prototype and comparison: rows, changes and counts beside a new database (`scripts/prototype`, `02-random.ts`, `12-directed.ts`)
 - [x] Planted mistakes (`scripts/11-mistakes.py`)
 - [x] Guide, diary, index
-- [ ] Review by the coordinator, while step 2 is being built
+- [x] Review by the coordinator: accepted, with 0.6 as the default limit
 
 ## Step 2: implementation
 
-- [ ] Plans: `repairable`, `read`, `negated`, `checks`
-- [ ] Insertions keep what a repair needs; a negated relation that loses rows is an insertion
-- [ ] Repair, option, report, undo
-- [ ] Existing tests, README, example, counts of the gate
-- [ ] Once at the end: `npm test`, a minute of random programs, planted mistakes, one `timing` request
+- [x] Plans: `repairable`, `read`, `negated`, `checks`
+- [x] Insertions keep what a repair needs; a negated relation that loses rows is an insertion
+- [x] Repair, option, report, undo
+- [x] Existing tests, README, example, counts of the gate
+- [x] Once at the end: `npm test`, a minute of random programs, planted mistakes, one `timing` request
 - [ ] Report for the vault

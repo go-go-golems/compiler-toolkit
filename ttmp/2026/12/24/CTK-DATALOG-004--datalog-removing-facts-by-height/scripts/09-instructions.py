@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Instructions of the same work in the app and in variants of the prototype, for programs that never remove anything.
 Instructions depend little on other work on the machine. Times are for uu (08-on-uu.sh).
-From the repository root: python3 <this file> [VARIANT...]   (app is always the first; see 05-without-removals.ts)"""
+From the repository root: python3 <this file> [VARIANT...]   (before is always the first; see 05-without-removals.ts)"""
 import os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 script = os.path.join(os.path.dirname(os.path.relpath(__file__)), '05-without-removals.ts')
@@ -13,7 +13,7 @@ def count(variant, case, repeat):
 def each(variant, case):
     few, many = cases[case]                                          # the difference leaves the start of the process out
     return (min(count(variant, case, many) for _ in range(3)) - min(count(variant, case, few) for _ in range(3))) / (many - few) / 1e6
-variants = ['app'] + (sys.argv[1:] or ['new'])
+variants = ['before'] + (sys.argv[1:] or ['now'])
 print(f'{"million instructions each":26}' + ''.join(f'{v:>18}' for v in variants))
 for case in os.environ.get('CASES', ' '.join(cases)).split():
     with ThreadPoolExecutor(3) as pool: found = list(pool.map(lambda v: each(v, case), variants))

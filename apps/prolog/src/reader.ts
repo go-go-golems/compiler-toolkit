@@ -136,7 +136,7 @@ const unquote = (s: string, mark: string, fail: (message: string) => never) =>
 // --------------------------------------------------------------------------------------------------------------- parser
 /** what a text in double quotes stands for */
 export interface Flags { double_quotes: 'chars' | 'codes' | 'atom' }
-const NIL = con('[]'), DYNAMIC: Fixity = { priority: 1150, type: 'fx', name: 'dynamic', right: 1149 };
+const NIL = con('[]'), DECLARE: Omit<Fixity, 'name'> = { priority: 1150, type: 'fx', right: 1149 };
 const NOT_STUCK = { at: -1, left: false, why: '' };
 
 class Reader {
@@ -147,8 +147,8 @@ class Reader {
   #vars = new Map<string, Var>();
   /** why the operator at this token could not go on with the term in front of it */
   #stuck = NOT_STUCK;
-  /** the name in `:- dynamic p/1.`, a prefix operator at this one place */
-  #dynamic?: Token;
+  /** the name in `:- dynamic p/1.` or `:- table p/1.`, a prefix operator at this one place */
+  #declares?: Token;
   readonly operators: Operators;
   readonly flags: Flags;
   constructor(text: string, operators: Operators, flags: Flags) { this.#place = places(text); this.#scan = scan(text); this.operators = operators; this.flags = flags; }
@@ -196,7 +196,7 @@ class Reader {
     const name = this.#name(t);
     if (this.#token(this.#at - 1).open) return found(cmp(name, ...this.#args()));
     if (name === '-' && this.next.kind === 'number') return found(this.#number(this.#take(), -1));
-    const op = t === this.#dynamic ? DYNAMIC : this.operators.prefix(name);
+    const op = t === this.#declares ? { ...DECLARE, name } : this.operators.prefix(name);
     if (!op || !this.#startsTerm()) return found(con(name));
     if (op.priority > max) this.fail(tooHigh(op, max), t);
     return found(cmp(name, this.#expr(op.right!)), op.priority);
@@ -250,7 +250,7 @@ class Reader {
     this.#at = 0;
     this.#vars = new Map();
     const first = this.next, second = first.text === ':-' ? this.#token(1) : first;
-    this.#dynamic = second.text === 'dynamic' && !second.open ? second : undefined;
+    this.#declares = ['dynamic', 'table'].includes(second.text) && !second.open ? second : undefined;
     try {
       const term = this.#expr(1200);
       if (end === 'eof' && this.next.kind === 'end') this.#take();
@@ -269,6 +269,8 @@ export interface Source {
   readonly clauses: Clause[];
   /** predicates that may have no clauses, with their directives */
   readonly dynamic: { key: string; at: Position }[];
+  /** predicates that keep their answers in tables */
+  readonly tabled: { key: string; at: Position }[];
   readonly operators: Operators;
   readonly flags: Flags;
 }
@@ -276,20 +278,20 @@ export interface Source {
 /** Read the clauses of a program. A directive acts on the text behind it. */
 export function readProgram(text: string): Source {
   const operators = new Operators(), flags: Flags = { double_quotes: 'chars' }, reader = new Reader(text, operators, flags);
-  const clauses: Clause[] = [], dynamic: Source['dynamic'] = [];
+  const clauses: Clause[] = [], dynamic: Source['dynamic'] = [], tabled: Source['tabled'] = [];
   while (reader.next.kind !== 'eof') {
     const { term, first } = reader.term('end'), at = reader.place(first), key = keyOf(term);
     const fail = (message: string): never => reader.fail(message, first);
     const callable = (t: Term, what: string) => { if (t.type === 'var' || typeof valueOf(t) === 'number') fail(`${what} is a ${t.type === 'var' ? 'variable' : 'number'}`); return t; };
     if (key === '-->/2') fail('grammar rules (-->) are not supported');
     if (key === '?-/1') fail('a program has no queries');
-    if (key === ':-/1') for (const d of conjuncts(args(term)[0])) directive(callable(d, 'a directive'), { operators, flags, dynamic, at, fail });
+    if (key === ':-/1') for (const d of conjuncts(args(term)[0])) directive(callable(d, 'a directive'), { operators, flags, dynamic, tabled, at, fail });
     else {
       const [head, body] = key === ':-/2' ? args(term) : [term];
       clauses.push({ head: callable(head, 'the head of a clause'), body: body ? conjuncts(body) : [], at });
     }
   }
-  return { clauses, dynamic, operators, flags };
+  return { clauses, dynamic, tabled, operators, flags };
 }
 /** Read one term, with or without a full stop. */
 export function readGoal(text: string, { operators, flags }: Pick<Source, 'operators' | 'flags'> = { operators: new Operators(), flags: { double_quotes: 'chars' } }): Term {
@@ -303,7 +305,7 @@ export function conjuncts(t: Term): Term[] {
   for (; keyOf(t) === ',/2'; t = args(t)[1]) out.push(...conjuncts(args(t)[0]));
   return [...out, t];
 }
-function directive(d: Term, { operators, flags, dynamic, at, fail }: Omit<Source, 'clauses'> & { at: Position; fail(message: string): never }): void {
+function directive(d: Term, { operators, flags, dynamic, tabled, at, fail }: Omit<Source, 'clauses'> & { at: Position; fail(message: string): never }): void {
   switch (keyOf(d)) {
     case 'op/3': { const mistake = operators.declare(args(d)); if (mistake) fail(`op/3: ${mistake.message}`); return; }
     case 'set_prolog_flag/2': {
@@ -312,15 +314,18 @@ function directive(d: Term, { operators, flags, dynamic, at, fail }: Omit<Source
       flags.double_quotes = value;
       return;
     }
-    case 'dynamic/1': {
-      const { items, tail } = elements(args(d)[0]), all = valueOf(tail) === '[]' ? items : [...items, tail];
+    case 'dynamic/1': case 'table/1': {
+      const { items, tail } = elements(args(d)[0]), all = valueOf(tail) === '[]' ? items : [...items, tail], list = keyOf(d) === 'table/1' ? tabled : dynamic, other = list === tabled ? dynamic : tabled;
       for (const t of all.flatMap(conjuncts)) {
-        const [name, arity] = keyOf(t) === '//2' ? args(t).map(valueOf) : [];
-        if (typeof name !== 'string' || typeof arity !== 'number' || arity < 0 || arity > 255) fail('dynamic/1: expected Name/Arity');
-        dynamic.push({ key: `${name}/${arity}`, at });
+        const [name, arity] = keyOf(t) === '//2' ? args(t).map(valueOf) : [], pattern = list === tabled && t.type === 'cmp' && keyOf(t) !== '//2';
+        if (pattern && args(t).some(t => t.type !== 'var')) fail('table/1: only Name/Arity or a pattern such as path(_, _). Tables that keep the best answers (min, max, lattice ...) are not supported');
+        if (!pattern && (typeof name !== 'string' || typeof arity !== 'number' || arity < 0 || arity > 255)) fail(`${keyOf(d)}: expected Name/Arity`);
+        const key = pattern ? keyOf(t) : `${name}/${arity}`;
+        if (other.some(d => d.key === key)) fail(`${key} cannot be dynamic and have tables: the rows of a table would not follow the changes`);
+        list.push({ key, at });
       }
       return;
     }
-    default: fail(`${keyOf(d)} is not a directive of this system: only op/3, dynamic/1 and set_prolog_flag/2 are`);
+    default: fail(`${keyOf(d)} is not a directive of this system: only op/3, dynamic/1, table/1 and set_prolog_flag/2 are`);
   }
 }

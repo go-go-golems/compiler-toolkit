@@ -14,7 +14,7 @@ export interface Options {
   choiceBytes?: number;
   /** what is outside of the heap while the program goes back */
   sideBytes?: number;
-  /** room for the clauses that can change. Nothing if the program has no goal that changes or reads them */
+  /** room for the clauses that can change and for tables. Nothing if the program has no goal that changes or reads clauses, and no table */
   storeBytes?: number;
   /** when the heap is collected: when it needs room (the default), never, or at every call, with everything that is given up overwritten */
   collect?: boolean | 'stress';
@@ -34,6 +34,8 @@ export interface Options {
   textBytes?: number;
   /** predicates such as `p/2` that may have no clauses: a call to them fails */
   dynamic?: readonly string[];
+  /** predicates such as `p/2` that keep their answers in tables: each different one is found once, and a call that asks what is asked already waits for it */
+  tabled?: readonly string[];
   /** note this many calls, for `trace` */
   trace?: number;
   /** the clauses behind call/N, once/1, throw/1 and so on. Their names may begin with $. Default: library.ts */
@@ -55,10 +57,13 @@ export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
  */
 export const WORDS = { error: 16, noted: 20, side: 24, want: 28, collections: 32, findall: 36, nextRow: 40, nextText: 44, indexed: 48, args: 64, tables: 1088 };
 /**
- * The words behind the arguments, for capture.ts: the bytes that a function has not found in the heap; the variable of reset/3 for
- * the rest; and the number of table slots.
+ * The words behind the arguments. For capture.ts: the bytes that a function has not found in the heap; the variable of reset/3 for
+ * the rest, or whether a goal cannot wait; and the number of table slots. For tables.ts: the questions, by their hash; the first
+ * table with goals that may be behind, 1 if there is none; the youngest open table; the leader of the youngest group; the innermost
+ * evaluation; tables that are forgotten and may still be read; two results of `$table` and `$evaluation`; and four counters: goals
+ * that began to wait, rows that have been handed to goals, goals that have been brought back, and goals that have been looked at for that.
  */
-export const TABLES = { need: 0, rest: 4, slots: 8 };
+export const TABLES = { need: 0, rest: 4, slots: 8, goals: 12, agenda: 28, open: 32, leader: 36, running: 40, old: 44, table: 48, list: 52, waits: 56, handed: 60, brought: 64, steps: 68 };
 /**
  * A findall/3 that runs, in the side area: the one around it; the end of its answers; where the end of their list has to be
  * written; and the list. The area begins with the first two words for the program itself.
@@ -69,7 +74,7 @@ export const NOTE = 24;
 
 /** what a program reads of its names: nothing, the rows of the symbol table, or the characters, too */
 export type Needs = 'rows' | 'texts' | undefined;
-/** `changes`: does the program change or read clauses while it runs? */
+/** `changes`: does the program change or read clauses while it runs, or has it tables? */
 export function areas(o: Options, needs: Needs, changes: boolean) {
   const round = (n: number) => Math.ceil(n / PAGE) * PAGE, heapBytes = round(o.heapBytes ?? 64 << 20);
   const symbols = PAGE, texts = symbols + (needs ? round(o.symbolBytes ?? 1 << 20) : 0), textBytes = needs === 'texts' ? round(o.textBytes ?? 4 << 20) : 0, heap = texts + textBytes;

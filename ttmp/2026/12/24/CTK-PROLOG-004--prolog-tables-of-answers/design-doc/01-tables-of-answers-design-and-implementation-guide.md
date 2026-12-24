@@ -315,7 +315,7 @@ A row that is there already changes nothing. That is why the run ends: a graph h
 The compiler gives the clauses of a tabled predicate another name, and the predicate gets one clause:
 
 ```prolog
-path(X, Y) :- G = path(X, Y), '$table'(S, T, V, G), '$asked'(S, T, V, G).
+path(X, Y) :- '$table'(S, T, V, path(X, Y)), '$asked'(S, T, V).
 '$enter'(path(X, Y)) :- '$clauses path/2'(X, Y).
 '$clauses path/2'(X, Y) :- edge(X, Y).
 '$clauses path/2'(X, Y) :- path(X, Z), edge(Z, Y).
@@ -326,10 +326,10 @@ path(X, Y) :- G = path(X, Y), '$table'(S, T, V, G), '$asked'(S, T, V, G).
 The rest is in the library, once for all predicates:
 
 ```prolog
-'$asked'(new, T, V, G) :- '$enter'(G), '$answer'(T, V), fail.
-'$asked'(new, T, V, _) :- '$close'(T, V).
-'$asked'(open, T, V, _) :- '$wait'(T, V).
-'$asked'(complete, T, V, _) :- '$rows'(T, V).
+'$asked'(new, T, _) :- '$question'(G, V, T), '$enter'(G), '$answer'(T, V), fail.
+'$asked'(new, T, V) :- '$close'(T, V).
+'$asked'(open, T, V) :- '$wait'(T, V).
+'$asked'(complete, T, V) :- '$rows'(T, V).
 
 '$close'(T, _) :- '$behind'(W, T), '$bring'(W).            % has no answers
 '$close'(T, V) :- '$more'(T), !, '$close'(T, V).
@@ -342,6 +342,8 @@ The rest is in the library, once for all predicates:
 
 '$wait'(T, V) :- '$suspend'(T, V), fail.
 ```
+
+**The evaluation has terms of its own.** `'$question'(G, V, T)` in the first clause copies the question from the table into the heap, with new variables, and makes the list of them. The caller's goal is not used for that, and only `'$table'` ever sees it. So nothing of the caller can take part in the evaluation. Two things follow. A goal that hangs on a variable of the caller (CTK-PROLOG-005) cannot reject rows of the table. And everything that a waiting goal holds was built above the heap top of its leader, which is used in Section 10.
 
 `'$behind'(W, T)` gives a goal that has not seen all rows of its table, as long as T leads. `'$waiting'` brings it into the heap. `'$give'(W, A)` makes the elements of A equal to the next row and moves the cursor. `'$resume'` puts the frames back and jumps into them, and when they are done the run comes to `'$answer'(I, R)`, which adds a row to the table that the goal works for.
 
@@ -512,7 +514,7 @@ A cut cannot end an evaluation. A cut inside of it goes back to a choice point t
 
 If the store is full, `$allocate` gives 0. Removed clauses may still wait there for calls that are over, so the slow path is that of `$insert`: `$settle`, and once more. Then the machine throws `resource_error(memory)`. A caught error gives the tables back that it ended, so the program can go on.
 
-**Terms of any size.** A question, a row and a waiting goal can be as large as the heap allows. The goal in front of the one that brings a term into the heap knows its block, and so its size. If the heap has no room for it, the entry of the next call collects first. For a question that is asked, and for frames, the size is known only in the machine function. It answers that there is no room, and the call is made again after a collection that is asked to free so many bytes. What must hold for that is in the invariants (Section 14): until the room is there, nothing has changed.
+**Terms of any size.** A question, a row and a waiting goal can be as large as the heap allows. The goal in front of the one that brings a term into the heap knows its block, and so its size. If the heap has no room for it, the entry of the next call collects first. A waiting goal alone always has room: its terms and frames stood above the heap top of its leader once, and that is where it comes back. But the goal and its next row together can be too much, so `'$behind'` asks for both at once, and `'$left'` for each further row. For a question that is asked, and for frames, the size is known only in the machine function. It answers that there is no room, and the call is made again after a collection that is asked to free so many bytes. What must hold for that is in the invariants (Section 14): until the room is there, nothing has changed.
 
 ## 11. What stays out
 
@@ -521,6 +523,7 @@ If the store is full, `$allocate` gives 0. Removed clauses may still wait there 
 - **Well-founded semantics**: a third truth value for circles through negation.
 - **A more general question answers a special one.** `path(a, b)` gets a table of its own although `path(a, _)` is complete. To find a more general question needs another index than a hash.
 - **The first answer before the table is complete.** It would save work if only one answer is wanted, and it would bring back tables that a cut leaves half done.
+- **Goals that wait for a value** (CTK-PROLOG-005) together with tables. If a variable of a question carries such a goal, two calls that differ only in this goal should share one table: the table has all rows, and each caller rejects those that its goal does not accept. The evaluation is ready for that, since it never sees the caller's variables. What is missing: `$number` has to accept a variable that carries a goal and must not store the goal, and the values that `'$take'` gives to the caller's variables have to wake the goals. A row with a variable that got such a goal *during* the evaluation has no meaning yet, because a row keeps terms only. It should be refused until there is a rule for it.
 - **An index in stored clauses.** `$hash` is built such that it can be used there.
 - **More than 254 variables in a frame.** A structure has at most 255 arguments. The compiler refuses such a clause in a program that can take goals out of the stacks.
 

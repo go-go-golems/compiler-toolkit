@@ -21,14 +21,19 @@ export const KIND = {
   fixed: 3,
   /** behind the first goal of a conjunction that is a term. `a`: the second one, whose cuts go to the barrier in this environment, if it has some */
   goal: 4,
+  /** the evaluation of a table. `a`: the table, `b`: the list of what will be a row */
+  table: 5,
+  /** not an environment but a choice point: a call that reads the rows of a table, its last argument */
+  rows: 6,
 } as const;
 /** the environments of the library that are not plain: the continuation, and the variables of its clause that are `a` and `b` */
-const SPECIAL: Readonly<Record<string, readonly [kind: number, a?: string, b?: string]>> = {
+export const SPECIAL: Readonly<Record<string, readonly [kind: number, a?: string, b?: string]>> = {
   '$reset/3 1.1': [KIND.reset, 'B', 'R'], '$catch/4 1.1': [KIND.catch, 'Frame'], '$findall/4 1.1': [KIND.fixed],
-  '$goal/2 2.1': [KIND.goal, 'Y'], '$goal/2 4.1': [KIND.goal, 'T'],
+  '$goal/2 2.1': [KIND.goal, 'Y'], '$goal/2 4.1': [KIND.goal, 'T'], '$asked/3 1.1': [KIND.table, 'T', 'V'], '$hand/5 1.1': [KIND.table, 'I', 'R'],
 };
 /** what a record of the slot table has in front if the program can capture (collect.ts). `level` is 0 if no cut is left to do */
 export interface Frame { kind: number; size: number; level: number; a: number; b: number; functor: number }
+export const READS: Frame = { kind: KIND.rows, size: 0, level: 0, a: 0, b: 0, functor: 0 };
 export const FRAME = { kind: -24, size: -20, level: -16, a: -12, b: -8, functor: -4 };
 
 /** `words`: how many words of the environment the code behind chunk k - 1 reads */
@@ -49,10 +54,19 @@ export interface Capture {
   measure: number;
   /** (E) -> the list of the frames up to this environment, at G.h */
   frames: number;
+  /** () -> E of the evaluation of a table that the goal belongs to. TABLES.need: as above. TABLES.rest: 1 if the goal cannot go on later. TABLES.table, TABLES.list: `a` and `b` of the evaluation */
+  evaluation: number;
+}
+/** throw error(Formal, _), whose cells are written at the top of the heap */
+export function raise(c: Emit, side: { readonly error: number }, ...cells: V[]) {
+  const h = c.get(G.h);
+  cells.forEach((x, i) => c.store(h, x, 4 * i));
+  c.set(G.h, c.add(h, 4 * cells.length));
+  c.call(side.error, c.add(h, STR));
 }
 
-export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, side: { readonly error: number; readonly full: number }, stress: boolean): Capture {
-  const { f, define } = library<Capture>(p, rt, { shift: ['$shift', 1], resume: ['$resume', 1], cuts: ['$cuts', 1], measure: ['$measure', 1], frames: ['$frames', 1] });
+export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, side: { readonly error: number; readonly full: number }, stress: boolean, question?: () => number): Capture {
+  const { f, define } = library<Capture>(p, rt, { shift: ['$shift', 1], resume: ['$resume', 1], cuts: ['$cuts', 1], measure: ['$measure', 1], frames: ['$frames', 1], evaluation: ['$evaluation', 0] });
   const CATCH = () => symbols.functor('$catch', 2), NEED = at.tables + TABLES.need, REST = at.tables + TABLES.rest;
   const recordOf = (c: Emit, slot: V) => c.load(c.add(c.b['i32.shl'](slot, c.i(2)), at.info)), below = (c: Emit, e: V, distance: V) => c.load(c.b['i32.sub'](e, distance));
   /** the live words of an environment, in the order of its record */
@@ -65,13 +79,8 @@ export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof ar
     const [i1] = c.bind(next);
     return [c.add(q, 4), i1];
   });
-  /** throw error(Formal, _), whose cells are written at the top of the heap */
-  const raise = (c: Emit, ...cells: V[]) => {
-    const h = c.get(G.h);
-    cells.forEach((x, i) => c.store(h, x, 4 * i));
-    c.set(G.h, c.add(h, 4 * cells.length));
-    c.call(side.error, c.add(h, STR));
-  };
+  /** the bytes of an ordinary frame in the list */
+  const frame = (c: Emit, record: V) => c.add(c.b['i32.shl'](arityOf(c, c.load(record, FRAME.functor)), c.i(2)), 12);
 
   define('cuts', (c, goal) => {
     const { b } = c, bottom = c.i(at.end), functor = (name: string) => c.i(symbols.functor(name, 2)), [yes, no, next] = ['yes', 'no', 'next'].map(n => c.label(n));
@@ -102,9 +111,9 @@ export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof ar
     const { b } = c, [none, fixed, thrown] = ['none', 'fixed', 'thrown'].map(n => c.cold(() => c.label(n))), hb = c.get(G.hb), h = c.get(G.h);
     const loop = c.label('frame', ['i32', 'i32', 'i32', 'i32'], true), next = c.label('next', ['i32', 'i32']), [special, notReset, notCatch, reset, caught, plain, no] = ['special', 'not_reset', 'not_catch', 'reset', 'caught', 'plain', 'no'].map(n => c.label(n));
     c.goto(loop, c.get(G.cp), c.get(G.e), c.i(8), c.i(0));
-    const [cp, e, bytes, collected] = c.bind(loop);              // `collected`: a findall/3 is between here and there
+    const [cp, e, bytes, collected] = c.bind(loop);              // `collected`: 1 if a findall/3 is between here and there, or the address of a table
     c.branchOut(c.eq(e, at.env), none);
-    const record = recordOf(c, cp), kind = c.load(record, FRAME.kind), frame = () => c.add(b['i32.shl'](arityOf(c, c.load(record, FRAME.functor)), c.i(2)), 12);
+    const record = recordOf(c, cp), kind = c.load(record, FRAME.kind);
     c.branch(kind, special, plain);
     c.bind(special);
     c.branch(c.eq(kind, KIND.reset), reset, notReset);
@@ -112,7 +121,8 @@ export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof ar
     c.branch(c.eq(kind, KIND.catch), caught, notCatch);
     c.bind(caught); c.goto(next, c.i(20), collected);
     c.bind(notCatch);
-    c.goto(next, frame(), b['i32.or'](collected, c.eq(kind, KIND.fixed)));
+    const table = c.eq(kind, KIND.table), why = b.select(unboxed(c, below(c, e, c.load(record, FRAME.a))), c.eq(kind, KIND.fixed), table);
+    c.goto(next, frame(c, record), b.select(why, collected, why));
     // Does the ball fit? Until that is known, every variable that gets a value is noted, such that all can be reset.
     c.bind(reset);
     const mark = c.get(G.tr);
@@ -129,16 +139,22 @@ export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof ar
     c.set(G.hb, hb);
     c.goto(plain);
     c.bind(plain);
-    c.goto(next, frame(), collected);
+    c.goto(next, frame(c, record), collected);
     const [more, now] = c.bind(next);
     c.goto(loop, c.load(e, ENV.cp), c.load(e, ENV.prev), c.add(bytes, more), now);
     c.seal(loop);
     c.bind(none);
-    raise(c, c.i(symbols.functor('existence_error', 2)), c.i(symbols.constant('reset/3')), ball);
+    raise(c, side, c.i(symbols.functor('existence_error', 2)), c.i(symbols.constant('reset/3')), ball);
     c.ret(c.i(0));
     c.bind(fixed);
-    raise(c, c.i(symbols.functor('permission_error', 3)), c.i(symbols.constant('capture')), c.i(symbols.constant('goal')), c.add(h, 16 + STR), c.i(symbols.functor('/', 2)), c.i(symbols.constant('findall')), c.i(symbols.constant(3)));
-    c.ret(c.i(0));
+    const refuse = (culprit: V, ...cells: V[]) => { raise(c, side, c.i(symbols.functor('permission_error', 3)), c.i(symbols.constant('capture')), c.i(symbols.constant('goal')), culprit, ...cells); c.ret(c.i(0)); };
+    if (question) {
+      const list = c.label('findall'), table = c.label('table');
+      c.branch(c.eq(collected, 1), list, table);
+      c.bind(table); refuse(c.call(question(), collected));
+      c.bind(list);
+    }
+    refuse(c.add(h, 16 + STR), c.i(symbols.functor('/', 2)), c.i(symbols.constant('findall')), c.i(symbols.constant(3)));
     c.bind(thrown); c.ret(c.i(0));
   });
 
@@ -192,6 +208,37 @@ export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof ar
     c.bind(large); c.ret(c.i(3));
   });
 
+  // A goal that waits begins again when a row comes. By then its caller has gone back beyond it, so a cut that is still to come would
+  // have no choice point to go to, and a findall/3 would have no list for the answer.
+  define('evaluation', c => {
+    const { b } = c, never = c.label('never'), found = c.label('found', ['i32', 'i32', 'i32', 'i32']);
+    c.loop('frame', [c.get(G.cp), c.get(G.e), c.i(8), c.i(0)], ([cp, e, bytes, refused], out) => {
+      c.branchOut(c.eq(e, at.env), out);
+      const record = recordOf(c, cp), kind = c.load(record, FRAME.kind), next = c.label('next', ['i32', 'i32']), [caught, other, goal, ordinary, cut] = ['caught', 'other', 'goal', 'ordinary', 'cut'].map(n => c.label(n));
+      c.branchOut(c.eq(kind, KIND.table), found, e, record, bytes, refused);
+      c.branch(c.eq(kind, KIND.catch), caught, other);
+      c.bind(caught); c.goto(next, c.i(20), refused);
+      c.bind(other);
+      c.branchOut(b['i32.or'](c.eq(kind, KIND.fixed), c.load(record, FRAME.level)), cut);
+      c.branch(c.eq(kind, KIND.goal), goal, ordinary);
+      c.bind(goal); c.goto(next, frame(c, record), b['i32.or'](refused, c.call(f.cuts, below(c, e, c.load(record, FRAME.a)))));
+      c.bind(ordinary);
+      words(c, record, distance => c.branchOut(isBarrier(c, c.deref(below(c, e, distance)), at), cut));
+      c.goto(next, frame(c, record), refused);
+      c.bind(cut); c.goto(next, c.i(0), c.i(1));
+      const [more, now] = c.bind(next);
+      return [c.load(e, ENV.cp), c.load(e, ENV.prev), c.add(bytes, more), now];
+    });
+    c.goto(never);
+    const [e, record, bytes, refused] = c.bind(found);
+    c.setWord(NEED, bytes);
+    c.setWord(REST, refused);
+    c.setWord(at.tables + TABLES.table, unboxed(c, below(c, e, c.load(record, FRAME.a))));
+    c.setWord(at.tables + TABLES.list, below(c, e, c.load(record, FRAME.b)));
+    c.ret(e);
+    c.bind(never); b.unreachable();                       // an open table has an evaluation on the stacks, or its leader has
+  });
+
   define('resume', (c, list0) => {
     const { b } = c, [bad, full] = ['bad', 'full'].map(n => c.cold(() => c.label(n))), [done, handler, pair, frame, cut, after] = ['done', 'handler', 'pair', 'frame', 'cut', 'after'].map(n => c.label(n));
     const choice = c.get(G.b), barrier = boxed(c, choice, BAR), loop = c.label('element', ['i32'], true);
@@ -229,7 +276,7 @@ export function capture(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof ar
     c.bind(done); c.ret(c.i(0));
     c.bind(handler); c.ret(l);
     c.bind(bad);
-    raise(c, c.i(symbols.functor('type_error', 2)), c.i(symbols.constant('continuation')), list0);
+    raise(c, side, c.i(symbols.functor('type_error', 2)), c.i(symbols.constant('continuation')), list0);
     c.ret(c.i(2));
     c.bind(full); c.call(side.full); c.ret(c.i(2));
   });

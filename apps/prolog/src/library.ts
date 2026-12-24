@@ -34,6 +34,7 @@ export const EXTRAS: Readonly<Record<string, string>> = {
   'reset/3': 'Run a goal. If it calls shift/1 with a term that can be made equal to the second argument, go on here at once. The third one is then what is left of the goal, and 0 if there was no shift/1.',
   'shift/1': 'Go on behind the reset/3 that takes this term. To call its third argument goes on here.',
   'call_continuation/1': 'Go on with what reset/3 has taken out of a goal.',
+  'abolish_all_tables/0': 'Forget the answers in all tables that are complete.',
 };
 /** What a program can call without defining it, with one line about each. Only the EXTRAS can be defined again. */
 export const SUMMARIES: Readonly<Record<string, string>> = {
@@ -165,6 +166,24 @@ shift(B) :- '$shift'(B).
 call_continuation(L) :- '$resume'(L).
 '$again'(L) :- '$resume'(L).
 '$guarded'(['$catch'(C, R)|L]) :- catch('$again'(L), C, R).
+
+'$asked'(new, T, _) :- '$question'(G, V, T), '$enter'(G), '$answer'(T, V), fail.
+'$asked'(new, T, V) :- '$close'(T, V).
+'$asked'(open, T, V) :- '$wait'(T, V).
+'$asked'(complete, T, V) :- '$rows'(T, V).
+'$close'(T, _) :- '$behind'(W, T), '$bring'(W).
+'$close'(T, V) :- '$more'(T), !, '$close'(T, V).
+'$close'(T, V) :- '$leads'(T), !, '$complete'(T), '$rows'(T, V).
+'$close'(T, V) :- '$join'(T), '$wait'(T, V).
+'$bring'(W) :- '$waiting'(A, F, R, I, W), '$hand'(W, A, F, R, I).
+'$hand'(W, A, F, R, I) :- '$give'(W, A), '$resume'(F), '$answer'(I, R), fail.
+'$hand'(W, A, F, R, I) :- '$left'(W), !, '$hand'(W, A, F, R, I).
+'$wait'(T, V) :- '$suspend'(T, V), fail.
+'$rows'(T, V) :- '$first_row'(R, T), '$row'(R, V, T).
+'$row'(R, V, _) :- '$last_row'(R), !, '$take'(R, V).
+'$row'(R, V, _) :- '$take'(R, V).
+'$row'(R, V, T) :- '$row_after'(N, R), '$row'(N, V, T).
+abolish_all_tables :- '$abolish'.
 
 '$stored'(G) :- '$first'(G, R, T), !, '$barrier'(B), '$next'(R, T, G, N), '$run_clause'(N, R, T, G, B).
 '$stored'(G) :- '$changes'(G), !, fail.

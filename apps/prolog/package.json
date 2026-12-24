@@ -25,6 +25,7 @@
     "@go-go-golems/rv32": "0.1.0"
   },
   "devDependencies": {
+    "@go-go-golems/ctk-datalog": "0.1.0",
     "@go-go-golems/ctk-logic-textbook": "0.1.0",
     "@types/node": "24.19.4",
     "typescript": "7.0.2"

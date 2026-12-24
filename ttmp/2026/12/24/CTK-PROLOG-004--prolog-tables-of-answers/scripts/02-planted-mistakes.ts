@@ -33,7 +33,10 @@ const MISTAKES: [string, Change[]][] = [
   // forgetting, and memory
   ['forget: a table that a call reads goes at once', [['tables.ts', "c.branch(c.eq(c.load(x, TABLE.state), STATE.read), read, free);", "c.branch(c.i(0), read, free);"]]],
   ['forget: also open tables', [['tables.ts', "        when(c, c.load(x, TABLE.state), () => {\n          c.call(f.forget, x);", "        when(c, c.i(1), () => {\n          c.call(f.forget, x);"]]],
-  ['room: a goal that waits comes back without a look at the heap', [['compile.ts', "        room(goal, 1);\n", ""]]],
+  ['room: a goal comes back without a look at the heap', [['compile.ts', "        room(c.load(c.load(goal, WAIT.cursor)), c.load(goal, REC.size));\n", ""]]],
+  ['room: nobody looks whether there is room for its second row', [['compile.ts', "return room(row);", "return;"]]],
+  ['room: nobody looks whether there is room for a row of a complete table', [['compile.ts', "        room(row);\n", ""]]],
+  ['room: nobody looks whether there is room for the copy of the question', [['compile.ts', "return ask(c, s.h, c.add(c.load(table, REC.size), b['i32.mul'](c.load(table, TABLE.vars), c.i(12))), full);", "void table; return;"]]],
 ];
 const TESTS = ['the work on a circle', 'are forgotten', 'is refused', 'leader', 'an error ends', 'any term', 'large questions', 'path in four', 'random programs'];
 type Result = 'right' | 'wrong' | 'stopped';

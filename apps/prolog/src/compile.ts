@@ -13,8 +13,10 @@ import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
 import { ATOM, BAR, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
 import { compute, isInline, isTotal } from './arithmetic.ts';
-import { capture, frameOf } from './capture.ts';
-import { analyse, args, cells, check, checkGoals, COMPARE, expressions, isCall, isList, keyOf, parts, refusal, TESTS, vars } from './clauses.ts';
+import { capture, frameOf, READS } from './capture.ts';
+import { ROW, begin as beginTables, TABLE, tables as tableFunctions, WAIT } from './tables.ts';
+import type { Tables } from './tables.ts';
+import { analyse, args, cells, check, checkGoals, COMPARE, expressions, isCall, isList, keyOf, parts, refusal, TABLED, TESTS, vars } from './clauses.ts';
 import type { Rule } from './clauses.ts';
 import { collector, slotTable } from './collect.ts';
 import type { Slot } from './collect.ts';
@@ -69,14 +71,16 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   const { heapTop = 'argument', index = true, shallow = true, trace = 0, collect = true, first = 16384 } = options, stress = collect === 'stress';
   check(clauses);
   checkGoals(goals);
-  for (const key of options.dynamic ?? []) if (refusal(key)) throw new SourceError(`${key}: ${refusal(key)}`);
+  for (const key of [...options.dynamic ?? [], ...options.tabled ?? []]) if (refusal(key)) throw new SourceError(`${key}: ${refusal(key)}`);
   const { predicates, callable, query, unknown, stored: changing, fixed } = link(clauses, goals, options);
   /** Does the run need the names of functors and atoms? A goal that is a term does, and an error of arithmetic can name any of them. */
   const goalsOf = [...predicates.values()].flat().flatMap(c => c.body), has = (test: (key: string, g: Term) => boolean) => goalsOf.some(g => test(keyOf(g), g));
   const needs: Needs = has(key => DIRECT[key]?.needs === 'texts') ? 'texts' : changing || callable.size > 0 || has((key, g) => expressions(g).length > 0 || DIRECT[key]?.needs === 'rows') ? 'rows' : undefined;
-  const { p, at, rt, watch, close } = program(options, needs, changing !== undefined), symbols = new Symbols(), preds = new Map<string, Predicate>();
+  /** Has the program tables? They stand in the store. */
+  const tabling = has(key => TABLED.has(key));
+  const { p, at, rt, watch, close } = program(options, needs, changing !== undefined || tabling), symbols = new Symbols(), preds = new Map<string, Predicate>();
   /** The clauses that can change. Their functors are known before any code is made, because `$eval` has only the functions of the program */
-  const begin = changing && image(changing, fixed, symbols, at);
+  const begin = changing || tabling ? image(changing ?? new Map(), changing ? fixed : new Set(), symbols, at) : undefined;
   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
   /** A transfer on RV32 has eight registers for its arguments. The arguments of a predicate that are left go through memory. */
   const most = 8 - head.length;
@@ -103,10 +107,11 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   // A goal that is a term finds a predicate through its row in the symbol table: the slot of a function `p/n *`, which has
   // the same parameters for all predicates and takes the arguments out of the goal.
   const guarded = preds.get('$catch/4')?.rules[0], frame = guarded && [...guarded.slots].find(([v]) => v.name === 'Frame')![1];
-  const out = side(p, rt, at, symbols, guarded && { slot: guarded.next[0], word: frame! }), lib: Goals = goalFunctions(p, rt, at, symbols, out, has(key => key === '$functor/3')), store: Store = storeFunctions(p, rt, at, lib, out, { index, stress });
+  const out = side(p, rt, at, symbols, guarded && { slot: guarded.next[0], word: frame! }, tabling ? () => tableLib.abandon : undefined), lib: Goals = goalFunctions(p, rt, at, symbols, out, has(key => key === '$functor/3')), store: Store = storeFunctions(p, rt, at, lib, out, { index, stress });
   symbols.rows = at.symbols;
   /** Can the program take goals out of the stacks? Then a barrier has to look different from an integer. */
-  const captures = has(key => key === '$shift/1' || key === '$resume/1'), barrier = captures ? BAR : INT, taken = capture(p, rt, at, symbols, out, stress);
+  const captures = tabling || has(key => key === '$shift/1' || key === '$resume/1'), barrier = captures ? BAR : INT, taken = capture(p, rt, at, symbols, out, stress, tabling ? () => tableLib.question : undefined);
+  const tableLib: Tables = tableFunctions(p, rt, at, symbols, out, store, () => walkLib, taken);
   /** what the code behind a table slot reads: for the collector */
   const live = new Map<number, Slot>(), reclaim = p.declare('$collect', ['i32'], ['i32']);
   const slots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));
@@ -367,12 +372,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         if (collect) {                                    // no room: begin again, and the collection in front has to find more than there was
           const again = c.cold(() => c.label('again'));
           c.branchOut(c.eq(result, 2), again);
-          cold.push(() => {
-            c.bind(again);
-            collectNext(c, b['i32.sub'](c.i(at.env - MARGIN + 4), h));
-            c.set(G.h, h);
-            jump(c, s.call!.pred.func, ...lead(h), ...given(c, s.call!.xs));
-          });
+          cold.push(() => { c.bind(again); repeat(c, s, h, b['i32.sub'](c.i(at.env - MARGIN + 4), h)); });
         } else c.branchOut(c.eq(result, 2), full);
         c.need(result, no);
         c.goto(done, c.load(h));
@@ -429,6 +429,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         return;
       }
     }
+    if (TABLED.has(key)) return table(c, s, r, g, fail, thrown, full);
     if (DIRECT[key]) return directly(c, s, r, g, DIRECT[key], fail, thrown);
     if (g.type === 'cmp' && g.name === '$add') return add(c, s, r, x, args(g).slice(1), fail);
     if (g.type === 'cmp' && COMPARE[g.name]) {
@@ -451,6 +452,79 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     if (kind === 'value') { c.need(n, thrown); return match(c, s, r, all[0], n, fail); }
     if (fail !== thrown) c.branchOut(c.eq(n, 2), thrown);
     c.need(holds(c, n), fail);
+  }
+  /** Make the call that runs once more, after a collection that finds so many bytes. The clause has done nothing yet. */
+  function repeat(c: Emit, s: At, h: V, bytes: V) {
+    collectNext(c, bytes);
+    c.set(G.h, h);
+    jump(c, s.call!.pred.func, ...lead(h), ...given(c, s.call!.xs));
+  }
+  /** Goals that work with tables (tables.ts). Tables, rows and waiting goals are addresses here. */
+  function table(c: Emit, s: At, r: Rule, g: Term, fail: Label, thrown: Label, full: Label) {
+    const { b } = c, [x, y, z, w, v] = args(g), address = (t: Term) => unboxed(c, build(c, s, t)), word = (name: keyof typeof TABLES) => c.word(at.tables + TABLES[name]);
+    /** no room for what comes next: `result` is `none` */
+    const again = (h: V, result: V, none: number) => {
+      const no = c.cold(() => c.label('again'));
+      c.branchOut(c.eq(result, none), collect ? no : full);
+      if (collect) cold.push(() => { c.bind(no); repeat(c, s, h, word('need')); });
+    };
+    /** The call behind this goal finds room for this row: at most a variable for each cell. `more`: and for so many bytes */
+    const room = (row: V, more: V = c.i(0)) => ask(c, s.h, c.add(b['i32.shl'](c.load(row, REC.size), c.i(1)), more), full);
+    const writes = (func: number, ...xs: V[]): V => { c.set(G.h, s.h); const n = c.call(func, ...xs); s.h = c.get(G.h); return n; };
+    switch (keyOf(g)) {
+      case '$table/4': {
+        const goal = build(c, s, w), h = s.h, state = writes(tableLib.table, goal);
+        again(h, state, 1);
+        c.need(state, thrown);
+        match(c, s, r, x, state, fail);
+        match(c, s, r, y, boxed(c, word('table')), fail);
+        match(c, s, r, z, word('list'), fail);
+        // Room for the question of a new table, its variables and their list, which are the first things that '$asked'/3 needs.
+        const table = word('table');
+        return ask(c, s.h, c.add(c.load(table, REC.size), b['i32.mul'](c.load(table, TABLE.vars), c.i(12))), full);
+      }
+      case '$question/3': {
+        const goal = writes(tableLib.begin, address(z));
+        match(c, s, r, x, goal, fail);
+        return match(c, s, r, y, word('list'), fail);
+      }
+      case '$answer/2': return c.need(c.call(tableLib.answer, address(x), build(c, s, y)), thrown);
+      case '$suspend/2': {
+        const t = address(x), list = build(c, s, y), h = s.h, result = writes(tableLib.suspend, t, list);
+        again(h, result, 3);
+        return c.need(result, thrown);
+      }
+      case '$behind/2': {
+        const goal = c.call(tableLib.behind, address(y));
+        c.need(goal, fail);
+        room(c.load(c.load(goal, WAIT.cursor)), c.load(goal, REC.size));
+        return match(c, s, r, x, boxed(c, goal), fail);
+      }
+      case '$more/1': return c.need(c.call(tableLib.more, address(x)), fail);
+      case '$leads/1': return c.need(c.eq(word('leader'), address(x)), fail);
+      case '$join/1': return c.setWord(at.tables + TABLES.running, c.load(address(x), TABLE.around));
+      case '$complete/1': { c.call(tableLib.complete, address(x)); return; }
+      case '$waiting/5': {
+        const goal = address(v), from = writes(tableLib.waiting, goal);
+        [x, y, z].forEach((t, i) => match(c, s, r, t, c.load(from, 4 * i), fail));
+        return match(c, s, r, w, boxed(c, c.load(goal, WAIT.into)), fail);
+      }
+      case '$give/2': { writes(tableLib.give, address(x), build(c, s, y)); return; }
+      case '$left/1': {
+        const row = c.load(c.load(address(x), WAIT.cursor));
+        c.need(row, fail);
+        return room(row);
+      }
+      case '$first_row/2': case '$row_after/2': {
+        const row = c.load(address(y), keyOf(g) === '$row_after/2' ? ROW.next : TABLE.first);
+        c.need(row, fail);
+        room(row);
+        return match(c, s, r, x, boxed(c, row), fail);
+      }
+      case '$last_row/1': return c.branchOut(c.load(address(x), ROW.next), fail);
+      case '$take/2': { writes(tableLib.take, address(x), build(c, s, y)); return; }
+      default: c.call(tableLib.abolish);
+    }
   }
   /** If the heap has no room for so many bytes, the next call has to collect. */
   function ask(c: Emit, h: V, bytes: V, full: Label) {
@@ -635,7 +709,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const name = `${pred.key} or ${rules.map(r => r.n + 1)} #${pred.retries.size}`, func = p.declare(name, [], ['i32']);
     pred.retries.set(key, slot = p.tableIndex(name));
     const used = Array.from({ length: pred.arity }, (_, k) => k).filter(k => rules.some(r => !unused(r, args(r.head)[k])));
-    live.set(slot, { arity: pred.arity, live: used.map(k => 4 * (k + 1)), raw: [] });
+    live.set(slot, { arity: pred.arity, live: used.map(k => 4 * (k + 1)), raw: [], frame: pred.key === '$row/3' ? READS : undefined });
     later.push(() => define(func, (c, fail, full) => {
       const b = c.get(G.b), h = c.load(b, CHOICE.h), size = CHOICE.size + 4 * pred.arity;
       c.set(G.e, c.load(b, CHOICE.e));
@@ -701,7 +775,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     p.exportFunction(name, f);
     return f;
   };
-  const reset = changing ? p.declare('$reset', [], ['i32']) : 0;
+  const reset = begin ? p.declare('$reset', [], ['i32']) : 0;
   const start = exported('start', [], c => {
     const bottom = c.i(at.choice), xs = query.map((_, i) => c.i(at.heap + 4 * i)), h = c.i(at.heap + 4 * query.length);
     for (const [offset, x] of [[CHOICE.alt, p.tableIndex('$no_more')], [CHOICE.h, at.heap], [CHOICE.tr, at.trail], [CHOICE.env, at.env + ENV.size]])
@@ -712,7 +786,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     c.set(G.max, c.i(stress ? 0 : Math.min(at.env - MARGIN, at.heap + 4 * first)));
     for (const x of xs) c.store(x, x);
     c.set(G.h, h);
-    if (changing) c.call(reset);
+    if (begin) c.call(reset);
+    if (tabling) beginTables(c, at);
     return c.call(preds.get('$query/' + query.length)!.func, ...lead(h), ...given(c, xs));
   });
   exported('redo', [], c => {                              // behind an error there is nothing
@@ -739,7 +814,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   live.set(p.tableIndex('$answer'), { arity: 0, live: [], raw: [] });
   if (needs) p.datas.push(...tables(symbols, slots, at, needs === 'texts', none));
   if (captures) p.datas.push({ at: at.tables + TABLES.slots, bytes: new Uint8Array(new Int32Array([p.table.length]).buffer) });
-  const images = begin ? [begin.store, begin.procs()] : [], [, ...copies] = close(slotTable(live, p.table.length, at.info, stress, captures), ...images);
+  const images = begin ? [begin.store, ...changing ? [begin.procs()] : []] : [], [, ...copies] = close(slotTable(live, p.table.length, at.info, stress, captures), ...images);
   // A run changes the store and makes new names. So `start` puts the clauses of the text back, and forgets what the last run knew about its own names.
   if (begin) p.define(reset, b => {
     const c = new Emit(b, rt), end = at.readers - LAST;
@@ -747,8 +822,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       const to = [at.store, at.procs][i];
       c.loop('word', [c.i(0)], ([o], out) => { c.branchOut(c.eq(o, bytes.length), out); c.store(c.add(o, to), c.load(c.add(o, copies[i]))); return [c.add(o, 4)]; });
     });
-    const known = c.add(c.word(at.nextRow), at.procs - at.symbols);
-    c.loop('name', [c.i(at.procs + images[1].length)], ([a], out) => { c.branchOut(c.eq(a, known), out); c.store(a, c.i(0)); return [c.add(a, 4)]; });
+    if (changing) {
+      const known = c.add(c.word(at.nextRow), at.procs - at.symbols);
+      c.loop('name', [c.i(at.procs + images[1].length)], ([a], out) => { c.branchOut(c.eq(a, known), out); c.store(a, c.i(0)); return [c.add(a, 4)]; });
+    }
     c.setWord(end + REC.size, c.i(1));
     c.setWord(end + REC.left, c.i(at.store + begin.store.length - FREE));
     c.ret(c.i(0));

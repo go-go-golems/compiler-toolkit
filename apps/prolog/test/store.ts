@@ -14,8 +14,8 @@ export interface Contents {
   /** bytes of all used blocks */
   used: number;
 }
-/** Read the store, and throw if something in it is wrong. */
-export function contents({ at, symbols }: Compiled, engine: Engine): Contents {
+/** Read the store, and throw if something in it is wrong. `others`: the used blocks that are no clauses. */
+export function contents({ at, symbols }: Compiled, engine: Engine, others: ReadonlySet<number> = new Set()): Contents {
   assert(at.readers > at.store, 'the program has no store');
   const dv = engine.memory(), word = (a: number) => dv.getInt32(a, true), long = (a: number) => dv.getBigUint64(a, true), NEVER = 2n ** 64n - 1n;
   const now = long(at.store + STORE.now), out: Contents = { clauses: 0, waiting: 0, readers: 0, used: 0 };
@@ -79,6 +79,7 @@ export function contents({ at, symbols }: Compiled, engine: Engine): Contents {
     assert.equal(word(proc + PROC.first), first, `the first clause of ${name}`);
     if (first) assert.equal(word(proc + PROC.kind), 1);
   }
-  assert.equal(found.size, records.size, 'every used block is a clause of a predicate');
+  for (const x of others) assert(records.has(x) && !found.has(x), 'a used block that is no clause');
+  assert.equal(found.size + others.size, records.size, 'every used block is a clause of a predicate, or belongs to a table');
   return out;
 }

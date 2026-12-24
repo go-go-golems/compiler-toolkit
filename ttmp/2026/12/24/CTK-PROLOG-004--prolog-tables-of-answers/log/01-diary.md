@@ -174,3 +174,51 @@ twice           64                4160             266240                 6240  
 
 ### Code review instructions
 - `src/tables.ts` from `suspend` on, beside Sections 8 and 9 of the guide.
+
+## Step 5: The tests find four holes in themselves, and the evaluation gets its own question
+
+The coordinating agent sent two notes: with goals that wait for a value (CTK-PROLOG-005) nothing of the caller may take part in the evaluation of a table, and the store may be merged directly from its branch. I changed the evaluation at once, because it made the design simpler. Then I merged the store and brought the tables over from the throwaway tree.
+
+Planted mistakes were the best use of the time here. Nineteen parts were left out or changed, one at a time. Four mistakes went unnoticed in the first round. Three of them needed better tests, and the fourth showed that a look at the heap was in the wrong place.
+
+### Prompt Context
+**User prompt (verbatim):** (from the coordinating agent) "Do not build that now. Keep it easy: the only place that hands the caller's G and V to the evaluation should be `'$table'`, so that it can return a copy later. If that costs nothing, always evaluate on the copy; you have the stored question anyway. Write one paragraph about it into Section 11." and "you may merge `ctk/prolog-003-clauses` directly: it will reach `ctk/logic-phase-2` unchanged except for tests."
+
+**Assistant interpretation:** Evaluate on the copy, and do not wait for the merge.
+
+**Inferred user intent:** The two features of phase 4 should fit together without a second change of the tables.
+
+**Commit (code):** see the changelog
+
+### What I did
+- `'$question'(G, V, T)` brings the stored question into the heap, and `'$asked'` lost its fourth argument.
+- `git merge ctk/prolog-003-clauses`: git reused the resolutions from the trial tree, and all files but one test were equal to those of the trial.
+- `git merge ctk/logic-phase-2` was tried and aborted. It conflicts in `test/random.ts` and `10-suites-packages.ts` with the tests of the store. The agent who owns these tests makes the same merge.
+- `scripts/01-random.ts`, `02-planted-mistakes.ts`, `03-programs-without-tables.ts`.
+- A test that walks through the library and finds every clause that keeps an address behind a call which can run goals of the program. It must have a kind of its own. With the kind of `'$hand'/5` taken away the test reports `$hand/5 1.1: I`.
+
+### What worked
+- `node --conditions=ctk-source --stack-size=4000 01-random.ts 60` (on a laptop with load 12): "seeds from 1000: 80 programs, 1040 questions, 3819 rows, all right; 177 questions were refused, 1 of them by only one of the two".
+
+### What didn't work
+- The first checked run of the new tests was stopped after ten minutes. Two causes: 48 compilations, and the interpreter of mid with a collection at every call. Now it is about 20 compilations, and the checked mode leaves the interpreter out.
+- "a leader takes work for older tables too" was not noticed. The rows are right even so, but an error of the older table's goal lands in a `catch/3` around the younger one. There is a program for it now.
+- "older tables keep the goals that worked for the ones that go" was not noticed: no program had a goal that waits for an *older* table when an error ends its own evaluation.
+- "a table that a call reads goes at once" was not noticed, although the memory is overwritten: the next table had the same question and the same rows, and got the same blocks in the same order. Another table stands in between now.
+- "a goal comes back without a look at the heap" was not noticed, because this cannot fail: what the goal holds stood above the heap top of its leader before. What can fail is the goal together with its next row. The look asks for both now, and three tests with rows of 336 to 600 KB end with `out of bounds memory access` if one of the looks is missing.
+- "a goal behind a barrier is not refused" and "an equal row is not looked for" were noticed by every test, which was suspicious: with them nothing could be compiled. The script tries to compile a small program first now.
+
+### What I learned
+- The heap is collected long before it is full. A test for the last bytes needs live data and not garbage.
+
+### What was tricky to build
+- `list(N, L)` with elements `N, f(_)` takes 24 bytes for each N and not 16. My first three versions of the test for large rows missed the limit because of that.
+
+### What warrants a second pair of eyes
+- The argument in Section 10 of the guide that a goal alone always has room.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `test/tables.test.ts`, then `scripts/02-planted-mistakes.ts`.

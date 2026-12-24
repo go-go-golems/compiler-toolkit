@@ -1,8 +1,8 @@
 # Incremental Datalog
 
-[Application catalog](../README.md) · [Planner](src/plan.ts) · [Database](src/incremental.ts) · [Linear memory](src/mid.ts) · [Example](examples/paths.ts)
+[Application catalog](../README.md) · [Planner](src/plan.ts) · [Database](src/incremental.ts) · [Linear memory](src/mid.ts) · Examples: [paths](examples/paths.ts), [distances](examples/distances.ts)
 
-Datalog rules define a set of facts. This compiler turns the rules into indexed joins and computes the least fixed point of each recursive component. An open database maintains those results as you insert and delete input facts.
+Datalog rules define a set of facts. This compiler turns the rules into indexed joins and computes the least fixed point of each recursive component. A rule can ask that a fact is absent, and a relation can keep the smallest or largest value for each key. An open database maintains the results as you insert and delete input facts.
 
 Use Node.js 22.18 or newer and run `npm ci` once at the repository root. Then run `npm run -s example -w apps/datalog`. The example prints the stage graph, physical joins, changes and work for three versions of an edge relation. There are six reachable pairs in a chain of four vertices, sixteen after closing the cycle and six again after removing that edge.
 
@@ -57,6 +57,50 @@ console.log(facts.relation('points').size); // 3
 
 A schema callback runs during graph construction. The compiler snapshots its declarations. A batch fragment runs in the active batch. For a larger example see the [allocation, load and store analysis](test/analysis.test.ts), which requires mutual recursion and tests deletion of cyclic support.
 
+## Negated goals and best values
+
+```js
+const roads = datalog.compiler(`
+  node(a). node(b). node(c). node(d).
+  edge(a,b,7). edge(a,c,1). edge(c,b,2). source(a,0).
+  dist(X, min(C))     :- source(X, C).
+  dist(Y, min(C + W)) :- dist(X, C), edge(X, Y, W).
+  reach(X)            :- dist(X, C).
+  alone(X)            :- node(X), not reach(X).
+`);
+const map = datalog.open(roads.get('program'));
+console.log(map.relation('dist').size, map.relation('alone').rows()); // 3 [ [ 'd' ] ]
+map.apply(b => b.insert('edge', 'b', 'd', 1n));
+console.log(map.changes('dist').added, map.changes('alone').removed); // [ [ 'd', 4n ] ] [ [ 'd' ] ]
+map.apply(b => b.insert('edge', 'a', 'd', 1n));
+console.log(map.changes('dist').removed); // [ [ 'd', 4n ] ]
+```
+
+**`not p(X)`** holds if `p` has no such row. Every variable in it needs a value from another goal of the rule. To say that X has no edge at all, write `has(X) :- edge(X, Y).` and negate `has(X)`. `p` has to be finished before the rule is used, so no relation may depend on its own negation.
+
+**`min(C + W)`** and `max(…)` stand in the last column of a head. The relation keeps one row for each combination of the other columns, the one with the best value. All rules of the relation have to say the same, `min` or `max`. The operands are integers and variables, and a variable that is no integer when the rule runs is an error.
+
+Rules of the same recursive group see values that are not final yet. They may ignore such a value, or add to it for the same kind of best value. Everything else is refused with a reason, such as `a rule of p asks for one exact value, while the min of p can still change`. When the group is finished, its values are ordinary columns.
+
+**A program can improve its values without end**, for example the distances in a graph with a negative circle. Negative weights are allowed. The circle is an error that names it, at the first evaluation or in the batch that closes it:
+
+```text
+the min improves without end, each time around dist(b) -> dist(a) -> dist(b)
+```
+
+A batch in which a rule fails changes nothing: rows, `changes`, version and report are those from before.
+
+**What an update costs.** A component starts again when a relation that it negates changes, or when a row that it reads is gone. A better value also makes a row disappear. If a component finds the same rows again, the ones behind it do not run.
+
+| A batch adds | Its readers |
+| --- | --- |
+| rows to a relation behind a plain goal | continue with the new rows |
+| rows to a relation behind `not` | start again |
+| a value for a new key | continue |
+| a better value for a known key | start again, even if they ignore the value |
+
+`npm run -s example:distances -w apps/datalog` runs these rules in both databases and shows what each batch changes and which components run.
+
 ## Inspect and edit the compiler
 
 ```js
@@ -90,9 +134,9 @@ Setting another strategy invalidates `plans` and `program`. Previously opened in
 | --- | --- |
 | `source`, `inputs`, `strategy` | Independent text, schema and policy inputs |
 | `syntax` | Parsed clauses with source offsets |
-| `bound` | Interned predicates, ground facts, checked rules and rule-local variable slots |
-| `components` | Strongly connected groups in dependency order |
-| `plans` | Schedules with a seed variant where applicable and one delta variant per body occurrence |
+| `bound` | Interned predicates, ground facts, checked rules, their sums and rule-local variable slots |
+| `components` | Strongly connected groups in dependency order, what they negate, and whether they can improve their own values |
+| `plans` | Schedules with a seed variant where applicable and one delta variant for each goal that is not negated. A negated goal is a test behind the first step that knows its variables |
 | `program` | Immutable execution plan with reverse edges for scheduling consumers |
 
 ## Ask one question
@@ -110,9 +154,11 @@ some.apply(b => b.insert('question', 'x'));
 console.log(some.changes(answersOf(question)).added); // [ [ 'x', 'y' ] ]
 ```
 
+A negated relation and one with best values are derived completely, with everything that they read. A question saves work only in front of them.
+
 ## Updates in linear memory
 
-`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as [Mid](../../packages/mid/README.md) functions over relations in linear memory. `open(graph.get('mid'))` runs them as WebAssembly. What it returns works like the database of `datalog.open`, except that facts can only be added.
+`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as [Mid](../../packages/mid/README.md) functions over relations in linear memory. `open(graph.get('mid'))` runs them as WebAssembly. What it returns works like the database of `datalog.open`, except that facts can only be added. Derived rows can disappear all the same, because of `not` and better values.
 
 ```js
 import { open, withMid } from '@go-go-golems/ctk-datalog/mid';
@@ -121,11 +167,13 @@ const compiled = withMid(datalog.compiler('edge(a,b). edge(b,c). edge(c,d). path
 const linear = open(compiled.get('mid'));
 linear.apply(b => b.insert('edge', 'd', 'a'));
 console.log(linear.relation('path').size, linear.changes('path').added.length); // 16 10
-console.table(linear.report.relations); // name, rows, added, room
+console.table(linear.report.relations); // name, rows, dead, room
 ```
 
 - **Batches.** `apply` records and checks the rows, then the generated code derives what follows from them. If a row is refused or the callback throws, nothing has happened. A piece of a batch that is typed `Insertions` fits both databases, one typed `Batch` can also remove.
 - **Room.** A relation has room for 2^20 rows. `withMid(graph, { rows: { path: 2 ** 22 } })` gives one relation more or less, and `rows: 1024` all of them. Memory that is not used costs address space only. When a relation is full, the database builds the program with twice the room, copies its rows and runs the batch again. This happens inside `apply`, and only `report.restarts` and the time show it.
+- **Dead rows.** Rows that no longer hold stay where they are until there is a reason to leave them behind: the relation is full, or more than 65,536 of its rows are dead, and more than half. Then the next batch begins in a new instance with the valid rows. `report.relations[k].dead` counts them.
+- **Integers.** A word has 32 bits, so rules can add integers from -2^30 to 2^30 - 1. A sum that leaves this range is an error, and so is a larger integer in a sum. Such integers can still be stored, joined and negated. The database of `datalog.open` has no limit. So a few programs work there and fail here, but no result is ever wrong.
 - **Limit.** `withMid(graph, { limit })` is the most bytes of linear memory, 4 GB unless given. A batch that needs more throws and is lost. The database keeps the version before it, and the next batch works.
 - **Snapshots** read their rows from linear memory when `rows()` is called. A snapshot that you keep also keeps the memory it reads from, even after a growth.
 - **Options.** `open(lowered, { engine: 'mid' })` runs on Mid's interpreter. `plan` takes passes such as `mid.standard`. They made no measurable difference to WebAssembly here.
@@ -138,22 +186,28 @@ console.table(linear.report.relations); // name, rows, added, room
 
 ```text
 fact   = groundAtom "."
-rule   = atom ":-" atom { "," atom } "."
+rule   = head ":-" goal { "," goal } "."
+head   = atom | predicate "(" { term "," } best ")"
+best   = ( "min" | "max" ) "(" term { "+" term } ")"
+goal   = [ "not" ] atom
 atom   = predicate "(" term { "," term } ")"
 term   = Variable | symbol | signedInteger | quotedString
 ```
 
 - Predicates and symbols begin with a lowercase ASCII letter. Variables start with uppercase. Remaining characters are letters, digits or underscores. `%` introduces a line comment.
 - Symbols are bare JavaScript strings. Quoted strings use JSON escaping in Datalog and `datalog.string(text)` in JavaScript. Signed decimal integers use `bigint` or `datalog.integer(decimalText)`. These three domains stay distinct in joins.
-- Predicate arities must be consistent and positive. Each variable in a rule's head must occur in its body. A repeated variable constrains all its occurrences to the same value.
-- Rules are positive and function-free. The language excludes negation, aggregates and term constructors. Facts define inputs, and derived predicates start from the conclusions of rules. The active domain remains finite within a batch.
+- Predicate arities must be consistent and positive. Each variable of a rule must occur in a goal that is not negated. A repeated variable constrains all its occurrences to the same value.
+- `not`, `min` and `max` are ordinary names everywhere else: `not(X)` is an atom.
+- Rules are function-free. Apart from the sums in `min` and `max` there is no arithmetic, and there are no comparisons, other aggregates or term constructors. Facts define inputs, and derived predicates start from the conclusions of rules. The keys of all relations stay finite within a batch.
 
 ## What the executor does
 
 [Dependency analysis](src/components.ts) uses `tk.std.scc`. A component starts with rules whose bodies read only completed inputs. Each recursive round extends the known sets using the rows newly added in the previous round. [The planner](src/plan.ts) partitions matches by the first new occurrence in logical order. Earlier occurrences read the old rows, the selected occurrence reads the delta and later ones read all current rows. Physical execution may reorder these tests. Distinct insertion also collapses conclusions with different witnesses.
 
-[Insertion](src/incremental.ts) starts with a delta of changed external inputs, so a new edge can join paths from earlier batches. When input rows disappear the database clears the affected component and recomputes it. Even a cycle needs a surviving external derivation. Only actual output changes activate downstream consumers.
+[Insertion](src/incremental.ts) starts with a delta of changed external inputs, so a new edge can join paths from earlier batches. When a row that a component reads is gone, or a relation that it negates has changed, the database clears the component and recomputes it. Even a cycle needs a surviving external derivation. Only actual output changes activate downstream consumers.
 
 Read `db.report` for the version, materialized row count, peak logical rows and per-component work. Peak rows include both old and replacement tables during a rebuild. This is a tuple count, not a memory estimate. Each component reports its mode, recursive rounds, scans, probes, index builds, candidates visited, head tuples attempted and novel tuples. During a rebuild novel tuples include previously supported rows that were rederived. Use `changes` for the observable difference.
 
-[Tests](test/incremental.test.ts) compare fresh and maintained results with breadth-first search over every directed graph on three vertices, with both single and repeated recursive occurrences. [The tests in linear memory](test/linear.test.ts) also count matches, because a view that is too large repeats work and leaves the result right.
+In linear memory a component that starts again leaves its rows behind, and a better value is a new row that the old one points to. [The comment in mid.ts](src/mid.ts) shows the marks between them.
+
+[Tests](test/incremental.test.ts) compare fresh and maintained results with breadth-first search over every directed graph on three vertices, with both single and repeated recursive occurrences, and random programs with the evaluator of the [logic textbook](../../logic/textbook/README.md). [The tests in linear memory](test/linear.test.ts) also count matches, because a view that is too large repeats work and leaves the result right. [Another test](test/endless.ts) asks a naive evaluation whether a program ends.

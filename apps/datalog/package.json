@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-datalog",
   "version": "0.1.0",
   "private": true,
-  "description": "Compile positive Datalog to indexed semi-naive plans and maintain derived facts across updates",
+  "description": "Compile Datalog with negation and best values to indexed semi-naive plans, and maintain derived facts across updates",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -13,6 +13,7 @@
     "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
     "fuzz": "node --conditions=ctk-source test/fuzz.ts",
     "example": "node --conditions=ctk-source examples/paths.ts",
+    "example:distances": "node --conditions=ctk-source examples/distances.ts",
     "speed": "node --conditions=ctk-source examples/speed.ts"
   },
   "dependencies": {

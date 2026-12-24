@@ -50,7 +50,9 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/hm', expect: { 'checks-off': at(33), 'checks-on': at(33) }, arch: ['x64', 'arm64'] },
   // CTK-DATALOG-002: the default strategy and updates (3), a database in linear memory (9)
-  { ws: 'apps/datalog', expect: { 'checks-off': at(40), 'checks-on': at(40) }, arch: ['x64', 'arm64'] },
+  // CTK-DATALOG-003: negated goals (8), best values (12), both in random programs (4), dead rows (1), questions (3); the
+  // random ones also against the logic textbook's evaluator
+  { ws: 'apps/datalog', expect: { 'checks-off': at(68), 'checks-on': at(68) }, arch: ['x64', 'arm64'], minutes: 2 },
   // all answers and errors against the logic textbook's systems, on Mid, as Wasm and natively
   { ws: 'apps/prolog', expect: { 'checks-off': at(82), 'checks-on': at(82) }, arch: ['x64', 'arm64'], minutes: 3, inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
@@ -120,7 +122,8 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/qjs', expect: { 'checks-off': at(7) }, minutes: 3, data: [WASI_LIBC], fetch: ['qjs-quickjs'], inputs: { tools: NATIVE_TOOLS }, typecheck: { tools: NATIVE_TOOLS } },
   // CTK-SQLITE-001: apps/sqlite, programs for SQLite's virtual machine: the IR in JavaScript (7), and inside the SQLite
   // that its tests build with ctk-c (14; half a minute, cached in the job's copy of the tree) from 48-sqlite.ts's sqlite-vdbe
-  { ws: 'apps/sqlite', expect: { 'checks-off': at(21), 'checks-on': at(21) }, minutes: 3, data: [WASI_LIBC], fetch: ['sqlite-vdbe'], inputs: { tools: NATIVE_TOOLS } },
+  // CTK-DATALOG-003: rules of apps/datalog that it refuses (1)
+  { ws: 'apps/sqlite', expect: { 'checks-off': at(22), 'checks-on': at(22) }, minutes: 3, data: [WASI_LIBC], fetch: ['sqlite-vdbe'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-WB-002: shared IR listing and origin rendering, two JS capture and import cases and the 20 guided programs.
   { ws: 'packages/workbench', expect: { 'checks-off': at(15), 'checks-on': at(15) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(42), 'checks-on': at(42) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },

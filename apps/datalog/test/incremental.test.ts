@@ -162,3 +162,8 @@ test('random programs and batches: every strategy maintains the rows and changes
   const { batches, added, removed, 'started again': again } = maintain(23, 150);
   assert.ok(batches === 600 && added > 1000 && removed > 500 && again > 300);
 });
+
+test('the same with negated goals', () => {
+  const { batches, added, removed, 'started again': again } = maintain(29, 150, { not: true });
+  assert.ok(batches === 600 && added > 1000 && removed > 500 && again > 500);
+});

@@ -96,8 +96,9 @@ export class Database {
     const components: ComponentWork[] = [];
     for (const [i, schedule] of plans.entries()) {
       if (edits && !pending.has(i)) continue;
-      const { predicates, dependencies } = schedule.component;
-      const rebuild = dependencies.some(p => removed.has(p.id));
+      const { predicates, dependencies, negated } = schedule.component;
+      // Rows that are gone take matches away, and so do new ones that a rule negates.
+      const rebuild = dependencies.some(p => removed.has(p.id)) || negated.some(p => added.has(p.id));
       // Clear every member of the affected SCC together. Keeping even one
       // stale relation could supply a seed for a cycle with no external proof.
       const prior = new Map<number, Relation>();

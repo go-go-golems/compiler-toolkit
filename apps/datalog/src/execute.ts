@@ -1,5 +1,5 @@
 import type { Row, Value } from './parser.ts';
-import type { Operand } from './resolve.ts';
+import type { BoundAtom, Operand } from './resolve.ts';
 import type { Plan, Schedule } from './plan.ts';
 import { Relation } from './relation.ts';
 
@@ -25,6 +25,7 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, 
   const slots: Value[] = [];
   const read = (op: Operand) => typeof op === 'number' ? slots[op] : op;
   const { head } = plan.rule;
+  const free = (absent: readonly BoundAtom[]) => absent.every(a => !current[a.predicate.id].has(a.args.map(read)));
   // A row of a delta is the same object as in its table. So a set of objects finds it, and no text key is built per candidate.
   const recent = new Map<number, ReadonlySet<Row>>();
   for (const { atom, view } of plan.steps) if (view === 'old') recent.set(atom.predicate.id, new Set(delta.get(atom.predicate.id)?.rows()));
@@ -35,7 +36,7 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, 
       if (!current[id].has(row) && relationOf(next, id).add(row)) work.novel++;
       return;
     }
-    const { atom, view, key, writes } = plan.steps[pc];
+    const { atom, view, key, writes, absent } = plan.steps[pc];
     const id = atom.predicate.id;
     const source = view === 'delta' ? delta.get(id)! : current[id];
     const except = view === 'old' ? recent.get(id) : undefined;
@@ -52,10 +53,10 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, 
         if (writes[i] && typeof op === 'number') slots[op] = row[i];
         else if (!equal(read(op), row[i])) continue rows;
       }
-      visit(pc + 1);
+      if (free(absent)) visit(pc + 1);
     }
   }
-  visit(0);
+  if (free(plan.absent)) visit(0);
 }
 
 export type Mode = 'initial' | 'insert' | 'rebuild';

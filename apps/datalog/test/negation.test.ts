@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { datalog } from '../src/index.ts';
-import type { Operand, Plan } from '../src/index.ts';
+import type { Operand, Plan, Row } from '../src/index.ts';
 
 const compile = (source: string) => datalog.compiler(source, s => s.input('c', 1).input('f', 1).input('w', 3));
 const describe = ({ rule, phase, absent, steps }: Plan) => {
@@ -47,4 +47,60 @@ test('a group names what it negates, and occurrences are places in the text', ()
   assert.deepEqual(p.rules[0].body.map(a => [a.predicate.name, a.occurrence, a.negated]), [['c', 0, true], ['f', 1, false], ['f', 2, true]]);
   const text = g.get('source'), [first] = p.rules[0].body;
   assert.equal(text.slice(first.start, first.end), 'not c(X)');
+});
+
+const alone = 'node(a). node(b). node(c). edge(a,b). start(a). reach(X) :- start(X). reach(Y) :- reach(X), edge(X,Y). alone(X) :- node(X), not reach(X). any(yes) :- alone(X).';
+const databases = (source: string) => [datalog.open(compile(source).get('program'))];
+const text = (rows: readonly Row[]) => rows.map(r => r.join('')).sort().join(' ');
+
+test('an insertion removes rows, and a group that finds its old rows again wakes nobody', () => {
+  for (const db of databases(alone)) {
+    const said = () => ['reach', 'alone', 'any'].map(n => { const { added, removed } = db.changes(n); return `${text(added)}-${text(removed)}`; });
+    assert.equal(text(db.relation('alone').rows()), 'c');
+    db.apply(b => b.insert('node', 'd'));                            // more rows for a plain goal: as before
+    assert.deepEqual(said(), ['-', 'd-', '-']);
+    db.apply(b => b.insert('edge', 'b', 'c'));
+    assert.deepEqual(said(), ['c-', '-c', '-']);
+    db.apply(b => b.insert('edge', 'c', 'd'));
+    assert.deepEqual(said(), ['d-', '-d', '-yes']);
+    db.apply(b => b.insert('edge', 'd', 'a'));                       // `reach` has no new row
+    assert.deepEqual(said(), ['-', '-', '-']);
+  }
+});
+
+test('the work of an update of negated relations: what starts again, and what does not run', () => {
+  const db = datalog.open(compile(alone).get('program')), modes = () => db.report.components.map(c => `${c.predicates} ${c.mode} ${c.attempts}`);
+  db.apply(b => b.insert('node', 'd'));
+  assert.deepEqual(modes(), ['alone insert 1', 'any insert 1']);
+  db.apply(b => b.insert('edge', 'b', 'c'));
+  assert.deepEqual(modes(), ['reach insert 1', 'alone rebuild 1', 'any rebuild 1']);
+  db.apply(b => b.insert('edge', 'c', 'a'));
+  assert.deepEqual(modes(), ['reach insert 1']);                     // a match, but no row
+  db.apply(b => b.insert('node', 'a'));
+  assert.deepEqual(modes(), []);
+});
+
+test('a negated relation loses a row, by an insertion', () => {
+  for (const db of databases('f(a). f(b). p(X) :- f(X), not c(X). q(X) :- f(X), not p(X).')) {
+    db.apply(b => b.insert('c', 'a'));
+    assert.deepEqual([text(db.relation('p').rows()), text(db.relation('q').rows()), text(db.changes('p').removed), text(db.changes('q').added)], ['b', 'a', 'a', 'a']);
+  }
+});
+
+test('a rule with nothing but negated goals holds until one of them is found', () => {
+  for (const db of databases('quiet(yes) :- not c(on), not f(on). calm(X) :- quiet(X).')) {
+    assert.equal(text(db.relation('calm').rows()), 'yes');
+    db.apply(b => b.insert('c', 'off'));
+    assert.deepEqual(db.changes('calm').removed, []);
+    db.apply(b => b.insert('c', 'on'));
+    assert.deepEqual(text(db.changes('calm').removed), 'yes');
+  }
+});
+
+test('all relations of a group start again, also if one of them was empty', () => {
+  for (const db of databases('f(b). w(a,a,1). p(X) :- q(X), p(X). p(X) :- w(X, Y, Z), not c(X). q(X) :- p(X), f(X). r(X) :- p(X).')) {
+    assert.deepEqual([text(db.relation('r').rows()), db.relation('q').size], ['a', 0]);
+    db.apply(b => b.insert('c', 'a'));
+    assert.deepEqual([text(db.relation('r').rows()), text(db.changes('r').removed)], ['', 'a']);
+  }
 });

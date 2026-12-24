@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Which mistakes do the tests of apps/datalog notice? Each is planted in a copy, and test/linear.test.ts runs on it.
-From the repository root: python3 <this file> [directory for the copy] [part of a mistake's name]"""
+From the repository root: python3 <this file> [directory for the copy] [part of a mistake's name]
+With ROWS_ALONE=1 the tests compare rows, additions and their order, but not the number of matches."""
 import os, re, shutil, signal, subprocess, sys, tempfile
 
 root = os.getcwd()
@@ -32,6 +33,11 @@ mistakes = [
 ]
 shutil.copytree(os.path.join(root, 'apps', 'datalog'), app, ignore=shutil.ignore_patterns('node_modules'), dirs_exist_ok=True)
 if not os.path.exists(os.path.join(copy, 'node_modules')): os.symlink(os.path.join(root, 'node_modules'), os.path.join(copy, 'node_modules'))
+if os.environ.get('ROWS_ALONE'):
+    path, line = os.path.join(app, 'test/updates.ts'), "      assert.equal(n, attempts(updated), 'matches of ' + what);\n"
+    text = open(path).read()
+    assert text.count(line) == 1
+    open(path, 'w').write(text.replace(line, ''))
 missed = 0
 for what, file, old, new in mistakes:
     if only not in what: continue

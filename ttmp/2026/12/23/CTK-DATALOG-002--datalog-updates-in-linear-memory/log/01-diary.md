@@ -393,3 +393,46 @@ The coordinator read the code and compared both databases with an evaluator that
 
 ### Technical details
 - "Same generation" visits 15% more rows with the new order. Its medians were 705 and 817 ms, and single runs differ by more than that.
+
+## Step 12: The project report, and a sentence that was not true
+
+I drafted the report for the vault. For its numbers I ran the example, the comparison of the versions, the planted mistakes and the naive evaluator again on the merged code. One of the new counts showed that "an update costs what it adds", which the guide and the README say, is wrong.
+
+### Prompt Context
+**User prompt (verbatim, through the coordinator):** "After each milestone,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill)."
+**Assistant interpretation:** One line of thought for a reader who knows neither Datalog nor the repository, with every number from a committed output. The coordinator reviews, commits and pushes the vault.
+**Inferred user intent:** Durable knowledge from the milestone, not a list of what was done.
+
+### What I did
+- The report: `go-go-parc/Projects/2026/12/24/PROJECT REPORT - CTK-DATALOG-002 - What decides the cost of one new fact in a Datalog database.md`, not committed there.
+- `scripts/19-walkthrough.ts` (the example), `20-text-keys.ts` (order and lookup), `21-growth.ts`, and an option of `15-mutations.py` → `sources/22` to `27`. The naive evaluator of CTK-LOGIC-002 ran again with five seeds: 2,364 programs, 9,456 batches, no difference.
+- The times from uu, and the correction below, in the guide's Section 18.
+
+### Why
+- The table of times in the guide was measured before the review's change to `join`, and the growth and the example came from the prototype.
+
+### What worked
+- Counting lookups in a delta: 49,755 with the old order and 1,983,057 with the new one, for the first evaluation with two recursive goals. This explains the slow version better than the profile, where `has` has two callers.
+- Without the comparison of matches, the tests miss four more of the 19 planted mistakes.
+
+### What didn't work
+- My explanation for 17,561 visited rows in the program with two recursive goals was a guess. I counted: 17,271 of them lead to matches, so it was right. The same count for `path` showed 327 matches and **no new row** for the median edge. Of the 30 edges in the 10 ms condition, 19 add nothing.
+- The draft said that every value of the small example was printed by the script. The matches per round were not: I had worked them out by hand, and only their sums were printed. The script now counts them for each call of a rule, and all of them were right. The rows visited per loop in Section 4 of the report are still divided by hand (the totals 20 and 9 are printed), and the report says so.
+- `mmdc` could not start its browser here. Mermaid's parser accepts both diagrams, but I have not seen them drawn.
+
+### What I learned
+- An update costs the matches that its rows take part in. That can be many without a new row, and it grows with the number of nodes: 327 for 400 nodes, 826 for 1,000.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- `apps/datalog/README.md` ("With `delta` an update costs what it adds") and the `detail` of `strategies.delta` in `src/plan.ts` still have the old sentence. I did not change the app in this step.
+- The medians 1,716, 2,450 and 1,764 ms and the 1,901 programs of the review are in step 11 only. No output of those runs is committed.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- The report, beside `sources/22-walkthrough.txt`.
+- `node --conditions=ctk-source $T/scripts/19-walkthrough.ts` from the root prints the same text again.

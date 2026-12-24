@@ -22,4 +22,9 @@ The numbers are those of the guide's Section 11, the tests those of Section 12.
 - [x] 5. `open` and `LinearDatabase` (T5, T7, T8, T9)
 - [x] 6. Growth and recovery (T6, T10)
 - [x] 7. README, `examples/speed.ts` with new measurements, gate counts and fixtures (the fixtures did not change)
-- [ ] "Done when" of D1 and D2 checked, with the output in the diary
+- [x] "Done when" of D1 and D2 checked, with the output in the diary (10 ms for 30 insertions: 44 of 45 runs on uu)
+
+## Step 3: report
+
+- [x] Draft of the project report in the vault, not committed there
+- [ ] Review of the report by the coordinator, commit and push of the vault

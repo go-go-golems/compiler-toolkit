@@ -132,3 +132,21 @@ test('RV32 refuses the tail calls it has no code for', () => {
   const q = p.finish();
   assert.throws(() => compileRv32Mid(q.module, q.ir.clone()), /passes its arguments in registers, and these do not fit/);
 });
+
+test('RV32 loads goto labels on both sides of the signed 12-bit displacement limit', () => {
+  const p = mid.program({ ir: Mine }), run = p.declare('run', ['i32', 'i32'], ['i32']);
+  const firstLarge = 2048 / 4;
+  p.define(run, (b, large) => {
+    const blocks = Array.from({ length: firstLarge + 1 }, (_, i) => b.block(`case${i}`));
+    const label = (i: number) => b['goto.label']({ case: i });
+    b.goto(b.select(label(firstLarge), label(firstLarge - 1), large), blocks.map((block, i) => [i, block.to()]));
+    blocks.forEach((block, i) => {
+      b.at(block);
+      b.ret(b['i32.const'](i));
+    });
+  });
+  p.exportFunction('run', run);
+  const h = engines.RV32(p.finish());
+  assert.equal(h.run(0, 0), firstLarge - 1);
+  assert.equal(h.run(1, 0), firstLarge);
+});

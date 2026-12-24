@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { compileRv32Mid, EmuRuntime } from '@go-go-golems/ctk-backend/rv32';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { mid } from '@go-go-golems/ctk-mid';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { means } from '../src/means.ts';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
 import { instantiate } from '@go-go-golems/ctk-run';
 import { nativeInstance } from '@go-go-golems/ctk-run/instance';
@@ -100,4 +102,33 @@ for (const [host, start] of Object.entries(HOSTS)) for (const more of [false, tr
 
 test('code addresses need a word of their own in the code', () => {
   for (const next of ['goto', 'tailgoto'] as const) assert.throws(() => interpreter(machineOf(Dsp as any), { next }), /goes with decode: 'ahead'/);
+});
+
+test('generated handlers use primitive booleans for JavaScript choices', () => {
+  const ir = tk.ir('comparison').use(tk.frag.edges)
+    .op('compare', means({ args: 2, attrs: { signed: 'bool' } }, ({ i32 }, [x, y], { signed }) =>
+      signed ? i32.lt_s(x, y) : i32.lt_u(x, y)));
+  const machine = machineOf(ir as any);
+  for (const style of STYLES) {
+    const h = HOSTS.V8(programOf(machine, style, false));
+    for (const signed of [false, true]) {
+      const mod = ir.module();
+      mod.fn('f', ['x', 'y'], (b, x, y) => b.ret(b.compare(x, y, { signed })));
+      const code = assemble(machine, mod.fn('f'));
+      load(h, style, code);
+      const inputs = [-1, 1];
+      code.params.forEach((r, i) => h.poke(AT.registers + machine.slot * r, inputs[i]));
+      assert.equal(h.call('run', style.decode === 'ahead' ? AT.wide : AT.code, AT.registers), mod.run('f', inputs));
+    }
+  }
+});
+
+test('a numeric attribute cannot silently become a truthy object', () => {
+  const ir = tk.ir('choice').op('pick', means({ args: 2, attrs: { mode: 'i32' } }, (_, [x, y], { mode }) => mode ? x : y));
+  assert.throws(() => machineOf(ir as any), /pick needs wordAttrs/);
+});
+
+test('an absent optional flag cannot silently become false', () => {
+  const ir = tk.ir('optional').op('flag', means({ attrs: { flag: 'bool?' } }, (_, __, { flag }) => flag === undefined ? -1 : Number(flag)));
+  assert.throws(() => machineOf(ir as any), /flag has optional attributes/);
 });

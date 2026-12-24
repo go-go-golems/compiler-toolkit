@@ -153,20 +153,15 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   const frame = (slotBase + 4 * slots + 15) & ~15;
   const checkStack = calls || frame > STACK_RESERVE;
 
-  /** an sp-relative place: [base register, offset], with t5 as the base when the offset needs more than 12 bits */
-  const spRef = (off: number): [string, number] => {
-    if (fits12(off)) return ['sp', off];
-    I('li', { rd: N('t5'), imm: off | 0 });
-    I('add', { rd: N('t5'), rs1: N('t5'), rs2: N('sp') });
-    return ['t5', 0];
-  };
-  /** an s9-relative place (the context), with `tmp` as the base when the offset needs more than 12 bits */
-  const ctxRef = (off: number, tmp: string): [string, number] => {
-    if (fits12(off)) return ['s9', off];
+  /** For a displacement outside the signed 12-bit range, form the full address in a scratch register. */
+  const baseRef = (base: string, off: number, tmp: string): [string, number] => {
+    if (fits12(off)) return [base, off];
     I('li', { rd: N(tmp), imm: off | 0 });
-    I('add', { rd: N(tmp), rs1: N(tmp), rs2: N('s9') });
+    I('add', { rd: N(tmp), rs1: N(tmp), rs2: N(base) });
     return [tmp, 0];
   };
+  const spRef = (off: number) => baseRef('sp', off, 't5');
+  const ctxRef = (off: number, tmp: string) => baseRef('s9', off, tmp);
   const ldr = (r: string) => (r.startsWith('f') ? 'flw' : 'lw');
   const str = (r: string) => (r.startsWith('f') ? 'fsw' : 'sw');
   const load = (op: string, rd: string, at: [string, number]) => I(op, { rd: N(rd), rs1: N(at[0]), imm: at[1] });
@@ -565,7 +560,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
         const jt = tableOfLabels(), k = caseAt(a.case);
         if (k < 0) throw new Error(`emit-rv32: ${f.name}: no case ${a.case} of its goto`);
         I('lla', { rd: d(), sym: jt });
-        return I('lw', { rd: d(), rs1: d(), imm: 4 * k });
+        return load('lw', reg(v), baseRef(reg(v), 4 * k, 't5'));
       }
       case 'codeof': {
         // an index out of range reads the entry at `size`, which has the trap for it

@@ -18,6 +18,8 @@ export interface MeansFields<A = any> {
   takes?: readonly ValType[];
   /** the type of the result; default: i32 */
   gives?: ValType;
+  /** In generated handlers, numeric attributes may be used as word operands or returned directly. */
+  wordAttrs?: boolean;
   /** which attribute values can occur; the checks try no others */
   valid?: (attrs: A) => boolean;
   /** for an op without a meaning: the least and the greatest value it gives, such as [0, 255] for a byte it reads */

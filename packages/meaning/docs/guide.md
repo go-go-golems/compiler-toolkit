@@ -803,6 +803,7 @@ type `Meaning`.
 | `means` | none | the meaning, for `IR.extend` |
 | `takes` | every argument `i32` | the types of the arguments; the last one repeats |
 | `gives` | `'i32'` | the type of the result |
+| `wordAttrs` | false | Set to true when numeric attributes are only returned or used as word operands. Required for numeric fields in [generated interpreters](../../mid/docs/computed-goto.md). |
 | `valid` | everything | `attrs => boolean`: the attribute values that can occur |
 | `bounds` | none | `[least, greatest]`, or a function of the attributes: what a black box gives |
 

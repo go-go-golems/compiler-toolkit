@@ -87,12 +87,30 @@ export function interpreter(machine: Machine, { decode = 'each', next = 'shared'
     if (form.op) {
       const o = meaningOf(form.op)!, args = from.map(read);
       const near = constants.filter(f => f.name.startsWith('#')).map(f => field(b, pc, f));
-      const attrs = Object.fromEntries(constants.filter(f => !f.name.startsWith('#')).map(f => [f.name, field(b, pc, f)]));
-      const m = onMid(b), r = o.means(m, [...args, ...near], attrs) as V | number | bigint;
-      const x = typeof r === 'number' || typeof r === 'bigint' ? (m as any)[o.gives].const(r) : r;
-      if (form.branch) return branch(x);
-      b[`${to.type}.store`](at(to), x, { offset: 0, align: align(to.type) });
-      return on(following());
+      const attrs: Record<string, V | boolean> = {}, flags: Field[] = [];
+      for (const f of constants) {
+        if (f.name.startsWith('#')) continue;
+        if (form.op.spec.attrs?.[f.name] === 'bool') flags.push(f);
+        else attrs[f.name] = field(b, pc, f);
+      }
+      // A meaning can branch in JavaScript. Generate only the chosen computation on each runtime path,
+      // including its traps and continuation, so the other alternative is never evaluated at runtime.
+      const emit = (i: number, values: typeof attrs): void => {
+        const flag = flags[i];
+        if (flag) {
+          const yes = b.block('yes'), no = b.block('no');
+          b.br(field(b, pc, flag), yes.to(), no.to());
+          b.at(yes), emit(i + 1, { ...values, [flag.name]: true });
+          b.at(no), emit(i + 1, { ...values, [flag.name]: false });
+          return;
+        }
+        const m = onMid(b), r = o.means(m, [...args, ...near], values) as V | number | bigint;
+        const x = typeof r === 'number' || typeof r === 'bigint' ? (m as any)[o.gives].const(r) : r;
+        if (form.branch) return branch(x);
+        b[`${to.type}.store`](at(to), x, { offset: 0, align: align(to.type) });
+        on(following());
+      };
+      return emit(0, attrs);
     }
     switch (form.name) {
       case 'jump':

@@ -353,11 +353,11 @@ import { assemble, machineOf } from './packages/meaning/src/code.ts';
 import { interpreter } from './packages/meaning/src/machine.ts';
 
 const Audio = tk.ir('audio').use(tk.frag.edges)
-  .op('const', means({ attrs: { value: 'i32' } }, (_, __, { value }) => value))
+  .op('const', means({ wordAttrs: true, attrs: { value: 'i32' } }, (_, __, { value }) => value))
   .op('add', means({ args: 2 }, ({ i32 }, [x, y]) => i32.add(x, y)))
   .op('lt', means({ args: 2 }, ({ i32 }, [x, y]) => i32.lt_s(x, y)))
   // a sample times g / 256, kept to 16 bits
-  .op('gain', means({ args: 1, attrs: { g: 'i32' } }, ({ i32 }, [x], { g }) =>
+  .op('gain', means({ args: 1, wordAttrs: true, attrs: { g: 'i32' } }, ({ i32 }, [x], { g }) =>
     i32.max_s(-32768, i32.min_s(i32.shr_s(i32.mul(x, g), 8), 32767))));
 
 // f(x, n): n times louder by a sixth
@@ -377,7 +377,17 @@ console.log(mod.run('f', [100, 10]));
 459
 ```
 
-`machineOf` makes an instruction for every op that has a meaning, and adds a few to move values, jump and return.
+The interpreter reads attributes from the instruction at runtime. For a `bool` such as `signed`, it branches on the
+field and generates the meaning once with `true` and once with `false`. This lets the meaning choose a comparison
+with JavaScript's `signed ? i32.lt_s(x, y) : i32.lt_u(x, y)`. Each additional flag doubles the paths in that handler.
+
+For numeric attributes, `wordAttrs: true` promises that the meaning only returns them directly or passes them as
+word operands, as in `i32.mul(x, g)`. Use word operations for tests and arithmetic on these values. JavaScript
+expressions such as `g === 0` would run while building the handler, before the instruction supplies `g`.
+`machineOf` rejects numeric attributes without this promise and optional fields whose absence the layouts cannot
+represent. The promise applies only to the meaning. A validator still receives ordinary numbers.
+
+`machineOf` adds instructions to move values, jump and return alongside the ops of the IR.
 `assemble` writes a function in those instructions:
 
 ```js

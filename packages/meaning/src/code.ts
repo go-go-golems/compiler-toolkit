@@ -13,6 +13,7 @@ import type { AnyValue, Block, Fn, IR, Op } from '@go-go-golems/compiler-toolkit
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { computing, endOf, entering, typesOf } from './flow.ts';
 import type { Way } from './flow.ts';
+import type { MeansFields } from './means.ts';
 import { meaningOf, takesAt } from './means.ts';
 import type { ValType } from './words.ts';
 
@@ -86,6 +87,9 @@ export function machineOf(ir: IR<any>, { ops, immediates, branches }: MachineOpt
     if (!o || n === '*' || (ops && !ops.includes(op.name))) continue;
     const attrs = Object.entries((op.spec.attrs ?? {}) as Record<string, string>);
     if (attrs.some(([, t]) => !WORD.has(t) && t !== 'i64')) continue; // not a number: it cannot be a field
+    if (attrs.some(([, t]) => t.endsWith('?'))) fail(`machineOf: ${op.name} has optional attributes whose absence cannot be encoded`);
+    if (attrs.some(([, t]) => t !== 'bool') && !(op.spec as MeansFields).wordAttrs)
+      fail(`machineOf: ${op.name} needs wordAttrs: true to use numeric attributes as runtime word operands`);
     const from = Array.from({ length: n as number }, (_, k): [Role, ValType] => ['from', takesAt(o, k) ?? 'i32']);
     const constants = attrs.map(([name, t]): [Role, ValType, string] => ['attr', t === 'i64' ? 'i64' : 'i32', name]);
     add(op.name, [['to', o.gives], ...from, ...constants], { op });

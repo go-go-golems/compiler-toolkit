@@ -38,9 +38,10 @@
 - [x] Vault report for CTK-DATALOG-004
 - [x] Vault report for CTK-PROLOG-003 part A
 - [x] Vault report for CTK-PROLOG-003 part B
-- [ ] Vault report for phase 3 as a whole
+- [x] Vault report for phase 3 as a whole
 - [x] Before the big round: a few random programs as machine code in `npm test` of apps/prolog, for AArch64
-- [ ] Big testing of phases 2 and 3 on the merged tree, then one pull request
+- [x] Big testing of phases 2 and 3 on the merged tree: 358 long random runs on x86-64 (r12472), 84 as machine code on AArch64 (r12485), RV32 11 of 11, no difference
+- [ ] One pull request for phases 2 and 3: narrowed checkpoint, GitHub CI. Merged only by the user's word
 - [x] Decide whether phase 4 is worth it: yes, the user, 2026-12-24 ("continue all the way to phase 4")
 
 ## Phase 4: untried features
@@ -48,13 +49,15 @@
 - [x] D6 Removal in the Mid version (CTK-DATALOG-005): `24dfcc2` on `ctk/datalog-005`, merged after the pull request for phases 2 and 3
 - [x] D7 count and sum (CTK-DATALOG-005): `845da9e` on `ctk/datalog-005`, merged after the pull request for phases 2 and 3
 - [x] Vault reports for CTK-DATALOG-005 (two parts)
-- [ ] P9 Tables of answers (CTK-PROLOG-004)
-- [ ] P8 Goals that wait for a value (CTK-PROLOG-005)
-- [ ] Tables and goals that wait together: a table is evaluated on a copy of the question; `$number`, `$suspend` and frames know a variable with goals
+- [x] P9 Tables of answers (CTK-PROLOG-004): `d78a89c`, with its vault report
+- [x] P8 Goals that wait for a value (CTK-PROLOG-005): `bbfc943`, with its vault report
+- [ ] Tables and goals that wait, together (CTK-PROLOG-006), on `ctk/logic-phase-4`, where all parts of phase 4 are merged
+- [ ] Vault report for phase 4 as a whole
+- [ ] The full suites once on `ctk/logic-phase-4`, then its pull request
 
 ## Phase 5: on demand
 
-- [ ] P10 Interpreter for stored clauses (CTK-PROLOG-006)
+- [ ] P10 Interpreter for stored clauses (a ticket of its own)
 
 Phase 4 ends with a report for each ticket and one for the phase, too.
 

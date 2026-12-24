@@ -327,7 +327,7 @@ A negated relation always belongs to an earlier group, so `round` plans have no 
 
 ### Why at all
 
-Some removals change most of the group. Cutting a chain of 400 nodes in the middle takes out half of all paths, and none come back. Without a limit, this takes 3.7 times as long as starting again, and 6.8 times with two recursive goals on 120 nodes.
+Some removals change most of the group. Cutting a chain of 400 nodes in the middle takes out half of all paths, and none come back. Without a limit, this took 3.7 times as long as starting again in the prototype (`sources/06`) and takes 3.35 times in the finished code (`sources/07`), and 6.8 times with two recursive goals on 120 nodes.
 
 ### What is counted
 

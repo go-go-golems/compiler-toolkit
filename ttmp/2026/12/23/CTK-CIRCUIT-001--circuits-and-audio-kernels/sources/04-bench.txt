@@ -1,0 +1,19 @@
+┌────────────────────────────────────────────┬───────────┬────────────┬──────┬────────────┬───────┐
+│ (index)                                    │ reference │ JavaScript │ wasm │ simd, each │ bytes │
+├────────────────────────────────────────────┼───────────┼────────────┼──────┼────────────┼───────┤
+│ one resistor and one capacitor             │ 41.6      │ 0.6        │ 1.3  │ 0.9        │ 260   │
+│ a coupling capacitor                       │ 26.9      │ 0.5        │ 1.3  │ 0.9        │ 266   │
+│ a pickup, its cable and an amplifier       │ 50        │ 0.7        │ 1.1  │ 0.7        │ 474   │
+│ a tone control with one knob               │ 58.7      │ 1          │ 1.7  │ 0.9        │ 564   │
+│ a tone stack with three knobs              │ 74.8      │ 1.1        │ 1.5  │ 1          │ 888   │
+│ four low-pass stages with feedback         │ 430.2     │ 1.3        │ 1.5  │ 0.8        │ 953   │
+│ a booster between two rails                │ 174.7     │ 5.5        │ 3.4  │ 3.7        │ 1570  │
+│ a second-order filter that saturates       │ 72.7      │ 8.2        │ 5    │ 5.7        │ 1450  │
+│ an oscillator with a square and a triangle │ 80.1      │ 7.7        │ 4.3  │ 5.2        │ 1346  │
+│ two diodes against each other              │ 99        │ 23         │ 12.4 │ 9.1        │ 1789  │
+│ a gate: diodes that a current opens        │ 120.4     │ 19.1       │ 10.8 │ 7.7        │ 1949  │
+│ a voltage doubler                          │ 54.8      │ 18.3       │ 8    │ 7          │ 1924  │
+│ diodes in the feedback of an op amp        │ 131       │ 37.5       │ 15.3 │ 13.4       │ 2858  │
+│ guitar, booster, clipper, tone, volume     │ 343.6     │ 17.1       │ 8.9  │ 6.3        │ 3626  │
+│ the same with a buffer between the stages  │ 494.3     │ 19.2       │ 13.6 │ 8.3        │ 3532  │
+└────────────────────────────────────────────┴───────────┴────────────┴──────┴────────────┴───────┘

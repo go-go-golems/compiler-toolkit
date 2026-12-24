@@ -1,0 +1,38 @@
+noticed src/algebra.ts: one coefficient of exp. 2 tests fail, first: exp, log and sin are right to the last digits
+noticed src/algebra.ts: log uses the wrong half of ln 2. 7 tests fail, first: an oscillator with a square and a triangle, over time
+noticed src/algebra.ts: sine forgets its sign on odd half turns. 2 tests fail, first: exp, log and sin are right to the last digits
+noticed src/algebra.ts: the text of nearest rounds down. 10 tests fail, first: two diodes against each other, over time
+noticed src/levels.ts: loop values the exit needs move after it. 10 tests fail, first: a booster between two rails, over time
+noticed src/levels.ts: nothing moves after the loop. 1 tests fail, first: a value runs as rarely as it can
+noticed src/passes.ts: a sign lost moving out of a product. 16 tests fail, first: a coupling capacitor, over frequency
+noticed src/passes.ts: neg(x − y) stays x − y. 11 tests fail, first: a pickup, its cable and an amplifier, over time
+noticed src/passes.ts: cse ignores the order of a subtraction. 8 tests fail, first: a pickup, its cable and an amplifier, over time
+noticed src/passes.ts: cse forgets which knob a value reads. 28 tests fail, first: one resistor and one capacitor, over time
+noticed src/netlist.ts: the first step's rule used throughout. 16 tests fail, first: one resistor and one capacitor, over time
+noticed src/netlist.ts: a diode's slope is off by its thermal voltage. 5 tests fail, first: two diodes against each other, over time
+noticed src/netlist.ts: a diode without its saturation current. 3 tests fail, first: a gate: diodes that a current opens, over time
+noticed src/netlist.ts: a step up a diode's curve taken at its voltage. 5 tests fail, first: a gate: diodes that a current opens, over time
+noticed src/netlist.ts: an op amp's rails are 1% too high. 6 tests fail, first: a booster between two rails, over time
+noticed src/netlist.ts: positive feedback without its lag. 2 tests fail, first: an oscillator with a square and a triangle, over time
+noticed src/netlist.ts: an op amp's iteration stops early. 6 tests fail, first: a booster between two rails, over time
+noticed src/netlist.ts: a coil that forgets its voltage. 4 tests fail, first: a pickup, its cable and an amplifier, over time
+noticed src/netlist.ts: a current source pushes the wrong way. 1 tests fail, first: a gate: diodes that a current opens, over time
+noticed src/lower.ts: a lane that agrees keeps moving. 8 tests fail, first: a booster between two rails, over time, stopped after five minutes
+noticed src/lower.ts: the loop stops when one lane agrees. 9 tests fail, first: a booster between two rails, over time
+noticed src/lower.ts: the state is not written back. 19 tests fail, first: one resistor and one capacitor, over time
+noticed src/lower.ts: four lanes read one point. 6 tests fail, first: one resistor and one capacitor, over frequency
+noticed src/interp.ts: the interpreter stops a try early. 8 tests fail, first: a booster between two rails, over time
+noticed src/net.ts: structure forgets which way a diode points. 1 tests fail, first: another diode, or the other way round, needs its own
+noticed src/net.ts: structure forgets the diode's type. 1 tests fail, first: another diode, or the other way round, needs its own
+noticed src/run.ts: oversampling takes the first sub-step. 15 tests fail, first: one resistor and one capacitor, over time
+noticed src/algebra.ts: one coefficient of log. 3 tests fail, first: exp, log and sin are right to the last digits
+noticed src/netlist.ts: a stamp for the wrong half of a floating coil. 4 tests fail, first: a pickup, its cable and an amplifier, over time
+noticed src/front.ts: a helper writes state whether it is called or not. 5 tests fail, first: as in JavaScript: a call that writes state, under an if
+noticed src/front.ts: both arms of ?: run without their condition. 1 tests fail, first: as in JavaScript: a call that writes state, in one arm of ?:
+noticed src/front.ts: the right of && runs without its condition. 1 tests fail, first: as in JavaScript: a call that writes state, right of && and ||
+noticed src/front.ts: a remainder without what the product lost. 2 tests fail, first: as in JavaScript: the remainder of a tenth
+noticed src/front.ts: a quotient rounded up is not put right. 2 tests fail, first: as in JavaScript: the remainder of a tenth
+noticed src/front.ts: odd powers of negative numbers come out positive. 1 tests fail, first: as in JavaScript: negative numbers to an input
+noticed src/net.ts: the key forgets the folded step rate. 1 tests fail, first: what is folded in is part of the key
+noticed src/net.ts: the key forgets the gain of an op amp. 1 tests fail, first: what is folded in is part of the key
+37 places, 0 not noticed

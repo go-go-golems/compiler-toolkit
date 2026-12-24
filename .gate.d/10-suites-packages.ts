@@ -52,6 +52,9 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/datalog', expect: { 'checks-off': at(20), 'checks-on': at(20) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
+  // CTK-CIRCUIT-001: every target against a reference simulator, and the interpreter, the JavaScript text, Wasm and SIMD
+  // lanes against each other bit for bit; the shaders need a browser (npm run test:gpu) and are not a suite
+  { ws: 'apps/circuit', expect: { 'checks-off': at(65), 'checks-on': at(65) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/minikanren', expect: { 'checks-off': at(50), 'checks-on': at(50) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/egraph', expect: { 'checks-off': at(16), 'checks-on': at(16) }, arch: ['x64', 'arm64'] },

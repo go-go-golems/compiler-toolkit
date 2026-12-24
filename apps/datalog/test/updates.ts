@@ -151,7 +151,7 @@ export function maintain(seed: number, programs: number, features: Features = {}
 
 /** Linear memory after batches of insertions, on both engines, and with so little room that relations grow. */
 export function compare(seed: number, programs: number, features: Features = {}) {
-  const r = random(seed), done = { programs: 0, batches: 0, added: 0, removed: 0, matches: 0, 'more matches': 0, 'only gained': 0, 'negated and lost': 0, 'sums again': 0, restarts: 0, snapshots: 0, endless: 0, failed: 0, 'too large': 0 };
+  const r = random(seed), done = { programs: 0, batches: 0, added: 0, removed: 0, matches: 0, 'more matches': 0, 'only gained': 0, 'negated and lost': 0, 'sums again': 0, 'sums that stay': 0, restarts: 0, snapshots: 0, endless: 0, failed: 0, 'too large': 0 };
   for (let i = 0; i < programs; i++) {
     const { source, rules, facts, constants } = r.program(features), strategy = r.pick(Object.values(datalog.strategies));
     const g = withMid(datalog.compiler(source, inputs), { rows: 1024 }).set('strategy', strategy);
@@ -165,7 +165,7 @@ export function compare(seed: number, programs: number, features: Features = {})
       done.endless++;
       continue;
     }
-    const updated = first, both: readonly LinearDatabase[] = [linear, small], count = matches(lowered);
+    const updated = first, both: readonly LinearDatabase[] = [linear, small], count = matches(lowered), bySum = new Set(program.bound.predicates.filter(p => p.aggregate === 'sum').map(p => p.name));
     const all: Edit[] = [...facts];
     const snapshots: { snapshot: Snapshot; rows: string[]; what: string }[] = [];
     let state: State = {}, failed = 0;
@@ -188,16 +188,19 @@ export function compare(seed: number, programs: number, features: Features = {})
         done.batches++;
       }
       state = change(state, stateOf(datalog.open(datalog.compiler(print(all) + rules, inputs).get('program')), names));
-      // Three cases with more matches. A relation has started again and only gained rows: its readers take all of it as new.
+      // Four cases with more matches. A relation has started again and only gained rows: its readers take all of it as new.
       // A negated relation has only lost rows: the database takes that as an insertion. And a sum reads a derived relation that
-      // has only gained rows: if it could have lost some, linear memory cannot be sure that its new rows are new.
+      // has only gained rows: if it could have lost some, linear memory cannot be sure that its new rows are new. And a sum with a
+      // new match can have the same value as before: linear memory has a new row for it, which is read again if there are others.
       const n = count(batch), m = attempts(updated), gained = updated.report.components.some(c => c.mode === 'rebuild' && c.predicates.some(p => state[p][1].length && !state[p][2].length));
       const { components } = updated.report, turned = program.plans.some(({ component: { predicates, negated } }) => negated.some(p => state[p.name][2].length) && components.some(c => c.mode === 'insert' && c.predicates[0] === predicates[0].name));
       const again = program.plans.some(({ component: { predicates: [p], read } }) => p.aggregate === 'sum' && read.some(q => !q.input && state[q.name][1].length) && components.some(c => c.mode === 'insert' && c.predicates[0] === p.name));
+      const stay = components.some(c => c.mode === 'insert' && c.predicates.some(p => bySum.has(p) && state[p][1].length && !state[p][2].length));
       if (again) done['sums again']++;
+      if (stay) done['sums that stay']++;
       if (gained) done['only gained']++;
       if (turned) done['negated and lost']++;
-      if (n !== m) { assert.ok(n > m && (gained || turned || again), `${n} matches, not ${m} ${what}`); done['more matches']++; }
+      if (n !== m) { assert.ok(n > m && (gained || turned || again || stay), `${n} matches, not ${m} ${what}`); done['more matches']++; }
       done.matches += n;
       done.restarts += small.report.restarts;
       assert.deepEqual(stateOf(linear, names), state, what);

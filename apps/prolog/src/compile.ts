@@ -624,8 +624,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       c.ret(c.i(3));
     } else if (keyOf(call) === '$shift/1') {              // no room: the call of shift/1 is made again, and its heap test collects
       c.set(G.h, s.h);
-      const result = c.call(taken.shift, xs[0]), again = c.cold(() => c.label('again'));
-      c.branchOut(c.eq(result, 3), collect ? again : full);
+      const result = c.call(taken.shift, xs[0]), again = collect ? c.cold(() => c.label('again')) : full;
+      c.branchOut(c.eq(result, 3), again);
       if (collect) cold.push(() => { c.bind(again); collectNext(c, c.word(at.tables + TABLES.need)); c.set(G.h, s.h); jump(c, preds.get(keyOf(r.head))!.func, ...lead(s.h), xs[0]); });
       c.need(result, fail);
       if (waits) {                                        // E and CP are those behind the reset/3 already

@@ -204,3 +204,15 @@ test('an edge that comes and goes: dead rows are left behind, and the heights of
     assert.ok(restarts >= 3 && db.report.relations.every(r => r.room === 128), `${restarts} restarts`);
   }
 });
+
+test('a repair counts each lost match once, also if two relations of a group have rows with the same numbers', () => {
+  // A match of `s` and `p` was counted as lost twice, because the row of `p` had the number of the row of `s` that is gone.
+  for (const [source, name, row, matches] of [
+    ['e(d,d). up(a,c). up(c,d). q(Z) :- e(X,Z). s(Z) :- q(Z). s(Y) :- s(Z), p(Y,X). p(X,X) :- up(X,Y), s(Y).', 'up', ['a', 'c'], 4],
+    ['e(c,b). e(c,c). e(b,c). f(a). g(a,c,a). g(b,a,a). n(Y,max(-2)) :- f(Z), g(Y,X,Z). q(X,Y) :- e(X,Y). q(Y,X) :- p(Y,I), q(X,Y). p(Z,I) :- n(Z,I). p(Y,0) :- q(X,Y).', 'e', ['c', 'b'], 11],
+  ] as const) for (const engine of engines) {
+    const g = from(source, { rows: 1024, repairs: true }), db = open(g.get('mid'), { engine, repair: Infinity });
+    db.apply(b => b.remove(name, ...row));
+    assert.deepEqual([db.past.at(-1)!.matches, [...rememberedInMemory(db, g.get('program'))]], [matches, []]);
+  }
+});

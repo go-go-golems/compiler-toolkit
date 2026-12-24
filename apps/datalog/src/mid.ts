@@ -602,8 +602,8 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
         if (atom === pivot) return { from: p, to: p, one: p };
         if (!isInside(plan, atom)) return inFront(atom) ? kept(c, t) : before(c, t);
         const all = now(c, t);
-        // Behind the pivot, the row itself is still there: it can stand in one match twice.
-        return !round || view === 'old' ? all : { ...all, at: undefined, but: (r, skip) => c.branchOut(c.b['i32.and'](dead(c, t, r, c.get(hi(t))), c.b['i32.ne'](r, p)), skip) };
+        // Behind the pivot, the row itself is still there: it can stand in one match twice. Another relation has other rows with these numbers.
+        return !round || view === 'old' || atom.predicate.id !== pivot.predicate.id ? all : { ...all, at: undefined, but: (r, skip) => c.branchOut(c.b['i32.and'](dead(c, t, r, c.get(hi(t))), c.b['i32.ne'](r, p)), skip) };
       },
       found(c, read) {
         more(c, g, 'matches', -1);

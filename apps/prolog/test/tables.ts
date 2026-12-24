@@ -95,14 +95,15 @@ export function tablesOf(compiled: Compiled, engine: Engine): Tables {
 export interface Question { goal: string; show: string }
 /**
  * Programs with three tabled predicates, p/2, q/2 and s/1, and one without tables, u/2, that call each other in every way. What a
- * goal answers does not depend on the order in which rows are found: a condition and a negation look only whether there is an answer.
+ * goal answers does not depend on the order in which rows are found: a condition and a negation look only whether there is an answer,
+ * and no catch/3 takes the error incomplete_table, which depends on what is in the tables already.
  */
 export function random(next: () => number, i: number): { program: string; questions: Question[] } {
   const int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]): T => xs[int(xs.length)], constant = () => pick(['a', 'b', 'c']);
   let free = 'u';                                         // u/2 calls the others, and not itself: that would not end
   const call = (): string => { const [x, y] = [pick(['X', 'Y', 'Z']), pick(['X', 'Y', 'Z', 'Y', constant()])]; return pick([`p(${x}, ${y})`, `q(${x}, ${y})`, `p(${x}, ${y})`, `q(${x}, ${y})`, `s(${x})`, `${free}(${x}, ${y})`]); };
   const fact = () => pick(['e(X, Y)', 'e(X, Z)', 'e(Z, Y)', 'e(X, Y)', 'e(X, Z)', 'e(Z, Y)', 'f(X)', 'f(Y)', 'Y = X', `X = ${constant()}`, '( f(X), Y = [X] )', '( f(Z), X = h(Z) )', 'e(Y, X)']);
-  const special = () => pick([() => `\\+ ${call()}`, () => `( ${call()} ; ${fact()} )`, () => `( ${call()} ; ${call()} )`, () => `( \\+ \\+ ${call()} -> ${call()} ; ${fact()} )`, () => `( f(X), ! ; ${call()} )`, () => 'X \\== Y', () => `catch(( ${call()}, ${fact()} ), _, fail)`,
+  const special = () => pick([() => `\\+ ${call()}`, () => `( ${call()} ; ${fact()} )`, () => `( ${call()} ; ${call()} )`, () => `( \\+ \\+ ${call()} -> ${call()} ; ${fact()} )`, () => `( f(X), ! ; ${call()} )`, () => 'X \\== Y', () => `catch(( ${call()}, ${fact()} ), error(type_error(_, _), _), fail)`,
     () => `findall(Z, ${call()}, ${pick(['[]', '[_|_]', '[_, _|_]'])})`, () => `call(( ${call()}, ${fact()} ))`, () => `once(( e(X, _), f(b) ))`, () => `\\+ ( ${call()}, ${call()} )`, () => `G = ${call()}, call(G)`, () => `call(p(X), Y)`]).call(undefined);
   const body = () => Array.from({ length: 1 + int(3) }, () => next() < .5 ? call() : next() < .75 ? fact() : special()).join(', ');
   const head = (name: string) => name === 's' ? pick(['s(X)', 's(X)', 's(h(X))', 's(Y)']) : `${name}(${pick(['X, Y', 'X, Y', 'X, Y', 'Y, X', 'X, X', 'X, _', `X, ${constant()}`])})`;

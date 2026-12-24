@@ -49,7 +49,7 @@ test('what is left of a goal, and what goes on with it: beside the textbook', ()
     question(cut_6, [X, Y], run(( q(X), ( shift(s), r(Y), ! ; Y = 3 ) ))).`;
   const want = nameless(Tabling.solve(program + ASK, 'ask(K, L)', { answers: 100 }).answers);
   assert.equal(want.length, 18);
-  for (const how of [{}, { engine: 'mid', plan: false }, { engine: 'native', compile: { ...small, heapTop: 'global' } }, { compile: { ...small, collect: 'stress' } }] satisfies OpenOptions[]) assert.deepEqual(nameless(answers(program, how)), want, JSON.stringify(how));
+  for (const how of [{}, { engine: 'mid', plan: false }, { engine: 'native', compile: { ...small, heapTop: 'global' } }, { compile: { ...small, collect: 'stress' } }, { compile: { ...small, collect: false } }] satisfies OpenOptions[]) assert.deepEqual(nameless(answers(program, how)), want, JSON.stringify(how));
 });
 
 test('an error in the rest goes to the catch/3 that was around it, each time that the rest runs; and what cannot be taken out', () => {

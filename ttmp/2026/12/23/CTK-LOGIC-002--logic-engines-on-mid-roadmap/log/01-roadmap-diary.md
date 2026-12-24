@@ -298,3 +298,19 @@ Negation and best values are built. I reviewed the code, compared it with two ev
 ### What warrants a second pair of eyes
 
 - The likely cause, `Relation.add`, is read from the code and not measured yet.
+
+## Step 12: CTK-DATALOG-003 is finished, and CTK-DATALOG-004 begins
+
+The slowdown is fixed, the report on negation and best values is in the vault, and the Datalog lane goes on with D5. That ticket belongs to phase 3, so it has a branch of its own on top of phase 2.
+
+### What I did
+
+- Reviewed the fix (`4bdf5a3`). A new row built 4 text keys before the ticket and 7 after it; now it builds 1 and passes it on. On uu the three programs without the new features take 1,302, 526 and 313 ms. Before the ticket they took 1,436, 692 and 459 ms (default strategy; `sources/18-without-the-new-features.txt` of CTK-DATALOG-003).
+- The 4.19 ms for 30 insertions in linear memory were noise: six more runs, both versions in turns, gave 3.93 to 4.09 ms.
+- Checked the report against the stored outputs, corrected two sentences, and published it (vault commit `d194dd8`). Uploaded the finished guide to the reMarkable.
+- Merged `ctk/datalog-003` into `ctk/logic-phase-2` and pushed it, because the report links to its files.
+- Created CTK-DATALOG-004 (D5) on `ctk/datalog-004` with a brief.
+
+### What should be done in the future
+
+- The phase 2 pull request waits for CTK-PROLOG-002, and for #141.

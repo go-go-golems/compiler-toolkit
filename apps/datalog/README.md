@@ -163,7 +163,7 @@ A negated relation and one with best values are derived completely, with everyth
 
 ## Updates in linear memory
 
-`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as [Mid](../../packages/mid/README.md) functions over relations in linear memory. `open(graph.get('mid'))` runs them as WebAssembly. What it returns works like the database of `datalog.open`, except that facts can only be added. Derived rows can disappear all the same, because of `not` and better values. Then the component starts again.
+`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as [Mid](../../packages/mid/README.md) functions over relations in linear memory. `open(graph.get('mid'))` runs them as WebAssembly. What it returns works like the database of `datalog.open`.
 
 ```js
 import { open, withMid } from '@go-go-golems/ctk-datalog/mid';
@@ -172,10 +172,13 @@ const compiled = withMid(datalog.compiler('edge(a,b). edge(b,c). edge(c,d). path
 const linear = open(compiled.get('mid'));
 linear.apply(b => b.insert('edge', 'd', 'a'));
 console.log(linear.relation('path').size, linear.changes('path').added.length); // 16 10
+linear.apply(b => b.remove('edge', 'b', 'c'));
+console.log(linear.relation('path').size, linear.changes('path').removed.length); // 6 10
 console.table(linear.report.relations); // name, rows, dead, room
 ```
 
-- **Batches.** `apply` records and checks the rows, then the generated code derives what follows from them. If a row is refused or the callback throws, nothing has happened. A piece of a batch that is typed `Insertions` fits both databases, one typed `Batch` can also remove.
+- **Batches.** `apply` records and checks the rows, then the generated code derives what follows from them. If a row is refused or the callback throws, nothing has happened. A piece of a batch fits both databases.
+- **Removals.** The first batch with a removal makes a second module, with the functions that take rows out one by one, and computes the version before it once more there. From then on `report.groups` says what was done for each component, with the modes and repairs of the other database, and `open(lowered, { repair })` sets the same limit. Without a removal nobody pays for this. `withMid(graph, { repairs: true })` makes the second module at once. Then rows that are lost because of `not` or a better value are taken out one by one, too. In the first module, their component starts again.
 - **Room.** A relation has room for 2^20 rows. `withMid(graph, { rows: { path: 2 ** 22 } })` gives one relation more or less, and `rows: 1024` all of them. Memory that is not used costs address space only. When a relation is full, the database builds the program with twice the room, copies its rows and runs the batch again. This happens inside `apply`, and only `report.restarts` and the time show it.
 - **Dead rows.** Rows that no longer hold stay where they are until there is a reason to leave them behind: the relation is full, or more than 65,536 of its rows are dead, and more than half. Then the next batch begins in a new instance with the valid rows. `report.relations[k].dead` counts them.
 - **Integers.** A word has 32 bits, so rules can add integers from -2^30 to 2^30 - 1. A sum that leaves this range is an error, and so is a larger integer in a sum. Such integers can still be stored, joined and negated. The database of `datalog.open` has no limit. So a few programs work there and fail here, but no result is ever wrong.
@@ -213,6 +216,6 @@ term   = Variable | symbol | signedInteger | quotedString
 
 Read `db.report` for the version, materialized row count, peak logical rows and per-component work. Peak rows include both old and replacement tables during a rebuild. This is a tuple count, not a memory estimate. Each component reports its mode (`initial`, `insert`, `repair` or `rebuild`), recursive rounds, scans, probes, index builds, candidates visited, head tuples attempted and novel tuples. During a rebuild novel tuples include previously supported rows that were rederived. After a repair, and after one that gave up, `repair` holds the matches that were lost, the rows that were searched for and read, and the rows taken out and put back. Use `changes` for the observable difference.
 
-In linear memory a component that starts again leaves its rows behind, and a better value is a new row that the old one points to. [The comment in mid.ts](src/mid.ts) shows the marks between them.
+In linear memory nobody overwrites a row. A component that starts again leaves its rows behind, and each other row that dies has a word that says for which versions. So a repair that gives up and a batch that fails have nothing to undo. [The comment in mid.ts](src/mid.ts) shows this and the marks between the rows.
 
 [Tests](test/incremental.test.ts) compare fresh and maintained results with breadth-first search over every directed graph on three vertices, with both single and repeated recursive occurrences, and random programs with the evaluator of the [logic textbook](../../logic/textbook/README.md). After each batch, [a naive search](test/heights.ts) checks what the database keeps for the next repair, because rows stay right for a while after that has gone wrong. [The tests in linear memory](test/linear.test.ts) also count matches, because a view that is too large repeats work and leaves the result right. [Another test](test/endless.ts) asks a naive evaluation whether a program ends.

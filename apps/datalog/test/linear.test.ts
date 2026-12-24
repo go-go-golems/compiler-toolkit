@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { MidPlan } from '@go-go-golems/ctk-mid';
 import { answersOf, withQuestion } from '../src/demand.ts';
 import { datalog } from '../src/index.ts';
-import type { Batch, Insertions, Row } from '../src/index.ts';
+import type { Batch, Row } from '../src/index.ts';
 import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase, LowerOptions } from '../src/mid.ts';
 import { compare, sorted } from './updates.ts';
@@ -75,7 +75,7 @@ test('a full relation grows inside a batch, and nobody can tell', () => {
     const small = open(paths({ rows: { edge: 64, path: 1 } }), { engine }), roomy = open(paths({ rows: 256 }), { engine });
     const room = () => small.report.relations.map(r => r.room);
     assert.deepEqual([room(), small.report.restarts], [[64, 16], 4]);
-    const both = (edit: (b: Insertions) => void) => {
+    const both = (edit: (b: Batch) => void) => {
       for (const db of [small, roomy]) db.apply(edit);
       for (const name of ['edge', 'path']) {
         assert.deepEqual(small.relation(name).rows(), roomy.relation(name).rows());
@@ -146,7 +146,7 @@ test('a mistake in a batch changes nothing', () => {
   }
   assert.throws(() => db.relation('link'), /unknown predicate link/);
   assert.throws(() => db.changes('link'), /unknown predicate link/);
-  let escaped!: Insertions;
+  let escaped!: Batch;
   db.apply(b => { escaped = b; b.insert('edge', 'd', 'e').insert('edge', 'd', 'e').insert('edge', 'a', 'b'); assert.equal(db.relation('edge').size, 4); });
   assert.equal(text(db.changes('edge').added), 'de');
   assert.throws(() => escaped.insert('edge', 'x', 'y'), /batch already closed/);

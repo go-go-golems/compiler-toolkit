@@ -12,7 +12,7 @@ export type { Bound, BoundAtom, Declaration, Operand, Predicate, Rule, Schema } 
 export type { Component } from './components.ts';
 export type { Candidate, JoinStep, Plan, Program, Schedule, Strategy, View } from './plan.ts';
 export type { ComponentWork, Repair, Work } from './execute.ts';
-export type { Batch, Insertions } from './batch.ts';
+export type { Batch } from './batch.ts';
 export type { Changes, Database, Options, Report, Snapshot } from './incremental.ts';
 
 function compiler(source: string, inputs?: (schema: Schema) => void) {

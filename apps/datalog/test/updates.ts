@@ -6,7 +6,7 @@ import { instantiate } from '@go-go-golems/ctk-run';
 import { Constants } from '../src/constants.ts';
 import { answersOf, withQuestion } from '../src/demand.ts';
 import { datalog } from '../src/index.ts';
-import type { Batch, Changes, Database, Insertions, Snapshot, Value } from '../src/index.ts';
+import type { Batch, Changes, Database, Snapshot, Value } from '../src/index.ts';
 import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase, Lowered } from '../src/mid.ts';
 import { tupleKey } from '../src/relation.ts';
@@ -32,7 +32,7 @@ export function matches({ program, relations, constants }: Lowered) {
   };
 }
 export const attempts = (db: Database) => db.report.components.reduce((n, c) => n + c.attempts, 0);
-const insert = (batch: readonly Edit[]) => (b: Insertions) => { for (const { name, row } of batch) b.insert(name, ...row); };
+const insert = (batch: readonly Edit[]) => (b: Batch) => { for (const { name, row } of batch) b.insert(name, ...row); };
 const keyOf = ({ name, row }: Edit) => name + tupleKey(row);
 
 /** Rows, additions and removals of each relation, sorted. */

@@ -357,3 +357,27 @@ All tests had passed before. The random programs have tables and cuts and no `re
 
 ### Code review instructions
 - `git show 7e65759 -- apps/prolog`.
+
+## Step 9: The long random round: shift/1 without a collector, and an error that a program swallows
+
+The coordinator wrote this step. Four of the 208 items of `r12524` failed in Prolog, for two reasons.
+
+### What I did
+
+- **`shift/1` did not compile with `collect: false`:** `verify-ssa: shift/1: 1 problem — again4 has no terminator` (three items of `prolog/goals`). The compiler made the label for "collect, then call again" in every case, and bound it only if there is a collector. It makes the label only then now. `test/reset.test.ts` runs its programs with `collect: false`, too; before the correction, this fails with the same message.
+- **Question 19-7 of `prolog/tables/wasm-normal/2`** had six more rows than in the textbook's machine. Its program contains `catch(( p19(Z, Y), e19(X, Y) ), _, fail)`, which takes the error `incomplete_table` like any other one. I asked the question on both machines:
+
+  | | new tables | after the other questions |
+  |---|---|---|
+  | textbook | 2 rows | not possible: each question has a machine of its own |
+  | this engine | the same 2 rows | 8 rows |
+
+  With `error(type_error(_, _), _)` instead of `_`, both refuse the same questions of this program. So the engine is right, and the generator is not: what such a program answers depends on the order, which `random` promises to avoid. It names the error now. The README and Section 9.1 of the guide say what `_` does.
+
+### What I learned
+
+- `collect: false` was in the options of the random programs from the beginning (`test/random.ts`), but no test of `shift/1` had it.
+
+### Technical details
+
+- Commit `9c4372f`. The four items pass with their seeds.

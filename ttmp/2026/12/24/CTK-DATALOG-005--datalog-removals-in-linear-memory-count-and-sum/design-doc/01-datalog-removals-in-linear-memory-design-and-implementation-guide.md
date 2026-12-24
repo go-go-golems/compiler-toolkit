@@ -257,10 +257,10 @@ again(r) =  link[r] leads to a row o that was valid in the version before
 | in another group, behind it | before |
 | in another group, in a `round` plan | kept |
 | in this group, in front of a `round` pivot | now |
-| in this group, behind it | now, and *p* |
+| in this group, behind it | now, and in the relation of the pivot also *p* |
 | in this group, in an `insert` plan | now |
 
-The JavaScript database handles all rows of one height together. Here the rows go one by one, because a row that is out is marked at once. A lost match with two such rows is found from the one that went first: at that time the other one was still alive, and later the first one is dead.
+The JavaScript database handles all rows of one height together. Here the rows go one by one, because a row that is out is marked at once. A lost match with two such rows is found from the one that went first: at that time the other one was still alive, and later the first one is dead. Only *p* itself is read although it is dead, because it can stand in one match twice. *p* is the number of a row in one relation. Another relation of the group has another row with this number, and if that one is dead, it must stay out.
 
 A negated goal held before if its row was not there: `not before(row)`. Behind an `insert` pivot, this is all. In front of it, and everywhere in a `round` plan, the goal must also hold now, because otherwise the match was already found from that goal. One search in the hash table answers both questions, because the slot leads to the newest row and its link to the one before the batch. So the function `there R(row)` returns two bits: 1 for now, 2 for before.
 

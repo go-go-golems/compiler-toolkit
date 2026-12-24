@@ -54,7 +54,8 @@
 - [x] P8 Goals that wait for a value (CTK-PROLOG-005): `bbfc943`, with its vault report
 - [x] Tables and goals that wait, together (CTK-PROLOG-006): `af36b67` on `ctk/logic-phase-4`, where all parts of phase 4 are merged
 - [ ] Vault report for phase 4 as a whole
-- [ ] The full suites once on `ctk/logic-phase-4`, then its pull request
+- [x] What the long random round found (r12524: 11 of 208 items): two mistakes in the engines and two in the tests, `9c4372f`
+- [ ] The full suites and the long round once more on `ctk/logic-phase-4`, then its pull request
 
 ## Phase 5: on demand
 

@@ -263,3 +263,36 @@ The guide `design-doc/02-…` answers four questions: what is counted, where a s
 ### Technical details
 - The coordinator has compared this code with loops of its own, 23,352 comparisons in 973 batches: `scripts/13-sums-beside-javascript.mjs` in CTK-LOGIC-002 on `ctk/logic-phase-2`. No finding.
 
+## Step 7: The long random round finds a match that is lost twice
+
+The coordinator wrote this step. The long random runs of the whole of phase 4 (`r12524`, 208 items) found one mistake in this ticket's code and one case that a test did not allow for. No row was wrong in either.
+
+### What I did
+
+- Made the failing programs small. This one is left of `datalog/updated/best/1` (seed 2600001, program 842), without best values:
+
+  ```text
+  q(Z,2) :- e(X,Z).    s(Z) :- q(Z,I).    s(Y) :- s(Z), p(Y,X).    p(X,X) :- up(X,Y,J), s(Y).
+  e(d,d). up(a,c,2). up(c,d,4).      then: remove up(a,c,2)
+  s,p remembers 3 matches of 4
+  ```
+
+- Corrected `follow` in `src/mid.ts`. A goal behind the pivot reads the live rows, and the lost row `p` itself. It compared only the number of the row, so in a group with two relations it also read a dead row of the *other* relation that had this number. The match of both was then subtracted twice.
+- Added a test with this program and the one of `best/2` to `test/removals.test.ts`. Each fails alone on the old code.
+- `compare` in `test/updates.ts` allows a fourth reason for more matches. If a sum gets a new match and keeps its value (`sum(0)`), linear memory has a new row for it. If the relation has gained another row, too, the readers go through both. The database reads only the row that is really new. The rows are the same. A sum over this one starts from zero in this case ("The plain module" in the second guide, under "6. In linear memory"); I tried it with `sum` and `count`.
+
+### What was wrong because of it
+
+The number of remembered matches of a group. It has one use: the limit from which a repair gives up is a share of the cost of computing the group again, and this cost is estimated from it. So a repair could give up too early.
+
+### Why no test had seen it
+
+`test/heights.ts` compares the number with an independent search after each batch, and this comparison found it. But the tests run some dozens of programs, and the first case came at program 394 of one seed and program 842 of the other.
+
+### What failed
+
+- My first version of the second test program had other rules than the small program, so that it was easier to read. It gave 10 matches with the old code and with the new one. It showed nothing, and I replaced it.
+
+### Technical details
+
+- Commit `9c4372f`. All seven failed Datalog items pass with their seeds: `datalog/updated/best/1` and `/2`, `datalog/linear/sums/4`, `/6`, `/7`, `datalog/linear/all/2` and `/10`.

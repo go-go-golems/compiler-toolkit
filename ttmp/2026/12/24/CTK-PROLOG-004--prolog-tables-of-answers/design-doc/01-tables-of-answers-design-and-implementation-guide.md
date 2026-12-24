@@ -496,6 +496,8 @@ with the question that is not complete and the one that needs it. The textbook t
 
 The refusal can come although a cleverer order would find an answer: the groups are larger than the true circles of questions if tables between them have not been completed yet. It never gives a wrong answer.
 
+A program can still get one if it catches the error itself. `catch(Goal, _, fail)` turns "this cannot be known yet" into "no", and the rows that this misses depend on which tables were complete before. The random programs contained such a goal until the long round of phase 4 compared one with full and with empty tables.
+
 ### 9.2 What an error does to open tables
 
 An error goes to the `catch/3` that began last, which stands at a choice point C. The evaluations that began after it will never be finished, so their tables must go: a table that stayed open would make every later goal wait for ever, and one marked as complete would lack rows.

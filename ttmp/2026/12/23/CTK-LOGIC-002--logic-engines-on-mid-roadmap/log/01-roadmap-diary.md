@@ -640,3 +640,24 @@ The two Prolog halves of phase 4 now work together (CTK-PROLOG-006). The work ha
 - The number of failing programs in step 28 was wrong, because I had not run the corrected script on the merge. Now I have: 12 of 15 questions fail, and three were right from the beginning.
 - A renamed property is dangerous where a reader asks whether it is there. `if (best)` is false for ever, and without types nobody would have noticed.
 
+## Step 30: The long random round of phase 4 fails, and is right to
+
+`r12521`, the narrowed checkpoint of phase 4, passed with 177 items. `r12524`, the long random runs, did not: 11 of 168 items on x86-64 failed, and 40 of 40 passed on AArch64. There were two mistakes in the engines and two in the tests. The details are in the diaries of CTK-DATALOG-005 (step 7) and CTK-PROLOG-004 (step 9).
+
+| Items | Cause | Where |
+|---|---|---|
+| `datalog/updated/best/1`, `/2` | a repair subtracts a lost match twice if two relations of a group have rows with the same number. No wrong row; the limit of a repair becomes too low | engine |
+| `prolog/goals/wasm-normal/1`, `wasm-few/1`, `/2` | `shift/1` does not compile with `collect: false` | engine |
+| `datalog/linear/sums/4`, `/6`, `/7`, `all/2`, `/10` | a sum with a new match and the same value is read again. The comparison did not allow for it | test |
+| `prolog/tables/wasm-normal/2` | a random program catches `incomplete_table`, so its answers depend on the order | test |
+
+### What I did
+
+- Two scripts that make a failing Datalog program small. They stay in my scratch folder: `test/heights.ts` and `test/updates.ts` do the comparison, and the rest is a loop that leaves out rules and facts as long as the difference stays.
+- Corrected all four in `9c4372f`, with fixed tests for the two mistakes in the engines. Then ran the eleven items again with their seeds: all pass.
+- Phases 2 and 3 are not affected. Neither of the two passages exists on `ctk/logic-phase-2`.
+
+### What I learned
+
+- Two mistakes in 208 items, and none in the 177 items of the checkpoint. The first one needed 394 and 842 random programs with the seeds that found it.
+- The round had to end before I could say that phase 4 is finished. The draft of the report already said it.

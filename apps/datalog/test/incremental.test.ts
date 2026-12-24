@@ -12,7 +12,7 @@ const pairs = (rows: readonly Row[]) => rows.map(r => r.join('')).sort();
 const paths = (db: Database) => pairs(db.relation('path').rows());
 
 test('initial and terminal rounds probe each path once, then extend the completed fixed point', () => {
-  const db = datalog.open(datalog.compiler(chain + linear).get('program'));
+  const db = datalog.open(datalog.compiler(chain + linear).get('program'), { repair: 0 });
   assert.deepEqual(paths(db), ['ab', 'ac', 'ad', 'bc', 'bd', 'cd']);
   const [initial] = db.report.components;
   assert.equal(initial.probes, 6);
@@ -40,7 +40,7 @@ test('mixed changes preserve alternative witnesses and propagate only net differ
     three(X,Z) :- two(X,Y), edge(Y,Z).
     from(X) :- two(X,d).
     side(x). unrelated(A) :- side(A).
-  `).get('program'));
+  `).get('program'), { repair: 0 });
   db.apply(b => b.remove('edge','a','b'));
   assert.deepEqual(db.changes('two'), { added: [], removed: [] });
   assert.deepEqual(db.report.components.map(c => c.predicates[0]), ['two','three']);
@@ -127,7 +127,7 @@ for (const [name, rules] of [['linear',linear], ['nonlinear',nonlinear]]) {
     const g = datalog.compiler(rules);
     const programs = [g.get('program'), g.set('strategy',
       datalog.strategy('reverse', c => c.atom.occurrence)).get('program')];
-    const databases = programs.map(datalog.open);
+    const databases = programs.map(p => datalog.open(p));
     let previous = new Set<string>();
     for (let i = 0; i < 2 ** pairs.length; i++) {
       const edges = new Set(pairs.filter((_, bit) => i & (1 << bit)));
@@ -159,16 +159,17 @@ test('one edge more in a graph with 105,376 paths visits a few hundred rows', ()
 });
 
 test('random programs and batches: every strategy maintains the rows and changes of new databases, and those of the textbook', () => {
-  const { batches, added, removed, 'started again': again } = maintain(23, 150);
-  assert.ok(batches === 600 && added > 1000 && removed > 500 && again > 300);
+  const { batches, added, removed, repaired, 'gave up': gave } = maintain(23, 150);
+  assert.ok(batches === 600 && added > 1000 && removed > 500 && repaired > 500 && gave > 300);
 });
 
 test('the same with negated goals', () => {
-  const { batches, added, removed, 'started again': again } = maintain(29, 150, { not: true });
-  assert.ok(batches === 600 && added > 1000 && removed > 500 && again > 500);
+  const { batches, added, removed, repaired, 'gave up': gave } = maintain(29, 150, { not: true });
+  assert.ok(batches === 600 && added > 1000 && removed > 500 && repaired > 1500 && gave > 800);
 });
 
 test('the same with best values, too: some programs never end, and some batches fail', () => {
-  const { batches, added, removed, improved, refused, endless, failed } = maintain(31, 150, { not: true, best: true });
-  assert.ok(batches > 500 && added > 1500 && removed > 700 && improved > 30 && refused > 0 && endless > 0 && failed > 10);
+  const { batches, added, removed, repaired, 'gave up': gave, 'started again': again, improved, refused, endless, failed } = maintain(31, 150, { not: true, best: true });
+  assert.ok(repaired > 1500 && gave > 800 && again > 50);
+  assert.ok(batches > 500 && added > 1500 && removed > 700 && improved > 100 && refused > 0 && endless > 0 && failed > 10);
 });

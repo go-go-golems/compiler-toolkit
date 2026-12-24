@@ -5,14 +5,15 @@ import { components } from './components.ts';
 import { assemble, plan, strategies, Strategy } from './plan.ts';
 import type { Candidate, Program } from './plan.ts';
 import { Database } from './incremental.ts';
+import type { Options } from './incremental.ts';
 
 export type { Best, Quoted, Row, Value } from './parser.ts';
 export type { Bound, BoundAtom, Declaration, Operand, Predicate, Rule, Schema } from './resolve.ts';
 export type { Component } from './components.ts';
 export type { Candidate, JoinStep, Plan, Program, Schedule, Strategy, View } from './plan.ts';
-export type { ComponentWork, Work } from './execute.ts';
+export type { ComponentWork, Repair, Work } from './execute.ts';
 export type { Batch, Insertions } from './batch.ts';
-export type { Changes, Database, Report, Snapshot } from './incremental.ts';
+export type { Changes, Database, Options, Report, Snapshot } from './incremental.ts';
 
 function compiler(source: string, inputs?: (schema: Schema) => void) {
   const schema = new Schema().doc({ summary: 'Declare empty input relations by name and arity.' });
@@ -47,5 +48,5 @@ function compiler(source: string, inputs?: (schema: Schema) => void) {
 export const datalog = {
   compiler, string, integer, strategies,
   strategy: (name: string, score: (candidate: Candidate) => number) => new Strategy(name, score),
-  open: (program: Program) => new Database(program),
+  open: (program: Program, options?: Options) => new Database(program, options),
 };

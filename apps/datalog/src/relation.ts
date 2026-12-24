@@ -48,12 +48,13 @@ export class Relation {
   entries() { return this.#rows.entries(); }
   /** What a row is found by: all columns, or without the best value. */
   keyOf(row: Row): string { return prefixKey(row, this.best ? row.length - 1 : row.length); }
-  /** exactly this row */
-  has(row: Row, key = this.keyOf(row)): boolean { return this.#find(row, key) !== undefined; }
-  #find(row: Row, key: string): Row | undefined {
+  /** the stored object of exactly this row */
+  get(row: Row, key = this.keyOf(row)): Row | undefined {
     const found = this.#rows.get(key);
     return found && this.best && last(found) !== last(row) ? undefined : found;
   }
+  /** exactly this row */
+  has(row: Row, key = this.keyOf(row)): boolean { return this.get(row, key) !== undefined; }
   /** With a best value: the row whose place a better one would take. */
   holder(key: string): Row | undefined { return this.best && this.#rows.get(key); }
   /** this row or a better one: a rule that finds it has found nothing new */
@@ -72,7 +73,7 @@ export class Relation {
     return true;
   }
   remove(row: Row, key = this.keyOf(row)) {
-    const existing = this.#find(row, key);
+    const existing = this.get(row, key);
     if (!existing) return;
     this.#rows.delete(key);
     for (const index of this.#indexes.values()) {
@@ -82,6 +83,8 @@ export class Relation {
       if (!bucket.size) index.buckets.delete(key);
     }
   }
+  /** The row that starts with the first `columns` of these values: all of them, or all but a best one. No index is needed. */
+  starting(values: Row, columns: number): Row | undefined { return this.#rows.get(prefixKey(values, columns)); }
   probe(columns: readonly number[], values: Row, work: { indexBuilds: number }): Iterable<Row> {
     const layout = columns.join(',');
     let index = this.#indexes.get(layout);
@@ -97,6 +100,8 @@ export class Relation {
 
 export function difference(left: Relation, right: Relation): Relation {
   const result = new Relation(left.best);
-  for (const [key, row] of left.entries()) if (!right.has(row, key)) result.add(row, key);
+  // Lost rows are kept without `best`, because a relation can lose several rows of one key.
+  const same = left.best === right.best;
+  for (const [key, row] of left.entries()) if (!right.has(row, same ? key : undefined)) result.add(row, key);
   return result;
 }

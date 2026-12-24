@@ -28,7 +28,7 @@ console.log(db.changes('path').added.length); // 10
 
 db.apply(b => b.remove('edge', 'd', 'a'));
 console.log(db.changes('path').removed.length); // 10
-console.log(db.report.components[0].mode); // rebuild
+console.log(db.report.components[0].mode); // rebuild, because more than half of the paths go (see "What an update costs")
 ```
 
 Each `open` creates isolated facts and indexes. `relation(name)` returns an immutable snapshot with `size` and `rows()`. Order has no semantic significance. `changes(name)` holds the net `added` and `removed` rows of the last completed batch. At version zero the initial rows count as additions.
@@ -90,14 +90,17 @@ the min improves without end, each time around dist(b) -> dist(a) -> dist(b)
 
 A batch in which a rule fails changes nothing: rows, `changes`, version and report are those from before.
 
-**What an update costs.** A component starts again when a relation that it negates changes, or when a row that it reads is gone. A better value also makes a row disappear. If a component finds the same rows again, the ones behind it do not run.
+**What an update costs.** About as much as it changes. A component continues with the rows that are new, and it takes out the rows that are not derived any more. If its rows are the same in the end, the components behind it do not run.
 
-| A batch adds | Its readers |
-| --- | --- |
-| rows to a relation behind a plain goal | continue with the new rows |
-| rows to a relation behind `not` | start again |
-| a value for a new key | continue |
-| a better value for a known key | start again, even if they ignore the value |
+| A relation | A component with a plain goal on it | A component with `not` on it |
+| --- | --- | --- |
+| gains rows | continues with them | takes rows out |
+| loses rows | takes rows out | continues with what is possible now |
+| gains a better value for a known key | does both | does both |
+
+To take rows out, a component looks at each row that has lost a match. The row stays if other rows still give it, and rows in a circle do not count for each other. When this costs more than computing the component again would, it gives up and starts again. This is likely when a large part of the rows goes, and for very small components. `datalog.open(program, { repair })` sets the limit as a share of the cost of starting again: 0.6 unless given, 0 to start again always, `Infinity` never. It changes only the time, never a result.
+
+Two kinds of components start again more often. One with a rule that ignores a best value of its own component always does. One with several relations that need each other, among them one with best values, does so the first time that it loses a row.
 
 `npm run -s example:distances -w apps/datalog` runs these rules in both databases and shows what each batch changes and which components run.
 
@@ -158,7 +161,7 @@ A negated relation and one with best values are derived completely, with everyth
 
 ## Updates in linear memory
 
-`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as [Mid](../../packages/mid/README.md) functions over relations in linear memory. `open(graph.get('mid'))` runs them as WebAssembly. What it returns works like the database of `datalog.open`, except that facts can only be added. Derived rows can disappear all the same, because of `not` and better values.
+`withMid(graph)` from `@go-go-golems/ctk-datalog/mid` adds a stage behind `program`: the same plans as [Mid](../../packages/mid/README.md) functions over relations in linear memory. `open(graph.get('mid'))` runs them as WebAssembly. What it returns works like the database of `datalog.open`, except that facts can only be added. Derived rows can disappear all the same, because of `not` and better values. Then the component starts again.
 
 ```js
 import { open, withMid } from '@go-go-golems/ctk-datalog/mid';
@@ -204,10 +207,10 @@ term   = Variable | symbol | signedInteger | quotedString
 
 [Dependency analysis](src/components.ts) uses `tk.std.scc`. A component starts with rules whose bodies read only completed inputs. Each recursive round extends the known sets using the rows newly added in the previous round. [The planner](src/plan.ts) partitions matches by the first new occurrence in logical order. Earlier occurrences read the old rows, the selected occurrence reads the delta and later ones read all current rows. Physical execution may reorder these tests. Distinct insertion also collapses conclusions with different witnesses.
 
-[Insertion](src/incremental.ts) starts with a delta of changed external inputs, so a new edge can join paths from earlier batches. When a row that a component reads is gone, or a relation that it negates has changed, the database clears the component and recomputes it. Even a cycle needs a surviving external derivation. Only actual output changes activate downstream consumers.
+[Insertion](src/incremental.ts) starts with a delta of changed external inputs, so a new edge can join paths from earlier batches. When a match is gone, because a row that it reads is gone or a relation that it negates has a new one, [the repair](src/repair.ts) looks for another match for its row. It may only use rows that are lower, which means found earlier. So rows in a cycle cannot hold each other, and each needs a derivation from outside. Before the first removal, the order of the rows in the tables says which are lower, and nothing else is stored. Until all rows that have to go are known, the tables do not change. So a repair can give up at any time, and then the database clears the component and recomputes it. Only actual output changes activate downstream consumers.
 
-Read `db.report` for the version, materialized row count, peak logical rows and per-component work. Peak rows include both old and replacement tables during a rebuild. This is a tuple count, not a memory estimate. Each component reports its mode, recursive rounds, scans, probes, index builds, candidates visited, head tuples attempted and novel tuples. During a rebuild novel tuples include previously supported rows that were rederived. Use `changes` for the observable difference.
+Read `db.report` for the version, materialized row count, peak logical rows and per-component work. Peak rows include both old and replacement tables during a rebuild. This is a tuple count, not a memory estimate. Each component reports its mode (`initial`, `insert`, `repair` or `rebuild`), recursive rounds, scans, probes, index builds, candidates visited, head tuples attempted and novel tuples. During a rebuild novel tuples include previously supported rows that were rederived. After a repair, and after one that gave up, `repair` holds the matches that were lost, the rows that were searched for and read, and the rows taken out and put back. Use `changes` for the observable difference.
 
 In linear memory a component that starts again leaves its rows behind, and a better value is a new row that the old one points to. [The comment in mid.ts](src/mid.ts) shows the marks between them.
 
-[Tests](test/incremental.test.ts) compare fresh and maintained results with breadth-first search over every directed graph on three vertices, with both single and repeated recursive occurrences, and random programs with the evaluator of the [logic textbook](../../logic/textbook/README.md). [The tests in linear memory](test/linear.test.ts) also count matches, because a view that is too large repeats work and leaves the result right. [Another test](test/endless.ts) asks a naive evaluation whether a program ends.
+[Tests](test/incremental.test.ts) compare fresh and maintained results with breadth-first search over every directed graph on three vertices, with both single and repeated recursive occurrences, and random programs with the evaluator of the [logic textbook](../../logic/textbook/README.md). After each batch, [a naive search](test/heights.ts) checks what the database keeps for the next repair, because rows stay right for a while after that has gone wrong. [The tests in linear memory](test/linear.test.ts) also count matches, because a view that is too large repeats work and leaves the result right. [Another test](test/endless.ts) asks a naive evaluation whether a program ends.

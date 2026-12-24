@@ -11,7 +11,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: 'The experiments behind the design of negation and best values, two real mistakes in the prototype, and what the tests missed at first.'
+Summary: 'The experiments behind the design of negation and best values, the build in ten steps, three real mistakes in the prototype, and what the tests missed at first.'
 LastUpdated: 2026-12-24T02:15:00.073353324-05:00
 WhatFor: 'Checking how a decision was reached'
 WhenToUse: 'When a number or decision in the guide is in doubt'
@@ -19,7 +19,7 @@ WhenToUse: 'When a number or decision in the guide is in doubt'
 
 # Diary
 
-Steps are in the order of the work. This part covers the design (step 1 of the [brief](../sources/01-brief.md)). No file in `apps/`, `packages/` or `.gate.d/` was changed. Steps 1 to 3 were written down after step 4, from the scripts, their output and the session's record.
+Steps are in the order of the work. Steps 1 to 7 cover the design (step 1 of the [brief](../sources/01-brief.md)). They changed no file in `apps/`, `packages/` or `.gate.d/`. The code follows from step 8 on. Steps 1 to 3 were written down after step 4, from the scripts, their output and the session's record.
 
 Paths begin at the root of the repository. `T` is `ttmp/2026/12/24/CTK-DATALOG-003--datalog-negation-and-best-values`. Scripts ran as `batch node --conditions=ctk-source $T/scripts/<name>`. Times are from a laptop with other work running, so they are rough.
 
@@ -235,3 +235,212 @@ See step 1.
 
 ### Code review instructions
 - Read Sections 1, 9 and 10 first. `diff -r apps/datalog/src $T/scripts/prototype` shows the code.
+
+# Building it
+
+From here on, step 2 of the brief: the code in `apps/datalog`. `S` is the session's scratch folder; what matters from it is in `sources/`. Steps 8 to 14 were written down after the first complete version, from the commits, the outputs and the session's record.
+
+## Step 8: The review, and the comparison before the code
+
+The design was accepted with one defect. I began with the random programs and the reference, so that every later step had something to be compared with.
+
+### Prompt Context
+**User prompt (verbatim, from the coordinator):** "The design of CTK-DATALOG-003 is accepted: build it (step 2 of the brief), D3 first, then D4, in the steps of Section 18. **Your four questions:** yes to all of your proposals. `added` is replaced by `dead`, the limit of 65,536 is a constant without an option, `apps/sqlite` only refuses, and the difference for large integers is documented (README, too). **What I checked.** I wrote a naive evaluator and a generator of my own, which share nothing with the app, the textbook or your generator, and ran them on your prototype: 1,681 random programs, 9,712 batches (a third of the programs with removals), 243 endless and 79 with a symbol in a sum, 72,000 old snapshots read at the end. No difference, and no valid program refused. I also went through the argument of Section 6 and agree with it. **One defect found:** a best relation without key columns, `p(min(C)) :- s(X, C).`, works in the database, but `lower` makes an invalid module: `verify-ssa: insert p: … %21 (i32.add) in other6 uses %1, which does not dominate it`. In `search`, no column leads to the block `other`. Your generator never makes such a relation. Please fix it, add the shape to the generator, and give it a directed test. I added it to the guide as T14, with a sentence in Section 5. […] **While building** - Measure again what you cite in the README and the guide with the finished code, and correct the guide where the code differs from it. - Plant the mistakes again in the finished code, as you did for D2. - Name the scripts for timings that should run on uu; I send those requests. - When it is finished, report back before you write the vault report. I review the code first."
+**Assistant interpretation:** Build in the ten steps of Section 18, with a commit for each. Treat the prototype as a sketch and not as code to copy.
+**Inferred user intent:** Two finished packages whose tests would notice a mistake, and a guide that describes the code as it is.
+**Commit (code):** 1587ecc — "datalog: random programs beside the textbook's evaluator, and a generator that can negate and keep best values"
+
+### What I did
+- `test/random.ts`: `not` and best values as options of the generator, off until the compiler has them. `test/reference.ts`: `Strata.evaluate` of the textbook.
+
+### What warrants a second pair of eyes
+- `reference.ts` translates `not` to `\+` and a text to a symbol that begins with `text_`.
+
+### Code review instructions
+- `apps/datalog/test/random.ts`, `reference.ts`, `updates.ts`.
+
+## Step 9: D3 in the compiler, the database and in questions
+
+Three small commits. A negated goal is a test behind the first step that knows its variables. In the database, a change of a negated relation is one more reason to compute a group again.
+
+### Prompt Context
+See step 8.
+**Commit (code):** f6d3d05, c63938a, 99cf26b (steps 2 to 4 of Section 18)
+
+### What I did
+- `parser.ts`, `resolve.ts`, `components.ts`, `plan.ts`, then `execute.ts` and `incremental.ts`, then `demand.ts`. `test/negation.test.ts` has the messages and the modes of the example.
+
+### What was tricky to build
+- `body` keeps the order of the text and `occurrence` its positions, but the plain goals have to be bound before the negated ones.
+
+### Code review instructions
+- `Plan.absent` and `JoinStep.absent` in `src/plan.ts`, and `free` in `src/execute.ts`.
+
+## Step 10: D3 in linear memory
+
+This is where a group leaves its rows behind and starts again. The first evaluation became a special case of it, which the prototype did not have.
+
+### Prompt Context
+See step 8.
+**Commit (code):** 18aa3c6 (step 5)
+
+### What I did
+- `base`, `heirs`, `has`, `settle` in `mid.ts`; `Extent`, `valid`, `changes` and `dead` in `linear.ts`.
+- `compare` with seeds 101 and 102 and `{ not: true }`: 600 programs, 2,400 batches, 48,000 snapshots, no difference.
+- `14-mistakes-in-the-app.py`, first version, 26 mistakes in the finished D3.
+
+### What worked
+- `FIRST` as a reason to start again replaces the special treatment of `seed` rules in the first evaluation.
+- `begin` writes down how many rows are valid (`size`). `settle` compares two numbers and does not have to count.
+
+### What didn't work
+- Seven of the 26 were not noticed. Three were about dead rows, which had no test yet (T11). *Dead rows are copied* cannot happen without best values, because a restart leaves only a range behind. *Rules with only negated goals run once* was planted so that it changed nothing. Two were in `demand.ts`, see step 12. *Ask rules test negated goals too early* is no mistake, because the plan never tests a goal with an unknown variable.
+- `c.cold()` does not come back to the block in which it was called, and marks only labels that are made inside. `Emit.rarely(when, body)` does what I wanted.
+
+### What I learned
+- `wasmBinary` clones the module itself, so `start` clones only when a plan is given. The tests became about a third faster.
+
+### Code review instructions
+- `update`, `settle` and `begin` in `src/mid.ts`; `#materialize` in `src/linear.ts`.
+
+## Step 11: D4 in the compiler and in the database
+
+### Prompt Context
+See step 8.
+**Commit (code):** d09edb9 (step 6), d1c617c (step 7)
+
+### What I did
+- `min(…)` and `max(…)` in heads, sums, `steady`, `improves`, `passes`; words 2n + 1. `holder` and `covers` in `relation.ts`, the undo list in `incremental.ts`, and `origins.ts` for the check, which both executors use.
+- `maintain(31, 150, { not, best })`: 539 batches, 6 programs refused, 5 endless, 17 failed batches, 46 improved.
+
+### What didn't work
+- One expected message in `best.test.ts` was wrong, not the code: `a rule of p takes the min of the value, while the max of q can still change`.
+
+### What warrants a second pair of eyes
+- The undo list. Each entry is written down before the change that it undoes.
+
+### Code review instructions
+- `src/origins.ts`, and `#materialize` in `src/incremental.ts`.
+
+## Step 12: D4 in linear memory, and a stronger generator
+
+### Prompt Context
+See step 8.
+**Commit (code):** 917d8d9 (step 8)
+
+### What I did
+- Heirs of better values, replacing in place, sums with 64 bits, faults, origins and pauses, new instances for dead rows.
+- T14: a relation without key columns has no block `other`, and no way back to the loop in `search`. The generator makes such relations now, and `best.test.ts` has a directed test.
+- `test/endless.ts`: random groups with weights of any sign beside a naive evaluation. `endless(41, 120)`: 35 endless, 1,218 rows.
+- The coordinator's `06-naive-negation-best.mjs apps/datalog/src SEED 60` with seeds 71, 72 and 73 at the same time, without `keyed`: 624 programs, 3,604 batches, 114 endless, 19 with a symbol, 7 too large, 28,420 snapshots, 0 refused, no difference.
+
+### What didn't work
+- My naive evaluation began with `before = ''`, which is also the text of an empty group. It ended too early. `before` is `undefined` at first now.
+- The generator made a negated relation that reads another derived one in 12 of 300 programs. So nobody noticed `whole.add(…)` instead of `include(…)` in `demand.ts`. Programs with `not` have five derived relations now, and 55 of 300 have this shape. `demand.test.ts` also has a directed case.
+- Programs with best values can be endless although no weight has the wrong sign, because two changing values can be added. `compare` and `questions` accept this in the first evaluation.
+
+### What I learned
+- The coordinator asked whether the generator negates often enough the row that another goal has read. *Settle does not compare best values* is noticed by the random batches with best values and by a directed test.
+
+### Code review instructions
+- `insert`, `search` and `update` in `src/mid.ts`. `#failure` and `#endless` in `src/linear.ts`.
+
+## Step 13: The other app, the README and an example
+
+### Prompt Context
+See step 8.
+**Commit (code):** 13c1ecc (step 9), 313a3b7 (step 10)
+
+### What I did
+- `notPositive` in `apps/sqlite/src/lower.ts`, used by `lower` and `toSql`, with a test (T13).
+- README: the language, what is refused, what an update costs, endless programs, dead rows, large integers. `examples/distances.ts` runs the same batches in both databases.
+- I ran all `js` blocks of the README as one module. All results are as the comments say.
+- `.gate.d/10-suites-packages.ts` and `npm run plans:update -w tools/gate`. The planner's 33 tests pass.
+
+### Code review instructions
+- `node --conditions=ctk-source examples/distances.ts` in `apps/datalog`.
+
+## Step 14: A program that ends was refused
+
+I ran the comparisons of the design step again with the finished code, one of them with a larger number than before. `08-endless-random.ts` stopped with an error for a graph that has a shortest distance for every node. This was a mistake of the design, and it was in the prototype as well.
+
+### Prompt Context
+See step 8. The step comes from "Measure again what you cite in the README and the guide with the finished code".
+**Commit (code):** 9279e87 — "datalog: a best value improved in place takes the origin of the better one"
+
+### What I did
+- `15-with-the-finished-code.py 10-directed.ts 08-endless-random.ts`, which puts `apps/datalog/src` in the place of the prototype.
+- The second half of `08` alone, with 60 graphs for each of the seeds 1, 2, 3, on the prototype and on the finished code. Both failed for seeds 1 and 3, with the same messages.
+- The fix is one store in `insert`. Afterwards 300 graphs (seeds 1 to 5) passed, with 204 to 230 rounds.
+
+### What didn't work
+- The error was `the min improves without end, each time around m(n175) -> n(n176) -> m(n21) -> … 29 more -> m(n175)`. The circle does not exist in the graph with a sum below 0.
+- The guide said that a row improved in place may keep its first origin, because that value was better than the last version's, too. And it listed "leaving out the origin of a row that is improved in place" as a planted mistake that is none, because no test had noticed it. The argument of Section 6 needs a line in which each value was made from the next. With the old origin this is not so.
+- My first new test, a line of 60 nodes in front of a small random graph, found the mistake in 1 of 100 graphs. I threw it away.
+- `npm run fuzz` with the new features failed in the textbook: `J+-3 needs numbers, but one value is x`. In both programs that I looked at, a negated goal excludes the row with the symbol. The textbook computes the sum before it tests negated goals. The app computes it when all goals hold. `reference` returns `undefined` in this case, and `maintain` counts it (`not in the textbook`).
+
+### What I learned
+- A line of code that no test needs is either superfluous or untested. An argument has to decide which, and mine was wrong.
+- The origins can be tested directly. In the memory, each value has to be the sum of its origin's value and the weight of an edge. 40 of 60 small graphs show the mistake that way.
+
+### What warrants a second pair of eyes
+- Section 10 of the guide, "Origins in linear memory", and the test `random graphs: each value is the sum of the value it comes from and a weight`.
+
+### Code review instructions
+- `git show 9279e87 -- apps/datalog/src/mid.ts`, then `origins` in `test/endless.ts`.
+
+## Step 15: The mistakes planted again, and a test that tested nothing
+
+All planted mistakes went into the finished code once more, now 70 of them, and the script says separately what the random programs and the directed tests notice. This showed that one directed test had never looked at linear memory.
+
+### Prompt Context
+See step 8. "Plant the mistakes again in the finished code, as you did for D2."
+**Commit (code):** afa0c63, and "datalog: tests of pauses in updates, circles in linear memory, and room for a relation with few dead rows"
+
+### What I did
+- `14-mistakes-in-the-app.py`, which takes the app from a commit, plants one change in a copy, and runs the tests twice: only the random ones, and all others.
+- `shortest` in `test/endless.ts`: all distances of random graphs beside three loops, with negative weights, through batches that add edges, and then ones that also remove some. D4's "Done when" asks for this, and the guide had promised it. 60 graphs in `npm test`.
+
+### What didn't work
+- *The old view keeps rows that the delta replaced* was not noticed. `compare` finds it with each of the seeds 8 to 13 and 100 programs, but the 50 programs of `npm test` just miss it. There is a directed test now, which counts the matches of two goals on a best relation.
+- Four mistakes about origins and pauses were not noticed by the directed tests, although one of these tests has the right programs. It called `databases(source)`, which opens the JavaScript database first. So the error always came from there, and nobody asked linear memory. Now each one is opened by itself.
+- *After a pause, the group begins again* also passed the test with a line of 1,000 edges. All edges were new in that batch, so the `insert` variants found what the lost delta would have found. The new test has the edges in place before the batch that starts the line.
+- *After a pause, the groups before it run again* gives the right rows. Only the number of dead rows shows it, and the new test looks at that.
+- *The same room again, whatever is in it* changes only how much room a relation gets. The test of dead rows has a case for it now.
+
+- `14-mistakes-in-the-app.py` stopped `node --test` at its time limit, but not the process that runs the test file. A mutated program that never ends went on computing, nine of them in the end, and held the place of my `npm test`. I stopped these nine by process number, after checking the working directory and the parent of each. The script now ends the whole process group.
+- A run that I had cut off with `timeout` left three copies of the app behind: `apps/.mistake-1393325-0`, `-1` and `-2`. The session did not permit their removal. They are not in any commit, and can go.
+
+### What I learned
+- A planted mistake that only the random tests notice is a question to the directed tests. The separate report made this visible.
+
+### Code review instructions
+- `T/sources/15-mistakes-in-the-app.txt`, then the tests that it names.
+
+## Step 16: Measure again, and correct the guide
+
+The times, the example, the messages and the comparison with the app before the ticket were run again with the finished code. Rows and matches are those of the prototype. The times are lower, because the machine was quieter.
+
+### Prompt Context
+See step 8.
+**Commit (code):** the commit that adds this entry
+
+### What I did
+- `15-with-the-finished-code.py` with 03, 04, 05, 06, 09, 10, 11 and 13 → `sources/16-finished-code.txt`. All distances between 400 nodes with 4,000 edges: 10.3 s in the database, 97 ms in Wasm.
+- 303 programs without the new features: the same plans, rows, matches and operations, modules 3.2% larger (2,004,792 bytes, before 1,943,354).
+- `npm run fuzz` with the seeds 201 and 202 (150 programs) and 301 and 302 (350), and the coordinator's evaluator with the seeds 81 to 84 on the fixed code → `sources/17-random-finished.txt`. No difference.
+- `npm test`: `apps/datalog` 74 of 74, `apps/sqlite` 22 of 22, `apps/hm` 33 of 33, each with checks off and on.
+- The guide: first evaluation as a restart, nine marks, `size` in `settle`, `again`, faults by relation, the origin of a value improved in place, T14 to T17, all times.
+
+### What didn't work
+- I started the coordinator's script without `--conditions=ctk-source`, and all four runs ended with `ERR_MODULE_NOT_FOUND … compiler-toolkit/dist/index.js`. The second start was right.
+
+### What warrants a second pair of eyes
+- The "Done when" lists. D3: 1,000 random programs with `not` and 951 with both features, and the same matches as before without `not`. D4: random weighted graphs beside a loop, through batches that add and remove edges; all distances in 97 ms; each refusal has a test.
+
+### What should be done in the future
+- The timings on a quiet machine: 03, 04, 05, 06 and 13 through `15-with-the-finished-code.py`, from the root of the repository.
+- The review of the code. Then the vault report.
+
+### Code review instructions
+- `sources/16-finished-code.txt` beside the tables of the guide.

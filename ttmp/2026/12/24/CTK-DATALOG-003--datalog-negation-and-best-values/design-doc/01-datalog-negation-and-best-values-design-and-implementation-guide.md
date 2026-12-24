@@ -1,7 +1,7 @@
 ---
 Title: 'Datalog negation and best values: design and implementation guide'
 Ticket: CTK-DATALOG-003
-Status: review
+Status: active
 Topics:
     - frontend
     - backend
@@ -38,7 +38,7 @@ This guide is for an engineer who knows TypeScript and has not seen Datalog, Mid
 - **D3, negation.** A rule may ask for the absence of a row: `alone(X) :- node(X), not reach(X).`
 - **D4, best values.** A relation may keep only the smallest or the largest value for each key: `dist(Y, min(C + W)) :- dist(X, C), edge(X, Y, W).`
 
-**State of the work.** Nothing in `apps/` has changed yet. The design was tried in a prototype, a copy of `apps/datalog/src` in the ticket's `scripts/prototype/`. "Today" means the app at commit `0c44d21`. Every number and every printed value below comes from a script. Section 23 says which one, and how far the times can be trusted.
+**State of the work.** Both packages are built in `apps/datalog` as described here. "Today" and "phase 1" mean the app before that, at commit `0c44d21`. The design was first tried in a prototype, which is still in the ticket's `scripts/prototype/`. Every number and every printed value below comes from a script. Section 23 says which one, and how far the times can be trusted.
 
 The earlier guide of ticket CTK-DATALOG-002 explains updates in linear memory in more detail. This one repeats what is needed here.
 
@@ -70,14 +70,14 @@ Both features break the same rule, on which everything in the app rests: *a row 
 | What ends a program whose values improve without end? | A check after 64, 128, 256, … rounds. It finds the circle of rules and names it |
 | What if an integer does not fit into a word? | It can still be stored and compared for equality. Adding it is an error that leaves the database as it was |
 
-What it costs, measured with the prototype as Wasm:
+What it costs, measured with the finished code as Wasm:
 
 | | Database | Wasm |
 | --- | --: | --: |
-| All distances between 400 nodes with 4,000 edges, 160,000 rows | 17.6 s | 191 ms |
-| One more edge there, median of 30 | 2.2 ms | 0.08 ms |
-| Reachable nodes that are not closed, 20,000 nodes: first evaluation | 280 ms | 7.5 ms |
-| One more closed node there. The group starts again | 139 ms | 2.9 ms |
+| All distances between 400 nodes with 4,000 edges, 160,000 rows | 10.3 s | 97 ms |
+| One more edge there, median of 30 | 1.9 ms | 0.07 ms |
+| Reachable nodes that are not closed, 20,000 nodes: first evaluation | 271 ms | 6.3 ms |
+| One more closed node there. The group starts again | 130 ms | 2.7 ms |
 
 A program that uses neither feature gets the same plans and the same generated operations as today (Section 17).
 
@@ -184,7 +184,7 @@ Every row that the last step finds is a match. The number of matches is a good m
 
 `not p(X)` in a body holds if the row is not in `p`. The parser reads `not` as a keyword only if a name follows. `not(X)` stays an ordinary relation with the name `not`.
 
-Three programs have to be refused. Each message below is the prototype's:
+Three programs have to be refused. Each message below is the compiler's:
 
 | Program | Message |
 | --- | --- |
@@ -340,7 +340,7 @@ The engine must notice at run time. It should not stop a program that would have
 
 ### Origins
 
-A best value is often a sum with another best value of the group in it. We call the row with that value the *origin* of the new row. In our example, `d 4` was made from `b 3`, `b 3` from `c 1`, and `c 1` from `a 0`. Whoever follows the origins from a row gets a line of rows, each made from the next.
+A best value is often a sum with another best value of the group in it. We call the row with that value the *origin* of the new row. It must be the row that this value was really made from: if a step finds two values for a key, the better one also brings its own origin. In our example, `d 4` was made from `b 3`, `b 3` from `c 1`, and `c 1` from `a 0`. Whoever follows the origins from a row gets a line of rows, each made from the next.
 
 > If the same key occurs twice in such a line, the program never ends.
 
@@ -374,7 +374,7 @@ n(X, min(V + -1)) :- n(X, W), m(X, V).
 
 The first prototype noted "no value was passed on" here, and the program ran forever. The case "none" can occur only if a key or a row of a plain relation is new. That happens finitely often, as the argument requires.
 
-The check was compared with an independent evaluation of 3,000 random groups with weights of any sign. 728 of them never end. Both engines reported exactly these. It also passed 30 graphs with negative weights and without such a circle, which took 207 to 222 rounds.
+The check was compared with an independent evaluation of 3,000 random groups with weights of any sign. 722 of them never end. Both engines reported exactly these. It also passed 300 graphs with negative weights and without such a circle, which took 204 to 230 rounds. A third test reads the origins in the memory (`origins` in `test/endless.ts`): for every row, the value has to be the sum of the origin's value and the weight of an edge.
 
 The message names the circle:
 
@@ -386,10 +386,10 @@ How long it takes until the message comes, and what the check costs a program th
 
 | Program | Database | Wasm, with making the module |
 | --- | --: | --: |
-| Two nodes, as above | 4 ms | 102 ms |
-| All pairs, 100 nodes, 1,000 edges, one circle that improves | 3.2 s | 83 ms |
-| All pairs, 400 nodes, 4,000 edges, one circle that improves | not run | 400 ms |
-| A line of 20,000 edges, each -1. It ends after 20,001 rounds | 379 ms | 254 ms |
+| Two nodes, as above | 3 ms | 71 ms |
+| All pairs, 100 nodes, 1,000 edges, one circle that improves | 2.0 s | 52 ms |
+| All pairs, 400 nodes, 4,000 edges, one circle that improves | not run | 248 ms |
+| A line of 20,000 edges, each -1. It ends after 20,001 rounds | 243 ms | 160 ms |
 
 A circle of more than 8 keys is shortened. Everything stays as it was before the batch, as with every other error.
 
@@ -564,6 +564,8 @@ for each such d:
 
 The delta of d is then the whole relation, and its old view is empty. With two such goals, the first variant finds everything, and the second one is skipped because its old view is empty. So there is no second kind of rule function. The only `seed` functions in a module are those of rules without a plain goal.
 
+The first evaluation is nothing else. All relations of a group are empty, so moving `base` changes nothing, and all inputs are new. `update` treats it as one more reason to start the group again. This is also when a rule without a plain goal runs for the first time.
+
 ### Did anything change?
 
 Behind the group, the new rows have to be compared with those before the batch. Otherwise every reader would run, and every reader of a reader. `insert` prepares this. When it finds an old row and appends it again, it stores the new number at the old row. We call the new row the *heir* of the old one. `heirs` is one more array, with one word for each row: the number of the heir plus 1, or 0.
@@ -572,15 +574,12 @@ A generated function `settle r` runs when a group that started again is finished
 
 ```text
 settle r:
-  was = base before the batch
-  found = 0
-  for each row from was to base - 1 that was valid before the batch:
+  for each row from was(r) to base(r) - 1 that was valid before the batch:
     if it has no heir, or its last heir has another value:      lost(r) = 1;  return
-    found += 1
-  if found = number of valid rows from base on:                 start(r) = n
+  if size(r) = number of valid rows from base on:               start(r) = n
 ```
 
-There are three outcomes:
+`begin` has written down two numbers for it: `was`, the base before the batch, and `size`, how many rows were valid. If every one of them has an heir with its value, and there are as many valid rows as before, then they are the same rows. There are three outcomes:
 
 | Outcome | What the marks say | What readers do |
 | --- | --- | --- |
@@ -592,7 +591,7 @@ The third outcome costs more than in the database, where the delta has only the 
 
 ### The example: edge(a,d,1)
 
-d gets the distance 1 instead of 4. `reach` reads `dist`, which has lost a row, so it starts again. These are its rows and marks, as the prototype left them:
+d gets the distance 1 instead of 4. `reach` reads `dist`, which has lost a row, so it starts again. These are its rows and marks (`09-example.ts`):
 
 ```text
 before    0:d  1:b  2:c  3:a                          base 0  start 4  n 4
@@ -610,10 +609,10 @@ Moving `base` costs nothing. The group then costs as much as in a first evaluati
 
 | 30 batches, one row each | Group starts again | Median | First evaluation |
 | --- | --: | --: | --: |
-| `apart(X,Y) :- node(X), node(Y), not path(X,Y)`, 200 nodes, 400 edges | 16 times | 0.76 ms | 5.4 ms |
-| the same in the database | | 87 ms | 289 ms |
-| `reach(Y) :- reach(X), edge(X,Y), not closed(Y)`, 20,000 nodes | 30 times | 2.9 ms | 7.5 ms |
-| the same in the database | | 139 ms | 280 ms |
+| `apart(X,Y) :- node(X), node(Y), not path(X,Y)`, 200 nodes, 400 edges | 16 times | 0.82 ms | 5.3 ms |
+| the same in the database | | 82 ms | 266 ms |
+| `reach(Y) :- reach(X), edge(X,Y), not closed(Y)`, 20,000 nodes | 30 times | 2.7 ms | 6.3 ms |
+| the same in the database | | 130 ms | 271 ms |
 
 How often does it happen? In the random programs, with 1 to 3 inserted rows in a batch, 2,852 of 8,036 group runs started again, which is 35%. In 2,059 of these the group had rows before, and 1,514 of them found the same rows again.
 
@@ -667,12 +666,12 @@ The test costs one load for each row that is looked at, in best relations only.
 
 One step may find several values for a key, first 9, then 7. Nobody has seen the row with 9: it lies behind `hi`. So `insert` writes 7 over it, instead of appending a row. This is the one place where a row is changed, and no view and no version contains that row.
 
-It saves rows, and time where one step finds many values for a key:
+It saves rows in both programs, and half of the time where one step finds many values for a key:
 
 | | As designed | Always a new row |
 | --- | --: | --: |
-| All pairs, 400 nodes, 4,000 edges | 165 ms, 254,820 dead rows | 172 ms, 423,870 dead rows |
-| Two recursive goals, 150 nodes, 1,500 edges | 147 ms, 17,434 dead rows | 285 ms, 68,805 dead rows |
+| All pairs, 400 nodes, 4,000 edges | 112 ms, 254,820 dead rows | 98 ms, 423,870 dead rows |
+| Two recursive goals, 150 nodes, 1,500 edges | 85 ms, 17,434 dead rows | 170 ms, 68,805 dead rows |
 
 ### Readers
 
@@ -680,9 +679,18 @@ A reader in a later group must learn that a row was lost. If the old row is from
 
 ### Origins in linear memory
 
-Groups with `Component.improves` have one more array, `origins`, with one word for each row: the address of the row whose value is a part of this one, or 0. An address says relation and row at once. `insert r` gets it as an additional argument. A rule function knows the address of each row that it is looking at, so it costs a store. With and without origins, the two programs of the table above took the same time (165 and 166 ms, 147 and 157 ms).
+Groups with `Component.improves` have one more array, `origins`, with one word for each row: the address of the row whose value is a part of this one, or 0. An address says relation and row at once. `insert r` gets it as an additional argument. A rule function knows the address of each row that it is looking at, so it costs a store. With and without origins, the two programs of the table above took about the same time (112 and 102 ms, 85 and 87 ms). Runs of one program differ by more: the first one took between 92 and 138 ms.
 
-A row that is improved in place keeps its first origin. The first value was already better than that of the last version, so its line of origins is a real one, too.
+A row that is improved in place also gets the origin of the better value. The design first said that the old origin is good enough, because that value was better than the last version's, too. This is wrong, and it made linear memory refuse programs that end. The argument of Section 6 needs a line in which each value was made from the next. Take three weighted edges between k and n and a second way to n:
+
+```text
+one round:   k 10 gives n 11,  o 1 gives n 2        n 2 is written over n 11
+next round:  n 2 gives k 3
+with the old origin:    k 3  <-  n 2  <-  k 10      k occurs twice: "no end"
+with the right one:     k 3  <-  n 2  <-  o 1       the program ends here
+```
+
+Two of three runs with 60 long graphs each showed it. The prototype had seen only 30 such graphs, and fails for the same ones. The database never had the mistake, because it makes a new row object for each better value.
 
 `update` counts the rounds in such groups. It cannot follow the lines itself without a table for the keys. So it pauses and lets the host look:
 
@@ -727,7 +735,7 @@ It gets an even word. It can be stored, found, compared for equality and negated
 
 | Where | What happens |
 | --- | --- |
-| A constant in a sum of the program | `lower` throws: `p: linear memory computes with integers from -1073741824 to 1073741823, and not with 5000000000` |
+| A constant in a sum of the program | `lower` throws: `p: 5000000000 is too large for linear memory, which computes with integers from …` |
 | A row of a batch, and nobody adds the value | nothing special |
 | A row of a batch, and a rule adds the value | the batch fails: `dist: 1099511627776 is too large for linear memory, which computes with integers from …` |
 | Two values fit and their sum does not | the batch fails: `dist: a sum is too large for linear memory, which computes with …` |
@@ -740,12 +748,14 @@ This is the only difference in meaning between the two engines. It is never sile
 
 A rule function tests the lowest bit of an operand if it comes from an ordinary column. An operand from a best relation has been a sum before, so it is an integer. Constants were tested by the compiler.
 
+The sum is computed when all goals of the rule hold, the negated ones, too. So `p(X, min(C + 1)) :- w(X, Y, C), not c(Y).` may meet a symbol in a row that `c` excludes. This does not depend on the order in which the plan visits the goals. The textbook's evaluator computes first and tests the negated goals afterwards, so it fails there. The random comparison counts these programs and compares them only with a new database.
+
 ### How a failure gets out
 
 A rule function that cannot go on stores two numbers in globals and executes `unreachable`:
 
 ```text
-fault = 2 * (number of the rule + 1) + why     why: 0 = no integer, 1 = too large
+fault = 2 * (number of the relation + 1) + why     why: 0 = no integer, 1 = too large
 word  = the word that is the problem
 ```
 
@@ -769,7 +779,8 @@ The host reads them after the trap and makes the same message as the database.
       if old >= base:
         if r is no best relation:         return 0
         if the value is not better:       return 0
-        if old >= hi:                     value(old) = value;  return 1
+        if old >= hi:
+          value(old) = value;  origins[old] = origin;  return 1
         replaced += 1
         if old < start:                   lost = 1
       heirs[old] = n + 1
@@ -799,10 +810,11 @@ The host reads them after the trap and makes the same message as the database.
 
 * restore {r} (count)                                  as today
 * begin (first)
-    for each relation:  advance;  start = n;  was = base;  lost = 0
-    fault = 0;  paused = 0
+    for each relation:  advance;  start = n;  was = base;  size = valid rows;  lost = 0
+    first = the argument;  fault = 0;  paused = 0
 * update (patience) -> 0, or the number of the group that has paused
-* size of {r}, base of {r}, replaced of {r}, fault, word            read a global
+* size of {r}, base of {r}, fault, word            read a global
+* valid of {r} = n - base - replaced               only for relations that can lose rows
 ```
 
 A module for a program without `not` and best values has none of the lines that are marked "only for", and neither `base` nor `heirs`.
@@ -815,15 +827,15 @@ update(patience):
   for each group g, in order:
     if paused in a later group:                   continue
     if paused in g:                               go on at (*)
-    if g can start again, and this is not the first evaluation, and
-       (lost(d) for some d that g reads, or start(d) != hi(d) for some d that g negates):
-      for each relation r of g:                   base(r) = start(r);  replaced(r) = 0
+    if this is the first evaluation, or lost(d) for some d that g reads,
+       or start(d) != hi(d) for some d that g negates:
+      for each r of g that can lose rows:         base(r) = start(r);  replaced(r) = 0
       for each d that g reads in a plain goal:    save start(d);  start(d) = base(d)
       run the seed variants of rules without plain goals
       run the insert variants
       for each such d:                            restore start(d)
     else:
-      run the insert variants         (in the first evaluation also those seed variants)
+      run the insert variants
     advance the relations of g
     if g is recursive:
  (*)  while lo(r) != hi(r) for some r of g:
@@ -874,7 +886,7 @@ function* valid(memory, { heirs }, { base, end }, from = base) {
 }
 ```
 
-After a batch the host reads `size of`, `base of` and `replaced of` for each relation. `size` is `end - base - replaced`.
+After a batch the host reads `size of` for each relation, which is the end, and `base of` and `valid of` for those that can lose rows.
 
 **A snapshot** is an extent and a memory. It is read when `rows()` is called for the first time, as today. That can be many batches later. By then the group may have started again, and rows may have been replaced. The snapshot still finds its rows: they have not moved, `base` and `end` are its own, and heirs with a number above `end` do not count.
 
@@ -909,7 +921,7 @@ A trap has one of three reasons, and an error of the check is a fourth case:
 
 An endless sum can become too large before the first pause, because two recursive goals double it in each round. So before the host says "too large", it follows the origins once.
 
-After an error, the rows of the last version are intact, and the instance is not used for updates any more. This is what phase 1 does already: `#clean` stays false, and the next batch begins with a new instance and a copy of the valid rows.
+After an error, the rows of the last version are intact, and the instance is not used for updates any more. This is what phase 1 does already: `#clean` stays false, and the next batch begins with a new instance and a copy of the valid rows. What is new is where it comes from. An `Instance` has a function `again()` that makes another one from the same compiled module. So a batch after a failure compiles nothing.
 
 ### Growth, and leaving dead rows behind
 
@@ -931,20 +943,19 @@ The module's bytes are kept, so an instance without growth does not need the gen
 
 | Batches | Dead rows | Improve all | One more edge | A rule that reads all distances |
 | --: | --: | --: | --: | --: |
-| 0 | 0 |  | 7.1 µs | 5.3 µs |
-| 1 | 1,022 | 115 µs | 6.7 µs | 8.2 µs |
-| 10 | 10,556 | 153 µs | 9.7 µs | 24.7 µs |
-| 100 | 109,676 | 85 µs | 6.4 µs | 102 µs |
-| 1,000 | 1,138,676 | 88 µs | 20.6 µs | 1,105 µs |
+| 1 | 1,022 | 164 µs | 8.8 µs | 7.8 µs |
+| 10 | 10,556 | 74 µs | 6.9 µs | 16.5 µs |
+| 100 | 109,676 | 84 µs | 5.7 µs | 122 µs |
+| 1,000 | 1,138,676 | 89 µs | 17.2 µs | 1,005 µs |
 
 The updates that improve everything do not get slower themselves. An index chain gets longer only for a key whose own value was improved often. A step that reads the whole relation has to pass every dead row. So the host leaves dead rows behind earlier: *before a batch, if a relation has more dead rows than valid ones, and more than 65,536*. This is one condition in front of code that exists for failed batches. The same measurement with it:
 
 | Batches | Dead rows | Improve all | One more edge | A rule that reads all distances |
 | --: | --: | --: | --: | --: |
-| 100 | 42,028 | 65 µs | 6.5 µs | 37 µs |
-| 1,000 | 56,252 | 81 µs | 6.6 µs | 69 µs |
+| 100 | 43,134 | 35 µs | 3.2 µs | 37 µs |
+| 1,000 | 8,036 | 62 µs | 5.5 µs | 14 µs |
 
-In 1,000 batches with about a million replaced rows, this happened 16 times. Such a batch took 17 ms instead of 0.1 ms. Copying is paid for by the batches that made the dead rows: there are always more dead rows than rows to copy.
+In 1,000 batches with about a million replaced rows, this happened 17 times. Such a batch took 18 ms instead of 0.1 ms. Copying is paid for by the batches that made the dead rows: there are always more dead rows than rows to copy.
 
 **Key points**
 
@@ -995,10 +1006,10 @@ A question about a best relation itself, like `dist(b, ?)`, is answered from the
 | --- | --- | --- |
 | A negated best relation | `has` compares the whole row. A replaced row or a new one makes the group start again | random programs, one directed case |
 | Best values over a negated relation: `dist(Y, min(C + W)) :- dist(X, C), edge(X, Y, W), not closed(Y).` | The group of `dist` can start again. `settle` compares the last heirs | random programs |
-| Origins behind a restart | The `insert` variants give no origin, so no line reaches the rows before | random groups that never end |
+| Origins behind a restart | The `insert` variants give no origin, so no line reaches the rows before | random programs |
 | With questions | Whole relations, Section 14 | two questions for each random program |
-| Growth while a group starts again | The batch begins again in a new instance, from the last version | every random program also runs with room for 4 rows |
-| Removal in the database | An input loses rows, so its readers start again, as today | three batches with removals for each random program |
+| Growth while a group starts again | The batch begins again in a new instance, from the last version | every random program also runs with room for 8 rows |
+| Removal in the database | An input loses rows, so its readers start again, as today | two batches with removals for each random program |
 
 A removal in linear memory is refused as today, by the types and at run time. That is package D6. It can use what is built here: a removed row is a dead row without a real heir.
 
@@ -1054,7 +1065,7 @@ export interface Area extends Predicate {                          // mid.ts
   readonly rows: number;
   /** One word for each row, if rows can be lost: the number of its heir, from 1. */
   readonly heirs?: number;
-  /** One word for each row, if `improves`: the address of its origin, or 0. */
+  /** If its group `improves`: for each row of a best relation, the address of its origin. */
   readonly origins?: number;
 }
 export interface Lowered {
@@ -1063,10 +1074,6 @@ export interface Lowered {
   readonly relations: readonly Area[];
   readonly constants: readonly Value[];
   readonly facts: readonly Fact[];
-  /** by rule ID: for messages about sums */
-  readonly rules: readonly Rule[];
-  /** the relations of each group, by ID */
-  readonly groups: readonly (readonly number[])[];
   resized(rows: Room): Lowered;
 }
 export interface LinearReport {                                    // linear.ts
@@ -1083,7 +1090,7 @@ export interface LinearReport {                                    // linear.ts
 }
 ```
 
-`LinearReport.relations[].added` goes away, and `dead` comes. `added` was a subtraction. For a relation that can lose rows it would need a walk through all of them in every batch, whether somebody asks or not. `changes(name).added.length` says the same on demand. This breaks one line of the README and one test. Another test counts how often a module is built. It expects a new one after a batch that failed, and the design now takes a new instance of the same module.
+`LinearReport.relations[].added` goes away, and `dead` comes. `added` was a subtraction. For a relation that can lose rows it would need a walk through all of them in every batch, whether somebody asks or not. `changes(name).added.length` says the same on demand. This breaks one line of the README and one test. Another test counts how often a module is built. It expected a new one after a batch that failed, and now a new instance of the same module is enough.
 
 `open`, `apply`, `relation`, `changes` and the options stay as they are. `changes(name).removed` can now have rows.
 
@@ -1099,11 +1106,11 @@ db.changes('reach').removed;        // []
 
 ### apps/hm
 
-`examples/allocate.ts` compiles three positive rules and opens a database. Nothing changes. Its tests pass with the prototype (33 tests), and its plans are the same with every strategy.
+`examples/allocate.ts` compiles three positive rules and opens a database. Nothing changes. Its tests pass (33 tests), and its plans are the same with every strategy.
 
 ### apps/sqlite
 
-This app takes `program` and makes SQLite bytecode, WebAssembly or an SQL statement from it. It reads the plans itself. If it is not told about the new fields, it gives wrong answers without an error. We ran it with the prototype:
+This app takes `program` and makes SQLite bytecode, WebAssembly or an SQL statement from it. It reads the plans itself. If it is not told about the new fields, it gives wrong answers without an error. Before this ticket's change to it:
 
 | Program | `toSql` | `lower` |
 | --- | --- | --- |
@@ -1117,11 +1124,11 @@ apps/sqlite compiles positive rules only, and a rule for p negates closed
 apps/sqlite compiles positive rules only, and dist keeps the min of its last column
 ```
 
-`toSql` throws a `NotSql`, as it does for other rules that no statement can say. The existing tests of the app pass with the prototype (21 tests).
+`toSql` throws a `NotSql`, as it does for other rules that no statement can say. The existing tests of the app pass unchanged (21 tests), and one is new.
 
 ### Programs without the new features
 
-They must not pay. `11-unchanged.ts` compares the prototype with `apps/datalog` for 303 programs: the plans, the reports, the rows and their order, the changes, and the generated functions. All are the same, except for the fields that are new, the numbers of global variables, the words of symbols (2k instead of k), and the functions `begin` and `update`, which have an argument now. The modules are 3% larger, because there are eight globals for a relation instead of four, and some empty blocks.
+They must not pay. `11-unchanged.ts` compares the finished code with the app before it for 303 programs: the plans, the reports, the rows and their order, the changes, and the generated functions. All are the same, except for the fields that are new, the numbers of global variables, the words of symbols (2k instead of k), and the functions `begin` and `update`, which have an argument now. The modules are 3% larger, because there are nine globals for a relation instead of four, and some empty blocks.
 
 ## 18. Implementation steps
 
@@ -1129,13 +1136,13 @@ Each step ends with passing tests and a commit. Tests come before the code that 
 
 | Step | Files | What to do |
 | --- | --- | --- |
-| 1. The comparison | `test/random.ts`, new `test/reference.ts` | Random programs with `not`, `min` and `max` from `scripts/random-programs.ts`. `Strata.evaluate` from the workspace package `@go-go-golems/ctk-logic-textbook/engines`, as `apps/prolog/test/reference.ts` loads its reference |
+| 1. The comparison | `test/random.ts`, new `test/reference.ts` | Random programs with `not`, `min` and `max`, as in `scripts/random-programs.ts`. `Strata.evaluate` from the workspace package `@go-go-golems/ctk-logic-textbook/engines`, as `apps/prolog/test/reference.ts` loads its reference |
 | 2. D3, the compiler | `parser.ts`, `resolve.ts`, `components.ts`, `plan.ts` | Section 4. Each refusal has a test with its message |
 | 3. D3, the database | `execute.ts`, `incremental.ts` | `absent` in `join`, `negated` as a reason for a rebuild. Comparison with `Strata` and with new databases |
 | 4. D3, questions | `demand.ts` | `whole`, and `ask` rules without early tests |
 | 5. D3, linear memory | `mid.ts`, `linear.ts` | `base`, `heirs`, `has`, `settle`, the new `update`; extents, `valid`, `changes`, `dead` in the report. Rows, changes, snapshots and matches |
 | 6. D4, the compiler | the same four, `constants.ts` | `min(…)`, `Rule.sum`, `steady`, `passes`, `improves`. Words 2n + 1 |
-| 7. D4, the database | `relation.ts`, `execute.ts`, `incremental.ts` | `holder` and `covers`, `lost`, the undo list, origins and the check |
+| 7. D4, the database | `relation.ts`, `execute.ts`, `incremental.ts`, new `origins.ts` | `holder` and `covers`, `lost`, the undo list, origins and the check |
 | 8. D4, linear memory | `mid.ts`, `linear.ts` | Heirs of better values, in place, sums and faults, origins and pauses, new instances for dead rows |
 | 9. Other apps | `apps/sqlite/src/lower.ts`, `sql.ts` | The refusals of Section 17, with tests |
 | 10. Around it | `README.md`, an example with distances, `.gate.d/10-suites-packages.ts`, the planner's fixtures | The language, what is refused, the limits of linear memory. New test counts, `npm run plans:update -w tools/gate` |
@@ -1149,9 +1156,10 @@ Details that are easy to get wrong:
 - **Step 7, undo.** Write down the step that undoes before the change is made. The change may be the one that throws.
 - **Step 8, views.** A dead row is tested against `hi`, also in the old view.
 - **Step 8, faults.** Look at `fault` before asking whether a relation is full. Both can be true.
-- **Step 8, origins.** `restore` has no origins and passes 0.
+- **Step 8, origins.** `restore` has no origins and passes 0. A better value in place stores its origin, too.
+- **Step 8, a relation without key columns.** Then nothing leads to the block `other` of `search`, and the block must not exist (T14).
 
-The prototype can be read beside this. `diff -r apps/datalog/src <ticket>/scripts/prototype` shows all changes: 655 new lines and 174 that go away.
+The prototype in `scripts/prototype` shows how the design was tried. The finished code differs from it in names, in the first evaluation, and in the two mistakes that the review and the last comparison found.
 
 ## 19. Test plan
 
@@ -1162,40 +1170,46 @@ The prototype can be read beside this. `diff -r apps/datalog/src <ticket>/script
 | The database | `Strata.evaluate` from Chapter 15 of the textbook, which has `not`, `min` and `max` and shares no code with the app |
 | The database after a batch, also with removals | A new database with the same facts, inserted in one batch |
 | Linear memory | The database after the same batch: rows, changes, sizes, and the number of matches |
-| Linear memory with room for 4 rows | The same |
+| Linear memory with room for 8 rows | The same |
 | Snapshots | The rows that they had when they were taken, read at the end |
 | Questions, in both engines | The rows of the whole program that fit |
 | "Improves without end" | Naive evaluation with a limit that is large enough (Section 6) |
-| Distances | A shortest-path loop in the test |
+| All distances of a graph, with negative weights | Three loops in the test, through batches that add edges, and then ones that also remove some |
+| The origins in linear memory | Each value has to be the sum of its origin's value and a weight |
 
-In 3,884 batches the comparison counted matches. They are equal, except in 64 batches with the case of Section 9, where linear memory may have more. The test allows more only if a relation started again and only gained rows.
+In 3,884 batches the comparison with the prototype counted matches. They are equal, except in 64 batches with the case of Section 9, where linear memory may have more. The test allows more only if a relation started again and only gained rows.
 
 ### What random programs do not find
 
-We planted 45 mistakes in the prototype, one at a time (`12-mistakes.py`). All are noticed now. The way there says something about the tests:
+We planted 45 mistakes in the prototype, one at a time (`12-mistakes.py`), and 70 in the finished code (`14-mistakes-in-the-app.py`). All are noticed now. The way there says something about the tests:
 
 - *The first generator was too weak.* It passed more than 1,100 programs while one of the planted mistakes was a real one, `settle` for the first relation only. Nearly every group had a negated goal, so it started again in any case. Values rarely improved twice. The generator now varies how much of `not` a program has, and most best relations get rules that walk along weighted edges.
 - *A time limit is no proof.* In one run, five mistakes were "noticed" because the machine was busy and a script did not end in 45 seconds.
-- *Two mistakes were none.* Leaving out the origin of a row that is improved in place, and advancing the inputs a second time after a pause, changed no result. Both lines were removed from the design.
+- *A test can look at the wrong thing.* The directed test for circles opened both databases in one call. The error always came from the first one, so linear memory was never asked. Four planted mistakes showed it, after the script had begun to report random and directed tests separately.
+- *One mistake was none.* Advancing the inputs a second time after a pause changes no result. The line was removed from the design.
+- *One mistake was taken for none.* Leaving out the origin of a row that is improved in place changed no result of any test, so the line was removed, too. It was needed (Section 10). A test that notices nothing shows that the tests are weak or that the line is superfluous, and an argument has to decide which. Now the origins themselves are tested. In 40 of 60 random graphs one of them is wrong without the line.
 
 ### The tests
 
 | | Test | Checks |
 | --- | --- | --- |
 | T1 | Each refusal of Sections 4 and 5 | The message. For each, a similar program that is accepted |
-| T2 | Random programs | The comparisons above, both engines, every strategy. 25 programs in `npm test`, 1,000 with `npm run fuzz` |
-| T3 | The example of this guide | Rows, changes, modes and matches of three batches |
+| T2 | Random programs | The comparisons above, both engines, every strategy. 30 to 250 programs of each kind in `npm test`, more with `npm run fuzz` |
+| T3 | The example of this guide | Rows, changes, modes and matches of three batches. It is also `examples/distances.ts` |
 | T4 | The spread of a restart | `alone` does not run when `reach` has the same rows again |
 | T5 | A group with an empty relation starts again | The case of Section 12 |
 | T6 | Failures | A symbol, a text, a sum and an integer that do not fit, a circle. State, version, changes and old snapshots as before; the next batch is right. Also with a group that has started again before the failure |
-| T7 | Never-ending programs | Random groups beside the naive evaluation; the two rules of Section 6; long graphs with negative weights |
+| T7 | Never-ending programs | Random groups beside the naive evaluation; the two rules of Section 6; an update with 200 rounds, in which linear memory pauses |
 | T8 | Words | The largest and the smallest integer in sums, both ways. Large integers as names |
 | T9 | `not` on a best relation | (b,2) and (b,5) are absent, (b,3) is not |
-| T10 | Questions | Random, and the directed cases with negated and best relations |
+| T10 | Questions | Random, and the directed cases with negated and best relations, among them a negated relation that reads another derived one |
 | T11 | Dead rows | A new instance is made when there are more than 65,536, and not for every batch. Counted, not timed |
 | T12 | Programs without the new features | The plans that existing tests pin, and the matches of the four workloads |
 | T13 | `apps/sqlite` | Both refusals, in both ways to compile |
-| T14 | A best relation without a key, `p(min(C)) :- s(X, C).` | Rows, a better value, a restart, growth, in both engines. The random programs contain it, too. The prototype makes an invalid module for it: without key columns, nothing leads to the block `other` of `search` |
+| T14 | A best relation without a key, `p(min(C)) :- s(X, C).` | Rows, a better value, a restart, growth, in both engines. The random programs contain it, too. The prototype made an invalid module for it |
+| T15 | A sum in a rule with a negated goal | A symbol in an excluded row is no error |
+| T16 | Origins | Each value of a random graph is the sum of its origin's value and a weight. A graph in which a value is improved in place just before the check at round 64 |
+| T17 | Two goals on a best relation of the same group | The matches of both engines, with every strategy. A row that the delta has replaced must not appear in the old view |
 
 Following AGENTS.md, all tests run with toolkit checks off and on.
 
@@ -1236,9 +1250,9 @@ Following AGENTS.md, all tests run with toolkit checks off and on.
 
 **Risks.**
 
-- *An update can be as expensive as a first evaluation.* This is by design until D5 and D6. The README must say which updates are cheap: insertions into relations that no rule negates, directly or indirectly, and that improve no value which another group reads.
+- *An update can be as expensive as a first evaluation.* This is by design until D5 and D6. The README says which updates are cheap: insertions into relations that no rule negates, directly or indirectly, and that improve no value which another group reads.
 - *A snapshot keeps its instance alive.* New instances are more frequent now, because dead rows are left behind. A program that keeps many old snapshots keeps many memories.
-- *The database is slow for all pairs.* 4 million matches take 17.6 s. The reference is not meant for this size. The README should send such programs to linear memory.
+- *The database is slow for all pairs.* 4 million matches take 10 s. The reference is not meant for this size. The README sends such programs to linear memory.
 - *The check for circles needs memory in the database.* From round 32 on, it keeps an object for each new row of an improving group until the batch ends.
 
 **Questions for the review.** All four proposals were accepted on 2026-12-24.
@@ -1274,7 +1288,7 @@ Three statements in the parent documents need a correction:
 
 ## 23. Evidence
 
-The scripts are in the ticket's `scripts/`, their output is in `sources/`. All run from the root of the repository with `node --conditions=ctk-source <script>`.
+The scripts are in the ticket's `scripts/`, their output is in `sources/`. Files 02 to 14 come from the prototype. The times in this guide come from the finished code, in `16-finished-code.txt`, and its rows and matches are those of the prototype. All run from the root of the repository with `node --conditions=ctk-source <script>`.
 
 | Script | Output | Used in |
 | --- | --- | --- |
@@ -1291,10 +1305,15 @@ The scripts are in the ticket's `scripts/`, their output is in `sources/`. All r
 | `11-unchanged.ts` | `12-unchanged.txt` | Section 17 |
 | `12-mistakes.py` | `13-mistakes.txt` | Section 19 |
 | `13-variants.ts` | `14-variants.txt` | Section 10 |
+| `14-mistakes-in-the-app.py` | `15-mistakes-in-the-app.txt` | Section 19 |
+| `15-with-the-finished-code.py`: 03 to 06, 09 to 11 and 13 with `apps/datalog/src` | `16-finished-code.txt` | All times, Sections 1, 6, 9, 10, 13 and 17 |
+| the same with 08; `npm run fuzz`; the coordinator's naive evaluation | `17-random-finished.txt` | Section 6 and below |
 
-**The random programs.** 971 programs with 4,231 negated goals and 6,208 rules with best values, 3,884 batches of insertions, 2,907 batches with removals, 1,942 questions of which 948 have answers, and 7,055 growths. 63 programs were refused by the compiler, and the reference refuses each of them, too.
+**The random programs, finished code.** `npm run fuzz` with the seeds 201 and 202 (150 programs of each kind) and 301 and 302 (350 of each kind) found no difference. The database was compared with a new one and with the textbook for 1,000 programs with `not`, 943 with best values and 951 with both, linear memory with the database for about as many. 700 graphs with negative weights were compared with three loops, in 5,600 batches. The coordinator's evaluator, which shares nothing with any of this, found no difference in 940 programs with 5,424 batches.
 
-**How far to trust the times.** They were measured on a laptop with Node 24.18 while other work was running. The same measurement varied by up to a factor of two between runs. Differences below about 20% mean nothing here. Counted rows and matches do not have this problem, and the decisions rest on them wherever possible.
+**The random programs, prototype.** 971 programs with 4,231 negated goals and 6,208 rules with best values, 3,884 batches of insertions, 2,907 batches with removals, 1,942 questions of which 948 have answers, and 7,055 growths. 63 programs were refused by the compiler, and the reference refuses each of them, too.
+
+**How far to trust the times.** They were measured on a laptop with Node 24.18 while other work was running. The same measurement varied by up to a factor of three between runs, depending on that work. Differences below about 20% mean nothing here. Counted rows and matches do not have this problem, and the decisions rest on them wherever possible.
 
 **What was not measured.** The time that `heirs` costs in a loop over a best relation, separately from everything else. The time for `settle`, separately from computing the group. The memory of the database while it keeps origins.
 
@@ -1307,12 +1326,13 @@ The scripts are in the ticket's `scripts/`, their output is in `sources/`. All r
 | `src/components.ts` | Groups in order, the refusals inside a group | steps 2, 6 |
 | `src/plan.ts` | Strategies, `variants`, `JoinStep`, `Plan` | steps 2, 6 |
 | `src/relation.ts` | Rows, holders and indexes of the database | step 7 |
-| `src/execute.ts` | `join`, `evaluate`, the check for circles | steps 3, 7 |
+| `src/execute.ts` | `join`, `evaluate` | steps 3, 7 |
 | `src/incremental.ts` | `Database`, `apply`, `#materialize`, the undo list | steps 3, 7 |
 | `src/demand.ts` | `withQuestion`, `whole` | step 4 |
 | `src/constants.ts` | Words, `LEAST`, `MOST` | step 6 |
 | `src/mid.ts` | `lower` and all generated functions | steps 5, 8 |
 | `src/linear.ts` | `LinearDatabase`: versions, changes, failures, growth | steps 5, 8 |
+| `src/origins.ts` | `Origin`, `endless`: the check for circles and its message, for both engines | step 7 |
 | `src/batch.ts`, `src/index.ts` | The batch recorder, the stage graph | |
 
 | Elsewhere | What it has |

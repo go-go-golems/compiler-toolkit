@@ -78,7 +78,7 @@ console.log(map.changes('dist').removed); // [ [ 'd', 4n ] ]
 
 **`not p(X)`** holds if `p` has no such row. Every variable in it needs a value from another goal of the rule. To say that X has no edge at all, write `has(X) :- edge(X, Y).` and negate `has(X)`. `p` has to be finished before the rule is used, so no relation may depend on its own negation.
 
-**`min(C + W)`** and `max(…)` stand in the last column of a head. The relation keeps one row for each combination of the other columns, the one with the best value. All rules of the relation have to say the same, `min` or `max`. The operands are integers and variables, and a variable that is no integer when the rule runs is an error.
+**`min(C + W)`** and `max(…)` stand in the last column of a head. The relation keeps one row for each combination of the other columns, the one with the best value. All rules of the relation have to say the same, `min` or `max`. The operands are integers and variables. If all goals of a rule hold and such a variable is no integer, that is an error.
 
 Rules of the same recursive group see values that are not final yet. They may ignore such a value, or add to it for the same kind of best value. Everything else is refused with a reason, such as `a rule of p asks for one exact value, while the min of p can still change`. When the group is finished, its values are ordinary columns.
 
@@ -178,7 +178,7 @@ console.table(linear.report.relations); // name, rows, dead, room
 - **Snapshots** read their rows from linear memory when `rows()` is called. A snapshot that you keep also keeps the memory it reads from, even after a growth.
 - **Options.** `open(lowered, { engine: 'mid' })` runs on Mid's interpreter. `plan` takes passes such as `mid.standard`. They made no measurable difference to WebAssembly here.
 
-`npm run -s speed -w apps/datalog` compares the two databases on four programs. One example is reachability in a graph with 1,000 nodes and 2,000 edges, which has 671,577 rows. On a laptop with other work running, the first evaluation took 5 to 9 s in the database and 0.1 to 0.2 s in generated code. After that, one more edge took 2 to 3 ms and 0.1 to 0.2 ms. Building the module and reading all rows back as strings costs more than the evaluation. So linear memory pays off for large results and for many updates.
+`npm run -s speed -w apps/datalog` compares the two databases on four programs. One example is reachability in a graph with 1,000 nodes and 2,000 edges, which has 671,577 rows. On a laptop with other work running, the first evaluation took 5 to 9 s in the database and 0.1 to 0.2 s in generated code. After that, one more edge took 2 to 3 ms and 0.1 to 0.2 ms. Building the module and reading all rows back as strings costs more than the evaluation. So linear memory pays off for large results and for many updates. The same holds for best values: all distances between 400 nodes with 4,000 edges are 4.1 million matches, and took 10 s in the database and 0.1 s in generated code.
 
 `npm run -s fuzz -w apps/datalog -- [seed] [programs]` compares random programs and batches with new databases: rows, changes and the number of matches.
 

@@ -21,10 +21,10 @@ WhenToUse: At the start of a review or of the implementation
 
 This ticket builds packages D3 and D4 of the [roadmap](../../23/CTK-LOGIC-002--logic-engines-on-mid-roadmap/ROADMAP.md). D3 adds negated goals, `alone(X) :- node(X), not reach(X).` D4 adds relations that keep one value for each key, `dist(Y, min(C + W)) :- dist(X, C), edge(X, Y, W).` Both have to work in the database, in linear memory, in updates and with questions.
 
-**Status:** the design guide is written and waits for the review. A prototype of both packages is in `scripts/prototype/`. Nothing in `apps/` has changed.
+**Status:** both packages are built in `apps/datalog`, and `apps/sqlite` refuses them. The code waits for its review. The prototype of the design step is still in `scripts/prototype/`.
 
-- [Design and implementation guide](design-doc/01-datalog-negation-and-best-values-design-and-implementation-guide.md): start here. Section 21 has the questions for the review.
-- [Diary](log/01-diary.md): what was tried and what failed, among it two mistakes that random programs did not find.
+- [Design and implementation guide](design-doc/01-datalog-negation-and-best-values-design-and-implementation-guide.md): start here. Section 9 has the restart of a group, Section 10 better values, Section 6 the check for programs that never end.
+- [Diary](log/01-diary.md): what was tried and what failed, among it three mistakes that random programs did not find at first.
 - [Tasks](tasks.md) and [changelog](changelog.md)
 - [Brief](sources/01-brief.md)
 - [scripts](scripts/) and [sources](sources/): the experiments and their output. The guide's Section 23 connects them.

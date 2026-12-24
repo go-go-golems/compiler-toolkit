@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { engines, naming, optimize, prolog, readGoal, solutions, writeq } from '../src/index.ts';
 import type { Compiled, Engine, Options, Term } from '../src/index.ts';
-import { BAR, cmp, IMM, LIS, STR, variable } from '../src/cells.ts';
+import { BAR, cmp, CUT, IMM, LIS, STR, variable } from '../src/cells.ts';
 import { args, keyOf } from '../src/clauses.ts';
 import { TABLES } from '../src/machine.ts';
 import { HASHED, ROW, STATE, TABLE, WAIT } from '../src/tables.ts';
@@ -30,7 +30,7 @@ export function tablesOf(compiled: Compiled, engine: Engine): Tables {
   const blocks = new Set<number>(), block = (x: number, what: string) => { assert(x >= at.store && x < at.readers && !blocks.has(x), `${what} at ${x}`); blocks.add(x); return x + (word(x) & ~1); };
   /** a term in the block that ends at `end` */
   const term = (cell: number, from: number, end: number): Term => {
-    if ((cell & 15) === BAR) return variable(`#${(cell >>> 4) - 1}`);
+    if ((cell & 15) === BAR && cell !== CUT) return variable(`#${(cell >>> 4) - 1}`);
     if ((cell & 3) === IMM) { const t = symbols.read(dv, cell); return t; }
     const a = cell & ~3, tag = cell & 3;
     assert(tag !== 0, 'a variable in a table is a number');

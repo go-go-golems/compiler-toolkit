@@ -15,6 +15,9 @@ const MISTAKES: [string, Change[]][] = [
   ['rows: an equal row is not looked for', [['tables.ts', "    search(c, rows, hash, x => c.call(f.same, x, list), known, thrown);\n", "    search(c, rows, hash, () => c.i(0), known, thrown);\n"]]],
   ['rows: larger buckets are not filled from the smaller ones', [['tables.ts', "    c.loop('bucket', [from], ([a], out) => {\n      c.branchOut(c.eq(a, end), out);\n      c.loop('item'", "    c.loop('bucket', [from], ([a], out) => {\n      c.branchOut(c.i(1), out); void end;\n      c.loop('item'"]]],
   ['rows: a row with variables is given as it stands in the store', [['tables.ts', "c.need(c.eq(c.tag(x), IMM), terms); c.branchOut(isNumber(c, x), terms); return", "c.need(c.eq(c.tag(x), IMM), terms); return"]]],
+  // the constant for a cut (found by the review)
+  ['cut: in a table it is taken for a variable with a number', [['machine.ts', "c.b['i32.lt_u'](c.add(x, -CUT - 1), c.i((at.heap << 2) - CUT - 1))", "c.b['i32.lt_u'](x, c.i(at.heap << 2))"]]],
+  ['cut: a goal of this kind is taken for a name', [['machine.ts', "c.eq(c.b['i32.and'](x, c.i(7)), INT);", "c.eq(c.b['i32.and'](x, c.i(15)), INT);"]]],
   // goals that wait
   ['waiting: `turn` stays where it is if the table is on the agenda', [['tables.ts', "    c.store(t, c.load(t, TABLE.waiting), TABLE.turn);\n    when(c, c.b['i32.eqz'](c.load(t, TABLE.agenda)), () => { c.store", "    when(c, c.b['i32.eqz'](c.load(t, TABLE.agenda)), () => { c.store(t, c.load(t, TABLE.waiting), TABLE.turn); c.store"]]],
   ['waiting: the rows that are there already are not given', [['tables.ts', "['cursor', c.add(t, TABLE.first)]", "['cursor', c.load(t, TABLE.end)]"]]],
@@ -38,7 +41,7 @@ const MISTAKES: [string, Change[]][] = [
   ['room: nobody looks whether there is room for a row of a complete table', [['compile.ts', "        room(row);\n", ""]]],
   ['room: nobody looks whether there is room for the copy of the question', [['compile.ts', "return ask(c, s.h, c.add(c.load(table, REC.size), b['i32.mul'](c.load(table, TABLE.vars), c.i(12))), full);", "void table; return;"]]],
 ];
-const TESTS = ['the work on a circle', 'are forgotten', 'is refused', 'leader', 'an error ends', 'any term', 'large questions', 'path in four', 'random programs'];
+const TESTS = ['the work on a circle', 'are forgotten', 'is refused', 'leader', 'an error ends', 'any term', 'goal with a cut', 'large questions', 'path in four', 'random programs'];
 type Result = 'right' | 'wrong' | 'stopped';
 const [part = '0/1', only = ''] = process.argv.slice(2), [k, parts] = part.split('/').map(Number);
 const app = fileURLToPath(new URL('../../../../../../apps/prolog/', import.meta.url)), git = (...args: string[]) => execFileSync('git', ['-C', app, ...args], { encoding: 'utf8' }).trim();

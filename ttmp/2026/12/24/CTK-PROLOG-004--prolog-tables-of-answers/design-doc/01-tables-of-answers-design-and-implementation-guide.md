@@ -214,14 +214,16 @@ The unification with a Ball that does not fit may have given values to some vari
 
 `$measure` knows how many bytes the list needs. If the heap has no room for them, the machine does what `call/1` does in this case: it asks for so many bytes, makes the call of `shift/1` again, and the heap test at its entry collects.
 
-**What a word of the kind `1111` is.** Its other 28 bits are an address `p` divided by 4. The range of `p` says which of its uses it is, and one place in `machine.ts` has these ranges:
+**What a word of the kind `1111` is.** Its other 28 bits are an address `p` divided by 4. The range of `p` says which of its uses it is. `isBarrier` and `isNumbered` in `machine.ts` test for a range, and nobody else tests for this kind alone:
 
 | `p` | Meaning | Where such a word can stand |
 | --- | --- | --- |
-| 0 | CUT, a barrier in a frame | in Rest and in stored waiting goals |
+| 0 | CUT, a barrier in a frame | in Rest, and so in every term that has it: in questions, rows and waiting goals, too |
 | 4 to the beginning of the heap | #n, the variable number n in a question or a row: `p = 4 (n + 1)` | in the store, and in the heap during one machine function |
 | in the heap | free for CTK-PROLOG-005: a variable with goals that wait for its value | |
 | in the choice area | a barrier | in environments and arguments |
+
+CUT and the numbers can stand side by side in one row, for example in `t(R) :- reset(q, b, R)`, where Rest has a cut and variables. So whoever brings a row into the heap has to tell them apart. For the built-in predicates CUT is a constant that is no name: `atomic(C)` is true, `atom(C)` is not, and `call(C)` is `type_error(callable, C)`. A frame is meant to be called as it was made. A program can take one apart with `=../2` and build another one with a different word in the place of CUT. `$resume` checks the functor, the slot and the number of words, and not what each word is, so the cut in this frame then goes to a wrong address, and the run ends with a trap. A check would need the positions of the barriers in the record.
 
 The heap begins at 64 KB or higher, so a question or a row can have 16,383 different variables. One with more throws `representation_error(table_variables)`.
 
@@ -527,7 +529,7 @@ A cut cannot end an evaluation. A cut inside of it goes back to a choice point t
 
 - `$complete` gives back the waiting goals of all tables of the group and their buckets. The rows and the question stay.
 - `$abandon` gives back everything of the tables that are given up.
-- `abolish_all_tables/0` gives back complete tables. Open ones stay, since an evaluation is at work. A call may still be reading a complete one: then its choice point is one of `'$row'/3`, and the third argument is the table. The function walks through the choice points and marks these tables. A marked one is forgotten, so the next question is evaluated anew, but its memory is given back only by the next call that finds nobody reading.
+- `abolish_all_tables/0` gives back complete tables. Open ones stay, since an evaluation is at work. A call may still be reading a complete one: then its choice point is one of `'$row'/3`, and the third argument is the table. The function walks through the choice points and marks these tables. A marked one is forgotten, so the next question is evaluated anew, but its memory is given back only by a later `abolish_all_tables/0` that finds nobody reading. That is on purpose: the end of the last call that reads it is not announced to anybody, and a program that forgets tables once and never again keeps one set of them too long at most.
 - `start` sets the store back at the beginning of a run.
 
 If the store is full, `$allocate` gives 0. Removed clauses may still wait there for calls that are over, so the slow path is that of `$insert`: `$settle`, and once more. Then the machine throws `resource_error(memory)`. A caught error gives the tables back that it ended, so the program can go on.
@@ -621,7 +623,7 @@ abolish(): number;
 6. **`$number` is taken back before anything else can happen**: no collection, no error and no other walk sees a variable with a number. A function that throws takes the trail back first.
 7. **`turn` = `waiting` whenever a row or a goal is added.** Otherwise a goal in front of `turn` would miss the row, and the table would be complete without it.
 8. **Only the leader completes, and it asks whether it leads directly before it does.** Every goal that is put back can end that.
-9. **The uses of the kind `1111` have separate ranges** (Section 4.4). Whoever adds one adds its range there.
+9. **The uses of the kind `1111` have separate ranges** (Section 4.4). Whoever adds one adds its range there, and whoever tests for one tests for the range and not for the kind.
 10. **Memory is given back only by the owner at the end of its life**: goals and buckets by `$complete`, tables by `$abandon` and `abolish_all_tables/0`. In the stress mode of the tests a block that is given back is overwritten, so a later use shows.
 
 ## 15. Steps
@@ -644,6 +646,7 @@ Steps 2 to 4 need the store of CTK-PROLOG-003 for its blocks.
 - **Everything with a collection at every call**, where released blocks and dead cells are overwritten.
 - **Errors**: caught in every place between two evaluations; after it the same questions have the right answers, and the memory of the store is the same after 1,000 rounds.
 - **The library has no unmarked address in a frame** (invariant 4).
+- **The rest of a goal with a cut** in a row, in a question and in a waiting goal: it does what it does without a table (Section 4.4).
 - **A table that stops leading while it hands out rows** (`leader`, Section 8.1), with both first questions, and both tables afterwards.
 - **Planted mistakes** for the invariants, by a script in `scripts/`.
 

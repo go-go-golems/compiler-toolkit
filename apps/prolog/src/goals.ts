@@ -6,13 +6,13 @@ import { FUNCTIONS } from './arithmetic.ts';
 import { FUN, INT, LIS, REF, STR } from './cells.ts';
 import type { Symbols } from './cells.ts';
 import { split } from './link.ts';
-import { arityOf, G, library, MARGIN } from './machine.ts';
+import { arityOf, G, isNoName, library, MARGIN } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
 import { SYM } from './names.ts';
 import { apart } from './walk.ts';
 
 export interface Goals {
-  /** (term, dest) -> 1 and the goal, ready for `$goal`, in the cell at dest; or 0 if a number stands in the place of a goal; or 2 if the heap has no room */
+  /** (term, dest) -> 1 and the goal, ready for `$goal`, in the cell at dest; or 0 if a constant that is no name stands in the place of a goal; or 2 if the heap has no room */
   body: number;
   /** (goal) -> the address of its row. The goal is an atom or a structure */
   row: number;
@@ -41,7 +41,7 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.goto(loop, x0, dest0, bottom);
     const [x1, dest, sp] = c.bind(loop), x = c.deref(x1);
     c.branchOut(c.eq(c.tag(x), REF), variable);
-    c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), no);
+    c.branchOut(isNoName(c, x), no);
     c.branch(c.eq(c.tag(x), STR), str, other);
     c.bind(str);
     const functor = c.load(x, -STR);

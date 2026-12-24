@@ -27,7 +27,7 @@ import { goals as goalFunctions } from './goals.ts';
 import type { Goals } from './goals.ts';
 import { BOUND } from './library.ts';
 import { link, split } from './link.ts';
-import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, library, MARGIN, NOTE, program, room, TABLES, unboxed } from './machine.ts';
+import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, isNoName, library, MARGIN, NOTE, program, room, TABLES, unboxed } from './machine.ts';
 import type { Needs, Options } from './machine.ts';
 import { names as nameFunctions, SYM, tables } from './names.ts';
 import { side } from './side.ts';
@@ -541,7 +541,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const { b } = c, xs = more.map(t => build(c, s, t)), x = c.deref(build(c, s, f)), h = s.h, k = c.i(more.length);
     const done = c.label('goal', ['i32', 'i32']), unknown = c.label('unknown'), other = c.label('no_goal');
     c.branchOut(c.eq(c.tag(x), REF), other);
-    c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), other);
+    c.branchOut(isNoName(c, x), other);
     const cell = c.call(lib.extend, x, k, h), last = c.add(h, b['i32.shl'](arityOf(c, cell), c.i(2)));
     c.need(cell, unknown);
     xs.forEach((x, i) => c.store(last, x, 4 * (i + 1 - more.length)));

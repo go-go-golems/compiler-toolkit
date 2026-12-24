@@ -89,6 +89,23 @@ test('questions and rows with any term', () => {
   }
 });
 
+test('the rest of a goal with a cut: the same in a row, in a question, and in a goal that waits', () => {
+  // The cut in Rest is a constant of the same kind as a variable of a question. It removes the 7, and no choice that was there before.
+  const program = `:- table row/2, asked/3, waits/1, taken/1.
+    rest(N, X, R) :- reset(( G = ( shift(b), member(X, [N, 7]), ! ; X = none ), call(G) ), b, R), R \\== 0.
+    row(X, R) :- rest(1, X, R).
+    asked(X, R, Y) :- call(R), Y = X.
+    waits(1).   waits(Y) :- rest(1, X, R), waits(Z), Z < 3, call(R), Y is Z + X.
+    taken(C) :- rest(1, _, call_continuation(Fs)), member(F, Fs), F =.. L, member(C, L), atomic(C), \\+ integer(C), \\+ atom(C).
+    fails(G, T) :- catch(G, error(type_error(T, _), _), true).
+    question(plain, S-X, ( member(S, [a, b]), rest(1, X, R), call(R) )).
+    question(row, S-X, ( member(S, [a, b]), row(X, R), call(R) )).
+    question(asked, S-Y, ( member(S, [a, b]), rest(1, X, R), asked(X, R, Y) )).
+    question(waits, Y, waits(Y)).
+    question(taken, T-U, ( taken(C), fails(C, T), fails(call(C, a), U) )).\n`;
+  for (const how of ways) assert.deepEqual([...run(program, how).rows].sort(), [['asked', ['a-1', 'b-1']], ['plain', ['a-1', 'b-1']], ['row', ['a-1', 'b-1']], ['taken', ['callable-callable']], ['waits', ['1', '2', '3']]]);
+});
+
 test('random programs with tables, negation, cuts, conditions and findall/3, beside the textbook', () => {
   const { questions, refused, rows } = besideTextbook(11, 16, [ways[1], ways[3]]);
   assert(questions > 100 && refused < questions / 3 && rows > 800, JSON.stringify({ questions, refused, rows }));

@@ -175,7 +175,7 @@ Without the first line `path(a, Q)` never ends, because it asks itself the same 
 - **A caller gets answers only when the table is complete.** So `path(a, Q), !` finds all of them first.
 - **`\+`, `->`, `once/1`, a cut behind the call and `findall/3` need a complete table.** If the table is still waiting for the goal that asks, as in `win(X) :- move(X, Y), \+ win(Y)` with moves in a circle, the error is `incomplete_table(win(a), win(b))`: the first question is not complete, and the second one asks for it. The logic textbook's machine has the same limit.
 - **An error gives up the tables that were not complete**, and the memory of them. After `catch/3` the same question is evaluated again.
-- **Each run has tables of its own**, in the store (`storeBytes`). They stay until its end or until `abolish_all_tables/0`. They do not follow clauses that change: call it after an `assertz/1` that matters. A predicate cannot be both `dynamic` and `table`.
+- **Each run has tables of its own**, in the store (`storeBytes`). They stay until its end or until `abolish_all_tables/0`. They do not follow clauses that change: call it after an `assertz/1` that matters. A table that a call still reads when it is forgotten keeps its memory until the next `abolish_all_tables/0`. A predicate cannot be both `dynamic` and `table`.
 - It ends if there are finitely many different questions and answers. `n(X) :- n(Y), X is Y + 1` still runs until the store is full.
 - `:- table path(_, _)` says the same as `path/2`. Modes such as `min` are refused. For best values and for data that changes see [apps/datalog](../datalog/README.md).
 

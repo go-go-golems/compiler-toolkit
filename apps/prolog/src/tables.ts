@@ -5,9 +5,9 @@ import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { FRAME, KIND, raise } from './capture.ts';
 import type { Capture } from './capture.ts';
-import { BAR, IMM, INT, LIS } from './cells.ts';
+import { IMM, INT, LIS } from './cells.ts';
 import type { Symbols } from './cells.ts';
-import { CHOICE, G, library, MARGIN, TABLES, unboxed } from './machine.ts';
+import { CHOICE, G, isNumbered, library, MARGIN, TABLES, unboxed } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
 import { ROOTS } from './side.ts';
 import type { Side } from './side.ts';
@@ -76,7 +76,7 @@ export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof are
   const word = Object.fromEntries(Object.entries(TABLES).map(([name, offset]) => [name, at.tables + offset])) as Record<keyof typeof TABLES, number>;
   const LIMIT = at.env - MARGIN;
   const count = (c: Emit, address: number) => c.setWord(address, c.add(c.word(address), 1));
-  const isNumber = (c: Emit, x: V) => c.eq(c.b['i32.and'](x, c.i(15)), BAR);
+  const isNumber = (c: Emit, x: V) => isNumbered(c, x, at);
   const endOf = (c: Emit, x: V) => c.add(c.add(x, c.load(x, REC.size)), -1);
   const when = (c: Emit, x: V, yes: () => void) => { const l = c.label('then'), done = c.label('done'); c.branch(x, l, done); c.bind(l); yes(); c.goto(done); c.bind(done); };
   /** do something with each element of a list, which may leave the loop, and with the number that it has given for the one in front */
@@ -265,7 +265,7 @@ export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof are
     c.store(c.load(t, TABLE.end), r);
     c.store(t, c.add(r, ROW.next), TABLE.end);
     c.call(f.place, rows, r);
-    when(c, c.load(t, TABLE.waiting), () => call(c, t));
+    when(c, c.load(t, TABLE.waiting), () => wake(c, t));
     undo(c, mark);
     c.goto(done);
     c.bind(known);
@@ -277,7 +277,7 @@ export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof are
     tooMany(c, many);
   });
   /** Goals that wait for this table may be behind now: it goes to the front of the agenda, unless it is there. */
-  const call = (c: Emit, t: V) => {
+  const wake = (c: Emit, t: V) => {
     c.store(t, c.load(t, TABLE.waiting), TABLE.turn);
     when(c, c.b['i32.eqz'](c.load(t, TABLE.agenda)), () => { c.store(t, c.word(word.agenda), TABLE.agenda); c.setWord(word.agenda, t); });
   };
@@ -314,7 +314,7 @@ export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof are
   define('take', (c, row, list) => {
     const from = c.add(row, ROW.cells), terms = c.label('terms');
     const bind = (list: V, first: V, value: (a: V) => V) => { elements(c, list, first, (x, a) => { c.assign(c.deref(x), value(a)); return c.add(a, 4); }); };
-    // Constants need no room in the heap. The first other cell begins again, and that gives some variables the same value once more.
+    // Constants need no room in the heap. The variables get them as they stand in the store, if there is no other cell.
     elements(c, list, from, (_, a) => { const x = c.load(a); c.need(c.eq(c.tag(x), IMM), terms); c.branchOut(isNumber(c, x), terms); return c.add(a, 4); });
     bind(list, from, a => c.load(a));
     c.ret(c.i(0));
@@ -338,7 +338,7 @@ export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof are
     // All groups down to the one of this table become one: its members may need rows of each other.
     const [leader] = c.loop('leader', [c.word(word.leader)], ([x], out) => { c.need(b['i32.gt_u'](c.load(x, TABLE.order), order), out); return [c.load(x, TABLE.outer)]; });
     c.setWord(word.leader, leader);
-    when(c, c.load(t, TABLE.first), () => call(c, t));
+    when(c, c.load(t, TABLE.first), () => wake(c, t));
     c.ret(c.i(1));
     c.bind(refused);
     const bytes = c.add(size(t), size(into));

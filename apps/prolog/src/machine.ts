@@ -4,7 +4,7 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { mid, MidControl } from '@go-go-golems/ctk-mid';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { BAR, INT } from './cells.ts';
+import { BAR, CUT, INT } from './cells.ts';
 import type { Clause } from './cells.ts';
 
 const PAGE = 65536;
@@ -160,6 +160,9 @@ export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, 
  * goals out of the stacks; the barriers of other programs are integers.
  */
 export const isBarrier = (c: Emit, x: V, at: { readonly choice: number }): V => c.b['i32.and'](c.eq(c.b['i32.and'](x, c.i(15)), BAR), c.b['i32.ge_u'](x, c.i(at.choice << 2)));
+export const isNumbered = (c: Emit, x: V, at: { readonly heap: number }): V => c.b['i32.and'](c.eq(c.b['i32.and'](x, c.i(15)), BAR), c.b['i32.lt_u'](c.add(x, -CUT - 1), c.i((at.heap << 2) - CUT - 1)));
+/** a constant that is no name: a number, or a word of the kind BAR, which a program finds if it takes the rest of a goal apart */
+export const isNoName = (c: Emit, x: V): V => c.eq(c.b['i32.and'](x, c.i(7)), INT);
 
 /** the first word behind the newest environment and everything that the newest choice point protects */
 export function room(c: Emit): V {

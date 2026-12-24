@@ -20,7 +20,7 @@ const GAP = 64;
  * stack the whole area belongs to the trail, and it is larger than the heap.
  */
 export const apart = (c: Emit, sp: V, full: Label) => c.branchOut(c.b['i32.lt_u'](sp, c.add(c.get(G.tr), GAP)), full);
-/** The variable number n of a term. For the ranges of this kind of cell see `isBarrier` in machine.ts. */
+/** The variable number n of a term. For the ranges of this kind of cell see `isNumbered` in machine.ts. */
 export const numbered = (c: Emit, n: V): V => c.b['i32.or'](c.b['i32.shl'](c.add(n, 1), c.i(4)), c.i(BAR));
 /** one more word for a hash. The upper half of the result depends on all bits (Fibonacci hashing, Knuth volume 3, 6.4) */
 export const mix = (c: Emit, h: V, x: V): V => c.b['i32.mul'](c.b['i32.xor'](c.b['i32.rotl'](h, c.i(5)), x), c.i(0x9E3779B1 | 0));

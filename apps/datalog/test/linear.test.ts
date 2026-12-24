@@ -129,13 +129,13 @@ test('a module is built once, and again for each growth. After a batch that fail
 
 test('a mistake in a batch changes nothing', () => {
   const db = open(paths()), { report } = db;
-  const mistakes: [(b: Insertions) => void, RegExp][] = [
+  const mistakes: [(b: Batch) => void, RegExp][] = [
     [b => b.insert('link', 'a', 'b'), /unknown predicate link/],
     [b => b.insert('edge', 'a'), /inconsistent arity for edge/],
     [b => b.insert('path', 'x', 'y'), /cannot update derived predicate path/],
     [b => b.insert('edge', 'a', 1 as any), /expected symbol, quoted string or bigint/],
     [b => b.insert('edge', 'a', 'B'), /expected symbol, quoted string or bigint/],
-    [b => (b as Batch).remove('edge', 'a', 'b'), /cannot remove from edge/],
+    [b => b.remove('path', 'a', 'b'), /cannot update derived predicate path/],
     [() => db.apply(() => {}), /nested update/],
     [() => { throw Error('not this time'); }, /not this time/],
   ];
@@ -152,21 +152,16 @@ test('a mistake in a batch changes nothing', () => {
   assert.throws(() => escaped.insert('edge', 'x', 'y'), /batch already closed/);
 });
 
-test('pieces of a batch fit both databases, unless they remove', () => {
-  const road = (from: string, to: string) => (b: Insertions) => { b.insert('edge', from, to).insert('edge', to, from); };
+test('pieces of a batch fit both databases', () => {
+  const road = (from: string, to: string) => (b: Batch) => { b.insert('edge', from, to).insert('edge', to, from).remove('edge', to, to); };
   const linear = open(paths()), db = datalog.open(datalog.compiler('edge(a,b). edge(b,c). edge(c,a). edge(c,d). ' + rules).get('program'));
-  linear.apply(b => b.use(road('d', 'e')).insert('edge', 'e', 'f'));
-  db.apply(b => b.use(road('d', 'e')).insert('edge', 'e', 'f').remove('edge', 'x', 'y'));
-  linear.apply(road('f', 'g'));
-  db.apply(road('f', 'g'));
+  for (const d of [linear, db]) {
+    d.apply(b => b.use(road('d', 'e')).insert('edge', 'e', 'f').remove('edge', 'x', 'y'));
+    d.apply(road('f', 'g'));
+    d.apply(b => b.remove('edge', 'c', 'd'));
+  }
   assert.deepEqual(sorted(linear.relation('path').rows()), sorted(db.relation('path').rows()));
-  const types = (linear: LinearDatabase) => {
-    // @ts-expect-error a batch for linear memory does not remove
-    linear.apply(b => b.remove('edge', 'a', 'b'));
-    // @ts-expect-error neither does a piece that is written for the other database
-    linear.apply((b: Batch) => { b.remove('edge', 'a', 'b'); });
-  };
-  assert.equal(typeof types, 'function');
+  assert.equal(linear.relation('path').size, 21);
 });
 
 test('another question is an update', () => {

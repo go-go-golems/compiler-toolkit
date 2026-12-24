@@ -6,11 +6,11 @@ import { instantiate } from '@go-go-golems/ctk-run';
 import { Constants } from '../src/constants.ts';
 import { answersOf, withQuestion } from '../src/demand.ts';
 import { datalog } from '../src/index.ts';
-import type { Changes, Database, Insertions, Snapshot, Value } from '../src/index.ts';
+import type { Batch, Changes, Database, Insertions, Snapshot, Value } from '../src/index.ts';
 import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase, Lowered } from '../src/mid.ts';
 import { tupleKey } from '../src/relation.ts';
-import { limits, remembered } from './heights.ts';
+import { limits, remembered, rememberedInMemory } from './heights.ts';
 import { INPUTS, inputs, print, random } from './random.ts';
 import type { Edit, Features } from './random.ts';
 import { reference, refuses, sorted } from './reference.ts';
@@ -27,7 +27,7 @@ export function matches({ program, relations, constants }: Lowered) {
     vm.invoke('begin', [version++ ? 0 : 1]);
     for (const { name, row } of batch) vm.invoke('insert ' + name, row.map(v => words.word(v)));
     n = 0;
-    vm.invoke('update', [2 ** 31 - 1]);
+    vm.invoke('update', [2 ** 31 - 1, 0]);
     return n;
   };
 }
@@ -61,9 +61,13 @@ export function refused(compile: () => unknown, rules: string): boolean {
   }
 }
 
-/** With every strategy: batches with insertions and removals. Some databases never give up a repair, and some do so soon. */
+/**
+ * With every strategy: batches with insertions and removals. Some databases never give up a repair, and some do so soon.
+ * Beside them two in linear memory. One has so little room that relations grow in the middle of a repair, and begins
+ * without the functions for removals.
+ */
 export function maintain(seed: number, programs: number, features: Features = {}) {
-  const r = random(seed), done = { programs: 0, refused: 0, endless: 0, failed: 0, batches: 0, rows: 0, added: 0, removed: 0, repaired: 0, 'gave up': 0, 'started again': 0, improved: 0, 'not in the textbook': 0 };
+  const r = random(seed), done = { programs: 0, refused: 0, endless: 0, failed: 0, batches: 0, rows: 0, added: 0, removed: 0, repaired: 0, 'gave up': 0, 'started again': 0, improved: 0, 'not in the textbook': 0, memory: 0, 'memory repaired': 0, 'memory gave up': 0, 'memory restarts': 0 };
   for (let i = 0; i < programs; i++) {
     const { source, rules, facts, constants } = r.program({ ...features, wild: features.best && i % 5 === 0 }), g = datalog.compiler(source, inputs);
     if (refused(() => g.get('program'), rules)) { done.refused++; continue; }
@@ -77,6 +81,11 @@ export function maintain(seed: number, programs: number, features: Features = {}
       continue;
     }
     done.programs++;
+    // Making a WebAssembly module takes longer than running all batches.
+    const chosen = Object.values(datalog.strategies)[i % 3], share = [Infinity, .6, .2, 0][i % 4], engine = i % 16 ? 'mid' : 'wasm';
+    const lowered = withMid(datalog.compiler(source, inputs), { rows: 1024, repairs: true }).set('strategy', chosen).get('mid');
+    let memory: LinearDatabase[] = [lowered, withMid(datalog.compiler(source, inputs), { rows: 8 }).set('strategy', chosen).get('mid')].flatMap(l => { const db = attempt(() => open(l, { engine, repair: share })); return db instanceof Error ? [] : [db]; });
+    const snapshots: { snapshot: Snapshot; rows: string[]; what: string }[] = [];
     let now = new Map(facts.map(f => [keyOf(f), f])), state = change({}, stateOf(first, names));
     for (let k = 0; k < 5; k++) {
       const known = [...now.values()], next = new Map(now), batch = k ? [
@@ -113,8 +122,27 @@ export function maintain(seed: number, programs: number, features: Features = {}
           else if (predicates.some(p => state[p][2].length)) done.improved++;
         }
       }
+      const apply = (b: Batch) => { for (const { name, row, present } of batch) b[present ? 'insert' : 'remove'](name, ...row); };
+      for (const [j, db] of memory.entries()) {
+        const told = `linear memory ${j}, share ${share} ${what}`, { version } = db.report, error = k ? attempt(() => db.apply(apply)) : undefined;
+        if (error instanceof Error && !(fresh instanceof Error)) {
+          assert.match(error.message, /too large/, told);
+          memory = memory.filter(x => x !== db);
+          continue;
+        }
+        assert.equal(error instanceof Error, fresh instanceof Error, `${error} ${told}`);
+        assert.equal(db.report.version, version + (k && !(fresh instanceof Error) ? 1 : 0));
+        assert.deepEqual(stateOf(db, names), state, told);
+        if (db.past.length) assert.deepEqual([...rememberedInMemory(db, g.set('strategy', chosen).get('program'))], [], told);
+        for (const name of names) snapshots.push({ snapshot: db.relation(name), rows: state[name][0], what: name + ' ' + told });
+        if (!k || fresh instanceof Error) continue;
+        done.memory++;
+        done['memory restarts'] += db.report.restarts;
+        for (const { mode, repair } of db.report.groups ?? []) if (repair) done[mode === 'repair' ? 'memory repaired' : 'memory gave up']++;
+      }
       for (const [rows, added, removed] of Object.values(state)) { done.rows += rows.length; if (k) { done.added += added.length; done.removed += removed.length; } }
     }
+    for (const { snapshot, rows, what } of snapshots) assert.deepEqual([snapshot.size, sorted(snapshot.rows())], [rows.length, rows], 'old snapshot of ' + what);
   }
   return done;
 }

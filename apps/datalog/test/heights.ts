@@ -4,11 +4,13 @@
 import { tupleKey } from '../src/relation.ts';
 import type { Relation } from '../src/relation.ts';
 import { rank } from '../src/repair.ts';
-import type { Database, Program, Row, Rule, Value } from '../src/index.ts';
+import type { Database, Program, Row, Rule, Snapshot, Value } from '../src/index.ts';
+import type { LinearDatabase } from '../src/mid.ts';
 
 interface Used { readonly name: string; readonly row: Row }
+interface Finished { relation(name: string): Snapshot }
 /** All matches of a rule in a finished database: every combination of rows is tried. */
-function* naive(rule: Rule, db: Database): Generator<{ row: Row; rows: readonly Used[] }> {
+function* naive(rule: Rule, db: Finished): Generator<{ row: Row; rows: readonly Used[] }> {
   const goals = rule.body.filter(a => !a.negated), absent = rule.body.filter(a => a.negated), text = (v: Value) => tupleKey([v]);
   const has = new Map(absent.map(a => [a, new Set(db.relation(a.predicate.name).rows().map(tupleKey))]));
   function* go(k: number, env: ReadonlyMap<number, Value>, rows: readonly Used[]): Generator<{ row: Row; rows: readonly Used[] }> {
@@ -33,23 +35,38 @@ function* naive(rule: Rule, db: Database): Generator<{ row: Row; rows: readonly 
   yield* go(0, new Map(), []);
 }
 
+/** For each group, what the database has kept: its matches, and its heights by relation and row if it can be repaired. */
+type Kept = { readonly matches: number; readonly heights?: readonly (readonly [key: string, height: number | undefined])[] };
+export function remembered(db: Database, program: Program): Generator<string> {
+  return wrong(db, program, program.plans.map((plan, i): Kept => {
+    const { matches, order, heights } = db.past[i], { predicates, recursive } = plan.component;
+    // Without heights: those that a repair would read from the order of the tables now.
+    const all = recursive ? heights ?? (order && rank(plan, program.bound.predicates.map(p => db.relation(p.name) as unknown as Relation), order).heights) : undefined;
+    const rows = all && predicates.flatMap(({ name }) => db.relation(name).rows().map(row => [name + tupleKey(row), all.get(row)] as const));
+    // One more entry for each height that no row has any more.
+    return { matches, heights: rows && [...rows, ...Array(Math.max(0, all!.size - rows.length)).fill(['a row that is gone', undefined])] };
+  }));
+}
+export function rememberedInMemory(db: LinearDatabase, program: Program): Generator<string> {
+  return wrong(db, program, program.plans.map(({ component: { recursive, repairable } }, i): Kept => {
+    const { matches, heights } = db.past[i];
+    return { matches, heights: recursive && repairable ? heights.map(([name, row, height]) => [name + tupleKey(row), height]) : undefined };
+  }));
+}
 /** What is wrong. */
-export function* remembered(db: Database, { plans, bound }: Program): Generator<string> {
+function* wrong(db: Finished, { plans }: Program, kept: readonly Kept[]): Generator<string> {
   for (const [i, plan] of plans.entries()) {
-    const { predicates, rules, recursive } = plan.component, { matches, order, heights: kept } = db.past[i], names = predicates.map(p => p.name);
+    const { predicates, rules } = plan.component, { matches, heights } = kept[i], names = predicates.map(p => p.name);
     const found = rules.flatMap(rule => [...naive(rule, db)].map(m => ({ ...m, of: rule.head.predicate.name })));
     // A row that a better one has replaced leaves its matches behind.
     if (predicates.some(p => p.best) ? matches < found.length : matches !== found.length) yield `${names} remembers ${matches} matches of ${found.length}`;
-    // Without heights: those that a repair would read from the order of the tables now.
-    const heights = kept ?? (order && rank(plan, bound.predicates.map(p => db.relation(p.name) as unknown as Relation), order).heights);
-    if (!heights || !recursive) continue;
-    const height = new Map(names.flatMap(name => db.relation(name).rows().map(row => [name + tupleKey(row), heights.get(row)] as const))), lowest = new Map<string, number>();
+    if (!heights) continue;
+    const height = new Map(heights), lowest = new Map<string, number>();
     for (const { of, row, rows } of found) {
       const key = of + tupleKey(row), highest = Math.max(0, ...rows.map(r => height.get(r.name + tupleKey(r.row)) ?? 0));
       lowest.set(key, Math.min(lowest.get(key) ?? Infinity, highest));
     }
     for (const [key, h] of height) if (h === undefined || !(lowest.get(key)! < h)) yield `${key} has height ${h}, and its lowest match ${lowest.get(key)}`;
-    if (heights.size !== height.size) yield `${names} has ${heights.size} heights for ${height.size} rows`;
   }
 }
 

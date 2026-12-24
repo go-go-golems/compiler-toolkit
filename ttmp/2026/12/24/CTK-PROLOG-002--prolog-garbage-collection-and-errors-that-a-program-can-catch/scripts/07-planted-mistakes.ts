@@ -59,6 +59,7 @@ const FIXED: [string, string, string, string, { watch?: boolean; [option: string
   ['early reset', 'go(Z) :- swap(p(1, 2), X), swap(X, Y), pick(Y, _, Z). swap(p(A, B), p(B, A)). pick(Y, K, Z) :- K = tried(Y), Z = r(V), step, end(Y, V). pick(_, K, Z) :- K = none, Z = K. step. end(Y, Y).', 'go(Z)', 'r(p(1,2)) ; none'],
   ['an entry whose choice point is cut', 't(V) :- a, s(W), q(W), n, V = W. s(_). q(V) :- b, V = 1, !. a. a. b. b. n.', 't(V)', '1 ; 1'],
   ['an entry dropped in front of a choice point', 't(Y) :- a, s(W), q(W), c(Y), n(g(1, 2, 3, 4, 5, 6)). s(_). q(V) :- b, V = 1, !. a. a. b. b. c(1). c(2). n(_).', 't(Y)', '1 ; 2 ; 1 ; 2', { first: 5, collect: true, watch: true }],
+  ['an error in a test in front of a cut', 'p(X, R) :- X > 0, !, R = big. p(_, small).', 'p(_, R)', 'error error(instantiation_error,_)'],
   ['long loop with cuts', 'p(1). p(2). f(_, _). l(0) :- !. l(N) :- p(Y), !, f(_, Y), M is N - 1, l(M).', 'l(400000), X = 1', '1', { collect: true }],
   ['a deep recursion that writes terms while it ends', 'f(0, a) :- !. f(N, X) :- M is N - 1, f(M, Y), X = g(Y, N, N, N, N, N).', 'catch((f(40000, X), X = a), error(E, _), true)', '_, resource_error(memory)', { collect: true, envBytes: 1 << 21 }],
   ['left catch/3', 'm(1). m(2).', 'catch((catch(m(X), _, true), X > 1, throw(late)), E, true)', '_, late'],

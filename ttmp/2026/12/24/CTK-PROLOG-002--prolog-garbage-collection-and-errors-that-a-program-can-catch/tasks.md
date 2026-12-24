@@ -32,5 +32,5 @@ The steps are described in Section 20 of the design guide.
 ## Decisions that the review has to make
 
 - [ ] A ticket for the backends: frames and saved registers for cold blocks (guide, Section 22)
-- [ ] The two mistakes of `logic/textbook/lib/05.js` (guide, Section 17.2)
+- [ ] The three mistakes of `logic/textbook/lib/05.js` (guide, Section 17.2)
 - [ ] Whether step 1 goes into the pull request of phase 1

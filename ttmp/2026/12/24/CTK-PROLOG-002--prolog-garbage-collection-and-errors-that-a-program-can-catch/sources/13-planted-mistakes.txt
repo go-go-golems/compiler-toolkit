@@ -1,0 +1,29 @@
+| Left out or changed | Random programs of 20 without goals as terms | of 20 with them | the same, each collection compared with the host's | Fixed programs |
+|---|---:|---:|---:|---|
+| nothing is wrong | 0 | 0 | 0 | none |
+| root: the variables of the query | 2 | 11 | 12 | query, early reset, a copied term |
+| root: the arguments of the call | 10 | 10 | 11 of 16 | arguments, choice point, ten arguments, second clause, third clause, late variable, reset, seen only from the choice point, early reset, an entry dropped in front of a choice point, an error in a test in front of a cut, left catch/3, catch/3 with two answers, two catch/3, a copied term |
+| root: the environments of the call | 10 | 19 | 19 of 19 | query, environment, environment of a choice point, two chunks, late variable, bound since, reset, seen only from the choice point, early reset, an entry whose choice point is cut, a deep recursion that writes terms while it ends, left catch/3, catch/3 with two answers, two catch/3, a copied term |
+| root: the arguments in choice points | 2 | 1 | 3 | choice point, second clause, third clause, reset, seen only from the choice point, early reset, a deep recursion that writes terms while it ends, left catch/3, catch/3 with two answers, two catch/3, a copied term |
+| root: the environments of choice points | 6 | 6 | 4 of 19 | bound since, left catch/3 |
+| root: arguments from the eighth on | 0 | 0 | 0 | ten arguments |
+| live: a variable of the k-th chunk is missing if a later chunk has it too | 2 | 1 | 0 | two chunks, an entry whose choice point is cut |
+| live: only the first clause that is left counts | 2 | 1 | 0 | third clause |
+| live: words without a value are listed | 3 | 5 | 3 of 19 | two chunks, late variable, early reset, an entry whose choice point is cut |
+| order: the trail before the call is marked | 0 | 0 | 1 | bound since |
+| order: a choice point is marked before its part of the trail | 0 | 0 | 0 | reset, seen only from the choice point, early reset |
+| order: H is replaced before the trail is looked at | 3 | 6 | 5 of 8 | bound since, reset, reset, seen only from the choice point, early reset, an entry dropped in front of a choice point, left catch/3 |
+| an entry stays although its variable is younger than the choice point | 0 | 0 | 0 | an entry whose choice point is cut |
+| a dropped entry does not reset its variable | 0 | 0 | 1 | bound since, reset, seen only from the choice point, early reset |
+| H of the choice points stays | 0 | 0 | 3 | an entry dropped in front of a choice point, left catch/3, catch/3 with two answers, two catch/3 |
+| HB stays | 0 | 0 | 3 | an entry dropped in front of a choice point, left catch/3, catch/3 with two answers, two catch/3 |
+| TR of the choice points stays | 0 | 0 | 0 | an entry dropped in front of a choice point |
+| a word of an environment is moved once for each way to it | 0 | 1 | 2 | left catch/3 |
+| the heap is tested only where a predicate is called | 0 | 0 | 0 | a deep recursion that writes terms while it ends |
+| catch/3: the newest choice point of a catch/3 counts, even if it has been left | 0 | 10 | 13 | a deep recursion that writes terms while it ends, left catch/3, catch/3 with two answers, catch/3 in a loop, two catch/3 |
+| catch/3: its choice point stays when the goal has no other answer | 0 | 0 | 0 | catch/3 in a loop |
+| catch/3: its choice point goes although the goal has other answers | 0 | 0 | 0 | left catch/3, catch/3 with two answers |
+| catch/3: the term stays thrown | 0 | 0 | 1 | a deep recursion that writes terms while it ends, left catch/3, two catch/3 |
+| the side area is not given back | 0 | 0 | 0 | findall/3 in a loop |
+| a copy leaves its marks in the term | 0 | 0 | 0 | a copied term |
+| arithmetic: an error in a test tries the next clause | 0 | 0 | 0 | an error in a test in front of a cut, error in a test |

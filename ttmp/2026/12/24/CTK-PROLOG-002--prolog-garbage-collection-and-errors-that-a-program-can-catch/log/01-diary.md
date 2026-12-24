@@ -177,3 +177,99 @@ The prototype was correct in all comparisons, and slower than before in arithmet
 
 ### Technical details
 - `bounds` before and after, laptop, `05-cost.ts native 5 tak,queens,primes`, instructions without a collector: `tak` 8,524,397 and 8,428,119, `queens` 5,697,252 and 5,573,420, `primes` 98,183 and 97,890.
+
+## Step 4: Do the tests find mistakes, and does the comparison hide any?
+
+I planted mistakes in the collector, one at a time, to see which tests notice them. This showed gaps in the fixed programs. Then a random run did not end, and that led to two mistakes outside of the collector: one in the reference, one in the comparison.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** The guide must not say "tested" where a test could not have failed.
+
+**Inferred user intent:** (see Step 1)
+
+**Commit (code):** the prototype's tests and `scripts/07-planted-mistakes.ts`, with this step
+
+### What I did
+- `scripts/07-planted-mistakes.ts`: 26 changes of the prototype's source, each run on 60 random programs and on fixed programs.
+- Compared `HB` too in `test/collector.ts`, and added fixed programs.
+- Ran the app's own tests on the prototype: 11 fail. I read the reason of each.
+- Read the call stack of the random run that did not end (`kill -USR1`, then the inspector of node).
+
+### Why
+- A comparison that never fails says nothing until one has seen it fail.
+
+### What worked
+- With the fixed programs, every planted mistake is noticed by at least one test.
+
+### What didn't work
+- At first five changes were noticed by nothing: the order of a choice point and its trail, an entry that stays, `HB`, `TR` of the choice points, and an error in a test in front of a cut that goes to the next clause. The first three only waste memory, and the fixed programs compared answers and not memory. Now they compare both. The last one had a program, `error in a test`, but the script threw away the answers in front of an error. With the mistake the program gives an answer and then the error. Now all answers count.
+- `06-random.ts stress 204 200 native` ran for 13 minutes at 100% of one processor. The last child process was 10 minutes old, so it was no slow run. The stack of node: `CONTROL.findall/3`, line 473 of `logic/textbook/lib/05.js`, program 150 of the seed. The **reference** follows the third argument of `findall/3` to its end, and the list contained itself. `scripts/13-reference-endless-list.ts` shows it: `exit 124` after 5 seconds.
+- While I corrected this I read the comparison again: `if (/contains itself|call stack|out of bounds/.test(message)) continue;`. An engine that reads a freed cell in the stress mode ends with `out of bounds`. Such a program was left out and not even counted. The line is from CTK-PROLOG-001, where a full trail ended like that. I removed `out of bounds` and count every program that is left out, with its reason. In 300 programs of the stress mode with seed 202, 5 are left out, all with "the reference gives up". So nothing was hidden in this run. All other random results and the table of planted mistakes were made again.
+
+### What I learned
+- "295 of 300 agree" needs the reason for the other 5 next to it.
+
+### What was tricky to build
+- The reference cannot copy a term that contains itself (`a term is nested too deeply`), so such programs cannot be compared at all. The adapter makes it give up in `findall/3` too.
+
+### What warrants a second pair of eyes
+- `CYCLE` in `test/random.ts`: `call stack` is still accepted, because `$unify` calls itself.
+
+### What should be done in the future
+- Correct the textbook (three mistakes, Section 17.2 of the guide), if the review agrees.
+
+### Code review instructions
+- `scripts/13-reference-endless-list.ts textbook` with a time limit, then `CYCLE` in `test/random.ts` of the prototype.
+
+### Technical details
+- Left out by the reference: seed 202, `stress`, `{"the reference gives up":5}`.
+
+## Step 5: The final measurements, and the guide
+
+I repeated the measurements on the final prototype and put them into the guide. The times on this laptop were not usable, because other work was running all the time.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** Every number in the guide needs a file and a command.
+
+**Inferred user intent:** (see Step 1)
+
+**Commit (code):** the guide, with this step
+
+### What I did
+- `05-cost.ts native 8`, `10-rv32.ts` again. RV32 gives the same numbers as before, now with the stricter comparison.
+- `scripts/14-cost-wasm.ts`: instructions of V8's optimized code, by `perf stat` and the difference of two numbers of rounds.
+- Read all parts of the guide again and compared them with the outputs.
+
+### Why
+- `05-cost.ts wasm` gave 1.357 of the old time for `queens` with the collector. The guide said "the collector costs little". One of the two had to be wrong.
+
+### What worked
+- Instructions repeat under load, if V8 runs with one thread.
+
+### What didn't work
+- Time of WebAssembly, `05-cost.ts wasm`, load average 12 to 14: `queens` 1.357, then 1.017 and 1.083 in two more runs. `tak` 1.166, 1.071, 1.128. I use none of these.
+- The first version of `14-cost-wasm.ts` took the least of three differences. If the shorter run was disturbed, its difference was too small, and once it was negative (`nrev`, cycles: -0.780 of the old ones). Now the script takes the least count of each run first, runs V8 with one thread, and prints how far the counts lie apart.
+- The cycles of `sources/02-frames-aside.patch` in the last run (`tak`, one version: 2,384 to 3,137 thousand). The guide shows only its instructions.
+- My first explanation for the cost of `nrev` on WebAssembly was the frame, as on RV32. The listing of `node --no-liftoff --print-wasm-code` shows the same first instructions of `app/3` in both versions, so this is not the reason. `app/3` grows from 5,752 to 8,300 bytes, and I have not found out where in it the additional instructions are.
+
+### What I learned
+- An explanation that holds for one backend is only a guess for the next one.
+
+### What was tricky to build
+- The prologue in V8 is there in both versions, so only the count of executed instructions shows a difference.
+
+### What warrants a second pair of eyes
+- Section 15.2 of the guide: what it says about V8 is measured and not explained.
+
+### What should be done in the future
+- Timing on uu, with the design built.
+
+### Code review instructions
+- The guide, Sections 4 to 12, next to `sources/04-example.txt`. Then Section 22, the open questions.
+
+### Technical details
+- `14-cost-wasm.ts nrev,tak`: instructions before, without and with the collector: `nrev` 29,630, 32,283, 33,285. `tak` 9,350,816, 9,710,053, 9,733,943. The counts of one version lie at most 0.29% apart.

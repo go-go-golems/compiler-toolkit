@@ -1426,7 +1426,7 @@ index 2469c72..24aad61 100644
    :- op(700, xfx, likes).
    ann likes tea.
 diff --git a/apps/prolog/test/random.ts b/apps/prolog/test/random.ts
-index 8534d87..7927325 100644
+index 8534d87..f95afee 100644
 --- a/apps/prolog/test/random.ts
 +++ b/apps/prolog/test/random.ts
 @@ -5,7 +5,10 @@ import { cmp, con } from '../src/cells.ts';
@@ -1440,27 +1440,37 @@ index 8534d87..7927325 100644
  import type { Program } from './smaller.ts';
  
  /** mulberry32. (seed * 1103515245 + 12345 in doubles loses low bits, and soon repeats 10,466 numbers.) */
-@@ -57,16 +60,16 @@ function random(seed: number) {
+@@ -56,20 +59,22 @@ function random(seed: number) {
+   return { next, pick, program };
  }
  
- /** Compare `count` programs with the book's machine: all answers, in order. Returns how many could be compared. */
+-/** Compare `count` programs with the book's machine: all answers, in order. Returns how many could be compared. */
 -export function compare(engine: keyof typeof engines, seed: number, count: number): number {
-+export function compare(engine: keyof typeof engines, seed: number, count: number, more: Options = {}): number {
-   const r = random(seed);
+-  const r = random(seed);
++/** What an engine may say if the run has built a term that contains itself. Nothing else is a reason to leave a program out: `out of bounds` is what a cell that the collector has freed leads to. */
++const CYCLE = /contains itself|call stack/;
++/** Compare `count` programs with the book's machine: all answers, in order. Returns how many could be compared, and counts the reasons for the others in `skipped`. */
++export function compare(engine: keyof typeof engines, seed: number, count: number, more: Options = {}, skipped: Record<string, number> = {}): number {
++  const r = random(seed), skip = (why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
    let compared = 0;
    for (let i = 0; i < count; i++) {
      const { clauses, goals, vars } = r.program(), want = reference(clauses, goals, vars, 40);
      const options = r.pick<Options>([{}, { heapTop: 'global' }, { index: false }, { shallow: false }]), optimized = r.next() < .6;
-     if (!want) continue;
+-    if (!want) continue;
 -    const c = compile(clauses, goals, { ...small, ...options });
++    if (!want) { skip('the reference gives up'); continue; }
 +    const c = compile(clauses, goals, { ...small, ...options, ...more });
      if (optimized) optimize(c);
 -    const e = engines[engine](c.program, c.at.end);
 +    const e = more.watch ? watched(c, totals) : engines[engine](c.program, c.at.end);
      let got: string[];
      try { got = answers(c, e, 40).map(text); }
-     catch (x) { if (/contains itself|call stack|out of bounds/.test((x as Error).message)) continue; throw x; }         // the run built a term that contains itself
-@@ -92,12 +95,22 @@ export function sources(next: () => number): () => { source: string; goal: strin
+-    catch (x) { if (/contains itself|call stack|out of bounds/.test((x as Error).message)) continue; throw x; }         // the run built a term that contains itself
++    catch (x) { const { message } = x as Error; if (!CYCLE.test(message)) throw x; skip(message); continue; }
+     finally { e.close(); }
+     assert.deepEqual(got, want, `${engine} ${JSON.stringify(options)}${optimized ? ' optimized' : ''}\n${show(clauses)}`);
+     compared++;
+@@ -92,12 +97,22 @@ export function sources(next: () => number): () => { source: string; goal: strin
    };
    const simple = [() => `${pick(vs)} = ${term(2)}`, () => '!', () => '!', () => `( integer(X) -> ${pick(vs)} is X + 1 ; true )`, () => '( integer(Y), Y > 1 ; atom(Y) )', () => 'fail',
      ...[0, 1].map(() => () => `${pick(['var', 'nonvar', 'atom', 'integer', 'atomic'])}(${pick(vs)})`)];
@@ -1484,7 +1494,15 @@ index 8534d87..7927325 100644
      if (d && x < .28) return `( ${g()} ; ${g()} )`;
      if (d && x < .36) return `( ${own()} -> ${g()} ; ${g()} )`;
      if (d && x < .39) return `( ${own()} -> ${g()} )`;
-@@ -146,7 +159,7 @@ export function expected(p: Program): string[] | string {
+@@ -139,30 +154,30 @@ export function expected(p: Program): string[] | string {
+   const run = system.ask(lines.at(-1)!, { answers: most });
+   if (run.end === 'stopped') return 'no end';
+   const values = run.answers.map(a => a.filter(([name]) => name === 'R').map(([, t]) => t));
+-  if (values.flat().some(hasCycle)) return 'a term that contains itself';
++  if ([...values.flat(), ...run.end === 'error' ? [run.error] : []].some(hasCycle)) return 'a term that contains itself';
+   return [...values.map(text), ...run.end === 'error' ? ['error ' + text([run.error])] : []];
+ }
+ /** what the compiled program answers, `trap` at the end if the engine stops it, or a reason why there is nothing to compare */
  export function found(p: Program, engine: string, options: Options, optimized: boolean): string[] | string {
    const c = compile(p.clauses, collected(p.goals), { ...small, ...options }), last = (xs: Term[]) => text(xs.slice(-1));
    if (optimized) optimize(c);
@@ -1493,7 +1511,12 @@ index 8534d87..7927325 100644
    try { return answers(c, e, most).map(last); }
    catch (x) {
      if (x instanceof Uncaught) return [...x.found.map(last), 'error ' + text([x.term])];
-@@ -158,11 +171,11 @@ export function found(p: Program, engine: string, options: Options, optimized: b
+     const { message } = x as Error;
+-    return /contains itself|call stack|out of bounds/.test(message) ? message : ['trap ' + message];
++    return CYCLE.test(message) ? message : ['trap ' + message];
+   } finally { e.close(); }
+ }
+ /** the outcome without the second argument of error/2, which the standard leaves open */
  const same = (xs: string[]) => xs.map(x => x.replace(/^error error\((.*),[^,]*\)$/, 'error error($1)')).join(' ; ');
  
  /** Compare `count` programs with the textbook's complete system: all answers in order, and the error. A difference is reported with a small program. */
@@ -1508,18 +1531,25 @@ index 8534d87..7927325 100644
      if (typeof want === 'string' || typeof got === 'string') { out.skipped[got as string] = (out.skipped[got as string] ?? 0) + 1; continue; }
      if (same(got) !== same(want)) {
 diff --git a/apps/prolog/test/reference.ts b/apps/prolog/test/reference.ts
-index 6ef2cd8..f8e6d00 100644
+index 6ef2cd8..2ea94e3 100644
 --- a/apps/prolog/test/reference.ts
 +++ b/apps/prolog/test/reference.ts
-@@ -20,6 +20,23 @@ export const { Index, Prolog, L } = globalThis as unknown as {
+@@ -20,6 +20,30 @@ export const { Index, Prolog, L } = globalThis as unknown as {
    L: { hasCycle(t: Term): boolean; showClause(c: object): string };
  };
  
 +// The textbook's findall/3 runs its goal in a list of goals of its own, so that no catch/3 outside of it is found. Its end
-+// never goes on, so the goals behind findall/3 can stand there.
++// never goes on, so the goals behind findall/3 can stand there. And it follows its third argument without an end if that is a
++// list that contains itself. The reference gives up on such terms wherever it copies them, so it gives up here too.
 +interface Cell { next: Cell | null }
++const endless = (t: Term) => {
++  const { deref } = L as unknown as { deref(t: Term): Term }, seen = new Set<Term>();
++  for (t = deref(t); t.type === 'cmp' && t.name === '.' && t.args.length === 2; t = deref(t.args[1])) { if (seen.has(t)) return true; seen.add(t); }
++  return false;
++};
 +const { CONTROL } = Prolog as unknown as { CONTROL: Record<string, (m: { goals: Cell | null }, cell: Cell, args: Term[]) => boolean> }, findall = CONTROL['findall/3'];
 +CONTROL['findall/3'] = (m, cell, args) => {
++  if (endless(args[2])) throw new RangeError('a list that contains itself');
 +  const more = findall(m, cell, args);
 +  let last = m.goals;
 +  while (last?.next) last = last.next;

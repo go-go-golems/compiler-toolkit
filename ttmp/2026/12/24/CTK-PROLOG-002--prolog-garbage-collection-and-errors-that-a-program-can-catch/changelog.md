@@ -4,6 +4,7 @@
 
 - Initial workspace created
 - Native `tak` explained: the code is the same, its address is not
-- Prototype of P7 and P4, its defects found by random programs, and twelve scripts
+- Prototype of P7 and P4, its defects found by random programs, and 15 scripts
 - A defect of `main` found: many returns in a row overrun the heap, and the answer can be wrong
+- Three mistakes of the reference system found, and a comparison that left out programs in silence
 - Design guide

@@ -69,3 +69,52 @@ The emulator's engine is a port of `scripts/09-rv32.ts` into the app, with a scr
 
 ### Technical details
 - The table of cycles is in the README, "Engines".
+
+## Step 2: The reader (A2)
+
+I wrote the tests first: tokens, clauses and goals against the textbook's reader, a table of messages with their places, and texts with random mistakes. They failed because `src/reader.ts` did not exist, and then I ported the reader. The library of the prototype patch is one of the programs from the start (risk 1 of Section 20). It reads without a change: 43 clauses.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Port `KINDS`, `tokenize`, `Operators` and `Reader` with places, and refuse what the engine has no values for.
+**Inferred user intent:** A mistake in a program is reported where it stands.
+**Commit (code):** "prolog: a reader for programs and goals, with a place for every clause and every mistake"
+
+### What I did
+- `src/reader.ts`, `test/reader.test.ts`, exports in `src/index.ts`.
+- `node --conditions=ctk-source --stack-size=4000 --test apps/prolog/test/reader.test.ts`, with `TK_CHECKS` empty and 1.
+
+### Why
+- `text([head, ...body])` of `test/reference.ts` numbers variables by identity, so equal texts mean the same term with the same shared variables. The textbook's writer is the judge, not ours.
+- Tokens are read one at a time while parsing. The textbook splits the whole text first, so a stray quote on the last line hides a mistake on the first.
+
+### What worked
+- 8 of 8 tests in both modes, 2 s each. 4,000 texts with one random mistake give the same term as the textbook's reader or an error at the same place.
+- `op/3` has the textbook's error in 945 combinations of arguments, and leaves the same table. This also gives the six rows of the conformance table that the guide lists as "still to do".
+- 50,000 clauses (3.7 MB) in 2.5 s.
+
+### What didn't work
+- `43 !== 49` and `189 13` where I expected 49 clauses in the library and 16 refused goals: my own counts were guesses. The library has 43 clauses.
+- `line 4, column 16: expected a full stop but found q` for `:- dynamic q/2, r/0.` The standard's table has no operator `dynamic`, and neither has the textbook.
+- `the operator = allows at most 699 on its left, but the term there has priority 1200` for `p :- a = b = c.` The textbook reports the outermost level, and the useful number is 700.
+- `error TS2339: Property 'at' does not exist on type 'never'`: TypeScript keeps the narrowing of a private field across a method call. The field now has a value that means "none" instead of `undefined`.
+
+### What I learned
+- The textbook's reader cannot read `'\x41\'`: its expression for quoted names takes `\'` for an escaped quote. The same holds for `0'\x41\`.
+- `/* ...` without an end is read by the textbook as a name. Here it is an error.
+
+### What was tricky to build
+- Which reason to give when an operator does not fit. Every level of the parser that ends at the operator comes by. The innermost one that has room for the operator's priority is right; if there is none, the outermost is.
+- `:- dynamic p/1.` works without making `dynamic` an operator elsewhere. Otherwise `writeq(dynamic(a))` would change.
+
+### What warrants a second pair of eyes
+- The order of the tests in `Operators.declare`.
+
+### What should be done in the future
+- `test/reader.test.ts` reads `LIBRARY` from the patch in `sources/`. Step C1 should import it from `library.ts`.
+
+### Code review instructions
+- `src/reader.ts` from `#expr` and `#primary`, then the table of messages in `test/reader.test.ts`.
+
+### Technical details
+- Refused with a place: floats, integers outside of 28 bits, unknown escapes, characters above 0x10ffff, terms nested beyond the host's stack, `-->`, `?-` in a program, heads that are variables or numbers, unknown directives and flags.

@@ -36,4 +36,5 @@ The steps are described in Section 17 of the design guide.
 - [x] C2 `prolog.library`, `dynamic` through `Program.compile`
 - [x] C3 Conformance table: 114 of 210 rows. Empty the list 'P3' in `test/conform.test.ts`
 - [x] C4 README, number of tests in `.gate.d`, full `npm test`; goals as terms on RV32: arguments behind the seventh go through memory (guide, Section 5.4)
-- [ ] Timing run of the seven programs on uu (`gate/75-speed.ts`; the coordinator runs it)
+- [x] Timing run of the seven programs on uu (`sources/prolog-001-speed.md`)
+- [ ] Project report for the vault (draft for the coordinator's review)

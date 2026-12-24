@@ -913,7 +913,7 @@ The middle part needs an argument. When `$run` is reachable, a goal can come fro
 
 An earlier version compiled every predicate as soon as `$run` was reachable. For the seven programs in one text that gave 215 functions and 59,813 bytes. With the names as the criterion and no other change it was 51 functions and 15,961 bytes. Moving the check of a goal from Prolog into a Mid function (Section 11.4) then gave the numbers of the table.
 
-`scripts/07-seven-programs.ts` runs the app before this ticket and the prototype in turns. On the busy laptop the best times differ by up to 11 percent in both directions, and for most programs the sign changes between runs of the script. One case stands out: qsort on Wasm was slower in all three runs, by 1, 7 and 11 percent, although its code differs by 20 bytes. Whether the seven programs keep their speed is therefore open. Step B6 measures the finished code on the timing machine.
+`scripts/07-seven-programs.ts` runs the app before this ticket and the prototype in turns. On the busy laptop the best times differ by up to 11 percent in both directions, and for most programs the sign changes between runs of the script. One case stands out: qsort on Wasm was slower in all three runs, by 1, 7 and 11 percent, although its code differs by 20 bytes. The laptop could therefore not answer whether the seven programs keep their speed. The timing machine did, with the finished code (below).
 
 **As built.** The seven programs keep their code. `scripts/14-same-code.ts` compares both versions: the sections with the code have the same size in six programs, and zebra has 7 bytes more. The functions stand in another order, because the linker lists them as it reaches them. With the old order the code of nrev, tak, qsort, queens and deriv is identical byte for byte. Any difference in speed can only come from where the functions are placed. Sizes of the finished code (`scripts/13-before-and-after.ts size`):
 
@@ -929,6 +929,20 @@ An earlier version compiled every predicate as soon as `$run` was reachable. For
 | all seven in one text, query `nrev(...)` | 39,557 B | 3,012 B | 8,317 B |
 | the same, query `G = nrev(...), G` | refused | 9,039 B | |
 
+Speed on the timing machine uu (AMD Ryzen 9 3950X, Node 24.18.0, one CPU alone, 54 seconds). Each number is the middle of three builds, in microseconds for one run of the query. The source is `sources/prolog-001-speed.md`, made with `scripts/13-before-and-after.ts`.
+
+| Program | Wasm, before | Now | Now / before | Native, before | Now | Now / before |
+|---|---:|---:|---:|---:|---:|---:|
+| nrev | 1.72 | 1.72 | 0.997 | 1.61 | 1.59 | 0.988 |
+| tak | 705 | 702 | 0.996 | 513 | 532 | 1.036 |
+| qsort | 3.93 | 3.94 | 1.002 | 3.02 | 3.04 | 1.006 |
+| queens | 474 | 473 | 1.000 | 357 | 362 | 1.012 |
+| deriv | 0.780 | 0.777 | 0.996 | 0.652 | 0.655 | 1.004 |
+| zebra | 620 | 625 | 1.009 | 516 | 516 | 0.999 |
+| primes | 8.57 | 8.54 | 0.996 | 5.55 | 5.56 | 1.002 |
+
+qsort on Wasm is not slower: what the laptop showed was noise. All differences are at most 1.2 percent except one. tak in machine code is 3.6 percent slower, and all three builds agree (513, 513 and 522 before, 531, 532 and 533 now). Its cause is not known.
+
 ### 11.4 What a call through a term costs
 
 Nanoseconds for one step of a loop, with the loop itself (about 5.5 ns) included (`scripts/06-call-speed.ts`):
@@ -943,6 +957,17 @@ Nanoseconds for one step of a loop, with the loop itself (about 5.5 ns) included
 | `G = (p(N) -> true ; fail), call(G)` | 91.8 | 36.9 |
 
 The time includes building the goal on the heap. The machine was busy, and other runs were up to a quarter faster in all rows. Differences of two or three nanoseconds are noise. A prototype that checks and converts the goal in Prolog instead of a Mid function needed 120.8 ns (Wasm) and 64.6 ns (native) for the conjunction, and 159.5 and 61.8 ns for the condition. It added 12.2 KB to nrev instead of 5.3 KB.
+
+**As built.** The finished code on the same laptop when it was less busy (`scripts/17-costs-of-a-call.ts`, `sources/09-costs-of-a-call.txt`). The loop itself takes 2.4 ns (Wasm) and 2.3 ns (native):
+
+| Goal in the loop | Wasm | Native |
+|---|---:|---:|
+| `p(N)` | 4.7 | 6.2 |
+| `call(p(N))`, known when compiled | 4.5 | 6.1 |
+| `G = p(N), call(G)` | 20.9 | 11.5 |
+| `G = p, call(G, N)` | 28.7 | 20.2 |
+| `G = (p(N), p(N)), call(G)` | 38.6 | 21.1 |
+| `G = (p(N) -> true ; fail), call(G)` | 44.9 | 31.4 |
 
 ## 12. The public interface (P2)
 
@@ -1072,7 +1097,7 @@ With a goal it prints one answer per line, then `no` if there was none, and exit
 
 ## 13. Existing limits that stay
 
-- **The trail grows with every cut that removes a choice point.** Entries that belonged to it stay. A loop of the form `loop(N) :- q(_), M is N - 1, loop(M)` with a cut in `q` leaves one word per step and fills 64 KB of trail between 10,000 and 100,000 steps. The app before this ticket behaves in the same way (`scripts/08-long-loops.ts`). P7 shortens the trail during a collection.
+- **The trail grows with every cut that removes a choice point.** Entries that belonged to it stay. A loop of the form `loop(N) :- q(_), M is N - 1, loop(M)` with a cut in `q` leaves one word per step and fills 64 KB of trail in 16,384 steps (`scripts/17-costs-of-a-call.ts`). The app before this ticket behaves in the same way (`scripts/08-long-loops.ts`). P7 shortens the trail during a collection.
 - **The heap only grows** until P7.
 - **Integers have 28 bits**, and there are no floats, no strings and no big integers.
 - **Arithmetic errors are traps** until P4. This includes a variable that holds an expression: `E = 1 + 2, X is E` stops the run, while `G = (X is 1 + 2), G` works. P4 can let the compiled code fall back to `$eval`.
@@ -1207,7 +1232,7 @@ Files: `src/clauses.ts`, `src/link.ts`, `src/library.ts`, `src/goals.ts`, `src/m
 - [ ] **B3. Errors.** `$throw` in `body`, `throw/1` in the library, `Uncaught` through all engines. `Symbols.read` reports a term that is too deep or contains itself (Section 13).
 - [ ] **B4. Goals as terms.** `goals.ts` with `$body`, `$row`, `$extend`, `$indicator`, `$eval`; the area of symbols and the table; `$run`, the starred functions, `$add`; the rest of the library; `$run` in `link.ts`.
 - [ ] **B5. Tools.** `trace.ts`, `test/smaller.ts` (Section 18.4), the generator of `scripts/03-random.ts` in `test/random.ts` and `bench/fuzz.mjs`.
-- [ ] **B6. Measure** size, build time and speed with the scripts of this ticket, on the finished code. The speed of the seven programs needs the timing machine (`tools/bench/uu.sh`), qsort on Wasm first.
+- [ ] **B6. Measure** size, build time and speed with the scripts of this ticket, on the finished code. The speed of the seven programs needs the timing machine (`tools/bench/uu.sh`), qsort on Wasm first. (Done: Section 11.3.)
 
 The prototype is a starting point for B2 to B4, and the design differs from it in five points: `link.ts` and `goals.ts` are files of their own; the area of symbols is left out if no goal can be a term; `check` works with positions; the unknown predicates are listed in `Compiled.unknown`; and the prototype was written before the shared start, so its patch does not apply on top of it.
 
@@ -1282,6 +1307,8 @@ smaller(program, fails):
 ```
 
 It must reject candidates that the reference refuses or cannot finish. The trace (Section 9.8) of the small program on `mid` then shows the first call that differs from what one expects.
+
+**What random programs do not show.** The design once expanded `call(G)`, `once(G)` and `\+ G` when the program was compiled, even if `G` contained a variable in the place of a goal (diary, Step 5). More than 2,000 random programs agreed with the reference before one did not. `scripts/16-what-a-generator-shows.ts` plants this mistake in a copy of the app and counts. With today's generator 49 of 1,986 programs show it, the first at number 31 or 84. Without the alternatives that were added after the mistake was found, none of 1,988 programs does (`sources/08-what-a-generator-shows.txt`). A new construct therefore needs its own goals in the generator, and a planted mistake shows whether they reach it.
 
 ### 18.5 While working
 

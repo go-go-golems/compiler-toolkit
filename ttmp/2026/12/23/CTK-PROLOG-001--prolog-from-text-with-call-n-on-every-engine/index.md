@@ -23,7 +23,7 @@ WhenToUse: "Before working on apps/prolog."
 
 `apps/prolog` compiles Prolog clauses to Mid. This ticket gives it a reader and a writer (`prolog.open(text).query(goal)`), goals as terms (`call/1` to `call/8`, cuts in every position, `throw/1`), and the RV32 emulator as an engine. The parent ticket is CTK-LOGIC-002.
 
-**Status:** both parts are built and merged on `ctk/prolog-001`. 114 of the 210 rows of the conformance table pass, and `test/conform.test.ts` lists the others by package. Open: the timing run on uu.
+**Status:** both parts are built and merged on `ctk/prolog-001`. 114 of the 210 rows of the conformance table pass, and `test/conform.test.ts` lists the others by package. Merged into `ctk/logic-002`. The seven benchmark programs have the same speed as before within 1.2 percent, except tak in machine code, which is 3.6 percent slower for an unknown reason (guide, Section 11.3).
 
 ## Documents
 
@@ -41,6 +41,8 @@ WhenToUse: "Before working on apps/prolog."
 | [03-shared-start.patch](sources/03-shared-start.patch) | The first commit for both parts, tested, against `7bb2556` |
 | [04-check-in-prolog.patch](sources/04-check-in-prolog.patch) | From the prototype back to a check of goals in Prolog, for one measurement |
 | [05-outputs.txt](sources/05-outputs.txt) | What the scripts printed |
+| [07-report-values.txt](sources/07-report-values.txt), [08-what-a-generator-shows.txt](sources/08-what-a-generator-shows.txt), [09-costs-of-a-call.txt](sources/09-costs-of-a-call.txt) | Output of the scripts 15, 16 and 17 |
+| [prolog-001-speed.md](sources/prolog-001-speed.md), [state](sources/prolog-001-speed.state.txt) | The seven programs before and after, on the timing machine uu |
 
 ## Scripts
 
@@ -61,11 +63,14 @@ WhenToUse: "Before working on apps/prolog."
 | `11-definitions.ts` | What may a program define, and what does an engine do after an error? |
 | `12-function-sizes.ts` | How large is each function of the library? |
 
-These two run in the repository itself, on the finished code, for example `node --conditions=ctk-source --stack-size=4000 scripts/13-before-and-after.ts size`:
+These run in the repository itself, on the finished code, for example `node --conditions=ctk-source --stack-size=4000 scripts/13-before-and-after.ts size`:
 
 | Script | Question |
 |---|---|
 | `13-before-and-after.ts size` or `speed` | The app at `7bb2556` (`sources/before/`) against the finished one: bytes, build time, microseconds |
 | `14-same-code.ts` | Is the code of the seven programs the same as before? |
+| `15-report-values.ts` | Every value of the project report's example: tokens, clauses, calls, memory, outcomes on four engines |
+| `16-what-a-generator-shows.ts first\|today SEED COUNT` | How many random programs show the design mistake of diary Step 5? |
+| `17-costs-of-a-call.ts` | What a call through a term costs, and how many steps of a loop fill the trail |
 
 `gate/75-speed.ts` lets the gate run the first one on a timing CPU (diary, Step 12).

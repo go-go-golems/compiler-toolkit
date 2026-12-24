@@ -262,6 +262,7 @@ The guide for garbage collection and catchable errors is reviewed, and the agent
 - `scripts/08-heap-overrun-by-returns.mjs` (`sources/07-heap-overrun-by-returns.txt`): with the default sizes, a recursion of 800,000 levels whose clauses write `g/21` after their recursive call answers `no`. The right answer is `yes`, or an error for full memory. Same outcome before and after phase 1.
 - `scripts/07-iso-errors-and-long-runs.mjs` (`sources/06-iso-errors-and-long-runs.txt`): 66 goals from the standard and 12 long programs whose results are computed in JavaScript, on the prototype, Wasm and native. No difference.
 - Decided the four questions of the guide (Section 22 there).
+- `compare` in `apps/prolog/test/random.ts` left programs out without a word, also when the engine ended with `out of bounds`. I ran phase 1's comparison again in a copy that counts the reasons: 1,472 of 1,500 (Wasm, seed 7) and 149 of 150 (native, seed 11) without goals as terms, 1,499 of 1,500 with them (Wasm, seed 82). Every program that was left out was one that the reference does not finish. None ended with `out of bounds`, so the results of phase 1 stand.
 
 ### What didn't work
 

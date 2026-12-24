@@ -181,7 +181,7 @@ The million changes take the same time per step from the first to the last, and 
 
 ### What I did
 - `scripts/32-speed.ts` with `gate/80-clauses-speed.ts`: `npm run gate -- timing --label prolog-003-clauses`, request r12459, 31 seconds. Output: `sources/prolog-003-clauses.md`.
-- `scripts/34-planted-mistakes.ts`: 23 mistakes, one at a time, in a copy of the app. Output: `sources/34-planted-mistakes.txt`.
+- `scripts/34-planted-mistakes.ts`: one mistake at a time, in a copy of the app. Step 5 has its final form and output.
 - `scripts/36-rv32.ts`, once by hand: five goals as on the interpreter, a loop of 20,000 changes, and 17 of 20 random programs on the RV32 emulator without a difference (the other three do not end in the reference). A change takes 3,029 cycles on the model of the ESP32-P4. Output: `sources/36-rv32.txt`.
 - `scripts/35-report-values.ts`: the store and the readers of small queries, for the report.
 
@@ -214,3 +214,52 @@ The million changes take the same time per step from the first to the last, and 
 
 ### Technical details
 - `node --conditions=ctk-source --stack-size=4000 scripts/34-planted-mistakes.ts 200 0/2`, and `1/2` beside it.
+
+## Step 5: What a planted mistake proves
+
+Several rows of the planted mistakes were not evidence, for four different reasons. The script is repaired, one loop of `$open` turned out to be unnecessary, and two tests are sharper.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** The coordinator wrote that the script copies the live worktree again for each mistake, and that a commit during a run can make a mixture that fails without any mistake. The app has to come from a commit, run without a mistake first, and time limits have to be checked.
+
+**Inferred user intent:** A table of planted mistakes in which each line means what it says.
+
+**Commit (code):** `6906c7c` — "prolog: test a reader whose place another choice point has taken, and a heap with room for one copy"; `71e88b6` — "prolog: a call that goes on leaves the newer readers to settle"
+
+### What I did
+- Rewrote `scripts/34-planted-mistakes.ts`: the app comes from a commit once, runs without a mistake first, and a stop counts only if the app without the mistake needs less than a third of the limit at that moment.
+- Took the loop out of `$open` that removed the newer readers when a call goes on.
+- Two tests: a reader whose choice point has been cut off while others stand at its place, and a heap of 640 KB for the large clause instead of 1 MB.
+
+### Why
+- The table is the argument that the tests can see a mistake. A row that is there for another reason is worse than no row.
+
+### What worked
+- `scripts/37-random.ts`, a minute on three kinds of runs with the code of `71e88b6`: 86 programs agree, 4 do not end in the reference. The laptop had a load of 30.
+
+### What didn't work
+- Three mistakes did not compile (a label without a jump to it), so everything "noticed" them. They are written as conditions that are always true now, and the script checks that a small program compiles.
+- Two rows said "47, with collections" and "22, with collections". Program 47 alone needs 19 seconds with a collection at every call, and program 22 was stopped because the laptop was busy. Neither had shown anything.
+- The mistake "nobody asks for room in the heap for the copy" passed the test that was written for it. With 1 MB there was room for one more copy.
+- The mistake "only the address of the choice point is compared" passed everything, because the answers stay right and a clause only waits longer.
+- The last row of one part ran while I edited `test/store.test.ts`.
+
+### What I learned
+- The mistake "a call that goes on leaves the newer readers" is none. Their choice points are above the present one, so the next `settle` finds them. 71e88b6 corrects no wrong behaviour; it takes out code on which nothing depended.
+
+### What was tricky to build
+- A limit in seconds means something different when the load of the laptop goes from 5 to 30. So the script asks the app without the mistake at the moment of the stop.
+
+### What warrants a second pair of eyes
+- `$open` in `src/store.ts`: that a reader above the present call can stay until the next `settle`.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `sources/34-planted-mistakes.txt` says for each row from which commit it is.
+
+### Technical details
+- `COMMIT=71e88b6 node --conditions=ctk-source --stack-size=4000 scripts/34-planted-mistakes.ts 200 0/1 'NAME,NAME'`

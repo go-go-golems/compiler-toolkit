@@ -616,3 +616,26 @@ The author of the phase 3 report found these: step 22 said 1,020 questions, and 
 
 - `sed 's/\bWAIT\b/BAR/g'` over all sources, to give the kind of cell one name in both halves, also renamed the layout `WAIT` of a waiting goal in `tables.ts`. The type check found it.
 - The merge of the two halves passes the type check, and 14 of my 14 small programs with both features were wrong or crashed. Both had a goal `'$wait'/2` and a function `$waiting` with different meanings.
+
+## Step 29: Tables and goals that wait in one program, and the check of phase 4
+
+The two Prolog halves of phase 4 now work together (CTK-PROLOG-006). The work has a guide, a diary and tests of its own; this step has what concerns the whole roadmap. From here on this diary goes on in `ctk/logic-phase-4`, because a push to `ctk/logic-phase-2` begins GitHub's test job again, which takes about two hours.
+
+### What I did
+
+- Opened [#144](https://github.com/go-go-golems/compiler-toolkit/pull/144) for phases 2 and 3 as a draft. Its narrowed checkpoint is `r12500`: PASS, 153 items on both machines.
+- Wrote the guide of CTK-PROLOG-006, then the code. `scripts/17-tables-beside-a-fixpoint.mjs` has a new mode, `WAITS=1`, in which tests and goals of the same random rules wait. Four seeds, 1,050 questions, no difference after the correction that it led to.
+- Extended `scripts/16-long-random.ts` by what phase 4 brought: sums and counts, tables, goals that wait. `list phase4` has these in full and two items of each older comparison (`long/logic-4`, 168 items, and `long/logic-4-arm64`, 40).
+- Added a test with tables and goals that wait to the RV32 tests.
+
+### What didn't work
+
+- `r12487`, the first checkpoint of phases 2 and 3, failed in `test/tools/gate`: `the plans differ from fixtures/plans.json in 1 places: family test/apps/prolog minutes: - 3`. I had raised the time of the suite and not updated the recorded plans (`npm run -w tools/gate plans:update`).
+- `r12503`, the first checkpoint of phase 4, failed in apps/sqlite: `src/lower.ts(73,19): error TS2339: Property 'best' does not exist on type 'Predicate'`. CTK-DATALOG-005 had renamed the property to `aggregate`. This was more than a type error: `notPositive` would have accepted `min`, `max`, `sum` and `count`, and apps/sqlite would have compiled them like ordinary rules. Neither branch had run the type check of apps/sqlite.
+- A program with a table and `atom_codes/2` did not compile since CTK-PROLOG-004. Details are in the diary of CTK-PROLOG-006, step 3.
+
+### What I learned
+
+- Each of these three was a mistake between two parts that were both tested. What found them: a type check of a third app, random programs with both features, and one program that uses nearly every predicate.
+- A renamed property is dangerous where a reader asks whether it is there. `if (best)` is false for ever, and without types nobody would have noticed.
+

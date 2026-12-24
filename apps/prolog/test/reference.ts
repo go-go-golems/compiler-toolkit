@@ -2,18 +2,21 @@
 import { createRequire } from 'node:module';
 import type { Clause, Term, Var } from '../src/index.ts';
 
+// Once for all tests of a process: the chapters find each other through globals, and loading them again replaces these.
 createRequire(import.meta.url)('@go-go-golems/ctk-logic-textbook/engines')(16);
 interface System { load(text: string): void; ask(goal: string, opts: { answers: number }): { answers: [string, Term][][]; end: 'stopped' | 'error' | 'no'; error: Term; output: string } }
 interface Machine { next(): boolean; values(vars: Var[]): Term[] }
 interface Loaded { clauses: Clause[]; goals: Term[]; vars: Var[]; machine: Machine }
 export interface Row { group: string; goal: string; expect: string; program?: string }
-export const { Index, Prolog, Tabling, L } = globalThis as unknown as {
+export const { Index, Attend, Prolog, Tabling, L } = globalThis as unknown as {
   Index: {
     load(program: string, query: string, opts?: object): Loaded;
     /** up to `answers` answers as text, and the error */
     solve(program: string, query: string, opts: { answers: number }): { answers: string[]; end: string; error?: string };
     Machine: new (clauses: object[], goals: Term[], opts: object) => Machine;
   };
+  /** the machine with goals that wait. `Left` reads an answer: the values, and the goals that are left */
+  Attend: { load(program: string, query: string, opts: { limit: number }): Loaded; Left: new (m: object) => { value(v: Var): Term; goals(): Term[] } };
   Prolog: {
     canonical(t: Term, opts: { name(v: Var): string }): string;
     /** the complete system of Chapter 5 */
@@ -21,10 +24,12 @@ export const { Index, Prolog, Tabling, L } = globalThis as unknown as {
     /** the outcome of a goal on that system as a line of text, such as `X = 1 ; X = 2` or `error a` */
     runner(): (program: string, goal: string) => string;
     TABLE: readonly Row[];
+    /** a run that took too many steps */
+    Stopped: new () => Error;
   };
   /** the machine of Chapter 16, with reset/3, shift/1 and tables */
   Tabling: { solve(program: string, query: string, opts?: { answers?: number; limit?: number }): { answers: string[]; end: 'finished' | 'more' | 'error' | 'stopped'; error?: string } };
-  L: { hasCycle(t: Term): boolean; showClause(c: object): string };
+  L: { hasCycle(t: Term): boolean; deref(t: Term): Term; showClause(c: object): string };
 };
 
 /** answers as text, with unbound variables numbered in the order in which they appear */

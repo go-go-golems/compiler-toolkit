@@ -35,7 +35,13 @@ export const EXTRAS: Readonly<Record<string, string>> = {
   'shift/1': 'Go on behind the reset/3 that takes this term. To call its third argument goes on here.',
   'call_continuation/1': 'Go on with what reset/3 has taken out of a goal.',
   'abolish_all_tables/0': 'Forget the answers in all tables that are complete.',
+  'freeze/2': 'Run a goal as soon as a variable has a value: before the next goal, and so before the next cut.',
+  'dif/2': 'The two terms stay different. What would make them equal fails.',
+  'when/2': 'Run a goal as soon as a condition holds: nonvar(X), ground(T), ?=(X, Y), or several of them with , and ;.',
+  'frozen/2': 'The goals that wait for variables of a term, as one goal. true if there are none.',
 };
+/** Predicates that cost all others something: a program gets them only if it has their names. A name that a run makes does not find them. */
+export const LATE: ReadonlySet<string> = new Set(['freeze', 'dif', 'when', 'frozen']);
 /** What a program can call without defining it, with one line about each. Only the EXTRAS can be defined again. */
 export const SUMMARIES: Readonly<Record<string, string>> = {
   ...EXTRAS,
@@ -114,7 +120,8 @@ export const SUMMARIES: Readonly<Record<string, string>> = {
 
 /** predicates of the library whose first argument always has a value */
 export const BOUND: ReadonlySet<string> = new Set(['$goal/2', '$or/3', '$is/2', '$first/4', '$merge/4', '$with/5', '$rank/4', '$keep/2', '$pick/6', '$fill/3', '$pairs/1',
-  '$put_chars/1', '$put_codes/1', '$chars_codes/2', '$codes_chars/2', '$layout/2', '$signed/2', '$numeral/3', '$folded/5', '$allowed/4', '$bag_of/3', '$groups/4', '$group/6', '$alike/4', '$equals/4', '$variants/4', '$numbered/3']);
+  '$put_chars/1', '$put_codes/1', '$chars_codes/2', '$codes_chars/2', '$layout/2', '$signed/2', '$numeral/3', '$folded/5', '$allowed/4', '$bag_of/3', '$groups/4', '$group/6', '$alike/4', '$equals/4', '$variants/4', '$numbered/3',
+  '$wake/1', '$due/1', '$differ/3', '$until/2', '$when/3', '$wait_for/2', '$held/3', '$held_by/3', '$distinct/2', '$without/3', '$conjunction/2', '$joined/3']);
 
 export const LIBRARY = String.raw`
 call(G) :- nonvar(G), !, '$barrier'(B), '$body'(H, G), '$goal'(H, B).
@@ -169,16 +176,16 @@ call_continuation(L) :- '$resume'(L).
 
 '$asked'(new, T, _) :- '$question'(G, V, T), '$enter'(G), '$answer'(T, V), fail.
 '$asked'(new, T, V) :- '$close'(T, V).
-'$asked'(open, T, V) :- '$wait'(T, V).
+'$asked'(open, T, V) :- '$await'(T, V).
 '$asked'(complete, T, V) :- '$rows'(T, V).
 '$close'(T, _) :- '$behind'(W, T), '$bring'(W).
 '$close'(T, V) :- '$more'(T), !, '$close'(T, V).
 '$close'(T, V) :- '$leads'(T), !, '$complete'(T), '$rows'(T, V).
-'$close'(T, V) :- '$join'(T), '$wait'(T, V).
+'$close'(T, V) :- '$join'(T), '$await'(T, V).
 '$bring'(W) :- '$waiting'(A, F, R, I, W), '$hand'(W, A, F, R, I).
 '$hand'(W, A, F, R, I) :- '$give'(W, A), '$resume'(F), '$answer'(I, R), fail.
 '$hand'(W, A, F, R, I) :- '$left'(W), !, '$hand'(W, A, F, R, I).
-'$wait'(T, V) :- '$suspend'(T, V), fail.
+'$await'(T, V) :- '$suspend'(T, V), fail.
 '$rows'(T, V) :- '$first_row'(R, T), '$row'(R, V, T).
 '$row'(R, V, _) :- '$last_row'(R), !, '$take'(R, V).
 '$row'(R, V, _) :- '$take'(R, V).
@@ -205,7 +212,7 @@ assertz(C) :- '$clause'(C, H, B), '$add_clause'(B, H, 1).
 '$put_clause'(_, H, _) :- '$static'(H), !, '$fixed'(modify, static_procedure, H).
 '$put_clause'(G, H, Z) :- '$insert'(H, G, Z).
 retract(C) :- '$clause'(C, H, B), '$retract'(H, B).
-'$retract'(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F), '$erase'(F).
+'$retract'(H, B) :- '$first'(H, R, T), !, '$now'(H, W), '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F), '$erase'(F, W).
 '$retract'(H, _) :- '$static'(H), '$fixed'(modify, static_procedure, H).
 retractall(H) :- '$head'(H), '$retractall'(H).
 '$retractall'(H) :- '$retract'(H, _), fail.
@@ -540,4 +547,67 @@ maplist(G, K, L, M) :- '$maplist'(K, L, M, G).
 maplist(G, K, L, M, N) :- '$maplist'(K, L, M, N, G).
 '$maplist'([], [], [], [], _).
 '$maplist'([X|K], [Y|L], [Z|M], [U|N], G) :- call(G, X, Y, Z, U), '$maplist'(K, L, M, N, G).
+
+'$wake'([]).
+'$wake'('$woken'(_, G, R)) :- '$due'(G), '$wake'(R).
+'$due'('$and'(F, G)) :- '$due'(F), '$due'(G).
+'$due'('$freeze'(X, G)) :- '$freeze'(X, G).
+'$due'('$dif'(D, _, _)) :- nonvar(D), !.
+'$due'('$dif'(D, X, Y)) :- D = done, '$dif'(X, Y).
+'$due'('$when'(D, _, _)) :- nonvar(D), !.
+'$due'('$when'(D, C, G)) :- D = done, '$when'(C, G).
+
+freeze(X, G) :- '$freeze'(X, G).
+'$freeze'(X, G) :- var(X), !, '$wait'(X, '$freeze'(X, G)).
+'$freeze'(_, G) :- call(G).
+
+dif(X, Y) :- '$dif'(X, Y).
+'$dif'(X, Y) :- '$unifier'(E, X, Y), '$differ'(E, X, Y).
+'$differ'(different, _, _).
+'$differ'([V|T], X, Y) :- G = '$dif'(_, X, Y), '$wait'(V, G), '$also'(T, G).
+'$also'(T, G) :- var(T), !, '$wait'(T, G).
+'$also'(_, _).
+
+when(C, G) :- '$condition'(C), '$when'(C, G).
+'$condition'(C) :- var(C), !, throw(error(instantiation_error, _)).
+'$condition'(nonvar(_)) :- !.
+'$condition'(ground(_)) :- !.
+'$condition'(?=(_, _)) :- !.
+'$condition'((A , B)) :- !, '$condition'(A), '$condition'(B).
+'$condition'((A ; B)) :- !, '$condition'(A), '$condition'(B).
+'$condition'(C) :- throw(error(domain_error(when_condition, C), _)).
+'$when'(C, G) :- '$until'(C, V), '$when'(V, C, G).
+'$when'([], _, G) :- call(G).
+'$when'([X|V], C, G) :- '$wait_for'([X|V], '$when'(_, C, G)).
+'$wait_for'([], _).
+'$wait_for'([X|V], G) :- '$wait'(X, G), '$wait_for'(V, G).
+'$until'(nonvar(X), V) :- ( var(X) -> V = [X] ; V = [] ).
+'$until'(ground(T), V) :- term_variables(T, W), ( W = [X|_] -> V = [X] ; V = [] ).
+'$until'(?=(X, Y), V) :- '$unifier'(E, X, Y), ( E = [_|_] -> term_variables(X-Y, V) ; V = [] ).
+'$until'((A , B), V) :- '$until'(A, W), ( W = [] -> '$until'(B, V) ; V = W ).
+'$until'((A ; B), V) :- '$until'(A, W), ( W = [] -> V = [] ; '$until'(B, U), '$either'(U, W, V) ).
+'$either'([], _, []) :- !.
+'$either'(U, W, V) :- '$append'(W, U, V).
+'$append'([], L, L).
+'$append'([X|K], L, [X|M]) :- '$append'(K, L, M).
+
+frozen(T, G) :- term_variables(T, V), '$held'(V, L, []), '$distinct'(L, K), '$conjunction'(K, H), G = H.
+'$held'([], L, L).
+'$held'([X|V], L, R) :- '$waiting'(G, X), '$held_by'(G, L, K), '$held'(V, K, R).
+'$held_by'([], L, L).
+'$held_by'('$and'(F, G), L, R) :- '$held_by'(F, L, K), '$held_by'(G, K, R).
+'$held_by'('$freeze'(X, G), [_-freeze(X, G)|L], L).
+'$held_by'('$dif'(D, X, Y), L, R) :- var(D), '$unifier'(E, X, Y), E = [_|_], !, L = [D-dif(X, Y)|R].
+'$held_by'('$dif'(_, _, _), L, L).
+'$held_by'('$when'(D, C, G), L, R) :- var(D), !, L = [D-when(C, G)|R].
+'$held_by'('$when'(_, _, _), L, L).
+'$distinct'([], []).
+'$distinct'([D-G|L], [G|M]) :- '$without'(L, D, K), '$distinct'(K, M).
+'$without'([], _, []).
+'$without'([E-_|L], D, M) :- E == D, !, '$without'(L, D, M).
+'$without'([P|L], D, [P|M]) :- '$without'(L, D, M).
+'$conjunction'([], true).
+'$conjunction'([G|L], C) :- '$joined'(L, G, C).
+'$joined'([], G, G).
+'$joined'([F|L], G, (G , C)) :- '$joined'(L, F, C).
 `;

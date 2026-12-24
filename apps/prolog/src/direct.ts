@@ -4,9 +4,10 @@ import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { Emit } from './machine.ts';
 import type { Names } from './names.ts';
 import type { Terms } from './terms.ts';
+import type { Wait } from './wait.ts';
 import type { Walks } from './walk.ts';
 
-export type Func = keyof Names | keyof Terms | keyof Walks;
+export type Func = keyof Names | keyof Terms | keyof Walks | Exclude<keyof Wait, 'woken'>;
 export interface Direct {
   /**
    * test: the goal only looks, and the function says 1 if it holds, 0 if not, and 2 after an error.
@@ -36,6 +37,9 @@ export const DIRECT: Readonly<Record<string, Direct>> = {
   '$unify_checked/2': { kind: 'act', func: 'unify_checked' },
   '$free/2': { kind: 'value', func: 'free' },
   '$variables/2': { kind: 'value', func: 'variables', writes: true },
+  '$wait/2': { kind: 'test', func: 'wait', writes: true },
+  '$waiting/2': { kind: 'value', func: 'waiting' },
+  '$unifier/3': { kind: 'value', func: 'unifier', writes: true },
 
   '$no_list/1': { kind: 'test', func: 'no_list' },
   '$count/2': { kind: 'value', func: 'count' },

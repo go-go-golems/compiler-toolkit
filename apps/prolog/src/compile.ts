@@ -31,9 +31,10 @@ import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, 
 import type { Needs, Options } from './machine.ts';
 import { names as nameFunctions, SYM, tables } from './names.ts';
 import { side } from './side.ts';
-import { FREE, image, LAST, PROC, REC, store as storeFunctions, STORE } from './store.ts';
+import { FREE, image, LAST, moment, PROC, REC, store as storeFunctions, STORE } from './store.ts';
 import type { Store } from './store.ts';
 import { terms as termFunctions } from './terms.ts';
+import { rest, wait } from './wait.ts';
 import { walks } from './walk.ts';
 
 interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
@@ -49,8 +50,11 @@ type Known =
   | undefined;
 /** cells of a term that is not matched by code of its own */
 const LARGE = 32;
-/** the machine at one point of the code: the heap's top, the values of the clause's variables, the cut barrier. In front of the first call also `call`, which can be made again */
-interface At { h: V; vals: Map<Var, V>; b0: V; call?: Call }
+/**
+ * The machine at one point of the code: the heap's top, the values of the clause's variables, the cut barrier. In front of the first call also
+ * `call`, which can be made again. `resumed`: goals have run in the middle of this chunk
+ */
+interface At { h: V; vals: Map<Var, V>; b0: V; call?: Call; resumed?: true }
 /** what a call has: its predicate and arguments, and the machine as it was when the call began */
 interface Call { pred: Predicate; xs: V[]; known: Known; h: V; b0: V }
 
@@ -63,6 +67,8 @@ export interface Compiled {
   readonly unknown: readonly string[];
   /** the names of the functions by their numbers, and of those in the table by their slots: for `trace` */
   readonly names: { readonly functions: readonly string[]; readonly slots: readonly string[] };
+  /** Can a goal wait for the value of a variable? Then answers can have goals (wait.ts) */
+  readonly waits: boolean;
   /** where the areas of memory begin */
   readonly at: ReturnType<typeof areas>;
 }
@@ -78,7 +84,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   const needs: Needs = has(key => DIRECT[key]?.needs === 'texts') ? 'texts' : changing || callable.size > 0 || has((key, g) => expressions(g).length > 0 || DIRECT[key]?.needs === 'rows') ? 'rows' : undefined;
   /** Has the program tables? They stand in the store. */
   const tabling = has(key => TABLED.has(key));
-  const { p, at, rt, watch, close } = program(options, needs, changing !== undefined || tabling), symbols = new Symbols(), preds = new Map<string, Predicate>();
+  const waits = has(key => key === '$wait/2'), { p, at, rt, watch, close } = program(options, needs, changing !== undefined || tabling, waits), symbols = new Symbols(), preds = new Map<string, Predicate>();
   /** The clauses that can change. Their functors are known before any code is made, because `$eval` has only the functions of the program */
   const begin = changing || tabling ? image(changing ?? new Map(), changing ? fixed : new Set(), symbols, at) : undefined;
   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
@@ -118,8 +124,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
 
   /** the slot for a name without a predicate that is compiled */
   const none = slots.get('$stored/1') ?? slots.get('$none/1') ?? 0;
-  const nameLib = nameFunctions(p, rt, at, symbols, out, none), termLib = termFunctions(p, rt, at, symbols, nameLib), walkLib = walks(p, rt, at, symbols, out, nameLib);
-  const direct = (f: Func): number => f in walkLib ? walkLib[f as keyof typeof walkLib] : f in termLib ? termLib[f as keyof typeof termLib] : nameLib[f as keyof typeof nameLib];
+  const nameLib = nameFunctions(p, rt, at, symbols, out, none), termLib = termFunctions(p, rt, at, symbols, nameLib), walkLib = walks(p, rt, at, symbols, out, nameLib), { f: waitLib, waiting } = wait(p, rt, at, symbols);
+  const direct = (f: Func): number => f in waitLib ? waitLib[f as keyof typeof waitLib] : f in walkLib ? walkLib[f as keyof typeof walkLib] : f in termLib ? termLib[f as keyof typeof termLib] : nameLib[f as keyof typeof nameLib];
 
   // -------------------------------------------------------------------------------------------------- transfers
   const contSig = p.typeIndex([...head], ['i32']), retrySig = p.typeIndex([], ['i32']);
@@ -410,7 +416,21 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         match(c, s, r, y, head, fail);
         return match(c, s, r, args(g)[2], rest, fail);
       }
-      case '$erase/1': { c.call(store.erase, unboxed(c, c.deref(build(c, s, x)))); return; }
+      // If goals can wait, they can run between the `$fetch` of the last clause, which has no reader, and `$erase`.
+      case '$now/2': {
+        if (!waits) return match(c, s, r, y, c.i(INT), fail);
+        const proc = c.call(store.proc, c.deref(build(c, s, x))), h = s.h;
+        s.h = c.add(h, 16);
+        return match(c, s, r, y, moment(c, at, h, proc), fail);
+      }
+      case '$erase/2': {
+        const r0 = unboxed(c, c.deref(build(c, s, x))), gone = c.label('gone');
+        if (waits) c.need(c.call(store.still, r0, c.deref(build(c, s, y))), gone);
+        c.call(store.erase, r0);
+        c.goto(gone);
+        c.bind(gone);
+        return;
+      }
       case '$insert/3': return c.need(c.call(store.insert, build(c, s, x), build(c, s, y), b['i32.shr_s'](build(c, s, args(g)[2]), c.i(4))), thrown);
       case '$static/1': case '$changes/1': return c.need(c.eq(c.load(c.call(store.proc, c.deref(build(c, s, x))), PROC.kind), key === '$static/1' ? 2 : 1), fail);
       case '$declare/1': case '$forget/1': return c.store(c.call(store.proc, c.deref(build(c, s, x))), c.i(key === '$declare/1' ? 1 : 0), PROC.kind);
@@ -447,6 +467,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   function directly(c: Emit, s: At, r: Rule, g: Term, { kind, func, writes, holds = (c, n) => c.eq(n, 1) }: Direct, fail: Label, thrown: Label) {
     const all = args(g), xs = (kind === 'value' ? all.slice(1) : all).map(t => build(c, s, t));
     if (writes) c.set(G.h, s.h);
+    if (kind === 'act') c.binds++;
     const n = c.call(direct(func), ...xs);
     if (writes) s.h = c.get(G.h);
     if (kind === 'value') { c.need(n, thrown); return match(c, s, r, all[0], n, fail); }
@@ -565,10 +586,12 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   function body(c: Emit, s: At, r: Rule, k: number, fail: Label, full: Label, from = 0) {
     const chunk = r.chunks[k], last = k === r.chunks.length - 1, h0 = s.h;
     const goal = chunk.at(-1), call = goal && isCall(goal) ? goal : undefined;
-    for (const g of (call ? chunk.slice(0, -1) : chunk).slice(from)) {
+    for (let j = from; j < chunk.length - (call ? 1 : 0); j++) {
+      const g = chunk[j], before = c.binds;
       if (keyOf(g) === 'fail/0') return c.goto(fail);     // nothing behind it is ever reached
       inline(c, s, r, g, fail, fail, full);
       if (keyOf(g) === '$throw/1') return;
+      if (waits && c.binds !== before && wake(c, s, r, k, j + 1, full)) return;
     }
     const xs = args(call ?? { type: 'con', value: '' }).map(a => build(c, s, a));
     if (!last) {
@@ -584,11 +607,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       for (const [v, slot] of r.slots)
         if (later.has(v) && s.vals.has(v) && !stored.has(v)) c.store(e, s.vals.get(v)!, -4 * (slot + 1));
       c.set(G.cp, c.i(r.next[k]));
-    } else if (r.size >= 0) {                             // the last chunk gives the environment up
-      const e = c.get(G.e);
-      c.set(G.cp, c.load(e, ENV.cp));
-      c.set(G.e, c.load(e, ENV.prev));
-    }
+    } else if (r.size >= 0) leave(c);
     if (!threaded) c.set(G.h, s.h);
     if (!call) {
       // Many clauses can end one after the other without a call between them. So one that went on behind a call tests the heap
@@ -621,6 +640,70 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
     } else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...given(c, xs));
   }
+  /** the last chunk gives the environment up. The result: where it is */
+  function leave(c: Emit): V {
+    const e = c.get(G.e);
+    c.set(G.cp, c.load(e, ENV.cp));
+    c.set(G.e, c.load(e, ENV.prev));
+    return e;
+  }
+  /**
+   * In front of goal j of chunk k, behind code that can give a value to a variable: if one with goals has got a value, its goals run
+   * now. The clause stops here like at a call, and goes on in a function of its own. That function has the goals up to the next such
+   * place and stops there always, because code for all of the rest at each place would be of the order of the square of the clause.
+   * The result says whether the code ends here.
+   */
+  function wake(c: Emit, { ...s }: At, r: Rule, k: number, j: number, full: Label): boolean {
+    const { words, barrier, ends } = rest(r, k, j), always = s.resumed && !ends, slow = c.cold(() => c.label('woken')), next = always || !ends ? resumed(r, k, j) : undefined;
+    s.vals = new Map(s.vals);
+    const stop = () => {
+      const e = c.add(room(c), 4 * (words.length + +barrier));
+      c.branchOut(c.b['i32.gt_u'](e, c.i(at.choice - CLAUSE)), full);
+      c.store(e, c.get(G.e), ENV.prev);
+      c.store(e, c.get(G.cp), ENV.cp);
+      [...words.map(v => s.vals.get(v)!), ...barrier ? [s.b0] : []].forEach((x, i) => c.store(e, x, -4 * (i + 1)));
+      c.set(G.e, e);
+      c.set(G.cp, c.i(p.tableIndex(next!)));
+    };
+    if (always) {
+      stop();
+      if (!threaded) c.set(G.h, s.h);
+    }
+    c.branchOut(c.get(G.woken), slow);
+    cold.push(() => {
+      c.bind(slow);
+      if (!always) {
+        if (!ends) stop(); else if (k > 0) leave(c);
+        if (!threaded) c.set(G.h, s.h);
+      }
+      jump(c, preds.get('$wake/1')!.func, ...lead(s.h), c.call(waitLib.woken));
+    });
+    if (always) jump(c, p.index(next!), ...lead(s.h));
+    return !!always;
+  }
+  /** the function that goes on with goal j of chunk k behind woken goals */
+  function resumed(r: Rule, k: number, j: number): string {
+    const pred = preds.get(keyOf(r.head))!, name = `${continuation(pred, r, k)}@${j}`;
+    if (p.has(name)) return name;
+    p.declare(name, [...head], ['i32']);
+    const { words, barrier } = rest(r, k, j), slot = p.tableIndex(name);
+    live.set(slot, { arity: 0, live: words.map((_, i) => 4 * (i + 1)), raw: barrier ? [4 * (words.length + 1)] : [] });
+    later.push(() => define(p.index(name), (c, fail, full, params) => {
+      if (stress) c.set(G.max, c.i(0));
+      const e = leave(c), s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(words.map((v, i) => [v, c.load(e, -4 * (i + 1))])), b0: barrier ? c.load(e, -4 * (words.length + 1)) : c.i(0), resumed: true };
+      stored = new Set();
+      if (k > 0) reload(c, s, r, k, r.chunks[k].slice(j));
+      body(c, s, r, k, fail, full, j);
+    }));
+    return name;
+  }
+  /** what the goals read from the environment of their clause, behind its k-th call */
+  function reload(c: Emit, s: At, r: Rule, k: number, goals: Term[]) {
+    const e = c.get(G.e), now = new Set(goals.flatMap(g => [...vars(g)]));
+    if (r.level !== undefined) s.b0 = c.load(e, -4 * (r.level + 1));
+    stored = new Set([r.head, ...r.chunks.slice(0, k).flat()].flatMap(t => [...vars(t)]));
+    for (const [v, slot] of r.slots) if (stored.has(v) && now.has(v)) s.vals.set(v, c.load(e, -4 * (slot + 1)));
+  }
   /** the words of the environment that hold a value when chunk k begins, and that it or a later one reads */
   function alive(r: Rule, k: number): number[] {
     const before = new Set([r.head, ...r.chunks.slice(0, k).flat()].flatMap(t => [...vars(t)])), later = new Set(r.chunks.slice(k).flat().flatMap(g => [...vars(g)]));
@@ -633,11 +716,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     live.set(slot, { arity: 0, live: words, raw: r.level === undefined ? [] : [4 * (r.level + 1)], frame: captures ? frameOf(name, r, k, words.length, symbols) : undefined });
     define(p.index(name), (c, fail, full, params) => {
       if (stress) c.set(G.max, c.i(0));                   // the next call collects, also behind a collection that a return has made
-      const e = c.get(G.e), b0 = r.level === undefined ? c.i(0) : c.load(e, -4 * (r.level + 1));
-      const s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(), b0 };
-      const now = new Set(r.chunks[k].flatMap(g => [...vars(g)]));
-      stored = new Set([r.head, ...r.chunks.slice(0, k).flat()].flatMap(t => [...vars(t)]));
-      for (const [v, slot] of r.slots) if (stored.has(v) && now.has(v)) s.vals.set(v, c.load(e, -4 * (slot + 1)));
+      const s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(), b0: c.i(0) };
+      reload(c, s, r, k, r.chunks[k]);
       body(c, s, r, k, fail, full);
     });
   }));
@@ -683,7 +763,9 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         const alt = c.i(retry(pred, rest, known));
         if (kept) c.store(c.get(G.b), alt, CHOICE.alt); else save(c, call, alt, full);
       } else if (kept) cut(c, b0);
+      const before = c.binds;
       heads(fail);
+      if (waits && c.binds !== before) wake(c, s, r, 0, 0, full);
       return body(c, s, r, 0, fail, full);
     }
     c.goto(fail);
@@ -726,7 +808,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     define(pred.func, (c, fail, full, params) => {
       const [h, ...xs] = threaded ? params : [c.get(G.h), ...params], b0 = c.get(G.b), { rules } = pred;
       for (let k = most; k < pred.arity; k++) xs.push(c.load(c.i(at.args), 4 * (k - most)));
-      // One test for each call. A collection, woken goals and an interrupt can all enter here (Chapters 10 and 11).
+      // One test for each call. A collection and an interrupt can enter here (Chapters 10 and 11).
       test(c, h, [...xs], full, () => c.i(p.tableIndex(pred.key)));
       if (stress) c.set(G.max, c.i(0));                   // the next call collects again
       const firsts = rules.map(r => args(r.head)[0]);
@@ -760,6 +842,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   for (const pred of preds.values()) entry(pred);
   while (later.length) later.shift()!();
   for (const pred of preds.values()) continuations(pred);
+  while (later.length) later.shift()!();
   for (const key of callable) p.define(p.index(key + ' *'), (b, ...h) => {
     const c = new Emit(b, rt), goal = c.get(G.goal), { func, arity } = preds.get(key)!, first = key === './2' ? -LIS : 4 - STR;
     jump(c, func, ...h, ...given(c, WHOLE.has(key) ? [goal] : Array.from({ length: arity }, (_, k) => c.load(goal, first + 4 * k))));
@@ -783,6 +866,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
     if (trace) c.setWord(at.noted, c.i(at.log));
     for (const [word, x] of [[at.error, 0], [at.findall, at.sides], [at.sides + FINDALL.end, at.sides + 8], [at.side, at.sides + 8], [at.want, 0], [at.collections, 0]]) c.setWord(word, c.i(x));
+    if (waits) c.set(G.woken, c.i(0));
     c.set(G.max, c.i(stress ? 0 : Math.min(at.env - MARGIN, at.heap + 4 * first)));
     for (const x of xs) c.store(x, x);
     c.set(G.h, h);
@@ -810,7 +894,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     return sum;
   });
 
-  if (collect) collector(p, rt, at, { collect: reclaim, query: query.length, full: out.full, first, stress, watch }); else p.define(reclaim, b => b.ret(b['i32.const'](0)));
+  if (collect) collector(p, rt, at, { waiting: waits ? waiting : undefined, collect: reclaim, query: query.length, full: out.full, first, stress, watch }); else p.define(reclaim, b => b.ret(b['i32.const'](0)));
   live.set(p.tableIndex('$answer'), { arity: 0, live: [], raw: [] });
   if (needs) p.datas.push(...tables(symbols, slots, at, needs === 'texts', none));
   if (captures) p.datas.push({ at: at.tables + TABLES.slots, bytes: new Uint8Array(new Int32Array([p.table.length]).buffer) });
@@ -832,5 +916,5 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   });
   const { module, ir, features, names } = p.finish();
   ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
-  return { program: { module, ir, features }, symbols, query, unknown: [...unknown], names: { functions: names, slots: p.table }, at };
+  return { program: { module, ir, features }, symbols, query, unknown: [...unknown], waits, names: { functions: names, slots: p.table }, at };
 }

@@ -69,7 +69,7 @@ export interface Tables {
 /** `walks` is a function, because `$unify`, which is made with them, can throw an error, and that gives tables up. */
 export function tables(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, side: Side, store: Store, walks: () => Walks, captured: Capture): Tables {
   const { f, define } = library<Tables>(p, rt, {
-    table: ['$table', 1], answer: ['$answer_of', 2], suspend: ['$suspend', 2], behind: ['$behind', 1], more: ['$more', 1], waiting: ['$waiting', 1], give: ['$give', 2], take: ['$take', 2],
+    table: ['$table', 1], answer: ['$answer_of', 2], suspend: ['$suspend', 2], behind: ['$behind', 1], more: ['$more', 1], waiting: ['$waiting_goal', 1], give: ['$give', 2], take: ['$take', 2],
     complete: ['$complete', 1], abandon: ['$abandon', 1], abolish: ['$abolish', 0], question: ['$question_of', 1], begin: ['$begin', 1],
     block: ['$block', 1], place: ['$place', 2], clear: ['$clear', 1], same: ['$same_row', 2], bring: ['$bring_cells', 2], forget: ['$forget', 1], free: ['$free_table', 1],
   });

@@ -13,7 +13,7 @@ const KINDS = ['var/1', 'nonvar/1', 'atom/1', 'number/1', 'integer/1', 'float/1'
 /** goals that only look. `$first` begins a call that reads clauses, and nobody sees that if a goal behind it fails */
 export const TESTS = new Set([...KINDS, '$static/1', '$changes/1', '$first/3', '$more/1', '$leads/1', '$last_row/1', '$left/1', ...Object.keys(COMPARE).map(o => o + '/2'), ...Object.keys(DIRECT).filter(key => DIRECT[key].kind === 'test')]);
 /** goals that read or change clauses while the program runs (store.ts). A program that can reach none of them has no store */
-export const STORED = new Set(['$first/3', '$next/4', '$open/1', '$fetch/3', '$erase/1', '$insert/3', '$static/1', '$changes/1', '$declare/1', '$forget/1']);
+export const STORED = new Set(['$first/3', '$next/4', '$open/1', '$fetch/3', '$now/2', '$erase/2', '$insert/3', '$static/1', '$changes/1', '$declare/1', '$forget/1']);
 /** goals that work with tables (tables.ts) */
 export const TABLED = new Set(['$table/4', '$question/3', '$answer/2', '$suspend/2', '$behind/2', '$more/1', '$leads/1', '$join/1', '$complete/1', '$waiting/5', '$give/2', '$left/1', '$first_row/2', '$last_row/1', '$row_after/2', '$take/2', '$abolish/0']);
 /** goals that are not calls, for programs and for the library. `$add` has one argument more than the call/N that it is for */

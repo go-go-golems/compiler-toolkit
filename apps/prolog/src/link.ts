@@ -4,7 +4,7 @@ import { cmp, con, variable } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
 import { args, asBody, isCall, keyOf, LEAVES, parts, plain, STORED, vars } from './clauses.ts';
 import { NAMING } from './direct.ts';
-import { LIBRARY, SUMMARIES } from './library.ts';
+import { LATE, LIBRARY, SUMMARIES } from './library.ts';
 import type { Options } from './machine.ts';
 import { readProgram } from './reader.ts';
 
@@ -64,6 +64,8 @@ function reached(clauses: readonly Clause[], goals: readonly Term[], { library: 
   const callable = new Set<string>(), named = new Set<string>(), keys = new Map<string, string[]>();
   for (const key of sources.keys()) { const { name } = split(key); keys.set(name, [...keys.get(name) ?? [], key]); }
   const offer = (name: string) => { if (callable.size && !name.startsWith('$')) for (const key of keys.get(name) ?? []) { callable.add(key); reach(key); } };
+  /** the names that a run can make */
+  const all = () => keys.forEach((owners, name) => { if (!LATE.has(name) || owners.some(key => program.has(key))) offer(name); });
   const mention = (term: Term): void => {
     for (const t of parts(term)) {
       const name = t.type === 'cmp' ? t.name : t.type === 'con' ? t.value : undefined;
@@ -78,11 +80,12 @@ function reached(clauses: readonly Clause[], goals: readonly Term[], { library: 
     if (key === '$run/1' && !callable.size) {
       for (const key of [none, 'call/1']) { callable.add(key); reach(key); }
       named.forEach(offer);
-      if (naming) keys.forEach((_, name) => offer(name));
+      if (naming) all();
     }
-    if (NAMING.has(key) && !naming) { naming = true; keys.forEach((_, name) => offer(name)); }
+    if (NAMING.has(key) && !naming) { naming = true; all(); }
     if (key === '$resume/1') resumes = true;
     if (key === '$shift/1') mention(con('call_continuation'));       // the name of what it makes
+    if (key === '$wait/2') reach('$wake/1');
     if (!isCall(g) || LEAVES.has(key)) return g;
     if (sources.has(key)) { reach(key); return g; }
     if (!stored?.has(key)) unknown.add(key);

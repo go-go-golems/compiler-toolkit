@@ -5,7 +5,7 @@
 //   ..01  STR   byte address of a functor cell, whose arguments follow it
 //   ..10  LIS   byte address of the first of two cells
 //   ..11  a constant: bits 2 and 3 say which. 00 atom, 01 integer (28 bits), 10 functor cell, 11 a word that no program
-//         sees as a value: `isBarrier` in machine.ts says which ones there are
+//         sees as a value. The address in its other bits says what it is: `isBarrier` in machine.ts has the list
 //
 // The book's layout (lib/06.js) is value << 3 | tag with word addresses. Both have true tags on every word, which a
 // marking collector needs.
@@ -69,7 +69,7 @@ export class Symbols {
     const open: { cell: number; term: Cmp; from: number; arity: number }[] = [], around = new Set<number>();
     for (let x = cell; ;) {
       let term: Term | undefined;
-      while ((x & 3) === REF && !term) { const y = load(x); if (y === x) term = { type: 'var', name: '_G' + x, ref: null }; x = y; }
+      while ((x & 3) === REF && !term) { const y = load(x); if (y === x || y === (x << 2 | BAR)) term = { type: 'var', name: '_G' + x, ref: null }; x = y; }
       if (!term && (x & 3) === IMM) term = con((x & 15) === INT ? x >> 4 : (x & 15) === BAR ? '$cut' : this.#nameOf(dv, x >>> 4));
       if (!term) {
         const list = (x & 3) === LIS, f = list ? 0 : load(x - STR);

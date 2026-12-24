@@ -5,8 +5,9 @@ import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { IMM, LIS, STR } from './cells.ts';
 import { FRAME } from './capture.ts';
 import type { Frame } from './capture.ts';
-import { CHOICE, Emit, ENV, G, hop, MARGIN } from './machine.ts';
+import { CHOICE, Emit, ENV, G, hop, MARGIN, own, unboxed } from './machine.ts';
 import type { areas, Runtime } from './machine.ts';
+import type { Waiting } from './wait.ts';
 
 /** What a table slot needs that a choice point or an environment can hold. */
 export interface Slot {
@@ -39,6 +40,8 @@ export function slotTable(slots: ReadonlyMap<number, Slot>, count: number, base:
 const POISON = 0x7ffffffc;
 
 export interface CollectorOptions {
+  /** what is different if goals can wait for the value of a variable */
+  waiting?: Waiting;
   /** the function to define: (number of arguments) -> 1, or 0 if memory is full and the error is thrown. The arguments stand at at.args, the top of the heap in G.h */
   collect: number;
   /** how many variables of the query stand at the bottom of the heap */
@@ -51,7 +54,7 @@ export interface CollectorOptions {
   /** an import that is called before, during and after each collection: (0, 1 or 2; number of arguments; E; CP; B; TR; HB) */
   watch: number | undefined;
 }
-export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, { collect, query, full, first, stress, watch }: CollectorOptions): void {
+export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, { waiting, collect, query, full, first, stress, watch }: CollectorOptions): void {
   const declare = (name: string, params: number) => p.declare(name, Array(params).fill('i32'), ['i32']);
   const f = { set: declare('$set', 1), mark: declare('$mark', 1), forward: declare('$forward', 1), moved: declare('$moved', 1), markFrames: declare('$mark_frames', 2), moveFrames: declare('$move_frames', 2) };
   const define = (func: number, body: (c: Emit, ...xs: V[]) => void) => p.define(func, (b, ...xs) => body(new Emit(b, rt), ...xs));
@@ -93,7 +96,15 @@ export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof 
     const base = c.get(G.tr);
     c.goto(value, v0, base, c.i(0), c.i(0));              // the cells from a to the end of a block are still to be looked at
     const [v, sp, a, end] = c.bind(value), tag = c.tag(v), [ref, block, list, str] = ['reference', 'block', 'list', 'structure'].map(n => c.label(n));
-    c.branchOut(c.eq(tag, IMM), next, sp, a, end);
+    if (waiting) {
+      const constant = c.label('constant'), other = c.label('other'), goals = c.cold(() => c.label('goals'));
+      c.branch(c.eq(tag, IMM), constant, other);
+      c.bind(constant);
+      c.branch(waiting.isOwn(c, v), goals, hop(c, next, sp, a, end));
+      c.bind(goals);
+      c.goto(value, waiting.record(c, unboxed(c, v)), sp, a, end);
+      c.bind(other);
+    } else c.branchOut(c.eq(tag, IMM), next, sp, a, end);
     c.branch(tag, block, ref);
     c.bind(ref);
     c.branchOut(c.call(f.set, v), next, sp, a, end);
@@ -142,7 +153,13 @@ export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof 
     c.branchOut(c.eq(tag, IMM), same);
     c.ret(c.add(c.call(f.forward, c.b['i32.xor'](v, tag)), tag));
     c.bind(same);
-    c.ret(v);
+    if (waiting) {
+      const goals = c.cold(() => c.label('goals'));
+      c.branchOut(waiting.isOwn(c, v), goals);
+      c.ret(v);
+      c.bind(goals);
+      c.ret(own(c, c.call(f.forward, unboxed(c, v))));
+    } else c.ret(v);
   });
   /** Correct a cell outside of the heap, or one that has just been moved. */
   const correct = (c: Emit, a: V, from = a) => c.store(a, c.call(f.moved, c.load(from)));
@@ -178,11 +195,11 @@ export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof 
     // younger than the choice point goes, and so does one whose cell nobody younger has reached: it is reset now. `kept` counts the rest.
     const trail = (from: V, to: V, h: V, kept: V) => c.loop('entry', [to, kept], ([t, kept], out) => {
       c.branchOut(b['i32.le_u'](t, from), out);
-      const a = c.add(t, -4), r = c.load(a), next = c.label('next', ['i32']), [stays, drop, reset] = ['stays', 'drop', 'reset'].map(n => c.label(n));
+      const a = c.add(t, -4), entry = c.load(a), r = waiting ? b['i32.and'](entry, c.i(-4)) : entry, next = c.label('next', ['i32']), [stays, drop, reset] = ['stays', 'drop', 'reset'].map(n => c.label(n));
       c.need(b['i32.lt_u'](r, h), drop);
       c.branch(isMarked(c, r), stays, reset);
-      c.bind(stays); c.goto(next, c.add(kept, 1));
-      c.bind(reset); c.store(r, r); c.goto(drop);
+      c.bind(stays); waiting?.stays(c, entry, r, x => c.call(f.mark, x)); c.goto(next, c.add(kept, 1));
+      c.bind(reset); if (waiting) waiting.back(c, entry); else c.store(r, r); c.goto(drop);
       c.bind(drop); c.store(a, zero); c.goto(next, kept);
       return [a, c.bind(next)[0]];
     });
@@ -214,7 +231,7 @@ export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof 
       c.branchOut(b['i32.ge_u'](t, c.get(G.tr)), out);
       const r = c.load(t), next = c.label('next', ['i32']);
       c.need(r, hop(c, next, to));
-      c.store(to, c.call(f.forward, r));
+      c.store(to, waiting ? c.add(c.call(f.forward, r), c.tag(r)) : c.call(f.forward, r));
       c.goto(next, c.add(to, 4));
       const [to1] = c.bind(next);
       return [c.add(t, 4), to1];

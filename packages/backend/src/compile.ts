@@ -85,7 +85,8 @@ export function nativePreparation(opts: CompileOptions = {}): Pipeline {
   const optimize = opts.opt !== false;
   // x64 can select a branch on overflow. AArch64 expands overflow predicates. Both select high multiplies.
   const keepOverflow = target === 'x64' && opts.overflowBranches !== false;
-  const legalize = legalizeMidWith({ overflow: keepOverflow ? 'branches' : 'expand', mulh: 'keep' });
+  // x64 jumps to code addresses (mid's goto.ts); AArch64 gets a switch
+  const legalize = legalizeMidWith({ overflow: keepOverflow ? 'branches' : 'expand', mulh: 'keep', goto: target === 'x64' ? 'keep' : 'switch' });
   const phases = [tk.pipeline('legalize').use(legalize)];
   if (optimize) {
     phases.push(tk.pipeline('hoist').use(hoistConstants));

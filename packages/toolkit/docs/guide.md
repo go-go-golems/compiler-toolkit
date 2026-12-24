@@ -816,19 +816,26 @@ const peep = tk.rules('peephole', Mini)
 const peephole = tk.pass('peephole').rules(peep);
 ```
 
-A rule over an op with two attributes reads them from the matched value:
+A rule over an op with two attributes reads them from the matched value. This one merges two clamps: the outer clamp,
+applied to the limits of the inner one, gives the limits of the result.
 
 ```js
 const R = tk.ir('r').use(tk.frag.cfg)
   .op('clamp', { args: 1, attrs: { lo: 'i32', hi: 'i32' }, eval: ([x], { lo, hi }) => Math.max(lo, Math.min(x, hi)) });
 const narrow = tk.rules('narrow', R)
   .rule('clamp-clamp').match('clamp(clamp(x))')
-  .to(({ x }, b, v) => b.clamp(x, { lo: Math.max(v.lo, v.arg(0).lo), hi: Math.min(v.hi, v.arg(0).hi) }));
+  .to(({ x }, b, v) => {
+    const outer = n => Math.max(v.lo, Math.min(n, v.hi));
+    return b.clamp(x, { lo: outer(v.arg(0).lo), hi: outer(v.arg(0).hi) });
+  });
 const rm = R.module();
 rm.fn('f', ['x'], (b, x) => b.ret(b.clamp(b.clamp(x, { lo: 0, hi: 10 }), { lo: 5, hi: 20 })));
 rm.apply(tk.seq(tk.pass('narrow').rules(narrow), tk.std.dce));
 String(rm.fn('f').values('clamp')[0]); // '%3 = clamp %x, lo=5, hi=10'
 ```
+
+Taking the larger `lo` and the smaller `hi` gives the same limits here, but is wrong when the inner range lies above the
+outer one: 20..30 inside 0..10 would become `clamp %x, lo=20, hi=10`, which is always 20 where the two clamps give 10.
 
 A rule set is a value: `names` lists its rules, `without(...names)` and `with(...sets)` make new sets.
 

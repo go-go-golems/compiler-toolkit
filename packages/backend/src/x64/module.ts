@@ -8,7 +8,9 @@ import type { AnyValue, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { eraseRefinement, funcTypes, importCount } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import type { NativeEntries } from '../common/entries.ts';
-import { ABI_VERSION, CTX, FUNC } from '../abi.ts';
+import { trapEntry } from '../common/tables.ts';
+import type { Entry } from '../common/tables.ts';
+import { ABI_VERSION, CTX, FUNC, TRAP } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
@@ -16,7 +18,7 @@ import { splitCriticalEdges } from '../common/edges.ts';
 import { splitEntry } from './shrink.ts';
 import { coalesceSlots } from '../common/slots.ts';
 import { now, stopwatch } from '../common/stopwatch.ts';
-import { MEMSIZE_REG, emitFunction, R } from './emit.ts';
+import { MEMSIZE_REG, TEXT_SYMBOL, emitFunction, R } from './emit.ts';
 import type { Target } from '../common/target.ts';
 import type { ModuleEmitContext } from './emit.ts';
 import { GPRS, x64Target } from './target.ts';
@@ -243,7 +245,7 @@ export function startModule(m: WasmModule, layout: Layout, opts: EmitOptions, wr
   const tails = opts.entries.tails;
   const stats: FunctionStats[] = [];
   const named = nameSymbols(m, !!opts.cExports, '@function', [opts.initSymbol]);
-  text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
+  text.push('  .intel_syntax noprefix', '  .text', `${TEXT_SYMBOL}:`);
   const lap = stopwatch(opts.times ?? {});
   const emit = (f: Fn<any>) => {
     const i = f.meta.index as number;
@@ -296,6 +298,16 @@ export function startModule(m: WasmModule, layout: Layout, opts: EmitOptions, wr
         `  lea rdi, [rip + .Ldesc]`, // a local label: the global symbol could be interposed
         `  jmp ctkw_init_standalone@PLT`,
       );
+    // the code tables of indirect tail calls (common/tables.ts): addresses to jump through, and the offsets from the
+    // start of the text that labels are; and the code for the elements that cannot be called
+    const codes = opts.entries.codes?.used() ?? [], codeAt = (e: Entry) => (typeof e === 'number' ? funcSymbol(e) : trapEntry(e));
+    for (const t of codes) {
+      if (t.jumped) relro.push('  .p2align 3', `${t.symbol}:`, ...t.entries.map(e => `  .quad ${codeAt(e)}`));
+      if (t.read) rodata.push('  .p2align 2', `${t.symbol}_at:`, ...t.entries.map(e => `  .long ${codeAt(e)} - ${TEXT_SYMBOL}`));
+    }
+    if (codes.length)
+      for (const [e, code] of [['undefined', TRAP.undefinedElement], ['null', TRAP.uninitializedElement], ['type', TRAP.indirectCallTypeMismatch]] as const)
+        text.push(`${trapEntry(e)}:`, '  and rsp, -16', `  mov edi, ${code}`, '  call ctkw_trap@PLT', '  ud2');
     text.push(`__ctkw_text_end:`);
 
     const out = [...text];

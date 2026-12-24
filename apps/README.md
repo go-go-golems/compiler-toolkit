@@ -43,6 +43,7 @@ For an interactive version of the image and relational experiments, [build the W
 | [Game Boy](gb/README.md) | SM83 binary translation to RV32 code images for the ESP32-P4 | [Design notes](gb/docs/) · ROMs are external |
 | [JVM](jvm/README.md) | A verified Java 21 class using the supported integer bytecode subset to Mid | [Separate class file emitter](../packages/jvm/README.md) |
 | [sched_ext](scx/README.md) | Restricted JavaScript scheduling policies through Mid to BPF C and eBPF objects | [Weighted policy](scx/examples/weighted.js) · try the interpreter before building an object |
+| [SQLite](sqlite/README.md) | Datalog rules and SQLite's own plans to bytecode for its virtual machine, or to WebAssembly that the bytecode calls | [One question at every level](sqlite/examples/reach.ts) · SQLite's source is a pinned download |
 | [WebAssembly](wasm/README.md) | Binary modules through decoding, validation and translation to Mid | [Frontend entry points](wasm/src/compile.ts) · [Wasm output](../packages/backend/README.md#run-a-generated-webassembly-function) |
 
 ## Domain-specific compilers

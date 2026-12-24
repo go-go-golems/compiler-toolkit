@@ -119,3 +119,35 @@ test('an irreducible loop: split within budget, dispatched over it', () => {
   over.apply(verifyMid);
   assert.deepEqual(args.map(a => over.run('f', a)), want);
 });
+
+test('blocks that all lead to each other, as a threaded interpreter has: split when few, a dispatch when many', () => {
+  /** n handlers that end in a switch among all of them; the state goes from one to the next in one block parameter */
+  const make = (n: number) => {
+    const mod = Mid.module();
+    mod.meta.funcTypes = mod.meta.types = [{ params: ['i32', 'i32'], results: ['i32'] }];
+    mod.meta.globals = [];
+    mod.fn('f', [null, null], (b0: any, x: V, steps: V) => {
+      const b = b0 as B, one = b['i32.const'](1);
+      const handlers = Array.from({ length: n }, (_, i) => b.block(`h${i}`)), exit = b.block('exit'), [r] = typedParams(b, exit, ['i32']);
+      const states = handlers.map(h => typedParams(b, h, ['i32', 'i32']));
+      const next = (s: V, left: V) => b.switch(b.select(b['i32.rem_u'](s, b['i32.const'](n)), b['i32.const'](-1), left), handlers.map((h, i) => [i, h.to(s, left)] as [number, any]), exit.to(s));
+      next(x, steps);
+      states.forEach(([s, left], i) => (b.at(handlers[i]), next(b['i32.add'](b['i32.mul'](s, b['i32.const'](2 * i + 3)), one), b['i32.sub'](left, one))));
+      b.at(exit).ret(r);
+    });
+    Object.assign(mod.fn('f').meta, { index: 0, params: ['i32', 'i32'], results: ['i32'] });
+    return mod;
+  };
+  for (const n of [3, 5, 8, 12, 40]) {
+    const mod = make(n), args = [[1, 0], [5, 3], [-7, 20], [123456, 50]], want = args.map(a => mod.run('f', a));
+    const st = makeReducible(mod.fn('f'));
+    assert.deepEqual([st.dispatches, st.splits > 0], n < 8 ? [0, true] : [1, false], `${n} handlers`);
+    assert.ok(st.copiedValues <= 4000, `${n} handlers: ${st.copiedValues} values`);
+    // the handlers share the dispatch's slots: the label, and one state
+    if (st.dispatches) assert.equal(mod.fn('f').blocks.find(b => b.name === 'dispatch')!.params.length, 1 + 2);
+    mod.apply(tk.std.verifySSA);
+    mod.apply(verifyMid);
+    assert.ok(isReducible(mod.fn('f')));
+    assert.deepEqual(args.map(a => mod.run('f', a)), want, `${n} handlers`);
+  }
+});

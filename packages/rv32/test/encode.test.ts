@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { assemble, crc32, form, X, type Func } from '@go-go-golems/rv32';
+import { assemble, crc32, form, printAs, X, type Func } from '@go-go-golems/rv32';
 import { corpus, BASE } from './corpus.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/gas-corpus.json', import.meta.url), 'utf8')) as {
@@ -78,4 +78,21 @@ test('code in the upper half of the address space: addresses stay unsigned (PR #
   const tab = e.symbols.get('tab')!;
   assert.ok(tab > e.symbols.get('g')! && tab % 4 === 0);
   assert.equal(new DataView(e.bytes.buffer).getUint32(tab - e.base, true), e.labels.get('f:L'));
+});
+
+test('a table of functions: their addresses, after the jump tables, and a relocation for each', () => {
+  const funcs: Func[] = [
+    { name: 'f', code: [{ op: 'lla', rd: X.a0, sym: 'code' }, { label: 'L' }, { op: 'ret' }], tables: [{ name: 'tab', labels: ['L'] }] },
+    { name: 'g', code: [{ op: 'ret' }] },
+  ];
+  const tables = [{ name: 'code', funcs: ['g', 'f', 'g'] }];
+  for (const rvc of [true, false]) {
+    const e = assemble(funcs, { base: BASE, rvc, tables }), at = e.symbols.get('code')!, dv = new DataView(e.bytes.buffer);
+    assert.equal(at, e.symbols.get('tab')! + 4);
+    assert.deepEqual([0, 4, 8].map(k => dv.getUint32(at - e.base + k, true)), ['g', 'f', 'g'].map(n => e.symbols.get(n)));
+    assert.deepEqual(e.relocs.filter(r => r.at >= at - e.base), ['g', 'f', 'g'].map((n, k) => ({ at: at - e.base + 4 * k, kind: 'abs32', sym: null, addend: e.symbols.get(n)! - e.base })));
+    assert.equal(e.tableBytes, 16);
+  }
+  assert.match(printAs(funcs, { tables }), /\.section \.rodata\.code,"a",@progbits\n\t\.balign 4\n\t\.globl code\ncode:\n\t\.word g\n\t\.word f\n\t\.word g\n$/);
+  assert.throws(() => assemble(funcs, { base: BASE, tables: [{ name: 'code', funcs: ['h'] }] }), /no function h for table code/);
 });

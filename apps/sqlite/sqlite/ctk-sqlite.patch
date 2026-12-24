@@ -1,0 +1,26 @@
+--- a/sqlite3.c
++++ b/sqlite3.c
+@@ -105696,6 +105696,23 @@
+ ** contained in the OP_Explain opcode.  The information provided by this
+ ** opcode is intended for testing and debugging use only.
+ */
++/* Opcode: Native P1 P2 P3 P4 P5
++**
++** apps/sqlite (compiler-toolkit): call the function P4 with this virtual
++** machine and the address of this operation, and continue at the address it
++** returns. A negative address is an error. The function finds P1, P2, P3 and
++** P5 in the operation. The number is OP_Abortable's, which only a
++** SQLITE_DEBUG build uses.
++*/
++case OP_Abortable: {   /* OP_Native */
++  int pc = ((int(*)(Vdbe*,int))pOp->p4.p)(p, (int)(pOp - aOp));
++  if( pc<0 ){
++    rc = p->rc ? p->rc : SQLITE_ERROR;
++    goto abort_due_to_error;
++  }
++  pOp = &aOp[pc-1];
++  break;
++}
+ default: {          /* This is really OP_Noop, OP_Explain */
+   assert( pOp->opcode==OP_Noop || pOp->opcode==OP_Explain );
+ 

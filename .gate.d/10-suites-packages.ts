@@ -62,6 +62,9 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/scheme', expect: { 'checks-off': at(100), 'checks-on': at(100) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/jvm', expect: { 'checks-off': at(5), 'checks-on': at(5) } },
   { ws: 'packages/jvm', expect: { 'checks-off': at(7), 'checks-on': at(7) } },
+  // meanings of ops (mid's words) and the checks of rules, lowerings and passes; its guides' examples are tests too, and
+  // those of mid's guides to computed goto. CTK-GOTO-001: its interpreters on four engines, native code among them
+  { ws: 'packages/meaning', expect: { 'checks-off': at(70), 'checks-on': at(70) }, minutes: 0.5, inputs: { paths: ['packages/mid/docs/**'], tools: NATIVE_TOOLS }, typecheck: {} },
   { ws: 'apps/scx', expect: { 'checks-off': at(4), 'checks-on': at(4) }, inputs: { tools: ['node', 'cc'] } },
   { ws: 'apps/elixir', expect: { 'checks-off': at(26), 'checks-on': at(26) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/evm', expect: { 'checks-off': at(27), 'checks-on': at(27) }, arch: ['x64', 'arm64'] },
@@ -112,6 +115,9 @@ const TESTS: TestSpec[] = [
   // pipelines); its tests build QuickJS (about a minute, cached in the job's work) from 47-qjs.ts's qjs-quickjs; checks
   // off only (its npm test runs them once: they compile QuickJS, and the toolkit's own suites cover TK_CHECKS)
   { ws: 'apps/qjs', expect: { 'checks-off': at(7) }, minutes: 3, data: [WASI_LIBC], fetch: ['qjs-quickjs'], inputs: { tools: NATIVE_TOOLS }, typecheck: { tools: NATIVE_TOOLS } },
+  // CTK-SQLITE-001: apps/sqlite, programs for SQLite's virtual machine: the IR in JavaScript (7), and inside the SQLite
+  // that its tests build with ctk-c (14; half a minute, cached in the job's copy of the tree) from 48-sqlite.ts's sqlite-vdbe
+  { ws: 'apps/sqlite', expect: { 'checks-off': at(21), 'checks-on': at(21) }, minutes: 3, data: [WASI_LIBC], fetch: ['sqlite-vdbe'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-WB-002: shared IR listing and origin rendering, two JS capture and import cases and the 20 guided programs.
   { ws: 'packages/workbench', expect: { 'checks-off': at(15), 'checks-on': at(15) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(42), 'checks-on': at(42) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },

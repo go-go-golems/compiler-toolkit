@@ -43,7 +43,7 @@ function random(seed: number): MidProgram {
     const part = (depth: number): void => {
       for (let n = 1 + r(3); n--;) {
         const kind = depth ? r(6) : 0;
-        if (kind < 3) set(r(4), b[['i32.add', 'i32.sub', 'i32.xor', 'i32.mul'][r(4)]](term(), term()));
+        if (kind < 3) set(r(4), r(4) ? b[['i32.add', 'i32.sub', 'i32.xor', 'i32.mul'][r(4)]](term(), term()) : b['i32.const'](r(9)));
         else if (kind < 5) {
           const yes = s.newBlock('yes'), no = s.newBlock('no'), end = s.newBlock('end');
           b.br(b['i32.lt_s'](term(), term()), yes.to(), no.to());

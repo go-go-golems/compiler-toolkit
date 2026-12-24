@@ -7,7 +7,7 @@
 //                              externals as absolute symbols
 import { XNAMES, FNAMES, OPS, PSEUDO, RM_NAMES, type Inst } from './isa.ts';
 import { isPie, printPie } from './pie.ts';
-import type { Func, Label, Line } from './asm.ts';
+import type { Func, FuncTable, Label, Line } from './asm.ts';
 
 const hex = (n: number) => '0x' + (n >>> 0).toString(16);
 const FENCE_BITS = 'iorw';
@@ -83,8 +83,8 @@ export function registers(m: Inst): { reads: string[]; writes: string[] } {
 
 const isLabel = (l: Line): l is Label => (l as Label).label !== undefined && (l as Inst).op === undefined;
 
-/** The `as` source of `funcs`. */
-export function printAs(funcs: readonly Func[], { rvc = true }: { rvc?: boolean } = {}): string {
+/** The `as` source of `funcs`; `tables`: tables of functions (asm.ts AsmOptions). */
+export function printAs(funcs: readonly Func[], { rvc = true, tables = [] }: { rvc?: boolean; tables?: readonly FuncTable[] } = {}): string {
   const out: string[] = [rvc ? '\t.option rvc' : '\t.option norvc', rvc ? '\t.option relax' : '\t.option norelax'];
   for (const fn of funcs) {
     const lbl = (l: string) => `.L${fn.name}.${l}`;
@@ -95,6 +95,10 @@ export function printAs(funcs: readonly Func[], { rvc = true }: { rvc?: boolean 
       out.push(`\t.section .rodata.${t.name},"a",@progbits`, '\t.balign 4', `\t.globl ${t.name}`, `${t.name}:`);
       for (const l of t.labels) out.push(`\t.word ${lbl(l)}`);
     }
+  }
+  for (const t of tables) {
+    out.push(`\t.section .rodata.${t.name},"a",@progbits`, '\t.balign 4', `\t.globl ${t.name}`, `${t.name}:`);
+    for (const f of t.funcs) out.push(`\t.word ${f}`);
   }
   return out.join('\n') + '\n';
 }

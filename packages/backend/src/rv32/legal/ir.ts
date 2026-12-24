@@ -32,7 +32,7 @@
 
 import { IR, tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { Mid, trap } from '@go-go-golems/ctk-mid';
+import { Mid, computedGoto, trap } from '@go-go-golems/ctk-mid';
 import type { IrType, MidGlobal, MidRuntime, ValType, V128 } from '@go-go-golems/ctk-mid';
 import { hi32, join, lo32, v128Words, wordsV128 } from './boundary.ts';
 import { callHelper } from './helpers.ts';
@@ -76,6 +76,7 @@ const refs = (v: AnyValue) => v.args.map((a: AnyValue) => a.ref).join(', ');
 
 const R = tk.ir('wasm-rv32') as IR<any>;
 R.use(...Mid.fragments);
+R.use(computedGoto);
 // mid's own ops and its extensions of the fragments' ops (ret returns every operand, param and arg have types)
 for (const op of Mid.ops()) {
   const { name } = op;
@@ -225,6 +226,16 @@ R.op('call_indirect', {
   type: resultType,
   eval: (args, { sig, table }, ctx: LegalContext) => callResult(runner(ctx).callIndirect(ctx, table, sig, args[args.length - 1] >>> 0, args.slice(0, -1))),
 });
+// tail calls (mid's, and by address: goto.ts); the interpreter of the legalized IR has none
+const noTails = () => {
+  throw new Error('the legalized IR runs no tail calls');
+};
+R.op('tail.call', { args: '*', attrs: { func: 'int' }, effect: 'call', result: false, eval: noTails });
+for (const name of ['tail.call_indirect', 'tail.goto']) {
+  const spec = { args: '*', attrs: { sig: 'int', table: 'int' }, effect: 'call', result: false, eval: noTails } as const;
+  if (R.ops().has(name)) R.extend(name, spec as any);
+  else R.op(name, spec as any);
+}
 
 /** The legalized IR. */
 export const WasmRv32: IR<any> = R;

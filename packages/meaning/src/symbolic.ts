@@ -16,7 +16,7 @@
 // that reads also depends on the writes before it; one that writes or calls is an effect, kept in order.
 
 import { Fn, tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyValue, Block } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue, Block, Op } from '@go-go-golems/compiler-toolkit';
 import { computing, endOf, entering, typesOf } from './flow.ts';
 import type { When } from './flow.ts';
 import { boundsOf, meaningOf } from './means.ts';
@@ -163,6 +163,7 @@ function folded(T: Terms, args: Term[], takes: readonly ValType[], gives: ValTyp
 /** an op with an effect, as it happened: when, which one, with what */
 export interface Effect {
   when: Term;
+  op: Op;
   what: string;
   args: Term[];
 }
@@ -392,7 +393,8 @@ class Walk {
   /** an op without a meaning */
   private box(v: AnyValue, args: Term[], poison: Term, path: Path, m: Words<Term>): Term | undefined {
     const { T, out } = this, effect = v.op.spec.effect, what = `${v.kind}${attrsKey(v.attrs)}`;
-    const key = `${what}(${args.map(a => a.id).join(', ')})`;
+    // Different IRs can give the same spelling to unrelated operations.
+    const key = `${what} #${objectId(v.op)}(${args.map(a => a.id).join(', ')})`;
     const result = (name: string): Term | undefined => {
       if (!v.hasResult) return undefined;
       const w = widthOf(this.types.get(v)!), bounds = boundsOf(v.op, v.attrs);
@@ -407,7 +409,7 @@ class Walk {
       m.trapIf(T.zext(T.input(1, `${key} traps after ${path.memory}`), 32));
       return result(`${key} after ${path.memory}`);
     }
-    path.memory = `effect ${out.effects.push({ when: path.when, what, args })}`;
+    path.memory = `effect ${out.effects.push({ when: path.when, op: v.op, what, args })}`;
     return result(path.memory);
   }
 }
@@ -438,16 +440,20 @@ function before(a: number[], b: number[]): boolean {
 
 const ids = new WeakMap<object, number>();
 let next = 0;
+function objectId(x: object): number {
+  if (!ids.has(x)) ids.set(x, ++next);
+  return ids.get(x)!;
+}
 /** attributes as text that differs when they differ: what is not plain data goes by which object it is */
 export function attrsKey(attrs: Record<string, unknown>): string {
   const text = (x: unknown): string => {
+    if (typeof x === 'number') return Object.is(x, -0) ? '-0' : String(x);
     if (typeof x === 'bigint') return `${x}n`;
     if (x === null || (typeof x !== 'object' && typeof x !== 'function')) return JSON.stringify(x) ?? 'undefined';
     if (Array.isArray(x)) return `[${x.map(text).join(',')}]`;
     if (Object.getPrototypeOf(x) === Object.prototype)
       return `{${Object.entries(x).map(([k, y]) => `${k}:${text(y)}`).join(',')}}`;
-    if (!ids.has(x)) ids.set(x, ++next);
-    return `#${ids.get(x)}`;
+    return `#${objectId(x)}`;
   };
   const set = Object.entries(attrs).filter(([, x]) => x !== undefined);
   return set.length ? ` ${set.map(([k, x]) => `${k}=${text(x)}`).join(' ')}` : '';

@@ -359,7 +359,9 @@ equal. Otherwise the result is open.
 ### Black boxes
 
 The result of an op without a meaning is an unknown. Its name is made of the op, its attributes and the terms of its
-arguments, so the same box with the same arguments gives the same unknown in both functions.
+arguments, so the same box with the same arguments gives the same unknown in both functions. Operations from
+different IRs can have the same name. The walk uses the identity of the operation object for unknowns and effects.
+Numeric attributes distinguish `-0` from `0` and keep `NaN` and each infinity distinct from one another and from `null`.
 
 An op with `effect: 'read'` also depends on what was written before. The walk keeps a name for the state of memory.
 Each write or call changes it, and a read has it in its own name. Other effects are recorded in order, each with its

@@ -108,6 +108,27 @@ test('black boxes: the same one with the same arguments gives the same, reads se
   assert.match((both(ret((b, x) => b.clamp(b.sample(x), { lo: -32767, hi: 40000 })), ret((b, x) => b.sample(x))) as { reason: string }).reason, /depends on sample, which has none/);
 });
 
+test('black boxes with the same name in different IRs can compute different results', () => {
+  const make = (offset: number) => tk.ir('same').use(tk.frag.edges)
+    .op('foo', { args: 1, eval: ([x]) => (x + offset) | 0 })
+    .op('send', { args: 1, effect: 'call', result: false });
+  const f = (ir: ReturnType<typeof make>) => ir.module().fn('f', ['x'], (b, x) => b.ret(b.foo(x)));
+  const send = (ir: ReturnType<typeof make>) => ir.module().fn('f', ['x'], (b, x) => { b.send(x); b.ret(x); });
+  const a = make(0), b = make(1);
+  equal(compare(f(a), f(a)));
+  assert.equal(compare(f(a), f(b)).verdict, 'different');
+  assert.equal(compare(send(a), send(b)).verdict, 'unknown');
+});
+
+test('black-box numeric attributes preserve signed zero, NaN and both infinities', () => {
+  const values = [-0, 0, NaN, Infinity, -Infinity];
+  const ir = tk.ir('numbers').use(tk.frag.edges)
+    .op('tag', { args: 1, attrs: { k: 'num' }, eval: (_, { k }) => values.findIndex(v => Object.is(v, k)) });
+  const f = (k: number) => ir.module().fn('f', ['x'], (b, x) => b.ret(b.tag(x, { k })));
+  for (const a of values) for (const b of values)
+    assert.equal(compare(f(a), f(b)).verdict, Object.is(a, b) ? 'equal' : 'different');
+});
+
 const inMid = (f: (b: AnyBuilder, x: AnyValue, y: AnyValue) => unknown, results: 'i32'[] = ['i32']) => {
   const p = mid.program();
   p.define(p.declare('f', ['i32', 'i32'], results), f as never);

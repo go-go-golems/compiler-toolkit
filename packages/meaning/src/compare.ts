@@ -216,7 +216,7 @@ function mismatch(f: Outcome, g: Outcome): string | undefined {
   }
   for (let k = 0; k < Math.max(f.effects.length, g.effects.length); k++) {
     const [a, b] = [f.effects[k], g.effects[k]];
-    if (!a || !b || a.what !== b.what || a.args.length !== b.args.length)
+    if (!a || !b || a.op !== b.op || a.what !== b.what || a.args.length !== b.args.length)
       return `their effects differ: ${a ? a.what : 'nothing'} before, ${b ? b.what : 'nothing'} after`;
   }
   return undefined;

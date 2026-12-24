@@ -130,7 +130,7 @@ console.table(linear.report.relations); // name, rows, added, room
 - **Snapshots** read their rows from linear memory when `rows()` is called. A snapshot that you keep also keeps the memory it reads from, even after a growth.
 - **Options.** `open(lowered, { engine: 'mid' })` runs on Mid's interpreter. `plan` takes passes such as `mid.standard`. They made no measurable difference to WebAssembly here.
 
-`npm run -s speed -w apps/datalog` compares the two databases on four programs. One example is reachability in a graph with 1,000 nodes and 2,000 edges, which has 671,577 rows. On a laptop with other work running, the first evaluation took about 5 s in the database and about 0.1 s in generated code. After that, one more edge took 2 ms and 0.1 ms. Building the module and reading all rows back as strings costs more than the evaluation. So linear memory pays off for large results and for many updates.
+`npm run -s speed -w apps/datalog` compares the two databases on four programs. One example is reachability in a graph with 1,000 nodes and 2,000 edges, which has 671,577 rows. On a laptop with other work running, the first evaluation took 5 to 9 s in the database and 0.1 to 0.2 s in generated code. After that, one more edge took 2 to 3 ms and 0.1 to 0.2 ms. Building the module and reading all rows back as strings costs more than the evaluation. So linear memory pays off for large results and for many updates.
 
 `npm run -s fuzz -w apps/datalog -- [seed] [programs]` compares random programs and batches with new databases: rows, changes and the number of matches.
 

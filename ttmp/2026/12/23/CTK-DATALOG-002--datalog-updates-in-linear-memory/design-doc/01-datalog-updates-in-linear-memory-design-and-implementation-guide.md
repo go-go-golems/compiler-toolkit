@@ -20,7 +20,7 @@ RelatedFiles:
     - Path: repo://ttmp/2026/12/23/CTK-DATALOG-002--datalog-updates-in-linear-memory/scripts/prototype.ts
       Note: Prototype of the generated module
 ExternalSources: []
-Summary: 'How apps/datalog works, why one new fact is expensive today, and the design that begins rules with new rows and makes the compiled version updatable, with measurements.'
+Summary: 'How apps/datalog works, why one new fact was expensive, and the design that begins rules with new rows and makes the compiled version updatable, with measurements.'
 LastUpdated: 2026-12-24T00:17:50.684284782-05:00
 WhatFor: 'Understanding, reviewing and building D1 and D2'
 WhenToUse: 'Before changing plan.ts or mid.ts in apps/datalog'
@@ -33,7 +33,7 @@ This guide is for an engineer who knows TypeScript and has not seen Datalog, Mid
 - **D1** changes the order in which a rule's conditions are looked up, so that the work after an insertion begins with the inserted rows.
 - **D2** makes the compiled version of a program updatable. Today it computes a result once.
 
-**State of the work.** `apps/datalog` is unchanged so far. This is a proposal, but not an untested one: a prototype with the generated code and the host's side described here is in the ticket's `scripts/`, and it agreed with the existing database on 1,000 random batches. Every number and every printed value below comes from a script. Section 16 says which one, and how far the times can be trusted. Figures that the text calls earlier runs are in the diary.
+**State of the work.** Both changes are built. The guide was written before them, and "today" in it means the app before this ticket, at commit `7bb2556`. "The prototype" is the experiment in the ticket's `scripts/` that the design was tested with. Where the build proved the text wrong, the text is corrected, and Section 18 lists what changed. Every number and every printed value below comes from a script. Section 16 says which one, and how far the times can be trusted. Figures that the text calls earlier runs are in the diary.
 
 ## 1. What we build, in one page
 
@@ -711,7 +711,7 @@ db.apply(road('e', 'a'));                        // the JavaScript database
 linear.apply(b => b.remove('edge', 'e', 'a'));   // a type error
 ```
 
-Stages compose as well. `withQuestion` rewrites the rules so that only the answers to one question are derived, and the question is a row of an input relation. With an open linear database, another question becomes a cheap batch. Today `withMid(withQuestion(…))` works when it runs, but does not type-check, because `withMid` accepts only the exact type of `datalog.compiler`'s graph. It becomes generic: any graph with a stage `program` will do.
+Stages compose as well. `withQuestion` rewrites the rules so that only the answers to one question are derived, and the question is a row of an input relation. With an open linear database, another question becomes a cheap batch. Before this ticket, `withMid(withQuestion(…))` worked when it ran, but did not type-check, because `withMid` accepted only the exact type of `datalog.compiler`'s graph. Now any graph with a stage `program` will do.
 
 **A caller that inspects:**
 
@@ -754,12 +754,13 @@ export class Constants {
   constructor(values?: Iterable<Value>);   // numbered in this order
   word(value: Value): number;              // equal values, equal words
   value(word: number): Value;
+  values(): readonly Value[];              // all of them, by their words
 }
 ```
 
 `lower` puts the constants of the rules into a list, `lowered.constants`, in the order of the rules and of their arguments. The generated code contains their words. A database begins with `new Constants(lowered.constants)` and numbers whatever arrives later. After a growth it keeps its table, because lowering the same rules gives the same first words.
 
-In the prototype of the parent guide, `lower` returns its own table, and all databases opened from one compiled program would write into it. The graph keeps that compiled program as the result of a stage, and such results must not change. So the table belongs to the database.
+In the prototype of the parent guide, `lower` returns its own table, and all databases opened from one compiled program write into it. The results stay right, because a word still means one value. But the table then keeps the constants of every database that was ever opened, and the graph keeps the compiled program as the result of a stage, which should not change. So the table belongs to the database.
 
 This class is also the place where D4 will change the numbering. It needs an integer n to have the word 2n + 1, so that comparing two words compares the integers. Other constants then get even words. Only `word` and `value` know the rule. The generated code compares words for equality and otherwise copies them, and nothing else in `mid.ts` may rely on words being small or dense.
 
@@ -814,7 +815,7 @@ restored(program):
 
 ## 10. The interface in full
 
-These declarations were type-checked against the existing types of the app, together with the callers above.
+These are the declarations as built.
 
 ```ts
 // src/plan.ts
@@ -846,10 +847,7 @@ export interface LowerOptions {
   /** The most bytes of linear memory. 4 GB unless given. */
   limit?: number;
 }
-export interface Area {                                // one relation in linear memory
-  readonly name: string;
-  readonly arity: number;
-  readonly input: boolean;
+export interface Area extends Predicate {              // id, name, arity, input
   readonly room: number;                               // in rows
   readonly rows: number;                               // the address of row 0
 }
@@ -920,6 +918,8 @@ Details that are easy to get wrong:
 - **Step 6, copying.** Take both addresses from the `relations` of the two modules. They differ as soon as one relation before them has grown.
 - **Step 7, `package.json`.** `./mid` keeps pointing to `src/mid.ts`, which exports `open` from `linear.ts`. `linear.ts` imports only types from `mid.ts`, so there is no cycle at run time.
 
+**As built:** steps 4 and 5 are one commit, because the host's `evaluate` cannot run a module without `seed` functions. The other steps are one commit each.
+
 The prototype can be read beside this: `scripts/prototype.ts` for step 4 and `scripts/prototype-open.ts` for steps 5 and 6. It has switches for the alternatives that were measured, and no error handling. Port the ideas and leave the switches behind.
 
 ## 12. Test plan
@@ -948,7 +948,7 @@ So the test also counts matches. On the interpreter, every call of a generated f
 | T1 | Plans of the default strategy | The steps of all variants of the example, of `hit`, and of the pinned program |
 | T2 | 15 single edges in the graph with 400 nodes and 800 edges | The median is at most 500 visited rows, counted in the report. 328 are expected. The most expensive of the 15 needs 2,290, because it adds more paths |
 | T3 | Random programs in the database, every strategy | Insertions and removals. Rows and changes equal those of new databases |
-| T4 | Random programs in linear memory | 250 programs with 4 batches each. After each batch: rows and additions of a new database, and on the interpreter the matches of an updated one. Every strategy, both engines, with and without `mid.standard` |
+| T4 | Random programs in linear memory | 30 programs with 4 batches each in `npm test`, and 250 with `npm run fuzz`. After each batch: rows and additions of a new database, and on the interpreter the matches of an updated one. Every strategy, both engines, with and without `mid.standard` |
 | T5 | The example of this guide | Both updates, rows and changes, step by step |
 | T6 | Growth | A relation grows three times, at least once inside a batch. Rows, order, changes and snapshots equal those of a database with room. The random programs run with room for 4 rows, too |
 | T7 | Mistakes in a batch | Each line of the table in Section 9, a nested batch, a batch used after its end. The version, the rows and the next batch are as if nothing had happened |
@@ -956,9 +956,13 @@ So the test also counts matches. On the interpreter, every call of a generated f
 | T9 | Independence | Two databases from one compiled program do not see each other's rows or constants. A snapshot stays the same after later batches |
 | T10 | A growth that is refused | With a small `limit`, `apply` throws. The database keeps its version, and a smaller batch succeeds afterwards |
 
+A test that the plan missed, T11, counts how often a module is built: once at first, once for each growth, and once after a batch that failed. Without it, a database that builds a new module for every batch passes all other tests.
+
+The finished code was broken in 19 places to check the tests (`scripts/15-mutations.py`). They notice 18. The other one lets databases share their constants, which does not change any result (Section 9).
+
 Types get negative cases in the same files: `remove` in a linear batch, and a piece that needs `Batch`.
 
-A counted number is better than a time in a test. The ticket's condition that 30 single insertions into the graph with 1,000 nodes take less than 10 ms together is checked by `examples/speed.ts` and written into the diary. The prototype needed 7.3 ms, and between 5.5 and 9.6 ms in earlier runs. This is close enough to the limit that a busy machine can miss it.
+A counted number is better than a time in a test. The ticket's condition that 30 single insertions into the graph with 1,000 nodes take less than 10 ms together is checked by `scripts/17-thirty.ts`. The prototype needed 7.3 ms, and between 5.5 and 9.6 ms in earlier runs. This is close enough to the limit that a busy machine can miss it.
 
 Following AGENTS.md, all tests run with toolkit checks off and on. The new counts go into `.gate.d/10-suites-packages.ts`, which expects 28 today.
 
@@ -1012,12 +1016,12 @@ One promise has to be given up then. When rows can die, the first `size` rows no
 - *The time for many small batches is spent on the host's side.* Each inserted row is a call from JavaScript with its words. This is fine for batches of a few thousand rows and was not optimized.
 - *V8 decides when to optimize the module.* A first evaluation of 60 ms runs partly in unoptimized code. Its time varies more from this than from most changes discussed here.
 
-**Questions for the review.**
+**Answers from the review.**
 
-1. Is it right to remove the host's `evaluate` and to change the test that expects a trap (Section 10)? The alternative is to keep it as a second way that cannot grow.
-2. The new default makes first evaluations more expensive. In the JavaScript database, two recursive goals visit 41% more rows and take a quarter to a third more time, and the small program with marked nodes visits four times as many rows. In linear memory, the runs for two recursive goals disagree, from 14% less to 25% more time. Is this accepted?
-3. The first evaluation of an updatable module can take up to half as long again as today's (Section 6). A caller who evaluates only once can choose `strategies.indexed`. With it, the same module was between 13% faster and 11% slower than today's in 11 comparisons. Is one kind of module enough?
-4. The option `limit` was not asked for. It exists because growth without a limit is a decision that the caller should be able to make, and because T10 needs a cheap way to make a growth fail.
+1. The host's `evaluate` goes, and the test that expected a trap becomes a test of growth. The repository prefers a clean break to two ways of doing one thing.
+2. `strategies.delta` is the default for both kinds of variants, with its more expensive first evaluations.
+3. One kind of module is enough. A program that is evaluated once can choose `strategies.indexed`.
+4. The option `limit` stays.
 
 ## 16. Evidence
 
@@ -1038,10 +1042,13 @@ The scripts are in the ticket's `scripts/`, their output is in `sources/`. All r
 | `14-other-apps.ts` | `14-other-apps-before.txt`, `15-other-apps-after.txt` | Section 4, other users of the app |
 | `10-today.ts` | `10-today.txt` | Section 5, what is missing |
 | `13-memories.mjs` | `13-memories.txt` | Section 8, unused memory |
+| `15-mutations.py` | `16-mutations-built.txt` | Section 12, mistakes in the finished code |
+| `16-before-after.ts` | `17-before-after.txt` | Section 18 |
+| `17-thirty.ts` | `20-thirty.txt` | Section 18, the ticket's condition |
 
 The first two rows of the second table in Section 1 come from the parent ticket CTK-LOGIC-002, `sources/02-delta-first.txt`.
 
-**How far to trust the times.** They were measured on a laptop with Node 24.18 while other work was running. The versions of one comparison ran alternately in one process, except for the cycle counters, which need a process for each version. In `04-one-shot.ts` and `05-link.ts` they also changed places. Even so, the same measurement varied by up to a factor of two between runs. Differences below about 20% mean nothing here, unless several runs agree. Counted rows and matches do not have this problem, and the decisions rest on them wherever possible. Before the merge, the times in the README have to be measured on a quiet machine.
+**How far to trust the times.** They were measured on a laptop with Node 24.18 while other work was running. The versions of one comparison ran alternately in one process, except for the cycle counters, which need a process for each version. In `04-one-shot.ts` and `05-link.ts` they also changed places. Even so, the same measurement varied by up to a factor of two between runs. Differences below about 20% mean nothing here, unless several runs agree. Counted rows and matches do not have this problem, and the decisions rest on them wherever possible. The README gives rounded times for one example only, for the same reason.
 
 **Cycle counters disagree, too.** The three runs with `12-one-version.sh` differ in how much of the work ran in code that V8 had optimized: each evaluation in a fresh module, in a module whose code is shared, or in optimized code only. In the last case, filling the indexes just before reading takes half the cycles of `advance` for two recursive goals. In the first two cases it takes more. We have no explanation for this.
 
@@ -1078,7 +1085,7 @@ First evaluations vary between runs. With the new default, two recursive goals t
 | `src/batch.ts`, `src/constants.ts`, `src/linear.ts` | New | steps 2, 4, 5, 6 |
 | `test/random.ts` | Random programs | step 3 |
 | `test/mid.test.ts`, `test/compiler.test.ts` | Existing tests that change | steps 1, 5 |
-| `test/linear.test.ts` | New | steps 3, 5, 6 |
+| `test/linear.test.ts`, `test/updates.ts`, `test/fuzz.ts` | New | steps 3, 5, 6 |
 
 | Elsewhere | What it has |
 | --- | --- |
@@ -1107,3 +1114,50 @@ Line numbers refer to commit `7bb2556`, whose `apps/datalog` was last changed in
 | Variant | One plan for a rule, for one goal that supplies the delta |
 | Version | The state after a batch. Version 0 is the first evaluation |
 | Word | The 32-bit number that stands for a constant |
+
+## 18. As built
+
+What the build changed or added, compared with the reviewed version of this guide:
+
+- **Other users of the app** were missing. Section 4 has them now. `apps/sqlite` names its own strategy, and `apps/hm` gains.
+- **`seed` variants stay** in `plan.ts`. Only the generated module has none (Section 6).
+- **The first evaluation of the database** with two recursive goals costs more than the "quarter to a third" that the review was told. The rows visited are still 41% more. But the median time was 43% to 107% higher in four runs, and 46% in the last one, which is in the table. One likely reason is that `join` builds a text key for each row that it checks against the delta, and the new order makes it check more rows. We have not profiled this.
+- **Sharing constants** between databases does not give wrong results, as the first version suggested. It only lets one table grow for all (Section 9).
+- **An untested waste.** A database that never reuses its module is correct and slow. Test T11 is for this (Section 12).
+- **`Area` has the `id`** of its predicate, and `Constants` can list its values.
+- **Smaller random tests in `npm test`.** Encoding one module as WebAssembly takes about 30 ms, and 100 ms with the toolkit's checks. The 1,000 batches of the ticket's condition run with `npm run fuzz`.
+
+The app before and after, on a laptop with other work running, both versions alternately in one process. The times are medians of the last of four runs. The first two overlapped by mistake, and a stray process of this ticket disturbed the first three. `sources/17-before-after.txt` has all of them. Before, one more edge in Wasm meant compiling and evaluating everything again:
+
+| Program | | Before | After |
+| --- | --- | --: | --: |
+| `path`, 400 nodes | Database, first evaluation | 927 ms | 1,144 ms |
+|  | Database, one edge | 82 ms | 0.66 ms |
+|  | Wasm, first evaluation | 24 ms | 25 ms |
+|  | Wasm, with building the module | 50 ms | 105 ms |
+|  | Wasm, one edge | 57 ms | 0.06 ms |
+| | Database, rows visited at first | 316,861 | 316,861 |
+| | Database, rows visited for one edge | 106,357 | 328 |
+| `path`, 1,000 nodes | Database, first evaluation | 5,648 ms | 5,427 ms |
+|  | Database, one edge | 445 ms | 2.33 ms |
+|  | Wasm, first evaluation | 96 ms | 128 ms |
+|  | Wasm, with building the module | 237 ms | 153 ms |
+|  | Wasm, one edge | 110 ms | 0.16 ms |
+| | Database, rows visited at first | 2,019,704 | 2,019,704 |
+| | Database, rows visited for one edge | 693,165 | 827 |
+| `path`, two recursive goals, 200 nodes | Database, first evaluation | 2,520 ms | 3,687 ms |
+|  | Database, one edge | 77 ms | 12 ms |
+|  | Wasm, first evaluation | 40 ms | 46 ms |
+|  | Wasm, with building the module | 68 ms | 64 ms |
+|  | Wasm, one edge | 68 ms | 0.14 ms |
+| | Database, rows visited at first | 2,859,431 | 4,032,869 |
+| | Database, rows visited for one edge | 66,684 | 17,561 |
+| Same generation, 400 nodes | Database, first evaluation | 1,464 ms | 1,522 ms |
+|  | Database, one edge | 228 ms | 3.49 ms |
+|  | Wasm, first evaluation | 57 ms | 43 ms |
+|  | Wasm, with building the module | 88 ms | 106 ms |
+|  | Wasm, one edge | 104 ms | 0.15 ms |
+| | Database, rows visited at first | 639,023 | 734,741 |
+| | Database, rows visited for one edge | 215,907 | 1,972 |
+
+Opening a compiled program takes longer than before in most runs, probably because the module is larger. The ticket's condition is 30 single insertions into the graph with 1,000 nodes in less than 10 ms. The guide wanted `examples/speed.ts` to check it. That does it once, and printed 12 ms (`sources/18-speed.txt`). So `scripts/17-thirty.ts` repeats it: three times 15 runs, with medians of 7.6, 7.5 and 8.7 ms. 41 of the 45 runs are below 10 ms, and the slowest took 18.7 ms (`sources/20-thirty.txt`). On this machine the condition holds for the median, not for every run.

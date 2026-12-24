@@ -144,8 +144,11 @@ the word at 16: 1114157, the term error(existence_error(procedure,hates/2),_A)
 
 == what is compiled
 ?- Who likes tea: 2 predicates [$query/1  likes/2], callable as terms [], unknown [], 14 functions, 14 after the optimizer, 2540 bytes of Wasm
+   $deref  |  $unify  |  $undo  |  $query/1  |  likes/2  |  likes/2 or 2,3 #0  |  likes/2 or 3 #1  |  likes/2 or 3 #2  |  $answer  |  $no_more  |  start  |  redo  |  heap  |  bench
 ?- likes(bob, X): 2 predicates [$query/1  likes/2], callable as terms [], unknown [], 14 functions, 14 after the optimizer, 2540 bytes of Wasm
+   $deref  |  $unify  |  $undo  |  $query/1  |  likes/2  |  likes/2 or 2,3 #0  |  likes/2 or 3 #1  |  likes/2 or 3 #2  |  $answer  |  $no_more  |  start  |  redo  |  heap  |  bench
 ?- first(likes(bob), X): 12 predicates [$query/1  first/2  $or1/3  call/2  call/1  $goal/2  throw/1  $or/3  $once/1  $none/1  likes/2  $ite/4], callable as terms [$none/1  call/1  likes/2], unknown [], 41 functions, 41 after the optimizer, 8459 bytes of Wasm
+   $deref  |  $unify  |  $undo  |  $body  |  $row  |  $extend  |  $indicator  |  $eval  |  $query/1  |  first/2  |  $or1/3  |  call/2  |  call/1  |  $goal/2  |  throw/1  |  $or/3  |  $once/1  |  $none/1  |  likes/2  |  $ite/4  |  $or1/3 or 2 #0  |  $or/3 or 3 #0  |  $or/3 or 3 #1  |  likes/2 or 2,3 #0  |  likes/2 or 3 #1  |  $ite/4 or 2 #0  |  likes/2 or 3 #2  |  $or1/3 1.1  |  $goal/2 2.1  |  $goal/2 4.1  |  $once/1 1.1  |  $ite/4 1.1  |  $none/1 *  |  call/1 *  |  likes/2 *  |  $answer  |  $no_more  |  start  |  redo  |  heap  |  bench
 
 == outcomes on four engines, and of the textbook's system
 ?- Who likes tea
@@ -196,6 +199,9 @@ the word at 16: 1114157, the term error(existence_error(procedure,hates/2),_A)
 ?- X = 1 ; throw(done) ; X = 2
      X = 1 ; error: done
      textbook: X = 1 ; error done
+
+== the same without the cut
+X = milk ; X = tea ; X = none
 
 == ?- first(likes(bob), X) on the model of the ESP32-P4
 cycles of three runs 9716, 702, 702; 17344 bytes of code; the answer milk

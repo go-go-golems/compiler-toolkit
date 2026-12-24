@@ -62,7 +62,7 @@ title('an error: ?- first(hates(bob), X)');
 { const c = build('first(hates(bob), X)', 100), e = engines.wasm(c.program, c.at.end); console.log(`result ${e.start()}, then ${e.redo()}, and ${e.start()} from the start`); e.start(); showTrace(c, e); const dv = e.memory(), x = dv.getInt32(c.at.error, true); console.log(`the word at ${c.at.error}: ${x}, the term ${writeq(c.symbols.read(dv, x), { name: naming() })}`); }
 
 title('what is compiled');
-for (const goal of ['Who likes tea', 'likes(bob, X)', FIRST]) { const c = program.compile(goal), { predicates, callable, unknown } = link(source.clauses, conjuncts(readGoal(goal, source))), before = c.program.ir.fns.length; optimize(c); console.log(`?- ${goal}: ${predicates.size} predicates [${[...predicates.keys()].join('  ')}], callable as terms [${[...callable].join('  ')}], unknown [${[...unknown]}], ${before} functions, ${c.program.ir.fns.length} after the optimizer, ${wasmBinary(c.program).length} bytes of Wasm`); }
+for (const goal of ['Who likes tea', 'likes(bob, X)', FIRST]) { const c = program.compile(goal), { predicates, callable, unknown } = link(source.clauses, conjuncts(readGoal(goal, source))), before = c.program.ir.fns.length; optimize(c); console.log(`?- ${goal}: ${predicates.size} predicates [${[...predicates.keys()].join('  ')}], callable as terms [${[...callable].join('  ')}], unknown [${[...unknown]}], ${before} functions, ${c.program.ir.fns.length} after the optimizer, ${wasmBinary(c.program).length} bytes of Wasm\n   ${c.program.ir.fns.map(f => f.name).join('  |  ')}`); }
 
 title('outcomes on four engines, and of the textbook\'s system');
 const reference = Prolog.runner();
@@ -71,5 +71,6 @@ for (const goal of ['Who likes tea', FIRST, 'first(likes(ann), X)', 'first(likes
   const outcome = (engine: any) => { const out: string[] = []; try { for (const a of prolog.open(TEXT, { engine, compile: small }).query(goal)) out.push(String(a)); } catch (x) { if (!(x instanceof Uncaught)) throw x; out.push(x.message.replace('uncaught ', '')); } return out.join(' ; ') || 'no'; };
   const all = ['mid', 'wasm', 'native', rv32].map(outcome); console.log(`?- ${goal}\n     ${new Set(all).size === 1 ? all[0] : all.join(' <> ')}\n     textbook: ${reference(TEXT, goal)}`);
 }
+title('the same without the cut'); console.log(prolog.open(TEXT.replace('call(G, X), !', 'call(G, X)')).query(FIRST).all().join(' ; '));
 title(`?- ${FIRST} on the model of the ESP32-P4`);
 { const c = build(FIRST, 0, small); optimize(c); const e = rv32Model(c.program), times: number[] = []; for (let i = 0; i < 3; i++) { const before = e.cycles(); e.start(); times.push(Math.round(e.cycles() - before)); } console.log(`cycles of three runs ${times.join(', ')}; ${e.codeBytes} bytes of code; the answer ${writeq([...solutions(c, e)][0][0])}`); }

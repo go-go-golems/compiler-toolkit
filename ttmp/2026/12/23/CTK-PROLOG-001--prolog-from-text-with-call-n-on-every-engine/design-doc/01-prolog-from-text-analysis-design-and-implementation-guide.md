@@ -516,6 +516,8 @@ After the query `first(likes(bob), X)` has its answer, the heap holds nine words
 
 The host reads the answer from word 0: `symbols.read(memory, at.heap)` follows references and builds a `Term`. The words 7 and 8 were taken from the heap and never written. Section 14 names the rule that this must respect.
 
+**As built.** The addresses and symbol numbers here and in Section 9.5 are those of the prototype. In the finished code the heap begins at 1,114,112 and the symbols have other numbers. `sources/07-report-values.txt` has all values of the example, printed by `scripts/15-report-values.ts`.
+
 ## 7. From clauses to functions
 
 ### 7.1 Three kinds of functions

@@ -1,0 +1,35 @@
+Laptop (i7-1165G7, Node 24.18.0) with other work running, 24 December 2026, the merged code (e1483fe). Load 7.2 at the start, 4.2 at the end.
+
+default strategy before: indexed, after: delta. Medians, in brackets the best, in ms; 5 runs with 15 edges each
+
+path, linear, 400 nodes, 800 edges, 106682 rows of path at the end
+  database first   before    526.59 (487.30)   after    560.32 (513.24)
+  database edge    before      49.10 (40.63)   after        0.38 (0.03)
+  Wasm first       before      13.63 (13.17)   after      17.38 (15.62)
+  Wasm open        before      27.41 (23.81)   after      63.34 (35.46)
+  Wasm edge        before      31.41 (30.88)   after        0.04 (0.01)
+  rows visited     first 316861 -> 316861, one edge 106357 -> 328
+
+path, linear, 1000 nodes, 2000 edges, 692339 rows of path at the end
+  database first   before  3461.16 (3365.73)   after  4898.04 (3715.12)
+  database edge    before    339.96 (237.41)   after        1.90 (0.03)
+  Wasm first       before      87.81 (58.58)   after     115.87 (60.55)
+  Wasm open        before    194.71 (111.34)   after     138.83 (76.30)
+  Wasm edge        before      92.47 (67.14)   after        0.14 (0.01)
+  rows visited     first 2019704 -> 2019704, one edge 693165 -> 827
+
+path, two recursive goals, 200 nodes, 400 edges, 26283 rows of path at the end
+  database first   before  1637.86 (1372.87)   after  1877.29 (1484.16)
+  database edge    before       44.80 (0.01)   after        7.90 (0.01)
+  Wasm first       before      23.54 (20.34)   after      26.40 (24.88)
+  Wasm open        before      33.80 (28.46)   after      43.89 (37.85)
+  Wasm edge        before      43.29 (36.37)   after        0.10 (0.00)
+  rows visited     first 2859431 -> 4032869, one edge 66684 -> 17561
+
+same generation, 400 nodes, 800 edges, 105832 rows of sg at the end
+  database first   before    793.62 (721.20)   after    772.32 (727.95)
+  database edge    before      93.54 (75.14)   after        1.39 (0.04)
+  Wasm first       before      19.62 (19.11)   after      19.05 (17.65)
+  Wasm open        before      35.67 (30.65)   after      43.25 (36.72)
+  Wasm edge        before      34.86 (32.47)   after        0.06 (0.01)
+  rows visited     first 639023 -> 734741, one edge 215907 -> 1972

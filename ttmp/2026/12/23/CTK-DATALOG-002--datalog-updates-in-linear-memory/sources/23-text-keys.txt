@@ -1,0 +1,24 @@
+Laptop (i7-1165G7, Node 24.18.0) with other work running, 24 December 2026. Load 6.2 at the start. Text key: 028c6fb, identity: e1483fe.
+
+path, two recursive goals, 200 nodes, 400 edges
+  indexed  2859431 visited, 2786259 matches, 49755 candidates looked up in a delta
+  delta    4032869 visited, 2786259 matches, 1983057 candidates looked up in a delta
+  indexed  text key  median 3120 ms, from 1643 to 4338
+  indexed  identity  median 3359 ms, from 1751 to 4169
+  delta    text key  median 4647 ms, from 2419 to 6311
+  delta    identity  median 3417 ms, from 1711 to 4778
+  profile  indexed  text key: visit 43%, has 42%, add 5%, tupleKey 5%, read 1%, (garbage collector) 1%
+  profile  indexed  identity: visit 50%, has 32%, add 6%, tupleKey 6%, read 2%, (garbage collector) 1%
+  profile  delta    text key: has 50%, visit 36%, tupleKey 6%, add 4%, (garbage collector) 1%, read 1%
+  profile  delta    identity: visit 50%, has 35%, add 5%, tupleKey 4%, read 1%, (garbage collector) 1%
+same generation, 400 nodes, 800 edges
+  indexed  639023 visited, 420389 matches, 0 candidates looked up in a delta
+  delta    734741 visited, 420389 matches, 0 candidates looked up in a delta
+  indexed  text key  median 961 ms, from 882 to 1088
+  indexed  identity  median 950 ms, from 900 to 1149
+  delta    text key  median 1099 ms, from 985 to 1134
+  delta    identity  median 1021 ms, from 877 to 1128
+  profile  indexed  text key: visit 26%, has 25%, add 21%, (garbage collector) 14%, probe 7%, tupleKey 3%
+  profile  indexed  identity: visit 27%, add 26%, has 23%, probe 8%, (garbage collector) 7%, tupleKey 3%
+  profile  delta    text key: join 41%, has 26%, add 12%, probe 10%, (garbage collector) 5%, tupleKey 3%
+  profile  delta    identity: visit 30%, has 24%, add 23%, probe 9%, (garbage collector) 5%, tupleKey 4%

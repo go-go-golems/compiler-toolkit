@@ -1,0 +1,5 @@
+Laptop (i7-1165G7, Node 24.18.0) with other work running, 24 December 2026, the merged code (e1483fe). Load 4.2.
+
+room for 524288 paths: 499279 -> 525072 paths, 25793 added, 1 restarts, room 1048576 at the end; median 47.6 ms, from 38.5 to 55.1
+room for 1048576 paths: 499279 -> 525072 paths, 25793 added, 0 restarts, room 1048576 at the end; median 4.1 ms, from 3.8 to 6.0
+the same rows in the same order: true

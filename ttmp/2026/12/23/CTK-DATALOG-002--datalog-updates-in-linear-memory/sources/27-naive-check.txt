@@ -1,0 +1,9 @@
+scripts/03-naive-check.mjs of CTK-LOGIC-002 on the merged code (e1483fe), 40 s for each seed, laptop, 24 December 2026. No difference.
+
+seed 1: {"programs":650,"batches":2600,"rows":26112,"restarts":613,"thrown":661,"skipped":0}
+seed 2: {"programs":303,"batches":1212,"rows":11842,"restarts":301,"thrown":304,"skipped":0}
+seed 3: {"programs":450,"batches":1800,"rows":17338,"restarts":427,"thrown":494,"skipped":0}
+seed 4: {"programs":480,"batches":1920,"rows":18687,"restarts":489,"thrown":446,"skipped":0}
+seed 5: {"programs":481,"batches":1924,"rows":19759,"restarts":526,"thrown":467,"skipped":0}
+
+all: {"programs": 2364, "batches": 9456, "rows": 93738, "restarts": 2356, "thrown": 2372, "skipped": 0}

@@ -47,7 +47,7 @@ A Datalog program is a set of facts and a set of rules that derive more facts. `
 | Takes updates | yes | no |
 | 105,376 derived rows take | about 480 ms | about 20 ms |
 
-The database is slow and flexible, and the compiled program is fast and rigid. After this ticket the compiled program is also an open database. It takes batches of new facts, and the cost of a batch depends on what the batch adds, and not on what is already there.
+The database is slow and flexible, and the compiled program is fast and rigid. After this ticket the compiled program is also an open database. It takes batches of new facts, and the cost of a batch depends on the matches that its rows take part in, and not on the size of the whole result.
 
 Take a graph with 1,000 nodes and 2,000 edges, and the rules that say which node can be reached from which. The result has 671,577 rows. Then one edge is added:
 
@@ -1045,6 +1045,13 @@ The scripts are in the ticket's `scripts/`, their output is in `sources/`. All r
 | `15-mutations.py` | `16-mutations-built.txt` | Section 12, mistakes in the finished code |
 | `16-before-after.ts` | `17-before-after.txt` | Section 18 |
 | `17-thirty.ts` | `20-thirty.txt` | Section 18, the ticket's condition |
+| `18-first-evaluation.ts` | `21-first-evaluation.txt` | Section 18, first evaluation after the review |
+| `19-walkthrough.ts` | `22-walkthrough.txt` | The example on the finished code, and matches for one edge |
+| `20-text-keys.ts` | `23-text-keys.txt` | Section 18, order and text keys |
+| `16-before-after.ts` | `24-before-after-merged.txt` | The table of Section 18, repeated on the merged code |
+| `21-growth.ts` | `25-growth-built.txt` | A growth in the finished code |
+| `15-mutations.py` with `ROWS_ALONE=1` | `26-mutations-rows-alone.txt` | The planted mistakes without counting matches |
+| `03-naive-check.mjs` of CTK-LOGIC-002 | `27-naive-check.txt` | Both databases beside a naive evaluator |
 
 The first two rows of the second table in Section 1 come from the parent ticket CTK-LOGIC-002, `sources/02-delta-first.txt`.
 
@@ -1161,3 +1168,17 @@ The app before and after, on a laptop with other work running, both versions alt
 | | Database, rows visited for one edge | 215,907 | 1,972 |
 
 Opening a compiled program takes longer than before in most runs, probably because the module is larger. The ticket's condition is 30 single insertions into the graph with 1,000 nodes in less than 10 ms. The guide wanted `examples/speed.ts` to check it. That does it once, and printed 12 ms (`sources/18-speed.txt`). So `scripts/17-thirty.ts` repeats it: three times 15 runs, with medians of 7.6, 7.5 and 8.7 ms. 41 of the 45 runs are below 10 ms, and the slowest took 18.7 ms (`sources/20-thirty.txt`). On this machine the condition holds for the median, not for every run.
+
+**Times on uu.** Both conditions were measured again on a reserved processor of uu (Ryzen 9 3950X, 3.8 GHz), with the merged code. The source is `sources/timing/logic-datalog-1.md` in the parent ticket CTK-LOGIC-002. These numbers replace the laptop's where both exist.
+
+| Measured on uu | Result |
+| --- | --- |
+| 30 single insertions, 1,000 nodes, 45 runs | median 3.95 ms, from 3.73 to 11.56 ms, 44 of 45 below 10 ms |
+| of it in generated code | median 3.69 ms, from 3.51 to 4.65 ms |
+| First evaluation, two recursive goals, `indexed` and `delta` | 1,376 and 1,443 ms (+4.9%) |
+| First evaluation, same generation | 665 and 679 ms |
+| First evaluation, `path` | 460 and 461 ms |
+
+The first evaluations are medians of nine runs in turns, both orders with the lookup by identity. `scripts/20-text-keys.ts` separates the order from the lookup on the laptop: with text keys the new order takes 49% longer in the median, and 2% with identity. It makes 1,983,057 lookups in a delta, and the old order 49,755.
+
+**What an update costs.** Earlier versions of this guide said that an update costs what it adds. That is not exact. The median edge in the graph with 400 nodes makes 327 matches and adds no path at all, because its ends were connected before. Of the 30 edges in the condition above, 19 add nothing, and all 30 together make 74,214 matches for 27,442 new rows. So an update costs the matches that its rows take part in (`sources/22-walkthrough.txt`).

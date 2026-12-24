@@ -20,7 +20,7 @@ RelatedFiles:
     - Path: repo://apps/datalog/test/linear.test.ts
       Note: Tests of D2
 ExternalSources: []
-Summary: 'D1 and D2 of the logic engines roadmap: updates that cost what they add, in the database and in linear memory.'
+Summary: 'D1 and D2 of the logic engines roadmap: updates that begin with the new rows, in the database and in linear memory.'
 LastUpdated: 2026-12-23T23:50:43.456524752-05:00
 WhatFor: Finding the documents of this ticket
 WhenToUse: At the start of a review or of the implementation
@@ -30,7 +30,7 @@ WhenToUse: At the start of a review or of the implementation
 
 This ticket builds packages D1 and D2 of the [roadmap](../CTK-LOGIC-002--logic-engines-on-mid-roadmap/ROADMAP.md). D1 lets a rule begin with the new rows after an insertion. D2 lets a program that was compiled to Mid take batches of new facts.
 
-**Status:** both packages are built on the branch `ctk/datalog-002` and wait for a review. The gate has not run. The database in linear memory agrees with new databases on 1,000 random batches.
+**Status:** both packages are built, reviewed and merged into `ctk/logic-002`. A project report for the vault is drafted. The database in linear memory agrees with new databases on 1,000 random batches.
 
 | One new edge, 1,000 nodes, about 690,000 paths | Before | After |
 | --- | --: | --: |

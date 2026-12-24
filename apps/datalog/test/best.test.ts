@@ -211,11 +211,22 @@ test('values that improve without end are an error, with the circle, and long li
   ];
   for (const [source, want] of cases) {
     const g = withMid(compile(source), { rows: 4096 });
-    for (const [k, make] of [() => databases(source, 4096)[0], () => g.get('mid') && databases(source, 4096)[1]].entries()) assert.match(message(make), want, `${k} ${source}`);
+    for (const make of [() => datalog.open(g.get('program')), () => open(g.get('mid')), () => open(g.get('mid'), { engine: 'mid' })]) assert.match(message(make), want, `${make} ${source}`);
   }
   // 1,000 rounds and more, each with a better value
   const line = Array.from({ length: 1000 }, (_, i) => `w(${i},${i + 1},-1).`).join(' ');
   for (const db of databases(`m(0, min(0)) :- f(a). f(a). m(Y, min(C + W)) :- m(X, C), w(X, Y, W). ${line}`, 1024)) assert.ok(db.relation('m').rows().some(r => r[0] === 1000n && r[1] === -1000n));
+});
+
+test('an update with many rounds: linear memory pauses in the group that improves, and goes on where it stopped', () => {
+  // `ok` starts again in the same batch, and finds the same row. It must not do so after each pause.
+  const line = Array.from({ length: 200 }, (_, i) => `w(${i},${i + 1},-1).`).join(' ');
+  for (const db of databases(`f(0). ok(X) :- f(X), not c(X). m(X, min(0)) :- ok(X), c(yes). m(Y, min(C + W)) :- m(X, C), w(X, Y, W). last(C) :- m(200, C). ${line}`, 1024)) {
+    assert.equal(db.relation('m').size, 0);
+    db.apply(b => b.insert('c', 'yes'));
+    assert.deepEqual([db.changes('m').added.length, text(db.changes('last').added), db.changes('ok')], [201, '-200', { added: [], removed: [] }]);
+    if ('bytes' in db.report) assert.equal(db.report.relations.find(r => r.name === 'ok')!.dead, 1);
+  }
 });
 
 test('a value that is improved in the same step has the origin of the better one, so no circle is seen where none is', () => {

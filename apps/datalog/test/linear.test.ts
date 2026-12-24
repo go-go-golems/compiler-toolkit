@@ -39,6 +39,10 @@ test('dead rows are left behind when a relation is full, or before a batch when 
     want.forEach((w, i) => { db.apply(b => b.insert('c', 'x' + i)); assert.deepEqual([told(db), db.changes('p')], [w, { added: [], removed: [] }]); });
     assert.equal(first.rows().length, nodes);
   }
+  // 16 rows would fit without the dead one, but the next batch would not. So a relation that is more than half full gets more room.
+  const best = open(withMid(datalog.compiler('p(X, min(C)) :- w(X, C).', s => s.input('w', 2)), { rows: { w: 64, p: 16 } }).get('mid'));
+  const add = (from: number, to: number, value: bigint) => { best.apply(b => { for (let x = from; x < to; x++) b.insert('w', BigInt(x), value); }); return told(best); };
+  assert.deepEqual([add(0, 9, 5n), add(0, 1, 4n), add(9, 16, 5n)], [[9, 0, 16, 0], [9, 1, 16, 0], [16, 0, 32, 1]]);
   const nodes = 40000, db = open(lonely(nodes, { f: 2 ** 16, c: 16, p: 2 ** 17 })), first = db.relation('p');
   const rows = Array.from({ length: 5 }, (_, i) => { db.apply(b => b.insert('c', BigInt(i))); return told(db); });
   assert.deepEqual(rows, [[39999, 40000, 2 ** 17, 0], [39998, 79999, 2 ** 17, 0], [39997, 39998, 2 ** 17, 0], [39996, 79995, 2 ** 17, 0], [39995, 39996, 2 ** 17, 0]]);

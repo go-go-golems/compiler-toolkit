@@ -86,15 +86,18 @@ findall(T, G, L) :- '$side'(S), '$findall'(T, G, L, S).
 '$findall'(_, _, L, S) :- '$ask'(S), '$collected'(L, S).
 '$collected'(L, S) :- '$answers'(R, S), L = R.
 
-'$stored'(G) :- '$first'(G, R, T), !, '$barrier'(B), '$clauses'(R, T, G, Body, _), '$goal'(Body, B).
-'$stored'(G) :- '$nowhere'(G), !, '$none'(G).
-'$clauses'(R, T, H, B, F) :- '$next'(R, T, H, N), '$pick'(N, R, T, H, B, F).
-'$pick'(0, R, _, H, B, R) :- !, '$fetch'(R, H, B).
-'$pick'(_, R, T, H, B, R) :- '$open'(T), '$fetch'(R, H, B).
-'$pick'(N, _, T, H, B, F) :- '$clauses'(N, T, H, B, F).
+'$stored'(G) :- '$first'(G, R, T), !, '$barrier'(B), '$next'(R, T, G, N), '$run_clause'(N, R, T, G, B).
+'$stored'(G) :- '$changes'(G), !, fail.
+'$stored'(G) :- '$none'(G).
+'$run_clause'(0, R, _, G, B) :- !, '$fetch'(R, G, Body), '$goal'(Body, B).
+'$run_clause'(_, R, T, G, B) :- '$open'(T), '$fetch'(R, G, Body), '$goal'(Body, B).
+'$run_clause'(R, _, T, G, B) :- '$next'(R, T, G, N), '$run_clause'(N, R, T, G, B).
+'$read_clause'(0, R, _, H, B, R) :- !, '$fetch'(R, H, B).
+'$read_clause'(_, R, T, H, B, R) :- '$open'(T), '$fetch'(R, H, B).
+'$read_clause'(R, _, T, H, B, F) :- '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F).
 
 clause(H, B) :- integer(B), !, '$head'(H), throw(error(type_error(callable, B), _)).
-clause(H, B) :- '$first'(H, R, T), !, '$clauses'(R, T, H, B, _).
+clause(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, _).
 clause(H, _) :- '$head'(H), '$static'(H), '$fixed'(access, private_procedure, H).
 asserta(C) :- '$parts'(C, H, B), '$add_clause'(B, H, 0).
 assertz(C) :- '$parts'(C, H, B), '$add_clause'(B, H, 1).
@@ -103,7 +106,7 @@ assertz(C) :- '$parts'(C, H, B), '$add_clause'(B, H, 1).
 '$put_clause'(_, H, _) :- '$static'(H), !, '$fixed'(modify, static_procedure, H).
 '$put_clause'(G, H, Z) :- '$insert'(H, G, Z).
 retract(C) :- '$parts'(C, H, B), '$retract'(H, B).
-'$retract'(H, B) :- '$first'(H, R, T), !, '$clauses'(R, T, H, B, F), '$erase'(F).
+'$retract'(H, B) :- '$first'(H, R, T), !, '$next'(R, T, H, N), '$read_clause'(N, R, T, H, B, F), '$erase'(F).
 '$retract'(H, _) :- '$static'(H), '$fixed'(modify, static_procedure, H).
 retractall(H) :- '$head'(H), '$retractall'(H).
 '$retractall'(H) :- '$retract'(H, _), fail.

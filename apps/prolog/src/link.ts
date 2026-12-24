@@ -2,7 +2,7 @@
 // about the code that is made from them.
 import { cmp, con, variable } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
-import { args, isCall, keyOf, parts, plain, STORED, vars } from './clauses.ts';
+import { args, asBody, isCall, keyOf, parts, plain, STORED, vars } from './clauses.ts';
 import { LIBRARY, SUMMARIES } from './library.ts';
 import type { Options } from './machine.ts';
 import { readProgram } from './reader.ts';
@@ -73,7 +73,7 @@ function reached(clauses: readonly Clause[], goals: readonly Term[], { library: 
     const { name, arity } = split(key);
     return cmp('$throw', cmp('error', cmp('existence_error', con('procedure'), cmp('/', con(name), con(arity))), variable('_')));
   };
-  stored?.forEach(clauses => clauses.forEach(({ head, body }) => [head, ...body].forEach(mention)));
+  stored?.forEach(clauses => clauses.forEach(({ head, body }) => [head, asBody(body)].forEach(mention)));
   let auxiliaries = 0;
   reach(keyOf($query));
   for (let key = work.shift(); key !== undefined; key = work.shift()) for (const { head, body, at } of sources.get(key)!) {

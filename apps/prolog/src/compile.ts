@@ -416,7 +416,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       }
       case '$erase/1': { c.call(store.erase, unboxed(c, c.deref(build(c, s, x)))); return; }
       case '$insert/3': return c.need(c.call(store.insert, build(c, s, x), build(c, s, y), b['i32.shr_s'](build(c, s, args(g)[2]), c.i(4))), thrown);
-      case '$static/1': case '$nowhere/1': return c.need(c.eq(c.load(c.call(store.proc, c.deref(build(c, s, x))), PROC.kind), key === '$static/1' ? 2 : 0), fail);
+      case '$static/1': case '$changes/1': return c.need(c.eq(c.load(c.call(store.proc, c.deref(build(c, s, x))), PROC.kind), key === '$static/1' ? 2 : 1), fail);
       case '$declare/1': case '$forget/1': return c.store(c.call(store.proc, c.deref(build(c, s, x))), c.i(key === '$declare/1' ? 1 : 0), PROC.kind);
       case '$skeleton/3': {
         const [name, n] = args(g).slice(1).map(t => c.deref(build(c, s, t)));

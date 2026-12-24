@@ -1,0 +1,71 @@
+---
+Title: 'Diary: reader and RV32'
+Ticket: CTK-PROLOG-001
+Status: active
+Topics:
+    - frontend
+    - backend
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: 'Part A of the ticket: the RV32 engine, the reader, the writer, prolog.open and the conformance table.'
+LastUpdated: 2026-12-24T01:00:32.396723133-05:00
+WhatFor: Evidence for part A, and what failed on the way.
+WhenToUse: Before changing the reader, the writer, prolog.ts or rv32.ts.
+---
+
+# Diary: reader and RV32
+
+Part A of CTK-PROLOG-001 (packages P1 and P2), in the worktree `logic-reader` on the branch `ctk/prolog-001-reader`. The design is Sections 4, 5, 12, 15, 17 and 18 of the guide, the brief is `sources/06-brief-part-a.md`. Oldest entry first. Heavy commands ran through `batch`, on a laptop that other agents use at the same time (load 5 to 10).
+
+## Step 1: The RV32 engine (A1)
+
+The emulator's engine is a port of `scripts/09-rv32.ts` into the app, with a script that compares it with Wasm and the book's machine. It worked at the first run, and its cycles are those that the guide lists.
+
+### Prompt Context
+**User prompt (verbatim):** "Then, implement them, in subagents if appropriate, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)"
+
+**Assistant interpretation:** Build part A of this ticket, steps A1 to A5 of Section 17.2, with a commit and a diary entry for each step.
+
+**Inferred user intent:** Prolog that is usable from text, on every engine, with evidence that the answers are right.
+
+**Commit (code):** see the changelog of the ticket, "A1".
+
+### What I did
+- `packages/backend/src/rv32/emu.ts`: removed the import `RETURN_ADDRESS`. `wrapsplit.ts`: removed `hasCall`.
+- `src/rv32.ts` with `rv32` and `rv32Model`; the type `EngineFactory` in `src/engines.ts`; the export `./rv32`; the dependency `@go-go-golems/rv32` in `package.json` and `package-lock.json` (one line by hand).
+- `test/rv32.ts` and the script `npm run rv32`. `bench/targets.mjs` now compiles all seven programs for RV32 instead of one.
+- README: the last paragraph said that the RV32 backend refuses the program. New section "Engines".
+
+### Why
+- `load` in `rv32.ts` clones the functions, because `compileRv32Mid` changes them. The script makes two engines from one program to hold that.
+
+### What worked
+- `batch npm run -s rv32 -w apps/prolog`: 9 of 9 checks in 65.6 s, 47.8 s of them for the 100 random programs.
+- `npm run -s check` in `apps/prolog` (6.7 s) and in `packages/backend` (3.9 s).
+- The cycles are the guide's: nrev 31,860, deriv 17,681, qsort 66,032, primes 115,810 with `heapTop: 'argument'`. The code is 12 to 36 bytes smaller than in the guide's table, because this branch has not got the prototype's seventh global.
+- Code sizes from `npm run -s targets`: 3,408 B (tak) to 49,556 B (deriv).
+
+### What didn't work
+- `tail -40 file1 file2 file3`: `tail: option used in invalid context -- 4`. Read the files one by one.
+
+### What I learned
+- Loading the package takes 0.26 s and `rv32.ts` alone 0.29 s, measured with an `import()` in an empty script. Most of the time is Mid and the backends that both need.
+
+### What was tricky to build
+- `region.bytes` is a view into a larger buffer, so the `DataView` needs its offset and length.
+
+### What warrants a second pair of eyes
+- `rv32Model` uses the board's memory map, with 48 MB for the program's areas. Larger areas fail when the engine is made.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `apps/prolog/src/rv32.ts`, then `npm run -s rv32 -w apps/prolog`.
+
+### Technical details
+- The table of cycles is in the README, "Engines".

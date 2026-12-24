@@ -18,6 +18,35 @@ It is the start of a compiler, and what a Prolog system needs around it is missi
 - A run that would raise an error, or that fills an area of memory, stops with a trap.
 - `$unify` calls itself for every argument but the last. Two terms that are nested very deeply in another argument can use up the host's stack.
 
+## From text
+
+```ts
+import { prolog } from '@go-go-golems/ctk-prolog';
+
+const program = prolog.open(`
+  :- op(700, xfx, likes).
+  ann likes tea.
+  bob likes milk.
+  bob likes tea.
+`);
+for (const answer of program.query('Who likes tea')) console.log(String(answer));     // Who = ann, then Who = bob
+```
+
+- `open` reads the text. A mistake is a `SourceError` with its line and column. `program.predicates`, `program.operators` and `program.clauses` show what was read, and nothing is compiled for that.
+- `query` reads the goal. The program is compiled and the engine is made when the first answer is asked for, and each further answer is searched when it is asked for. A query has an engine of its own, which is closed at the end, by an error, by leaving the loop, and by `first()`, `all(limit)` and `close()`.
+- An answer has `bindings`, a map from names to terms, and its text can be read as a goal again.
+- `open(text, { engine, plan, compile })` replaces the parts: another engine or a function that makes one, one of Mid's plans or `false`, and the sizes of the areas. `program.compile(goal)`, `optimize`, `engines` and `solutions` are the steps of `query` one by one.
+
+The reader follows the standard's syntax, except for what the engine has no values for: floats, strings and integers beyond 28 bits are refused. A text in double quotes is a list of characters. `op/3`, `dynamic/1` and `set_prolog_flag(double_quotes, chars | codes | atom)` are the directives. `writeq` and `writeCanonical` write a term, `readProgram` and `readGoal` read.
+
+In the terminal, from this directory:
+
+```sh
+node --conditions=ctk-source --stack-size=4000 bin/prolog.mjs FILE [GOAL] [--engine mid|wasm|native|rv32] [--limit N] [--plan none]
+```
+
+It prints an answer on each line, `...` if the limit has stopped it, and `no` if there is no answer. The exit status is 1 after an error. Without a goal it reads goals from the terminal, one on each line.
+
 ## The shape of the code
 
 | Function | Parameters | What it is |

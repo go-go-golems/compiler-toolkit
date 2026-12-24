@@ -1,3 +1,5 @@
+export { prolog } from './prolog.ts';
+export type { Answer, Answers, OpenOptions, PredicateInfo, Program } from './prolog.ts';
 export { check } from './clauses.ts';
 export { compile } from './compile.ts';
 export type { Compiled } from './compile.ts';

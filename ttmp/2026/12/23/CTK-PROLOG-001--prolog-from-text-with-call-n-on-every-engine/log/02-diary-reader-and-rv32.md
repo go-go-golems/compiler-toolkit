@@ -118,3 +118,44 @@ I wrote the tests first: tokens, clauses and goals against the textbook's reader
 
 ### Technical details
 - Refused with a place: floats, integers outside of 28 bits, unknown escapes, characters above 0x10ffff, terms nested beyond the host's stack, `-->`, `?-` in a program, heads that are variables or numbers, unknown directives and flags.
+
+## Step 3: The writer (A3)
+
+The writer is the smaller half of the port. The test came first again: random terms with random operators have to give the textbook's text, and reading that text has to give the term. All 4,000 passed at the first run of the port.
+
+### Prompt Context
+**User prompt (verbatim):** see Step 1
+**Assistant interpretation:** Port `join`, `Writer`, `writeq`, `writeCanonical` and `naming`.
+**Inferred user intent:** Answers that can be pasted back as goals.
+**Commit (code):** "prolog: a writer whose text reads as the same term"
+
+### What I did
+- `src/writer.ts`, `test/writer.test.ts`.
+- `writeBinding(x, t)` for `X = t`, where t is an operand of `=`: `O = (=)`, `G = (a,b)`.
+
+### Why
+- `naming()` recognises variables that `Symbols.read` made by their name `_G65536`, because it makes an object for each place where a variable stands. All others count by identity.
+
+### What worked
+- 4 of 4 tests in both modes, 2 s. A list of 200,000 elements is written without using the host's stack.
+
+### What didn't work
+- `1288891 !== 1088891`: my expected length of that list left out the commas.
+
+### What I learned
+- The names of the pool with the most effect were `|`, `''`, `/*`, `.` and `😀`: each needs quotes for a different reason.
+
+### What was tricky to build
+- N/A: the hard cases (`(fy 1)yfx 2`, `(a & b)+c`) were solved in the textbook already.
+
+### What warrants a second pair of eyes
+- `operand` asks for the operator names of both tables. A name that is only a postfix operator gets brackets too, as in the textbook.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `Writer.#operator` in `src/writer.ts`.
+
+### Technical details
+- A term that is nested deeper than the host's stack raises `a term is nested too deeply to be written`.

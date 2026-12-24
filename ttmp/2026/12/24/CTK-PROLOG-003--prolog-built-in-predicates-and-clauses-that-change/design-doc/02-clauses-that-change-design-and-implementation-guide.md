@@ -269,8 +269,8 @@ $next(R, T, goal) -> N:
     N = the first one behind R that T.now sees and whose key can match; or 0
 
 $open(T):                                       // the newest choice point is the one of this call
-    if T is below the top: remove the entries above T        // the same call goes on with its next clause
-    else: push T, with before = proc.reader
+    if T is the first free entry: push T, with before = proc.reader
+    // else the same call goes on with its next clause and keeps its entry. The entries above it are over, and the next settle() finds them
     T.choice = B;  T.alt = the word alt of that choice point
 ```
 

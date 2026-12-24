@@ -120,16 +120,10 @@ export function store(p: ProgramBuilder, rt: Runtime, at: Areas, goals: { readon
   define('next', (c, r, reader, goal) => c.ret(c.call(f.visible, c.load(r, REC.next), reader, kind(c, c.deref(goal)))));
 
   // If the call goes on with its next clause, it keeps its reader, and with it what waits for it: that can be the clause which it reads now.
+  // Newer readers are over then, and `settle` will find them.
   define('open', (c, reader) => {
     const { b } = c, choice = c.get(G.b);
-    when(c, b['i32.lt_u'](reader, c.word(READERS)), () => {
-      c.loop('above', [], (_, out) => {
-        const last = c.add(c.word(READERS), -READER.size);
-        c.branchOut(c.eq(last, reader), out);
-        c.call(f.pop, last);
-        return [];
-      });
-    }, () => {
+    when(c, c.eq(reader, c.word(READERS)), () => {
       const proc = c.load(reader, READER.proc), before = c.load(proc, PROC.reader), done = c.label('jump', ['i32', 'i32']), first = c.label('first'), other = c.label('other');
       const depthOf = (x: V) => { const depth = c.label('depth', ['i32']); c.branchOut(b['i32.eqz'](x), depth, c.i(0)); c.goto(depth, c.load(x, READER.depth)); return c.bind(depth)[0]; };
       c.branch(before, other, first);

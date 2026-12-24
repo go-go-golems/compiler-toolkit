@@ -1,0 +1,6 @@
+path, two recursive goals, 200 nodes   indexed  median 1874 ms (1899 1927 1874 1425 1420), 2859431 rows visited
+path, two recursive goals, 200 nodes   delta    median 1704 ms (1951 2069 1704 1362 1395), 4032869 rows visited
+same generation, 400 nodes             indexed  median 705 ms (666 671 705 925 831), 639023 rows visited
+same generation, 400 nodes             delta    median 817 ms (697 697 965 817 1004), 734741 rows visited
+path, linear, 400 nodes                indexed  median 585 ms (535 541 602 587 585), 316861 rows visited
+path, linear, 400 nodes                delta    median 556 ms (547 556 570 545 590), 316861 rows visited

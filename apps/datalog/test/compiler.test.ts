@@ -85,7 +85,7 @@ test('typed keys and repeated fields distinguish quoted strings, symbols and exa
 });
 
 test('reordering uses constants and prior bindings, preserving first-new occurrence identity', () => {
-  const g = datalog.compiler('p(X,Z) :- p(X,Y), p(Y,Z), label(Z,blue).');
+  const g = datalog.compiler('p(X,Z) :- p(X,Y), p(Y,Z), label(Z,blue).').set('strategy', datalog.strategies.indexed);
   const plans = g.get('plans')[0].variants;
   const first = plans.find(p => p.pivot?.occurrence === 1)!;
   assert.deepEqual(first.steps.map(s => [s.atom.occurrence,s.key,s.view]), [
@@ -97,6 +97,28 @@ test('reordering uses constants and prior bindings, preserving first-new occurre
     [0,[],'old'], [1,[0],'delta'], [2,[0,1],'current'],
   ]);
   assert.equal(datalog.open(g.get('program')).relation('p').size, 0);
+});
+
+test('by default a variant begins with the new rows, then takes the most bound columns, and an input on a tie', () => {
+  const order = (source: string, inputs?: Parameters<typeof datalog.compiler>[1]) => datalog.compiler(source, inputs).get('plans').flatMap(s => s.variants)
+    .map(({ phase, steps }) => phase + ': ' + steps.map(({ atom, view, key }) => `${atom.predicate.name}#${atom.occurrence} ${view} {${key}}`).join(', '));
+  assert.deepEqual(order('path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).'), [
+    'seed: edge#0 current {}',
+    'insert: edge#0 delta {}',
+    'round: path#0 delta {}, edge#1 current {0}',
+    'insert: edge#1 delta {}, path#0 current {1}',
+  ]);
+  assert.deepEqual(order('p(X,Z) :- p(X,Y), p(Y,Z), label(Z,blue).'), [
+    'round: p#0 delta {}, label#2 current {1}, p#1 current {0,1}',
+    'round: p#1 delta {}, label#2 current {0,1}, p#0 old {1}',
+    'insert: label#2 delta {1}, p#1 current {1}, p#0 current {1}',
+  ]);
+  // two goals with one bound column each: the input, whichever comes first
+  const hit = (body: string) => order(`path(X,Y) :- edge(X,Y). hit(X,Z) :- ask(X,Z), ${body}.`).find(x => x.startsWith('insert: ask'));
+  assert.equal(hit('path(X,Y), edge(Y,Z)'), 'insert: ask#0 delta {}, edge#2 current {1}, path#1 current {0,1}');
+  assert.equal(hit('edge(Y,Z), path(X,Y)'), 'insert: ask#0 delta {}, edge#1 current {1}, path#2 current {0,1}');
+  // and without a bound column the order of the source
+  assert.equal(order('path(X,Y) :- edge(X,Y). both(X,Y) :- path(X,X), edge(Y,Y).').at(-3), 'seed: path#0 current {}, edge#1 current {}');
 });
 
 test('index planning saves work over source order without changing results', () => {

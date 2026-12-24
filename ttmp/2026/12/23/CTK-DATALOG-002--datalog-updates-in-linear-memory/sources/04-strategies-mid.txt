@@ -1,0 +1,56 @@
+
+path, linear: 400 nodes, 800 edges
+strategy                      first ms  insert ms    most    MB  indexes
+most known columns (today)        36.8      0.584    1.10    40  edge{0} path{}
+delta first when inserting        34.6      0.047    0.14    48  edge{0} path{1}
+delta first in rounds             34.8      0.614    0.69    40  edge{0} path{}
+delta first in both               34.9      0.044    0.15    48  edge{0} path{1}
+both, input on a tie              31.5      0.040    0.14    48  edge{0} path{1}
+
+path, edge first: 400 nodes, 800 edges
+strategy                      first ms  insert ms    most    MB  indexes
+most known columns (today)        29.6      0.027    0.14    40  edge{} path{0}
+delta first when inserting        27.3      0.026    0.14    40  edge{} path{0}
+delta first in rounds             35.4      0.046    0.16    48  edge{1} path{0}
+delta first in both               23.8      0.036    0.13    48  edge{1} path{0}
+both, input on a tie              27.3      0.045    0.15    48  edge{1} path{0}
+
+path, two recursive goals: 200 nodes, 400 edges
+strategy                      first ms  insert ms    most    MB  indexes
+most known columns (today)        35.3      0.312    2.31    40  edge{} path{0}
+delta first when inserting        45.0      0.440    2.76    40  edge{} path{0}
+delta first in rounds             42.1      0.144    2.24    48  edge{} path{0 1}
+delta first in both               40.1      0.146    2.26    48  edge{} path{0 1}
+both, input on a tie              44.2      0.106    1.46    48  edge{} path{0 1}
+
+same generation: 400 nodes, 800 edges
+strategy                      first ms  insert ms    most    MB  indexes
+most known columns (today)        32.6      1.165    2.37    48  edge{0} sg{0}
+delta first when inserting        40.1      0.082    0.18    56  edge{0} sg{0 1}
+delta first in rounds             35.5      1.885    3.84    48  edge{0} sg{0}
+delta first in both               31.1      0.067    0.18    56  edge{0} sg{0 1}
+both, input on a tie              35.3      0.093    0.18    56  edge{0} sg{0 1}
+
+path to a marked node: 400 nodes, 800 edges
+strategy                      first ms  insert ms    most    MB  indexes
+most known columns (today)        11.9      0.009    0.04    72  edge{1} mark{1} path{1}
+delta first when inserting        13.0      0.007    0.03    80  edge{1} mark{1 0,1} path{1}
+delta first in rounds             15.8      0.007    0.03    88  edge{0 1} mark{0,1 1} path{1}
+delta first in both               14.0      0.007    0.04    88  edge{0 1} mark{0,1 1} path{1}
+both, input on a tie              15.1      0.010    0.02    88  edge{0 1} mark{0,1 1} path{1}
+
+triangles: 400 nodes, 800 edges
+strategy                      first ms  insert ms    most    MB  indexes
+most known columns (today)         8.7      0.038    0.10    52  edge{0 0,1} tri{}
+delta first when inserting        10.2      0.008    0.06    60  edge{0 0,1 1} tri{}
+delta first in rounds              8.7      0.053    0.14    52  edge{0 0,1} tri{}
+delta first in both                9.4      0.007    0.02    60  edge{0 0,1 1} tri{}
+both, input on a tie               8.1      0.008    0.02    60  edge{0 0,1 1} tri{}
+
+two edges: 400 nodes, 800 edges
+strategy                      first ms  insert ms    most    MB  indexes
+most known columns (today)        10.9      0.018    0.12    40  edge{0} two{}
+delta first when inserting         9.2      0.011    0.06    48  edge{0 1} two{}
+delta first in rounds              9.2      0.017    0.04    40  edge{0} two{}
+delta first in both               10.1      0.011    0.07    48  edge{0 1} two{}
+both, input on a tie               8.8      0.011    0.02    48  edge{0 1} two{}

@@ -1,0 +1,1 @@
+250 programs, 1000 batches, 2725 added rows: rows and additions of new databases, and the 3130 matches of an updated one; 117 growths at first and 363 inside batches: rows in the same order as with room from the start

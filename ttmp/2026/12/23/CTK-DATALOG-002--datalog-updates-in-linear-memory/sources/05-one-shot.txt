@@ -1,0 +1,56 @@
+path, linear, 400 nodes, most known columns (today)
+   best of 12: today 19.2, without 17.3, with 17.3, from empty 17.2 ms
+   medians: today 23.3, without 21.4, with 20.4, from empty 24.8 ms
+   code 1287, 1495, 2190, 1873 bytes, memory 40, 40, 40 MB | lower 5.4, optimize 14.6, encode 13.7, instantiate 0.6 ms
+path, linear, 400 nodes, delta first in both
+   best of 12: today 17.0, without 16.4, with 18.5, from empty 18.8 ms
+   medians: today 23.8, without 20.5, with 26.8, from empty 27.4 ms
+   code 1287, 1495, 2765, 2259 bytes, memory 40, 48, 48 MB | lower 5.8, optimize 17.4, encode 17.6, instantiate 0.7 ms
+path, edge first, 400 nodes, most known columns (today)
+   best of 12: today 16.8, without 16.1, with 15.4, from empty 14.9 ms
+   medians: today 20.0, without 20.3, with 21.0, from empty 20.4 ms
+   code 1287, 1590, 2380, 1969 bytes, memory 40, 40, 40 MB | lower 9.4, optimize 10.8, encode 15.5, instantiate 0.7 ms
+path, edge first, 400 nodes, delta first in both
+   best of 12: today 23.2, without 18.6, with 22.6, from empty 24.5 ms
+   medians: today 27.8, without 24.5, with 33.1, from empty 28.8 ms
+   code 1291, 1499, 2765, 2259 bytes, memory 40, 48, 48 MB | lower 10.9, optimize 11.7, encode 18.3, instantiate 0.8 ms
+path, two recursive goals, 200 nodes, most known columns (today)
+   best of 12: today 38.0, without 39.4, with 41.8, from empty 36.0 ms
+   medians: today 69.5, without 55.7, with 59.7, from empty 63.4 ms
+   code 1507, 1815, 2409, 1979 bytes, memory 40, 40, 40 MB | lower 13.1, optimize 14.8, encode 19.6, instantiate 1.0 ms
+path, two recursive goals, 200 nodes, delta first in both
+   best of 12: today 50.6, without 49.3, with 37.4, from empty 42.8 ms
+   medians: today 79.4, without 69.0, with 53.6, from empty 58.7 ms
+   code 1574, 1695, 1972, 1752 bytes, memory 48, 48, 48 MB | lower 13.1, optimize 11.0, encode 15.9, instantiate 1.1 ms
+same generation, 400 nodes, most known columns (today)
+   best of 12: today 29.3, without 26.5, with 27.5, from empty 30.8 ms
+   medians: today 38.9, without 40.3, with 37.4, from empty 39.4 ms
+   code 1532, 1941, 3649, 3080 bytes, memory 48, 48, 48 MB | lower 13.3, optimize 14.1, encode 23.4, instantiate 0.8 ms
+same generation, 400 nodes, delta first in both
+   best of 12: today 23.1, without 23.8, with 28.2, from empty 27.4 ms
+   medians: today 32.4, without 29.7, with 33.8, from empty 34.1 ms
+   code 1472, 1659, 3227, 2867 bytes, memory 40, 56, 56 MB | lower 11.8, optimize 16.4, encode 19.7, instantiate 0.9 ms
+path to a marked node, 400 nodes, most known columns (today)
+   best of 12: today 10.2, without 10.1, with 9.3, from empty 9.1 ms
+   medians: today 13.3, without 11.9, with 11.7, from empty 11.8 ms
+   code 1960, 2536, 4249, 3635 bytes, memory 72, 72, 72 MB | lower 13.0, optimize 23.1, encode 25.8, instantiate 1.0 ms
+path to a marked node, 400 nodes, delta first in both
+   best of 12: today 11.4, without 10.2, with 11.9, from empty 12.4 ms
+   medians: today 18.0, without 13.3, with 17.8, from empty 16.1 ms
+   code 1894, 2165, 3774, 3371 bytes, memory 64, 88, 88 MB | lower 14.0, optimize 18.0, encode 29.6, instantiate 1.0 ms
+triangles, 400 nodes, most known columns (today)
+   best of 12: today 23.6, without 24.5, with 23.8, from empty 24.6 ms
+   medians: today 38.2, without 37.2, with 38.5, from empty 40.9 ms
+   code 1394, 1505, 2663, 2289 bytes, memory 52, 52, 52 MB | lower 7.5, optimize 13.0, encode 18.6, instantiate 0.8 ms
+triangles, 400 nodes, delta first in both
+   best of 12: today 25.4, without 23.5, with 25.2, from empty 25.4 ms
+   medians: today 40.6, without 44.3, with 40.9, from empty 41.4 ms
+   code 1394, 1505, 2755, 2381 bytes, memory 52, 60, 60 MB | lower 12.6, optimize 15.5, encode 24.8, instantiate 1.0 ms
+two edges, 400 nodes, most known columns (today)
+   best of 12: today 22.2, without 23.7, with 21.9, from empty 22.8 ms
+   medians: today 34.4, without 31.5, with 37.6, from empty 37.6 ms
+   code 1115, 1311, 2038, 1696 bytes, memory 40, 40, 40 MB | lower 6.1, optimize 7.1, encode 12.8, instantiate 0.8 ms
+two edges, 400 nodes, delta first in both
+   best of 12: today 23.9, without 22.9, with 23.3, from empty 23.7 ms
+   medians: today 36.2, without 34.9, with 36.6, from empty 36.0 ms
+   code 1115, 1311, 1807, 1571 bytes, memory 40, 48, 48 MB | lower 6.8, optimize 6.8, encode 9.7, instantiate 0.8 ms

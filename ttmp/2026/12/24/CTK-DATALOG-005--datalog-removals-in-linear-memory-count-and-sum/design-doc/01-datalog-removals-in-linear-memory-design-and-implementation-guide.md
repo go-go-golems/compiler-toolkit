@@ -1,0 +1,392 @@
+---
+Title: 'Datalog removals in linear memory: design and implementation guide'
+Ticket: CTK-DATALOG-005
+Status: active
+Topics:
+    - backend
+    - testing
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/datalog/src/mid.ts
+      Note: The generator of the module
+    - Path: repo://apps/datalog/src/linear.ts
+      Note: The host side, with batches, versions, growth and snapshots
+    - Path: repo://apps/datalog/src/repair.ts
+      Note: The same repair in the JavaScript database, and the rule for giving up
+    - Path: repo://apps/datalog/src/plan.ts
+      Note: Variants, negated plans and checks that the generator turns into functions
+ExternalSources: []
+Summary: 'How the Datalog database in linear memory takes rows out one by one: row numbers as heights, one word per row that says when it dies, a second module for programs that remove, and when to give up.'
+LastUpdated: 2026-12-24T10:30:00-05:00
+WhatFor: 'Understanding, reviewing and building D6'
+WhenToUse: 'Before changing how rows die in apps/datalog/src/mid.ts'
+---
+
+# Datalog removals in linear memory: design and implementation guide
+
+This guide is for an engineer who knows TypeScript and has not seen this repository. After reading it you can explain how a database in an array of bytes can lose rows although it never overwrites one, and you can build package **D6** in `apps/datalog`.
+
+Two earlier guides explain the ground at length: CTK-DATALOG-003 describes relations in linear memory (§8 to §13 there), and CTK-DATALOG-004 describes removals by height. §2 repeats what is needed here. `T` stands for `ttmp/2026/12/24/CTK-DATALOG-005--datalog-removals-in-linear-memory-count-and-sum`. A statement that was reasoned and not measured is marked **(reasoned)**.
+
+## 1. What we build, in one page
+
+`apps/datalog` has two databases for the same compiled program. One keeps its rows in JavaScript maps. The other keeps them in linear memory, and generated code does the joins. The second one is faster, and it can only take new facts:
+
+```ts
+const db = open(withMid(graph).get('mid'));
+db.apply(b => b.insert('edge', 'a', 'b'));
+db.apply(b => b.remove('edge', 'a', 'b'));   // today: cannot remove from edge
+```
+
+After D6 the last line works. The generated code repairs each group of relations as the JavaScript database does, or computes it again if that is cheaper.
+
+| Question | Decision | Section |
+|---|---|---|
+| What does a program pay that never removes a fact? | Nothing. The first removal makes a second module with the additional functions. An option makes it from the start. | 4 |
+| What is the height of a row? | Its row number. In a recursive group with several relations, the number of the round that found it, in one more word per row. | 5 |
+| Where does "this row is out" stand? | In the word that already says when a row dies. It gets a number that is alive for the version before the batch and dead for every later one. | 6 |
+| What if a repair gives up? | Nothing has to be undone. The group starts behind all its rows, as a group with negation does today. | 6, 9 |
+| How do later groups see which rows are lost and which are new? | A list of lost rows for each relation, and one more word per row that leads from a new copy to the old row | 7 |
+| When does a repair give up? | The rule of the JavaScript database, which now also counts the searches that are certain to come | 10 |
+
+## 2. The ground
+
+### The program of the examples
+
+```
+edge(a,b).  edge(b,c).  edge(c,b).  edge(a,c).
+path(X,Y) :- edge(X,Y).
+path(X,Z) :- path(X,Y), edge(Y,Z).
+```
+
+A **match** is one choice of rows for the goals of a rule that agrees on all variables. A **group** is a set of relations whose rules read each other, here `path` alone. Groups are computed in order, so all relations that a group reads from outside are finished when it begins. A **round** finds the matches that use at least one row of the round before. The compiler makes a **variant** of a rule for each goal that can be new, its **pivot**. An `insert` variant has its pivot in another group, a `round` variant in its own.
+
+### A repair
+
+The rows of a group have **heights**: each row has a match whose rows of the same group are all lower. When facts or rows of other groups are lost, the group is repaired:
+
+```
+follow the lost rows of other groups to the matches they were in: the rows those gave are in doubt
+while there are rows in doubt, take the lowest one:
+    if some match gives it from lower rows that are not out:  it stays
+    else:  it is out, and the higher rows whose matches used it are in doubt, too
+for each row that is out: if any match gives it from rows that are not out, it comes back
+then: an ordinary insertion, with the rows that came back among the new ones
+```
+
+CTK-DATALOG-004 proves that this is right (§7 there). The proof uses only that heights are numbers with the property above.
+
+### A relation in memory
+
+The generator `lower` in `src/mid.ts` writes a module in Mid, the intermediate language of this repository. It runs on an interpreter or as WebAssembly. A relation is an array of rows with a fixed **room**, a hash table `slots` from the words of a row to its newest row number, and for each index a chain of row numbers, the newest first. Rows are added at the end. **Nobody moves or overwrites a row that a version contains.** So a snapshot costs nothing, and a batch that fails in the middle has destroyed nothing.
+
+The host, `src/linear.ts`, calls exported functions: `begin`, then `insert R` for each fact, then `update`. If a relation is full, the code traps. The host copies the rows of the last version into a new instance with more room and runs the batch again.
+
+Five **marks** divide the row numbers of a relation:
+
+```
+0 ........ base ........ start ........ lo ........ hi ........ n
+| no longer | before     | earlier     | last      | found, not
+| valid     | this batch | rounds      | round     | yet visible
+```
+
+`base` moves up to `start` when a group starts again. Rows can also die alone: since CTK-DATALOG-003, a better value replaces a row, and the old row notes the number of the new one.
+
+## 3. What is missing
+
+| Statement of today's code | Why it fails with removals |
+|---|---|
+| Inputs only grow | `remove` takes their rows out |
+| A row dies when a newer row takes its place | A row that goes out has no successor |
+| A group that reads a relation with lost rows starts again | A repair needs to know which rows were lost |
+| Goals in front of an `insert` pivot read `[base, start)` | A row that went out and came back stands behind `start`, and is not new |
+| An index exists for each key of a variant | The search for one row has other keys |
+
+## 4. Two modules
+
+A module that can repair is larger. For each variant there is a second function that follows lost rows, for each rule a function that searches for one row, and there are indexes for these searches. Each row that is read needs a look at the word that says whether it is dead. And each match has to be counted, because the number of matches decides when a repair gives up.
+
+A program that only inserts should not pay for this. So `lower` gets an option, and the plain module stays as it is:
+
+```ts
+interface LowerOptions {
+  rows?: Room;
+  limit?: number;
+  /** Functions that take rows out one by one. Without them, `open` makes them at the first removal. */
+  repairs?: boolean;
+}
+interface Lowered {
+  readonly repairs: boolean;
+  resized(rows: Room): Lowered;   // keeps `repairs`
+  repairing(): Lowered;           // the same program and room, with repairs
+}
+```
+
+At the first `remove`, the database makes the larger module, gives it the input rows of the last version, and lets it compute them. Then it runs the batch there. This costs one compilation and one first evaluation, once. Copying the derived rows would be faster. But then heights and the numbers of matches would be unknown, and the first repair of each group would have to work without them. One rule with no exceptions is worth more than a faster first removal, and who wants neither asks for `withMid(graph, { repairs: true })`.
+
+A program with `not` or `min` can lose rows without any removal. Today its groups start again, and the plain module goes on doing that. With `repairs: true` they are repaired.
+
+## 5. Heights
+
+The rows of a match have been visible before the row that they gave was added. So in a group with one relation, **the row number is a height**, and it is there already. It also survives the copy into another instance, because the copy keeps the order.
+
+The rows of two relations have no common order of row numbers. For recursive groups with several relations, the module with repairs keeps a **rank**: one word per row, with the value of a counter of the group that goes up after each round. The rows of a match come from earlier rounds, so they have smaller ranks. The host copies the ranks and hands the counter over.
+
+All other groups need no heights: a group without recursion never reads its own rows.
+
+## 6. One word that says when a row dies
+
+### Fate
+
+Each relation that can lose rows has an array `fate` with one word per row. A view ends at some row number *m*: the current rows end at `hi`, a snapshot ends where its version ended.
+
+```
+fate = 0          the row lives
+fate = k > 0      the row lives for views that end below k, and is dead for the others
+dead(r, m)   =    fate[r] - 1 < m      (unsigned; 0 - 1 is the largest number)
+```
+
+Today's better values fit: the old row gets the number of the new one plus 1. As long as the new row is not visible (`hi` is at most its number), the old one lives.
+
+### Rows that are out
+
+A row that goes out must live for the version before the batch and for all older snapshots, and be dead for the group from now on. The version before ends at `end`, the number of rows when the batch began. If `hi` were `end + 1`, the word `end + 1` would say exactly this.
+
+So the first loss in a relation in a batch **uses up two row numbers**. The rows `end` and `end + 1` get no content and are dead from the start. They are in no index and no slot leads to them.
+
+```
+fate[r] = end + 1     r is out
+fate[r] = end + 2     r was out and has come back unchanged, as another row (§7)
+```
+
+Now nothing has to be undone. If the repair gives up, the group starts again with `base = n`, and the old rows do not count whatever their words say. If the batch fails, the host goes back to the version that ends at `end`, where both numbers mean "alive".
+
+The example, with rows in the order in which CTK-DATALOG-004 numbers them, after `remove edge(a,b)`:
+
+```
+row     0    1    2    3    4    5   |  6    7  |  8
+        ab   bc   cb   ac   bb   cc  |  -    -  |  ab
+fate    8    0    0    0    0    0   |  7    8  |  0
+link    0    0    0    0    0    0   |  0    0  |  1        (row 0, plus 1)
+        \______ version before ____/              \_ came back
+```
+
+### Rows in doubt
+
+A row must enter the queue once, however many matches it loses. A mark for this can also stand in `fate`: the two highest bits and the number of the batch. Such a word is larger than any row number, so the row lives. A mark from an earlier batch has another number and means nothing. So nobody has to clear marks.
+
+### Why not a list of changes to undo?
+
+It would need room for every row that goes out, and code that runs in three situations: giving up, failure, and growth. Here the old words are simply right for the old version.
+
+## 7. What later groups see
+
+A group that reads `path` has to know two things after `path` was repaired: which rows were lost, and which are new. Rows that went out and came back are neither.
+
+**Lost rows.** Each relation has a list of row numbers. `remove`, a repair, and a better value append to it. When a group is finished, `settle R` drops those that came back.
+
+**Links.** Each new row that has the columns of an older row notes that row's number in `link`. If the older row is itself from this batch, it notes the older row's link instead. So a link always leads to the newest such row from before the batch. It is written once and never changed.
+
+```
+again(r) =  link[r] leads to a row o that was valid in the version before
+            and has the same best value, if there is one
+```
+
+`again(r)` says that a row behind `start` is not new. With it, the views for the first step of a group are:
+
+| View | Rows |
+|---|---|
+| new | in `[start, hi)`, alive, not `again` |
+| kept | in `[base, hi)`, alive, and in front of `start` or `again` |
+| now | in `[base, hi)`, alive |
+| before | in `[was, end)`, alive at `end` |
+
+`was` is `base` before the batch. These views do not ask whether the other group was repaired or started again. In both cases, `settle` makes the list of lost rows, and `again` recognises the others. So a small group that starts again does not force a large one behind it to do the same.
+
+`changes(name)` in the host uses the same words: a row of the version before is removed if it is not valid now and no link of a new row with the same value leads to it.
+
+**Links replace heirs.** Today a row that is found again after a restart gets the number of its copy, and `settle` follows such numbers. A link in the other direction does this without touching the old row. The plain module gets it, too, so there is one scheme.
+
+## 8. The repair in generated code
+
+### Which rows a goal reads
+
+`follow` finds matches of the version before the batch, each exactly once. For one lost row *p*:
+
+| Goal | reads |
+|---|---|
+| the pivot | *p* alone |
+| in another group, in front of an `insert` pivot | kept |
+| in another group, behind it | before |
+| in another group, in a `round` plan | kept |
+| in this group, in front of a `round` pivot | now |
+| in this group, behind it | now, and *p* |
+| in this group, in an `insert` plan | now |
+
+The JavaScript database handles all rows of one height together. Here the rows go one by one, because a row that is out is marked at once. A lost match with two such rows is found from the one that went first: at that time the other one was still alive, and later the first one is dead.
+
+A negated goal held before if its row was not there: `not before(row)`. In front of the pivot, it must also hold now. One search in the hash table answers both questions, because the slot leads to the newest row and its link to the one before the batch. So the function `state R(row)` returns two bits: 1 for now, 2 for before.
+
+The insertion after the repair is exact in the same way. A goal in front of an `insert` pivot reads *kept*. A negated goal in front of it must not have held before. And the plans for negated goals (`Schedule.negated`) begin with rows that the negated relation has lost.
+
+### The queue
+
+The queue is a heap of 64-bit words, height above row. A **row** is numbered through all relations of its group here, so that one word names it. Each row enters once in a batch, so the heap needs one entry for each row that has room. One heap serves all groups, because only one is repaired at a time.
+
+### The search for one row
+
+`check K(columns…, below)` runs the plan `Schedule.checks[k]` of rule K, which knows the head's columns from the start. It is used twice:
+
+- With a height in `below`, it looks for a match from rows of the group with smaller heights, and returns 1 at the first one that gives the same value.
+- With `below = -1` it reads all rows that are not out, and puts the row that a match gives back with `insert`. For a best value it goes through all matches, and `insert` keeps the best.
+
+If all columns of a goal are known, or all but a best value, the hash table finds the row. No index is made for such keys.
+
+### The driver
+
+```
+repair G:                                              returns 1, or 0 if it gives up
+  for each insert plan, for each lost row p of its pivot's relation:       lost PLAN(p)
+  for each negated plan, for each new row p of its pivot's relation:       lost PLAN(p)
+  while the heap is not empty:
+    (h, r) = pop
+    if not supported(r, h):
+      take r out: two row numbers if this is the first one, fate, lost list
+      for each round plan with r's relation as pivot:                      lost PLAN(r)
+  for each lost row of the group's relations:                              check K(r's columns, -1)
+
+lost PLAN(p):  for each match of the version before with p:
+  matches of the group - 1
+  if the head's row exists, lives, is higher than p, and is not marked in this batch:
+    mark it, and push it
+```
+
+`update` decides for each group:
+
+```
+if nothing that it reads or negates has changed:          nothing
+if nothing was lost, and nothing negated is new:          insertion
+if the group can be repaired, and `repair G` returns 1:   insertion, with what came back
+else:                                                     start again
+settle the relations of a group that was repaired or started again
+```
+
+A group cannot be repaired if a rule ignores a best value of its own group (`Component.repairable`). It always starts again.
+
+## 9. Dead rows, growth and failures
+
+**`insert`** treats a found row that is behind `base` or dead as missing. It adds a new one, links it to the old one, and the slot leads to the new one. Chains stay sorted, because new rows have the highest numbers. Dead rows stay in the chains, and a view skips them.
+
+**Leaving dead rows behind.** The rule of CTK-DATALOG-003 stays: before a batch, if a relation has more than 65,536 dead rows and more dead rows than others, the host copies the valid ones into an empty instance of the same module. Two row numbers per batch count as dead rows.
+
+**A full relation** traps, in a repair or anywhere else. The host copies the last version, now with ranks, and tells the module the number of matches and the counter of each group. These two belong to the last version, so the host reads them after each batch that succeeded. Then the batch runs again from its beginning, with the removals.
+
+**A failed batch** ends in the state before it, as today. If it was the first one with a removal, the plain module stays, too.
+
+**Order in a batch.** The last edit of a fact counts, as in the JavaScript database. The host applies removals before insertions. So the first loss of an input comes before its first new row, and its two row numbers are always `end` and `end + 1`.
+
+## 10. When to give up
+
+### The rule
+
+The JavaScript database compares what a repair has cost with 0.6 of what computing the group again would cost, both in rows read:
+
+```
+cost of a repair   = HERE * (rows read + ROW * (searches + rows out))
+cost of a restart  = matches + ROW * rows of the group + rows of the relations that it reads
+```
+
+There, `ROW` is 8 and `HERE` is 2. Linear memory needs its own weights: a row that is read costs a few loads, and a row that is found again costs a hash search. They are measured when the code exists (step 6 in §12).
+
+### Batches that remove a large part of the facts
+
+The estimate describes the version before the batch. If half of the edges go, the new version is much cheaper to compute than the old one, and the repair still spends up to 0.6 of the old cost. The brief asks for a rule that notices this earlier and has no constant from one kind of program. We compared four rules in the JavaScript database (`T/scripts/01-rules.py`, `T/scripts/01-when-to-give-up.ts`):
+
+- **now**: a search is counted when it happens.
+- **certain**: a row in doubt is counted with its search as soon as it is in doubt, and a row that goes out also with the search for its way back. Both will happen in any case. So this rule gives up exactly when the first one would, but sooner.
+- **share**: the brief's candidate. While the lost facts are followed, the cost so far is divided by the share of them that is done.
+- **height**: *share*, and the same projection while rows are taken out, with the heights that are done.
+
+One batch, in multiples of starting again; the second number is for the first removal (laptop, `T/sources/03` and `04`):
+
+| Case | now | certain | share | height |
+|---|---|---|---|---|
+| random 300/600, 5 % removed | 1.51 / 1.58 | 1.44 / 2.93 | 1.34 / 1.34 | 1.06 / 1.17 |
+| 10 % | 1.49 / 1.67 | 1.30 / 1.43 | 2.09 / 2.20 | 1.55 / 2.19 |
+| 25 % | 2.02 / 2.29 | 1.27 / 1.32 | 1.05 / 1.24 | 1.18 / 1.45 |
+| half | 6.69 / 8.22 | 2.11 / 2.72 | 2.24 / 2.72 | 1.89 / 2.57 |
+| all | 14.0 / 15.7 | 2.94 / 4.00 | 5.42 / 5.07 | 4.37 / 5.27 |
+| dense 120/1200, half | 2.23 / 2.21 | 1.24 / 1.46 | 1.34 / 1.12 | 1.13 / 1.23 |
+
+The columns *share* and *height* are from another run than the first two, so differences below about a third mean nothing.
+
+**Decision: certain.** The large loss came from an order of work, not from a wrong estimate. The first part of a repair follows the lost facts, and the second searches for the rows in doubt. When half of the edges go, the first part alone puts tens of thousands of rows in doubt. The old rule began to count them in the second part.
+
+The projections add nothing that can be seen above the noise in these cases, and *height* gives up too early in others: in 25 batches of five edges it gave up 19 of 25 repairs instead of 7, and the batches took 8.4 instead of 5.8 seconds (`T/sources/02`). The reason is that the consequences of the lost facts overlap. The first ones are expensive, and later ones find rows that are already in doubt.
+
+What remains is the attempt itself: with all edges gone, the new version costs almost nothing, and any attempt is a large multiple of that. It is bounded by the limit. `{ repair: 0 }` avoids it.
+
+### Interface
+
+```ts
+interface LinearOptions {
+  engine?: 'wasm' | 'mid';
+  plan?: MidPlan;
+  /** As in the JavaScript database: give up a repair at this share of computing the group again. 0.6 unless given. */
+  repair?: number;
+}
+db.apply((b: Batch) => b.insert('edge', 'a', 'b').remove('edge', 'c', 'd'));
+db.report.groups   // [{ predicates: ['path'], mode: 'repair', repair: { matches, searches, searched, out, back } }]
+```
+
+`groups` exists when the module has repairs. Pieces of a batch now fit both databases, whether they remove or not.
+
+## 11. Why it is right
+
+The proof of CTK-DATALOG-004 needs four things, and each has a place here:
+
+1. **Heights hold.** Row numbers and ranks are larger than those of the rows in the match that found the row (§5). A row that comes back gets a new number.
+2. **Every lost match is followed.** The table in §8 finds each match of the version before from the first of its lost rows.
+3. **A row is searched for when all lower rows are decided.** The heap returns the lowest height, and only higher rows are pushed.
+4. **The search uses only lower rows that are not out.** `check` compares the height, and a row that is out is dead at `hi`.
+
+What is new here is that the old version must stay readable. No step changes the content of a row below `end`. The words `fate` below `end` only get values above `end`, or marks. So a view that ends at `end` or earlier sees the same rows as before, whatever has happened.
+
+## 12. Steps
+
+1. The rule *certain* in `repair.ts`.
+2. Links instead of heirs in both modules, with the existing tests.
+3. Views and joins as one generator for all kinds of functions. The plain module must not change its speed.
+4. `repairs`: `remove R`, lost lists, `again`, `state R`, `settle`, every group starts again. Random programs with removals beside new databases.
+5. `lost`, `check`, the heap, the driver. The naive check of heights and match numbers from CTK-DATALOG-004.
+6. Weights and the limit, the report, the switch at the first removal, growth and failures in the middle.
+7. README, test counts, one `npm test`, a minute of random programs, planted mistakes, one timing request.
+
+## 13. Tests
+
+- **Random programs.** `maintain` runs batches with removals beside a new database after each batch. Linear memory joins it, with repairs that never give up, with 0.6, and with a small share. A second instance with little room grows in the middle of repairs.
+- **What nobody sees.** Rows can be right while a height is wrong, and the damage comes batches later. So the naive check of `test/heights.ts` also reads heights and match numbers from linear memory.
+- **Snapshots and failed batches.** All old snapshots are read at the end. A batch that fails must leave rows, changes and version as they were.
+- **Planted mistakes** in the words of §6 and the table of §8.
+
+## 14. What else was considered
+
+- **One module for all programs.** Simplest, and every row that is read would cost one more load in programs that never lose a row.
+- **Compact on every loss.** Moving the last row into the gap keeps relations dense. It breaks snapshots, heights and chains.
+- **Counting matches per row** instead of searching. It does not work with recursion (§2 of CTK-DATALOG-004).
+- **A bitmap for rows that are out**, merged into the rows at the end of a repair. It is an undo list by another name: it must be cleared, and every view must read it as well.
+
+## 15. Risks
+
+- The larger module takes longer to make. If a small program spends more time on that than on its batches, the first removal is slow. Measured in step 6.
+- Chains of a key whose rows die often get long until dead rows are left behind. The rule for best values has the same cost, measured in CTK-DATALOG-003 (§13).
+
+## 16. Words
+
+- **fate**: the word of a row that says from which view on it is dead.
+- **link**: the word of a new row that leads to the newest row with the same columns from before the batch.
+- **rank**: the height of a row in a recursive group with several relations.
+- **out**: taken out by the repair that is running. **Back**: put back by it, as a new row.
+- **kept, new, now, before**: the views of §7.

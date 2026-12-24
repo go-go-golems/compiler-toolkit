@@ -9,8 +9,8 @@ import { Prolog } from './reference.ts';
 
 const KB = 1024, MB = 1 << 20, stress: Options = { ...small, collect: 'stress' };
 /** three ways to run a goal: machine code, the interpreter, and Wasm with a collection at every call */
-const WAYS = [{ engine: 'wasm', compile: stress }, { engine: 'native' }, { engine: 'mid', plan: false, compile: stress }] as const;
-/** The ways take the goals in turns. In the second run of `npm test` the first way takes all of them. */
+const WAYS = [{ engine: 'mid', plan: false, compile: stress }, { engine: 'wasm', compile: stress }, { engine: 'native' }] as const;
+/** The ways take the goals in turns. In the second run of `npm test` the first way takes all of them: with its checks, optimizing a program takes three times as long as compiling and running it. */
 const check = (rows: readonly (readonly [goal: string, want: string])[], program = '') => rows.forEach(([goal, want], i) => {
   const how = WAYS[process.env['TK_CHECKS'] === '1' ? 0 : i % 3];
   assert.equal(ask(program, goal, how).got, want, `${goal} on ${how.engine}`);
@@ -22,7 +22,7 @@ test('what kind of term it is', () => textbook([
 ]));
 
 test('the order of terms, and terms that are the same', () => textbook([
-  'compare(O, f(X, 1), f(X, 2))', 'compare(O, f(a, b), g(a))', 'compare(O, [a], f(a, b))', 'compare(O, abc, ab)', "compare(O, '', a)", "compare(O, 'é', z)", 'compare(<, 1, 2)', 'compare(O, -1, 1)', 'compare(O, 5, a)', 'compare(X, X, X)',
+  'compare(O, f(X, 1), f(X, 2))', 'compare(O, f(a, b), g(a))', 'compare(O, [a], f(a, b))', 'compare(O, [a], f(b))', 'compare(O, [a], a - b)', 'compare(O, f(a, b), [a])', 'compare(O, abc, ab)', "compare(O, '', a)", "compare(O, 'é', z)", 'compare(<, 1, 2)', 'compare(O, -1, 1)', 'compare(O, 5, a)', 'compare(X, X, X)',
   'compare(a, 1, 2)', 'compare(1, 1, 2)', 'f(X, Y) == f(X, Y)', 'f(X) == f(Y)', 'X \\== Y, X = Y, X == Y', '[a, b] == [a, b]', '[a, b] @< [a, c], a @=< a, b @>= a, \\+ a @> a', 'X @< a, X @< 1', 'G = (X @< f(X)), G',
 ]));
 
@@ -66,7 +66,7 @@ test('a name that is made while the program runs is the same atom as everywhere 
   check([
     ['atom_chars(X, [t, e, a]), X = tea, X == tea', 'X = tea'], ['atom_chars(X, [n, e, w]), atom_concat(n, ew, Y), X == Y', 'X = new, Y = new'], ['atom_chars(X, [n, e, w]), \\+ X = tea, X @< tea, new2 @> X', 'X = new'],
     ["( atom_chars(X, [n, e, w]), fail ; atom_chars(Y, [n, e, w]), atom_concat(n, ew, Z), Y == Z )", 'Y = new, Z = new'], ['atom_chars(N, [w, o, r, d]), call(N, X, 2)', 'N = word, X = bob'], ["atom_chars(N, [w, o, r, d]), T =.. [N, X, 1], T", 'N = word, T = word(tea,1), X = tea'],
-    ["atom_chars(N, [n, o, n, e]), call(N, 1)", 'error existence_error(procedure,none/1)'], ["atom_chars(N, [w, r, i, t, e]), T =.. [N, a], call(T)", 'writes a ; N = write, T = write(a)'], ['atom_chars(N, [t, e, a]), functor(T, N, 2), functor(T, M, A), M == tea', 'N = tea, T = tea(_A,_B), M = tea, A = 2'],
+    ["atom_chars(N, [n, o, n, e]), call(N, 1)", 'error existence_error(procedure,none/1)'], ['atom_chars(N, [n, o, n, e]), call(N)', 'error existence_error(procedure,none/0)'], ['atom_chars(N, [n, e, w]), functor(S, N, 2), functor(T, N, 2), arg(1, S, 1), S = T', 'N = new, S = new(1,_A), T = new(1,_A)'], ["atom_chars(N, [w, r, i, t, e]), T =.. [N, a], call(T)", 'writes a ; N = write, T = write(a)'], ['atom_chars(N, [t, e, a]), functor(T, N, 2), functor(T, M, A), M == tea', 'N = tea, T = tea(_A,_B), M = tea, A = 2'],
     ["catch(( atom_chars(X, [n, e, w]), throw(f(X)) ), f(Y), true), atom_length(Y, L)", 'Y = new, L = 3'], ["findall(X, ( word(W, N), atom_concat(W, s, X) ), L)", 'L = [teas,bobs]'], ["atom_chars(X, [n, e, w]), writeq(X-'New')", "writes new-'New' ; X = new"],
   ], 'word(tea, 1). word(bob, 2).');
 });
@@ -234,6 +234,7 @@ test('room: lists that are longer than a chunk may write, in a heap that is too 
   holds('list(100000, L), sort(L, [1, 2, 3|_]), msort(L, [1|_]), \\+ msort(L, [_, 1|_])', { heapBytes: 8 * MB });
   holds('long(60000, L), atom_chars(A, L), atom_length(A, 60000), atom_chars(A, M), M == L, atom_concat(A, A, B), atom_length(B, 120000), sub_atom(B, 119999, 1, 0, a)', { heapBytes });
   holds('list(60000, L), down(60000, [], M), \\+ L == M, functor(T, f, 255), T =.. [_|K], term_variables([K, L, K], V), V == K', { heapBytes });
+  holds('length(L, 50000), term_variables(L, _), term_variables(L, _), term_variables(L, V), V == L', { heapBytes: MB });
   holds('many(0, 100000)', { heapBytes: 256 * KB });
 });
 

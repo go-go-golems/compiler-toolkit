@@ -10,8 +10,8 @@
 - [x] Step 4: output by a pause, the writer without recursion, the interface and the command line
 - [x] Step 5: arithmetic from one table, `set_prolog_flag/2`
 - [x] Step 6: `bagof/3`, `setof/3`, `forall/2`, `between/3`, lists; a program's own definition wins outside of the standard
-- [ ] The round at the end: `npm test`, random programs for a minute, planted mistakes, README, test counts, timing on uu
-- [ ] Report for the vault
+- [x] The round at the end: `npm test`, random programs for a minute, planted mistakes, README, test counts, timing on uu
+- [x] Report for the vault (written; the coordinator commits it there)
 
 ## Part B: clauses that change (P6), after CTK-PROLOG-002
 

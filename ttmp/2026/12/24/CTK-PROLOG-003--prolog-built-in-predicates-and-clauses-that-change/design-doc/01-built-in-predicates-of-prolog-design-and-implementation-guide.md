@@ -12,19 +12,27 @@ Owners: []
 RelatedFiles:
     - Path: repo://apps/prolog/src/compile.ts
       Note: Goals in line, the end of a chunk, the exports
+    - Path: repo://apps/prolog/src/arithmetic.ts
+      Note: The functions of arithmetic, each in one place
+    - Path: repo://apps/prolog/src/direct.ts
+      Note: Which goal calls which function of the machine
     - Path: repo://apps/prolog/src/goals.ts
-      Note: Goals as terms, arithmetic, and the symbol table
+      Note: Goals as terms, and the errors of arithmetic
+    - Path: repo://apps/prolog/src/names.ts
+      Note: The rows and texts of names, and how a name is made
+    - Path: repo://apps/prolog/src/walk.ts
+      Note: The work stack, and every walk through terms
     - Path: repo://apps/prolog/src/library.ts
       Note: The library, where most of the new predicates are clauses
     - Path: repo://apps/prolog/src/machine.ts
-      Note: Areas of memory, the words of the first page, $unify
+      Note: Areas of memory, the words of the first page
     - Path: repo://apps/prolog/src/writer.ts
       Note: The writer of the host, which formats all output
     - Path: repo://logic/textbook/lib/05.js
       Note: The reference system and its conformance table
 ExternalSources: []
 Summary: The design of package P5. Which built-in predicates are clauses and which are functions of the machine, one work stack for all walks through terms, a symbol table that grows, lists of any length under the collector, the order of terms, and output by a pause of the run.
-LastUpdated: 2026-12-24T09:40:00-05:00
+LastUpdated: 2026-12-24T10:25:00-05:00
 WhatFor: To understand and extend the built-in predicates of apps/prolog.
 WhenToUse: Before adding a built-in predicate, and before P6 (clauses that change).
 ---
@@ -477,9 +485,23 @@ A power with a negative exponent is an integer only for the bases 1 and -1. For 
 
 ## 10. What each program pays
 
-- A program that uses none of the new predicates contains none of their code. Its `$unify` changes from a recursive function to the walk of Section 5.3. That is measured with the seven programs of the benchmark, before and after.
+- A program that uses none of the new predicates contains none of their code. Its `$unify` changes from a recursive function to the walk of Section 5.3.
 - The texts are in memory only if something needs them.
 - A program that makes atoms and calls goals that are terms gets the whole library (Section 4.7).
+
+The seven programs of the benchmark, now against before this ticket. Times on a timing CPU of uu (`sources/prolog-003-speed.md`), instructions counted by the processor (`sources/05-instructions.txt`), both from `scripts/05-speed.ts`:
+
+| Program | Time, native | Time, Wasm | Instructions, native | Instructions, Wasm |
+|---|---:|---:|---:|---:|
+| nrev | 1.010 | 0.985 | 0.993 | 0.877 |
+| tak | 1.079 | 1.203 | 0.970 | 0.985 |
+| qsort | 1.013 | 1.013 | 0.993 | 0.990 |
+| queens | 1.023 | 1.008 | 0.994 | 1.019 |
+| deriv | 0.968 | 1.134 | 0.969 | 0.954 |
+| zebra | 1.002 | 0.922 | 1.017 | 0.970 |
+| primes | 0.995 | 0.974 | 1.000 | 0.979 |
+
+`tak` and `deriv` take longer and execute fewer instructions. The Mid code of their predicates is the same as before, except for the number of another function. What is different is the order of the functions in the module, and so their place in memory. That is the best explanation, and it was not tested.
 
 ## 11. What stays out, and why
 
@@ -499,7 +521,7 @@ A power with a negative exponent is an integer only for the bases 1 and -1. For 
 1. **A name has one row.** Every way to a new row looks for the name first. If this is broken, two equal atoms are different.
 2. **No in-line goal holds an address over a call.** A Mid function returns before the chunk ends.
 3. **The work stack is empty between two functions.** `sp` is a value of one activation and is stored nowhere.
-4. **Between `G.tr` and `sp` there are always 64 bytes.** The test is made before each push and before each entry of the trail during a walk.
+4. **Between `G.tr` and `sp` there are always 64 bytes behind a push.** The test is made before each push. It is also made before each entry of the trail during a walk, for safety. That second test is not needed, as far as I can see: a walk makes at most one entry of 4 bytes before it takes 12 bytes from the work stack or pushes again.
 5. **A function that has thrown an error writes nothing on the heap afterwards and returns 0 or 2.** The newest choice point is the catcher's by then.
 6. **A cell that the host reads during a pause is not moved before `resume`.**
 7. **The free text record is only used between `'$text'` and `'$atom'`,** and no goal of a program runs in between.
@@ -552,7 +574,7 @@ Step 6 was added by the coordinator after the first version of this guide. Steps
 - **Random programs.** `test/random.ts` makes programs with goals of all kinds. Every predicate that the reference has goes into it. Terms that are compared are ground, for the reason in Section 7.
 - **A collection at every call.** With `collect: 'stress'` each entry collects and overwrites what it gives up. Each new predicate runs in this mode.
 - **Room.** Lists and terms that are longer than the heap, tables that are full, terms nested a million levels deep, on WebAssembly and native code.
-- **Planted mistakes** at the end: a push without its test, a hash bucket that is not linked, a comparison that takes the address of an atom for its text, a list that is built without the test of the heap. Each must be found by a test.
+- **Planted mistakes** at the end (`scripts/04-planted-mistakes.mjs`): eleven, one at a time. The tests saw six of them at first. For four of the other five a case was missing: two functors made from the same new name, a goal that is a new name without arguments, a list that is greater than a structure, and `term_variables/2` in a heap that is nearly full. The fifth is the second test of invariant 4.
 
 ### 15.2 References
 

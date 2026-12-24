@@ -1,6 +1,6 @@
 // Would the tests see a mistake in the subtle parts of the built-in predicates? Each one is planted in a copy of the app, alone,
 // and the tests that belong to the part run on the copy, with TK_CHECKS=1.
-//   node scripts/04-planted-mistakes.mjs [a part of a name]
+//   node scripts/04-planted-mistakes.mjs [a part of a name, or several with | between them]
 // The copy lies in a temporary folder, which is removed at the end and also when the script is stopped. Two mistakes at a time.
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ const clean = () => { for (const child of children) child.kill('SIGKILL'); rmSyn
 process.on('exit', clean);
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1));
 
-const todo = MISTAKES.filter(([name]) => name.includes(only)).entries();
+const todo = MISTAKES.filter(([name]) => RegExp(only).test(name)).entries();
 console.log('| Planted | Tests | that fail | s |\n|---|---:|---|---:|');
 await Promise.all([0, 1].map(async () => {
   for (const [i, [name, changes, pattern]] of todo) {

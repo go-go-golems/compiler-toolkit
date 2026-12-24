@@ -2,6 +2,7 @@
 // 8bd2c17) and now.
 //   node --conditions=ctk-source --stack-size=4000 05-speed.ts size
 //   node --conditions=ctk-source --stack-size=4000 05-speed.ts time       for uu: gate/76-speed.ts
+//   node --conditions=ctk-source --stack-size=4000 05-speed.ts count      instructions for one round, with perf: they do not depend on other work
 // Machine code is built once for each version, so a difference of 3% can come from the place of a function in memory
 // (CTK-PROLOG-002, scripts/01-native-tak.ts). WebAssembly: four processes for each version, for the same reason.
 import * as before from '../sources/before/index.ts';
@@ -34,6 +35,20 @@ if (what === 'size') {
   let n = 1;
   while (time(n) < 20) n *= 2;
   console.log(Math.min(...Array.from({ length: 12 }, () => time(n))) / n * 1000);
+} else if (what === 'count') {
+  const dir = mkdtempSync(join(tmpdir(), 'prolog-003-'));
+  process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+  buildRuntime(dir);
+  const host = buildHost(dir), ROUNDS: Record<string, number> = { nrev: 20000, tak: 60, qsort: 10000, queens: 100, deriv: 40000, zebra: 60, primes: 6000 };
+  const instructions = (command: string, args: string[], input = '') => { const r = spawnSync('perf', ['stat', '-x', ',', '-e', 'instructions:u', command, ...args], { input, encoding: 'utf8' }), n = Number(r.stderr.split('\n').find(l => l.includes('instructions'))?.split(',')[0]); if (r.status || !n) throw Error(r.stderr + r.stdout); return n; };
+  /** the difference between n and 3n rounds, the least of three */
+  const perRound = (n: number, run: (n: number) => number) => { const least = (n: number) => Math.min(...[1, 2, 3].map(() => run(n))); return (least(3 * n) - least(n)) / (2 * n); };
+  const line = (engine: string, name: string, [x, y]: number[]) => row(engine, name, x.toFixed(0), y.toFixed(0), (y / x).toFixed(3));
+  head('Engine', 'Program', 'instructions before', 'now', 'now / before');
+  for (const name of names) line('native', name, VERSIONS.map((m, i) => { const so = join(dir, `${name}-${i}.so`); compileToSo(made(name, m).program, so, dir); return perRound(ROUNDS[name], n => instructions(host, [], `instantiate 0 ${so}\ninvoke 0 ${Buffer.from('bench').toString('hex')} ${n.toString(16)}\n`)); }));
+  for (const name of names) line('wasm', name, VERSIONS.map((_, i) => perRound(4 * ROUNDS[name], n => instructions(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', '--no-liftoff', '--single-threaded', fileURLToPath(import.meta.url), 'rounds', name, String(i), String(n)]))));
+} else if (what === 'rounds') {
+  now.engines.wasm(made(only, VERSIONS[+version]).program, 0).bench(+process.argv[5]);
 } else {
   const dir = mkdtempSync(join(tmpdir(), 'prolog-003-')), clean = () => rmSync(dir, { recursive: true, force: true });
   process.on('exit', clean);

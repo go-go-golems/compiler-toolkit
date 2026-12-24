@@ -73,7 +73,7 @@ once('4000 texts with a mistake: the same term, or an error at the same place', 
   for (let i = 0; i < 4000; i++) {
     const { line, reader, source } = pick(lines), at = int(line.length + 1), to = at + int(4), k = int(4);
     const goal = k === 0 ? line.slice(0, at) + line.slice(to) : k === 1 ? line.slice(0, at) + pick(pool) + line.slice(at) : k === 2 ? line.slice(0, at) + pick(pool) + line.slice(to) : line.slice(0, at) + ' ' + pick(pool) + ' ' + line.slice(at);
-    if (outside.test(goal) || goal.includes('/*') || /^\s*\?-/.test(goal)) continue;
+    if (outside.test(goal) || goal.includes('/*') || /^\s*\?-/.test(goal) || /^\s*(:-\s*)?dynamic\b(?!\()/.test(goal)) continue;       // `dynamic p/1` is no operator in the textbook's Chapter 5
     let want: any, got: any;
     try { want = text([new Prolog.Reader(goal, { ops: reader.ops, flags: reader.flags }).query().term]); read++; } catch (e: any) { if (!(e instanceof Prolog.SyntaxProblem)) throw e; want = placeOf(goal, e.pos); wrong++; }
     try { got = text([readGoal(goal, source)]); } catch (e: any) { if (!(e instanceof SourceError)) throw e; got = e.at; }

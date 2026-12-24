@@ -31,9 +31,10 @@ export function together(clauses: readonly Clause[], questions: readonly (readon
   const compiled = compile([...clauses, ...questions.map((goals, k) => ({ head: cmp(name(k), list(shown(goals))), body: [...goals], at: { line: k + 1, column: 1 } }))], [tree(0, 2 ** depth)], options);
   if (plan !== false) optimize(compiled, plan);
   // `start` leaves the names in the tables that the run before has made, because a query of this system has one run.
+  // Without these rows it does not know that something has to be forgotten about them, so what the store knows about each name goes back, too.
   const { at } = compiled, first = new WeakMap<Engine, Uint8Array[]>();
   const fresh = (engine: Engine) => {
-    const memory = engine.memory().buffer, areas = [new Uint8Array(memory, at.nextRow, 12), new Uint8Array(memory, at.symbols, at.heap - at.symbols)];
+    const memory = engine.memory().buffer, areas = [[at.nextRow, at.nextRow + 12], [at.symbols, at.heap], [at.procs, at.store]].map(([from, to]) => new Uint8Array(memory, from, to - from));
     const saved = first.get(engine);
     if (saved) areas.forEach((area, i) => area.set(saved[i])); else first.set(engine, areas.map(area => area.slice()));
   };

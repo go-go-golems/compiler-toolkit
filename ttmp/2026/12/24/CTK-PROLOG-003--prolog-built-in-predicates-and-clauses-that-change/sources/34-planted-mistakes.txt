@@ -1,0 +1,32 @@
+One mistake at a time in a copy of the app (scripts/34-planted-mistakes.ts). For each result the commit from which the copy was made.
+`*`: it was stopped, and the app without the mistake needed less than a third of the limit at that moment.
+The rows of 6e22a0f are from the first version of the script. They say that 200 random programs, and 40 with a collection at every call, ended
+with the right answers. All other results are from the last version. Between 6e22a0f and 71e88b6 only `$open` in store.ts changed.
+
+| Left out or changed | First of 200 random programs that shows it | Commit | Tests that fail | Commit |
+| --- | --- | --- | --- | --- |
+| order: `$erase` calls `settle` before it looks at `died` | 6, with collections | 71e88b6 | a call sees | 71e88b6 |
+| order: `$next` looks for N when the clause has run | 47* | 71e88b6 | a call sees, no clause is kept*, a large clause | 71e88b6 |
+| order: `$open` runs after `$fetch` | none | 71e88b6 | none | 71e88b6 |
+| order: `$open` runs only when the call comes back | 34 | 71e88b6 | a call sees, no clause is kept, a loop that changes | 71e88b6 |
+| view: a call sees what was added after it began | 34* | 71e88b6 | a call sees, no clause is kept* | b6d1023 |
+| view: a call sees the change after it | 34* | 71e88b6 | a call sees | b6d1023 |
+| view: a call does not see what is removed while it runs | 47 | 71e88b6 | a call sees | b6d1023 |
+| view: `asserta/1` puts a clause behind the first one | 2 | 71e88b6 | a call sees | b6d1023 |
+| view: the kind of a variable in a clause is compared | 7 | 71e88b6 | a stored body, a loop that changes | b6d1023 |
+| freeing: at once, whoever reads | 47* | 71e88b6 | a call sees, no clause is kept | b6d1023 |
+| freeing: it waits for the newest call instead of the oldest | 13 | 71e88b6 | a call sees | b6d1023 |
+| freeing: the far link is taken without a look | none | 6e22a0f | a loop that changes | b6d1023 |
+| freeing: a call that began at the change after the clause was added does not count | 43* | 71e88b6 | a call sees, no clause is kept | b6d1023 |
+| freeing: a reader is over as soon as it is the newest choice point | 47* | 71e88b6 | a call sees, no clause is kept | b6d1023 |
+| freeing: only the address of the choice point is compared | none | 71e88b6 | no clause is kept | 71e88b6 |
+| freeing: `first` stays at a removed clause | none | 71e88b6 | a call sees | 71e88b6 |
+| room: nobody asks for room in the heap for the copy | none | 71e88b6 | a large clause | b6d1023 |
+| room: a full store keeps the side area | none | 6e22a0f | a loop that changes | b6d1023 |
+| room: a full store is found after the predicate has changed | none | 6e22a0f | a full store | b6d1023 |
+| room: free neighbours stay apart | 26* | 71e88b6 | no clause is kept, a loop that changes, a full store | b6d1023 |
+| room: only a larger class is looked at | none | 71e88b6 | a full store | 71e88b6 |
+| start: the predicates keep what the last run knew | 1 | 71e88b6 | a stored body, a call sees, no clause is kept, a loop that changes, a full store, a program that changes no | b6d1023 |
+| merge: a run keeps what the last one knew about the names that it had made | none, these programs make no names | - | a run forgets | b6d1023 |
+| merge: the image of the store is made last | none, these programs make no names | - | a stored clause and | b939b2a |
+| merge: a new name has the slot of `$none/1` also if there is a store | none, these programs make no names | - | a stored body, a call sees, a full store, a program that changes no, a run forgets, names that the run, a stored clause and | b6d1023 |

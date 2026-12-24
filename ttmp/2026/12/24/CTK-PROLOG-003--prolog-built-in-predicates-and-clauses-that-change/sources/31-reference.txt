@@ -1,0 +1,50 @@
+assertz(_)                                                             {"a":[],"end":"error","error":"error(instantiation_error, _)"}
+assertz(4)                                                             {"a":[],"end":"error","error":"error(type_error(callable, 4), _)"}
+assertz((foo :- 4))                                                    {"a":[],"end":"error","error":"error(type_error(callable, 4), _)"}
+assertz((foo :- X, 4))                                                 {"a":[],"end":"error","error":"error(type_error(callable, (_0, 4)), _)"}
+assertz((atom(_) :- true))                                             {"a":[],"end":"error","error":"error(permission_error(modify, static_procedure, atom/1), _)"}
+assertz(s(3))                                                          {"a":[],"end":"error","error":"error(permission_error(modify, static_procedure, s/1), _)"}
+assertz((_ :- foo))                                                    {"a":[],"end":"error","error":"error(instantiation_error, _)"}
+assertz((4 :- foo))                                                    {"a":[],"end":"error","error":"error(type_error(callable, 4), _)"}
+assertz((foo :- X)), clause(foo, B)                                    {"a":["B = call(_A)"],"end":"finished"}
+assertz((foo(X) :- X -> true ; Y)), clause(foo(A), B)                  {"a":["B = (call(A)->true;call(_A))"],"end":"finished"}
+clause(X, B)                                                           {"a":[],"end":"error","error":"error(instantiation_error, _)"}
+clause(4, B)                                                           {"a":[],"end":"error","error":"error(type_error(callable, 4), _)"}
+clause(f(_), 5)                                                        {"a":[],"end":"error","error":"error(type_error(callable, 5), _)"}
+clause(atom(_), B)                                                     {"a":[],"end":"error","error":"error(permission_error(access, private_procedure, atom/1), _)"}
+clause(s(_), B)                                                        {"a":[],"end":"error","error":"error(permission_error(access, private_procedure, s/1), _)"}
+clause(p(X), B)                                                        {"a":["X = 1, B = true","X = 2, B = true","X = 3, B = true"],"end":"finished"}
+clause(nope, B)                                                        {"a":[],"end":"finished"}
+clause(4, 5)                                                           {"a":[],"end":"error","error":"error(type_error(callable, 5), _)"}
+retract((x :- in_win(_)))                                              {"a":[],"end":"finished"}
+retract((atom(_) :- X == 1))                                           {"a":[],"end":"error","error":"error(permission_error(modify, static_procedure, atom/1), _)"}
+retract(X)                                                             {"a":[],"end":"error","error":"error(instantiation_error, _)"}
+retract(4)                                                             {"a":[],"end":"error","error":"error(type_error(callable, 4), _)"}
+retract(p(X)), X >= 2                                                  {"a":["X = 2","X = 3"],"end":"finished"}
+retract(s(1))                                                          {"a":[],"end":"error","error":"error(permission_error(modify, static_procedure, s/1), _)"}
+retract((4 :- X))                                                      {"a":[],"end":"error","error":"error(type_error(callable, 4), _)"}
+z                                                                      {"a":[],"end":"finished"}
+nope                                                                   {"a":[],"end":"error","error":"error(existence_error(procedure, nope/0), _)"}
+p(X), assertz(p(9))                                                    {"a":["X = 1","X = 2","X = 3"],"end":"finished"}
+retract(p(X)), retract(p(2))                                           {"a":["X = 1"],"end":"finished"}
+p(X), retract(p(3))                                                    {"a":["X = 1"],"end":"finished"}
+retractall(p(_)), p(X)                                                 {"a":[],"end":"finished"}
+retractall(q9(_)), q9(X)                                               {"a":[],"end":"finished"}
+retractall(s(1))                                                       {"a":[],"end":"error","error":"error(permission_error(modify, static_procedure, s/1), _)"}
+retractall(X)                                                          {"a":[],"end":"error","error":"error(instantiation_error, _)"}
+dynamic(foo/3), foo(1,2,3)                                             {"a":[],"end":"finished"}
+dynamic(X)                                                             {"a":[],"end":"error","error":"error(instantiation_error, _)"}
+dynamic(foo)                                                           {"a":[],"end":"error","error":"error(type_error(predicate_indicator, foo), _)"}
+dynamic(foo/a)                                                         {"a":[],"end":"error","error":"error(type_error(integer, a), _)"}
+dynamic(foo/(-1))                                                      {"a":["yes"],"end":"finished"}
+dynamic(s/1)                                                           {"a":["yes"],"end":"finished"}
+dynamic(atom/1)                                                        {"a":[],"end":"error","error":"error(permission_error(modify, static_procedure, atom/1), _)"}
+dynamic((a1/1, b1/2)), a1(X)                                           {"a":[],"end":"finished"}
+abolish(p/1), p(X)                                                     {"a":[],"end":"error","error":"error(existence_error(procedure, abolish/1), _)"}
+catch(( member(X, [1,2]), assertz(p(X)), X = 2, throw(e) ), e, findall(Y, p(Y), L)) {"a":[],"end":"error","error":"error(existence_error(procedure, member/2), _)"}
+findall(X, retract(p(X)), L), \+ p(_)                                  {"a":["L = [1,2,3]"],"end":"finished"}
+assertz(p(X)), p(foo), assertz((p(7) :- !)), assertz(p(8)), findall(Y, p(Y), L) {"a":["L = [1,2,3,_A,7]"],"end":"finished"}
+assertz((c(X) :- X = 1, !)), assertz(c(2)), findall(Y, c(Y), L)        {"a":["L = [1]"],"end":"finished"}
+assertz((d(X) :- ( X = 1, ! ; X = 2 ))), assertz(d(3)), findall(Y, d(Y), L) {"a":["L = [1]"],"end":"finished"}
+assertz((d(X) :- \+ !, X = 1)), assertz(d(3)), findall(Y, d(Y), L)     {"a":["L = [3]"],"end":"finished"}
+assertz((foo :- 1 ; true)), foo                                        {"a":[],"end":"error","error":"error(type_error(callable, (1 ; true)), _)"}

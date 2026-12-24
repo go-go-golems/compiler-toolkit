@@ -28,11 +28,15 @@ import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, 
 import type { Needs, Options } from './machine.ts';
 import { names as nameFunctions, SYM, tables } from './names.ts';
 import { side } from './side.ts';
+import { FREE, image, LAST, PROC, REC, store as storeFunctions, STORE } from './store.ts';
+import type { Store } from './store.ts';
 import { terms as termFunctions } from './terms.ts';
 import { rest, wait } from './wait.ts';
 import { walks } from './walk.ts';
 
 interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
+/** predicates that run a goal of another name, which is their argument */
+const WHOLE = new Set(['$none/1', '$stored/1']);
 /** functions whose second argument must not be 0 */
 /** what the switch on A1 has found out about it */
 type Known =
@@ -43,8 +47,13 @@ type Known =
   | undefined;
 /** cells of a term that is not matched by code of its own */
 const LARGE = 32;
-/** the machine at one point of the code: the heap's top, the values of the clause's variables, the cut barrier. `resumed`: goals have run in the middle of this chunk */
-interface At { h: V; vals: Map<Var, V>; b0: V; resumed?: true }
+/**
+ * The machine at one point of the code: the heap's top, the values of the clause's variables, the cut barrier. In front of the first call also
+ * `call`, which can be made again. `resumed`: goals have run in the middle of this chunk
+ */
+interface At { h: V; vals: Map<Var, V>; b0: V; call?: Call; resumed?: true }
+/** what a call has: its predicate and arguments, and the machine as it was when the call began */
+interface Call { pred: Predicate; xs: V[]; known: Known; h: V; b0: V }
 
 export interface Compiled {
   readonly program: MidProgram;
@@ -66,11 +75,13 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   check(clauses);
   checkGoals(goals);
   for (const key of options.dynamic ?? []) if (refusal(key)) throw new SourceError(`${key}: ${refusal(key)}`);
-  const { predicates, callable, query, unknown } = link(clauses, goals, options);
+  const { predicates, callable, query, unknown, stored: changing, fixed } = link(clauses, goals, options);
   /** Does the run need the names of functors and atoms? A goal that is a term does, and an error of arithmetic can name any of them. */
   const goalsOf = [...predicates.values()].flat().flatMap(c => c.body), has = (test: (key: string, g: Term) => boolean) => goalsOf.some(g => test(keyOf(g), g));
-  const needs: Needs = has(key => DIRECT[key]?.needs === 'texts') ? 'texts' : callable.size > 0 || has((key, g) => expressions(g).length > 0 || DIRECT[key]?.needs === 'rows') ? 'rows' : undefined;
-  const waits = has(key => key === '$wait/2'), { p, at, rt, watch, close } = program(options, needs, waits), symbols = new Symbols(), preds = new Map<string, Predicate>();
+  const needs: Needs = has(key => DIRECT[key]?.needs === 'texts') ? 'texts' : changing || callable.size > 0 || has((key, g) => expressions(g).length > 0 || DIRECT[key]?.needs === 'rows') ? 'rows' : undefined;
+  const waits = has(key => key === '$wait/2'), { p, at, rt, watch, close } = program(options, needs, changing !== undefined, waits), symbols = new Symbols(), preds = new Map<string, Predicate>();
+  /** The clauses that can change. Their functors are known before any code is made, because `$eval` has only the functions of the program */
+  const begin = changing && image(changing, fixed, symbols, at);
   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
   /** A transfer on RV32 has eight registers for its arguments. The arguments of a predicate that are left go through memory. */
   const most = 8 - head.length;
@@ -97,13 +108,15 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   // A goal that is a term finds a predicate through its row in the symbol table: the slot of a function `p/n *`, which has
   // the same parameters for all predicates and takes the arguments out of the goal.
   const guarded = preds.get('$catch/4')?.rules[0], frame = guarded && [...guarded.slots].find(([v]) => v.name === 'Frame')![1];
-  const out = side(p, rt, at, symbols, guarded && { slot: guarded.next[0], word: frame! }), lib: Goals = goalFunctions(p, rt, at, symbols, out, has(key => key === '$functor/3'));
+  const out = side(p, rt, at, symbols, guarded && { slot: guarded.next[0], word: frame! }), lib: Goals = goalFunctions(p, rt, at, symbols, out, has(key => key === '$functor/3')), store: Store = storeFunctions(p, rt, at, lib, out, { index, stress });
   symbols.rows = at.symbols;
   /** what the code behind a table slot reads: for the collector */
   const live = new Map<number, Slot>(), reclaim = p.declare('$collect', ['i32'], ['i32']);
   const slots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));
 
-  const nameLib = nameFunctions(p, rt, at, symbols, out, () => slots.get('$none/1') ?? 0), termLib = termFunctions(p, rt, at, symbols, nameLib), walkLib = walks(p, rt, at, symbols, out, nameLib), { f: waitLib, waiting } = wait(p, rt, at, symbols);
+  /** the slot for a name without a predicate that is compiled */
+  const none = slots.get('$stored/1') ?? slots.get('$none/1') ?? 0;
+  const nameLib = nameFunctions(p, rt, at, symbols, out, none), termLib = termFunctions(p, rt, at, symbols, nameLib), walkLib = walks(p, rt, at, symbols, out, nameLib), { f: waitLib, waiting } = wait(p, rt, at, symbols);
   const direct = (f: Func): number => f in waitLib ? waitLib[f as keyof typeof waitLib] : f in walkLib ? walkLib[f as keyof typeof walkLib] : f in termLib ? termLib[f as keyof typeof termLib] : nameLib[f as keyof typeof nameLib];
 
   // -------------------------------------------------------------------------------------------------- transfers
@@ -360,7 +373,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
             c.bind(again);
             collectNext(c, b['i32.sub'](c.i(at.env - MARGIN + 4), h));
             c.set(G.h, h);
-            jump(c, preds.get('call/1')!.func, ...lead(h), goal);
+            jump(c, s.call!.pred.func, ...lead(h), ...given(c, s.call!.xs));
           });
         } else c.branchOut(c.eq(result, 2), full);
         c.need(result, no);
@@ -378,6 +391,31 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         s.h = c.add(h, 12);
         return match(c, s, r, x, c.call(lib.indicator, goal, c.i(0), h), fail);
       }
+      // Clauses that change (store.ts). A clause and a reader are addresses here, and `$fetch` has the head and the body.
+      case '$first/3': {
+        const r0 = c.call(store.first, build(c, s, x));
+        c.need(r0, fail);
+        match(c, s, r, y, boxed(c, r0), fail);
+        return match(c, s, r, args(g)[2], boxed(c, c.word(at.store + STORE.readers)), fail);
+      }
+      case '$next/4': {                                   // the call behind this goal finds room for the copy of the clause in front of the next one
+        const [z, next] = args(g).slice(2), r0 = unboxed(c, build(c, s, x));
+        ask(c, s.h, c.load(r0, REC.bytes), full);
+        return match(c, s, r, next, boxed(c, c.call(store.next, r0, unboxed(c, build(c, s, y)), build(c, s, z))), fail);
+      }
+      case '$open/1': { c.call(store.open, unboxed(c, build(c, s, x))); return; }
+      case '$fetch/3': {
+        const r0 = unboxed(c, build(c, s, x));
+        c.set(G.h, s.h);
+        const by = c.call(store.bring, r0), cell = (o: number) => { const x = c.load(r0, REC.copy + o); return b.select(x, c.add(x, by), c.eq(c.tag(x), IMM)); }, head = cell(0), rest = cell(4);
+        s.h = c.get(G.h);
+        match(c, s, r, y, head, fail);
+        return match(c, s, r, args(g)[2], rest, fail);
+      }
+      case '$erase/1': { c.call(store.erase, unboxed(c, c.deref(build(c, s, x)))); return; }
+      case '$insert/3': return c.need(c.call(store.insert, build(c, s, x), build(c, s, y), b['i32.shr_s'](build(c, s, args(g)[2]), c.i(4))), thrown);
+      case '$static/1': case '$changes/1': return c.need(c.eq(c.load(c.call(store.proc, c.deref(build(c, s, x))), PROC.kind), key === '$static/1' ? 2 : 1), fail);
+      case '$declare/1': case '$forget/1': return c.store(c.call(store.proc, c.deref(build(c, s, x))), c.i(key === '$declare/1' ? 1 : 0), PROC.kind);
       case 'is/2': {
         const n = number(c, s, y, thrown), up = b['i32.shl'](n, c.i(4)), large = c.cold(() => c.label('too_large')), h = s.h;
         c.need(c.eq(b['i32.shr_s'](up, c.i(4)), n), large);
@@ -599,14 +637,11 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const cut = r.chunks[0].findIndex(g => keyOf(g) === '!/0');
     return shallow && quiet && cut >= 0 && r.chunks[0].slice(0, cut).every(g => TESTS.has(keyOf(g))) ? cut + 1 : 0;
   }
-  /** what a call has: its predicate and arguments, and the machine as it was when the call began */
-  interface Call { pred: Predicate; xs: V[]; known: Known; h: V; b0: V }
-
   /** Try the clauses in order. `kept`: the call has a choice point already, which the last clause gives up. */
   function choose(c: Emit, rules: Rule[], call: Call, kept: boolean, fail: Label, full: Label) {
     const { pred, xs, known, h, b0 } = call;
     for (const [i, r] of rules.entries()) {
-      const rest = rules.slice(i + 1), g = rest.length ? guards(r, known) : 0, s: At = { h, b0, vals: new Map() };
+      const rest = rules.slice(i + 1), g = rest.length ? guards(r, known) : 0, s: At = { h, b0, vals: new Map(), call };
       const heads = (fail: Label) => args(r.head).forEach((t, k) => match(c, s, r, t, xs[k], fail, k === 0 ? known : undefined));
       stored = new Set();
       if (g) {
@@ -705,7 +740,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   while (later.length) later.shift()!();
   for (const key of callable) p.define(p.index(key + ' *'), (b, ...h) => {
     const c = new Emit(b, rt), goal = c.get(G.goal), { func, arity } = preds.get(key)!, first = key === './2' ? -LIS : 4 - STR;
-    jump(c, func, ...h, ...given(c, key === '$none/1' ? [goal] : Array.from({ length: arity }, (_, k) => c.load(goal, first + 4 * k))));
+    jump(c, func, ...h, ...given(c, WHOLE.has(key) ? [goal] : Array.from({ length: arity }, (_, k) => c.load(goal, first + 4 * k))));
   });
 
   // -------------------------------------------------------------------------------------------------- the host's side
@@ -718,6 +753,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     p.exportFunction(name, f);
     return f;
   };
+  const reset = changing ? p.declare('$reset', [], ['i32']) : 0;
   const start = exported('start', [], c => {
     const bottom = c.i(at.choice), xs = query.map((_, i) => c.i(at.heap + 4 * i)), h = c.i(at.heap + 4 * query.length);
     for (const [offset, x] of [[CHOICE.alt, p.tableIndex('$no_more')], [CHOICE.h, at.heap], [CHOICE.tr, at.trail], [CHOICE.env, at.env + ENV.size]])
@@ -729,6 +765,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     c.set(G.max, c.i(stress ? 0 : Math.min(at.env - MARGIN, at.heap + 4 * first)));
     for (const x of xs) c.store(x, x);
     c.set(G.h, h);
+    if (changing) c.call(reset);
     return c.call(preds.get('$query/' + query.length)!.func, ...lead(h), ...given(c, xs));
   });
   exported('redo', [], c => {                              // behind an error there is nothing
@@ -753,8 +790,21 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
 
   if (collect) collector(p, rt, at, { waiting: waits ? waiting : undefined, collect: reclaim, query: query.length, full: out.full, first, stress, watch }); else p.define(reclaim, b => b.ret(b['i32.const'](0)));
   live.set(p.tableIndex('$answer'), { arity: 0, live: [], raw: [] });
-  if (needs) p.datas.push(...tables(symbols, slots, at, needs === 'texts'));
-  close(slotTable(live, p.table.length, at.info, stress));
+  if (needs) p.datas.push(...tables(symbols, slots, at, needs === 'texts', none));
+  const images = begin ? [begin.store, begin.procs()] : [], [, ...copies] = close(slotTable(live, p.table.length, at.info, stress), ...images);
+  // A run changes the store and makes new names. So `start` puts the clauses of the text back, and forgets what the last run knew about its own names.
+  if (begin) p.define(reset, b => {
+    const c = new Emit(b, rt), end = at.readers - LAST;
+    images.forEach((bytes, i) => {
+      const to = [at.store, at.procs][i];
+      c.loop('word', [c.i(0)], ([o], out) => { c.branchOut(c.eq(o, bytes.length), out); c.store(c.add(o, to), c.load(c.add(o, copies[i]))); return [c.add(o, 4)]; });
+    });
+    const known = c.add(c.word(at.nextRow), at.procs - at.symbols);
+    c.loop('name', [c.i(at.procs + images[1].length)], ([a], out) => { c.branchOut(c.eq(a, known), out); c.store(a, c.i(0)); return [c.add(a, 4)]; });
+    c.setWord(end + REC.size, c.i(1));
+    c.setWord(end + REC.left, c.i(at.store + begin.store.length - FREE));
+    c.ret(c.i(0));
+  });
   const { module, ir, features, names } = p.finish();
   ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   return { program: { module, ir, features }, symbols, query, unknown: [...unknown], waits, names: { functions: names, slots: p.table }, at };

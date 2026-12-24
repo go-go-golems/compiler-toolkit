@@ -37,4 +37,4 @@ The numbers are those of the guide's Section 18, the tests those of Section 19.
 - [x] Random graphs with hundreds of rounds, in relations that take turns, in `npm test` and `npm run fuzz`
 - [x] The affected mistakes planted again
 - [x] The report for the vault written
-- [ ] The report reviewed by the coordinator, committed and pushed in the vault
+- [x] The report reviewed by the coordinator, committed and pushed in the vault

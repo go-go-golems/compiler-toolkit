@@ -21,7 +21,7 @@ import { arityOf, goals as goalFunctions, SYM, table } from './goals.ts';
 import type { Goals } from './goals.ts';
 import { BOUND } from './library.ts';
 import { link, split } from './link.ts';
-import { areas, boxed, CHOICE, CLAUSE, Emit, ENV, G, integer, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
+import { areas, boxed, CHOICE, CLAUSE, Emit, ENV, G, integer, library, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
 import type { Options } from './machine.ts';
 import { side } from './side.ts';
 
@@ -104,6 +104,12 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     c.b['tail.call_indirect'](...xs, slot, { sig, table: 0 });
     c.ret(c.i(0));
   };
+  /** go back to the newest choice point */
+  const backtrack = (c: Emit) => jumpTo(c, c.load(c.get(G.b), CHOICE.alt), retrySig);
+  // An error that ends a function is a transfer, too. A call would give every predicate a frame for a path that hardly any run takes.
+  const { f: ends, define: end } = library(p, rt, { full: ['$no_room', 0], overflow: ['$too_large', 0] });
+  end('full', c => { c.call(out.full); backtrack(c); });
+  end('overflow', c => { c.call(lib.overflow); backtrack(c); });
   /** the rare paths of the function that is being built. They come at its end */
   const cold: (() => void)[] = [];
   /** a function in which `fail` goes back to the newest choice point, and `full` throws the error for full memory. A retry has no parameters */
@@ -114,25 +120,44 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       body(c, fail, full, params);
       for (let f = cold.shift(); f; f = cold.shift()) f();
       c.bind(full);
-      c.call(out.full);
-      c.goto(fail);
+      jump(c, ends.full);
       c.bind(fail);
-      jumpTo(c, c.load(c.get(G.b), CHOICE.alt), retrySig);
+      backtrack(c);
     });
   }
 
-  /** The test of the heap. If there is no room, the collector runs, `xs` are the cells that it has to keep, and `again` goes on with what they are then. */
-  function test(c: Emit, h: V, xs: readonly V[], fail: Label, full: Label, again: (xs: V[]) => void) {
+  /** The test of the heap. If there is no room, a collection runs, and then the code at a table slot, with the cells `xs` as they are then. */
+  function test(c: Emit, h: V, xs: readonly V[], full: Label, slot: () => V) {
     if (!collect) return c.branchOut(c.b['i32.gt_u'](h, c.i(at.env - MARGIN)), full);
     const slow = c.cold(() => c.label('collect'));
     c.branchOut(c.b['i32.gt_u'](h, c.get(G.max)), slow);
     cold.push(() => {
       c.bind(slow);
-      xs.forEach((x, k) => c.store(c.i(at.args), x, 4 * k));
-      c.set(G.h, h);
-      c.need(c.call(reclaim, c.i(xs.length)), fail);
-      again(xs.map((_, k) => c.load(c.i(at.args), 4 * k)));
+      if (!threaded) c.set(G.h, h);
+      const [func, registers] = collecting(xs.length);
+      xs.slice(registers).forEach((x, k) => c.store(c.i(at.args), x, 4 * (registers + k)));
+      jump(c, func, ...lead(h), ...xs.slice(0, registers), slot());
     });
+  }
+  /**
+   * `$collect/n`: collect, and go on at the table slot that is its last parameter, with n cells. One function for all predicates with n
+   * arguments, because it would make each of them larger, and engines inline small functions only. The second result: how many of the
+   * cells are parameters.
+   */
+  function collecting(n: number): [func: number, registers: number] {
+    const name = '$collect/' + n, registers = Math.min(n, most - 1);
+    if (p.has(name)) return [p.index(name), registers];
+    const func = p.declare(name, [...head, ...Array(registers + 1).fill('i32')], ['i32']), sig = p.typeIndex([...head, ...Array(Math.min(n, most)).fill('i32')], ['i32']);
+    p.define(func, (b: AnyBuilder, ...params: V[]) => {
+      const c = new Emit(b, rt), fail = c.label('fail');
+      if (threaded) c.set(G.h, params[0]);
+      params.slice(head.length, -1).forEach((x, k) => c.store(c.i(at.args), x, 4 * k));
+      c.need(c.call(reclaim, c.i(n)), fail);
+      jumpTo(c, params.at(-1)!, sig, ...lead(c.get(G.h)), ...given(c, Array.from({ length: n }, (_, k) => c.load(c.i(at.args), 4 * k))));
+      c.bind(fail);
+      backtrack(c);
+    });
+    return [func, registers];
   }
 
   /** The next call collects, whatever the heap has, and afterwards there are so many bytes, or the error is thrown. */
@@ -362,7 +387,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       case 'is/2': {
         const n = number(c, s, y, thrown), up = b['i32.shl'](n, c.i(4)), large = c.cold(() => c.label('too_large')), h = s.h;
         c.need(c.eq(b['i32.shr_s'](up, c.i(4)), n), large);
-        cold.push(() => { c.bind(large); c.set(G.h, h); c.call(lib.overflow); c.goto(thrown); });
+        cold.push(() => { c.bind(large); c.set(G.h, h); jump(c, ends.overflow); });
         const cell = b['i32.or'](up, c.i(INT));
         if (x.type === 'var' && !s.vals.has(x)) { s.vals.set(x, cell); return; }
         const z = c.deref(build(c, s, x)), done = c.label('is');
@@ -455,11 +480,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     }
     if (!threaded) c.set(G.h, s.h);
     if (!call) {
-      const leave = (h: V) => jumpTo(c, c.get(G.cp), contSig, ...lead(h));
       // Many clauses can end one after the other without a call between them. So one that went on behind a call tests the heap
       // for the cells that it has written. The code at CP is entered then like a predicate without arguments.
-      if (k > 0 && s.h !== h0) test(c, s.h, [], fail, full, () => { if (stress) c.set(G.max, c.i(0)); leave(c.get(G.h)); });
-      leave(s.h);
+      if (k > 0 && s.h !== h0) test(c, s.h, [], full, () => c.get(G.cp));
+      jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
     } else if (keyOf(call) === '$run/1') {
       const goal = c.deref(xs[0]);
       c.set(G.goal, goal);
@@ -475,6 +499,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const k = i + 1;
     live.set(slot, { arity: 0, live: alive(r, k), raw: r.level === undefined ? [] : [4 * (r.level + 1)] });
     define(p.index(continuation(pred, r, k)), (c, fail, full, params) => {
+      if (stress) c.set(G.max, c.i(0));                   // the next call collects, also behind a collection that a return has made
       const e = c.get(G.e), b0 = r.level === undefined ? c.i(0) : c.load(e, -4 * (r.level + 1));
       const s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(), b0 };
       const now = new Set(r.chunks[k].flatMap(g => [...vars(g)]));
@@ -572,7 +597,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       const [h, ...xs] = threaded ? params : [c.get(G.h), ...params], b0 = c.get(G.b), { rules } = pred;
       for (let k = most; k < pred.arity; k++) xs.push(c.load(c.i(at.args), 4 * (k - most)));
       // One test for each call. A collection, woken goals and an interrupt can all enter here (Chapters 10 and 11).
-      test(c, h, [...xs], fail, full, xs => jump(c, pred.func, ...lead(c.get(G.h)), ...given(c, xs)));
+      test(c, h, [...xs], full, () => c.i(p.tableIndex(pred.key)));
       if (stress) c.set(G.max, c.i(0));                   // the next call collects again
       const firsts = rules.map(r => args(r.head)[0]);
       const go = (known?: Known) => choose(c, rules.filter(r => fits(r, known)), { pred, xs, known, h, b0 }, false, fail, full);

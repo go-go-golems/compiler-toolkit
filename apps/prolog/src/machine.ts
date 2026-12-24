@@ -5,6 +5,7 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { mid, MidControl } from '@go-go-golems/ctk-mid';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { IMM, INT, LIS, REF, STR } from './cells.ts';
+import type { Clause } from './cells.ts';
 
 const PAGE = 65536;
 export interface Options {
@@ -18,6 +19,10 @@ export interface Options {
   index?: boolean;
   /** run the tests in front of a cut before a choice point is made */
   shallow?: boolean;
+  /** predicates such as `p/2` that may have no clauses: a call to them fails */
+  dynamic?: readonly string[];
+  /** clauses that are compiled with the program, whose names may begin with $ */
+  library?: readonly Clause[];
 }
 
 // Machine registers that stay in globals.
@@ -27,11 +32,14 @@ export const ENV = { prev: 0, cp: 4, size: 8 };
 /** A choice point: the arguments below, these words at B. */
 export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
 
+/** the word of the first page that holds the term of an uncaught error */
+export const ERROR = 16;
+
 export function areas(o: Options) {
   const round = (n: number) => Math.ceil(n / PAGE) * PAGE;
   const heap = PAGE, env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
   const trail = choice + round(o.choiceBytes ?? 16 << 20), end = trail + round(o.trailBytes ?? 8 << 20);
-  return { heap, env, choice, trail, end };
+  return { error: ERROR, heap, env, choice, trail, end };
 }
 /** what may be written between two tests of an area. The trail lies at the end of memory, where a store traps. */
 export const MARGIN = 65536;

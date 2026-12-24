@@ -1,5 +1,7 @@
 // What the code generator needs to know about a clause: where its calls are, and which variables outlive one.
+import { cmp, con } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
+import { SourceError } from './errors.ts';
 
 export const COMPARE: Readonly<Record<string, string>> = {
   '<': 'i32.lt_s', '>': 'i32.gt_s', '=<': 'i32.le_s', '>=': 'i32.ge_s', '=:=': 'i32.eq', '=\\=': 'i32.ne',
@@ -19,6 +21,11 @@ export function* vars(t: Term): Generator<Var> {
 /** the cells of a term's blocks: the term itself and everything inside it */
 export const cells = (t: Term): number =>
   t.type !== 'cmp' ? 0 : t.args.length + (isList(t) ? 0 : 1) + t.args.reduce((n, a) => n + cells(a), 0);
+
+/** Refuse, with its place, a clause that a program cannot have. */
+export function check(clauses: readonly Clause[]): void {
+  for (const { head, at } of clauses) if (keyOf(head).startsWith('$')) throw new SourceError(`${keyOf(head)}: names that begin with $ belong to the compiler`, at);
+}
 
 export interface Rule extends Clause {
   /** its position among the clauses of its predicate */
@@ -42,14 +49,13 @@ export interface Rule extends Clause {
  * out: this experiment refuses it.
  */
 export function plain(body: Term[], out: Clause[], fresh: () => string): Term[] {
-  const cut: Term = { type: 'con', value: '!' }, fail: Term = { type: 'con', value: 'fail' };
+  const cut = con('!'), fail = con('fail');
   return body.flatMap((g): Term[] => {
     const key = keyOf(g);
     if (key === ',/2') return plain(args(g), out, fresh);
     if (key !== ';/2' && key !== '->/2' && key !== '\\+/1') return [g];
     if (hasCut(g)) throw Error('a cut inside ; -> or \\+ is not supported here');
-    const own = [...new Set(vars(g))], value = fresh();
-    const head: Term = own.length ? { type: 'cmp', name: value, args: own } : { type: 'con', value };
+    const head = cmp(fresh(), ...new Set(vars(g)));
     const add = (...goals: Term[]) => { out.push({ head, body: plain(goals, out, fresh) }); };
     const one = (t: Term) => { if (keyOf(t) === '->/2') add(args(t)[0], cut, args(t)[1]); else add(t); };
     if (key === '\\+/1') { add(args(g)[0], cut, fail); add(); return [head]; }

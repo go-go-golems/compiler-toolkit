@@ -9,12 +9,12 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';
-import type { Label } from '@go-go-golems/ctk-mid';
-import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
+import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
+import { ATOM, cmp, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
-import { analyse, args, cells, COMPARE, isCall, isList, keyOf, plain, TESTS, vars } from './clauses.ts';
+import { analyse, args, cells, check, COMPARE, isCall, isList, keyOf, plain, TESTS, vars } from './clauses.ts';
 import type { Rule } from './clauses.ts';
-import { CHOICE, Emit, ENV, G, integer, MARGIN, program } from './machine.ts';
+import { areas, CHOICE, Emit, ENV, G, integer, MARGIN, program } from './machine.ts';
 import type { Options } from './machine.ts';
 
 interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
@@ -30,25 +30,35 @@ const LARGE = 32;
 /** the machine at one point of the code: the heap's top, the values of the clause's variables, the cut barrier */
 interface At { h: V; vals: Map<Var, V>; b0: V }
 
-export function compile(clauses: Clause[], goals: Term[], options: Options = {}) {
-  const { heapTop = 'argument', index = true, shallow = true } = options;
+export interface Compiled {
+  readonly program: MidProgram;
+  readonly symbols: Symbols;
+  /** the query's variables, whose values stand at `at.heap` in this order */
+  readonly query: readonly Var[];
+  /** where the areas of memory begin */
+  readonly at: ReturnType<typeof areas>;
+}
+
+export function compile(clauses: readonly Clause[], goals: Term[], options: Options = {}): Compiled {
+  const { heapTop = 'argument', index = true, shallow = true, dynamic = [], library = [] } = options;
   const { p, at, rt } = program(options), symbols = new Symbols(), preds = new Map<string, Predicate>();
   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
 
   // The query is a clause, and its variables are the arguments of `$query`.
   const query = [...new Set(goals.flatMap(g => [...vars(g)]))].filter(v => !v.name.startsWith('_'));
-  const $query: Term = query.length ? { type: 'cmp', name: '$query', args: query } : { type: 'con', value: '$query' };
+  const $query = cmp('$query', ...query);
   let auxiliaries = 0;
-  for (const { head } of clauses) if (keyOf(head).startsWith('$')) throw Error(`${keyOf(head)}: names that begin with $ belong to the compiler`);
-  for (const c of [...clauses, { head: $query, body: goals }]) {
+  check(clauses);
+  const declare = (key: string, arity: number): Predicate => {
+    let pred = preds.get(key);
+    if (!pred) preds.set(key, pred = { key, arity, rules: [], retries: new Map(), func: p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']) });
+    return pred;
+  };
+  for (const key of dynamic) declare(key, Number(key.slice(key.lastIndexOf('/') + 1)));
+  for (const c of [...clauses, { head: $query, body: goals }, ...library]) {
     const more: Clause[] = [], own = { head: c.head, body: plain(c.body, more, () => '$or' + ++auxiliaries) };
     for (const c of [own, ...more]) {
-      const key = keyOf(c.head), arity = args(c.head).length;
-      let pred = preds.get(key);
-      if (!pred) {
-        const func = p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']);
-        preds.set(key, pred = { key, arity, rules: [], retries: new Map(), func });
-      }
+      const key = keyOf(c.head), pred = declare(key, args(c.head).length);
       const terms = [c.head, ...c.body], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
       if (4 * words > MARGIN) throw Error(`a clause of ${key} can write ${words} cells: more than the heap test keeps free`);
       pred.rules.push(analyse(c, pred.rules.length));

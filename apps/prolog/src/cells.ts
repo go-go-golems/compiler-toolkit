@@ -16,7 +16,13 @@ export interface Var { type: 'var'; name: string; ref: Term | null }
 export interface Con { type: 'con'; value: string | number }
 export interface Cmp { type: 'cmp'; name: string; args: Term[] }
 export type Term = Var | Con | Cmp;
-export interface Clause { head: Term; body: Term[] }
+/** a place in a program's text, counted from 1 */
+export interface Position { line: number; column: number }
+export interface Clause { head: Term; body: Term[]; at?: Position }
+
+export const con = (value: string | number): Con => ({ type: 'con', value });
+export const cmp = (name: string, ...args: Term[]): Con | Cmp => args.length ? { type: 'cmp', name, args } : con(name);
+export const variable = (name: string): Var => ({ type: 'var', name, ref: null });
 
 /** Names shared by the compiled program and the host that prints its answers. */
 export class Symbols {

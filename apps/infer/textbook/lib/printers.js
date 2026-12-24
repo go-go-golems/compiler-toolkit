@@ -12,7 +12,8 @@ const jsValue = (e) => {
     case 'load': return `${e.buf}[${jsAt(e)}]`;
     case 'add': case 'sub': case 'mul': case 'div':
       return `f(${a} ${SIGN[e.op]} ${b})`;
-    case 'neg': return `-${a}`;
+    // two signs in a row would be the operator that decrements
+    case 'neg': return a[0] === '-' ? `-(${a})` : `-${a}`;
     case 'exp': case 'sqrt': return `f(Math.${e.op}(${a}))`;
     default: return `Math.${e.op}(${b ? `${a}, ${b}` : a})`;
   }
@@ -35,7 +36,9 @@ const js = (k, { fn = 'kernel', fast = true } = {}) => { const t = fast ? pointe
 const compileJs = (k, o) => new Function(`return ${js(k, o)}`)();
 // WGSL: the loops marked :thread, outermost, become the numbers of the threads: the last one is the column, the others the row
 const wIndex = (x) => { const s = L.text(x, (v) => { const q = L.ATOMS.get(v); return q ? (q.op === 'div' ? `((${wIndex(q.x)}) / ${q.n})` : `((${wIndex(q.x)}) % ${q.n})`) : v; }).replace(/\*/g, ' * '); return s; };
-const wValue = (e) => { const [a, b] = N.kids(e).map(wValue); switch (e.op) { case 'num': return Number.isInteger(e.v) ? `${e.v}.0` : String(e.v); case 'local': return e.name; case 'load': return `${e.buf}[${wIndex(e.at)}]`; case 'add': case 'sub': return `(${a} ${SIGN[e.op]} ${b})`; case 'mul': case 'div': return `${a} ${SIGN[e.op]} ${b}`; case 'neg': return `-${a}`; default: return `${e.op}(${b ? `${a}, ${b}` : a})`; } }, bare = (t) => { if (t[0] !== '(' || !t.endsWith(')')) return t; let d = 0; for (let i = 0; i < t.length; i++) { d += t[i] === '(' ? 1 : t[i] === ')' ? -1 : 0; if (!d && i < t.length - 1) return t; } return t.slice(1, -1); };
+// a product or quotient right of * or /, or under a sign, needs parentheses: a / (b * c) is not a / b * c
+const wGroup = (e, t) => (e.op === 'mul' || e.op === 'div' || t[0] === '-' ? `(${t})` : t);
+const wValue = (e) => { const [a, b] = N.kids(e).map(wValue); switch (e.op) { case 'num': return Number.isInteger(e.v) ? `${e.v}.0` : String(e.v); case 'local': return e.name; case 'load': return `${e.buf}[${wIndex(e.at)}]`; case 'add': case 'sub': return `(${a} ${SIGN[e.op]} ${b})`; case 'mul': case 'div': return `${a} ${SIGN[e.op]} ${wGroup(e.b, b)}`; case 'neg': return `-${wGroup(e.a, a)}`; default: return `${e.op}(${b ? `${a}, ${b}` : a})`; } }, bare = (t) => { if (t[0] !== '(' || !t.endsWith(')')) return t; let d = 0; for (let i = 0; i < t.length; i++) { d += t[i] === '(' ? 1 : t[i] === ')' ? -1 : 0; if (!d && i < t.length - 1) return t; } return t.slice(1, -1); };
 function wBody(body, pad) {
   return body.map((s) => { if (s.s === 'store') return `${pad}${s.buf}[${wIndex(s.at)}] = ${bare(wValue(s.value))};\n`; if (s.s === 'let') return `${pad}${s.mutable ? 'var' : 'let'} ${s.name} = ${bare(wValue(s.value))};\n`; if (s.s === 'acc') return `${pad}${s.name} += ${bare(wValue(s.value))};\n`; if (s.s === 'if') return `${pad}if (${s.all.map((c) => `${wIndex(c)} >= 0`).join(' && ')}) {\n${wBody(s.body, pad + '  ')}${pad}}\n`; const two = (xs, f) => xs.map(wIndex).reduce((a, b) => `${f}(${a}, ${b})`); return `${pad}for (var ${s.v} = ${two(s.lo, 'max')}; ${s.v} < ${two(s.hi, 'min')}; ${s.step === 1 ? `${s.v}++` : `${s.v} += ${s.step}`}) {\n${wBody(s.body, pad + '  ')}${pad}}\n`; }).join('');
 }

@@ -136,7 +136,8 @@ const jsValue = (e) => {
     case 'load': return `${e.buf}[${jsAt(e)}]`;
     case 'add': case 'sub': case 'mul': case 'div':
       return `f(${a} ${SIGN[e.op]} ${b})`;
-    case 'neg': return `-${a}`;
+    // two signs in a row would be the operator that decrements
+    case 'neg': return a[0] === '-' ? `-(${a})` : `-${a}`;
     case 'exp': case 'sqrt': return `f(Math.${e.op}(${a}))`;
     default: return `Math.${e.op}(${b ? `${a}, ${b}` : a})`;
   }

@@ -154,28 +154,40 @@ Today's better values fit: the old row gets the number of the new one plus 1. As
 
 A row that goes out must live for the version before the batch and for all older snapshots, and be dead for the group from now on. The version before ends at `end`, the number of rows when the batch began. If `hi` were `end + 1`, the word `end + 1` would say exactly this.
 
-So the first loss in a relation in a batch **uses up two row numbers**. The rows `end` and `end + 1` get no content and are dead from the start. They are in no index and no slot leads to them.
+So the first row that goes out of a relation in a batch **uses up one row number**. The row `end` gets no content and is dead from the start: its own word is `end + 1`, too. It is in no index and no slot leads to it. After it, `hi`, `start` and `n` are `end + 1`, and `fate[r] = end + 1` takes *r* out.
 
-```
-fate[r] = end + 1     r is out
-fate[r] = end + 2     r was out and has come back unchanged, as another row (§7)
-```
+Nobody may conclude from the number `end + 1` that a row went out. If a batch only inserts, no number is used up, and the first new row can be a better value. The row that it replaces gets the same word. Views only compare words with row numbers, and for them both cases are the same.
 
-Now nothing has to be undone. If the repair gives up, the group starts again with `base = n`, and the old rows do not count whatever their words say. If the batch fails, the host goes back to the version that ends at `end`, where both numbers mean "alive".
+Now nothing has to be undone. If the repair gives up, the group starts again with `base = n`, and the old rows do not count whatever their words say. If the batch fails, the host goes back to the version that ends at `end`, where the number means "alive".
 
 The example, with rows in the order in which CTK-DATALOG-004 numbers them, after `remove edge(a,b)`:
 
 ```
-row     0    1    2    3    4    5   |  6    7  |  8
-        ab   bc   cb   ac   bb   cc  |  -    -  |  ab
-fate    8    0    0    0    0    0   |  7    8  |  0
-link    0    0    0    0    0    0   |  0    0  |  1        (row 0, plus 1)
-        \______ version before ____/              \_ came back
+row     0    1    2    3    4    5   |  6  |  7
+        ab   bc   cb   ac   bb   cc  |  -  |  ab
+fate    7    0    0    0    0    0   |  7  |  0
+link    0    0    0    0    0    0   |  0  |  1        (row 0, plus 1)
+        \______ version before ____/         \_ came back
 ```
 
 ### Rows in doubt
 
 A row must enter the queue once, however many matches it loses. A mark for this can also stand in `fate`: the two highest bits and the number of the batch. Such a word is larger than any row number, so the row lives. A mark from an earlier batch has another number and means nothing. So nobody has to clear marks.
+
+### What each word states, and for how long
+
+A word in memory is only useful as long as what it states is true. This table has all of them.
+
+| Word | States | Stops being true | Read by |
+|---|---|---|---|
+| `fate[r]`, a row number plus 1 | *r* is dead for every view that ends there or later | Never. It is written once, when *r* dies. | every view, `insert`, `state R`, snapshots, `changes` |
+| `fate[r]`, a mark | *r* lives, and is or was in the queue in the batch with this number | The second half: when the batch ends, or when the repair gives up. The first half: when *r* dies, and then the word is overwritten. | the second half only by `lost`, in the same repair; the first half by every view |
+| `link[r]` | the newest row with these columns from before the batch in which *r* was added | Never, but "before the batch" means that batch. In later batches nobody may take it for the present one. | `again`, only for rows behind `start`; `changes`, only for rows of the last batch |
+| `rank[r]` | some match gives *r* from rows of the group with smaller ranks | If the group starts again, for all rows behind `base`. They are not read any more. | `lost` and `check`, in recursive groups with several relations |
+| the slot of a row | the newest row with these columns (without a best value), dead or alive | At the next `insert` of such a row, which writes it again | `insert`, `remove`, `state R`, `settle`, and goals whose columns are all known |
+| matches of a group | how many matches give its rows. Too high with best values, because replaced rows leave their matches behind. | Between the start of a repair and the end of the insertion after it. If the batch fails, for good: the host has the number of the last version. | the estimate in `repair G`, before anything is followed |
+| counter of rounds of a group | it is larger than the rank of every visible row | Never. It goes on after a restart. | `insert`, for the rank of a new row |
+| lost list of a relation | during the repair: the rows that are out. After `settle`: the rows of the version before that are not valid now. | When the next batch begins | the driver, for the way back; later groups, only after `settle` |
 
 ### Why not a list of changes to undo?
 
@@ -185,7 +197,11 @@ It would need room for every row that goes out, and code that runs in three situ
 
 A group that reads `path` has to know two things after `path` was repaired: which rows were lost, and which are new. Rows that went out and came back are neither.
 
-**Lost rows.** Each relation has a list of row numbers. `remove`, a repair, and a better value append to it. When a group is finished, `settle R` drops those that came back.
+**Lost rows.** Each relation has a list of row numbers. `remove`, a repair, and a better value append to it. When a group that was repaired is finished, `settle R` drops those that came back. In a group that started again, it makes the list from all rows of the version before.
+
+`settle` decides from the state at the end of the group and from nothing that was noted on the way. A row *o* has come back if the slot of its columns leads to a row *r* that is valid now, `link[r]` leads to *o*, and both have the same best value. A note would not do: a best value can go out with 10, come back with 10, and then a round finds 5.
+
+The number of rows then says whether there is anything new: `valid now = valid before - lost + new`. If there is nothing new, `settle` moves `start` up to `n`, and later groups do not look at the copies at all.
 
 **Links.** Each new row that has the columns of an older row notes that row's number in `link`. If the older row is itself from this batch, it notes the older row's link instead. So a link always leads to the newest such row from before the batch. It is written once and never changed.
 
@@ -227,13 +243,13 @@ again(r) =  link[r] leads to a row o that was valid in the version before
 
 The JavaScript database handles all rows of one height together. Here the rows go one by one, because a row that is out is marked at once. A lost match with two such rows is found from the one that went first: at that time the other one was still alive, and later the first one is dead.
 
-A negated goal held before if its row was not there: `not before(row)`. In front of the pivot, it must also hold now. One search in the hash table answers both questions, because the slot leads to the newest row and its link to the one before the batch. So the function `state R(row)` returns two bits: 1 for now, 2 for before.
+A negated goal held before if its row was not there: `not before(row)`. Behind an `insert` pivot, this is all. In front of it, and everywhere in a `round` plan, the goal must also hold now, because otherwise the match was already found from that goal. One search in the hash table answers both questions, because the slot leads to the newest row and its link to the one before the batch. So the function `state R(row)` returns two bits: 1 for now, 2 for before.
 
-The insertion after the repair is exact in the same way. A goal in front of an `insert` pivot reads *kept*. A negated goal in front of it must not have held before. And the plans for negated goals (`Schedule.negated`) begin with rows that the negated relation has lost.
+The insertion after the repair is exact in the same way. A goal in front of an `insert` pivot reads *kept*. A negated goal must hold now, and in front of the pivot it must have held before, too. The plans for negated goals (`Schedule.negated`) begin with rows that the negated relation has lost. Rows that come back are not visible before the first round. Otherwise a match of a new row of another group with such a row would be found twice, once from each.
 
 ### The queue
 
-The queue is a heap of 64-bit words, height above row. A **row** is numbered through all relations of its group here, so that one word names it. Each row enters once in a batch, so the heap needs one entry for each row that has room. One heap serves all groups, because only one is repaired at a time.
+The queue is a heap of 64-bit words, height above row. A **row** is numbered through all relations of its group here, so that one word names it. Each row enters once in a batch, so the heap needs one entry for each row that has room. One heap serves all groups, because only one is repaired at a time. A repair that gives up leaves entries in it, so each repair begins by emptying it.
 
 ### The search for one row
 
@@ -253,13 +269,13 @@ repair G:                                              returns 1, or 0 if it giv
   while the heap is not empty:
     (h, r) = pop
     if not supported(r, h):
-      take r out: two row numbers if this is the first one, fate, lost list
+      take r out: a row number if this is the first one, fate, lost list
       for each round plan with r's relation as pivot:                      lost PLAN(r)
   for each lost row of the group's relations:                              check K(r's columns, -1)
 
 lost PLAN(p):  for each match of the version before with p:
   matches of the group - 1
-  if the head's row exists, lives, is higher than p, and is not marked in this batch:
+  if the head's row exists, lives, is not marked in this batch, and, if p is in this group, is higher than p:
     mark it, and push it
 ```
 
@@ -279,13 +295,13 @@ A group cannot be repaired if a rule ignores a best value of its own group (`Com
 
 **`insert`** treats a found row that is behind `base` or dead as missing. It adds a new one, links it to the old one, and the slot leads to the new one. Chains stay sorted, because new rows have the highest numbers. Dead rows stay in the chains, and a view skips them.
 
-**Leaving dead rows behind.** The rule of CTK-DATALOG-003 stays: before a batch, if a relation has more than 65,536 dead rows and more dead rows than others, the host copies the valid ones into an empty instance of the same module. Two row numbers per batch count as dead rows.
+**Leaving dead rows behind.** The rule of CTK-DATALOG-003 stays: before a batch, if a relation has more than 65,536 dead rows and more dead rows than others, the host copies the valid ones into an empty instance of the same module. The row numbers that are used up count as dead rows.
 
 **A full relation** traps, in a repair or anywhere else. The host copies the last version, now with ranks, and tells the module the number of matches and the counter of each group. These two belong to the last version, so the host reads them after each batch that succeeded. Then the batch runs again from its beginning, with the removals.
 
 **A failed batch** ends in the state before it, as today. If it was the first one with a removal, the plain module stays, too.
 
-**Order in a batch.** The last edit of a fact counts, as in the JavaScript database. The host applies removals before insertions. So the first loss of an input comes before its first new row, and its two row numbers are always `end` and `end + 1`.
+**Order in a batch.** The last edit of a fact counts, as in the JavaScript database. The host applies removals before insertions. So the first loss of an input comes before its first new row, and the number that is used up is always `end`.
 
 ## 10. When to give up
 
@@ -369,6 +385,7 @@ What is new here is that the old version must stay readable. No step changes the
 - **Random programs.** `maintain` runs batches with removals beside a new database after each batch. Linear memory joins it, with repairs that never give up, with 0.6, and with a small share. A second instance with little room grows in the middle of repairs.
 - **What nobody sees.** Rows can be right while a height is wrong, and the damage comes batches later. So the naive check of `test/heights.ts` also reads heights and match numbers from linear memory.
 - **Snapshots and failed batches.** All old snapshots are read at the end. A batch that fails must leave rows, changes and version as they were.
+- **Two cases by name.** A batch that only inserts and improves two values, whose old rows get the words `end + 1` and `end + 2`. And a best value that goes out with 10, comes back with 10, and is then improved to 5 in the same batch: later groups must see 10 as lost.
 - **Planted mistakes** in the words of §6 and the table of §8.
 
 ## 14. What else was considered

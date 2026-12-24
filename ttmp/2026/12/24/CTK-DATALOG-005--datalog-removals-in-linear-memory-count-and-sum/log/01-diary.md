@@ -83,7 +83,7 @@ See step 1.
 - A row that went out and came back stands behind `start` but is not new. A goal in front of an `insert` pivot has to read it, although it reads nothing else from there.
 
 ### What warrants a second pair of eyes
-- §6: a loss uses up two row numbers, so that "out" and "came back" have words of their own.
+- §6: the first row that goes out uses up a row number, so that "out" has a word of its own.
 - §7: the four views.
 
 ### What should be done in the future
@@ -94,3 +94,8 @@ See step 1.
 
 ### Technical details
 - N/A
+
+### Review by the coordinator
+**Message (verbatim, in part):** "`fate = end + 2`, "came back unchanged", can be written by something else, and can become false. […] let them decide from the state at the end of the group instead: the slot leads to the newest row with these columns, that row is valid now, its link leads to r, and both have the same best value."
+- The first version of §6 used up two row numbers, `end + 1` for "out" and `end + 2` for "came back". I had meant `settle` to be the only writer of the second. That would still have been wrong: in a repair where no row goes out, no number is used up, and the second better value of the batch writes the same word.
+- Now `settle` searches for each lost row. One number is enough, and nobody reads a meaning from it but the order. §6 has a table of all words, §8 five corrections.

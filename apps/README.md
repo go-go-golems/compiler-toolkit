@@ -60,5 +60,6 @@ For an interactive version of the image and relational experiments, [build the W
 | [Ask](ask/README.md) | How can SQL with functions that take seconds ask as little as possible, and [stop half way](ask/examples/reviews.ts)? |
 | [Q1 SQL](query/README.md) | How do statistics and join order change the physical plan for [these queries](query/examples/tour.sql)? |
 | [Tix tensors](tensor/README.md) | How does [matrix multiplication](tensor/corpus/matmul.tix) in index notation become a CUDA kernel? |
+| [Inference](infer/textbook/chapters/00-preface.md) | Which kernel for each step, and which choices together, let a [trained network](infer/src/example.ts) answer fastest? The guide is a textbook in 20 chapters. |
 
 For a new language, choose a [representation and execution route](../packages/README.md) and read the [API design examples](../packages/toolkit/docs/api-design.md).

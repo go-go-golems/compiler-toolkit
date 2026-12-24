@@ -81,6 +81,9 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/evm', expect: { 'checks-off': at(27), 'checks-on': at(27) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/halide', expect: { 'checks-off': at(16), 'checks-on': at(16) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
+  // CTK-INFER-001: a small network as a graph, rewrites for whole numbers, a memory plan, and generated matrix kernels
+  // against plain loops. The compiler of its textbook has checks of its own (apps/infer/textbook, npm test), not a suite
+  { ws: 'apps/infer', expect: { 'checks-on': at(10) } },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
   // CTK-022: gb-riscv32 as apps/gb, in TypeScript since GBRV-013 (the compiler on a synthetic program, liveness, the
   // checked inputs, the image writer and C loader); its typecheck/ suite is tsc

@@ -10,9 +10,10 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
-import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
+import { ATOM, BAR, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
 import { compute, isInline, isTotal } from './arithmetic.ts';
+import { capture, frameOf } from './capture.ts';
 import { analyse, args, cells, check, checkGoals, COMPARE, expressions, isCall, isList, keyOf, parts, refusal, TESTS, vars } from './clauses.ts';
 import type { Rule } from './clauses.ts';
 import { collector, slotTable } from './collect.ts';
@@ -24,7 +25,7 @@ import { goals as goalFunctions } from './goals.ts';
 import type { Goals } from './goals.ts';
 import { BOUND } from './library.ts';
 import { link, split } from './link.ts';
-import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, library, MARGIN, NOTE, program, unboxed } from './machine.ts';
+import { areas, arityOf, boxed, CHOICE, CLAUSE, Emit, ENV, FINDALL, G, integer, library, MARGIN, NOTE, program, room, TABLES, unboxed } from './machine.ts';
 import type { Needs, Options } from './machine.ts';
 import { names as nameFunctions, SYM, tables } from './names.ts';
 import { side } from './side.ts';
@@ -96,6 +97,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   const guarded = preds.get('$catch/4')?.rules[0], frame = guarded && [...guarded.slots].find(([v]) => v.name === 'Frame')![1];
   const out = side(p, rt, at, symbols, guarded && { slot: guarded.next[0], word: frame! }), lib: Goals = goalFunctions(p, rt, at, symbols, out, has(key => key === '$functor/3'));
   symbols.rows = at.symbols;
+  /** Can the program take goals out of the stacks? Then a barrier has to look different from an integer. */
+  const captures = has(key => key === '$shift/1' || key === '$resume/1'), barrier = captures ? BAR : INT, taken = capture(p, rt, at, symbols, out, stress);
   /** what the code behind a table slot reads: for the collector */
   const live = new Map<number, Slot>(), reclaim = p.declare('$collect', ['i32'], ['i32']);
   const slots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));
@@ -303,8 +306,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     switch (key) {
       case 'true/0': return;
       case '!/0': return cut(c, s.b0);
-      case '$barrier/1': return match(c, s, r, x, boxed(c, s.b0), fail);
-      case '$newest/1': return match(c, s, r, x, boxed(c, c.get(G.b)), fail);
+      case '$barrier/1': return match(c, s, r, x, boxed(c, s.b0, barrier), fail);
+      case '$newest/1': return match(c, s, r, x, boxed(c, c.get(G.b), barrier), fail);
       case '$cut/1': return cut(c, unboxed(c, build(c, s, x)));
       case '$leave/2': {                                  // the goal of catch/3 has an answer. If it is the last one, the choice point goes
         const last = c.label('last'), done = c.label('left'), frame = unboxed(c, build(c, s, x));
@@ -313,6 +316,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
         c.bind(done);
         return;
       }
+      case '$needs/1': return;                            // its argument stays in the environment until here
       case '$throw/1':
         c.call(out.throw, build(c, s, x));
         return c.goto(thrown);
@@ -445,11 +449,6 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   }
 
   // -------------------------------------------------------------------------------------------------- bodies
-  /** the first word behind the newest environment and everything that the newest choice point protects */
-  function room(c: Emit): V {
-    const e = c.add(c.get(G.e), ENV.size), b = c.load(c.get(G.b), CHOICE.env);
-    return c.b.select(e, b, c.b['i32.gt_u'](e, b));
-  }
   /** variables whose value is already in the environment, for the clause that is being compiled */
   let stored = new Set<Var>();
 
@@ -495,6 +494,22 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       c.set(G.h, s.h);
       xs.forEach((x, i) => c.store(c.i(at.args), x, 4 * i));
       c.ret(c.i(3));
+    } else if (keyOf(call) === '$shift/1') {              // no room: the call of shift/1 is made again, and its heap test collects
+      c.set(G.h, s.h);
+      const result = c.call(taken.shift, xs[0]), again = c.cold(() => c.label('again'));
+      c.branchOut(c.eq(result, 3), collect ? again : full);
+      if (collect) cold.push(() => { c.bind(again); collectNext(c, c.word(at.tables + TABLES.need)); c.set(G.h, s.h); jump(c, preds.get(keyOf(r.head))!.func, ...lead(s.h), xs[0]); });
+      c.need(result, fail);
+      jumpTo(c, c.get(G.cp), contSig, ...lead(c.get(G.h)));
+    } else if (keyOf(call) === '$resume/1') {
+      c.set(G.h, s.h);
+      const left = c.call(taken.resume, xs[0]), go = c.label('go'), guarded = c.label('guarded');
+      c.branchOut(c.eq(left, 2), fail);
+      c.branch(left, guarded, go);
+      c.bind(guarded);
+      if (preds.has('$guarded/1')) jump(c, preds.get('$guarded/1')!.func, ...lead(s.h), left); else c.b.unreachable();
+      c.bind(go);
+      jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
     } else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...given(c, xs));
   }
   /** the words of the environment that hold a value when chunk k begins, and that it or a later one reads */
@@ -504,8 +519,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   }
   const continuations = (pred: Predicate) => pred.rules.forEach(r => r.next.forEach((slot, i) => {
     const k = i + 1;
-    live.set(slot, { arity: 0, live: alive(r, k), raw: r.level === undefined ? [] : [4 * (r.level + 1)] });
-    define(p.index(continuation(pred, r, k)), (c, fail, full, params) => {
+    const name = continuation(pred, r, k), words = alive(r, k);
+    if (captures && words.length > 254) throw new SourceError(`${pred.key}: ${words.length} variables of a clause are needed behind a call. In a program with shift/1 or tables these can be 254`, r.at);
+    live.set(slot, { arity: 0, live: words, raw: r.level === undefined ? [] : [4 * (r.level + 1)], frame: captures ? frameOf(name, r, k, words.length, symbols) : undefined });
+    define(p.index(name), (c, fail, full, params) => {
       if (stress) c.set(G.max, c.i(0));                   // the next call collects, also behind a collection that a return has made
       const e = c.get(G.e), b0 = r.level === undefined ? c.i(0) : c.load(e, -4 * (r.level + 1));
       const s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(), b0 };
@@ -687,7 +704,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   if (collect) collector(p, rt, at, { collect: reclaim, query: query.length, full: out.full, first, stress, watch }); else p.define(reclaim, b => b.ret(b['i32.const'](0)));
   live.set(p.tableIndex('$answer'), { arity: 0, live: [], raw: [] });
   if (needs) p.datas.push(...tables(symbols, slots, at, needs === 'texts'));
-  close(slotTable(live, p.table.length, at.info, stress));
+  if (captures) p.datas.push({ at: at.tables + TABLES.slots, bytes: new Uint8Array(new Int32Array([p.table.length]).buffer) });
+  close(slotTable(live, p.table.length, at.info, stress, captures));
   const { module, ir, features, names } = p.finish();
   ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   return { program: { module, ir, features }, symbols, query, unknown: [...unknown], names: { functions: names, slots: p.table }, at };

@@ -4,7 +4,7 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { mid, MidControl } from '@go-go-golems/ctk-mid';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { INT } from './cells.ts';
+import { BAR, INT } from './cells.ts';
 import type { Clause } from './cells.ts';
 
 const PAGE = 65536;
@@ -51,7 +51,12 @@ export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
  * runs and began last; the next free row of the symbol table and the next free text (names.ts); whether the texts are in their
  * buckets; and up to 255 arguments of a call.
  */
-export const WORDS = { error: 16, noted: 20, side: 24, want: 28, collections: 32, findall: 36, nextRow: 40, nextText: 44, indexed: 48, args: 64 };
+export const WORDS = { error: 16, noted: 20, side: 24, want: 28, collections: 32, findall: 36, nextRow: 40, nextText: 44, indexed: 48, args: 64, tables: 1088 };
+/**
+ * The words behind the arguments, for capture.ts: the bytes that a function has not found in the heap; the variable of reset/3 for
+ * the rest; and the number of table slots.
+ */
+export const TABLES = { need: 0, rest: 4, slots: 8 };
 /**
  * A findall/3 that runs, in the side area: the one around it; the end of its answers; where the end of their list has to be
  * written; and the list. The area begins with the first two words for the program itself.
@@ -137,8 +142,21 @@ export class Emit extends MidControl {
 }
 
 /** An address as an integer of the program, and back. It is a multiple of 4 below 2 ** 30, so nothing is lost. */
-export const boxed = (c: Emit, a: V): V => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(INT));
+export const boxed = (c: Emit, a: V, kind = INT): V => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(kind));
 export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, c.i(2)), c.i(-4));
+
+/**
+ * A word of the kind BAR is an address like those of `boxed`, and the area of the address says what it is. 0 is CUT. Below the heap
+ * it is the number of a variable (tables.ts). In the heap it is free. In the choice area it is a barrier, if the program can take
+ * goals out of the stacks; the barriers of other programs are integers.
+ */
+export const isBarrier = (c: Emit, x: V, at: { readonly choice: number }): V => c.b['i32.and'](c.eq(c.b['i32.and'](x, c.i(15)), BAR), c.b['i32.ge_u'](x, c.i(at.choice << 2)));
+
+/** the first word behind the newest environment and everything that the newest choice point protects */
+export function room(c: Emit): V {
+  const e = c.add(c.get(G.e), ENV.size), b = c.load(c.get(G.b), CHOICE.env);
+  return c.b.select(e, b, c.b['i32.gt_u'](e, b));
+}
 
 /** `unify` is defined in walk.ts */
 export interface Runtime { deref: number; unify: number; undo: number }

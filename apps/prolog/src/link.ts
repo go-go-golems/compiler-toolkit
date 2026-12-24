@@ -57,15 +57,19 @@ export function link(clauses: readonly Clause[], goals: readonly Term[], { libra
       if (naming) keys.forEach((_, name) => offer(name));
     }
     if (NAMING.has(key) && !naming) { naming = true; keys.forEach((_, name) => offer(name)); }
+    if (key === '$resume/1') resumes = true;
+    if (key === '$shift/1') mention(con('call_continuation'));       // the name of what it makes
     if (!isCall(g) || LEAVES.has(key)) return g;
     if (sources.has(key)) { reach(key); return g; }
     const { name, arity } = split(key);
     unknown.add(key);
     return cmp('$throw', cmp('error', cmp('existence_error', con('procedure'), cmp('/', con(name), con(arity))), variable('_')));
   };
-  let auxiliaries = 0;
+  let auxiliaries = 0, resumes = false;
   reach(keyOf($query));
-  for (let key = work.shift(); key !== undefined; key = work.shift()) for (const { head, body, at } of sources.get(key)!) {
+  /** What `$resume` puts back may have been inside of a catch/3, which is called again then. */
+  const guard = () => { if (resumes && predicates.has('$catch/4') && !predicates.has('$guarded/1')) { callable.add('$again/1'); ['$again/1', '$guarded/1'].forEach(reach); } };
+  for (let key = work.shift(); key !== undefined; guard(), key = work.shift()) for (const { head, body, at } of sources.get(key)!) {
     const more: Clause[] = [], all = [{ head, body: plain(body, more, () => '$or' + ++auxiliaries) }, ...more];
     for (const c of more) predicates.set(keyOf(c.head), []);
     for (const { head, body } of all) {

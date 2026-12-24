@@ -79,3 +79,41 @@ The coordinator reviewed the guide while I began to build. One mistake would hav
 
 ### Code review instructions
 - Sections 4.4, 6.3, 8.1 and 9.2 of the guide.
+
+## Step 3: reset/3 and shift/1
+
+A goal can now be taken out of the stacks as a term and put back: `src/capture.ts`, with `reset/3`, `shift/1` and `call_continuation/1` in the library. The six programs of Interactive 16.3 and twelve more questions have the answers of the textbook's machine in four ways to run them, one of which collects at every call. 25 random programs have the same answers when a goal asks a handler for facts and when it calls them.
+
+The design held. Two mistakes were in the code, one difference to the textbook was in the design, and the first version of the tests was too slow.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** Build the first part of the order of work, without the store.
+
+**Inferred user intent:** Goals that wait for rows need exactly this: their rest as a term.
+
+**Commit (code):** with this entry
+
+### What I did
+- `src/capture.ts`: `$measure` finds the `reset/3` and counts the bytes, `$frames` writes the list, `$shift` joins both, `$resume` puts frames back, `$cuts` says whether a goal has a cut that reaches out of it.
+- The records of the slot table have six words in front (kind, size, level, a, b, functor), only in programs that can capture.
+- Barriers are words of the kind `1111` in such programs. `isBarrier` in `machine.ts` has the ranges of this kind.
+- `test/reset.test.ts`: one program with a table of questions, asked by one query. The textbook's machine gets the same text.
+
+### What didn't work
+- `refused: block value14 already ends with jump: b.at(another block) first`: in a loop body I wrote `[c.add(q, 4), c.bind(next)[0]]`, and the first element was emitted before the block of the second one began.
+- `error existence_error(procedure,call_continuation/1)`: the term that `$shift` makes names a predicate that no clause mentions, so it was not linked. `link.ts` now mentions it when `$shift/1` is reached.
+- `batch node …` did not end after 120 s, without output. `batch --list` showed four jobs of all agents, so mine was in line. I stopped it. Short runs go directly now, and long ones through `batch`.
+- The first version of the test file compiled every goal four times: 36 s, and 105 s with `TK_CHECKS=1`. One program with 18 questions takes 12 s and 46 s.
+- `shift/1` inside of `findall/3` without any `reset/3` had the error `permission_error(capture,goal,findall/3)`. The textbook has `existence_error('reset/3', Ball)`, and that is right: there is no `reset/3`. `$measure` stopped at the first `findall/3`. It remembers it now, and has the permission error only if a `reset/3` behind it takes the ball.
+
+### What I learned
+- The textbook runs `findall/3` in a machine of its own. There a `shift/1` inside of `findall/3` never finds a `reset/3` outside, and always has `existence_error`. Here the error names the reason.
+
+### What was tricky to build
+- A ball that does not fit must leave no trace. `$measure` sets HB to the top of the heap before `$unify`, so every variable that gets a value is on the trail, and `$undo` can reset them.
+
+### Code review instructions
+- `$measure` and `$resume` in `src/capture.ts`.
+- `node --conditions=ctk-source --stack-size=4000 --test test/reset.test.ts` in `apps/prolog`: 4 tests pass, with and without `TK_CHECKS=1`.

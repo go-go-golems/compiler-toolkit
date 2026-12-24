@@ -31,6 +31,9 @@ export const EXTRAS: Readonly<Record<string, string>> = {
   'forall/2': 'Has the second goal an answer for every answer of the first one?',
   'msort/2': 'Sort a list in the standard order, and keep all elements.',
   'print/1': 'The same as writeq/1.',
+  'reset/3': 'Run a goal. If it calls shift/1 with a term that can be made equal to the second argument, go on here at once. The third one is then what is left of the goal, and 0 if there was no shift/1.',
+  'shift/1': 'Go on behind the reset/3 that takes this term. To call its third argument goes on here.',
+  'call_continuation/1': 'Go on with what reset/3 has taken out of a goal.',
 };
 /** What a program can call without defining it, with one line about each. Only the EXTRAS can be defined again. */
 export const SUMMARIES: Readonly<Record<string, string>> = {
@@ -148,6 +151,13 @@ findall(T, G, L) :- '$side'(S), '$findall'(T, G, L, S).
 '$findall'(T, G, _, S) :- call(G), '$push'(T, S), fail.
 '$findall'(_, _, L, S) :- '$ask'(S), '$collected'(L, S).
 '$collected'(L, S) :- '$answers'(R, S), L = R.
+
+reset(G, B, R) :- '$reset'(G, B, R).
+'$reset'(G, B, R) :- call(G), '$needs'(B), R = 0.
+shift(B) :- '$shift'(B).
+call_continuation(L) :- '$resume'(L).
+'$again'(L) :- '$resume'(L).
+'$guarded'(['$catch'(C, R)|L]) :- catch('$again'(L), C, R).
 
 X = X.
 true.

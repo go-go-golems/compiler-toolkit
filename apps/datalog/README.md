@@ -106,6 +106,32 @@ Two kinds of components start again more often. One with a rule that ignores a b
 
 `npm run -s example:distances -w apps/datalog` runs these rules in both databases and shows what each batch changes and which components run.
 
+## Count and add up
+
+```js
+const trips = datalog.open(datalog.compiler(`
+  node(a). node(b). node(z). road(a,b,5). road(a,c,5). road(b,c,1).
+  length(X, sum(W))   :- road(X, Y, W).
+  degree(X, count(Y)) :- road(X, Y, W).
+  degree(X, sum(0))   :- node(X).
+`).get('program'));
+console.log(trips.relation('length').rows()); // [ [ 'a', 10n ], [ 'b', 1n ] ]
+console.log(trips.relation('degree').rows()); // [ [ 'a', 2n ], [ 'b', 1n ], [ 'z', 0n ] ]
+trips.apply(b => b.insert('road', 'a', 'd', 2n).remove('road', 'b', 'c', 1n));
+console.log(trips.changes('length')); // { added: [ [ 'a', 12n ] ], removed: [ [ 'b', 1n ], [ 'a', 10n ] ] }
+```
+
+**`sum(C + W)`** and **`count(Y)`** stand in the last column of a head, too. The relation keeps one row for each combination of the other columns, the key. Its value is the sum over all matches of all rules that give this key. A match is one way to choose a row for each goal that is not negated. `count(Y)` adds 1 for each match, and `Y` has to have a value. Four things follow:
+
+- Equal values count each time: `length` of a is 5 + 5. To count different values, write a relation that has each of them once: `to(X, Y) :- road(X, Y, W).` and `next(X, count(Y)) :- to(X, Y).`
+- A join multiplies. `tagged(X, count(Y)) :- road(X, Y, W), tag(Y, T).` counts a road once for each tag of its end, so two roads to a place with three tags give 6. Write the pairs first: `goes(X, Y) :- road(X, Y, W), tag(Y, T).` and `tagged(X, count(Y)) :- goes(X, Y).` give the places that a leads to and that have a tag.
+- A key without a match has no row. A second rule with `sum(0)` gives it one, as for `z` above.
+- Rules of one relation add up, and they may mix `count` and `sum`, but not with `min` or `max`.
+
+What is added up has to be finished: `t depends on its own sum, through t` refuses a relation that needs its own sum. In linear memory only the sum itself has to fit, not every sum on the way to it.
+
+An update adds the matches that are new and takes away those that are gone. One more road from a changes one key and looks at no other road, however many a has. If a sum is the same in the end, the components behind it do not run.
+
 ## Inspect and edit the compiler
 
 ```js
@@ -159,7 +185,7 @@ some.apply(b => b.insert('question', 'x'));
 console.log(some.changes(answersOf(question)).added); // [ [ 'x', 'y' ] ]
 ```
 
-A negated relation and one with best values are derived completely, with everything that they read. A question saves work only in front of them.
+A negated relation and one with best values or sums are derived completely, with everything that they read. A question saves work only in front of them.
 
 ## Updates in linear memory
 
@@ -195,8 +221,8 @@ console.table(linear.report.relations); // name, rows, dead, room
 ```text
 fact   = groundAtom "."
 rule   = head ":-" goal { "," goal } "."
-head   = atom | predicate "(" { term "," } best ")"
-best   = ( "min" | "max" ) "(" term { "+" term } ")"
+head   = atom | predicate "(" { term "," } last ")"
+last   = ( "min" | "max" | "sum" ) "(" term { "+" term } ")" | "count" "(" term ")"
 goal   = [ "not" ] atom
 atom   = predicate "(" term { "," term } ")"
 term   = Variable | symbol | signedInteger | quotedString
@@ -205,8 +231,8 @@ term   = Variable | symbol | signedInteger | quotedString
 - Predicates and symbols begin with a lowercase ASCII letter. Variables start with uppercase. Remaining characters are letters, digits or underscores. `%` introduces a line comment.
 - Symbols are bare JavaScript strings. Quoted strings use JSON escaping in Datalog and `datalog.string(text)` in JavaScript. Signed decimal integers use `bigint` or `datalog.integer(decimalText)`. These three domains stay distinct in joins.
 - Predicate arities must be consistent and positive. Each variable of a rule must occur in a goal that is not negated. A repeated variable constrains all its occurrences to the same value.
-- `not`, `min` and `max` are ordinary names everywhere else: `not(X)` is an atom.
-- Rules are function-free. Apart from the sums in `min` and `max` there is no arithmetic, and there are no comparisons, other aggregates or term constructors. Facts define inputs, and derived predicates start from the conclusions of rules. The keys of all relations stay finite within a batch.
+- `not`, `min`, `max`, `sum` and `count` are ordinary names everywhere else: `not(X)` is an atom.
+- Rules are function-free. Apart from the operands of `min`, `max` and `sum` there is no arithmetic, and there are no comparisons, other aggregates or term constructors. Facts define inputs, and derived predicates start from the conclusions of rules. The keys of all relations stay finite within a batch.
 
 ## What the executor does
 
@@ -215,6 +241,8 @@ term   = Variable | symbol | signedInteger | quotedString
 [Insertion](src/incremental.ts) starts with a delta of changed external inputs, so a new edge can join paths from earlier batches. When a match is gone, because a row that it reads is gone or a relation that it negates has a new one, [the repair](src/repair.ts) looks for another match for its row. It may only use rows that are lower, which means found earlier. So rows in a cycle cannot hold each other, and each needs a derivation from outside. Before the first removal, the order of the rows in the tables says which are lower, and nothing else is stored. Until all rows that have to go are known, the tables do not change. So a repair can give up at any time, and then the database clears the component and recomputes it. Only actual output changes activate downstream consumers.
 
 Read `db.report` for the version, materialized row count, peak logical rows and per-component work. Peak rows include both old and replacement tables during a rebuild. This is a tuple count, not a memory estimate. Each component reports its mode (`initial`, `insert`, `repair` or `rebuild`), recursive rounds, scans, probes, index builds, candidates visited, head tuples attempted and novel tuples. During a rebuild novel tuples include previously supported rows that were rederived. After a repair, and after one that gave up, `repair` holds the matches that were lost, the rows that were searched for and read, and the rows taken out and put back. Use `changes` for the observable difference.
+
+For a relation with sums the database also keeps the number of matches behind each row, because a sum of 0 and a key without a match are different things. New matches are added and lost ones subtracted, both before the new rows are made. Nothing has to be searched for: a match that is gone takes away exactly what it has brought.
 
 In linear memory nobody overwrites a row. A component that starts again leaves its rows behind, and each other row that dies has a word that says for which versions. So a repair that gives up and a batch that fails have nothing to undo. [The comment in mid.ts](src/mid.ts) shows this and the marks between the rows.
 

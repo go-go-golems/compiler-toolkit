@@ -28,6 +28,11 @@ test('random batches with best values: also those that fail, and sums that are t
   assert.ok(batches > 150 && removed > 40 && matches > 4000 && failed > 10 && large > 0);
 });
 
+test('random batches with count and sum, also over relations that start again', () => {
+  const { batches, removed, 'sums again': again, restarts } = compare(10, 50, { sums: true, not: true });
+  assert.ok(batches === 200 && removed > 100 && again > 20 && restarts > 100, JSON.stringify({ batches, removed, again, restarts }));
+});
+
 test('dead rows are left behind when a relation is full, or before a batch when they are most of many rows', () => {
   const lonely = (nodes: number, rows: LowerOptions['rows']) => withMid(datalog.compiler(Array.from({ length: nodes }, (_, i) => `f(${i}).`).join(' ') + ' p(X) :- f(X), not c(X).', s => s.input('c', 1)), { rows }).get('mid');
   const told = (db: LinearDatabase, name = 'p') => { const { rows, dead, room } = db.report.relations.find(r => r.name === name)!; return [rows, dead, room, db.report.restarts]; };

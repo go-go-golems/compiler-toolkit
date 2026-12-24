@@ -61,6 +61,7 @@ interface Version {
   /** False from the moment when a batch begins in the instance. If the batch fails, only the rows of this version are good. */
   clean: boolean;
 }
+type Told = readonly [name: string, row: Row, number: number];
 interface Edit { readonly id: number; readonly words: readonly number[]; readonly present: boolean }
 
 function start(lowered: Lowered, { engine = 'wasm', plan }: LinearOptions): Instance {
@@ -106,13 +107,18 @@ export class LinearDatabase {
     [this.#version, this.#report] = this.#materialize(this.#empty(lowered), 0, facts);
   }
   get report() { return this.#report; }
-  /** What a repair relies on: the number of matches of each group, and the height of each row in a recursive one. For tests. */
-  get past(): readonly { readonly matches: number; readonly heights: readonly (readonly [name: string, row: Row, height: number])[] }[] {
+  /** What a repair relies on: the number of matches of each group, the height of each row in a recursive one, and the matches in each sum. For tests. */
+  get past(): readonly { readonly matches: number; readonly heights: readonly Told[]; readonly sums: readonly Told[] }[] {
     const { instance: { lowered: { groups = [], relations }, memory }, now, kept } = this.#version;
-    return groups.map(({ predicates }, g) => ({ matches: kept[g][0], heights: predicates.flatMap(name => {
+    const told = (names: readonly string[], number: (area: Area, r: number) => number) => names.flatMap(name => {
       const area = relations.find(r => r.name === name)!, rows = [...valid(memory, area, now[area.id])];
-      return this.#read(memory, area, rows).map((row, k) => [name, row, area.ranks === undefined ? rows[k] + 1 : word(memory, area.ranks, rows[k])] as const);
-    }) }));
+      return this.#read(memory, area, rows).map((row, k) => [name, row, number(area, rows[k])] as const);
+    });
+    return groups.map(({ predicates }, g) => ({
+      matches: kept[g][0],
+      heights: told(predicates, ({ ranks }, r) => ranks === undefined ? r + 1 : word(memory, ranks, r)),
+      sums: told(predicates.filter(name => relations.some(r => r.name === name && r.numbers !== undefined)), ({ numbers }, r) => Number(memory.getBigInt64(numbers! + 8 * r, true))),
+    }));
   }
   relation(name: string): Snapshot {
     const { area, now, memory } = this.#area(name);
@@ -120,8 +126,8 @@ export class LinearDatabase {
     return Object.freeze({ name, size: now.size, rows: () => rows ??= this.#read(memory, area, valid(memory, area, now)) });
   }
   changes(name: string): Changes {
-    const { area, before, now, memory } = this.#area(name), { links, rows, arity, best } = area, again = new Set<number>();
-    const same = (r: number, s: number) => !best || word(memory, rows, arity * r + arity - 1) === word(memory, rows, arity * s + arity - 1);
+    const { area, before, now, memory } = this.#area(name), { links, rows, arity, aggregate } = area, again = new Set<number>();
+    const same = (r: number, s: number) => !aggregate || word(memory, rows, arity * r + arity - 1) === word(memory, rows, arity * s + arity - 1);
     const added = [...valid(memory, area, now, Math.max(now.base, before.end))].filter(r => {
       const old = links === undefined ? -1 : word(memory, links, r) - 1;
       if (old < before.base || !lives(memory, area, old, before.end) || !same(r, old)) return true;
@@ -179,13 +185,14 @@ export class LinearDatabase {
       copy(old.rows, area.rows, area.arity);
       next.call('restore ' + name, size);
       if (area.ranks !== undefined) copy(old.ranks!, area.ranks, 1);
+      if (area.numbers !== undefined) copy(old.numbers!, area.numbers, 2);
     }
     next.lowered.groups?.forEach(({ at }, g) => words(next.memory, at, 2).set(kept[g]));
     return next;
   }
   /** Has a rule failed, and why? The messages are those of the database, where both can fail. */
   #failure({ lowered: { relations }, call }: Instance): Error | undefined {
-    const code = relations.some(r => r.best) ? call('fault') : 0;
+    const code = relations.some(r => r.aggregate) ? call('fault') : 0;
     if (!code) return;
     const relation = relations[(code >> 1) - 1], value = this.#constants.value(call('word'));
     if (code & 1) return tooLarge(relation.name, 'a sum');

@@ -4,7 +4,7 @@ import type { Row } from './parser.ts';
 import type { Component } from './components.ts';
 import type { Program, Schedule } from './plan.ts';
 import { Relation, difference, tupleKey } from './relation.ts';
-import { evaluate, relationOf } from './execute.ts';
+import { Tally, evaluate, relationOf } from './execute.ts';
 import type { Back, Change, ComponentWork, Frontier, Mode, Past, Repair } from './execute.ts';
 import { ROW, rank, retract } from './repair.ts';
 
@@ -37,8 +37,8 @@ type Edits = Map<number, Map<string, { present: boolean; row: Row }>>;
 
 /** Before the first row. Heights are only made for a repair: most of the time, the order of the rows in the tables is enough. */
 function begin({ predicates, recursive, repairable }: Component): Past {
-  const order = !recursive || !repairable ? undefined : predicates.length === 1 ? 'rows' : predicates.some(p => p.best) ? undefined : [];
-  return { matches: 0, top: 0, order };
+  const order = !recursive || !repairable ? undefined : predicates.length === 1 ? 'rows' : predicates.some(p => p.aggregate) ? undefined : [];
+  return { matches: 0, top: 0, order, ...predicates[0].aggregate === 'sum' && { sums: new Map() } };
 }
 const empty = new Relation();
 const total = (frontier: Frontier) => [...frontier.values()].reduce((sum, rows) => sum + rows.size, 0);
@@ -59,7 +59,7 @@ export class Database {
     this.#repair = repair;
     this.#past = program.plans.map(({ component }) => begin(component));
     this.#editor = new Editor(program.bound.predicates);
-    this.#tables = program.bound.predicates.map(p => new Relation(p.best));
+    this.#tables = program.bound.predicates.map(p => new Relation(p.aggregate));
     for (const { predicate, row } of program.bound.facts) this.#tables[predicate.id].add(row);
     this.#report = this.#materialize(0);
   }
@@ -137,9 +137,10 @@ export class Database {
       const found: Frontier = new Map(), lost: Frontier = new Map(), prior = new Map<number, Relation>();
       const size = predicates.reduce((sum, { id }) => sum + tables[id].size, 0);
       let past = this.#past[i], mode: Mode = edits ? 'insert' : 'initial', back: Back | undefined, repair: Repair | undefined;
+      let tally = past.sums && new Tally();
       // Rows that are gone take matches away, and so do new ones that a rule negates.
       if (edits && (read.some(p => removed.has(p.id)) || negated.some(p => added.has(p.id)))) {
-        const tried = this.#retract(schedule, past, { added, removed }, size);
+        const tried = this.#retract(schedule, past, { added, removed }, size, tally);
         repair = tried?.repair;
         mode = tried?.gone ? 'repair' : 'rebuild';
         back = tried?.back;
@@ -148,13 +149,14 @@ export class Database {
       if (mode === 'rebuild') {
         // Clear every member of the affected SCC together. Keeping even one
         // stale relation could supply a seed for a cycle with no external proof.
-        for (const { id, best } of predicates) {
+        for (const { id, aggregate } of predicates) {
           const table = tables[id];
           prior.set(id, table);
           undo.push(() => { tables[id] = table; });
-          tables[id] = new Relation(best);
+          tables[id] = new Relation(aggregate);
         }
         past = begin(component);
+        if (tally) tally = new Tally();
         if (component.recursive && component.repairable && !past.order) past.heights = new Map();
       } else {
         restore(found, lost);
@@ -169,7 +171,8 @@ export class Database {
         else if (mode === 'insert' && total(lost)) was.order = undefined;
         if (mode !== 'rebuild') for (const rows of found.values()) for (const row of rows.rows()) was.heights?.delete(row);
       });
-      const work = evaluate(schedule, tables, mode, { added, removed }, found, lost, past, back);
+      const work = evaluate(schedule, tables, mode, { added, removed }, found, lost, past, back, tally);
+      if (tally) { const { sums } = past, done = tally; undo.push(() => done.count(sums!, -1)); }
       past.matches += work.attempts - (mode === 'repair' ? repair!.matches : 0);
       components.push(repair ? Object.freeze({ ...work, repair }) : work);
       // Only at the end of a batch: until then the rows can come back.
@@ -194,7 +197,7 @@ export class Database {
   }
 
   /** Which rows of a group of `size` rows have to go? Undefined if it cannot be repaired. Without `gone`, that would cost too much. */
-  #retract(schedule: Schedule, past: Past, change: Change, size: number) {
+  #retract(schedule: Schedule, past: Past, change: Change, size: number, tally?: Tally) {
     const { read, recursive, repairable } = schedule.component;
     if (!repairable || !this.#repair || recursive && !past.heights && !past.order) return undefined;
     // To compute the group again, its inputs are read, each match is found, and each row is stored.
@@ -204,7 +207,7 @@ export class Database {
       if (recursive && !past.heights) Object.assign(past, rank(schedule, this.#tables, past.order!), { order: undefined });
       return past.heights;
     };
-    const { gone, back, ...work } = retract(schedule, this.#tables, change, ranks, again * this.#repair);
+    const { gone, back, ...work } = retract(schedule, this.#tables, change, ranks, again * this.#repair, tally);
     return { gone, back, repair: Object.freeze({ ...work, out: gone?.length ?? 0, back: back?.length ?? 0 }) };
   }
 }

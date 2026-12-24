@@ -1,4 +1,4 @@
-import type { Best, Row, Value } from './parser.ts';
+import type { Aggregate, Row, Value } from './parser.ts';
 
 // Prefix each field with a domain tag and its length in UTF-16 code units.
 // Arbitrary quoted strings may include digits, separators or unpaired surrogates.
@@ -38,32 +38,33 @@ const last = (row: Row) => row[row.length - 1] as bigint;
 // To build a key costs more than to look it up. So who has the key of a row
 // passes it on, and a new row has the same one in every relation it is put in.
 export class Relation {
-  readonly best: Best | undefined;
+  readonly aggregate: Aggregate | undefined;
   readonly #rows = new Map<string, Row>();
   readonly #indexes = new Map<string, Index>();
-  constructor(best?: Best) { this.best = best; }
+  constructor(aggregate?: Aggregate) { this.aggregate = aggregate; }
   get size() { return this.#rows.size; }
   rows() { return this.#rows.values(); }
   /** the rows with their keys */
   entries() { return this.#rows.entries(); }
-  /** What a row is found by: all columns, or without the best value. */
-  keyOf(row: Row): string { return prefixKey(row, this.best ? row.length - 1 : row.length); }
+  /** What a row is found by: all columns, or without an aggregate. */
+  keyOf(row: Row): string { return prefixKey(row, this.aggregate ? row.length - 1 : row.length); }
   /** the stored object of exactly this row */
   get(row: Row, key = this.keyOf(row)): Row | undefined {
     const found = this.#rows.get(key);
-    return found && this.best && last(found) !== last(row) ? undefined : found;
+    return found && this.aggregate && last(found) !== last(row) ? undefined : found;
   }
   /** exactly this row */
   has(row: Row, key = this.keyOf(row)): boolean { return this.get(row, key) !== undefined; }
-  /** With a best value: the row whose place a better one would take. */
-  holder(key: string): Row | undefined { return this.best && this.#rows.get(key); }
+  /** With an aggregate: the row whose place another one would take. */
+  holder(key: string): Row | undefined { return this.aggregate && this.#rows.get(key); }
   /** this row or a better one: a rule that finds it has found nothing new */
   covers(row: Row, key = this.keyOf(row)): boolean {
     const found = this.#rows.get(key);
-    return found !== undefined && !(this.best && (this.best === 'min' ? last(row) < last(found) : last(row) > last(found)));
+    if (!found || !this.aggregate) return found !== undefined;
+    return this.aggregate === 'min' ? last(row) >= last(found) : this.aggregate === 'max' ? last(row) <= last(found) : last(row) === last(found);
   }
 
-  /** False if the relation covers the row. A better one takes the place of its holder. */
+  /** False if the relation covers the row. Otherwise it takes the place of its holder. */
   add(row: Row, key = this.keyOf(row)): boolean {
     if (this.covers(row, key)) return false;
     const holder = this.holder(key);
@@ -83,7 +84,7 @@ export class Relation {
       if (!bucket.size) index.buckets.delete(key);
     }
   }
-  /** The row that starts with the first `columns` of these values: all of them, or all but a best one. No index is needed. */
+  /** The row that starts with the first `columns` of these values: all of them, or all but an aggregate. No index is needed. */
   starting(values: Row, columns: number): Row | undefined { return this.#rows.get(prefixKey(values, columns)); }
   probe(columns: readonly number[], values: Row, work: { indexBuilds: number }): Iterable<Row> {
     const layout = columns.join(',');
@@ -99,9 +100,9 @@ export class Relation {
 }
 
 export function difference(left: Relation, right: Relation): Relation {
-  const result = new Relation(left.best);
-  // Lost rows are kept without `best`, because a relation can lose several rows of one key.
-  const same = left.best === right.best;
+  const result = new Relation(left.aggregate);
+  // Lost rows are kept without `aggregate`, because a relation can lose several rows of one key.
+  const same = left.aggregate === right.aggregate;
   for (const [key, row] of left.entries()) if (!right.has(row, same ? key : undefined)) result.add(row, key);
   return result;
 }

@@ -26,8 +26,8 @@ test('min and max keep the last column of a head, and take integers', () => {
   const sum = (head: string) => { const { sum, variables } = compile(`p(X, ${head}) :- w(X, Y, C).`).get('bound').rules[0]; return sum!.of.map(x => typeof x === 'number' ? variables[x] : x); };
   assert.deepEqual([sum('min(C)'), sum('max(C + C)'), sum('min(C+1)'), sum('min(C + -1)'), sum('min(-1 + C + 2)'), sum('min(7)')], [['C'], ['C', 'C'], ['C', 1n], ['C', -1n], [-1n, 'C', 2n], [7n]]);
   // `min` and `max` are words of the language only before a parenthesis in a head
-  assert.deepEqual(compile('min(a). max(min) :- min(X).').get('bound').predicates.map(p => [p.name, p.best]), [['c', undefined], ['f', undefined], ['w', undefined], ['min', undefined], ['max', undefined]]);
-  assert.deepEqual(compile('p(max(C)) :- w(X, Y, C).').get('bound').predicates.at(-1), { id: 3, name: 'p', arity: 1, input: false, best: 'max' });
+  assert.deepEqual(compile('min(a). max(min) :- min(X).').get('bound').predicates.map(p => [p.name, p.aggregate]), [['c', undefined], ['f', undefined], ['w', undefined], ['min', undefined], ['max', undefined]]);
+  assert.deepEqual(compile('p(max(C)) :- w(X, Y, C).').get('bound').predicates.at(-1), { id: 3, name: 'p', arity: 1, input: false, aggregate: 'max' });
 });
 
 test('while a best value can still change, a rule may only add to it, for the same kind of best value', () => {

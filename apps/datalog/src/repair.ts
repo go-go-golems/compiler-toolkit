@@ -6,7 +6,7 @@ import { noInteger } from './resolve.ts';
 import type { JoinStep, Plan, Schedule } from './plan.ts';
 import type { Relation } from './relation.ts';
 import { emptyWork, equal, relationOf } from './execute.ts';
-import type { Back, Change, Frontier, Past } from './execute.ts';
+import type { Back, Change, Frontier, Past, Tally } from './execute.ts';
 
 // The weights are about right for both databases: a repair was between 1.2 and 4.9 times as expensive as its estimate
 // without HERE in linear memory, and about twice in the middle.
@@ -68,8 +68,9 @@ interface Held { readonly id: number; readonly row: Row; readonly key: string; r
  * Which rows have to go? Nothing in the tables changes here. They have the new rows of other groups already, and not the
  * lost ones. `gone`: the rows of this group that go. `back`: for those of them that have another match, the row to put
  * back. Without `gone`, the work would have been more than `limit`.
+ * In a relation of sums, no row has to be searched for: `tally` gets the lost matches, and that is all.
  */
-export function retract(schedule: Schedule, tables: readonly Relation[], { added, removed }: Change, ranks: () => Map<Row, number> | undefined, limit: number) {
+export function retract(schedule: Schedule, tables: readonly Relation[], { added, removed }: Change, ranks: () => Map<Row, number> | undefined, limit: number, tally?: Tally) {
   const { variants, negated, checks, component: { predicates } } = schedule, work = emptyWork(), members = new Set(predicates.map(p => p.id));
   const fresh = new Map([...added].map(([id, rows]) => [id, new Set(rows.rows())] as const));
   // `out` has the rows of `gone`, and `followed` those of them whose matches have been followed.
@@ -97,8 +98,8 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
       }
       const { atom, key, writes, absent } = steps[pc], { from, except } = reads[pc], values = key.map(i => read(atom.args[i]));
       for (const table of from) {
-        // With all columns known, or all but a best value, no index is needed. It would cost a text key for each row.
-        const columns = atom.args.length - (table.best ? 1 : 0), one = key[columns - 1] === columns - 1 ? table.starting(values, columns) : null;
+        // With all columns known, or all but an aggregate, no index is needed. It would cost a text key for each row.
+        const columns = atom.args.length - (table.aggregate ? 1 : 0), one = key[columns - 1] === columns - 1 ? table.starting(values, columns) : null;
         rows: for (const row of one ? [one] : one === undefined ? [] : key.length ? table.probe(key, values, work) : table.rows()) {
           if (spent >= most) return true;
           spent++;
@@ -140,7 +141,9 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
       isAbsent: (a, row) => !wasThere(a.predicate.id, row) && !(before(a) && tables[a.predicate.id].has(row)),
       found(made) {
         matches++;
-        const key = tables[id].keyOf(made), row = tables[id].get(made, key);
+        const key = tables[id].keyOf(made);
+        if (tally) return tally.add(made, key, -1);
+        const row = tables[id].get(made, key);
         if (row && !known.has(row)) lost({ id, row, key });
       },
     });
@@ -162,9 +165,9 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
   }
   const last = (row: Row) => row[row.length - 1] as bigint;
   const stays = (held: Held) => {
-    const { best } = tables[held.id];
+    const { aggregate } = tables[held.id];
     let yes = false;
-    find(held, heights ? held.height : Infinity, row => yes = !best || last(row) === last(held.row));
+    find(held, heights ? held.height : Infinity, row => yes = !aggregate || last(row) === last(held.row));
     return yes;
   };
 
@@ -172,13 +175,14 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
   for (const plan of variants) if (plan.phase === 'insert' && removed.get(plan.pivot!.predicate.id)?.size) follow(plan, removed, start);
   for (const plan of negated) if (added.get(plan.pivot!.predicate.id)?.size) follow(plan, added, start);
   if (spent >= most) return result();
+  if (tally) return result({ gone });
   heights = ranks();
   for (const held of first) wait(heights ? { ...held, height: heights.get(held.row)! } : held);
   while (heap.size) {
     const height = heap.pop(), delta: Frontier = new Map(), rows = waiting.get(height)!;
     waiting.delete(height);
     for (const held of rows) {
-      if (!stays(held)) { gone.push(held); spent += 2 * ROW; out.add(held.row); relationOf(delta, held.id, tables[held.id].best).add(held.row, held.key); }
+      if (!stays(held)) { gone.push(held); spent += 2 * ROW; out.add(held.row); relationOf(delta, held.id, tables[held.id].aggregate).add(held.row, held.key); }
       if (spent >= most) return result();
     }
     if (!heights || !delta.size) continue;
@@ -191,11 +195,11 @@ export function retract(schedule: Schedule, tables: readonly Relation[], { added
   }
   const back: Back[number][] = [];
   for (const held of gone) {
-    const { best } = tables[held.id];
+    const { aggregate } = tables[held.id];
     let row: Row | undefined;
     find(held, Infinity, made => {
-      if (!row || (best === 'min' ? last(made) < last(row) : last(made) > last(row))) row = made;
-      return !best;
+      if (!row || (aggregate === 'min' ? last(made) < last(row) : last(made) > last(row))) row = made;
+      return !aggregate;
     });
     if (spent >= most) return result();
     if (row) back.push({ id: held.id, row, key: held.key });

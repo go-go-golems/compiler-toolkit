@@ -93,7 +93,7 @@ function variants(rule: Rule, component: Component, strategy: Strategy) {
       });
       steps.push(Object.freeze({ ...candidate, writes: Object.freeze(writes), absent: ready() }));
     }
-    const passes = phase !== 'round' ? [] : plain.filter(a => internal(a) && a.predicate.best && rule.sum?.of.includes(a.args.at(-1)!));
+    const passes = phase !== 'round' ? [] : plain.filter(a => internal(a) && a.predicate.aggregate && rule.sum?.of.includes(a.args.at(-1)!));
     return Object.freeze({ rule, phase, pivot, absent, steps: Object.freeze(steps), passes: Object.freeze(pivot && passes.includes(pivot) ? [pivot] : passes) });
   }
   // Seed rules run once for initial builds and recomputations. Each body

@@ -2,7 +2,7 @@
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { MidControl } from '@go-go-golems/ctk-mid';
 
-const access = { offset: 0, align: 2 };
+const access = { offset: 0, align: 2 }, access64 = { offset: 0, align: 3 };
 interface Rows { readonly arity: number; readonly rows: number }
 
 /** Shorthands for code over arrays of 32-bit words. */
@@ -12,6 +12,11 @@ export class Emit extends MidControl {
   set(global: number, v: V) { this.b['global.set'](v, { global }); }
   load(p: V): V { return this.b['i32.load'](p, access); }
   store(p: V, v: V) { this.b['i32.store'](p, v, access); }
+  /** element k of an array of 64-bit words */
+  get64(base: number, k: V): V { return this.b['i64.load'](this.#at64(base, k), access64); }
+  set64(base: number, k: V, v: V) { this.b['i64.store'](this.#at64(base, k), v, access64); }
+  #at64(base: number, k: V): V { return this.add(this.b['i32.shl'](k, this.i(3)), base); }
+  add64(x: V, y: V): V { return this.b['i64.add'](x, y); }
   add(x: V, y: V | number): V { return this.b['i32.add'](x, typeof y === 'number' ? this.i(y) : y); }
   less(x: V, y: V): V { return this.b['i32.lt_u'](x, y); }
   or(xs: readonly V[]): V { return xs.length ? xs.reduce((x, y) => this.b['i32.or'](x, y)) : this.i(0); }

@@ -15,6 +15,7 @@
 //   better value takes its place, the fate is the number of that row, so a round does not depend on the order in which
 //   it finds its rows. If a repair takes it out, the fate is a number that no row has, just behind the last version.
 // A new row links to the newest one with the same columns from before the batch. So it is known which rows are really new.
+// A sum that changes is a new row, too. It begins with what the old one had, and gets its value when all matches are found.
 //
 // With `repairs`, there are also functions that take rows out one by one, as in repair.ts. The number of a row is its
 // height, or if a recursive group has several relations, its rank: the number of the round that found it.
@@ -54,6 +55,8 @@ export interface Area extends Predicate {
   readonly links?: number;
   /** In a recursive group of several relations: one word for each row, and some match gives it from rows with smaller ones. */
   readonly ranks?: number;
+  /** For sums: 64 bits for each row, how many matches are in it. */
+  readonly numbers?: number;
   /** If its values can improve each other: one word for each row, with the address of the row whose value is a part of its own, or 0. */
   readonly origins?: number;
 }
@@ -77,8 +80,8 @@ export interface Lowered {
 }
 
 interface Index { columns: readonly number[]; heads: number; next: number }
-/** `list`: with `repairs`, the numbers of the rows that the batch has lost so far. */
-interface Table extends Area { fates?: number; links?: number; ranks?: number; origins?: number; list?: number; slots: number; indexes: Map<string, Index> }
+/** `list`: with `repairs`, the numbers of the rows that the batch has lost so far. `totals`: 64 bits for each new sum, until it is finished. */
+interface Table extends Area { fates?: number; links?: number; ranks?: number; numbers?: number; origins?: number; list?: number; totals?: number; slots: number; indexes: Map<string, Index> }
 interface Group { readonly plan: Schedule; readonly g: number; readonly at: number }
 /** The rows from `from` to `to` that one goal reads. */
 interface Reads {
@@ -109,6 +112,7 @@ interface Use {
 /** `insert` variants over empty relations do the work of `seed` variants, unless a rule has nothing but negated goals. */
 const needed = (v: Plan) => v.phase !== 'seed' || !v.steps.length;
 const MOST = 2 ** 31 - 1, MARK = 0xc0000000;
+const isSum = ({ component }: Schedule) => component.predicates[0].aggregate === 'sum';
 
 export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repairs = false }: LowerOptions = {}): Lowered {
   const { bound, plans } = source, { predicates } = bound;
@@ -121,13 +125,13 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     return { ...p, room: size, rows: take(size * p.arity), slots: take(2 * size), indexes: new Map() };
   });
   // Without removals, a group starts again if a relation that it negates changes, or if one that it reads loses a row. So its own can lose rows.
-  const losing = new Set(tables.filter(t => t.best || repairs).map(t => t.id)), starting = new Set<Schedule>(), groups: Group[] = [];
+  const losing = new Set(tables.filter(t => t.aggregate || repairs).map(t => t.id)), starting = new Set<Schedule>(), groups: Group[] = [];
   let queue = 0;
   for (const plan of plans) {
-    const { negated, dependencies, predicates, improves, recursive, repairable } = plan.component, own = predicates.map(p => tables[p.id]);
-    if (repairs || negated.length || dependencies.some(d => losing.has(d.id))) { starting.add(plan); for (const t of own) { losing.add(t.id); t.links = take(t.room); } }
-    if (improves) for (const t of own) if (t.best) t.origins = take(t.room);
-    if (repairs && repairable) {
+    const { negated, dependencies, predicates, improves, recursive, repairable } = plan.component, own = predicates.map(p => tables[p.id]), sums = isSum(plan);
+    if (repairs || sums || negated.length || dependencies.some(d => losing.has(d.id))) { starting.add(plan); for (const t of own) { losing.add(t.id); t.links = take(t.room); } }
+    if (improves) for (const t of own) if (t.aggregate) t.origins = take(t.room);
+    if (repairs && repairable && !sums) {
       if (recursive && own.length > 1) for (const t of own) t.ranks = take(t.room);
       queue = Math.max(queue, own.reduce((n, t) => n + t.room, 0));
     }
@@ -135,13 +139,14 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   }
   for (const id of losing) { tables[id].fates = take(tables[id].room); if (repairs) tables[id].list = take(tables[id].room); }
   if (end % 8) take(1);
+  for (const t of tables) if (t.aggregate === 'sum') { t.numbers = take(2 * t.room); t.totals = take(2 * t.room); }
   const heap = take(2 * queue), groupOf: Readonly<Record<number, Group>> = Object.fromEntries(groups.flatMap(group => group.plan.component.predicates.map(({ id }) => [id, group])));
   const isInside = (plan: Plan, { predicate }: BoundAtom) => groupOf[predicate.id] === groupOf[plan.rule.head.predicate.id];
-  // Can the hash table find the row? It knows all columns, or all but a best value. If a better value has been found that
+  // Can the hash table find the row? It knows all columns, or all but an aggregate. If a better value has been found that
   // is not visible yet, it leads there, and the match is left out. The next round finds one with the better value.
-  const direct = ({ atom: { predicate }, key }: JoinStep) => { const known = predicate.arity - (predicate.best ? 1 : 0); return repairs && key[known - 1] === known - 1; };
+  const direct = ({ atom: { predicate }, key }: JoinStep) => { const known = predicate.arity - (predicate.aggregate ? 1 : 0); return repairs && key[known - 1] === known - 1; };
   const variants = plans.flatMap(s => s.variants.filter(needed));
-  for (const plan of [...variants, ...repairs ? plans.flatMap(s => [...s.negated, ...s.checks]) : []]) for (const step of plan.steps) {
+  for (const plan of [...variants, ...repairs ? plans.flatMap(s => [...s.negated, ...isSum(s) ? [] : s.checks]) : []]) for (const step of plan.steps) {
     const { atom, key } = step, { indexes, room } = tables[atom.predicate.id];
     if (key.length && !indexes.has(key.join()) && !direct(step)) indexes.set(key.join(), { columns: key, heads: take(room), next: take(room) });
   }
@@ -182,12 +187,12 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   const first = (c: Emit, t: Predicate) => losing.has(t.id) ? c.get(base(t)) : c.i(0);
   const valid = (c: Emit, t: Predicate) => {
     const rows = c.b['i32.sub'](c.get(count(t)), first(c, t));
-    return t.best || repairs ? c.b['i32.sub'](rows, c.get(replaced(t))) : rows;
+    return t.aggregate || repairs ? c.b['i32.sub'](rows, c.get(replaced(t))) : rows;
   };
   const dead = (c: Emit, t: Table, r: V, at: V) => c.less(c.add(c.load(c.word(t.fates!, r)), -1), at);
-  /** The columns by which a row is found: with a best value, all others. */
-  const keyOf = (t: Predicate, row: V[]) => t.best ? row.slice(0, t.arity - 1) : row;
-  const bestOf = (c: Emit, t: Table, r: V) => c.column(c.row(t, r), t.arity - 1);
+  /** The columns by which a row is found: with an aggregate, all others. */
+  const keyOf = (t: Predicate, row: V[]) => t.aggregate ? row.slice(0, t.arity - 1) : row;
+  const lastOf = (c: Emit, t: Table, r: V) => c.column(c.row(t, r), t.arity - 1);
   const columns = (c: Emit, t: Table, r: V) => { const row = c.row(t, r); return Array.from({ length: t.arity }, (_, k) => c.load(c.column(row, k))); };
   const state = (g: number, word: typeof STATE[number]) => groups[g].at + 4 * STATE.indexOf(word);
   const told = (c: Emit, g: number, word: typeof STATE[number]) => c.load(c.i(state(g, word)));
@@ -210,6 +215,16 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     c.seal(probe);
     return { slot, r };
   };
+  /** The host reads why, and says it (linear.ts). */
+  const fail = (c: Emit, { id }: Predicate, why: 0 | 1, word: V) => { c.set(FAULT, c.i(2 * id + 2 + why)); c.set(WORD, word); c.b.unreachable(); };
+  /** The number that a word stands for: the word of n is 2n + 1. */
+  const integer = (c: Emit, word: V) => c.b['i64.shr_s'](c.b['i64.extend_i32_s'](word), c.b['i64.const'](1n));
+  /** The word with this value, if it has room for it. */
+  const narrow = (c: Emit, t: Predicate, wide: V): V => {
+    const word = c.b['i32.wrap_i64'](wide);
+    c.rarely(c.b['i64.ne'](c.b['i64.extend_i32_s'](word), wide), () => fail(c, t, 1, word));
+    return word;
+  };
   /** The row is not valid any more, and it was before the batch. */
   const lose = (c: Emit, t: Table, r: V) => { const k = c.get(lost(t)); c.store(c.word(t.list!, k), r); c.set(lost(t), c.add(k, 1)); };
 
@@ -224,9 +239,9 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
       const old = c.add(r, -1), missing = c.label('missing');
       c.branchOut(c.less(old, c.get(base(t))), missing);
       if (repairs) c.branchOut(dead(c, t, old, c.get(hi(t))), missing);
-      if (t.best) {
-        const value = xs[t.arity - 1], place = bestOf(c, t, old), seen = c.label('seen');
-        c.branchOut(b[t.best === 'min' ? 'i32.ge_s' : 'i32.le_s'](value, c.load(place)), known);
+      if (t.aggregate && t.aggregate !== 'sum') {
+        const value = xs[t.arity - 1], place = lastOf(c, t, old), seen = c.label('seen');
+        c.branchOut(b[t.aggregate === 'min' ? 'i32.ge_s' : 'i32.le_s'](value, c.load(place)), known);
         c.branchOut(c.less(old, c.get(hi(t))), seen);
         c.store(place, value);                                       // no view and no version contains the row yet
         if (t.origins) c.store(c.word(t.origins, old), args[t.arity]);
@@ -260,13 +275,66 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     c.bind(full);
     b.unreachable();
   }));
+  // tally(key…, value, by): a match that gives this key is new (by = 1) or lost (-1). `value` is what it adds, with this sign.
+  const tally = new Map(tables.filter(t => t.numbers !== undefined).map(t => [t.id, define('tally ' + t.name, [...Array(t.arity - 1).fill('i32'), 'i64', 'i64'], [], (c, ...args) => {
+    const { b } = c, numbers = t.numbers!, totals = t.totals!, key = args.slice(0, t.arity - 1), [value, by] = args.slice(t.arity - 1);
+    const found = c.label('found'), absent = c.label('absent'), missing = c.label('missing'), here = c.label('here'), full = c.label('full'), fresh = c.label('fresh', ['i32', 'i64', 'i64']), { slot, r } = search(c, t, key, found, absent);
+    c.bind(absent);
+    c.goto(fresh, c.i(0), by, value);
+    c.bind(found);
+    const old = c.add(r, -1);
+    c.branchOut(c.less(old, c.get(base(t))), missing);
+    c.branchOut(b['i32.ge_u'](old, c.get(hi(t))), here);
+    if (repairs) c.branchOut(dead(c, t, old, c.get(hi(t))), missing);
+    // The sum from before the batch. A new row takes its place.
+    c.store(c.word(t.fates!, old), c.add(c.get(count(t)), 1));
+    c.set(replaced(t), c.add(c.get(replaced(t)), 1));
+    if (repairs) lose(c, t, old);
+    c.goto(fresh, r, c.add64(c.get64(numbers, old), by), c.add64(integer(c, c.load(lastOf(c, t, old))), value));
+    // This batch has made the row, and nobody can see it yet.
+    c.bind(here);
+    c.set64(numbers, old, c.add64(c.get64(numbers, old), by));
+    c.set64(totals, old, c.add64(c.get64(totals, old), value));
+    c.ret();
+    c.bind(missing);
+    c.goto(fresh, b.select(r, c.load(c.word(t.links!, old)), c.less(old, c.get(ended(t)))), by, value);
+    const [link, number, total] = c.bind(fresh), n = c.get(count(t)), next = c.add(n, 1);
+    c.branchOut(b['i32.ge_u'](n, c.i(t.room)), full);
+    key.forEach((x, k) => c.store(c.column(c.row(t, n), k), x));
+    c.store(c.word(t.links!, n), link);
+    c.set64(numbers, n, number);
+    c.set64(totals, n, total);
+    c.store(slot, next);
+    c.set(count(t), next);
+    c.ret();
+    c.bind(full);
+    b.unreachable();
+  })]));
+  // finish(): all matches are found. Each new row gets its value, or is dead at once if it has no match any more.
+  const finish = new Map([...tally.keys()].map(id => tables[id]).map(t => [t.id, define('finish ' + t.name, 0, [], c => {
+    const { b } = c;
+    c.each(c.get(hi(t)), c.get(count(t)), (r, next) => {
+      const none = c.label('none'), some = c.label('some'), done = c.label('done');
+      c.branch(b['i64.eqz'](c.get64(t.numbers!, r)), none, some);
+      c.bind(none);
+      c.store(c.word(t.fates!, r), next);
+      c.set(replaced(t), c.add(c.get(replaced(t)), 1));
+      c.goto(done);
+      c.bind(some);
+      const total = c.get64(t.totals!, r);
+      c.store(lastOf(c, t, r), narrow(c, t, c.add64(c.add64(total, total), b['i64.const'](1n))));
+      c.goto(done);
+      c.bind(done);
+    });
+    c.ret();
+  })]));
   // again(r) -> 1 if this new row stands for one that was valid before the batch.
   const again = new Map(tables.filter(t => t.links).map(t => [t.id, define('again ' + t.name, 1, ['i32'], (c, r) => {
     const { b } = c, no = c.label('no'), old = c.add(c.load(c.word(t.links!, r)), -1);   // 0 - 1 is behind `end`
     c.branchOut(b['i32.ge_u'](old, c.get(ended(t))), no);
     c.branchOut(c.less(old, c.get(was(t))), no);
     c.branchOut(dead(c, t, old, c.get(ended(t))), no);
-    c.ret(t.best ? b['i32.eq'](c.load(bestOf(c, t, r)), c.load(bestOf(c, t, old))) : c.i(1));
+    c.ret(t.aggregate ? b['i32.eq'](c.load(lastOf(c, t, r)), c.load(lastOf(c, t, old))) : c.i(1));
     c.bind(no);
     c.ret(c.i(0));
   })]));
@@ -275,7 +343,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   const there = new Map([...new Set(plans.flatMap(s => s.component.negated))].map(({ id }) => {
     const t = tables[id];
     return [id, define('there ' + t.name, t.arity, ['i32'], (c, ...xs) => {
-      const { b } = c, found = c.label('found'), absent = c.label('absent'), { r } = search(c, t, keyOf(t, xs), found, absent), same = (r: V) => t.best ? b['i32.eq'](c.load(bestOf(c, t, r)), xs[t.arity - 1]) : c.i(1);
+      const { b } = c, found = c.label('found'), absent = c.label('absent'), { r } = search(c, t, keyOf(t, xs), found, absent), same = (r: V) => t.aggregate ? b['i32.eq'](c.load(lastOf(c, t, r)), xs[t.arity - 1]) : c.i(1);
       c.bind(found);
       const at = c.add(r, -1);
       if (!repairs) {
@@ -324,18 +392,16 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
         c.branchOut(repairs ? b['i32.and'](is, c.i(absent(a))) : is, otherwise);
       }
     };
-    /** The host reads why, and says it (linear.ts). */
-    const fail = (why: 0 | 1, word: V) => { c.set(FAULT, c.i(2 * target.id + 2 + why)); c.set(WORD, word); b.unreachable(); };
-    // What comes from a best value is an integer, and the compiler has looked at the constants.
-    const integers = new Set(body.flatMap(a => a.predicate.best && !a.negated ? [a.args.at(-1)!] : []));
+    // What comes from an aggregate is an integer, and the compiler has looked at the constants.
+    const integers = new Set(body.flatMap(a => a.predicate.aggregate && !a.negated ? [a.args.at(-1)!] : []));
     const total = (of: readonly Operand[]): V => {
-      for (const x of of) if (typeof x === 'number' && !integers.has(x)) c.rarely(b['i32.eqz'](b['i32.and'](read(x), c.i(1))), () => fail(0, read(x)));
+      for (const x of of) if (typeof x === 'number' && !integers.has(x)) c.rarely(b['i32.eqz'](b['i32.and'](read(x), c.i(1))), () => fail(c, target, 0, read(x)));
+      // What a match adds to a sum has 64 bits. Only the sum itself has to fit (`finish`).
+      if (target.aggregate === 'sum') return of.map(x => typeof x === 'bigint' ? b['i64.const'](x) : integer(c, read(x))).reduce((x, y) => c.add64(x, y));
       if (of.length === 1) return read(of[0]);
       // The word of n is 2n + 1. So the word of a sum is the sum of the words, less 1 for each but one.
       const wide = b['i64.sub'](of.map(x => b['i64.extend_i32_s'](read(x))).reduce((x, y) => b['i64.add'](x, y)), b['i64.const'](BigInt(of.length - 1)));
-      const word = b['i32.wrap_i64'](wide);
-      c.rarely(b['i64.ne'](b['i64.extend_i32_s'](word), wide), () => fail(1, word));
-      return word;
+      return narrow(c, target, wide);
     };
     /** For each goal that passes its value on: the address of its row, and whether that is one of the last round. */
     const passed: { row: V; recent: V }[] = [];
@@ -371,7 +437,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
       };
       if (one) return visit(one);
       if (direct(plan.steps[k])) {
-        const known = t.arity - (t.best ? 1 : 0), hit = c.label('hit'), { r } = search(c, t, keys.slice(0, known), hit, skip);
+        const known = t.arity - (t.aggregate ? 1 : 0), hit = c.label('hit'), { r } = search(c, t, keys.slice(0, known), hit, skip);
         c.bind(hit);
         // The newest row, or behind `to`, the newest one from before the batch.
         const newest = c.add(r, -1), at = beyond && t.links ? b.select(newest, c.add(c.load(c.word(t.links, newest)), -1), c.less(newest, to)) : newest;
@@ -403,7 +469,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   const occurs = (plan: Plan) => `${plan.rule.id} ${plan.phase} ${plan.pivot?.occurrence ?? ''}`;
 
   // The views. A goal of a plan reads one of these.
-  const now = (c: Emit, t: Table): Reads => ({ from: first(c, t), to: c.get(hi(t)), at: t.best || repairs ? c.get(hi(t)) : undefined });
+  const now = (c: Emit, t: Table): Reads => ({ from: first(c, t), to: c.get(hi(t)), at: t.aggregate || repairs ? c.get(hi(t)) : undefined });
   /** Only with `repairs`: rows of another group that this batch has not brought. A row that has come back is one of them. */
   const kept = (c: Emit, t: Table): Reads => !t.links ? { ...now(c, t), to: c.get(start(t)), beyond: true } : { ...now(c, t), but(r, skip) {
     const fine = c.label('fine');
@@ -418,7 +484,8 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   const add = ({ rule: { head } }: Plan): Use['found'] => (c, read, origin) => {
     const t = tables[head.predicate.id];
     if (repairs) more(c, groupOf[t.id].g, 'matches');
-    c.call(insert[t.id], ...head.args.map(read), ...t.origins ? [origin()] : []);
+    if (tally.has(t.id)) c.run(tally.get(t.id)!, ...head.args.map(read), c.b['i64.const'](1n));
+    else c.call(insert[t.id], ...head.args.map(read), ...t.origins ? [origin()] : []);
   };
   const rules = new Map(variants.map(plan => [plan, define('rule ' + occurs(plan), 0, [], c => {
     const mark = plan.phase === 'round' ? lo : start, exact = repairs && plan.phase === 'insert';
@@ -439,39 +506,38 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   const height = (c: Emit, t: Table, r: V) => t.ranks ? c.load(c.word(t.ranks, r)) : c.add(r, 1);
   /** In a group, one number names a row of any of its relations. */
   const placeOf = (t: Predicate) => { let k = 0; for (const q of groupOf[t.id].plan.component.predicates) { if (q.id === t.id) break; k += tables[q.id].room; } return k; };
-  const repairing = repairs ? groups.filter(({ plan }) => plan.component.repairable) : [];
+  const repairing = repairs ? groups.filter(({ plan }) => plan.component.repairable) : [], searching = repairing.filter(({ plan }) => !isSum(plan));
 
   // The queue: a heap of 64-bit words, height above row.
-  const at = (c: Emit, k: V) => c.add(c.b['i32.shl'](k, c.i(3)), heap), wide = { offset: 0, align: 3 };
   const push = repairs ? define('push', ['i64'], [], (c, x) => {
     const { b } = c, loop = c.label('up', ['i32'], true), out = c.label('out', ['i32']), k = c.get(WAITING);
     c.set(WAITING, c.add(k, 1));
     c.goto(loop, k);
     const [i] = c.bind(loop);
     c.branchOut(b['i32.eqz'](i), out, i);
-    const up = b['i32.shr_u'](c.add(i, -1), c.i(1)), y = b['i64.load'](at(c, up), wide);
+    const up = b['i32.shr_u'](c.add(i, -1), c.i(1)), y = c.get64(heap, up);
     c.branchOut(b['i64.le_u'](y, x), out, i);
-    b['i64.store'](at(c, i), y, wide);
+    c.set64(heap, i, y);
     c.goto(loop, up);
     c.seal(loop);
     const [place] = c.bind(out);
-    b['i64.store'](at(c, place), x, wide);
+    c.set64(heap, place, x);
     c.ret();
   }) : NONE;
   const pop = repairs ? define('pop', 0, ['i64'], c => {
-    const { b } = c, least = b['i64.load'](c.i(heap), wide), n = c.add(c.get(WAITING), -1), x = b['i64.load'](at(c, n), wide), loop = c.label('down', ['i32'], true), out = c.label('out', ['i32']);
+    const { b } = c, least = c.get64(heap, c.i(0)), n = c.add(c.get(WAITING), -1), x = c.get64(heap, n), loop = c.label('down', ['i32'], true), out = c.label('out', ['i32']);
     c.set(WAITING, n);
     c.goto(loop, c.i(0));
     const [i] = c.bind(loop), left = c.add(b['i32.shl'](i, c.i(1)), 1), right = c.add(left, 1);
     c.branchOut(b['i32.ge_u'](left, n), out, i);
     // Behind the last child there is an old word or x itself. Neither may be chosen.
-    const child = c.add(left, b['i32.and'](c.less(right, n), b['i64.lt_u'](b['i64.load'](at(c, right), wide), b['i64.load'](at(c, left), wide)))), y = b['i64.load'](at(c, child), wide);
+    const child = c.add(left, b['i32.and'](c.less(right, n), b['i64.lt_u'](c.get64(heap, right), c.get64(heap, left)))), y = c.get64(heap, child);
     c.branchOut(b['i64.ge_u'](y, x), out, i);
-    b['i64.store'](at(c, i), y, wide);
+    c.set64(heap, i, y);
     c.goto(loop, child);
     c.seal(loop);
     const [place] = c.bind(out);
-    b['i64.store'](at(c, place), x, wide);
+    c.set64(heap, place, x);
     c.ret(least);
   }) : NONE;
 
@@ -505,7 +571,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     c.ret();
   });
   // doubt(row, above): a match of this row is gone. If the row is there and higher than `above`, it has to be looked at once.
-  const doubt = new Map(repairing.flatMap(({ plan, g }) => plan.component.predicates.map(({ id }) => {
+  const doubt = new Map(searching.flatMap(({ plan, g }) => plan.component.predicates.map(({ id }) => {
     const t = tables[id];
     return [id, define('doubt ' + t.name, t.arity + 1, [], (c, ...args) => {
       const { b } = c, xs = args.slice(0, t.arity), found = c.label('found'), no = c.label('no'), { r } = search(c, t, keyOf(t, xs), found, no);
@@ -515,7 +581,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
       c.branchOut(dead(c, t, old, c.get(hi(t))), no);
       c.branchOut(b['i32.eq'](c.load(fate), mark), no);
       c.branchOut(b['i32.le_u'](high, args[t.arity]), no);
-      if (t.best) c.branchOut(b['i32.ne'](c.load(bestOf(c, t, old)), xs[t.arity - 1]), no);
+      if (t.aggregate) c.branchOut(b['i32.ne'](c.load(lastOf(c, t, old)), xs[t.arity - 1]), no);
       c.store(fate, mark);
       more(c, g, 'doubts');
       c.set(SPENT, c.add(c.get(SPENT), ROW));
@@ -542,7 +608,8 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
       found(c, read) {
         more(c, g, 'matches', -1);
         more(c, g, 'lost');
-        c.run(doubt.get(head.predicate.id)!, ...head.args.map(read), above);
+        const { id } = head.predicate, row = head.args.map(read);
+        if (tally.has(id)) c.run(tally.get(id)!, ...row.slice(0, -1), c.b['i64.sub'](c.b['i64.const'](0n), row.at(-1)!), c.b['i64.const'](-1n)); else c.run(doubt.get(id)!, ...row, above);
       },
     });
     c.ret();
@@ -559,7 +626,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
   })]) : []);
   // check(row, below) -> 1 if the rule gives it from rows of its group that are lower. Below -1, all rows count, and the
   // best one that has the same key becomes a new row.
-  const check = new Map(repairing.flatMap(({ plan: { checks } }) => checks.map(plan => [plan, define('check ' + plan.rule.id, plan.rule.head.predicate.arity + 1, ['i32'], (c, ...args) => {
+  const check = new Map(searching.flatMap(({ plan: { checks } }) => checks.map(plan => [plan, define('check ' + plan.rule.id, plan.rule.head.predicate.arity + 1, ['i32'], (c, ...args) => {
     const { b } = c, { head } = plan.rule, t = tables[head.predicate.id], below = args[t.arity];
     join(c, plan, {
       asked: args.slice(0, t.arity),
@@ -570,10 +637,10 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
         const back = c.label('back'), test = c.label('test'), on = c.label('on', ['i32']);
         c.branch(b['i32.eq'](below, c.i(-1)), back, test);
         c.bind(test);
-        c.goto(on, t.best ? b['i32.eq'](read(head.args.at(-1)!), args[t.arity - 1]) : c.i(1));
+        c.goto(on, t.aggregate ? b['i32.eq'](read(head.args.at(-1)!), args[t.arity - 1]) : c.i(1));
         c.bind(back);
         const made = c.call(insert[t.id], ...head.args.map(read), ...t.origins ? [c.i(0)] : []);
-        c.goto(on, t.best ? c.i(0) : made);
+        c.goto(on, t.aggregate ? c.i(0) : made);
         const [enough] = c.bind(on);
         c.rarely(enough, () => c.ret(c.i(1)));
       },
@@ -581,7 +648,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     c.ret(c.i(0));
   })] as const)));
   // support(r, below) -> 1 if some rule gives the row, as in `check`.
-  const support = new Map(repairing.flatMap(({ plan: { checks, component } }) => component.predicates.map(({ id }) => [id, define('support ' + tables[id].name, 2, ['i32'], (c, r, below) => {
+  const support = new Map(searching.flatMap(({ plan: { checks, component } }) => component.predicates.map(({ id }) => [id, define('support ' + tables[id].name, 2, ['i32'], (c, r, below) => {
     const xs = columns(c, tables[id], r), yes = c.label('yes');
     for (const plan of checks) if (plan.rule.head.predicate.id === id) c.branchOut(c.call(check.get(plan)!, ...xs, below), yes);
     c.ret(c.i(0));
@@ -612,6 +679,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
         c.bind(skip);
       });
     }
+    if (isSum(plan)) return c.ret(c.i(1));                           // the lost matches are taken away, and nothing has to be searched for
     const loop = c.label('queue', [], true), empty = c.label('empty');
     c.goto(loop);
     c.bind(loop);
@@ -642,20 +710,18 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     return [id, define('settle ' + t.name, repairs ? 1 : 0, [], (c, anew) => {
       const { b } = c, nothing = c.label('nothing'), done = c.label('done');
       if (!repairs) {
-        const kept = lost(t), more = c.label('more');                // `lost` holds the number of kept ones until it is known
-        c.set(kept, c.i(0));
-        c.each(c.get(base(t)), c.get(count(t)), r => {
+        const news = lost(t);                                        // counts the rows that are really new, until it is known what is lost
+        c.set(news, c.i(0));
+        c.each(c.get(ended(t)), c.get(count(t)), r => {
           const next = c.label('next');
-          if (t.best) c.branchOut(dead(c, t, r, c.get(hi(t))), next);
-          c.set(kept, c.add(c.get(kept), c.call(again.get(id)!, r)));
+          if (t.aggregate) c.branchOut(dead(c, t, r, c.get(hi(t))), next);
+          c.set(news, c.add(c.get(news), b['i32.eqz'](c.call(again.get(id)!, r))));
           c.goto(next);
           c.bind(next);
         });
-        const same = c.get(kept);
-        c.set(lost(t), c.less(same, c.get(size(t))));
-        c.branch(b['i32.eq'](valid(c, t), same), nothing, more);
-        c.bind(more);
-        c.goto(done);
+        const n = c.get(news);
+        c.set(lost(t), c.less(b['i32.sub'](valid(c, t), n), c.get(size(t))));
+        c.branch(n, done, nothing);
       } else {
         // Has o come back? It was the newest row with its columns. So if one is valid now, it is a copy, or has a better value.
         const sift = (o: V) => {
@@ -664,7 +730,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
           const at = c.add(r, -1);
           c.branchOut(c.less(at, c.get(base(t))), gone);
           c.branchOut(dead(c, t, at, c.get(hi(t))), gone);
-          if (t.best) c.branchOut(b['i32.ne'](c.load(bestOf(c, t, at)), c.load(bestOf(c, t, o))), gone);
+          if (t.aggregate) c.branchOut(b['i32.ne'](c.load(lastOf(c, t, at)), c.load(lastOf(c, t, o))), gone);
           c.goto(back);
           c.bind(gone);
           lose(c, t, o);
@@ -719,7 +785,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     const { b } = c, paused = c.get(PAUSED), improving = plans.filter(s => s.component.improves);
     for (const t of tables) if (t.input) c.run(advance[t.id]);        // a second time, this only changes `lo`, which nobody reads
     plans.forEach((plan, g) => {
-      const { component: { predicates, dependencies, negated, read, recursive, improves }, variants } = plan, later = improving.some(s => plans.indexOf(s) >= g);
+      const { component: { predicates, dependencies, negated, read, recursive, improves }, variants } = plan, sums = isSum(plan), later = improving.some(s => plans.indexOf(s) >= g);
       const finished = c.label('finished'), round = recursive ? c.label('round', [], true) : undefined, begun = c.label('begun');
       const isNew = (d: Predicate) => b['i32.ne'](c.get(start(d)), c.get(hi(d)));
       const pass = (phase: Plan['phase'], anew = false) => {
@@ -738,7 +804,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
       const anew = () => {
         const reads = repairs ? dependencies : dependencies.filter(d => variants.some(v => v.pivot?.predicate === d)), starts = reads.map(d => c.get(start(d))), wases = reads.map(d => c.get(was(d)));
         // A repair that has given up can have left rows that are not visible yet.
-        for (const q of predicates) { for (const mark of repairs ? [base, start, hi] : [base]) c.set(mark(q), c.get(repairs ? count(q) : start(q))); if (q.best || repairs) c.set(replaced(q), c.i(0)); if (repairs) c.set(lost(q), c.i(0)); }
+        for (const q of predicates) { for (const mark of repairs ? [base, start, hi] : [base]) c.set(mark(q), c.get(repairs ? count(q) : start(q))); if (q.aggregate || repairs) c.set(replaced(q), c.i(0)); if (repairs) c.set(lost(q), c.i(0)); }
         if (repairs) tell(c, g, 'matches', c.i(0));
         for (const d of reads) { c.set(start(d), first(c, d)); if (repairs) c.set(was(d), c.i(-1)); }     // and no row was there before
         pass('seed', true);
@@ -776,8 +842,9 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
         for (const v of plan.negated) { const d = tables[v.pivot!.predicate.id]; c.each(c.i(0), c.get(lost(d)), k => c.run(allow.get(v)!, c.load(c.word(d.list!, k)))); }
         c.goto(begun);
       } else if (starting.has(plan)) {
+        // The new rows of a relation that has started again can be old ones. Only a sum minds.
         const go = c.label('go'), again = c.label('anew');
-        c.branch(c.or([c.get(FIRST), ...dependencies.filter(d => losing.has(d.id)).map(d => c.get(lost(d))), ...negated.map(isNew)]), again, go);
+        c.branch(c.or([c.get(FIRST), ...dependencies.filter(d => losing.has(d.id)).flatMap(d => [c.get(lost(d)), ...sums ? [isNew(d)] : []]), ...negated.map(isNew)]), again, go);
         c.bind(again);
         anew();
         c.goto(begun);
@@ -786,6 +853,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
         c.goto(begun);
       } else { pass('insert'); c.goto(begun); }
       c.bind(begun);
+      if (sums) c.run(finish.get(predicates[0].id)!);
       show();
       if (round) {
         const done = c.label('settled');
@@ -806,7 +874,7 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
       if (starting.has(plan)) {
         // The bases of all relations together: that of a relation that was empty has not moved.
         const same = c.label('same');
-        c.branchOut(repairs ? b['i32.or'](c.get(FIRST), c.less(told(c, g, 'mode'), c.i(2))) : b['i32.eqz'](c.or(predicates.map(q => b['i32.sub'](c.get(base(q)), c.get(was(q)))))), same);
+        c.branchOut(sums ? c.get(FIRST) : repairs ? b['i32.or'](c.get(FIRST), c.less(told(c, g, 'mode'), c.i(2))) : b['i32.eqz'](c.or(predicates.map(q => b['i32.sub'](c.get(base(q)), c.get(was(q)))))), same);
         for (const { id } of predicates) c.run(settle.get(id)!, ...repairs ? [b['i32.gt_u'](told(c, g, 'mode'), c.i(2))] : []);
         c.goto(same);
         c.bind(same);
@@ -821,11 +889,11 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32, repai
     shown('size of ' + t.name, c => c.get(count(t)));
     if (losing.has(t.id)) { shown('base of ' + t.name, c => c.get(base(t))); shown('valid of ' + t.name, c => valid(c, t)); }
   }
-  if (tables.some(t => t.best)) { shown('fault', c => c.get(FAULT)); shown('word', c => c.get(WORD)); }
+  if (tables.some(t => t.aggregate)) { shown('fault', c => c.get(FAULT)); shown('word', c => c.get(WORD)); }
 
   const program: MidProgram = p.finish();
   program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
-  const relations = tables.map(({ slots, indexes, list, ...area }): Area => Object.freeze(area)), sizes = Object.fromEntries(relations.map(r => [r.name, r.room]));
+  const relations = tables.map(({ slots, indexes, list, totals, ...area }): Area => Object.freeze(area)), sizes = Object.fromEntries(relations.map(r => [r.name, r.room]));
   return Object.freeze({
     program, bytes: end, relations: Object.freeze(relations), constants: constants.values(), facts: bound.facts,
     groups: repairs ? Object.freeze(groups.map(({ plan, at }) => Object.freeze({ predicates: Object.freeze(plan.component.predicates.map(p => p.name)), at }))) : undefined,

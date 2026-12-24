@@ -1,4 +1,6 @@
 // Small random programs over three input and three derived relations.
+import type { Value } from '../src/index.ts';
+
 /** mulberry32. (seed * 1103515245 + 12345 in doubles loses low bits, and soon repeats 10,466 numbers.) */
 export function numbers(seed: number): () => number {
   return () => {
@@ -26,5 +28,10 @@ export function random(seed: number) {
     }
     return { source: lines.join('\n'), arity, constants };
   }
-  return { next, int, pick, list, program };
+  /** Rows for the three input relations: known constants, new ones, a number and a text. */
+  function batch(constants: readonly string[], rows = 3) {
+    const values: Value[] = [...constants, ...constants, 'new', 7n, { text: 'a' }];
+    return list(1 + int(rows), () => { const [name, arity] = pick([['e', 2], ['f', 1], ['g', 3]] as const); return { name, row: list(arity, () => pick(values)) }; });
+  }
+  return { next, int, pick, list, program, batch };
 }

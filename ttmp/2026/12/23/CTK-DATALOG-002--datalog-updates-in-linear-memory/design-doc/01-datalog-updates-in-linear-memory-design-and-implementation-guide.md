@@ -293,6 +293,22 @@ export const strategies = {
 
 One existing test pins the plan of the old default, *reordering uses constants and prior bindings, preserving first-new occurrence identity* in `test/compiler.test.ts`. We tried the new default in a copy of the app. The other 27 tests pass unchanged. This one gets `strategy: indexed` set explicitly and keeps its assertions, and a new test pins the new default's plans.
 
+### Other users of the app
+
+Two more applications compile through `datalog.compiler`, so a new default could change them.
+
+**`apps/sqlite` is not affected.** It turns the plans into bytecode for SQLite's virtual machine. Its function `rules` sets a strategy of its own, `agendaFirst`, because its lowering only works if every `round` variant begins with the delta. The bytecode and the IR of 450 random programs were the same before and after the change. SQLite uses the `seed` and `round` variants and evaluates every program from the start, so it is also a case where beginning with the delta was chosen for a first evaluation.
+
+**`apps/hm` gains.** Its example `allocate.ts` decides which local variables of a function can share a place. It opens a database without facts and then inserts all facts in one batch. To the database this is an insertion, and `insert` variants do the work:
+
+| Rows visited by the allocator | `indexed` | `delta` |
+| --- | --: | --: |
+| `examples/slots.ts` | 707 | 455 |
+| 30 nested `let` | 17,082 | 8,585 |
+| 120 nested `let` | 268,137 | 126,170 |
+
+The allocation is the same. So neither application has to name another strategy.
+
 **Key points**
 
 - The delta is the only view whose size is limited by what has changed. So it comes first. This makes insertions cheap and can make the first evaluation more expensive.
@@ -491,6 +507,8 @@ The last line of the table is the price of being updatable. A first evaluation c
 Today `seed` variants compute the first result. Do we need them, now that there are `insert` variants? Begin with empty relations and call all facts of the program the first batch. Then `start` is 0 everywhere, so the delta of `edge` is the whole relation, and the `insert` variants find what the `seed` variants would have found. The first evaluation is an update of the empty database.
 
 There is one difference. A rule with two goals on input relations has one `seed` variant and two `insert` variants. The second of these reads old rows, and there are none. So `update` tests before each call whether the variant can find anything, and skips it if its delta or one of its old views is empty. With this test, the first evaluation took between 14% less and 14% more time than with `seed` variants in 14 comparisons, without a clear direction. So the module has one entry point, `update`, and no `seed` functions.
+
+This concerns the generated module only. `plan.ts` still makes `seed` variants, because two others need them: the JavaScript database, for its first evaluation and for rebuilding a group after a removal, and `apps/sqlite`, which has no `insert` variants at all.
 
 ```text
 update:
@@ -1017,6 +1035,7 @@ The scripts are in the ticket's `scripts/`, their output is in `sources/`. All r
 | `07-example.ts` | `07-example.txt` | All printed values of the example |
 | `08-growth.ts` | `08-growth.txt` | Sections 8, 10 and 14 |
 | `09-mutations.sh` | `09-mutations.txt` | Section 12 |
+| `14-other-apps.ts` | `14-other-apps-before.txt`, `15-other-apps-after.txt` | Section 4, other users of the app |
 | `10-today.ts` | `10-today.txt` | Section 5, what is missing |
 | `13-memories.mjs` | `13-memories.txt` | Section 8, unused memory |
 

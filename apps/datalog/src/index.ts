@@ -21,7 +21,7 @@ function compiler(source: string, inputs?: (schema: Schema) => void) {
     .doc({ summary: 'Compile positive Datalog into indexed, incremental fixed-point plans.' })
     .node('source', () => source)
     .node('inputs', () => declarations)
-    .node('strategy', (): Strategy => strategies.indexed)
+    .node('strategy', (): Strategy => strategies.delta)
     .node('syntax', ['source'], parse)
     .node('bound', ['syntax', 'inputs'], resolve)
     .node('components', ['bound'], components)

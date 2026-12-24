@@ -64,16 +64,27 @@ const outputs = g.stages().filter(s => !!s.label);
 console.table(outputs.describe());
 console.log(outputs.get('plans').help({ revision: 2 }));
 
-const deltaFirst = datalog.strategy('delta first', candidate =>
-  candidate.view === 'delta' ? Infinity : candidate.key.length
-).doc({ summary: 'Start each variant with its new rows.' });
-g.set('strategy', deltaFirst);
+const { delta } = datalog.strategies;
+const edgeFirst = datalog.strategy('edge first', candidate =>
+  candidate.atom.predicate.name === 'edge' ? Infinity : delta.score(candidate)
+).doc({ summary: 'Read the edges first. This program has few of them.' });
+g.set('strategy', edgeFirst);
 const alternative = datalog.open(g.get('program'));
 console.log(g.runs('components')); // 1, shared across both policies
 console.log(alternative.relation('path').size); // 6
 ```
 
-Inspecting a handle or requesting help runs no compiler stage. A strategy callback runs during planning. It receives one candidate at a time and returns a score. The highest score wins, with ties going to the first remaining source occurrence. The default `datalog.strategies.indexed` prefers the most bound columns. `datalog.strategies.source` gives every candidate the same score. Setting another strategy invalidates `plans` and `program`. Previously opened instances keep their original plans.
+Inspecting a handle or requesting help runs no compiler stage. A strategy callback runs during planning. It receives one candidate at a time and returns a score. The highest score wins, with ties going to the first remaining source occurrence. Three strategies are built in:
+
+| `datalog.strategies` | Order of the goals |
+| --- | --- |
+| `delta` (default) | The new rows first. Then the most bound columns, and an input relation on a tie |
+| `indexed` | The most bound columns |
+| `source` | The order of the source |
+
+With `delta` an update costs what it adds. In a graph with 105,376 paths, one more edge visits 328 rows, and 106,357 with `indexed`. A first evaluation can be dearer: up to 41% more visited rows in four larger programs that we measured, and four times as many in a small one whose rule has a constant that few rows match. If you evaluate a program once, compare it with `indexed`. The choice never changes a result.
+
+Setting another strategy invalidates `plans` and `program`. Previously opened instances keep their original plans.
 
 | Stage | Result |
 | --- | --- |

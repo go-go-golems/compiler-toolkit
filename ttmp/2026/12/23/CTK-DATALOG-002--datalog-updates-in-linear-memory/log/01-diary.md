@@ -206,3 +206,45 @@ See step 1.
 ### Code review instructions
 - Read the guide's Sections 4, 6, 8 and 9, then 14 and 15.
 - `for f in 06-random-batches 07-example; do batch node --conditions=ctk-source $T/scripts/$f.ts; done`
+
+## Step 7: Build D1, and check who else uses the default
+
+The coordinator approved the guide and added a question it had missed: `apps/sqlite` and `apps/hm` compile through `datalog.compiler`, too. I measured both before I changed the default. SQLite has its own strategy and is not affected, and hm's allocator visits half as many rows.
+
+From here on the diary is written with each step.
+
+### Prompt Context
+**User prompt (verbatim):** see step 1. The coordinator's answers: remove `evaluate`, `strategies.delta` for insert and round variants, one kind of module, keep `limit`; find out what the new default does to the other users of the app.
+**Assistant interpretation:** Build D1 and D2 along the guide's Section 11, with a commit for each step.
+**Inferred user intent:** Updates that cost what they add, without damage to the apps that share the planner.
+
+### What I did
+- `scripts/14-other-apps.ts`, run before the change (`sources/14-other-apps-before.txt`) and after (`sources/15-other-apps-after.txt`).
+- Tests first: the plans of the default strategy, one edge in a graph with 105,376 paths, and random batches with removals for each strategy. `test/random.ts` has a function `batch`.
+- `strategies.delta` in `plan.ts`, and the default in `index.ts`. The test that pinned the old plan sets `indexed`.
+- README: the three strategies, and an example strategy that builds on `delta`.
+
+### What worked
+- Before the change, two of the three new tests failed as intended: the plan of the `insert` variant, and a median of 106,357 visited rows. The third one, random batches, passed before and after, because no strategy may change a result.
+- SQLite: the digest over the bytecode and IR of 450 programs is `15c31e50f7af912d` before and after.
+- hm: 268,137 → 126,170 visited rows for 120 nested `let`, with the same slots.
+
+### What didn't work
+- `SyntaxError: The requested module '../../../../../../apps/sqlite/test/random.ts' does not provide an export named 'clustered'`: it is a local constant of `ir.test.ts`. The script has its own way into the tables.
+- The new plan test failed once after the change for a reason of its own: in the regular expression, `{1}` is a quantifier. It compares strings now.
+
+### What I learned
+- An open database that starts empty and gets everything in one batch, as in hm, evaluates with `insert` variants. For it, the new default is a gain and not a price.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- SQLite's `agendaFirst` is `delta` without the preference for inputs. I left it alone. Using `delta` there would change its generated code.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `strategies` in `apps/datalog/src/plan.ts`, then the test *by default a variant begins with the new rows* in `test/compiler.test.ts`.
+- `cd apps/datalog && node --conditions=ctk-source --test test/compiler.test.ts test/incremental.test.ts`

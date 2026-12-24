@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { datalog } from '../src/index.ts';
 import type { Batch, Database, Row } from '../src/index.ts';
+import { tupleKey } from '../src/relation.ts';
+import { numbers, random } from './random.ts';
 
 const linear = 'path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).';
 const nonlinear = 'path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), path(Y,Z).';
@@ -145,3 +147,43 @@ for (const [name, rules] of [['linear',linear], ['nonlinear',nonlinear]]) {
     }
   });
 }
+
+test('one edge more in a graph with 105,376 paths visits a few hundred rows', () => {
+  const next = numbers(1), node = () => 'n' + Math.floor(next() * 400), edges = new Set<string>();
+  while (edges.size < 815) { const a = node(), b = node(); if (a !== b) edges.add(a + ',' + b); }
+  const [facts, later] = [[...edges].slice(0, 800), [...edges].slice(800)];
+  const db = datalog.open(datalog.compiler(facts.map(e => `edge(${e}).`).join('\n') + linear).get('program'));
+  assert.equal(db.relation('path').size, 105376);
+  const visited = later.map(e => db.apply(b => b.insert('edge', ...e.split(','))).report.components[0].visited).sort((a, b) => a - b);
+  assert.ok(visited[7] <= 500, `median of ${visited}`);
+});
+
+test('random programs and batches: every strategy maintains the rows and changes of new databases', () => {
+  const r = random(23), sorted = (rows: readonly Row[]) => rows.map(tupleKey).sort();
+  for (let i = 0; i < 150; i++) {
+    const { source, constants } = r.program(), g = datalog.compiler(source, s => s.input('e', 2).input('f', 1).input('g', 3));
+    const names = g.get('bound').predicates.map(p => p.name), facts = g.get('bound').facts;
+    const open = Object.values(datalog.strategies).map(s => datalog.open(g.set('strategy', s).get('program')));
+    const rules = datalog.compiler(source.split('\n').filter(l => l.includes(':-')).join('\n'), s => s.input('e', 2).input('f', 1).input('g', 3)).get('program');
+    const now = new Map(facts.map(f => [f.predicate.name + tupleKey(f.row), { name: f.predicate.name, row: f.row }]));
+    let before = new Map(names.map(n => [n, sorted(open[0].relation(n).rows())]));
+    for (let k = 0; k < 4; k++) {
+      const known = [...now.values()], edits = [
+        ...r.batch(constants).map(e => ({ ...e, present: true })),
+        ...(k % 2 && known.length ? r.list(r.int(3), () => ({ ...r.pick(known), present: false })) : []),
+      ];
+      for (const { name, row, present } of edits) if (present) now.set(name + tupleKey(row), { name, row }); else now.delete(name + tupleKey(row));
+      const fresh = datalog.open(rules).apply(b => { for (const { name, row } of now.values()) b.insert(name, ...row); });
+      const after = new Map(names.map(n => [n, sorted(fresh.relation(n).rows())]));
+      for (const db of open) {
+        db.apply(b => { for (const { name, row, present } of edits) b[present ? 'insert' : 'remove'](name, ...row); });
+        for (const n of names) {
+          const [old, rows] = [before.get(n)!, after.get(n)!], { added, removed } = db.changes(n);
+          assert.deepEqual([sorted(db.relation(n).rows()), sorted(added), sorted(removed)],
+            [rows, rows.filter(x => !old.includes(x)), old.filter(x => !rows.includes(x))], n + '\n' + source);
+        }
+      }
+      before = after;
+    }
+  }
+});

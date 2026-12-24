@@ -9,13 +9,13 @@
 - [x] Measure when rows should enter the indexes
 - [x] Type-check the interface and its callers
 - [x] Write the guide, the diary and the index
-- [ ] Review by the coordinator, with an answer to the four questions in the guide's Section 15
+- [x] Review by the coordinator, with an answer to the four questions in the guide's Section 15
 
 ## Step 2: implementation (after the review)
 
 The numbers are those of the guide's Section 11, the tests those of Section 12.
 
-- [ ] 1. D1: `strategies.delta` as the default (T1, T2, T3)
+- [x] 1. D1: `strategies.delta` as the default (T1, T2, T3), with a check of `apps/sqlite` and `apps/hm`
 - [ ] 2. One batch recorder in `batch.ts`
 - [ ] 3. The comparison in `test/linear.test.ts`, seen failing (T4)
 - [ ] 4. The module: marks, `advance`, `restore`, `update`, constants, room for each relation

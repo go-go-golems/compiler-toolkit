@@ -13,7 +13,7 @@ The steps are described in Section 20 of the design guide.
 ## P7: garbage collection
 
 - [x] 1 The heap test at returns: a defect of `main`
-- [ ] 2 Room for errors: the side area, full memory as `resource_error(memory)`
+- [x] 2 Room for errors: the side area, full memory as `resource_error(memory)`
 - [ ] 3 The table of live words
 - [ ] 4 Marking alone, compared with the host's collector
 - [ ] 5 Moving, early reset, stress mode
@@ -32,5 +32,5 @@ The steps are described in Section 20 of the design guide.
 ## Decisions of the review, 2026-12-24
 
 - [x] The frames of cold blocks: no special code in the app; the coordinator proposes a ticket for the backends. Why the present shrink-wrapping does not help is in the diary, step 6
-- [ ] The three mistakes of `logic/textbook/lib/05.js` are corrected here, in a commit of their own, with tests
+- [x] The three mistakes of `logic/textbook/lib/05.js` are corrected here, in a commit of their own, with tests
 - [x] Step 1 is a commit of this ticket; pull request 141 stays as it was verified

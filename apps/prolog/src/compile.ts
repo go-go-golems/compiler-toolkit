@@ -5,7 +5,7 @@
 //   a continuation    (h) -> i32               the rest of a clause behind its k-th call. CP holds its table slot
 //   a retry           () -> i32                the clauses that are left for one choice point, which holds its slot
 //
-// Every call, return and failure is a tail transfer. The result is 1 at an answer and 0 when no clause is left.
+// Every call, return and failure is a tail transfer. The result is 1 at an answer, 0 when no clause is left, and 2 after an error.
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';
@@ -21,6 +21,7 @@ import { BOUND } from './library.ts';
 import { link, split } from './link.ts';
 import { areas, boxed, CHOICE, CLAUSE, Emit, ENV, G, integer, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
 import type { Options } from './machine.ts';
+import { side } from './side.ts';
 
 interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
 /** what the switch on A1 has found out about it */
@@ -81,6 +82,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
 
   // A goal that is a term finds a predicate through its row in the symbol table: the slot of a function `p/n *`, which has
   // the same parameters for all predicates and takes the arguments out of the goal.
+  const out = side(p, rt, at, symbols);
   const lib = callable.size ? goalFunctions(p, rt, at, symbols) : {} as Goals;
   const slots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));
 
@@ -95,16 +97,17 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     c.b['tail.call_indirect'](...xs, slot, { sig, table: 0 });
     c.ret(c.i(0));
   };
-  /** a function in which `fail` goes back to the newest choice point, and `full` stops the run. A retry has no parameters */
+  /** a function in which `fail` goes back to the newest choice point, and `full` throws the error for full memory. A retry has no parameters */
   function define(func: number, body: (c: Emit, fail: Label, full: Label, params: V[]) => void, again = false) {
     p.define(func, (b: AnyBuilder, ...params: V[]) => {
       const c = new Emit(b, rt), fail = c.label('fail'), full = c.cold(() => c.label('full'));
       if (trace) note(c, func, again ? c.load(c.get(G.b), CHOICE.h) : threaded ? params[0] : c.get(G.h));
       body(c, fail, full, params);
+      c.bind(full);
+      c.call(out.full);
+      c.goto(fail);
       c.bind(fail);
       jumpTo(c, c.load(c.get(G.b), CHOICE.alt), retrySig);
-      c.bind(full);
-      b.unreachable();
     });
   }
 
@@ -324,11 +327,9 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const end = () => { c.bind(wrong); c.b.unreachable(); };
     for (const g of (call ? chunk.slice(0, -1) : chunk).slice(from)) {
       if (keyOf(g) === 'fail/0') { c.goto(fail); return end(); }          // nothing behind it is ever reached
-      if (keyOf(g) === '$throw/1') {                      // every call is a tail transfer, so this returns to the host
-        c.store(c.i(at.error), build(c, s, args(g)[0]));
-        c.set(G.h, s.h);
-        c.set(G.b, c.i(at.choice));
-        c.ret(c.i(2));
+      if (keyOf(g) === '$throw/1') {
+        c.call(out.throw, build(c, s, args(g)[0]));
+        c.goto(fail);
         return end();
       }
       inline(c, s, r, g, fail, wrong);
@@ -505,7 +506,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   // -------------------------------------------------------------------------------------------------- the host's side
   const answer = p.declare('$answer', [...head], ['i32']), noMore = p.declare('$no_more', [], ['i32']);
   p.define(answer, (b, h) => { const c = new Emit(b, rt); if (threaded) c.set(G.h, h); c.ret(c.i(1)); });
-  p.define(noMore, b => b.ret(b['i32.const'](0)));
+  p.define(noMore, b => { const c = new Emit(b, rt); c.ret(b.select(c.i(2), c.i(0), c.word(at.error))); });
   const exported = (name: string, params: 'i32'[], body: (c: Emit, ...xs: V[]) => V) => {
     const f = p.declare(name, params, ['i32']);
     p.define(f, (b, ...xs) => { const c = new Emit(b, rt); c.ret(body(c, ...xs)); });
@@ -517,12 +518,17 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     for (const [offset, x] of [[CHOICE.alt, p.tableIndex('$no_more')], [CHOICE.h, at.heap], [CHOICE.tr, at.trail], [CHOICE.env, at.env + ENV.size]])
       c.store(bottom, c.i(x), offset);
     for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
-    if (trace) c.store(c.i(at.noted), c.i(at.log));
+    if (trace) c.setWord(at.noted, c.i(at.log));
+    c.setWord(at.error, c.i(0));
+    c.setWord(at.side, c.i(at.sides));
     for (const x of xs) c.store(x, x);
     c.set(G.h, h);
     return c.call(preds.get('$query/' + query.length)!.func, ...lead(h), ...given(c, xs));
   });
-  exported('redo', [], c => c.b.call_indirect(c.load(c.get(G.b), CHOICE.alt), { sig: retrySig, table: 0, ty: 'i32' }));
+  exported('redo', [], c => {                              // behind an error there is nothing
+    c.setWord(at.error, c.i(0));
+    return c.b.call_indirect(c.load(c.get(G.b), CHOICE.alt), { sig: retrySig, table: 0, ty: 'i32' });
+  });
   exported('heap', [], c => c.b['i32.sub'](c.get(G.h), c.i(at.heap)));
   /** the first answer n times over, for measurements */
   exported('bench', ['i32'], (c, n) => {

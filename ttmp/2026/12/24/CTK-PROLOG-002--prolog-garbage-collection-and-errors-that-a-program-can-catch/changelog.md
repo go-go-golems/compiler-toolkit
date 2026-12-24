@@ -9,3 +9,5 @@
 - Three mistakes of the reference system found, and a comparison that left out programs in silence
 - Design guide
 - The design is accepted. Step 1: a clause that ends behind a call tests the heap, too
+- The three mistakes of the textbook are corrected there (eca2379)
+- Step 2: full memory is `resource_error(memory)`; the trail is as large as the heap, and the option `trailBytes` is gone

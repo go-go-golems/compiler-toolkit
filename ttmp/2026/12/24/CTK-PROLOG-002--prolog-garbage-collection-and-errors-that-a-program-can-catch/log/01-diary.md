@@ -322,3 +322,51 @@ The build begins. The first change corrects a defect that `main` has had since t
 
 ### Technical details
 - `node --conditions=ctk-source --stack-size=4000 --test --test-name-pattern='one after the other' test/programs.test.ts` on the old code: `AssertionError: 35000`, `RuntimeError: table index is out of bounds at f/2 2.1`.
+
+## Step 7: Corrections of the textbook, and room for errors (design step 2)
+
+The three mistakes of the reference are corrected in the textbook itself, so the adapter of the app needs no corrections. Full memory is now an error of the program and not a trap.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 6)
+
+**Assistant interpretation:** (see Step 6)
+
+**Inferred user intent:** (see Step 6)
+
+**Commit (code):** eca2379 (textbook), and with this step
+
+### What I did
+- `logic/textbook/lib/05.js`: the last cell of `findall/3` has the goals behind the call after it; `raise` copies the term if there is a `catch/3`; `walk` stops at a list cell that it has seen. Checks in `checks/05.js`, written first, and a line in the notes `lib/05.md`.
+- `src/side.ts` with `$throw` and `$full`, `library()` in `src/machine.ts` for functions that are built when something calls them, `sideBytes` instead of `trailBytes`.
+- `$no_more` returns 2 if a term is thrown. `redo` clears that word first.
+- Tests: full environments, a full heap and full choice points on all three engines, each twice, with the answer in front of it; and `redo` behind the error gives 0.
+
+### Why
+- An error for full memory cannot be built in the heap, so its place has to be there before.
+
+### What worked
+- `npm test -w logic/textbook`: 20 pass, 0 fail (68 seconds).
+- Of the app, all tests with errors, areas and random goals: 28 pass, and one that expected `heapBytes` in the message of a trap.
+
+### What didn't work
+- My first check of the endless list called `P.writeq(r.error)`, but `P.run` gives the error as text: `TypeError: Cannot read properties of undefined (reading 'map')`.
+
+### What I learned
+- The endless loop was not only in `findall/3`. `itemsOf`, which `sort/2`, `=../2` and `atom_chars/2` use, followed such a list too and collected its elements until memory was full. P5 compares these predicates with the reference, so it would have met this.
+- The mistake of `raise` cannot show in Chapter 4: its errors contain only numbers, atoms and copies.
+
+### What was tricky to build
+- `raise` copies only if some `catch/3` is in the goal list. A term that contains itself cannot be copied, and an error that nobody catches is printed with `…` today. That stays.
+
+### What warrants a second pair of eyes
+- The size of the trail. Each entry is another cell of the heap, because a cell with a value gets no second one before the first is taken back. So a trail of the heap's size cannot be full, and nothing tests it.
+
+### What should be done in the future
+- Nothing.
+
+### Code review instructions
+- `src/side.ts`, then `define` in `src/compile.ts`: `full` goes on to `fail`, whose choice point is the one that `$full` has set.
+
+### Technical details
+- The design lets `redo` give 2 again behind an error (one of the 11 changed tests of the prototype). Clearing the word in `redo` keeps the old behaviour, so that test stays as it was.

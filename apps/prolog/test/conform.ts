@@ -8,7 +8,7 @@ import { Prolog } from './reference.ts';
 /** `host`: the reader, the writer or the table of operators gave the outcome, and the engine did not run */
 export interface Outcome { got: string; by: 'engine' | 'host' }
 
-export const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 17 };
+export const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18 };
 const kind = (t: Term) => `error ${writeq(keyOf(t) === 'error/2' ? args(t)[0] : t, { name: naming() })}`;
 const MOST = 6;
 /** what the reader refuses although the standard allows it */

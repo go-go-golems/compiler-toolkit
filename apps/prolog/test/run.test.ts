@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { answers, compile, engines, solutions, SourceError } from '../src/index.ts';
 import { load, text } from './reference.ts';
 
-const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
+const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18 };
 test('the next answer is searched when it is asked for', () => {
   const { clauses, goals } = load('p(1). p(2). p(N) :- p(N).', 'p(X)'), c = compile(clauses, goals, small), e = engines.wasm(c.program, c.at.end);
   const run = solutions(c, e);

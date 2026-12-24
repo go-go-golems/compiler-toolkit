@@ -17,7 +17,7 @@ test('a cut inside ; and -> reaches the clause around it, and one in a condition
   i(X) :- ( p(X) ; ! ), ( X = 2, ! ; true ), ( ! ; true ).`,
   ['a(X)', 'b(X)', 'c(X)', 'd(X, Y)', 'e(X)', 'f(X)', 'g(5, S)', 'g(6, S)', 'g(12, S)', 'h(X)', 'i(X)', '( a(X), ! ; X = 4 )', 'a(X), ( X > 1, ! ; true )', 'p(X), \\+ X = 2, ( X = 3 -> ! ; true )']));
 
-const steps = { envBytes: 1 << 17, choiceBytes: 1 << 17, trailBytes: 1 << 17, heapBytes: 1 << 28 };
+const steps = { envBytes: 1 << 17, choiceBytes: 1 << 17, heapBytes: 1 << 28 };
 test('a million steps through goals that are terms need no stack and leave no choice point', () => {
   for (const body of ['M is N - 1, G = loop(M), call(G)', 'M is N - 1, G = (N > 0 -> true ; fail), call(G), call(loop, M)', 'M is N - 1, G = (N < 0), \\+ G, once((G ; true)), loop(M)'])
     assert.equal(ask(`loop(0) :- !.\nloop(N) :- ${body}.`, 'loop(1000000)', { compile: steps }).got, 'yes', body);

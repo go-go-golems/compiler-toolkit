@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answers, compile, engines, optimize } from '../src/index.ts';
+import { answers, compile, engines, optimize, Uncaught } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
 import { numbers } from './random.ts';
 import { load, text } from './reference.ts';
 
-const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
+const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18 };
 const checks = process.env['TK_CHECKS'] === '1';
 
 for (const [name, { p, q }] of Object.entries(PROGRAMS)) test(`${name}: all answers in order, on every engine`, () => {
@@ -39,13 +39,19 @@ test('nothing is searched behind the last answer that was asked for', () => {
   for (const n of [0, 1, 2]) assert.deepEqual(answers(c, wasm, n).map(text), ['1', '2'].slice(0, n));
 });
 
-test('an area that is full stops the run and does not reach the next one', () => {
-  const full = /unreachable|out of bounds/;               // the trail is the last area, so a store behind it traps
-  const deep = 'len(0, 0).\nlen(N, L) :- N > 0, M is N - 1, len(M, K), L is K + 1.';
-  assert.throws(() => run(deep, 'len(100000, L)').wasm.start(), full);
-  assert.equal(run(deep, 'len(100000, L)', { envBytes: 1 << 23, heapBytes: 1 << 23, trailBytes: 1 << 20 }).wasm.start(), 1);
-  assert.throws(() => run('grow(L) :- grow([a|L]).', 'grow([])').wasm.start(), full);
-  assert.throws(() => run('p(N) :- q(N), p(N).\nq(_).\nq(_).', 'p(1)').wasm.start(), full);
+/** for assert.throws: the error for full memory */
+const full = (x: unknown) => x instanceof Uncaught && text([x.term]) === 'error(resource_error(memory),_0)';
+test('an area that is full is an error of the program, and the engine can begin again', () => {
+  const program = `len(0, 0).\nlen(N, L) :- N > 0, M is N - 1, len(M, K), L is K + 1.\ngrow(L) :- grow([a|L]).\np(N) :- q(N), p(N).\nq(_).\nq(_).
+    try(1, L) :- len(100, L).\ntry(2, _) :- len(100000, _).\ntry(3, _) :- grow([]).\ntry(4, _) :- p(1).`;
+  assert.equal(run(program, 'len(100000, L)', { envBytes: 1 << 23, heapBytes: 1 << 23 }).wasm.start(), 1);
+  for (const [engine, make] of Object.entries(engines)) for (const what of [2, 3, 4]) {            // the environments, the heap, the choice points
+    const { c } = run(program, `( X = 1 ; X = ${what} ), try(X, L)`), e = make(c.program, c.at.end);
+    try {
+      for (let twice = 0; twice < 2; twice++) assert.throws(() => answers(c, e), (x: unknown) => full(x) && (x as Uncaught).found.map(text).join() === '1, 100', `${engine} ${what}`);
+      assert.equal(e.redo(), 0);
+    } finally { e.close(); }
+  }
 });
 
 test('clauses that end one after the other do not write over the end of the heap', () => {
@@ -54,13 +60,13 @@ test('clauses that end one after the other do not write over the end of the heap
     const ns = Array(numbers).fill('N').join(', ');
     return run(`f(0, a) :- !.\nf(N, X) :- M is N - 1, f(M, Y), X = g(Y, ${ns}).\nok(a, _) :- !.\nok(g(Y, ${ns}), N) :- M is N - 1, ok(Y, M).`, `f(${n}, X), ok(X, ${n})`, options).wasm;
   };
-  const heap: Options = { envBytes: 1 << 21, choiceBytes: 1 << 20, trailBytes: 1 << 20 };                    // of 1 MB
+  const heap: Options = { envBytes: 1 << 21, choiceBytes: 1 << 20 };                    // of 1 MB
   assert.equal(returns(5, 20_000, heap).start(), 1);
-  for (const n of [31_000, 35_000, 40_000, 60_000]) assert.throws(() => returns(5, n, heap).start(), /unreachable/, String(n));
+  for (const n of [31_000, 35_000, 40_000, 60_000]) assert.equal(returns(5, n, heap).start(), 2, String(n));
   // With the default sizes: 800,000 terms of 88 bytes are 6 MB more than the heap has, and the first environments lie behind it.
-  const standard: Options = { heapBytes: undefined, envBytes: undefined, choiceBytes: undefined, trailBytes: undefined };
+  const standard: Options = { heapBytes: undefined, envBytes: undefined, choiceBytes: undefined };
   assert.equal(returns(20, 500_000, standard).start(), 1);
-  assert.throws(() => returns(20, 800_000, standard).start(), /unreachable/);
+  assert.equal(returns(20, 800_000, standard).start(), 2);
 });
 
 test('a long list in a head is matched, bound and compared', () => {

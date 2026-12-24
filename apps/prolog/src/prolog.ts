@@ -146,7 +146,7 @@ const kindOf = (t: Term) => keyOf(t) === 'error/2' ? args(t)[0] : t;
 function explained(engine: Engine): Engine {
   const explain = (run: () => number) => () => {
     try { return run(); }
-    catch (e) { throw Error(`the run was stopped: ${(e as Error).message}. It can be arithmetic without a value or beyond 28 bits, terms that are nested too deeply, or an area of memory that is full (the compiler's options heapBytes, envBytes, choiceBytes and trailBytes)`, { cause: e }); }
+    catch (e) { throw Error(`the run was stopped: ${(e as Error).message}. It can be arithmetic without a value or beyond 28 bits, or terms that are nested too deeply`, { cause: e }); }
   };
   return { start: explain(() => engine.start()), redo: explain(() => engine.redo()), bench: n => engine.bench(n), heap: () => engine.heap(), memory: () => engine.memory(), close: () => engine.close() };
 }

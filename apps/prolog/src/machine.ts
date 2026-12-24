@@ -12,7 +12,8 @@ export interface Options {
   heapBytes?: number;
   envBytes?: number;
   choiceBytes?: number;
-  trailBytes?: number;
+  /** what is outside of the heap while the program goes back */
+  sideBytes?: number;
   /** where the top of the heap is between two functions */
   heapTop?: 'argument' | 'global';
   /** choose clauses by the first argument */
@@ -36,18 +37,23 @@ export const ENV = { prev: 0, cp: 4, size: 8 };
 /** A choice point: the arguments below, these words at B. */
 export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
 
-/** Words of the first page: the term of an uncaught error, the end of the notes in the log, and up to 255 arguments of a call that have no register. */
-export const WORDS = { error: 16, noted: 20, args: 32 };
+/**
+ * Words of the first page: the term that is thrown, or 0; the end of the notes in the log; the end of the side area; and up
+ * to 255 arguments of a call that have no register.
+ */
+export const WORDS = { error: 16, noted: 20, side: 24, args: 32 };
 /** bytes of a note: the number of the function, E, CP, B, TR and H */
 export const NOTE = 24;
 
 /** `terms`: can a goal be a term? */
 export function areas(o: Options, terms: boolean) {
-  const round = (n: number) => Math.ceil(n / PAGE) * PAGE;
-  const symbols = PAGE, heap = symbols + (terms ? round(o.symbolBytes ?? 1 << 20) : 0), env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
-  const log = choice + round(o.choiceBytes ?? 16 << 20), trail = log + round(NOTE * (o.trace ?? 0)), end = trail + round(o.trailBytes ?? 8 << 20);
+  const round = (n: number) => Math.ceil(n / PAGE) * PAGE, heapBytes = round(o.heapBytes ?? 64 << 20);
+  const symbols = PAGE, heap = symbols + (terms ? round(o.symbolBytes ?? 1 << 20) : 0), env = heap + heapBytes, choice = env + round(o.envBytes ?? 16 << 20);
+  const log = choice + round(o.choiceBytes ?? 16 << 20), sides = log + round(NOTE * (o.trace ?? 0));
+  // Each entry of the trail is another cell of the heap, so a trail of the heap's size is never full.
+  const trail = sides + round(o.sideBytes ?? 16 << 20), end = trail + heapBytes;
   if (end > 2 ** 30) throw Error('the areas are larger than 1 GB together');        // see `boxed`
-  return { ...WORDS, symbols, heap, env, choice, log, trail, end };
+  return { ...WORDS, symbols, heap, env, choice, log, sides, trail, end };
 }
 /** the most bytes that one clause may write */
 export const CLAUSE = 60 << 10;
@@ -60,6 +66,9 @@ export class Emit extends MidControl {
   i(n: number): V { return this.b['i32.const'](n | 0); }
   get(g: number): V { return this.b['global.get']({ global: g, ty: 'i32' }); }
   set(g: number, v: V) { this.b['global.set'](v, { global: g }); }
+  /** a word of the first page */
+  word(a: number): V { return this.load(this.i(a)); }
+  setWord(a: number, v: V) { this.store(this.i(a), v); }
   load(p: V, offset = 0): V {
     return offset < 0 ? this.b['i32.load'](this.add(p, offset), { offset: 0, align: 2 }) : this.b['i32.load'](p, { offset, align: 2 });
   }
@@ -208,4 +217,17 @@ export function integer(c: Emit, x: V, otherwise: Label): V {
 export function modulo(c: Emit, x: V, y: V): V {
   const { b } = c, m = b['i32.rem_s'](x, y), other = b['i32.lt_s'](b['i32.xor'](m, y), c.i(0));
   return b.select(b['i32.add'](m, y), m, b['i32.and'](b['i32.ne'](m, c.i(0)), other));
+}
+
+/** Functions of the machine that a program contains only if something calls them: the first use of a number builds the function. */
+export function library<T extends object>(p: ProgramBuilder, rt: Runtime, functions: { [K in keyof T]: [name: string, params: number] }) {
+  const f = {} as { readonly [K in keyof T]: number }, bodies = new Map<keyof T, (c: Emit, ...xs: V[]) => void>();
+  for (const key of Object.keys(functions) as (keyof T)[]) Object.defineProperty(f, key, { get() {
+    const [name, params] = functions[key];
+    if (p.has(name)) return p.index(name);
+    const func = p.declare(name, Array(params).fill('i32'), ['i32']);
+    p.define(func, (b, ...xs) => bodies.get(key)!(new Emit(b, rt), ...xs));
+    return func;
+  } });
+  return { f, define: (key: keyof T, body: (c: Emit, ...xs: V[]) => void) => { bodies.set(key, body); } };
 }

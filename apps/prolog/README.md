@@ -15,8 +15,8 @@ X = [1,2], Y = []
 It is the start of a compiler, and what a Prolog system needs around it is missing: `catch/3`, `findall/3`, `assert/1`, large integers, floats, garbage collection and woken goals.
 
 - A number or an arithmetic function outside the subset is refused when the program is compiled. Integers have 28 bits.
-- Arithmetic without a value, and an area of memory that is full, stop the run with a trap.
-- A cut that removes choice points leaves their entries on the trail, so a very long loop with such a cut fills it.
+- Arithmetic without a value stops the run with a trap.
+- An area of memory that is full ends the run with the error `resource_error(memory)`. The options `heapBytes`, `envBytes` and `choiceBytes` make the areas larger.
 - `$unify` calls itself for every argument but the last. Two terms that are nested very deeply in another argument can use up the host's stack.
 
 ## From text

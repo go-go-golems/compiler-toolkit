@@ -22,7 +22,8 @@ code, read-only, through `GBRV_LAB=<path to a lab checkout>`.
   any region's code; it must keep `npm test`, `make cpu-test`, `make pie-test`, `npm run image-check` and, for a change
   to generated code, `tools/gbrv.py compare GAME FRAMES compiled` on the board (frame hashes and cycle counts against
   the host's interpreter). `npm run golden` (every region against the lab's tables) says which regions changed: a
-  diagnostic, never a requirement.
+  diagnostic, never a requirement. These are what the result must pass, not what to run after each edit: the root's
+  "Tests while you work" holds here too.
 - Code in `compiler/` that came from "One Machine, Many Targets" keeps its notice (`NOTICE`).
 
 ## Hardware and toolchain

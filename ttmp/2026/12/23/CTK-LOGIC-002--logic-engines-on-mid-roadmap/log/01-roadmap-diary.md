@@ -314,3 +314,12 @@ The slowdown is fixed, the report on negation and best values is in the vault, a
 ### What should be done in the future
 
 - The phase 2 pull request waits for CTK-PROLOG-002, and for #141.
+
+## Step 13: Phase 1 is on `main`
+
+The user asked for the merge of #141. It is merge commit `55c61fb`, and its files are those of `86832aa`, the commit that r12294 and GitHub's CI passed. Phase 2 now waits only for CTK-PROLOG-002.
+
+### What I did
+
+- Merged #141 with a merge commit, because the published reports link to its commits. Merged `main` back into `ctk/logic-phase-2`.
+- Deleted three leftover copies of `apps/datalog` from the worktree `logic-datalog`, and stopped two old headless Chrome processes that held two of the laptop's four slots. The user allowed both. The copies were commit `a1f730d` with one planted mistake.

@@ -8,6 +8,7 @@
 import { check } from './check.ts';
 import { DEVICES } from './devices.ts';
 import { infix } from './infix.ts';
+import type { Part } from '../net.ts';
 import type { Law } from './law.ts';
 import { scheme } from './scheme.ts';
 
@@ -31,3 +32,7 @@ export function parseLaws(text: string): Law[] {
 export const LAWS: Record<string, Law> = Object.fromEntries(
   parseLaws(DEVICES).map((law) => [law.kind, law])
 );
+
+/** the law a part follows: its own, or that of its kind */
+export const lawOf = (e: Part): Law | undefined =>
+  e.law ?? (Object.hasOwn(LAWS, e.kind) ? LAWS[e.kind] : undefined);

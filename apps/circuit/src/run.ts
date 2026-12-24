@@ -5,7 +5,8 @@
 import { Engine } from './host.ts';
 import type { Part } from './net.ts';
 import { VT, keyOf } from './net.ts';
-import { slopesAt } from './devices.ts';
+import { slopesAt } from './laws/derive.ts';
+import { lawOf } from './laws/index.ts';
 
 /**
  * the knob values of a netlist, for a kernel compiled from one of
@@ -51,9 +52,10 @@ export function slopesOf(
       const rise = Math.exp((v(e.a) - v(e.b)) / vt);
       out[`${key}.g`] = (e.v.Is / vt) * rise + 1e-12;
     }
-    if (e.g === undefined) return;
-    const c = v(e.g);
-    const at = slopesAt(e.kind, e.v, c - v(e.b), c - v(e.a));
+    const law = lawOf(e);
+    if (!law) return;
+    const c = v(e.g!);
+    const at = slopesAt(law, e.v, c - v(e.b), c - v(e.a));
     for (const [k, x] of Object.entries(at)) out[`${key}.${k}`] = x;
   });
   return out;
@@ -81,9 +83,12 @@ export function startOf(
     if (e.kind === 'C') state.push(volts ? v : (e.v0 ?? 0), 0);
     if (e.kind === 'L') state.push(0, volts ? amps(i) : (e.i0 ?? 0));
     if (e.kind === 'D') guess.push(junction(v, e.v.n));
-    if (e.g !== undefined)
-      for (const end of [e.b, e.a])
-        guess.push(junction((e.v.p ? -1 : 1) * at(e.g, end), 1));
+    const law = lawOf(e);
+    if (law)
+      for (const end of [e.b, e.a]) {
+        const x = (e.v.p ? -1 : 1) * at(e.g!, end);
+        guess.push(law.steps === 'full' ? x : junction(x, 1));
+      }
     if (e.rails) {
       const [lo, hi] = e.rails;
       const o = Math.max(lo + 1e-6, Math.min(hi - 1e-6, v));

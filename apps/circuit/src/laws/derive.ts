@@ -8,7 +8,7 @@
 // at the end does V(a, b) = V(g, b) − V(g, a) make two of three.
 
 import { VT } from '../net.ts';
-import { Calculus } from './arith.ts';
+import { Calculus, NUMBERS } from './arith.ts';
 import type { Arith, Dual } from './arith.ts';
 import { FUNCTIONS } from './functions.ts';
 import type { Expr, Law } from './law.ts';
@@ -148,4 +148,43 @@ export function flowsOf<N>(
     out[[1, 2, 0][at]] = [x.v, up, c.minus(dw, dv)];
   }
   return out as Flows<N>;
+}
+
+/**
+ * the slopes that a small signal can meet, and the knobs of a plane
+ * kernel for them: how the current from one end to another grows
+ * with the voltage from the control to the end `low`
+ */
+export const SLOPES = [
+  { key: 'u', from: 'a', to: 'b', low: 'b', at: [0, 1] },
+  { key: 'w', from: 'a', to: 'b', low: 'a', at: [0, 2] },
+  { key: 'gb', from: 'g', to: 'b', low: 'b', at: [1, 1] },
+  { key: 'gbw', from: 'g', to: 'b', low: 'a', at: [1, 2] },
+  { key: 'gau', from: 'g', to: 'a', low: 'b', at: [2, 1] },
+  { key: 'ga', from: 'g', to: 'a', low: 'a', at: [2, 2] },
+] as const;
+export type Slope = (typeof SLOPES)[number];
+
+const pick = (f: Flows<number>, { at: [i, j] }: Slope) =>
+  f[i]?.[j] ?? null;
+
+/** whether a law has a slope at all. No number decides that */
+export const hasSlope = (law: Law, way: Slope): boolean =>
+  pick(flowsOf(law, NUMBERS, () => 1, 0, 0), way) !== null;
+
+/** the slopes of a part that rests at u and w, by their keys */
+export function slopesAt(
+  law: Law,
+  v: any,
+  u: number,
+  w: number
+): Record<string, number> {
+  const s = v.p ? -1 : 1;
+  const f = flowsOf(law, NUMBERS, (k) => v[k], s * u, s * w);
+  const out: Record<string, number> = {};
+  for (const way of SLOPES) {
+    const x = pick(f, way);
+    if (x !== null) out[way.key] = x;
+  }
+  return out;
 }

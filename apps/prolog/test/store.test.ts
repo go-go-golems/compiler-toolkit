@@ -103,9 +103,10 @@ test('a full store is an error that a program can catch, and nothing is half add
 });
 
 test('a large clause gets room in the heap before it is copied', () => {
-  const program = `:- dynamic(p/1).  list(0, []) :- !.  list(N, [N|L]) :- M is N - 1, list(M, L).
+  // After a collection the heap may grow to twice of what is left. One copy fits then, and the second one goes over the end if nobody asks.
+  const program = `:- dynamic(p/1).  list(0, []) :- !.  list(N, [N|L]) :- M is N - 1, list(M, L).  make(N) :- list(N, L), assertz(p(L)).
     again(0).  again(N) :- N > 0, p([X|_]), X > 0, M is N - 1, again(M).`;
-  const { c, e } = run(program, 'list(30000, L0), assertz(p(L0)), again(60), p(L), L = L0', { heapBytes: 640 << 10, storeBytes: 1 << 20, envBytes: 1 << 20, collect: true });
+  const { c, e } = run(program, 'make(28000), list(30000, L0), again(60), p(L), L = [28000|_], L0 = [30000|_]', { heapBytes: 640 << 10, storeBytes: 1 << 20, envBytes: 1 << 20, collect: true });
   assert.equal(e.start(), 1);
   assert.ok(e.memory().getInt32(c.at.collections, true) >= 10);
   e.close();

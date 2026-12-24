@@ -530,3 +530,15 @@ Steps, each with a commit:
 The kind of the first argument makes this program 2.7 and 2.9 times faster. In the trial it was 2.6 times (170 to 65 µs, on another machine).
 
 **The seven programs** contain no goal of the store. They take the same time as at the end of CTK-PROLOG-002, within 4%: tak as Wasm 779 µs against 741 to 768 then, and the others closer.
+
+**After the merge with part A** (request r12470, output `sources/prolog-003-merged.md`), one run on the same CPU:
+
+| | Native, before | Native, merged | Wasm, before | Wasm, merged |
+| --- | ---: | ---: | ---: | ---: |
+| one change, no call open, ns | 157 | 155 | 187 | 197 |
+| … a call of another predicate open | 145 | 173 | 196 | 193 |
+| … a call of the same predicate open | 156 | 167 | 216 | 207 |
+| 30 elements reversed, compiled, µs | 1.9 | 1.9 | 2.2 | 2.1 |
+| … stored clauses | 30.2 | 31.3 | 32.2 | 31.0 |
+
+The differences are between -5% and +7%, except for one row, which is 19% slower. It was not examined. The seven programs take the times that part A measured for its own code.

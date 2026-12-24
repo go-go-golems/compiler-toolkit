@@ -10,3 +10,4 @@
 - Built-in predicates for terms, order, names and arithmetic; output by a pause; flags: 187 of 210 rows of the conformance table
 - `bagof/3`, `setof/3`, `forall/2`, `between/3` and predicates on lists, most of which a program can define itself
 - The last round of part A: 119 tests in both modes, 146 random programs, eleven planted mistakes (four of them needed new tests), the README, and the seven programs timed on uu
+- Part B is merged with part A: three places where the halves depend on each other have tests; times on uu (r12470)

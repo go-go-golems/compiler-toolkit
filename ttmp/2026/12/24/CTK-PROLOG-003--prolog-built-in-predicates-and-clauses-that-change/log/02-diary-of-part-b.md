@@ -231,7 +231,7 @@ Several rows of the planted mistakes were not evidence, for four different reaso
 ### What I did
 - Rewrote `scripts/34-planted-mistakes.ts`: the app comes from a commit once, runs without a mistake first, and a stop counts only if the app without the mistake needs less than a third of the limit at that moment.
 - Took the loop out of `$open` that removed the newer readers when a call goes on.
-- Two tests: a reader whose choice point has been cut off while others stand at its place, and a heap of 640 KB for the large clause instead of 1 MB.
+- Two tests: a reader whose choice point has been cut off while others stand at its place, and a large clause in a heap that has room for one copy and not for two.
 
 ### Why
 - The table is the argument that the tests can see a mistake. A row that is there for another reason is worse than no row.
@@ -242,7 +242,7 @@ Several rows of the planted mistakes were not evidence, for four different reaso
 ### What didn't work
 - Three mistakes did not compile (a label without a jump to it), so everything "noticed" them. They are written as conditions that are always true now, and the script checks that a small program compiles.
 - Two rows said "47, with collections" and "22, with collections". Program 47 alone needs 19 seconds with a collection at every call, and program 22 was stopped because the laptop was busy. Neither had shown anything.
-- The mistake "nobody asks for room in the heap for the copy" passed the test that was written for it. With 1 MB there was room for one more copy.
+- The mistake "nobody asks for room in the heap for the copy" passed the test that was written for it, two times. With 1 MB there was room for one more copy. I made the heap 640 KB, and did not run the mistake again before `6906c7c`. The run with the repaired script said "none" for it: the copy had the size of all that was alive, and after a collection the heap may grow to twice of that, so each copy began behind a collection. The test has a copy now that is a little smaller than what is alive. Then a second one follows without a collection, and goes over the end.
 - The mistake "only the address of the choice point is compared" passed everything, because the answers stay right and a clause only waits longer.
 - The last row of one part ran while I edited `test/store.test.ts`.
 
@@ -263,3 +263,55 @@ Several rows of the planted mistakes were not evidence, for four different reaso
 
 ### Technical details
 - `COMMIT=71e88b6 node --conditions=ctk-source --stack-size=4000 scripts/34-planted-mistakes.ts 200 0/1 'NAME,NAME'`
+
+## Step 6: The merge with part A
+
+Both halves are in one program now. Section 10 of the guide had listed where they touch. It was right about the places, wrong about one of them, and it did not name two others.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** The coordinator read the change up to `71e88b6` without a finding, and asked for the merge of `origin/ctk/logic-phase-2`, which has part A at `81c91c8`: go through Section 10, write a test for the names that a run has made, test stored clauses with such names at a collection at every call, and check `clause/2` and `retract/1` with goals that part A compiles in line. Then one `npm test`, a minute of random programs, the conformance count and one timing request.
+
+**Inferred user intent:** One Prolog that has everything of phase 2, without mistakes that neither half could have shown.
+
+**Commit (code):** `6aa9280` — "Merge ctk/logic-phase-2 (built-in predicates) into ctk/prolog-003-clauses"
+
+### What I did
+- `git merge --no-commit --no-ff origin/ctk/logic-phase-2`: conflicts in twelve files. Then I read the whole difference between part A and the result, because what git merges without a conflict can be wrong as well.
+- `start` writes zeros over the entries `PROC` behind the first ones.
+- The image of the store is made before any code.
+- One value `none` in `compile.ts` is the slot for all names without a compiled predicate.
+- `'$skeleton'` is gone. `dynamic/1` and `abolish/1` use `functor/3`, and with it most of my own checks of names and numbers went, too.
+- Three tests in `test/store.test.ts`, and three mistakes for them in `scripts/34-planted-mistakes.ts`.
+
+### Why
+- The goals of the store did not become rows of `DIRECT`: `$first`, `$next` and `$fetch` need code of their own in any case, and for the other goals the table would be longer than the five lines that they have now.
+
+### What worked
+- The three tests passed at their first run.
+
+### What didn't work
+- `src/goals.ts(33,47): error TS2741: Property 'skeleton' is missing in type …`: git had kept the declaration of a function that both sides no longer had. The type check found it.
+- The timing request was sent with `--detach` and the configuration unlinked afterwards, so `gate -- wait` did not fetch the results. They are copied from `uu:ctk-uu/results/`.
+
+### What I learned
+- Section 10 said that `start` of part A sets the end of the rows back. It does not, and must not: terms of the program's text do not depend on it, but the rows are linked into chains and buckets. So the rows stay, and only what the store knows about them goes.
+- `$eval` contains the functions whose names are known when it is made. For `f(max(1, 2)).` in a dynamic predicate and `f(E), X is E`, my image came too late, and the answer would have been `type_error(evaluable, max/2)`. Section 10 did not have this.
+- Both halves had `'$atom'/1` and `'$name'/2` with different meanings, in different lines of `library.ts`. There was no conflict for them.
+- A program that makes names and runs terms as goals has all of the library, so it has a store now, too.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The order in `compile.ts`: `image` before `side`, `goalFunctions` and the others, and `begin.procs()` after `tables`, which gives every name its row.
+
+### What should be done in the future
+- Random programs with names that are made at run time. The reference for programs that change themselves does not have `atom_concat/3` or `=..`.
+
+### Code review instructions
+- `git diff origin/ctk/logic-phase-2 -- apps/prolog/src` shows what this part adds to the other one.
+
+### Technical details
+- `npm run -s gate -- timing --label prolog-003-merged --detach`: r12470, passed. Output: `sources/prolog-003-merged.md`.

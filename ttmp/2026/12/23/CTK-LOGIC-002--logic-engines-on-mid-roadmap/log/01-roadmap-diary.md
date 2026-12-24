@@ -358,3 +358,16 @@ I read the collector, the side area and the compiler's changes at `4609b34`. One
 ### What I learned
 
 - Two features that share one area of memory need a test in which each is inside the other, with several answers on both sides.
+
+## Step 16: The design of CTK-DATALOG-004 is accepted
+
+Removals by height get their heights from the order of the rows in the tables, so a program that never removes anything stores nothing. I agreed to the design and decided its open question.
+
+### What I did
+
+- Read the guide (`6fe6c25`) and went through its proof and its table of views. Uploaded it to the reMarkable.
+- The limit after which a repair gives up is 0.6 and not 0.4. The work package asked for at most 1.5 times a restart in the worst case, and now says about twice.
+
+### Why
+
+- A repair that may cost as much as a restart is never more than twice as expensive as the better choice. With 0.6 the random graphs of the guide take 10.4 s, with 0.4 they take 15.7 s.

@@ -200,6 +200,10 @@ All on a cloud machine with two x86-64 cores, Node 22.24.0, SQLite 3.54.1 and Sq
 - `npm run gate -- checkpoint --base origin/main --suites test/apps/ask,typecheck/apps/ask,test/tools/gate,typecheck/tools/gate --here`: PASS, 37 items on x86-64, with file access enforced.
 - `npm run fuzz -w apps/ask` with seeds 200001 to 202000: 1,939 queries, 781 of them also in SQLite, saved and moved 2,162 times, 0 wrong.
 
+### Main moved once more
+
+While I pushed, #132 landed with `apps/sqlite`, which adds itself to the same lists. I merged `main` at 71d5b38 as 0643d54. `README.md` was in conflict, and both rows stay. No package changed. The same checkpoint passed on the merge, again with 37 items.
+
 ### What was not run
 
 - Nothing on AArch64, because uu and bling cannot be reached from here. The whole `checkpoint` plan has 109 items, since a new workspace changes the list of workspaces. This change has no code outside `apps/ask`.

@@ -20,10 +20,10 @@ export { sorted } from './reference.ts';
 export function matches({ program, relations, constants }: Lowered) {
   const vm = instantiate(program), words = new Constants(constants), call = vm.call.bind(vm);
   const inserts = new Set(relations.map(r => program.module.exports.find(e => e.name === 'insert ' + r.name)!.index));
-  let n = 0;
+  let n = 0, version = 0;
   vm.call = (f, args) => { if (inserts.has(f)) n++; return call(f, args); };
   return (batch: readonly Edit[]) => {
-    vm.invoke('begin', []);
+    vm.invoke('begin', [version++ ? 0 : 1]);
     for (const { name, row } of batch) vm.invoke('insert ' + name, row.map(v => words.word(v)));
     n = 0;
     vm.invoke('update', []);
@@ -113,32 +113,38 @@ export function maintain(seed: number, programs: number, features: Features = {}
 
 /** Linear memory after batches of insertions, on both engines, and with so little room that relations grow. */
 export function compare(seed: number, programs: number, features: Features = {}) {
-  const r = random(seed), done = { programs: 0, batches: 0, added: 0, matches: 0, restarts: 0 };
+  const r = random(seed), done = { programs: 0, batches: 0, added: 0, removed: 0, matches: 0, 'more matches': 0, 'only gained': 0, restarts: 0, snapshots: 0 };
   for (let i = 0; i < programs; i++) {
     const { source, rules, facts, constants } = r.program(features), strategy = r.pick(Object.values(datalog.strategies));
     const g = withMid(datalog.compiler(source, inputs), { rows: 1024 }).set('strategy', strategy);
     const program = g.get('program'), lowered = g.get('mid'), names = program.bound.predicates.map(p => p.name);
-    const options = { engine: i % 4 ? 'wasm' : 'mid', plan: i % 2 ? mid.standard : undefined } as const;
-    // `small` builds a module for each growth, which is cheap on the interpreter.
-    const updated = datalog.open(program), linear = open(lowered, options), small = open(lowered.resized(4), i % 6 ? { engine: 'mid' } : options), count = matches(lowered);
+    // Making a WebAssembly module takes longer than running all batches. `small` makes one for each growth.
+    const options = { engine: i % 3 ? 'mid' : 'wasm', plan: i % 2 ? mid.standard : undefined } as const;
+    const updated = datalog.open(program), linear = open(lowered, options), small = open(lowered.resized(8), i % 12 ? { engine: 'mid' } : options), count = matches(lowered);
     const all: Edit[] = [...facts];
+    const snapshots: { snapshot: Snapshot; rows: string[]; what: string }[] = [];
     let state: State = {};
     done.programs++;
     for (let k = 0; k < 5; k++) {                                    // batch 0 has the facts of the program
       const batch = k ? r.batch(constants) : facts, what = `after batch ${k} ${batch.map(keyOf)}, ${strategy.name}, ${options.engine}\n${source}`;
       if (k) { for (const db of [updated, linear, small]) db.apply(insert(batch)); all.push(...batch); done.batches++; }
       state = change(state, stateOf(datalog.open(datalog.compiler(print(all) + rules, inputs).get('program')), names));
-      const n = count(batch);
-      assert.equal(n, attempts(updated), 'matches ' + what);
+      // The one case with more matches: a relation has started again and only gained rows. Its readers take all of it as new.
+      const n = count(batch), m = attempts(updated), gained = updated.report.components.some(c => c.mode === 'rebuild' && c.predicates.some(p => state[p][1].length && !state[p][2].length));
+      if (gained) done['only gained']++;
+      if (n !== m) { assert.ok(n > m && gained, `${n} matches, not ${m} ${what}`); done['more matches']++; }
       done.matches += n;
       done.restarts += small.report.restarts;
       assert.deepEqual(stateOf(linear, names), state, what);
+      assert.deepEqual(stateOf(updated, names), state, what);
       for (const name of names) {
         assert.deepEqual(small.relation(name).rows(), linear.relation(name).rows(), `${name} has another order ${what}`);
         assert.deepEqual(small.changes(name), linear.changes(name));
-        if (k) done.added += state[name][1].length;
+        if (k) { done.added += state[name][1].length; done.removed += state[name][2].length; }
+        for (const db of [linear, small]) snapshots.push({ snapshot: db.relation(name), rows: state[name][0], what: `${name} ${what}` });
       }
     }
+    for (const { snapshot, rows, what } of snapshots) { assert.deepEqual([snapshot.size, sorted(snapshot.rows())], [rows.length, rows], 'old snapshot of ' + what); done.snapshots++; }
   }
   return done;
 }
@@ -149,16 +155,18 @@ export function questions(seed: number, programs: number, features: Features = {
   for (let i = 0; i < programs; i++) {
     const { source, relations, constants } = r.program(features), all = datalog.open(datalog.compiler(source, inputs).get('program'));
     const derived = Object.keys(relations).filter(n => !(n in INPUTS)), batch = r.batch(constants);
-    const open = r.list(2, () => {
+    const asked = r.list(2, () => {
       const name = r.pick(r.next() < .9 ? derived : Object.keys(INPUTS)), { arity, number } = relations[name];
       const args = r.list(arity, (): Value | null => r.next() < .6 ? r.pick(constants) : null);
       if (number) args[arity - 1] = r.next() < .3 ? BigInt(r.int(5)) : null;
-      return { name, args, databases: [datalog.open(withQuestion(datalog.compiler(source, inputs), { name, args }).get('program'))] };
+      const g = withMid(withQuestion(datalog.compiler(source, inputs), { name, args }), { rows: 256 }), database = datalog.open(g.get('program'));
+      // Making the module takes most of the time, and the plans are the same.
+      return { name, args, databases: i % 5 ? [database] : [database, open(g.get('mid'), { engine: 'mid' })] };
     });
     done.programs++;
     for (const edit of [undefined, insert(batch)]) {
       if (edit) all.apply(edit);
-      for (const { name, args, databases } of open) {
+      for (const { name, args, databases } of asked) {
         const answers = (db: Observed, name: string) => sorted(db.relation(name).rows().filter(row => row.every((x, k) => args[k] === null || args[k] === x))), want = answers(all, name);
         for (const db of databases) {
           if (edit) db.apply(edit);

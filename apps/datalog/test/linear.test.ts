@@ -14,8 +14,13 @@ const text = (rows: readonly Row[]) => rows.map(r => r.map(x => typeof x === 'ob
 const engines = ['mid', 'wasm'] as const;
 
 test('random batches: the rows and additions of new databases, and the matches of an updated one', () => {
-  const { batches, added, restarts } = compare(7, 30);
-  assert.ok(batches === 120 && added > 200 && restarts > 100);
+  const { batches, added, restarts } = compare(7, 40);
+  assert.ok(batches === 160 && added > 400 && restarts > 50);
+});
+
+test('random batches with negated goals: removed rows, too, and old snapshots', () => {
+  const { batches, removed, 'only gained': gained, snapshots } = compare(8, 60, { not: true });
+  assert.ok(batches === 240 && removed > 5 && gained > 10 && snapshots > 4000);
 });
 
 test('two updates of a small graph, row by row', () => {
@@ -33,7 +38,7 @@ test('two updates of a small graph, row by row', () => {
     assert.deepEqual(db.changes('path'), { added: [], removed: [] });
     const { version, rows, restarts, relations } = db.report;
     assert.deepEqual([version, rows, restarts, relations], [3, 31, 0, [
-      { name: 'edge', rows: 6, added: 0, room: 64 }, { name: 'path', rows: 25, added: 0, room: 64 },
+      { name: 'edge', rows: 6, dead: 0, room: 64 }, { name: 'path', rows: 25, dead: 0, room: 64 },
     ]]);
     assert.ok(Object.isFrozen(db.relation('path').rows()[0]));
   }
@@ -81,7 +86,7 @@ test('a growth that is refused loses the batch and nothing else', () => {
   }
 });
 
-test('a module is built once, again for each growth, and once more after a batch that failed', () => {
+test('a module is built once, and again for each growth. After a batch that failed it is used again', () => {
   let built = 0;
   const plan = { run() { built++; } } as unknown as MidPlan, { bytes } = paths({ rows: 32 });
   const db = open(paths({ rows: 16, limit: bytes }), { engine: 'mid', plan }), add = (x: string, y: string) => db.apply(b => b.insert('edge', x, y));
@@ -93,7 +98,7 @@ test('a module is built once, again for each growth, and once more after a batch
   assert.deepEqual([built, db.relation('path').size], [2, 30]);
   add('a', 'c');
   add('a', 'd');
-  assert.equal(built, 3);
+  assert.deepEqual([built, db.relation('path').size], [2, 30]);
 });
 
 test('a mistake in a batch changes nothing', () => {

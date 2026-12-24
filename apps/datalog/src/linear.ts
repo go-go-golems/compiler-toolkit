@@ -27,53 +27,79 @@ export interface LinearReport {
   readonly ms: number;
   /** how often the last batch began again because a relation was full */
   readonly restarts: number;
-  readonly relations: readonly { readonly name: string; readonly rows: number; readonly added: number; readonly room: number }[];
+  /** `dead`: rows that do not hold any more, and still take room */
+  readonly relations: readonly { readonly name: string; readonly rows: number; readonly dead: number; readonly room: number }[];
 }
 
-interface Instance { readonly memory: DataView; call(name: string, ...words: number[]): number }
+interface Instance {
+  readonly lowered: Lowered;
+  readonly memory: DataView;
+  call(name: string, ...words: number[]): number;
+  /** an empty one of the same module */
+  again(): Instance;
+}
+/** The rows of a relation in one version: from `base` to `end`, without those that had an heir then. */
+interface Extent { readonly base: number; readonly end: number; readonly size: number }
 
 function start(lowered: Lowered, { engine = 'wasm', plan }: LinearOptions): Instance {
-  const program = { ...lowered.program, ir: lowered.program.ir.clone() };
+  const program = plan ? { ...lowered.program, ir: lowered.program.ir.clone() } : lowered.program;
   plan?.run(program.ir, {} as never);
-  if (engine === 'mid') {
-    const vm = instantiate(program);
-    return { memory: vm.mem0().dv, call: (name, ...words) => vm.invoke(name, words)[0] as number };
+  const bytes = engine === 'mid' ? undefined : wasmBinary(program);
+  function again(): Instance {
+    if (!bytes) {
+      const vm = instantiate(program);
+      return { lowered, again, memory: vm.mem0().dv, call: (name, ...words) => vm.invoke(name, words)[0] as number };
+    }
+    const { exports } = instantiateWeb(bytes) as { exports: any };
+    return { lowered, again, memory: new DataView(exports.memory.buffer), call: (name, ...words) => exports[name](...words) };
   }
-  const { exports } = instantiateWeb(wasmBinary(program)) as { exports: any };
-  return { memory: new DataView(exports.memory.buffer), call: (name, ...words) => exports[name](...words) };
+  return again();
 }
+const word = (memory: DataView, base: number, k: number) => memory.getInt32(base + 4 * k, true);
+/** The numbers of the rows that belong to a version. An heir that came later does not count. */
+function* valid(memory: DataView, { heirs }: Area, { base, end }: Extent, from = base): Generator<number> {
+  for (let r = from; r < end; r++) {
+    const heir = heirs === undefined ? 0 : word(memory, heirs, r);
+    if (heir === 0 || heir > end) yield r;
+  }
+}
+/** Before a batch, dead rows are left behind if there are more of them than of the others, and more than this. */
+const SPARE = 2 ** 16;
 
 export class LinearDatabase {
   readonly #options: LinearOptions;
   readonly #editor: Editor;
   readonly #constants: Constants;
-  #lowered: Lowered;
   #instance: Instance;
   // false while a batch runs, and after one that failed: then only the rows of the last version are good
   #clean = true;
-  // the rows of each relation before the last batch and after it
-  #before: readonly number[];
-  #sizes: readonly number[];
+  // the rows of each relation before the last batch and after it, both in this instance
+  #before: readonly Extent[];
+  #now: readonly Extent[];
   #report: LinearReport;
 
   constructor(lowered: Lowered, options: LinearOptions = {}) {
     this.#options = options;
     this.#editor = new Editor(lowered.relations);
     this.#constants = new Constants(lowered.constants);
-    this.#lowered = lowered;
     this.#instance = start(lowered, options);
-    this.#before = this.#sizes = lowered.relations.map(() => 0);
+    this.#before = this.#now = lowered.relations.map(() => ({ base: 0, end: 0, size: 0 }));
     this.#report = this.#materialize(0, lowered.facts);
   }
   get report() { return this.#report; }
   relation(name: string): Snapshot {
-    const { id } = this.#editor.lookup(name), size = this.#sizes[id], area = this.#lowered.relations[id], { memory } = this.#instance;
-    let rows: readonly Row[] | undefined;                            // rows are only added, so these stay what they are
-    return Object.freeze({ name, size, rows: () => rows ??= this.#read(memory, area, 0, size) });
+    const { area, now, memory } = this.#area(name);
+    let rows: readonly Row[] | undefined;                            // rows stay where they are, so this can wait
+    return Object.freeze({ name, size: now.size, rows: () => rows ??= this.#read(memory, area, valid(memory, area, now)) });
   }
   changes(name: string): Changes {
-    const { id } = this.#editor.lookup(name);
-    return Object.freeze({ added: this.#read(this.#instance.memory, this.#lowered.relations[id], this.#before[id], this.#sizes[id]), removed: Object.freeze([]) });
+    const { area, before, now, memory } = this.#area(name), { heirs } = area, kept = new Set<number>(), removed: number[] = [];
+    if (heirs !== undefined) for (const r of valid(memory, area, before)) {
+      const heir = word(memory, heirs, r), last = heir && heir <= now.end ? heir - 1 : r;
+      if (last >= now.base) kept.add(last); else removed.push(r);
+    }
+    const added = [...valid(memory, area, now, Math.max(now.base, before.end))].filter(r => !kept.has(r));
+    return Object.freeze({ added: this.#read(memory, area, added), removed: this.#read(memory, area, removed) });
   }
   /** Record insertions, then derive what follows from them. During the callback, queries still see the version before it. */
   apply(edit: (batch: Insertions) => void): this {
@@ -86,47 +112,58 @@ export class LinearDatabase {
     return this;
   }
 
-  #read(memory: DataView, { arity, rows }: Area, from: number, to: number): readonly Row[] {
-    return Object.freeze(Array.from({ length: to - from }, (_, r) => Object.freeze(
-      Array.from({ length: arity }, (_, k) => this.#constants.value(memory.getInt32(rows + 4 * (arity * (from + r) + k), true))))));
+  #area(name: string) {
+    const { id } = this.#editor.lookup(name), { memory, lowered } = this.#instance;
+    return { area: lowered.relations[id], before: this.#before[id], now: this.#now[id], memory };
   }
-  /** A new instance with the rows of the last version. `begin` makes its indexes. */
-  #restored(lowered: Lowered): Instance {
-    const next = start(lowered, this.#options), bytes = ({ memory }: Instance, { rows }: Area, length: number) => new Uint8Array(memory.buffer, memory.byteOffset + rows, length);
-    for (const area of lowered.relations) {
-      const size = this.#sizes[area.id], length = 4 * area.arity * size;
-      bytes(next, area, length).set(bytes(this.#instance, this.#lowered.relations[area.id], length));
-      next.call('restore ' + area.name, size);
+  #read(memory: DataView, { arity, rows }: Area, numbers: Iterable<number>): readonly Row[] {
+    const row = (r: number) => Object.freeze(Array.from({ length: arity }, (_, k) => this.#constants.value(word(memory, rows, arity * r + k))));
+    return Object.freeze(Array.from(numbers, row));
+  }
+  /** Copy the rows of the last version, and nothing else, into an empty instance. `begin` makes its indexes. */
+  #restore(next: Instance): Instance {
+    const { memory, lowered } = this.#instance, words = (memory: DataView, { rows, arity }: Area, count: number) => new Int32Array(memory.buffer, memory.byteOffset + rows, arity * count);
+    for (const area of next.lowered.relations) {
+      const { id, arity, name } = area, now = this.#now[id], from = words(memory, lowered.relations[id], now.end), to = words(next.memory, area, now.size);
+      if (now.end - now.base === now.size) to.set(from.subarray(arity * now.base));
+      else { let k = 0; for (const r of valid(memory, lowered.relations[id], now)) to.set(from.subarray(arity * r, arity * (r + 1)), arity * k++); }
+      next.call('restore ' + name, now.size);
     }
     return next;
   }
   // The rows of the last version stay where they are until the batch is complete, whatever happens to the instance.
   #materialize(version: number, facts: readonly Fact[]): LinearReport {
     const batch = facts.map(({ predicate, row }) => ['insert ' + predicate.name, row.map(v => this.#constants.word(v))] as const);
-    let lowered = this.#lowered, next = this.#clean ? this.#instance : this.#restored(lowered), restarts = 0, ms = 0;
+    let next = this.#instance, before = this.#now, restarts = 0, ms = 0;
+    const move = (empty: Instance) => { next = this.#restore(empty); before = this.#now.map(({ size }) => ({ base: 0, end: size, size })); };
+    if (!this.#clean || this.#now.some(({ end, size }) => end - size > Math.max(size, SPARE))) move(next.again());
     this.#clean = false;
     for (;;) try {
-      next.call('begin');
+      next.call('begin', version ? 0 : 1);
       for (const [insert, words] of batch) next.call(insert, ...words);
       const t = performance.now();
       next.call('update');
       ms = performance.now() - t;
       break;
     } catch (error) {
-      const full = lowered.relations.filter(r => next.call('size of ' + r.name) === r.room);
+      const { lowered } = next, full = lowered.relations.filter(r => next.call('size of ' + r.name) === r.room);
       if (!full.length) throw error;
-      lowered = lowered.resized(Object.fromEntries(full.map(r => [r.name, 2 * r.room])));
-      next = this.#restored(lowered);
+      // Without its dead rows a relation may fit. If it had none, or few, it gets twice the room.
+      const tight = full.filter(({ id, room }) => before[id].end === before[id].size || 2 * before[id].size > room);
+      move(tight.length ? start(lowered.resized(Object.fromEntries(tight.map(r => [r.name, 2 * r.room]))), this.#options) : next.again());
       restarts++;
     }
-    this.#lowered = lowered;
+    const { lowered: { relations, bytes } } = next;
     this.#instance = next;
     this.#clean = true;
-    this.#before = this.#sizes;
-    this.#sizes = lowered.relations.map(r => next.call('size of ' + r.name));
+    this.#before = before;
+    this.#now = relations.map(({ name, heirs }) => {
+      const end = next.call('size of ' + name), base = heirs === undefined ? 0 : next.call('base of ' + name);
+      return { base, end, size: end - base };
+    });
     return Object.freeze({
-      version, bytes: lowered.bytes, ms, restarts, rows: this.#sizes.reduce((sum, n) => sum + n, 0),
-      relations: Object.freeze(lowered.relations.map(({ name, room }, id) => Object.freeze({ name, rows: this.#sizes[id], added: this.#sizes[id] - this.#before[id], room }))),
+      version, bytes, ms, restarts, rows: this.#now.reduce((sum, { size }) => sum + size, 0),
+      relations: Object.freeze(relations.map(({ name, room }, id) => Object.freeze({ name, rows: this.#now[id].size, dead: this.#now[id].end - this.#now[id].size, room }))),
     });
   }
 }

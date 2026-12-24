@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { datalog } from '../src/index.ts';
 import type { Operand, Plan, Row } from '../src/index.ts';
+import { open, withMid } from '../src/mid.ts';
+import { matches } from './updates.ts';
 
 const compile = (source: string) => datalog.compiler(source, s => s.input('c', 1).input('f', 1).input('w', 3));
 const describe = ({ rule, phase, absent, steps }: Plan) => {
@@ -50,7 +52,10 @@ test('a group names what it negates, and occurrences are places in the text', ()
 });
 
 const alone = 'node(a). node(b). node(c). edge(a,b). start(a). reach(X) :- start(X). reach(Y) :- reach(X), edge(X,Y). alone(X) :- node(X), not reach(X). any(yes) :- alone(X).';
-const databases = (source: string) => [datalog.open(compile(source).get('program'))];
+const databases = (source: string) => {
+  const g = withMid(compile(source), { rows: 16 });
+  return [datalog.open(g.get('program')), open(g.get('mid')), open(g.get('mid'), { engine: 'mid' })];
+};
 const text = (rows: readonly Row[]) => rows.map(r => r.join('')).sort().join(' ');
 
 test('an insertion removes rows, and a group that finds its old rows again wakes nobody', () => {
@@ -78,6 +83,9 @@ test('the work of an update of negated relations: what starts again, and what do
   assert.deepEqual(modes(), ['reach insert 1']);                     // a match, but no row
   db.apply(b => b.insert('node', 'a'));
   assert.deepEqual(modes(), []);
+  // The same in linear memory, where only the matches can be seen: none in `alone` and `any` when nothing they read has changed.
+  const count = matches(withMid(compile(alone), { rows: 16 }).get('mid')), edge = (...row: string[]) => ({ name: 'edge', row });
+  assert.deepEqual([compile(alone).get('bound').facts.map(f => ({ name: f.predicate.name, row: f.row })), [{ name: 'node', row: ['d'] }], [edge('b', 'c')], [edge('c', 'a')]].map(count), [4, 2, 3, 1]);
 });
 
 test('a negated relation loses a row, by an insertion', () => {

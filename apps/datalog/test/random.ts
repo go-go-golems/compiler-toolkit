@@ -39,35 +39,38 @@ export function random(seed: number) {
   const weight = (sign: 'up' | 'down') => sign === 'up' ? int(7) : -int(7);
 
   function program({ not = false, best = false, wild = false }: Features = {}) {
-    const constants = ['a', 'b', 'c', 'd', 'h', 'i'].slice(0, 2 + int(5)), relations: Record<string, Relation> = { ...INPUTS };
-    const facts: Edit[] = Object.entries(INPUTS).flatMap(([name, { arity, number }]) => list(number ? 3 + int(9) : 1 + int(6),
+    const constants = ['a', 'b', 'c', 'd', 'h', 'i'].slice(0, 2 + int(4)), relations: Record<string, Relation> = { ...INPUTS };
+    const facts: Edit[] = Object.entries(INPUTS).flatMap(([name, { arity, number }]) => list(number ? 4 + int(10) : 2 + int(6),
       () => ({ name, row: number ? [...list(arity - 1, () => pick(constants)), BigInt(weight(name as 'up'))] : list(arity, () => pick(constants)) })));
     const rules: string[] = [], count = { negated: 0, best: 0, repeated: 0 };
     // A group with `not` nearly always starts again. So some programs have none, and some very little.
-    const absent = not ? pick([0, .3, 1]) : 0;
+    const absent = not ? pick([0, .4, 1]) : 0;
     const names = shuffled(best ? ['p', 'q', 's', 'm', 'n'] : ['p', 'q', 's']);
     while (names.length) {                                           // relations of one layer may need each other
       const layer = names.splice(0, 1 + int(3)), below = Object.keys(relations), derived = below.filter(n => !(n in INPUTS));
       const lower = () => pick(derived.length && chance(.5) ? derived : below);
-      for (const n of layer) relations[n] = n === 'm' || n === 'n' ? { arity: 1 + int(3), number: true, best: pick(['min', 'max']) } : { arity: 1 + int(3), number: best && chance(.4) };
-      if (!wild) for (const n of layer) if (relations[n].best && chance(.6)) walk(n);
-      for (const n of layer) for (let k = 1 + int(3); k > 0;) if (rule(n)) k--;
+      for (const n of layer) relations[n] = n === 'm' || n === 'n' ? { arity: 1 + int(3), number: true, best: pick(['min', 'max']) } : { arity: pick([1, 2, 2, 3]), number: best && chance(.4) };
+      if (!wild) for (const n of layer) if (chance(relations[n].best ? .6 : .3)) walk(n);
+      for (const n of layer) for (let k = 0; k < 1 + int(3);) if (rule(n, k > 0)) k++;
 
-      /** Most best relations follow edges, so that their values improve in many rounds. */
+      /** What can be reached along edges. So most best values improve in many rounds, and restarts have many rounds, too. */
       function walk(n: string) {
-        const { arity, best } = relations[n], edge = best === 'min' ? 'up' : 'down', key = (last: string) => ['', last + ',', 'Z,' + last + ','][arity - 1];
-        const from = layer.find(m => m !== n && relations[m].best === best && relations[m].arity === arity && chance(.5)) ?? n;
-        const closed = chance(absent / 2) ? `, not ${pick(below.filter(m => relations[m].arity === 1 && !relations[m].number))}(Y)` : '';
-        rules.push(`${n}(${arity === 3 ? 'X,Y,' : key('X')}${best}(I)) :- ${edge}(${arity === 2 ? pick(constants) + ',X' : 'X,Y'},I).`);
-        rules.push(`${n}(${key('Y')}${best}(V + I)) :- ${from}(${key('X')}V), ${edge}(X,Y,I)${closed}.`);
-        count.best += 2;
-        if (closed) count.negated++;
+        const { arity, number, best } = relations[n], keys = best ? arity - 1 : arity;
+        if (number && !best || keys === 3) return;
+        const edge = best ? best === 'min' ? 'up' : 'down' : 'e', other = layer.find(m => m !== n && relations[m].best === best && relations[m].arity === arity && !relations[m].number === !number);
+        const key = (last: string) => [[], [last], ['Z', last]][keys], row = (name: string, columns: readonly string[], value: string) => `${name}(${best ? [...columns, value] : columns})`;
+        const closed = below.filter(m => relations[m].arity === 1 && !relations[m].number), no = chance(absent / 2) ? `, not ${pick(closed)}(Y)` : '';
+        rules.push(`${row(n, keys === 2 ? ['X', 'Y'] : key('Y'), `${best}(I)`)} :- ${row(edge, [keys === 1 ? pick(constants) : 'X', 'Y'], 'I')}.`);
+        rules.push(`${row(n, key('Y'), `${best}(V + I)`)} :- ${row(other && chance(.4) ? other : n, key('X'), 'V')}, ${row(edge, ['X', 'Y'], 'I')}${no}.`);
+        if (best) count.best += 2;
+        if (no) count.negated++;
       }
-      function rule(n: string): boolean {
+      /** `more`: not the first rule, so it may read its own layer. Otherwise too many relations stay empty. */
+      function rule(n: string, more: boolean): boolean {
         const mine = relations[n], letters = new Set<string>(), known = new Set<string>(), changing = new Map<string, Relation>();
-        const goals = list(1 + int(3), () => {
-          const name = chance(.35) ? pick(layer) : lower(), { arity, number, best } = relations[name], still = best && layer.includes(name);
-          const args = list(number ? arity - 1 : arity, () => chance(.87) ? pick(LETTERS) : pick(constants));
+        const goals = list(1 + int(chance(.2) ? 3 : 2), () => {
+          const name = more && chance(.5) ? pick(layer) : lower(), { arity, number, best } = relations[name], still = best && layer.includes(name);
+          const order = chance(.8) ? shuffled(LETTERS.slice(0, 3)) : [], args = list(number ? arity - 1 : arity, () => chance(.92) ? order.pop() ?? pick(LETTERS) : pick(constants));
           for (const x of args) if (isVariable(x)) letters.add(x);
           if (number) {
             const v = still && !(wild && chance(.5)) ? 'V' + changing.size : chance(.85) ? pick(NUMBERS) : String(weight(name === 'down' ? 'down' : 'up'));
@@ -78,8 +81,9 @@ export function random(seed: number) {
         });
         if (!letters.size) return false;
         const value = () => known.size && chance(.7) ? pick([...known]) : String(int(5));
-        const missing = list(int(3), () => 0).filter(() => chance(absent)).map(() => {
-          const name = lower(), { arity, number } = relations[name];
+        const missing = list(1 + int(2), () => 0).filter(() => chance(absent * .8)).map(() => {
+          // With many columns, a new row hardly ever meets a match.
+          const few = list(3, lower), name = few.find(n => relations[n].arity < 3) ?? few[0], { arity, number } = relations[name];
           // Often the very row that another goal has read. A best value can then get worse when the negated relation grows.
           const same = goals.filter(g => g.name !== name && g.args.length === arity && !!relations[g.name].number === !!number && !changing.has(g.args.at(-1)!));
           if (same.length && chance(.5)) { count.repeated++; return { name, args: pick(same).args }; }
@@ -113,12 +117,12 @@ export function random(seed: number) {
    * Rows for the input relations: known constants, new ones, a number and a text. `wrong`: a few integers are symbols, or
    * too large for linear memory.
    */
-  function batch(constants: readonly string[], { rows = 3, wrong = false } = {}): Edit[] {
-    const values: Value[] = [...constants, ...constants, ...constants, 'new', 7n, { text: 'a' }];
+  function batch(constants: readonly string[], { rows = 5, wrong = false } = {}): Edit[] {
+    const plain = (): Value => chance(.92) ? pick(constants) : pick(['new', 7n, { text: 'a' }]);
     const integer = (name: string): Value => wrong && chance(.02) ? pick(['x', 2n ** 30n, 2n ** 30n - 1n, -(2n ** 30n)]) : BigInt(weight(name as 'up'));
     return list(1 + int(rows), () => {
-      const name = pick(['e', 'f', 'g', 'up', 'up', 'down', 'down']), { arity, number } = INPUTS[name];
-      return { name, row: number ? [...list(arity - 1, () => pick(values)), integer(name)] : list(arity, () => pick(values)) };
+      const name = pick(['e', 'e', 'f', 'f', 'g', 'up', 'up', 'down', 'down']), { arity, number } = INPUTS[name];
+      return { name, row: number ? [...list(arity - 1, plain), integer(name)] : list(arity, plain) };
     });
   }
   return { next, int, pick, list, program, batch };

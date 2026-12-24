@@ -10,6 +10,11 @@ import { compiler as elixir, midSession } from '@go-go-golems/ctk-elixir/mid';
 import { compile as schedule, describe } from '@go-go-golems/ctk-halide/browser';
 import { compile as query, run as search, show } from '@go-go-golems/ctk-minikanren';
 import type { Query, Relation } from '@go-go-golems/ctk-minikanren';
+import { compile as tix } from '@go-go-golems/ctk-tensor';
+import { evaluate } from '@go-go-golems/ctk-tensor/evaluate';
+import { tune } from '@go-go-golems/ctk-infer';
+import { lower as lowerTactic, tactics } from '@go-go-golems/ctk-infer/tactics';
+import type { Problem } from '@go-go-golems/ctk-infer/tactics';
 import { instantiate } from '@go-go-golems/ctk-run';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { runWebAssembly } from '@go-go-golems/ctk-run/web';
@@ -184,6 +189,42 @@ function compile({ files, spec }: Program) {
       return view.finish('Bounded relational search', () => {
         const result = search(plan, { limit, maxSteps });
         return { ...result, answers: result.answers.map(tuple => tuple.map(show)) };
+      });
+    }
+    case 'tix': {
+      const { passes, inputs } = JSON.parse(files['run.json']);
+      const g = tix(source, { passes }, file).doc({ summary: 'Compile tensor index notation to one CUDA unit.' });
+      g.stages().get('optimized').output('Tensor program').doc({ summary: 'Apply the passes named in run.json, then evaluate in binary32.' });
+      g.stages().get('cuda').output('CUDA unit').doc({ summary: 'Fuse, tile and print the kernels. Run evaluates the meaning they must match.' });
+      const view = select(g, options, 'cuda');
+      view.module('tix', g.get('parsed'));
+      if (passes.length) view.module('tix · passes', g.get('optimized'));
+      if (view.name === 'cuda') {
+        const stages = g.get('scheduled');
+        for (const stage of ['unfused', 'fused', 'tiled'] as const) view.module('kernels · ' + stage, stages[stage]);
+        view.text('CUDA', 'unit', g.get('cuda').source);
+      }
+      return view.finish('Binary32 evaluation of the tensor program', () => {
+        const { shape, data } = evaluate(g.get('fn'), inputs);
+        return { shape, data: Array.from(data) };
+      });
+    }
+    case 'tactics': {
+      const problem: Problem & { samples: number } = JSON.parse(source);
+      const g = tk.graph('matrix product tactics').doc({ summary: 'Generate several kernels for one matrix product and time them here.' })
+        .node('problem', () => problem)
+        .node('candidates', ['problem'], p => tactics.filter(t => t.supports(p)).map(t => ({ name: t.name, program: lowerTactic(t, p) })));
+      g.stages().get('candidates').output('Candidate kernels').doc({ summary: 'One Mid program for each tactic that supports this shape.' });
+      const view = select(g, options, 'candidates');
+      for (const { name, program } of g.get('candidates')) view.module(name, program.ir);
+      return view.finish('Mid → WebAssembly SIMD, timed in this browser', () => {
+        try {
+          new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0));
+        } catch {
+          throw Error('This viewer forbids WebAssembly, so the kernels cannot be timed here. Save the file and open it in a browser. The IR of every kernel is still available.');
+        }
+        const rows = tune(problem, { samples: problem.samples });
+        return { winner: rows[0].tactic, timings: rows.map(r => ({ tactic: r.tactic, microseconds: +(r.ms * 1000).toFixed(2), timesSlower: +(r.ms / rows[0].ms).toFixed(2), wasmBytes: r.bytes })) };
       });
     }
     default: throw Error('Choose a supported language project.');

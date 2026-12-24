@@ -11,7 +11,16 @@ export function gatherLanguages() {
     return { spec, files, size: { files: Object.keys(files).length, bytes: Object.values(files).reduce((n, f) => n + Buffer.byteLength(f), 0) } };
   }
   const x = v('x'), answer = v('answer');
+  const corpus = (name: string) => readFileSync(new URL('../../tensor/corpus/' + name, import.meta.url), 'utf8');
+  const matrix = (r: number, c: number) => ({ shape: [r, c], data: Array.from({ length: r * c }, (_, i) => (i % 5) - 2) });
   return [
+    example('tix', 'Tix · attention to CUDA', 'main.tix', corpus('attention.tix'),
+      'Follow scaled dot-product attention from index notation to fused and tiled CUDA kernels.',
+      'Open IR and step from tix through kernels · unfused, fused and tiled. Edit passes in [run.json](file:run.json): inline, split-sum, contract, split-k:W, split-max:W. Run evaluates the program in binary32, which is the result every kernel must reproduce. This page does not run CUDA.',
+      { 'run.json': json({ passes: ['inline'], inputs: { q: matrix(2, 4), k: matrix(3, 4), v: matrix(3, 2) } }) }),
+    example('tactics', 'Tactics · time matrix kernels here', 'problem.json', json({ M: 64, K: 64, N: 64, samples: 5 }),
+      'Generate up to seven kernels for one matrix product, then time each on this machine.',
+      'Compile, then step through the candidates in IR. Run compiles each to WebAssembly SIMD and times it. Try 1 x 784 x 128, 64 x 256 x 4, 8 x 512 x 512 and 512 x 64 x 3. The winner changes with the shape. Run the third shape several times: it can also change between runs.'),
     example('scheme', 'Scheme · closure capture', 'main.scm',
       '(define (adder x) (lambda (y) (+ x y)))\n((adder 40) 2)\n',
       'Follow a captured binding through direct and checked lowering.',

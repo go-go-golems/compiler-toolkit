@@ -1,0 +1,8 @@
+// Figure 5.1: host, small processors with their memories, and the large memory.
+const S = require('../_svg.js');
+module.exports = () => {
+  let s = S.rect(14, 60, 112, 96, 'f-fill') + S.text(70, 82, 'host', 'b', 'middle') + S.text(70, 100, 'ordinary processor', 'mut', 'middle', 'font-size="10"') + S.text(70, 122, 'writes orders,', '', 'middle', 'font-size="10"') + S.text(70, 136, 'waits for results', '', 'middle', 'font-size="10"');
+  s += S.arrow(126, 92, 196, 92, 'acc', 1.4) + S.text(161, 84, 'orders', 'acc', 'middle') + S.arrow(196, 124, 126, 124) + S.text(161, 140, 'results', '', 'middle') + `<rect x="200" y="14" width="466" height="204" fill="none" class="ink" stroke-width="1.2"/>` + S.text(212, 32, 'GPU', 'b');
+  for (let p = 0; p < 4; p++) { const x = 214 + p * 112; s += S.rect(x, 42, 100, 98, 'f-paper') + S.text(x + 50, 56, p < 3 ? `processor ${p}` : '… and many more', p < 3 ? '' : 'mut', 'middle', 'font-size="10"'); for (let r = 0; r < 4; r++) for (let c = 0; c < 16; c++) s += `<rect x="${S.r(x + 7 + c * 5.4)}" y="${62 + r * 9}" width="4.2" height="7" class="${r === 0 ? 'f-acc' : 'f-mut'}"/>`; s += S.rect(x + 8, 104, 84, 28, 'f-fill2') + S.text(x + 50, 116, 'workgroup', '', 'middle', 'font-size="9"') + S.text(x + 50, 127, 'memory: small, fast', '', 'middle', 'font-size="9"') + S.line(x + 50, 140, x + 50, 162, 'ink', 1.4); }
+  s += S.rect(214, 162, 436, 42, 'f-fill2') + S.text(432, 180, 'large memory: buffers, far away', 'b', 'middle') + S.text(432, 195, 'delivers lines of 64 bytes or more', 'mut', 'middle', 'font-size="10"') + S.text(214, 214, '', '') + S.text(14, 190, 'red: one group of threads', 'acc') + S.text(14, 206, 'that moves together', 'acc'); return S.svg(680, 230, s);
+};

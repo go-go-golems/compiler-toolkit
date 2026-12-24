@@ -1,0 +1,9 @@
+// measure/fuse.js: Chapter 7. the policies on the second network, a chain of four operations, and work done twice → data/fuse.json
+const { best, save } = require('./quick.js'), Pi = require('book:lib/pictures'), { readModel } = require('book:lib/onnx4'), E4 = require('book:lib/engine4'), R = require('book:lib/rewrite'), E7 = require('book:lib/engine7'), F = require('book:lib/fuse'), { Net } = require('book:lib/ir4'), { tensor } = require('book:lib/tensor'), { randomTensor } = require('book:lib/netlang'), PRO = require('book:lib/profiles');
+const fresh = () => { const f = E4.importGraph(readModel(Pi.onnx()).graph); f.apply(R.optimize); return f; }, p0 = Pi.picture(3, 0, 0), x = p0.data ?? p0, out = { policy: {} };
+for (const policy of ['none', 'chains', 'once', 'all']) { const r = E7.build(fresh(), { policy }), ks = r.kernels; out.policy[policy] = { steps: ks.length, us: best(() => r(x), 250) * 1000, kb: r.between / 1024, core: F.total(ks, PRO.core), h100: F.total(ks, PRO.h100), first: ks.find((k) => k.heavy) && best(r.steps.find((s) => s.c.heavy).run, 30) * 1000 }; if (policy === 'none') out.rest = r.steps.filter((s) => !s.c.heavy).reduce((t, s) => t + best(s.run, 10) * 1000, 0); }
+for (const m of ['core', 'h100']) { const ks = F.byModel(F.kernelsOf(fresh()), PRO[m]); out[`${m}Choice`] = { steps: ks.length, core: F.total(ks, PRO.core), h100: F.total(ks, PRO.h100) }; }
+// y = x * max(0.2 * x + 0.5, 0), exported as four operations
+const gate = require('book:lib/gate').gate;
+out.gate = [1024, 65536, 4194304].map((n) => { const d = randomTensor([n / 64, 64], 1).data, a = E7.build(gate(n), { policy: 'none' }), b = E7.build(gate(n), { policy: 'once' }); a(d); b(d); const run = (r) => () => { for (const s of r.steps) s.run(); }; return { n, steps: a.kernels.length, four: best(run(a), 200) * 1000, one: best(run(b), 200) * 1000 }; });
+console.log(JSON.stringify(save('fuse', out), null, 1));

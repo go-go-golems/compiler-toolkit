@@ -8,6 +8,10 @@
   "bin": {
     "tix": "./bin/tix.ts"
   },
+  "exports": {
+    ".": "./src/index.ts",
+    "./evaluate": "./src/evaluate.ts"
+  },
   "engines": {
     "node": ">=22.18"
   },

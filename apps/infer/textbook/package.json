@@ -1,0 +1,13 @@
+{
+  "name": "@go-go-golems/ctk-infer-textbook",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "wasm": "node --conditions=ctk-source tools/make-wasm.mjs",
+    "build": "npm run bundle && node build.js",
+    "check": "node tools/book.js check",
+    "claims": "node tools/book.js claims",
+    "test": "npm run build && node plan.js && npm run check && npm run claims",
+    "bundle": "esbuild tools/entry.ts --bundle --format=iife --global-name=CTK --platform=browser --conditions=ctk-source --minify --outfile=lib/ctk.bundle.js"
+  }
+}

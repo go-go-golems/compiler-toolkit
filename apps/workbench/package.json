@@ -22,11 +22,13 @@
     "@go-go-golems/ctk-common-lisp": "0.1.0",
     "@go-go-golems/ctk-elixir": "0.1.0",
     "@go-go-golems/ctk-halide": "0.1.0",
+    "@go-go-golems/ctk-infer": "0.0.0",
     "@go-go-golems/ctk-js": "0.1.0",
     "@go-go-golems/ctk-mid": "0.1.0",
     "@go-go-golems/ctk-minikanren": "0.1.0",
     "@go-go-golems/ctk-scheme": "0.1.0",
     "@go-go-golems/ctk-run": "0.1.0",
+    "@go-go-golems/ctk-tensor": "0.1.0",
     "@go-go-golems/ctk-typed": "0.1.0",
     "@go-go-golems/ctk-workbench": "0.1.0"
   },

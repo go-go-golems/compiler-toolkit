@@ -1,0 +1,14 @@
+// Walkthrough 17.1: attention for three places with two numbers each, by hand.
+const S = require('../_svg.js');
+const N = ['a', 'b', 'c'], q = [[1, 1], [0, 1], [2, 0]], k = [[1, 0], [0, 1], [1, 1]], v = [[4, 0], [0, 4], [2, 2]], r2 = (x) => String(+x.toFixed(2));
+const look = (i) => { const fit = k.map((w) => q[i][0] * w[0] + q[i][1] * w[1]), e = fit.map((f, j) => (j <= i ? Math.exp(f) : 0)), sum = e.reduce((a, b) => a + b), share = e.map((x) => x / sum), row = [0, 1].map((c) => share.reduce((s, w, j) => s + w * v[j][c], 0)); return { fit, e, sum, share, row }; };
+module.exports = () => {
+  const frames = [], X = [70, 150, 230, 330, 420, 510, 600]; const draw = (i, k0, note) => { const L = look(i); let s = ''; ['question q', 'key k', 'value v', 'fit', 'exp', 'share', ''].forEach((t, c) => { if (c < 3 || c - 2 <= k0) s += S.text(X[c], 22, t, 'mut', 'middle'); }); N.forEach((n, j) => { const y = 36 + j * 34, cell = (x, w, on, c = 'f-paper') => S.rect(x - 32, y, 64, 24, on ? 'f-sel' : c) + S.text(x, y + 16, `${w[0]},  ${w[1]}`, '', 'middle'); s += S.text(24, y + 17, n, 'b', 'middle') + cell(X[0], q[j], j === i && k0 >= 1) + cell(X[1], k[j], k0 >= 1 && (j <= i || k0 === 1)) + cell(X[2], v[j], k0 >= 4 && j <= i); const late = j > i; if (k0 >= 1) s += S.text(X[3], y + 16, r2(L.fit[j]), late && k0 >= 2 ? 'mut' : '', 'middle'); if (k0 >= 2) s += S.text(X[4], y + 16, r2(L.e[j]), late ? 'acc b' : '', 'middle'); if (k0 >= 3) s += S.text(X[5], y + 16, r2(L.share[j]), late ? 'acc' : 'b', 'middle'); }); if (k0 >= 3) s += S.line(X[4] - 30, 138, X[4] + 30, 138) + S.text(X[4], 154, r2(L.sum), '', 'middle') + S.line(X[5] - 30, 138, X[5] + 30, 138) + S.text(X[5], 154, '1', '', 'middle'); if (k0 >= 4) s += S.text(X[6] + 10, 60, `new row of ${N[i]}`, 'b', 'middle') + S.rect(X[6] - 28, 68, 76, 24, 'f-fill2') + S.text(X[6] + 10, 84, `${r2(L.row[0])},  ${r2(L.row[1])}`, 'b', 'middle'); frames.push({ svg: S.svg(660, 166, s), caption: note }); };
+  draw(2, 0, 'Three places a, b and c. Each has a question, a key and a value, with two numbers each. We compute the new row of place c.');
+  draw(2, 1, 'The question of c is multiplied with every key, number by number, and the products are added: 2 · 1 + 0 · 0 = 2 for a, 0 for b, and 2 for c itself. The larger, the better they fit.');
+  draw(2, 2, 'The exponential function makes every number positive, and large ones much larger than small ones.');
+  draw(2, 3, 'Divided by their sum, they become shares. c takes 47 % of what it needs from a, 6 % from b and 47 % from itself.');
+  draw(2, 4, 'The new row is the sum of all values, each multiplied by its share. First number: 0.47 · 4 + 0.06 · 0 + 0.47 · 2 = 2.81.');
+  draw(1, 4, 'The same for place b. It may not look at c, which comes later. So the number for c is set to 0 after the exponential and before the sum. The other two shares add up to 1.'); return { title: 'Attention by hand', frames };
+};
+module.exports.look = look;

@@ -1,0 +1,6 @@
+// Figure 17.2: which places look at which: one head of the first block, computed for a short text.
+const S = require('../_svg.js'), X = require('book:lib/text'), P = require('book:lib/textplain');
+module.exports = () => {
+  const text = 'the kernel reads the pict', ids = X.encode(text), { shares, scores } = P.forward(ids), n = ids.length, u = 13, draw = (l, h, X0, title) => { let s = S.text(X0, 14, title, 'b'); for (let i = 0; i < n; i++) { const c = text[i] === ' ' ? '·' : text[i]; s += `<text x="${X0 - 8}" y="${36 + i * u}" text-anchor="middle" ${S.mono} font-size="10">${c}</text><text x="${S.r(X0 + (i + 0.5) * u)}" y="${38 + n * u}" text-anchor="middle" ${S.mono} font-size="10">${c}</text>`; for (let j = 0; j <= i; j++) { const v = shares[l][h][i][j]; s += `<rect x="${X0 + j * u}" y="${26 + i * u}" width="${u - 1}" height="${u - 1}" class="${v > 0.02 ? 'f-ink' : 'f-fill'}"${v > 0.02 ? ` opacity="${S.r(Math.min(1, 0.12 + v))}"` : ''}/>`; } } return s; };
+  let best = [0, 0], m = 0; for (let l = 0; l < 2; l++) for (let h = 0; h < 4; h++) { let c = 0; for (let i = 6; i < n; i++) c += Math.max(...shares[l][h][i].slice(0, i - 1)); if (c > m) { m = c; best = [l, h]; } } return S.svg(700, 48 + n * u, draw(0, 0, 24, 'block 1, head 1') + draw(best[0], best[1], 372, `block ${best[0] + 1}, head ${best[1] + 1}`));
+};

@@ -1,0 +1,23 @@
+// checks/05-gpu.js: Chapter 5's step counts on the GPU model, and its arithmetic with the manufacturer's numbers.
+const { assert, says: S, near } = require('./_text.js'), says = S('05-gpu');
+const { simulate, K } = require('book:lib/gpumodel'), W = require('book:lib/wgsl'), D = require('book:lib/draw'), M = require('book:lib/measured'), I = require('book:lib/ir4');
+const num = (n) => n.toLocaleString('en'), r = D.seeded(4), n = 4096, x = Float32Array.from({ length: n }, () => 2 * r() - 1), out = (k) => new Float32Array(k);
+// §5.1
+{ const read = M.read.at(-1)[1]; near(read / 4, 6, 0.15, 'about 6 billion'); near(M.peak, 30, 0.02, '30 billion with WebAssembly'); near(3350 / 4, 840, 0.01, '840 billion'); assert.equal(132 * 128, 16896); says('16,896', '132 processors', '128 arithmetic units'); near(67000 / M.peak, 2000, 0.15, 'about two thousand times'); }
+// §5.2
+assert.deepEqual(W.relu(10000).groups, [157]); says('156 · 64 = 9,984'); assert.equal(156 * 64, 9984); { const g = [Math.ceil(29 / 16), Math.ceil(41 / 4)]; assert.deepEqual(g, [2, 11]); assert.equal(g[0] * g[1] * 64 - 41 * 29, 219); says('2 × 11 workgroups and 219 idle threads'); }
+// §5.7, on the imitated GPU
+{ const t = M.gpu.times.matmul256; assert(t.done > 20 * t.sent); assert(M.gpu.times.compile > 1); for (const [k, v] of Object.entries(M.gpu.kernels)) assert(v.ok, k); near(M.gpu.kernels['sum of 5,000 in groups of 256'].worst, 0.000003, 0.1, 'up to 0.000003'); }
+// §5.3
+{ const y = out(n), a = simulate(K.branch(x, y), { shape: [64], groups: [64] }), s = simulate(K.branch(Float32Array.from(x).sort(), out(n)), { shape: [64], groups: [64] }); says(`| in random order | ${num(a.steps)} | ${Math.round(100 * a.use)} % |`, `| the same numbers, sorted first | ${num(s.steps)} | ${Math.round(100 * s.use)} % |`); near(s.steps / a.steps, 0.5, 0.08, 'about half as many steps'); }
+// §5.4
+{ const a = simulate(K.relu(x, out(n)), { shape: [64], groups: [64] }), c = simulate(K.columns(x, out(n), 64, 64), { shape: [64], groups: [64] }); says(`| ${num(a.byOp.load)} | ${num(a.steps)} |`, `| ${num(c.byOp.load)} | ${num(c.steps)} |`);
+  const want = I.MEANING.transpose([{ shape: [64, 64], data: x }], { perm: [1, 0] }).data, steps = {}; for (const [w, h] of [[64, 1], [8, 8], [4, 16], [1, 64]]) { const y = out(n), t = simulate(K.transpose(x, y, 64, 64), { shape: [w, h], groups: [64 / w, 64 / h] }); assert.deepEqual(y, want); steps[w] = t.steps; says(`| ${w} × ${h} | ${num(t.byOp.load)} | ${num(t.byOp.store)} | ${num(t.steps)} |`); }
+  const y = out(n), t = simulate(K.transposeTiled(x, y, 64, 64, 16), { shape: [16, 16], groups: [4, 4] }); assert.deepEqual(y, want); says(`Reading takes ${t.byOp.load} lines for the 64 × 64 matrix and writing takes ${t.byOp.store}`, `The model counts ${num(t.steps)} steps in all`); assert.equal(steps[4] / t.steps, 2); near(steps[64] / steps[4], 2.1, 0.03, 'factor of two'); says('sixteen times as costly'); assert.equal(4096 / 256, 16); }
+// §5.5
+{ const v = x.slice(0, 256), w = v.reduce((a, b) => a + b, 0), go = (barrier, order) => { const y = out(1); simulate(K.sum(v, y, 256, barrier), { shape: [256], groups: [1], order }); return y[0]; }; near(go(true), w, 1e-4); near(go(true, (g) => [...g].reverse()), w, 1e-4); assert(Number.isNaN(go(false))); near(go(false, (g) => [...g].reverse()), w, 1e-4); says('After eight rounds'); }
+// §5.6
+{ const a = x.slice(0, 512), b = x.slice(512, 512 + 2048), y = [out(1024), out(1024)], s = [false, true].map((flip, i) => simulate(K.matmul(a, b, y[i], 16, 32, 64, flip), flip ? { shape: [16, 4], groups: [1, 16] } : { shape: [16, 4], groups: [4, 4] })); assert.deepEqual(y[0], y[1]); says(`counts ${num(s[0].steps)} steps for the first version and ${num(s[1].steps)} for the second`); near(67000 / 840, 80, 0.01, '80 operations'); }
+// §5.8
+{ require('book:lib/pictures'); const P = require('book:lib/pictures'), { readModel } = require('book:lib/onnx4'), E = require('book:lib/engine4'), R = require('book:lib/rewrite'), fn = E.importGraph(readModel(P.onnx()).graph); fn.apply(R.optimize); let f = 0; for (const v of fn.values()) { if (!v.is('conv') && !v.is('matmul')) continue; const o = I.shapeOf(v); if (v.is('conv')) { const w = I.shapeOf(v.arg(1)); f += 2 * o[1] * o[2] * o[3] * w[1] * w[2] * w[3]; } if (v.is('matmul')) f += 2 * o.reduce((p, q) => p * q, 1) * I.shapeOf(v.arg(0)).at(-1); } near(f, 6.5e6, 0.01, '6.5 million'); const us = f / 67e12 * 1e6; assert.equal(us.toFixed(2), '0.10'); says('0.10 µs'); assert.equal(E.planOf(fn).steps.length, 32); says('they cost 96 µs'); assert(96 / (96 + us) > 0.9985); says('more than 99.8 %'); }
+console.log('checks/05-gpu.js: ok');

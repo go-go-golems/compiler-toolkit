@@ -211,7 +211,8 @@
         const q = Object.fromEntries(mm[2].split('&').map((kv) => kv.split('=')));
         if (mm[1] === 'demo' && ctx.demos && !ctx.demos.has(q.id)) out.push({ ln, level: 'error', msg: `Unknown demo id ${q.id}.` });
         else if (mm[1] === 'sketch' && ctx.sketches && !ctx.sketches.has(q.id)) out.push({ ln, level: 'error', msg: `No sketch called ${q.id}.` });
-        else if (!['demo', 'sketch', 'book'].includes(mm[1])) out.push({ ln, level: 'error', msg: `Unknown lab verb ${mm[1]}; use demo, sketch or book.` });
+        else if (mm[1] === 'play' && ctx.plays && !ctx.plays.has(q.id)) out.push({ ln, level: 'error', msg: `No playground called ${q.id}.` });
+        else if (!['demo', 'sketch', 'book', 'play'].includes(mm[1])) out.push({ ln, level: 'error', msg: `Unknown lab verb ${mm[1]}; use demo, sketch or book.` });
       }
     };
     let para = [], pln = 0;

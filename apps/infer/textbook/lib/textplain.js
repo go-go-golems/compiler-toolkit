@@ -1,0 +1,12 @@
+// lib/textplain.js: the text network written by hand in plain loops, which also returns the shares of attention. For pictures and as a second opinion in checks.
+const X = require('book:lib/text');
+const mul = (a, n, k, w, m) => { const y = new Float32Array(n * m); for (let i = 0; i < n; i++) for (let q = 0; q < k; q++) { const v = a[i * k + q]; for (let j = 0; j < m; j++) y[i * m + j] += v * w[q * m + j]; } return y; };
+function norm(x, T, D, g, b) { const y = new Float32Array(T * D); for (let i = 0; i < T; i++) { let m = 0, v = 0; for (let j = 0; j < D; j++) m += x[i * D + j] / D; for (let j = 0; j < D; j++) v += (x[i * D + j] - m) ** 2 / D; const s = Math.sqrt(v + 1e-5); for (let j = 0; j < D; j++) y[i * D + j] = (x[i * D + j] - m) / s * g[j] + b[j]; } return y; }
+function forward(ids) {
+  const W = X.weights(), { D, H, V } = X, E = D / H, T = ids.length, w = (n) => W[n].data, shares = []; let x = X.rows(ids);
+  for (let l = 0; l < X.L; l++) { const p = (n) => w(`b${l}_${n}`), n = norm(x, T, D, p('n1_g'), p('n1_b')), q = mul(n, T, D, p('q'), D), k = mul(n, T, D, p('k'), D), v = mul(n, T, D, p('v'), D), mix = new Float32Array(T * D), s = []; for (let h = 0; h < H; h++) { s.push([]); for (let i = 0; i < T; i++) { const e = []; let sum = 0; for (let j = 0; j <= i; j++) { let f = 0; for (let c = 0; c < E; c++) f += q[i * D + h * E + c] * k[j * D + h * E + c]; e[j] = Math.exp(f / Math.sqrt(E)); sum += e[j]; } s[h].push(e.map((t) => t / sum)); for (let j = 0; j <= i; j++) for (let c = 0; c < E; c++) mix[i * D + h * E + c] += e[j] / sum * v[j * D + h * E + c]; } } shares.push(s); const o = mul(mix, T, D, p('o'), D); x = x.map((t, i) => t + o[i]); const f = mul(norm(x, T, D, p('n2_g'), p('n2_b')), T, D, p('f'), 4 * D); for (let i = 0; i < f.length; i++) f[i] = Math.max(0, f[i] + p('f_b')[i % (4 * D)]); const g = mul(f, T, 4 * D, p('g'), D); x = x.map((t, i) => t + g[i] + p('g_b')[i % D]); }
+  return { scores: mul(norm(x, T, D, w('n_g'), w('n_b')), T, D, w('out'), V), shares };
+}
+// the last row of scores as shares that add up to 1, largest first
+function next(scores, T) { const V = X.V, s = scores.subarray((T - 1) * V, T * V), top = Math.max(...s), e = [...s].map((v) => Math.exp(v - top)), sum = e.reduce((a, b) => a + b, 0); return e.map((v, i) => ({ i, char: X.CHARS[i], share: v / sum })).sort((a, b) => b.share - a.share); }
+module.exports = { forward, next, mul, norm };

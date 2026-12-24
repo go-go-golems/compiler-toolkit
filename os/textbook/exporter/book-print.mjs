@@ -9,13 +9,14 @@
 //  - a link into the bench becomes plain text, and under each Try it the sketch is drawn as that callout sets it,
 //    rendered headless as harness/run.js does;
 //  - a walkthrough shows every frame, one under the other.
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { printHtml, esc } from './print-html.mjs';
 
-const root = new URL('..', import.meta.url).pathname;
+const shared = new URL('..', import.meta.url).pathname;
+const root = process.env.BOOK_ROOT ? process.env.BOOK_ROOT.replace(/\/?$/, '/') : shared;   // another book may share this exporter
 const require = createRequire(import.meta.url);
-require(root + 'harness/book-require.js');
+require(shared + 'harness/book-require.js');
 const { createCanvas } = require('@napi-rs/canvas');
 const plan = require(root + 'plan.js');
 const book = JSON.parse(readFileSync(root + 'dist/book.json', 'utf8'));
@@ -134,16 +135,18 @@ function references() {
     html: `<div class="doc refs"><h1>References</h1><p>Every source the chapters cite, with what the book uses it for and where it can be read. Each citation in the text links here.</p>${entries}</div>` };
 }
 
-const chapters = book.chapters.map(forPaper);
+const chapters = book.chapters.filter((c) => !c.index).map(forPaper);
+// an index page, if the book has one: its links carry chapter prefixes already, and its counts open a search only on screen
+const index = book.chapters.filter((c) => c.index && !c.screenOnly).map((c) => ({ id: 'index', title: c.title, head: c.title, html: `<div class="doc index">${(c.printHtml || c.html).replace(/ <a href="#" class="ixn"[\s\S]*?<\/a>/g, '').replace(/ id="(terms|functions)"/g, ' id="index-$1"')}</div>` }));
 const front = chapters.filter((c) => c.n === 0).map((c) => ({ ...c, title: 'Preface', match: c.title, head: 'Preface' }));
 const parts = book.parts.map((p) => ({ ...p, chapters: chapters.filter((c) => c.n !== 0 && book.chapters.find((x) => x.n === c.n).part === p.id) })).filter((p) => p.chapters.length);
 const refs = references();
 const built = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-const css = readFileSync(root + 'reader/kiln.css', 'utf8');
+const css = readFileSync(shared + 'reader/kiln.css', 'utf8') + (existsSync(root + 'reader/print.css') ? readFileSync(root + 'reader/print.css', 'utf8') : '');
 const { html, manifest } = printHtml({
   title: book.title, subtitle: book.subtitle.charAt(0).toUpperCase() + book.subtitle.slice(1), built, css, bodyClass: 'doc',
   note: 'This is the printed edition of a web book. The web edition runs every sketch on its bench; here each sketch is drawn as the text sets it, every listing is given in full, and each citation leads to the References at the back.',
-  front, parts, back: [refs],
+  front, parts, back: [refs, ...index],
 });
 writeFileSync(out + 'print.html', html);
 writeFileSync(out + 'manifest.json', JSON.stringify(manifest, null, 1));

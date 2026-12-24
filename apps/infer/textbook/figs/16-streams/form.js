@@ -1,0 +1,10 @@
+// Walkthrough 16.1: batches form by themselves while the machine is busy.
+const S = require('../_svg.js'), V = require('book:lib/serve');
+const TIMES = [0, 9, 17, 22, 40, 48, 55, 61, 70, 104], time = (n) => 33 + n;
+module.exports = () => {
+  const b = V.serve(TIMES, { time, most: 64 }), X0 = 60, u = 3.6, frames = []; const draw = (k, note) => { const now = k < b.length ? b[k].start : b.at(-1).end; let s = S.text(X0 - 8, 44, 'arrive', '', 'end') + S.text(X0 - 8, 94, 'machine', '', 'end') + S.line(X0, 50, X0 + 165 * u, 50, 'hair') + S.line(X0, 104, X0 + 165 * u, 104, 'hair'); for (let t = 0; t <= 150; t += 50) s += S.line(X0 + t * u, 26, X0 + t * u, 110, 'hair') + S.text(X0 + t * u, 124, `${t} µs`, 'mut', 'middle', 'font-size="10.5"'); TIMES.forEach((t, i) => { const mine = b.findIndex((q) => i >= q.first && i < q.first + q.n); if (t > now && k < b.length) return; s += `<circle cx="${X0 + t * u}" cy="50" r="5" class="${mine === k ? 'f-acc' : mine < k ? 'f-ink' : 'f-fill2'}"/>` + S.text(X0 + t * u, 38, i + 1, mine === k ? 'acc b' : 'mut', 'middle', 'font-size="10.5"'); }); b.slice(0, k + 1).forEach((q, i) => { s += S.rect(X0 + q.start * u, 80, (q.end - q.start) * u - 1, 22, i === k ? 'f-acc' : 'f-ink') + `<text x="${S.r(X0 + (q.start + q.end) / 2 * u)}" y="95" text-anchor="middle" style="fill:var(--paper,#fff)" class="b">${q.n} request${q.n > 1 ? 's' : ''}</text>`; }); if (k < b.length) s += S.line(X0 + now * u, 26, X0 + now * u, 110, 'acc', 1.4); frames.push({ svg: S.svg(690, 134, s), caption: note }); };
+  draw(0, 'Request 1 finds the machine idle and is started at once, alone. A batch of n takes 33 + n µs.');
+  draw(1, `While it is working, requests ${b[1].first + 1} to ${b[1].first + b[1].n} have come. At ${b[1].start} µs the machine takes them all together.`);
+  draw(2, `They took ${b[1].end - b[1].start} µs. In the meantime ${b[2].n} more have come, and they are the next batch.`);
+  draw(3, `Request ${b[3].first + 1} is alone again, since nobody else came while batch 3 was working. Nobody has decided how large a batch should be. When there is more to do, they grow.`); return { title: 'Taking everything that waits', frames };
+};

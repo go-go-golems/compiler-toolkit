@@ -1,0 +1,6 @@
+// Figure 17.4: time against length, for four ways to deal with unknown lengths.
+const S = require('../_svg.js'), M = require('book:lib/measured').dynamic;
+module.exports = () => {
+  const X0 = 60, W = 500, Y0 = 220, H = 196, max = 1800, X = (t) => X0 + t / 128 * W, Y = (v) => Y0 - v / max * H; let s = ''; for (let v = 0; v <= 1800; v += 300) s += S.line(X0, Y(v), X0 + W, Y(v), 'hair') + S.text(X0 - 8, Y(v) + 4, (v / 1000).toFixed(1), 'mut', 'end'); for (const t of [1, 16, 32, 64, 96, 128]) s += S.text(X(t), Y0 + 17, t, 'mut', 'middle'); const f = (t) => M.fixed[t].us, line = (pts, c, w, dash = '') => S.path('M' + pts.map(([t, v]) => `${S.r(X(t))},${S.r(Y(v))}`).join(' L'), c, w, `fill="none"${dash ? ` stroke-dasharray="${dash}"` : ''}`);
+  s += line([[1, f(128)], [128, f(128)]], 'mut', 1.6) + S.text(X(3), Y(f(128)) - 7, 'always 128, the rest filled up', 'mut'); const b = [[1, f(16)], [16, f(16)], [16, f(32)], [32, f(32)], [32, f(64)], [64, f(64)], [64, f(128)]]; s += line(b, 'ink', 1.4) + S.text(X(3), Y(760), 'four engines, for 16, 32, 64 and 128'); s += line(M.points.map((t, i) => [t, M.us.long[i]]), 'acc', 2.2) + S.text(X(104), Y(780), 'one open engine', 'acc b', 'middle'); s += S.line(X0, Y0, X0 + W, Y0) + S.text(X0, 14, 'ms', 'mut') + S.text(X0 + W + 14, Y0 + 17, 'T', 'mut'); return S.svg(690, 244, s);
+};

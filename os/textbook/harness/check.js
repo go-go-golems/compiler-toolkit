@@ -4,12 +4,12 @@
 //   node harness/check.js [chapters/NN-slug.md …] [--figs]     (no files: every chapter in plan.js, in order)
 require('./book-require.js');
 const fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..');
-const MD = require(path.join(ROOT, 'reader/renderer.js'));
+const ROOT = process.env.BOOK_ROOT || path.resolve(__dirname, '..');   // another book may share this harness
+const MD = require('../reader/renderer.js');
 const katex = require('katex');
 const plan = require(path.join(ROOT, 'plan.js'));
 const REFS = require(path.join(ROOT, 'refs.js'));
-const GLOSSARY = require('./glossary.js');
+const GLOSSARY = require(process.env.BOOK_ROOT ? path.join(ROOT, 'glossary.js') : './glossary.js');
 const args = process.argv.slice(2), figs = args.includes('--figs');
 const files = args.filter((a) => !a.startsWith('--'));
 const order = plan.chapters.map((c) => ({ ...c, file: path.join(ROOT, 'chapters', c.slug + '.md') })).filter((c) => fs.existsSync(c.file));
@@ -49,7 +49,7 @@ function checkFile(c, defined) {
     if (!sketchIds.has(mm[1])) continue;
     const meta = require(path.join(ROOT, 'sketches', mm[1] + '.js')).meta || {}, ps = meta.params || {};
     for (const kv of mm[2].split('&').filter(Boolean)) {
-      const [k2, v] = kv.split('='); const spec = ps[k2];
+      const [k2, v] = kv.split('=').map(decodeURIComponent); const spec = ps[k2];
       if (!spec) report(c.file, md.slice(0, mm.index).split('\n').length, 'error', `lab:sketch ${mm[1]} has no parameter "${k2}"`);
       else if (spec.options && !spec.options.map(String).includes(v)) report(c.file, md.slice(0, mm.index).split('\n').length, 'error', `parameter ${k2}=${v} is not one of ${spec.options.join(', ')}`);
       else if (typeof spec.value === 'number' && (+v < (spec.min ?? -Infinity) || +v > (spec.max ?? Infinity))) report(c.file, md.slice(0, mm.index).split('\n').length, 'error', `parameter ${k2}=${v} is outside ${spec.min}..${spec.max}`);

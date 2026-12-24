@@ -1,0 +1,19 @@
+// The engine of Chapter 11 in one arena: which bytes belong to which block, call by call.
+const D = require('book:lib/draw'), F = require('book:lib/final'), M = require('book:lib/memory');
+exports.meta = {
+  title: 'Address and time', chapter: '14', size: [640, 480],
+  about: 'Every rectangle is a block of memory: how long it lives from left to right, which bytes it has from bottom to top. The dashed line is the most that is needed at once. Point at a block to see what it is.',
+  params: { engine: { value: 'tuned, with workspace', options: ['tuned, with workspace', 'one kernel per operation'] }, method: { value: 'planned', options: ['a place for each', 'asked at run time', 'largest first', 'planned'] }, share: { value: false, label: 'overwrite inputs' }, step: { value: 30, min: -1, max: 30, step: 1, label: 'calls done (−1 plays)' }, rate: { value: 3, min: 0.5, max: 12, step: 0.5, label: 'calls per second' } },
+};
+const HOW = { 'a place for each': M.apart, 'asked at run time': M.atRunTime, 'largest first': M.largestFirst, planned: M.improved }, PROGRAMS = {};
+const program = (n) => (PROGRAMS[n] ||= F.program(n[0] === 't' ? {} : { layouts: F.FIRST, won: F.PLAIN }));
+exports.setup = ({ params }) => { const p = program(params.engine), q = M.planOf(p, { method: HOW[params.method], share: params.share }); return { p, q, apart: M.planOf(p, { method: M.apart, share: false }).arena }; };
+const kb = (n) => `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`;
+exports.draw = (ctx, env) => {
+  const { p, q, apart } = env.state, n = p.calls.length, k = Math.min(n - 1, D.stepAt(env, n - 1, env.params.rate)), X0 = 64, W = 556 / n, Y0 = 356, U = 320 / Math.max(q.arena, q.needed.bytes), m = env.mouse; let over = -1; D.clear(ctx, env.w, env.h);
+  ctx.fillStyle = '#fbe0e4'; ctx.fillRect(X0 + k * W, Y0 - 322, W, 322); D.rule(ctx, X0, Y0, X0 + n * W, Y0, D.C.ink);
+  q.ids.forEach((i, j) => { const b = p.blocks[i], [f, t] = q.lives[j], x = X0 + f * W, w = (t - f + 1) * W, y = Y0 - (q.pos[j] + b.bytes) * U, h = Math.max(1, b.bytes * U), live = f <= k && k <= t, hit = m.x >= x && m.x < x + w && m.y >= y && m.y < y + h; if (hit) over = i; if (f > k) { ctx.strokeStyle = '#d8d8d8'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); return; } D.box(ctx, x, y, w, h, hit ? D.C.acc : live ? (b.kind === 'workspace' ? '#8a8a8a' : D.C.ink) : (b.kind === 'workspace' ? '#e6e6e6' : '#c4c4c4'), D.C.paper); });
+  const yn = Y0 - q.needed.bytes * U; ctx.setLineDash([5, 4]); D.rule(ctx, X0 - 5, yn, X0 + n * W, yn, D.C.acc); ctx.setLineDash([]); D.text(ctx, kb(q.needed.bytes), X0 - 8, yn + 4, { align: 'right', size: 10.5, color: D.C.acc }); if (q.arena > q.needed.bytes * 1.05) D.text(ctx, kb(q.arena), X0 - 8, Y0 - q.arena * U + 10, { align: 'right', size: 10.5 }); D.text(ctx, '0', X0 - 8, Y0 + 3, { align: 'right', size: 10.5 });
+  const alive = q.ids.reduce((s, i, j) => s + (q.lives[j][0] <= k && k <= q.lives[j][1] ? p.blocks[i].bytes : 0), 0); D.text(ctx, `call ${k + 1} of ${n}: ${p.calls[k].name}`, X0, Y0 + 22, { bold: true }); D.text(ctx, `${kb(alive)} are needed now`, 620, Y0 + 22, { align: 'right' }); D.rule(ctx, 20, Y0 + 34, 620, Y0 + 34, D.C.hair);
+  D.text(ctx, `the arena: ${kb(q.arena)}`, 20, Y0 + 58, { bold: true, size: 15 }); D.text(ctx, `a place for each block: ${kb(apart)}. Weights: ${kb(q.weights)} more.`, 20, Y0 + 78); if (q.pairs.length) D.text(ctx, `${q.pairs.length} results overwrite an input: ${q.pairs.map((r) => p.calls[r.t].name.replace(/, part \d/, '')).join(', ')}`, 20, Y0 + 96); D.text(ctx, over >= 0 ? `${p.blocks[over].name}: ${kb(p.blocks[over].bytes)}, at byte ${(q.at[over] - q.base).toLocaleString('en')}` : 'Black: pictures and other results. Grey: workspace inside a kernel.', 20, Y0 + 114, { color: over >= 0 ? D.C.acc : D.C.mut, bold: over >= 0 });
+};

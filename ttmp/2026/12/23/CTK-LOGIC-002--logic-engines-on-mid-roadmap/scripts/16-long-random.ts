@@ -1,5 +1,5 @@
 // The long random runs of both logic engines, for the gate (../gate/56-long-random.ts) and by hand.
-//   node --conditions=ctk-source --stack-size=4000 16-long-random.ts list
+//   node --conditions=ctk-source --stack-size=4000 16-long-random.ts list [native]
 //   node --conditions=ctk-source --stack-size=4000 16-long-random.ts ITEM…        an item again, e.g. prolog/changes/wasm-stress/3
 // An item is one comparison with a seed and a number of programs of its own, so the same item is the same work on every machine.
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ add('datalog/lines', 6, endless, 'lines', SEED, 200);
 
 const items = kinds.flatMap(k => Array.from({ length: k.items }, (_, i) => `${k.name}/${i + 1}`));
 const args = process.argv.slice(2);
-if (args[0] === 'list') console.log(items.join('\n'));
+if (args[0] === 'list') console.log(items.filter(x => args[1] !== 'native' || x.includes('/native-')).join('\n'));
 else {
   const { GATED_ITEMS: wanted, GATED_RESULTS: results } = process.env;
   const run = args.length ? args : wanted ? readFileSync(wanted, 'utf8').split('\n').map(l => l.trim()).filter(Boolean) : items;

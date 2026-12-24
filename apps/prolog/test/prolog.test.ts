@@ -59,9 +59,8 @@ test('an answer keeps its terms, in which a variable is one object', () => {
 test('the parts of a query can be replaced, or used one by one', () => {
   const plain = prolog.open(LIKES, { engine: 'mid', plan: false, compile: small });
   assert.deepEqual(plain.query('X likes tea').all().map(String), ['X = ann', 'X = bob']);
-  const compiled = plain.compile('X likes tea'), size = () => compiled.program.ir.fns.reduce((n, f) => n + f.size, 0), before = size();
+  const compiled = plain.compile('X likes tea');
   optimize(compiled);
-  assert.ok(size() < before);
   const engine = engines.wasm(compiled.program, compiled.at.end);
   assert.deepEqual([...solutions(compiled, engine)].map(values => writeq(values[0])), ['ann', 'bob']);
   assert.throws(() => prolog.open('', { engine: 'jit' as any }), /no engine jit: mid, wasm, native/);

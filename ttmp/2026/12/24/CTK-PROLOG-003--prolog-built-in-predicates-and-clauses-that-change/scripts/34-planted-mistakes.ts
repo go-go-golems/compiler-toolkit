@@ -1,17 +1,19 @@
 // Each part of the store on which the answers or the memory depend is left out or done in the wrong order, one at a time, in a copy of
 // the app. Which random program is the first one that shows it, and which of the app's own tests fail?
 //   node --conditions=ctk-source --stack-size=4000 34-planted-mistakes.ts [COUNT] [PART/PARTS] [NAME,…]
-// If none of COUNT programs shows the mistake, a fifth of them runs again with a collection at every call (the 47th alone takes 10 seconds), where the store also
-// overwrites what it gives back. A mistake can make a program run forever. A program that says nothing for 10 seconds counts as one that
-// shows it. A test is stopped after three times what it takes without a mistake, and five seconds.
-import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+// The app comes from a commit (COMMIT, by default HEAD), once, at the start. So the worktree can change while this runs. First the app
+// runs without a mistake, and if anything fails then, nothing else is run.
+// If none of COUNT programs shows a mistake, a fifth of them runs again with a collection at every call, where the store also
+// overwrites what it gives back. A mistake can make a program run forever, so there are time limits: five times what the app needs without a
+// mistake, and five seconds. When something is stopped, the app without a mistake runs it again at once. The stop counts only if that
+// takes less than a third of the limit. Otherwise the limit is raised, and it is tried again. `*`: noticed because it was stopped.
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 type Change = [file: string, from: string, to: string];
 const OPEN = `'$open'(T), '$fetch'(R, G, Body), '$goal'(Body, B).`;
 const MISTAKES: [string, Change[]][] = [
-  ['nothing is wrong', []],
   // the two rules of order
   ['order: `$erase` calls `settle` before it looks at `died`', [['store.ts', "    c.branchOut(b['i64.ne'](long(c, r, REC.died), never(c)), done);\n", "    c.call(f.settle);\n    c.branchOut(b['i64.ne'](long(c, r, REC.died), never(c)), done);\n"]]],
   ['order: `$next` looks for N when the clause has run', [['library.ts', "'$next'(R, T, G, N), '$run_clause'(N, R, T, G, B).\n'$stored'(G) :- '$changes'", "'$run_clause'(1, R, T, G, B).\n'$stored'(G) :- '$changes'"],
@@ -43,59 +45,85 @@ const MISTAKES: [string, Change[]][] = [
 ];
 /** the app's tests whose programs are fixed */
 const TESTS = ['a stored body', 'a call sees', 'no clause is kept', 'a loop that changes', 'a full store', 'a large clause', 'a program that changes no'];
-const root = fileURLToPath(new URL('../../../../../../apps/prolog/', import.meta.url)), [count = '200', part = '0/1', only = ''] = process.argv.slice(2);
-if (process.env['PLANTED']) await one(process.env['PLANTED'], process.argv[2], +process.argv[3]);
+type Result = 'right' | 'wrong' | 'stopped';
+const [count = '200', part = '0/1', only = ''] = process.argv.slice(2);
+if (process.env['PLANTED']) await one(process.env['PLANTED'], process.argv[2], +process.argv[3], +process.argv[4]);
 else {
-  const [k, parts] = part.split('/').map(Number);
-  let copy = '';
-  const end = () => { if (copy) rmSync(copy, { recursive: true, force: true }); };
-  process.on('exit', end);
+  const app = fileURLToPath(new URL('../../../../../../apps/prolog/', import.meta.url)), git = (...args: string[]) => execFileSync('git', ['-C', app, ...args], { encoding: 'utf8' }).trim();
+  const commit = git('rev-parse', '--short', process.env['COMMIT'] ?? 'HEAD'), folder = mkdtempSync(app + 'planted-') + '/', clean = folder + 'clean/', self = folder + 'run.ts';       // inside the workspace, where its packages are found
+  process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
   for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => process.exit(1));
-  if (!k) console.log(`| Left out or changed | The first of ${count} random programs that shows it | Tests that fail |\n|---|---|---|`);
-  for (const [name, changes] of MISTAKES) for (const [file, from] of changes) { const n = readFileSync(`${root}src/${file}`, 'utf8').split(from).length - 1; if (n !== 1) throw Error(`${name}: ${n} times ${from}`); }
-  const normal: number[] = [];
-  for (const t of TESTS) { const start = performance.now(); if (!await passes(root, t, 120000)) throw Error(`${t} fails without a mistake`); normal.push(performance.now() - start); }
+  mkdirSync(clean);
+  execFileSync('bash', ['-c', 'git -C "$1" archive "$2:apps/prolog" src test bench | tar -x -C "$3"', 'bash', git('rev-parse', '--show-toplevel'), commit, clean]);
+  cpSync(fileURLToPath(import.meta.url), self);
+  for (const [name, changes] of MISTAKES) for (const [file, from] of changes) { const n = readFileSync(`${clean}src/${file}`, 'utf8').split(from).length - 1; if (n !== 1) throw Error(`${name}: ${n} times ${from}`); }
+
+  const test = (t: string) => (dir: string, limit: number) => node(['--test-name-pattern=' + t, `${dir}test/store.test.ts`], limit, { NODE_TEST_CONTEXT: undefined, TK_CHECKS: '0' });          // without `--test`, whose own process would go on when it is stopped
+  const program = (kind: string, i: number) => (dir: string, limit: number) => node([self, kind, String(i), String(i + 1)], limit, { PLANTED: dir });
+  /** the numbers of the random programs from `from` on that ran, until one is wrong or says nothing for 15 seconds */
+  const programs = async (dir: string, kind: string, from: number, to: number) => {
+    let text = '';
+    const result = await node([self, kind, String(from), String(to)], 60000, { PLANTED: dir }, d => { text += d; });
+    return { result, next: from + text.split('\n').filter(l => l === 'right').length };
+  };
+  const [k, parts] = part.split('/').map(Number), kinds = [['plain', +count], ['stress', +count / 5]] as const, normal: number[] = [], start = performance.now();
+  for (const t of TESTS) { const start = performance.now(); if (await test(t)(clean, 600000) !== 'right') throw Error(`${t} fails without a mistake`); normal.push(performance.now() - start); }
+  for (const [kind, n] of kinds) for (let i = 0; i < n;) { const { result, next } = await programs(clean, kind, i, n); if (result === 'wrong' || result === 'stopped' && await program(kind, next)(clean, 600000) !== 'right') throw Error(`${kind} program ${next + 1} fails without a mistake`); i = result === 'right' ? n : next + 1; }
+  if (!k) console.log(`apps/prolog at ${commit}\n\n| Left out or changed | The first of ${count} random programs that shows it | Tests that fail |\n|---|---|---|`);
+  console.error(`${commit} without a mistake: everything is right, in ${((performance.now() - start) / 1000).toFixed(0)} s; the tests took ${normal.map(t => (t / 1000).toFixed(0)).join(', ')} s`);
+
   for (const [i, [name, changes]] of MISTAKES.entries()) {
     if (i % parts !== k || !only.split(',').some(x => name.includes(x))) continue;
-    copy = `${root}planted-${process.pid}-${i}/`;
-    for (const dir of ['src', 'test', 'bench']) cpSync(root + dir, copy + dir, { recursive: true });
+    const copy = `${folder}${i}/`;
+    cpSync(clean, copy, { recursive: true });
     for (const [file, from, to] of changes) { const s = readFileSync(`${copy}src/${file}`, 'utf8'); writeFileSync(`${copy}src/${file}`, s.replace(from, () => to)); }
-    const { prolog } = await import(copy + 'src/index.ts');
-    if (prolog.open(':- dynamic(p/1).\np(1).', { engine: 'mid', plan: false }).query('assertz(p(2)), p(X)').all().length !== 2) throw Error(name);          // it has to compile, and a simple goal has to work
+    /** '' if it is right, 'x' if not, '*' if it was stopped */
+    const judge = async (run: (dir: string, limit: number) => Promise<Result>, base: number): Promise<string> => {
+      for (let limit = 5 * base + 5000; ;) {
+        const result = await run(copy, limit);
+        if (result !== 'stopped') return result === 'right' ? '' : 'x';
+        const start = performance.now();
+        if (await run(clean, 600000) !== 'right') throw Error(`${name}: the app without a mistake fails`);
+        const now = performance.now() - start;
+        if (3 * now < limit) return '*';
+        limit = 5 * now;
+      }
+    };
     let shown = '';
-    for (const [kind, n] of [['plain', +count], ['stress', +count / 5]] as const) if (!shown) { const i = await run(copy, kind, n); if (i < n) shown = `${i + 1}${kind === 'plain' ? '' : ', with collections'}`; }
+    if (await node([self, 'compiles', '0', '0'], 60000, { PLANTED: copy }) !== 'right') shown = 'it does not compile';
+    else {
+      for (const [kind, n] of kinds) for (let i = 0; i < n && !shown;) {
+        const { result, next } = await programs(copy, kind, i, n), bad = result === 'right' ? '' : result === 'wrong' ? 'x' : await judge(program(kind, next), 3000);
+        if (bad) shown = `${next + 1}${kind === 'plain' ? '' : ', with collections'}${bad === '*' ? '*' : ''}`;
+        i = result === 'right' ? n : next + 1;
+      }
+    }
     const failed: string[] = [];
-    for (const [k, t] of TESTS.entries()) if (!await passes(copy, t, Math.ceil(3 * normal[k] + 5000))) failed.push(t);
-    end(); copy = '';
+    for (const [k, t] of TESTS.entries()) { const bad = await judge(test(t), normal[k]); if (bad) failed.push(t + (bad === '*' ? '*' : '')); }
+    rmSync(copy, { recursive: true, force: true });
     console.log(`| ${name} | ${shown || 'none'} | ${failed.join(', ') || 'none'} |`);
   }
 }
 
-/** Run node, and give up when it says nothing for so long. */
-function node(args: string[], silence: number, env: object, line: (text: string) => void = () => {}): Promise<boolean> {
+/** Run node. With `line`, the limit is for the first output, and 15 seconds for each further one. */
+function node(args: string[], limit: number, env: object, line?: (text: string) => void): Promise<Result> {
   return new Promise(done => {
-    const child = spawn(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', ...args], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'ignore'] }), stop = () => child.kill('SIGKILL');
-    let timer = setTimeout(stop, silence);
+    const child = spawn(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', ...args], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'ignore'] });
+    let stopped = false;
+    const stop = () => { stopped = true; child.kill('SIGKILL'); };
+    let timer = setTimeout(stop, limit);
     process.once('exit', stop);
-    child.stdout.on('data', d => { if (line.length) { clearTimeout(timer); timer = setTimeout(stop, 10000); } line(String(d)); });
-    child.on('close', code => { clearTimeout(timer); process.off('exit', stop); done(code === 0); });
+    child.stdout.on('data', d => { if (line) { clearTimeout(timer); timer = setTimeout(stop, 15000); line(String(d)); } });
+    child.on('close', code => { clearTimeout(timer); process.off('exit', stop); done(stopped ? 'stopped' : code === 0 ? 'right' : 'wrong'); });
   });
 }
-/** without `--test`, which would start a process of its own that goes on when this one is stopped */
-function passes(app: string, pattern: string, timeout: number): Promise<boolean> { return node(['--test-name-pattern=' + pattern, `${app}test/store.test.ts`], timeout, { NODE_TEST_CONTEXT: undefined, TK_CHECKS: '0' }); }
-/** the number of the first random program that shows a mistake, or n */
-async function run(copy: string, kind: string, n: number): Promise<number> {
-  let text = '';
-  await node([fileURLToPath(import.meta.url), kind, String(n)], 30000, { PLANTED: copy }, d => { text += d; });
-  const lines = text.split('\n').slice(0, -1), bad = lines.findIndex(l => l.endsWith(' 1'));
-  return bad < 0 ? lines.length : bad;
-}
 
-/** Print for each program whether it shows the mistake, up to the first one that does. The seeds are the numbers of the programs. */
-async function one(copy: string, kind: string, n: number) {
+/** Say for each program that it is right, up to the first one that shows the mistake. The seeds are the numbers of the programs. */
+async function one(copy: string, kind: string, from: number, to: number) {
   const { compareChanges } = await import(copy + 'test/random.ts');
-  for (let i = 0, bad = false; i < n && !bad; i++) {
-    try { compareChanges('mid', 508 + i, 1, kind === 'stress' ? { collect: 'stress' } : {}); } catch { bad = true; }
-    console.log(`${i} ${+bad}`);
+  if (kind === 'compiles') { const { prolog } = await import(copy + 'src/index.ts'); prolog.open(':- dynamic(p/1).\np(1).').compile('assertz(p(2)), p(X)'); }
+  for (let i = from; i < to; i++) {
+    try { compareChanges('mid', 508 + i, 1, kind === 'stress' ? { collect: 'stress' } : {}); } catch { process.exit(1); }
+    console.log('right');
   }
 }

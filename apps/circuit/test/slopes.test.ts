@@ -80,6 +80,20 @@ test('and where a voltage is negative', () => {
   assert.equal(at(law('V(g, s)^3'), { k: 1 }, -2, 0)[0][0], -8);
 });
 
+test('a power has the value of a power', () => {
+  // slopes that agree with a wrong value would pass the tests above
+  for (let n = -9; n <= 9; n++)
+    for (const x of [-2, 0.5, 3]) {
+      const [[v]] = at(law(`V(g, s)^${n}`), { k: 1 }, x, 0);
+      assert.ok(Math.abs(v / x ** n - 1) < 1e-14, `${x}^${n}: ${v}`);
+    }
+  for (const n of ['2.5', '-1.5', 'k']) {
+    const [[v]] = at(law(`V(g, s)^${n}`), { k: 1.7 }, 3, 0);
+    const want = 3 ** (n === 'k' ? 1.7 : Number(n));
+    assert.ok(Math.abs(v / want - 1) < 1e-14, `3^${n}: ${v}`);
+  }
+});
+
 test('large numbers do not overflow, small ones keep their digits', () => {
   const f = (name: string, u: number) =>
     at(law(`${name}(V(g, s))`), { k: 1 }, u, 0)[0];

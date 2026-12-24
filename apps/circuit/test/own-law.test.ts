@@ -123,6 +123,29 @@ for (const [name, make] of [
     assert.ok(small < 1e-5, `over frequency: ${small}`);
   });
 
+test('steps suit the law: a gate that jumps does not creep', () => {
+  // 5 V up and down, straight at the gate, every fourth sample
+  const tries = (law: ck.Law) => {
+    const c = circuit();
+    c.V('in', '0', signal);
+    c.V('vcc', '0', 12);
+    c.R('in', 'g', 1e3);
+    c.device('vcc', 'g', 'out', values, law, currents);
+    c.R('out', '0', 1e3);
+    const net = c.net();
+    const g = ck.compiler({ net, opts });
+    const engine = new ck.Engine(g.get('opt').kernel, g.get('wasm'));
+    const V0 = (t: number) => (Math.round(t * 48000) % 8 < 4 ? 0 : 5);
+    const o = { fs: 48000, n: 400 };
+    return ck.simulate(engine, [ck.knobsOf(net.parts)], { V0 }, o).tries;
+  };
+  const [small] = ck.parseLaws(INFIX.replace(/}$/, '  steps junction\n}'));
+  assert.equal(mosfet.steps, 'full');
+  const [full, slow] = [tries(mosfet), tries(small)];
+  assert.ok(full < 5, `${full} tries`);
+  assert.ok(slow > 2 * full, `${slow} tries with small steps`);
+});
+
 test('both syntaxes ask for the same kernel, another law for another', () => {
   const key = (law: ck.Law, k = 2e-3) =>
     ck.structure(amplifier(k, law).net(), opts);

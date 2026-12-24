@@ -6,7 +6,7 @@ import { assemble, plan, strategies, Strategy } from './plan.ts';
 import type { Candidate, Program } from './plan.ts';
 import { Database } from './incremental.ts';
 
-export type { Quoted, Row, Value } from './parser.ts';
+export type { Best, Quoted, Row, Value } from './parser.ts';
 export type { Bound, BoundAtom, Declaration, Operand, Predicate, Rule, Schema } from './resolve.ts';
 export type { Component } from './components.ts';
 export type { Candidate, JoinStep, Plan, Program, Schedule, Strategy, View } from './plan.ts';

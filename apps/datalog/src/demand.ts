@@ -3,7 +3,7 @@
 // columns known, and `ask p bf` holds the values with which p is asked.
 import type { datalog } from './index.ts';
 import type { Bound, BoundAtom, Fact, Operand, Predicate, Rule } from './resolve.ts';
-import type { Row, Value } from './parser.ts';
+import type { Best, Row, Value } from './parser.ts';
 import { copyValue } from './parser.ts';
 import { components } from './components.ts';
 import { assemble } from './plan.ts';
@@ -16,9 +16,9 @@ export function demand(bound: Bound, question: Question): Bound {
   if (!target || target.arity !== question.args.length) throw Error('unknown predicate ' + question.name + '/' + question.args.length);
   if (byName.has('question')) throw Error('the relation question belongs to withQuestion: give the one in this program another name');
   const predicates: Predicate[] = [], rules: Rule[] = [], seen = new Map<string, Predicate>();
-  const predicate = (name: string, arity: number, input: boolean): Predicate => {
+  const predicate = (name: string, arity: number, input: boolean, best?: Best): Predicate => {
     let p = seen.get(name);
-    if (!p) { predicates.push(p = Object.freeze({ id: predicates.length, name, arity, input })); seen.set(name, p); }
+    if (!p) { predicates.push(p = Object.freeze({ id: predicates.length, name, arity, input, ...best && { best } })); seen.set(name, p); }
     return p;
   };
   const rulesFor = (p: Predicate) => bound.rules.filter(r => r.head.predicate === p);
@@ -27,12 +27,15 @@ export function demand(bound: Bound, question: Question): Bound {
     if (!to.has(p)) { to.add(p); for (const r of rulesFor(p)) for (const a of r.body) include(a.predicate, to); }
     return to;
   };
-  // `not p(X)` needs all of p. So a negated relation keeps its own rules, unchanged, and so does everything that it is
-  // computed from. The other rules read these relations like inputs. None of them depends on what is asked, so negated
-  // relations are still finished before the rules that negate them.
+  // `not p(X)` needs all of p, and a best value the best of all. So these relations keep their own rules, unchanged, and
+  // so does everything that they are computed from. The other rules read them like inputs. None of them depends on what
+  // is asked, so they are still finished before the rules that negate them.
   const whole = new Set<Predicate>();
-  for (const p of include(target, new Set())) for (const r of rulesFor(p)) for (const a of r.body) if (a.negated) include(a.predicate, whole);
-  const stored = (p: Predicate) => p.input || whole.has(p), copy = (p: Predicate) => predicate(p.name, p.arity, p.input);
+  for (const p of include(target, new Set())) {
+    if (p.best) include(p, whole);
+    for (const r of rulesFor(p)) for (const a of r.body) if (a.negated) include(a.predicate, whole);
+  }
+  const stored = (p: Predicate) => p.input || whole.has(p), copy = (p: Predicate) => predicate(p.name, p.arity, p.input, p.best);
   for (const p of bound.predicates) if (p.input) copy(p);
   const nowhere = { start: 0, end: 0 };
   const pattern = (args: readonly Operand[], known: ReadonlySet<Operand>) => args.map(a => typeof a !== 'number' || known.has(a) ? 'b' : 'f').join('');
@@ -42,9 +45,9 @@ export function demand(bound: Bound, question: Question): Bound {
   const some = (xs: readonly Operand[]): readonly Operand[] => xs.length ? xs : ['yes'];
   const atom = (p: Predicate, args: readonly Operand[], occurrence: number, at: { start: number; end: number; negated?: boolean }): BoundAtom =>
     Object.freeze({ predicate: p, args: Object.freeze([...args]), occurrence, negated: !!at.negated, start: at.start, end: at.end });
-  const rule = (head: BoundAtom, body: BoundAtom[], variables: readonly string[]) => {
+  const rule = (head: BoundAtom, body: BoundAtom[], variables: readonly string[], sum?: Rule['sum']) => {
     if (body.length === 1 && body[0].predicate === head.predicate && body[0].args.every((a, i) => a === head.args[i])) return;      // ask p(X) :- ask p(X)
-    rules.push(Object.freeze({ id: rules.length, head, body: Object.freeze(body.map((a, i) => Object.freeze({ ...a, occurrence: i }))), variables }));
+    rules.push(Object.freeze({ id: rules.length, head, body: Object.freeze(body.map((a, i) => Object.freeze({ ...a, occurrence: i }))), variables, ...sum && { sum } }));
   };
   /** A stored relation is asked for only by the question itself. Its answers are then a copy of the rows that fit. */
   const rulesOf = (p: Predicate): readonly Pick<Rule, 'head' | 'body' | 'variables'>[] => {
@@ -79,7 +82,7 @@ export function demand(bound: Bound, question: Question): Bound {
     }
   }
   for (const p of whole) if (!p.input) for (const r of rulesFor(p))
-    rule(atom(copy(p), r.head.args, -1, r.head), r.body.map(a => atom(copy(a.predicate), a.args, 0, a)), r.variables);
+    rule(atom(copy(p), r.head.args, -1, r.head), r.body.map(a => atom(copy(a.predicate), a.args, 0, a)), r.variables, r.sum);
   const facts: Fact[] = bound.facts.map(f => Object.freeze({ predicate: seen.get(f.predicate.name)!, row: f.row }));
   facts.push(Object.freeze({ predicate: input, row: Object.freeze(values.length ? [...values] : ['yes']) as Row }));
   return Object.freeze({ predicates: Object.freeze(predicates), rules: Object.freeze(rules), facts: Object.freeze(facts) });

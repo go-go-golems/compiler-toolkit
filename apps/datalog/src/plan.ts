@@ -44,6 +44,8 @@ export interface Plan {
   /** Negated goals without variables, to test before the first step. */
   readonly absent: readonly BoundAtom[];
   readonly steps: readonly JoinStep[];
+  /** The goals whose best value goes into the head's while it can still change, the pivot first. */
+  readonly passes: readonly BoundAtom[];
 }
 export interface Schedule {
   readonly component: Component;
@@ -87,7 +89,8 @@ function variants(rule: Rule, component: Component, strategy: Strategy): Plan[] 
       });
       steps.push(Object.freeze({ ...candidate, writes: Object.freeze(writes), absent: ready() }));
     }
-    return Object.freeze({ rule, phase, pivot, absent, steps: Object.freeze(steps) });
+    const passes = phase !== 'round' ? [] : plain.filter(a => internal(a) && a.predicate.best && rule.sum?.of.includes(a.args.at(-1)!));
+    return Object.freeze({ rule, phase, pivot, absent, steps: Object.freeze(steps), passes: Object.freeze(pivot && passes.includes(pivot) ? [pivot] : passes) });
   }
   // Seed rules run once for initial builds and recomputations. Each body
   // occurrence supplies a distinct insertion or recursive delta variant, except the negated ones: their new rows take

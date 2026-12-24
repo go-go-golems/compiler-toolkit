@@ -21,10 +21,14 @@ export function copyValue(value: Value): Value {
   throw Error('expected symbol, quoted string or bigint');
 }
 
+/** `min(C + W)` or `max(…)`: the last column of a head keeps one value for each combination of the others. */
+export type Best = 'min' | 'max';
 type Term = Value | { variable: string };
 interface Atom {
   name: string;
   terms: Term[];
+  /** what the last column of a head adds up; `terms` has the other columns */
+  best?: { kind: Best; sum: Term[] };
   negated: boolean;
   start: number;
   end: number;
@@ -32,7 +36,7 @@ interface Atom {
 export interface Clause { head: Atom; body: Atom[] }
 
 export function parse(source: string): Clause[] {
-  const pattern = /\s+|%[^\r\n]*|[A-Za-z][A-Za-z0-9_]*|[+-]?\d+|"(?:[^"\\\r\n]|\\.)*"|:-|[(),.]/y;
+  const pattern = /\s+|%[^\r\n]*|[A-Za-z][A-Za-z0-9_]*|[+-]?\d+|"(?:[^"\\\r\n]|\\.)*"|:-|[(),.+]/y;
   let offset = 0, start = 0, token = '';
   function problem(message: string): never {
     throw Error(message + ' at offset ' + start);
@@ -71,8 +75,8 @@ export function parse(source: string): Clause[] {
     return value;
   }
   function atom(head = false): Atom {
-    const at = start;
-    let name = token, negated = false;
+    const at = start, terms: Term[] = [];
+    let name = token, negated = false, best: Atom['best'];
     if (!/^[a-z]/.test(name)) problem('expected predicate');
     read();
     if (name === 'not' && /^[a-z]/.test(token)) {                    // `not(X)` is an ordinary relation
@@ -81,17 +85,27 @@ export function parse(source: string): Clause[] {
       read();
     }
     expect('(');
-    const terms = [term()];
-    while (take(',')) terms.push(term());
+    do {
+      if (best) problem(`${best.kind}(…) must be the last column`);
+      const kind = token, first = term();
+      if (!/^(min|max)$/.test(kind) || token !== '(') { terms.push(first); continue; }
+      if (!head) problem(`${kind}(…) belongs in the head of a rule`);
+      read();
+      const sum = [term()];
+      while (take('+') || /^[+-]\d/.test(token)) sum.push(term());   // `C+1` is read as C and +1
+      expect(')');
+      best = { kind: kind as Best, sum };
+    } while (take(','));
     const end = offset;
     expect(')');
-    return { name, terms, negated, start: at, end };
+    return { name, terms, best, negated, start: at, end };
   }
   const clauses: Clause[] = [];
   read();
   while (token) {
     const head = atom(true), body: Atom[] = [];
     if (take(':-')) do body.push(atom()); while (take(','));
+    else if (head.best) problem(`a fact has no ${head.best.kind}(…)`);
     expect('.');
     clauses.push({ head, body });
   }

@@ -8,6 +8,11 @@ is checked by running both versions.
 The [guide](guide.md) explains the parts one by one. The textbook "From HDL to bitstream" uses the same conventions for a
 complete flow from Verilog to the configuration bits of an iCE40 chip.
 
+To run the example, use Node.js 22.18 or later. Run `npm ci` at the repository root, then copy
+the JavaScript blocks below in order into `counter.mjs` there. Run `node --conditions=ctk-source counter.mjs`.
+The example checks an intentionally incorrect rewrite near the end. The final block shows how to
+reuse earlier results when an edit leaves the circuit unchanged.
+
 ## One run of a function is one clock cycle
 
 A circuit has no order in time. Everything in it happens in every clock cycle. This fits a function with a single block:
@@ -22,6 +27,8 @@ its values are the wires, and one run of it is one cycle.
 Every level of the compiler needs these ops, so they are a fragment. The state lives in the context of the run.
 
 ```js
+import { tk } from '@go-go-golems/compiler-toolkit';
+
 const clocked = tk.fragment('clocked').define(ir => ir
   .op('input', { attrs: { pin: 'str', w: 'int?' }, eval: (_, { pin }, m) => m.in[pin] })
   .op('reg', { attrs: { reg: 'str', w: 'int?' }, eval: (_, { reg }, m) => m.now[reg] ?? 0 })
@@ -130,9 +137,9 @@ const tidy = tk.pass('tidy').rules(tk.rules('tidy', Gates)
   .rule('xor-1').match('xor(x, const 1)').to(({ x }, b) => b.not(x))
   .rule('not-not').match('not(not(x))').to(({ x }) => x));
 const count = () => gates.fn('top').values().filter(v => ['and', 'xor', 'not'].includes(v.kind)).length;
-count(); // 55
+console.log(count()); // 55
 gates.apply(tk.fixpoint(tk.seq(tk.std.fold, tidy, tk.std.cse, tk.std.sweep)));
-count(); // 19
+console.log(count()); // 19
 ```
 
 ## Is it still the same circuit?
@@ -151,7 +158,14 @@ const again = bits.run(words);
 tk.instrument(tk.instruments.verify(same), () => again.apply(tk.seq(tk.std.fold, tidy, tk.std.cse, tk.std.sweep)));
 
 const wrong = tk.pass('wrong').rules(tk.rules('wrong', Gates).rule('oops').match('and(x, not(y))').to(({ x }) => x));
-tk.instrument(tk.instruments.verify(same), () => again.apply(wrong)); // TkError: after pass wrong on function top: another circuit
+let detected = false;
+try {
+  tk.instrument(tk.instruments.verify(same), () => again.apply(wrong));
+} catch (err) {
+  if (!String(err).includes('another circuit')) throw err;
+  detected = true;
+}
+if (!detected) throw Error('the incorrect rewrite passed verification');
 ```
 
 Random inputs find most mistakes, but not all. For a proof, compare the logic in front of every register and every output:

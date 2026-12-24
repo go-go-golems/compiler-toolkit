@@ -6,7 +6,7 @@
 
 import { Documented } from './docs.ts';
 import { TkError, strict, describe } from './diag.ts';
-import { ALL_ATTRS } from './attributes.ts';
+import { copyEntries } from './attributes.ts';
 import { IR } from './ir.ts';
 import { Module, Fn } from './function.ts';
 import { Value } from './value.ts';
@@ -96,10 +96,12 @@ export class Lowering<F extends Shape = any, T extends Shape = any, M extends bo
         };
         const bodies = (v.regions ?? []).map(r => (rb: AnyBuilder, ...params: Value<T>[]) =>
           inner.body(r, rb, params).map(one));
-        return b._make(op, [...args.map(one), { ...v.attrs }, ...bodies], {
+        const copy = b._make(op, [...args.map(one), { ...v.attrs }, ...bodies], {
           targets: v.targets?.map(t => bmap.get(t)!),
           edgeArgc: v.edgeArgc ? [...v.edgeArgc] : undefined,
         });
+        v.regions?.forEach((r, i) => copyEntries(r, copy.regions[i]));
+        return copy;
       }) as LowerCase<F, T, any, M>);
     }
     return this;
@@ -135,13 +137,13 @@ export class Lowering<F extends Shape = any, T extends Shape = any, M extends bo
         const nb = g.addBlock(b.name);
         bmap.set(b, nb);
         // a block's side-table entries follow it (a value's do not: the lowering makes values of another IR)
-        for (const a of ALL_ATTRS) if (a.has(b)) a.set(nb, a.get(b));
+        copyEntries(b, nb);
       }
       g.entry = bmap.get(f.entry)!;
       g.params = f.params.flatMap(p => {
         const n = this.many ? this._count(p as Val<F>) : 1;
         const qs = Array.from({ length: n }, (_, k) =>
-          g._create(this.to.ops().get('param'), [], { index: index++ }, { origin: [p] }).named(p.name && n > 1 ? `${p.name}.${k}` : p.name).typed(n === 1 ? p._type : undefined),
+          g._create(this.to.ops().get('param'), [], { index: index++ }, { origin: [p], type: n === 1 ? p._type : undefined }).named(p.name && n > 1 ? `${p.name}.${k}` : p.name),
         ) as Val<T>[];
         map.set(p, this.many ? qs : qs[0]);
         return qs;

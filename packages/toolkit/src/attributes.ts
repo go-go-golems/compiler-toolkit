@@ -30,6 +30,10 @@ export interface SideTable<T = any> {
  * for blocks, by lowerings). */
 export const FOLLOWING: Set<SideTable> = new Set();
 export const ALL_ATTRS: Set<SideTable> = new Set();
+/** `to` stands for `from` in a copy: it gets the entries that `from` has in any side table */
+export function copyEntries(from: object, to: object): void {
+  for (const a of ALL_ATTRS) if (a.has(from)) a.set(to, a.get(from));
+}
 
 export const isPlain = (x: unknown): x is Record<string, unknown> =>
   x !== null && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype;

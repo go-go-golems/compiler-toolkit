@@ -1,7 +1,7 @@
 // Blocks, functions, modules and the lifetime of cached analyses.
 import type { IR, Op } from './ir.ts';
 import { Value, newValue, countEdges, addUsesFrom, applyPass } from './value.ts';
-import { ALL_ATTRS } from './attributes.ts';
+import { copyEntries } from './attributes.ts';
 import { makeBuilder } from './cursor.ts';
 import type { Place } from './cursor.ts';
 import type { AnalysisLike, Applicable, BuilderOf, Edge, OpNames, ResultOf, Shape, Val, ValOf } from './types.ts';
@@ -239,6 +239,7 @@ export class Fn<S extends Shape = any> {
       loc: place.loc ?? null,
       _origin: [...(place.origin ?? [])],
       _history: [{ by, what: 'created' }],
+      _type: place.type,
     });
     addUsesFrom(v, 0);
     if (place.block) {
@@ -395,7 +396,7 @@ export class Fn<S extends Shape = any> {
       const nb = new Block<S>(g, b.name);
       g.blocks.push(nb);
       bmap.set(b, nb);
-      for (const a of ALL_ATTRS) if (a.has(b)) a.set(nb, a.get(b));
+      copyEntries(b, nb);
     }
     g.entry = bmap.get(this.entry)!;
     const copy = (v: Value<any>): Val<S> => {
@@ -410,7 +411,7 @@ export class Fn<S extends Shape = any> {
         _cloneOf: v,
         _type: v._type,
       });
-      for (const a of ALL_ATTRS) if (a.has(v)) a.set(c, a.get(v));
+      copyEntries(v, c);
       map.set(v, c);
       return c as Val<S>;
     };
@@ -423,6 +424,7 @@ export class Fn<S extends Shape = any> {
         if (v.regions)
           c.regions = v.regions.map(r => {
             const nr = new Block<S>(g, r.name, c);
+            copyEntries(r, nr);
             fill(r as Block<S>, nr);
             return nr;
           }) as any;
@@ -519,8 +521,7 @@ export class Module<S extends Shape = any> {
     withBy(by, () => {
       f.entry = f.addBlock(opts.entry ?? 'entry');
       f.params = params.map((p, i) => {
-        const v = f._create(this.ir.ops().get('param'), [], { index: i }, { id: opts.ids?.[i] });
-        if (opts.types) v.typed(opts.types[i]);
+        const v = f._create(this.ir.ops().get('param'), [], { index: i }, { id: opts.ids?.[i], type: opts.types?.[i] });
         return p === null ? v : v.named(p);
       });
       if (body) body(makeBuilder(this.ir, f, f.entry, { by }), ...f.params);

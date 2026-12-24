@@ -156,3 +156,53 @@ The disposable Linux environment used Node 24.22.3 and GCC 14.2 from existing lo
 npm run -s gate -- checkpoint --here --base origin/gate-base \
   --suites test/packages/meaning,test/packages/toolkit,test/apps/circuit,test/apps/typed,test/apps/tensor
 ```
+
+## Step 3: Types are given once, and side tables follow a region
+
+The review of PR 143 has two findings, and both are right. `typed` changed a parameter behind the back of the module: no writable check, no new revision. And a clone lost what a side table knew about a region. Both are corrected. A lowering lost the entries of a region in the same way, which the review did not mention.
+
+### Prompt Context
+
+**User prompt (verbatim):** "Ok address the code review issues in #143"
+
+**Assistant interpretation:** Correct the two findings of the review with tests, on the branch of the pull request. Do not merge it.
+
+**Inferred user intent:** Make #143 ready to merge.
+
+### What I did
+
+- Reproduced both with a small program. After `p.typed('f64')`, a cached analysis still said `i32` at the same revision, and `snapshot().fn('f').params[0].typed('f64')` went through. The entry of a region was `undefined` in a clone, in a snapshot, and after `tk.lower(…).same('sum', …)`.
+- `typed(t)` asks whether the function is writable, writes to the history and the log (`set-type`), and advances the revision. The same type again changes nothing. Another type throws.
+- A type that is known when a parameter is made belongs to its creation (`Place.type`). `mod.fn(…, { types })`, the parameters of regions and those of lowerings use this, so building a function logs what it did before.
+- `copyEntries(from, to)` in `src/attributes.ts` copies the entries of all side tables. Clones use it for blocks, values and regions, and lowerings for blocks and for the regions that `.same` copies.
+- Two tests in `test/regions.test.ts`. Both fail on the code before. The guide says when a type can be given, and that entries follow a region.
+
+### Why
+
+- The review offers two ways: a type that can only be given once, or a logged change. A change needs more than a log entry. In `add(n, x)`, the type of the addition has been computed from `n` when it was built, and it would stay `i32`. The type of an owner comes from what its bodies yield, and the types of a body's parameters from the owner. `verifySSA` already reports a type that its arguments contradict. So a type is given once, and giving it is logged, because an analysis can have seen the parameter without a type.
+- `typed` is new in this pull request. No code on `main` can depend on giving a second type.
+
+### What didn't work
+
+- The first version of the guide said "To change types, lower to a new module". That is wrong: a lowering gives each parameter the type of the one that it stands for. The sentence is gone.
+- The first error message read `has the type the string 'i32' already`.
+
+### What was tricky to build
+
+- N/A
+
+### What warrants a second pair of eyes
+
+- A lowering to an IR with other types keeps the parameter types of the source, and they cannot be replaced afterwards. A lowering with `{ many: true }` and another number of parameters leaves them without a type, and `typed` can give them one. No code in this repository needs more. A client that does would want a hook such as `.params(p => type)`.
+
+### What should be done in the future
+
+- `npm run test:quickjs` was not run. There is no `qjs-run` on this machine. The change uses nothing new to QuickJS (`?.` and `for … of`).
+
+### Code review instructions
+
+- `typed` in `src/value.ts`, then `copyEntries` and its five callers.
+
+### Technical details
+
+- Run by name in both modes: the two new tests. With checks on: all of `test/regions.test.ts`. The type check of the toolkit is clean. Whole suites are left to the gate and to GitHub.

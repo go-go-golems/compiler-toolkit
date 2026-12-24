@@ -1535,9 +1535,10 @@ the module itself can be compared against.
 A side table attaches data to values or blocks without changing the IR: `tk.attr(name)` makes one, with `set(v, x)`
 (which returns the table), `get(v)`, `has(v)` and `delete(v)`. With `{ follows: 'replace' }`, an entry follows its
 value to the value that replaces it through `replaceWith`, unless the replacement has an entry of its own. Clones copy
-every side table's entries to the copied values and blocks. A lowering (`tk.lower`, section 10) copies the entries of
-each block to the block it makes for it, and not those of values, since it makes values of another IR: mid marks
-rarely run blocks this way (`mid.cold`), and the mark reaches the machine IR's blocks the backends lay out.
+every side table's entries to the copied values and blocks, those of regions included. A lowering (`tk.lower`,
+section 10) copies the entries of each block to the block it makes for it, and those of a region that `.same(…)`
+copies. It does not copy those of values, since it makes values of another IR. Mid marks rarely run blocks this way
+(`mid.cold`), and the mark reaches the machine IR's blocks the backends lay out.
 
 A clone remaps side-table **keys**. The payload reference is shared, including across replay checkpoints.
 Use immutable payloads. To edit a branch, set a new payload on the cloned key. Mutating a list obtained
@@ -2487,11 +2488,17 @@ Even the empty sum builds one body. It performs no loads.
 | `block.params`, `block.yields` | The local inputs and the operands returned by the body |
 | `block.values()`, `block.deep()` | Direct instructions in order, or the same order with each owner's bodies immediately after it |
 | `fn.values()`, `block.within(outer)` | The full traversal, or whether a block is inside a particular scope, including itself |
-| `v.type`, `v.typed(t)` | Read a result type or provide a parameter type. A `type` attribute supplies its own value |
+| `v.type`, `v.typed(t)` | Read a result type, or give a parameter that has none its type. A `type` attribute supplies its own value |
 
 An op declares its result with a string or a function `type(v)`. The builder evaluates the
 function after constructing the bodies. It may check input types and throw on an invalid
 combination. `verifySSA` checks visibility and recomputes declared type functions after edits.
+
+A parameter gets its type when it is made (`opts.types` of `mod.fn`, the op's `regions`), or later through `typed(t)`.
+That is a change of the function like any other: the module logs `set-type`, cached analyses are computed again, and a
+snapshot refuses it. A type is given once. `typed` with another type throws, because the types of the values that use
+the parameter have been computed from the first one.
+
 The type function must return a stable result for the same inputs. Operation-specific widths
 and coercions still belong to the IR author.
 

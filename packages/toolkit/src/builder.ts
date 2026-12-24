@@ -129,7 +129,7 @@ export class Builder<S extends Shape = any> {
         const block = new Block<S>(this.fn, 'body', v);
         v.regions!.push(block as any);
         const b = makeBuilder(this.ir, this.fn, block, { origin: this._origin, by: this._by, loc: this._loc }) as any;
-        const params = shapes[k].map(t => b.arg().typed(t));
+        const params = shapes[k].map(type => b._make(this.ir.ops().get('arg'), [], { type }));
         const out = build(b, ...params);
         if (!block.terminator) b.at(block).yield(...(out === undefined || out === null ? [] : Array.isArray(out) ? out : [out]));
       });

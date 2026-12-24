@@ -155,9 +155,16 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
     }
     return this._type;
   }
-  /** give a parameter its type */
+  /** give a parameter its type, once: the types of the values that use it are computed from it */
   typed(t: unknown): this {
+    this.fn._writable();
+    if (t === this._type) return this;
+    if (this._type !== undefined)
+      throw new TkError(`${this.ref} (${this.kind}) has the type ${fmt(this._type)} already: typed(${fmt(t)}) cannot change it`);
     this._type = t;
+    const by = currentBy();
+    this._history.push({ by, what: `type set to ${fmt(t)}` });
+    this.fn._log(by, 'set-type', this);
     return this;
   }
   /** does this value define a result? (terminators, stores and the like do not, and take no id) */

@@ -361,3 +361,42 @@ test('sweep follows conditional writes through a live body and drops dead bodies
   sums.fn('f').apply(tk.std.sweep).apply(tk.std.verifySSA);
   assert.equal(sums.run('f', [3, [5, 6, 7]]), f(3, [5, 6, 7]));
 });
+
+test('typed gives a parameter its type once, as a change of the function', () => {
+  const m = Sums.module();
+  const f = m.fn('f', ['n', 'x'], (b, n, x) => b.ret(b.add(n, x)));
+  const [n, x] = f.params, types = tk.analysis('types', (fn: typeof f) => fn.params.map(p => String(p.type)));
+  assert.deepEqual([...f.get(types)], ['undefined', 'undefined']);
+  const snap = m.snapshot(), { revision, cfgRevision } = f, before = f.get(types);
+  n.typed('i32');
+  assert.deepEqual([f.revision, f.cfgRevision], [revision + 1, cfgRevision]);
+  assert.deepEqual([...f.get(types)], ['i32', 'undefined']); // not the cached result
+  if (process.env['TK_CHECKS'] === '1') assert.throws(() => before.length, /types of f is from revision/);
+  assert.deepEqual(m.diff(snap).events.map(e => [e.what, e.value]), [['set-type', n]]);
+  assert.match(String(n.trace()), /type set to "i32"/);
+  // the type of the addition comes from its arguments, and nobody has asked for it before
+  assert.equal(x.typed('i32').uses[0].type, 'i32');
+  // the same type again changes nothing, and another one would leave the addition with the wrong type
+  assert.equal(n.typed('i32'), n);
+  assert.equal(f.revision, revision + 2);
+  assert.throws(() => n.typed('f64'), /%n \(param\) has the type "i32" already: typed\("f64"\) cannot change it/);
+  assert.equal(n.type, 'i32');
+  assert.throws(() => snap.fn('f').params[0].typed('i32'), /snapshot r\d+ is read-only/);
+  assert.equal(snap.fn('f').params[0].type, undefined);
+  // a type that is known from the start belongs to the creation
+  assert.deepEqual([...new Set(example().log.map(e => e.what))], ['block', 'create']);
+});
+
+test('the side-table entries of a region follow it to its copy', () => {
+  const m = example(), note = tk.attr<string>('note');
+  const [outer, inner] = m.fn('f').values('sum');
+  note.set(outer.regions![0], 'outer').set(inner.regions![0], 'inner');
+  const notes = (copy: typeof m) => copy.fn('f').values('sum').map(v => note.get(v.regions![0]));
+  const cases = ['sum', 'const', 'add', 'mul', 'load', 'ret'] as const;
+  for (const copy of [m.clone(), m.snapshot().clone(), tk.lower(Sums, Sums).same(...cases).run(m), tk.lower(Sums, Sums, 'many', { many: true }).same(...cases).run(m)])
+    assert.deepEqual(notes(copy), ['outer', 'inner']);
+  // the copy has entries of its own
+  const copy = m.clone();
+  note.set(copy.fn('f').values('sum')[0].regions![0], 'changed');
+  assert.deepEqual(notes(m), ['outer', 'inner']);
+});

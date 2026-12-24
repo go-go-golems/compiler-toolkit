@@ -117,3 +117,60 @@ The design held. Two mistakes were in the code, one difference to the textbook w
 ### Code review instructions
 - `$measure` and `$resume` in `src/capture.ts`.
 - `node --conditions=ctk-source --stack-size=4000 --test test/reset.test.ts` in `apps/prolog`: 4 tests pass, with and without `TK_CHECKS=1`.
+
+## Step 4: Numbers for variables, and the tables, in a throwaway tree
+
+`$number` and `$hash` went into `src/walk.ts`. The tables need the blocks of the store of CTK-PROLOG-003, which was finished on its own branch but not announced yet. To go on without waiting I merged that branch into a detached worktree in the scratchpad, `trial`, and built `src/tables.ts` there. My branch stays as it was, and the result comes over when `ctk/logic-phase-2` has the store.
+
+The first six programs had the right answers in the first run, also with a collection at every call: `path` in three forms on a circle, the program of the review, Fibonacci, and rows with variables.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1; from the coordinating agent in Step 2: "The store is not in `ctk/logic-phase-2` yet. Until I announce it, `reset/3`, `shift/1`, `$number` and `$hash` do not need it.")
+
+**Assistant interpretation:** Do not merge the store into the branch, and do not wait for it either.
+
+**Inferred user intent:** The ticket should be ready soon after the store.
+
+**Commit (code):** N/A, the throwaway tree is not part of the repository
+
+### What I did
+- `src/tables.ts`: questions and rows in hash tables, `$suspend`, the agenda, `$complete`, `$abandon`, `$abolish`. `src/side.ts` got `$gather`, a copy of many cells, and a hook where an error ends evaluations.
+- `src/link.ts` renames the clauses of a tabled predicate and makes the clause that asks. `src/reader.ts` has the directive. `src/library.ts` has the 15 clauses of Section 6.3.
+- `test/tables.ts`: reads all tables from memory whenever a run stops, checks each word, and accounts for every used block of the store. `test/tables.test.ts`: ten tests.
+
+### What worked
+- `path` in five predicates on 24 random graphs, from each node and for all pairs: 660 questions with the rows of `apps/datalog`, none twice, in four ways to run.
+- Counters on circles of 4 to 64 nodes agree with the table in Section 7 of the guide:
+
+```text
+n = 64      tables   goals that waited   rows handed over   goals brought back   goals looked at
+left             1                   1                 64                    1                 2
+right           64                  64               4096                 2080              4160
+twice           64                4160             266240                 6240            143394
+```
+
+- The coordinator asked whether the search from the front of the waiting goals grows faster than the rows. It does not: for `twice` it is 0.65 goals for each row at n = 16, 0.58 at 32, 0.54 at 64.
+- An error at every single step of seven programs, caught outside: the same question then has the same rows as in a run without tables from before, and at the end the store is empty.
+
+### What didn't work
+- `Cannot access 'tableLib' before initialization`: `walks` defines `$unify` at once, `$unify` can throw, and a throw now gives up tables. `tables` gets the walks as a function and stands in front of them.
+- `AssertionError: the turn is a goal that waits`: my checker looked at `turn` of a table that was not on the agenda. The guide says that the word counts only there.
+- The textbook's machine ran out of memory (`JavaScript heap out of memory`, 4 GB) on a random program with `Y = [X]` and a call `p(X, X)`: the term contains itself, and it walks through it without end. The generator builds terms only around constants now, and `u/2`, which has no table, does not call itself any more.
+- `a-a` was missing in the reference's answer for `p0(X, X) :- f0(X), …`. My helper had taken the tail of the list. The engine was right.
+- I expected rows from `far(X, Y) :- far(Y, X), !.` and got `incomplete_table(far(1,_A),far(_B,1))`. The refusal is right: this is a circle through a cut.
+
+### What I learned
+- Leading is not the only fact with an end. The guide's sentence about `turn`, "true only while the table is on the agenda", was forgotten by its own author when he wrote the checker.
+
+### What was tricky to build
+- `$table` gives the trail back only after the list of the variables is written, because the trail is that list.
+- A row is written once and read often, so constants are tested first: a row of constants needs no room in the heap.
+
+### What warrants a second pair of eyes
+- `$abandon` in `src/tables.ts`, above all the order in which blocks are given back: the word `into` of a waiting goal is read before the table it leads to goes.
+
+### What should be done in the future
+- The questions and rows with terms that contain themselves: see what the other branch does for the walks.
+
+### Code review instructions
+- `src/tables.ts` from `suspend` on, beside Sections 8 and 9 of the guide.

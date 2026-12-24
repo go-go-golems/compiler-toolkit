@@ -3,7 +3,7 @@
 // may be nested as deeply as the heap has room for it, and one that contains itself ends with an error for full memory.
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { IMM, INT, LIS, REF, STR } from './cells.ts';
+import { BAR, IMM, INT, LIS, REF, STR } from './cells.ts';
 import type { Symbols } from './cells.ts';
 import { SYM } from './names.ts';
 import { Emit, G, library } from './machine.ts';
@@ -13,6 +13,11 @@ import type { areas, Runtime } from './machine.ts';
 const GAP = 64;
 /** Go to `full` if the work stack may not reach down to sp, or if the trail may not grow. */
 export const apart = (c: Emit, sp: V, full: Label) => c.branchOut(c.b['i32.lt_u'](sp, c.add(c.get(G.tr), GAP)), full);
+/** The variable number n of a term. For the ranges of this kind of cell see `isBarrier` in machine.ts. */
+export const numbered = (c: Emit, n: V): V => c.b['i32.or'](c.b['i32.shl'](c.add(n, 1), c.i(4)), c.i(BAR));
+/** one more word for a hash. The upper half of the result depends on all bits (Fibonacci hashing, Knuth volume 3, 6.4) */
+export const mix = (c: Emit, h: V, x: V): V => c.b['i32.mul'](c.b['i32.xor'](c.b['i32.rotl'](h, c.i(5)), x), c.i(0x9E3779B1 | 0));
+
 /** the arguments of a structure behind the first one */
 const others = (c: Emit, functor: V) => c.add(c.b['i32.and'](c.b['i32.shr_u'](functor, c.i(4)), c.i(255)), -1);
 
@@ -35,13 +40,17 @@ export interface Walks {
   free: number;
   /** (term) -> the list of its variables, at G.h; or 0 */
   variables: number;
+  /** (term) -> the trail before every variable in it, from left to right, got one of the constants `numbered`; or 0 after an error. $undo makes them free again */
+  number: number;
+  /** (term, number) -> a number that is the same for the same term without variables, and depends on the second one; or 0 after an error, with `error` set */
+  hash: number;
 }
 
 /** `text`: (atom, atom) -> -1, 0 or 1, by their characters */
 export function walks(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, out: { readonly full: number }, text: { readonly order: number }): Walks {
   const { f, define } = library<Walks>(p, rt, {
     same: ['$same', 2], compare: ['$compare', 2], order: ['$order', 2], ground: ['$ground', 1], occurs: ['$occurs', 3],
-    unify_checked: ['$unify_checked', 2], note: ['$note', 1], free: ['$free', 1], variables: ['$variables', 1],
+    unify_checked: ['$unify_checked', 2], note: ['$note', 1], free: ['$free', 1], variables: ['$variables', 1], number: ['$number', 1], hash: ['$hash', 2],
   });
 
   /**
@@ -218,18 +227,20 @@ export function walks(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     close(c, full, 2);
   });
   // A variable that has been noted holds a constant, so it is noted once.
-  define('note', (c, x) => {
+  const note = (c: Emit, x: V, value: (tr: V, mark: V) => V) => {
     const mark = c.get(G.tr), full = overflow(c);
     variables(c, x, c.i(at.end), full, (v, sp) => {
       apart(c, sp, full);
       const tr = c.get(G.tr);
       c.store(tr, v);
       c.set(G.tr, c.add(tr, 4));
-      c.store(v, c.i(INT));
+      c.store(v, value(tr, mark));
     });
     c.ret(mark);
     c.bind(full); c.call(rt.undo, mark); c.call(out.full); c.ret(c.i(0));
-  });
+  };
+  define('note', (c, x) => note(c, x, () => c.i(INT)));
+  define('number', (c, x) => note(c, x, (tr, mark) => numbered(c, c.b['i32.shr_u'](c.b['i32.sub'](tr, mark), c.i(2)))));
   define('free', (c, x) => {
     const { b } = c, mark = c.call(f.note, x), none = c.label('thrown');
     c.need(mark, none);
@@ -252,6 +263,41 @@ export function walks(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.call(rt.undo, mark);
     c.ret(b.select(nil, c.add(h, LIS), c.eq(top, h)));
     c.bind(none); c.ret(c.i(0));
+  });
+  // A list cell counts as a functor. So [a] and '.'(a, []) differ here, but a term never has the second one.
+  define('hash', (c, x0, h0) => {
+    const { b } = c, i32 = (n: number) => Array(n).fill('i32'), end = c.i(at.end), full = overflow(c);
+    const term = c.label('term', i32(3), true), args = c.label('arguments', i32(4), true), next = c.label('next', i32(2)), [compound, list, str, done] = ['compound', 'list', 'structure', 'done'].map(n => c.label(n));
+    c.goto(term, x0, end, h0);
+    const [t, sp, h] = c.bind(term), x = c.deref(t);
+    c.branchOut(b['i32.or'](c.eq(c.tag(x), IMM), c.eq(c.tag(x), REF)), next, sp, mix(c, h, x));
+    c.goto(compound);
+    c.bind(compound);
+    c.branch(c.eq(c.tag(x), LIS), list, str);
+    c.bind(list); c.goto(args, c.add(x, -LIS), c.i(1), sp, mix(c, h, c.i(LIS)));
+    c.bind(str);
+    const f0 = c.load(x, -STR);
+    c.goto(args, c.add(x, 4 - STR), others(c, f0), sp, mix(c, h, f0));
+    const [a, k, sp1, h1] = c.bind(args), u = c.load(a), constant = c.label('constant'), rest = c.label('rest');
+    c.branch(c.eq(c.tag(u), IMM), constant, rest);
+    c.bind(constant);
+    const h2 = mix(c, h1, u);
+    c.branchOut(b['i32.eqz'](k), next, sp1, h2);
+    c.goto(args, c.add(a, 4), c.add(k, -1), sp1, h2);
+    c.bind(rest);
+    c.branchOut(b['i32.eqz'](k), term, u, sp1, h1);
+    const top = c.add(sp1, -8);
+    apart(c, top, full);
+    c.store(top, c.add(a, 4)); c.store(top, c.add(k, -1), 4);
+    c.goto(term, u, top, h1);
+    c.seal(term);
+    const [sp2, h3] = c.bind(next);
+    c.branchOut(c.eq(sp2, end), done);
+    c.goto(args, c.load(sp2), c.load(sp2, 4), c.add(sp2, 8), h3);
+    c.seal(args);
+    c.bind(done);
+    c.ret(h3);
+    close(c, full, 0);
   });
   return f;
 }

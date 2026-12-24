@@ -1,0 +1,33 @@
+with the slope
+  try 1: guess 9.000000 V, current 12.500 mA, slope 0.000 mS, next -3.500000 V
+  try 2: guess -3.500000 V, current -59.500 mA, slope 24.000 mS, next -0.620000 V
+  try 3: guess -0.620000 V, current -6.969 mA, slope 12.480 mS, next 0.610623 V
+  try 4: guess 0.610623 V, current 5.361 mA, slope 7.558 mS, next 0.964566 V
+  try 5: guess 0.964566 V, current 7.785 mA, slope 6.142 mS, next 0.999648 V
+  try 6: guess 0.999648 V, current 7.998 mA, slope 6.001 mS, next 1.000000 V
+  try 7: guess 1.000000 V, current 8.000 mA, slope 6.000 mS, next 1.000000 V
+  try 8: guess 1.000000 V, current 8.000 mA, slope 6.000 mS, next 1.000000 V
+with a slope of 0
+  try 1: guess 9.000000 V, current 12.500 mA, slope 0.000 mS, next -3.500000 V
+  try 2: guess -3.500000 V, current -59.500 mA, slope 0.000 mS, next 68.500000 V
+  try 3: guess 68.500000 V, current 12.500 mA, slope 0.000 mS, next -3.500000 V
+  try 4: guess -3.500000 V, current -59.500 mA, slope 0.000 mS, next 68.500000 V
+  try 5: guess 68.500000 V, current 12.500 mA, slope 0.000 mS, next -3.500000 V
+  try 6: guess -3.500000 V, current -59.500 mA, slope 0.000 mS, next 68.500000 V
+  try 7: guess 68.500000 V, current 12.500 mA, slope 0.000 mS, next -3.500000 V
+  try 8: guess -3.500000 V, current -59.500 mA, slope 0.000 mS, next 68.500000 V
+  try 9: guess 68.500000 V, current 12.500 mA, slope 0.000 mS, next -3.500000 V
+  try 10: guess -3.500000 V, current -59.500 mA, slope 0.000 mS, next 68.500000 V
+  try 11: guess 68.500000 V, current 12.500 mA, slope 0.000 mS, next -3.500000 V
+  try 12: guess -3.500000 V, current -59.500 mA, slope 0.000 mS, next 68.500000 V
+Is * exp(V(g, b) / VT), operation by operation
+  once  t0 = 1 / 0.025693
+  loop  t1 = u * t0
+  loop  t2 = exp(t1)
+  loop  t3 = Is * t2
+  once  t4 = t0 * Is
+  loop  t5 = t4 * t2
+  loop  t6 = t5 + 1e-12
+  once  t7 = -1 * 1e-12
+  current t3  slope with u t6  slope with w t7
+small steps from 0 V to 5 V: 51 tries: 0.136, 0.270, 0.405, 0.538, …, 4.998, 5.000, 5.000

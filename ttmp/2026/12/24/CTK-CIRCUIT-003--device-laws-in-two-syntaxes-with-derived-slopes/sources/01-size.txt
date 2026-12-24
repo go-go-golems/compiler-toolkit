@@ -1,0 +1,12 @@
+circuit | operations knob/point/try/after | bytes | tries: before, after
+a transistor that clips in its own feedback    46/21/192/19    49/21/194/19     +1.0 %  4190 4216  3.408 3.408
+a fuzz of two germanium transistors            64/16/208/20    70/16/211/20     +1.4 %  4374 4425  2.282 2.282
+a pair with a mirror                           25/1/363/0      37/1/370/0       +1.9 %  7052 7155  3.177 3.177
+a field-effect transistor as a resistor        18/5/97/2       20/5/99/2        +2.1 %  2075 2122  2.000 2.000
+a signal across all three, in both directions  57/3/308/6      70/3/318/6       +3.2 %  7183 6865  3.428 3.428
+two field-effect stages                        22/4/220/2      26/4/223/2       +1.4 %  3924 4017  3.432 3.432
+two triodes in a row                           67/22/259/20    83/22/271/20     +4.6 %  7490 6708  3.595 3.595
+two pentodes in turn                           56/10/207/10    84/10/207/10     +0.0 %  7041 6293  4.127 4.127
+
+750435 dist/circuit.cjs	779511 dist/circuit.cjs
+ 14145 dist/engine.cjs	 34460 dist/engine.cjs

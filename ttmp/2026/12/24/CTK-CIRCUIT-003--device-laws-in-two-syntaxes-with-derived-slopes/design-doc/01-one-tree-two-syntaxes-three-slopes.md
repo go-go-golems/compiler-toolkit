@@ -36,12 +36,15 @@ The guide left three questions open. The user answered the first: "can you impem
 
 | File in `apps/circuit/src/laws` | Content |
 | --- | --- |
-| `law.ts` | the tree (`Law`, `Expr`), `LawError` with line and column, `parseLaws` |
+| `law.ts` | the tree (`Law`, `Expr`), `LawError` with line and column, the tokens |
 | `infix.ts`, `scheme.ts` | a parser each. They know nothing about devices beyond the shape of the tree |
 | `check.ts` | what both syntaxes refuse: names, arguments, ends, currents |
 | `print.ts` | a law as text in either syntax |
-| `derive.ts` | the functions of the language with their slopes, and `flowsOf` |
-| `devices.ts` | the four built-in devices, in infix, and `LAWS` |
+| `arith.ts` | the arithmetic a law is built with, and the rules of calculus over it |
+| `functions.ts` | `exp`, `softplus` and the others, each with its slope |
+| `derive.ts` | `flowsOf`: from a law to currents and slopes; `slopesAt` for a small signal |
+| `devices.ts` | the four built-in devices, in infix, `LAWS`, and `lawOf(part)` |
+| `index.ts` | `parseLaws`, and what the package exports |
 
 `src/devices.ts` goes away, with `flows`, `VALUES`, `PLACES`, the interfaces of the parameters and `tube()`.
 
@@ -64,11 +67,12 @@ The prototype kept two slopes, with `u = V(g, b)` and `w = V(g, a)`. The third v
 So a value carries three slopes, one per voltage, each of which may be absent:
 
 ```ts
-interface Dual<N> { v: N; du: N | null; dw: N | null; dv: N | null }
+type Slopes<N> = [u: Slope<N> | null, w: Slope<N> | null, v: Slope<N> | null]
+interface Dual<N> { v: N; d: Slopes<N> }
 
-V(g, b) = { v: u,     du: 1 }
-V(g, a) = { v: w,     dw: 1 }
-V(a, b) = { v: u − w, dv: 1 }
+V(g, b) = { v: u,     d: [1, null, null] }
+V(g, a) = { v: w,     d: [null, 1, null] }
+V(a, b) = { v: u − w, d: [null, null, 1] }
 ```
 
 The rules stay the same, applied to three components. At the end, the chain rule for `V(a, b) = u − w` gives what the stamp wants:
@@ -79,6 +83,16 @@ slope with w  =  dw − dv
 ```
 
 This is how the hand-written laws were organized, without saying so: `t` in the JFET and `dp` in the tubes are slopes with `V(a, b)`.
+
+**A slope is two factors** (added while building). With three slopes alone, the loop still had 2 to 10 % more operations than the laws by hand. The reason was the order of products. The slope of `Is · exp(u / VT)` came out as `(1 / VT · e) · Is`, with a value of the loop in the middle, so neither constant factor could leave the loop. Now a slope is a pair: a *still* factor made of numbers and parameters, and a *moving* one. A product multiplies the two parts separately, and the still parts meet outside of the loop:
+
+```ts
+interface Slope<N> { still: N | null; moving: N | null }   // null is 1
+
+(still, moving) · (still′, moving′) = (still · still′, moving · moving′)
+```
+
+A sum of two slopes has to join each pair first, and is still only if both sides are.
 
 *Alternative:* leave it to the optimizer. It would have to find that two products differ in a sign and share a factor. `signs` and `cse` find some of these, and the measurement shows what they miss.
 
@@ -156,6 +170,26 @@ lawOf(part): Law | undefined
 - A small law on text arithmetic, so that what is built is visible in a test.
 - A MOSFET that comes with its part, in both syntaxes, against the reference simulator, over time and over frequency.
 - Everything that was there. The limits do not change.
+
+## What came out
+
+Measured with [`scripts/01-size.sh`](../scripts/01-size.sh) against the hand-written laws of PR #140. Counts of operations and bytes, not times.
+
+| Circuit | Operations per try, by hand | Derived | Bytes of Wasm, by hand | Derived |
+| --- | --- | --- | --- | --- |
+| a transistor that clips in its own feedback | 192 | 194 (+1.0 %) | 4190 | 4216 |
+| a fuzz of two germanium transistors | 208 | 211 (+1.4 %) | 4374 | 4425 |
+| a pair with a mirror | 363 | 370 (+1.9 %) | 7052 | 7155 |
+| a field-effect transistor as a resistor | 97 | 99 (+2.1 %) | 2075 | 2122 |
+| a signal across all three, in both directions | 308 | 318 (+3.2 %) | 7183 | 6865 |
+| two field-effect stages | 220 | 223 (+1.4 %) | 3924 | 4017 |
+| two triodes in a row | 259 | 271 (+4.6 %) | 7490 | 6708 |
+| two pentodes in turn | 207 | 207 (0 %) | 7041 | 6293 |
+
+- The mean number of tries per sample is the same for all eight, to three digits.
+- Tubes need about 10 % less code, because the slope of `softplus` takes the exponential of its value (decision 7).
+- More runs once per block of samples: 84 operations and not 56 for the two pentodes.
+- `dist/engine.cjs`, the file that only runs kernels, grew from 14 KB to 34 KB. `slopesOf` needs the laws, and they are text now, so the infix parser and the checks come along. The alternative is a build step that turns the laws into data.
 
 ## Not in this ticket
 

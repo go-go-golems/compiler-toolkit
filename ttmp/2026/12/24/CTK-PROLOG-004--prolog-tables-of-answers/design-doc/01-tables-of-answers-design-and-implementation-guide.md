@@ -263,8 +263,8 @@ A waiting goal:
 
 | Word | What it states | When that ends | Who reads it |
 | --- | --- | --- | --- |
-| `next` | another goal that waits for the same table | when the group is complete or given up | `$pick`, `$complete`, `$abandon` |
-| `cursor` | the address of the word that holds the next row for this goal. If that word is 0, the goal has seen all rows | it moves with each row that is handed over | `$pick`, `$give`, `$left` |
+| `next` | another goal that waits for the same table | when the group is complete or given up | `$behind`, `$complete`, `$abandon` |
+| `cursor` | the address of the word that holds the next row for this goal. If that word is 0, the goal has seen all rows | it moves with each row that is handed over | `$behind`, `$give`, `'$left'` |
 | `into` | the table that gets the rows which this goal finds | when that table is given up: then this record goes first | `$waiting`, `$abandon` |
 | cells | A, F and R of Section 3 | never | `$waiting` |
 
@@ -275,17 +275,19 @@ A table:
 | `chain`, `hash` | its place among the questions | when it is forgotten | `$table` |
 | `state` | `open`: rows may still come. `complete`: none will come. `old`: complete and forgotten, but somebody reads its rows | open to complete to old, never back | `$table`, `$forget` |
 | `vars` | how many variables the question has: the cells of a row | never | every reader of rows |
-| `first`, `end`, `count` | the first row, the word where the next one will be linked, how many | with each new row | rows; `end` and `count` only while it is open |
-| `buckets`, `mask` | the hash table of the rows, once there are more than 8 | when it is complete, the hash table is given back | the search for an equal row |
-| `waiting` | the goals that wait for it, the newest first | when it is complete they are given back | `$pick` |
-| `turn` | from here on, goals may not have seen all rows. True only while the table is on the agenda | a new row or a new goal sets it back to `waiting` | `$pick` |
-| `agenda` | 0 if it is not on the agenda; otherwise the table behind it there, or 1 at the end | with `$pick` | `$pick` |
-| `below`, `order` | the open table that was made before it, and how many there are up to this one | when it is complete or given up | `$unite`, `$pick`, `$abandon` |
-| `outer` | if it leads a group: the leader of the next older group. A table leads if and only if it is on this list | when it leads no more. That can happen in every call that a goal makes which it has put back (8.1) | `$unite`, `$leads`, `$pick`, `$more`, `$complete` |
+| `rows` | four words: how many rows there are, where the buckets of their hash table begin, the number of buckets - 1, and the only bucket as long as there are at most 8 rows | with each new row; when the table is complete, buckets in a block of their own are given back | the search for an equal row |
+| `first`, `end` | the first row, and the address of the word where the next one will be linked | with each new row; `end` counts only while the table is open | everyone who reads rows; `$answer` |
+| `waiting` | the goals that wait for it, the newest first | when it is complete they are given back | `$behind` |
+| `turn` | from here on, goals may not have seen all rows. True only while the table is on the agenda | a new row or a new goal sets it back to `waiting` | `$behind` |
+| `agenda` | 0 if it is not on the agenda; otherwise the table behind it there, or 1 at the end | with `$behind` | `$behind`, `'$more'` |
+| `below`, `order` | the open table that was made before it, and how many there are up to this one | when it is complete or given up | `$suspend`, `$behind`, `$abandon` |
+| `outer` | if it leads a group: the leader of the next older group. A table leads if and only if it is on this list | when it leads no more. That can happen in every call that a goal makes which it has put back (8.1) | `$suspend`, `'$leads'`, `$behind`, `'$more'`, `$complete` |
 | `base`, `around` | the newest choice point when its question was asked, and the evaluation around its own. True as long as its clauses run or it hands out rows, also after it has stopped leading | with `'$join'` or `'$complete'`, whichever comes | `$abandon` |
 | question | the goal, with constants in the place of its variables (Section 6.1) | never | `$table`, messages |
 
-`TABLES`, a few words in the first page: the buckets of the questions with their number and mask; `agenda`, the first table on it; `open`, the youngest open table; `leader`, that of the youngest group; `running`, the innermost evaluation; `old`; and three words with which machine functions give more than one result. `start` sets all of them to 0 and the store to its first state, so nothing of one run is left in the next.
+The word `waiting` of a table that is complete is 0, and so is `turn` if the table is not on the agenda or nobody waits. Rows of 8 and less are compared one after the other.
+
+`TABLES`, a few words in the first page: `goals`, four words like `rows`, for the questions; `agenda`, the first table on it; `open`, the youngest open table; `leader`, that of the youngest group; `running`, the innermost evaluation; `old`; `need`, `rest`, `table` and `list`, with which machine functions give more than one result; and the four counters of Section 7. `start` sets all of them to their first values and the store to its first state, so nothing of one run is left in the next.
 
 ## 6. One table
 
@@ -325,15 +327,14 @@ The rest is in the library, once for all predicates:
 
 ```prolog
 '$asked'(new, T, V, G) :- '$enter'(G), '$answer'(T, V), fail.
-'$asked'(new, T, V, _) :- '$leads'(T), !, '$close'(T, V).
-'$asked'(new, T, V, _) :- '$join'(T), '$wait'(T, V).
+'$asked'(new, T, V, _) :- '$close'(T, V).
 '$asked'(open, T, V, _) :- '$wait'(T, V).
 '$asked'(complete, T, V, _) :- '$rows'(T, V).
 
-'$close'(T, _) :- '$pick'(W, T), '$bring'(W).              % has no answers
+'$close'(T, _) :- '$behind'(W, T), '$bring'(W).            % has no answers
 '$close'(T, V) :- '$more'(T), !, '$close'(T, V).
 '$close'(T, V) :- '$leads'(T), !, '$complete'(T), '$rows'(T, V).
-'$close'(T, V) :- '$join'(T), '$wait'(T, V).               % T has stopped leading meanwhile
+'$close'(T, V) :- '$join'(T), '$wait'(T, V).               % T has not led, or leads no more
 
 '$bring'(W) :- '$waiting'(A, F, R, I, W), '$hand'(W, A, F, R, I).
 '$hand'(W, A, F, R, I) :- '$give'(W, A), '$resume'(F), '$answer'(I, R), fail.
@@ -342,7 +343,7 @@ The rest is in the library, once for all predicates:
 '$wait'(T, V) :- '$suspend'(T, V), fail.
 ```
 
-`'$pick'(W, T)` gives a goal that has not seen all rows of its table, as long as T leads. `'$waiting'` brings it into the heap. `'$give'(W, A)` makes the elements of A equal to the next row and moves the cursor. `'$resume'` puts the frames back and jumps into them, and when they are done the run comes to `'$answer'(I, R)`, which adds a row to the table that the goal works for.
+`'$behind'(W, T)` gives a goal that has not seen all rows of its table, as long as T leads. `'$waiting'` brings it into the heap. `'$give'(W, A)` makes the elements of A equal to the next row and moves the cursor. `'$resume'` puts the frames back and jumps into them, and when they are done the run comes to `'$answer'(I, R)`, which adds a row to the table that the goal works for.
 
 The first clause of `'$hand'` leaves its choice point, so after the `fail` the second clause asks whether there are more rows. A goal that waits for the very table that it adds rows to sees them in this same loop. In the example of Section 3 the goal W is brought into the heap once, and gets all three rows.
 
@@ -363,7 +364,7 @@ This is `reset/3` and `shift/1` without the detour. In the textbook `run` calls 
 
 ## 7. What a waiting goal costs
 
-The frames from the goal that asks up to its evaluation are copied once when the goal begins to wait: from the stack to the heap, to the side area, and to the store. They are copied back into the heap once for each time that `'$pick'` finds the goal behind, and are put on the stack once for each row.
+The frames from the goal that asks up to its evaluation are copied once when the goal begins to wait: from the stack to the heap, to the side area, and to the store. They are copied back into the heap once for each time that `'$behind'` finds the goal, and are put on the stack once for each row.
 
 How much that is depends on the program and not on the number of nodes:
 
@@ -377,9 +378,19 @@ A waiting goal of `path/2` has one frame with two variables and takes 72 bytes. 
 
 The case that costs is another one: ordinary recursion between the evaluation and the goal that waits. If `p :- walk(1000)` and the 1,000th call of `walk` asks for an open table, 1,000 frames are copied, and each round of `'$resume'` puts 1,000 environments on the stack. This is known for this method. The alternative, to leave the environments where they are and to forbid the stack to shrink below them, is compared in Section 12.
 
-The order in which goals are picked matters for the number of copies back into the heap. The agenda gives the table that got a row last. On a circle the new rows then travel round it in growing groups: each goal is brought back a few times and not once for each row. The tests count both numbers.
+The order in which goals are picked matters for the number of copies back into the heap. The agenda gives the table that got a row last. On a circle the new rows then travel round it in growing groups: each goal is brought back a few times and not once for each row. The machine counts them.
 
-A third number is the search in `$pick`. `turn` goes back to the first goal with each new row, and goals that have seen everything are passed one by one. With n² waiting goals this could cost more than the rows themselves. The tests count these steps beside the rows handed over.
+A third number is the search in `$behind`. `turn` goes back to the first goal with each new row, and goals that have seen everything are passed one by one. With n² waiting goals this could cost more than the rows themselves. It does not on the circle: the search grows a little more slowly than the rows. For `path(X, Z), path(Z, Y)`:
+
+| n | Rows handed over | Goals brought back | Goals looked at | For each row |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 80 | 30 | 84 | 1.05 |
+| 8 | 576 | 108 | 454 | 0.79 |
+| 16 | 4,352 | 408 | 2,826 | 0.65 |
+| 32 | 33,792 | 1,584 | 19,474 | 0.58 |
+| 64 | 266,240 | 6,240 | 143,394 | 0.54 |
+
+A test compares the first and the last but one of these columns: at most two goals looked at for each row.
 
 ## 8. Several tables that ask each other
 
@@ -393,7 +404,7 @@ All open tables stand on a list in the order in which they were made. This list 
 - If a goal asks for an open table T, all groups that are younger than T become one with the group of T. The youngest table is the one whose evaluation asks, or it was asked by it. Everything younger than T was made while T's group was at work and may wait for T now.
 - When the clauses of a table are done and it does **not** lead its group, it is not finished: a row may still come. The goal that asked for it waits, like any other. The evaluation of the table is over.
 - When the clauses of a leader are done, it hands rows to the goals of its group, `'$close'`, until no goal is behind. If it still leads then, all tables of the group are complete.
-- **A table can stop leading at any time while it hands out rows.** A goal that is put back runs program code, and that can ask for a table which is older than the leader. The groups become one, and the rest is the work of the older leader. So `'$pick'` and `'$more'` look at every step whether T still leads, and the end of `'$close'` has two cases. If T does not lead any more, it is in the same position as a table whose clauses are done and that never led: its evaluation is over (`'$join'`), and the goal that asked for it waits.
+- **A table can stop leading at any time while it hands out rows.** A goal that is put back runs program code, and that can ask for a table which is older than the leader. The groups become one, and the rest is the work of the older leader. So `'$behind'` and `'$more'` look at every step whether T still leads, and the end of `'$close'` has two cases. If T does not lead any more, it is in the same position as a table whose clauses are done and that never led: its evaluation is over (`'$join'`), and the goal that asked for it waits.
 
 This program needs the last rule. It is a test with this name, `leader`:
 
@@ -419,7 +430,7 @@ Uniting is a loop that takes leaders off their list as long as they are younger 
 
 ### 8.2 The agenda
 
-A table stands on the agenda if one of the goals that wait for it may not have seen all rows. A new row puts its table there if some goal waits for it, and a goal that begins to wait puts the table there if it has rows. `$pick(L)` takes the first table and looks for a goal whose cursor stands at a row, beginning at `turn`. If there is none, the table leaves the agenda.
+A table stands on the agenda if one of the goals that wait for it may not have seen all rows. A new row puts its table there if some goal waits for it, and a goal that begins to wait puts the table there if it has rows. `$behind(L)` takes the first table and looks for a goal whose cursor stands at a row, beginning at `turn`. If there is none, the table leaves the agenda.
 
 The agenda belongs to all groups at once, and the newest entry is first. A table that does not lead takes nothing from it. A leader L takes only tables that are not older than itself. *If L still leads, everything that was put on the agenda since L was made is at least as young as L*: a row goes into a table that is being evaluated, which is L or younger, and a goal that waits for an older table unites the groups, after which L does not lead.
 
@@ -501,7 +512,7 @@ A cut cannot end an evaluation. A cut inside of it goes back to a choice point t
 
 If the store is full, `$allocate` gives 0. Removed clauses may still wait there for calls that are over, so the slow path is that of `$insert`: `$settle`, and once more. Then the machine throws `resource_error(memory)`. A caught error gives the tables back that it ended, so the program can go on.
 
-**Terms of any size.** A question, a row and a waiting goal can be as large as the heap allows. Before one is brought into the heap, its size is compared with what is free. If that is too little, the call is made again after a collection that is asked to free so many bytes. The same is done before frames are built. What must hold for that is in the invariants (Section 14): until the room is there, nothing has changed.
+**Terms of any size.** A question, a row and a waiting goal can be as large as the heap allows. The goal in front of the one that brings a term into the heap knows its block, and so its size. If the heap has no room for it, the entry of the next call collects first. For a question that is asked, and for frames, the size is known only in the machine function. It answers that there is no room, and the call is made again after a collection that is asked to free so many bytes. What must hold for that is in the invariants (Section 14): until the room is there, nothing has changed.
 
 ## 11. What stays out
 
@@ -553,24 +564,25 @@ interface Options {
 interface Source { tabled: { key: string; at: Position }[] }      // reader.ts, as `dynamic`
 ```
 
-**Machine functions.** All give an i32. 2 means that an error has been thrown, 3 that the heap has no room and `TABLES.need` says how much is needed.
+**Machine functions.** All give an i32. If the heap has no room, `TABLES.need` says how much is needed.
 
 ```ts
 // walk.ts
 number(term): number;             // the length that the trail had; 0 after an error
-hash(term, seed): number;         // the variables have numbers. TABLES.failed says whether an error was thrown
+hash(term, seed): number;         // the variables have numbers. After an error the word `error` of the run says so
 // capture.ts
 measure(ball): number;            // E of the reset/3; 0 after an error
 frames(stop): number;             // the list, at the top of the heap
 resume(list): number;             // 0: go on at CP. Otherwise what is left of the list, with '$catch' in front; 2 after an error
 // tables.ts
-table(goal): number;              // 1: TABLES.state, .table and .list are the results; 2; 3
-answer(table, list): number;      // 1; 2
-suspend(table, list): number;     // 1; 2; 3
-pick(leader): number;             // a waiting goal, or 0
-waiting(goal): number;            // 1: A, F and R stand at the old top of the heap; 3
-give(goal, list): number;         // 1; 3
-take(row, list): number;          // 1; 3
+table(goal): number;              // the atom new, open or complete, with TABLES.table and .list; 0 after an error; 1: no room
+answer(table, list): number;      // 1; 0 after an error
+suspend(table, list): number;     // 1; 0 after an error; 3: no room
+behind(leader): number;           // a goal that has not seen all rows, or 0
+more(leader): number;             // 1 if it leads and `behind` may find more
+waiting(goal): number;            // the address of A, F and R in the heap
+give(goal, list): number;         // 0
+take(row, list): number;          // 0
 complete(leader): number;
 abandon(choice): number;          // called by $throw and $full
 abolish(): number;
@@ -584,7 +596,7 @@ abolish(): number;
 2. **An open table is on the list of open tables, and its evaluation, or that of its leader, is on the stacks.** So a goal that asks for an open table always finds an environment of the kind TABLE. `'$table'` makes a table and puts it on the list in one step, `$abandon` takes away what an error leaves, `$complete` the rest.
 3. **`running` has the evaluations whose end is still to come, the innermost first, and their `base` grows from the outside to the inside.** `$abandon` stops at the first one that stays.
 4. **No frame has an address in a word that is taken for a term.** Addresses are made by `'$barrier'`, `'$newest'`, `'$side'`, `'$in_findall'`, `'$first'`, `'$next'` and the goals of tables. A clause of the library that keeps one behind a call must have a kind of its own. A test walks through the whole library and checks that.
-5. **Before a function answers 3, it has changed nothing** that the repeated call would see: no table is made, no cursor moved. The call begins again from its arguments.
+5. **Before a function answers that there is no room, it has changed nothing** that the repeated call would see: no table is made, no cursor moved. The call begins again from its arguments.
 6. **`$number` is taken back before anything else can happen**: no collection, no error and no other walk sees a variable with a number. A function that throws takes the trail back first.
 7. **`turn` = `waiting` whenever a row or a goal is added.** Otherwise a goal in front of `turn` would miss the row, and the table would be complete without it.
 8. **Only the leader completes, and it asks whether it leads directly before it does.** Every goal that is put back can end that.

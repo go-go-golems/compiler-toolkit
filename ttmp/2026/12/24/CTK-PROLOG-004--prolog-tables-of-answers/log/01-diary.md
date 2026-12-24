@@ -150,7 +150,7 @@ twice           64                4160             266240                 6240  
 ```
 
 - The coordinator asked whether the search from the front of the waiting goals grows faster than the rows. It does not: for `twice` it is 0.65 goals for each row at n = 16, 0.58 at 32, 0.54 at 64.
-- An error at every single step of seven programs, caught outside: the same question then has the same rows as in a run without tables from before, and at the end the store is empty.
+- An error at every single step of seven programs, caught outside: the same question then has the same rows as after all tables are forgotten, and at the end the store is empty.
 
 ### What didn't work
 - `Cannot access 'tableLib' before initialization`: `walks` defines `$unify` at once, `$unify` can throw, and a throw now gives up tables. `tables` gets the walks as a function and stands in front of them.

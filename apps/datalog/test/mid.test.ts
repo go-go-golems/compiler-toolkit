@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mid } from '@go-go-golems/ctk-mid';
 import { datalog } from '../src/index.ts';
 import { lower, open, withMid } from '../src/mid.ts';
-import { random } from './random.ts';
+import { inputs, random } from './random.ts';
 import { sorted } from './updates.ts';
 
 test('the points-to analysis has the same rows on the executor, on Mid and on Wasm', () => {
@@ -26,11 +26,11 @@ test('the points-to analysis has the same rows on the executor, on Mid and on Wa
 test('random programs: both executors, every strategy, with and without the optimizer', () => {
   const r = random(7);
   for (let i = 0; i < 120; i++) {
-    const { source, arity } = r.program(), g = withMid(datalog.compiler(source), { rows: 1024 });
+    const { source } = r.program(), g = withMid(datalog.compiler(source, inputs), { rows: 1024 });
     g.set('strategy', r.pick(Object.values(datalog.strategies)));
     const db = datalog.open(g.get('program')), engine = i % 4 ? 'wasm' : 'mid', plan = i % 2 ? mid.standard : undefined;
     const linear = open(g.get('mid'), { engine, plan });
-    for (const name of Object.keys(arity)) if (new RegExp(`\\b${name}\\(`).test(source))
+    for (const { name } of g.get('bound').predicates)
       assert.deepEqual(sorted(linear.relation(name).rows()), sorted(db.relation(name).rows()), `${engine} ${name}\n${source}`);
   }
 });

@@ -1,0 +1,71 @@
+groups:
+  dist: reads source,edge, recursive, improves
+    rule 0 seed   current source(X,C); sum C
+    rule 0 insert delta source(X,C); sum C
+    rule 1 round  delta dist(X,C), current edge(=X,Y,W); sum C,W; passes on dist
+    rule 1 insert delta edge(X,Y,W), current dist(=X,C); sum C,W
+  reach: reads dist
+    rule 2 seed   current dist(X,C)
+    rule 2 insert delta dist(X,C)
+  alone: reads node,reach, negates reach
+    rule 3 seed   current node(X) not reach
+    rule 3 insert delta node(X) not reach
+globals: 53, constants 
+
+version 0
+  dist: initial, 4 rounds, 6 matches, 6 new
+  reach: initial, 0 rounds, 4 matches, 4 new
+  alone: initial, 0 rounds, 1 matches, 1 new
+  dist: a 0 | c 1 | b 3 | d 4; added a 0 | c 1 | b 3 | d 4; removed -
+    memory: 0:a 0 | 1:c 1 | 2:b 7 heir 4 | 3:d 8 heir 5 | 4:b 3 | 5:d 4
+    marks: start 0  lo 6  hi 6  n 6  base 0  was 0  replaced 2  lost 0
+  reach: a | c | b | d; added a | c | b | d; removed -
+    memory: 0:d | 1:b | 2:c | 3:a
+    marks: start 0  lo 0  hi 4  n 4  base 0  was 0  replaced 0  lost 0
+  alone: e; added e; removed -
+    memory: 0:e
+    marks: start 0  lo 0  hi 1  n 1  base 0  was 0  replaced 0  lost 0
+  report of linear memory: node 5+0, edge 4+0, source 1+0, dist 4+2, reach 4+0, alone 1+0
+
+version 1: edge(a,d,1)
+  dist: insert, 1 rounds, 1 matches, 1 new
+  reach: rebuild, 0 rounds, 4 matches, 4 new
+  dist: a 0 | c 1 | b 3 | d 1; added d 1; removed d 4
+    memory: 0:a 0 | 1:c 1 | 2:b 7 heir 4 | 3:d 8 heir 5 | 4:b 3 | 5:d 4 heir 6 | 6:d 1
+    marks: start 6  lo 7  hi 7  n 7  base 0  was 0  replaced 3  lost 1
+  reach: a | c | b | d; added -; removed -
+    memory: 0:d heir 4 | 1:b heir 5 | 2:c heir 6 | 3:a heir 7 | 4:d | 5:b | 6:c | 7:a
+    marks: start 8  lo 4  hi 8  n 8  base 4  was 0  replaced 0  lost 0
+  alone: e; added -; removed -
+    memory: 0:e
+    marks: start 1  lo 1  hi 1  n 1  base 0  was 0  replaced 0  lost 0
+  report of linear memory: node 5+0, edge 5+0, source 1+0, dist 4+3, reach 4+4, alone 1+0
+
+version 2: edge(d,e,3)
+  dist: insert, 1 rounds, 1 matches, 1 new
+  reach: insert, 0 rounds, 1 matches, 1 new
+  alone: rebuild, 0 rounds, 0 matches, 0 new
+  dist: a 0 | c 1 | b 3 | d 1 | e 4; added e 4; removed -
+    memory: 0:a 0 | 1:c 1 | 2:b 7 heir 4 | 3:d 8 heir 5 | 4:b 3 | 5:d 4 heir 6 | 6:d 1 | 7:e 4
+    marks: start 7  lo 8  hi 8  n 8  base 0  was 0  replaced 3  lost 0
+  reach: a | c | b | d | e; added e; removed -
+    memory: 0:d heir 4 | 1:b heir 5 | 2:c heir 6 | 3:a heir 7 | 4:d | 5:b | 6:c | 7:a | 8:e
+    marks: start 8  lo 8  hi 9  n 9  base 4  was 4  replaced 0  lost 0
+  alone: -; added -; removed e
+    memory: 0:e
+    marks: start 1  lo 1  hi 1  n 1  base 1  was 0  replaced 0  lost 1
+  report of linear memory: node 5+0, edge 6+0, source 1+0, dist 5+3, reach 5+4, alone 0+1
+
+version 3: edge(a,b,2), edge(c,d,-1)
+  dist: insert, 2 rounds, 4 matches, 3 new
+  reach: rebuild, 0 rounds, 5 matches, 5 new
+  dist: a 0 | c 1 | b 2 | d 0 | e 3; added b 2 | d 0 | e 3; removed b 3 | d 1 | e 4
+    memory: 0:a 0 | 1:c 1 | 2:b 7 heir 4 | 3:d 8 heir 5 | 4:b 3 heir 9 | 5:d 4 heir 6 | 6:d 1 heir 8 | 7:e 4 heir 10 | 8:d 0 | 9:b 2 | 10:e 3
+    marks: start 8  lo 11  hi 11  n 11  base 0  was 0  replaced 6  lost 1
+  reach: a | c | b | d | e; added -; removed -
+    memory: 0:d heir 4 | 1:b heir 5 | 2:c heir 6 | 3:a heir 7 | 4:d heir 11 | 5:b heir 10 | 6:c heir 12 | 7:a heir 13 | 8:e heir 9 | 9:e | 10:b | 11:d | 12:c | 13:a
+    marks: start 14  lo 9  hi 14  n 14  base 9  was 4  replaced 0  lost 0
+  alone: -; added -; removed -
+    memory: 0:e
+    marks: start 1  lo 1  hi 1  n 1  base 1  was 1  replaced 0  lost 0
+  report of linear memory: node 5+0, edge 8+0, source 1+0, dist 5+6, reach 5+9, alone 0+1

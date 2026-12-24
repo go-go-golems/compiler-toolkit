@@ -1,4 +1,4 @@
-import type { Row, Value } from './parser.ts';
+import type { Best, Row, Value } from './parser.ts';
 
 // Prefix each field with a domain tag and its length in UTF-16 code units.
 // Arbitrary quoted strings may include digits, separators or unpaired surrogates.
@@ -33,16 +33,36 @@ function indexRow(index: Index, row: Row) {
 // Each instance owns its indexes. Rows are frozen, so frontiers and stable
 // sets may reference the same tuple without retaining a second mutable copy.
 export class Relation {
+  readonly best: Best | undefined;
+  // with best values: the row for each combination of the other columns
+  readonly #holders = new Map<string, Row>();
   readonly #rows = new Map<string, Row>();
   readonly #indexes = new Map<string, Index>();
+  constructor(best?: Best) { this.best = best; }
   get size() { return this.#rows.size; }
   rows() { return this.#rows.values(); }
+  /** exactly this row */
   has(row: Row): boolean { return this.#rows.has(tupleKey(row)); }
+  /** The row whose place a better one would take. */
+  holder(row: Row): Row | undefined { return this.best && this.#holders.get(tupleKey(row.slice(0, -1))); }
+  /** this row or a better one: a rule that finds it has found nothing new */
+  covers(row: Row): boolean {
+    if (!this.best) return this.has(row);
+    const holder = this.holder(row);
+    if (!holder) return false;
+    const [x, y] = [row, holder].map(r => r[r.length - 1] as bigint);
+    return this.best === 'min' ? x >= y : x <= y;
+  }
 
+  /** False if the relation covers the row. A better one takes the place of its holder. */
   add(row: Row): boolean {
-    const key = tupleKey(row);
-    if (this.#rows.has(key)) return false;
-    this.#rows.set(key, Object.freeze(row));
+    if (this.covers(row)) return false;
+    if (this.best) {
+      const holder = this.holder(row);
+      if (holder) this.remove(holder);
+      this.#holders.set(tupleKey(row.slice(0, -1)), row);
+    }
+    this.#rows.set(tupleKey(row), Object.freeze(row));
     for (const index of this.#indexes.values()) indexRow(index, row);
     return true;
   }
@@ -50,6 +70,7 @@ export class Relation {
     const key = tupleKey(row), existing = this.#rows.get(key);
     if (!existing) return;
     this.#rows.delete(key);
+    if (this.best) this.#holders.delete(tupleKey(row.slice(0, -1)));
     for (const index of this.#indexes.values()) {
       const key = projection(index.columns, existing);
       const bucket = index.buckets.get(key)!;

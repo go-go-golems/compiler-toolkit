@@ -1,0 +1,54 @@
+== datalog
+✖ two updates of a small graph, row by row (11.961966ms)
+✖ a module is built once, again for each growth, and once more after a batch that failed (17.115795ms)
+ℹ tests 40
+ℹ pass 38
+ℹ fail 2
+✖ failing tests:
+== hm
+ℹ tests 33
+ℹ pass 33
+ℹ fail 0
+== sqlite
+ℹ tests 21
+ℹ pass 21
+ℹ fail 0
+== rules with not and min in apps/sqlite
+p(X) :- node(X), not closed(X).
+--- toSql
+WITH RECURSIVE "p"("c0") AS (
+  SELECT DISTINCT t0."c0" FROM "node" AS t0, "closed" AS t1 WHERE t1."c0" = t0."c0")
+SELECT "c0" FROM "p"
+--- lower
+fn main() {
+  entry:
+    open p
+    open node
+    jump start()
+  start:
+    jump rule1()
+  rule1:
+    rewind node ? node3(), then2()
+  then2:
+    rewind p ? answer6(), end7()
+  node3:
+    %0 = column node.0
+    has p[%0] ? next4(), new5()
+  next4:
+    next node ? node3(), then2()
+  new5:
+    %1 = record[%0]
+    insert p, %1
+    jump next4()
+  answer6:
+    %2 = column p.0
+    row[%2]
+    next p ? answer6(), end7()
+  end7:
+    ret
+}
+dist(X, min(C)) :- edge(X, Y, C).
+--- toSql
+TypeError: Cannot read properties of undefined (reading 'real')
+--- lower
+TypeError: has takes * args and the attrs {on}; got undefined after the args

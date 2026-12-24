@@ -1,0 +1,54 @@
+seed 1: {
+  programs: 1000,
+  endless: 255,
+  'and too large first': 0,
+  ended: 745,
+  rows: 5609,
+  'most rounds': 7
+}
+long: {
+  graphs: 10,
+  rounds: [
+    215, 218, 216, 220,
+    212, 210, 213, 209,
+    209, 217
+  ],
+  'negative weights': 1101,
+  refused: 20
+}
+seed 2: {
+  programs: 1000,
+  endless: 233,
+  'and too large first': 0,
+  ended: 767,
+  rows: 5852,
+  'most rounds': 7
+}
+long: {
+  graphs: 10,
+  rounds: [
+    219, 212, 215, 217,
+    219, 207, 215, 209,
+    219, 222
+  ],
+  'negative weights': 1100,
+  refused: 20
+}
+seed 3: {
+  programs: 1000,
+  endless: 240,
+  'and too large first': 0,
+  ended: 760,
+  rows: 5741,
+  'most rounds': 6
+}
+long: {
+  graphs: 10,
+  rounds: [
+    222, 211, 208, 208,
+    214, 212, 214, 208,
+    209, 219
+  ],
+  'negative weights': 1069,
+  refused: 20
+}

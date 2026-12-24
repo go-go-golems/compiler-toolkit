@@ -1,0 +1,14 @@
+scripts/06-naive-negation-best.mjs on the prototype of CTK-DATALOG-003 at 9ad4763, 2026-12-24, 45 to 55 s each, with 'keyed'.
+Seeds 1 to 4 ran before the generator negated rows that another goal has read; seeds 5 and 6 after it.
+seed 1: {"programs":224,"batches":1297,"removals":466,"symbol":10,"endless":35,"too large":2,"changes with removed rows":782,"growths":233,"snapshots":8666,"refused programs":0}
+seed 2: {"programs":226,"batches":1288,"removals":446,"symbol":11,"endless":48,"too large":9,"changes with removed rows":721,"growths":244,"snapshots":8993,"refused programs":0}
+seed 3: {"programs":262,"batches":1505,"removals":478,"symbol":15,"endless":41,"too large":11,"changes with removed rows":784,"growths":305,"snapshots":10930,"refused programs":0}
+seed 4: {"programs":234,"batches":1342,"removals":480,"symbol":12,"endless":42,"too large":8,"changes with removed rows":815,"growths":277,"snapshots":9217,"refused programs":0}
+seed 5: {"programs":372,"batches":2170,"removals":659,"symbol":19,"endless":33,"too large":10,"changes with removed rows":1036,"growths":353,"snapshots":16924,"refused programs":0}
+seed 6: {"programs":363,"batches":2110,"removals":712,"symbol":12,"endless":44,"too large":12,"changes with removed rows":1034,"growths":336,"snapshots":15806,"refused programs":0}
+
+Without 'keyed', p(min(C)) :- s(X, C). stops lower for linear memory:
+verify-ssa: insert p: 1 problem   %21 (i32.add) in other6 uses %1, which does not dominate it
+
+Planted: not asks covers() instead of has(): found by seed 1.
+Planted: settle does not compare best values: not found by seed 1 before the change of the generator, found by seed 1 after it.

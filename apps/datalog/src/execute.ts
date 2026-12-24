@@ -1,6 +1,9 @@
-import type { Row, Value } from './parser.ts';
-import type { Operand } from './resolve.ts';
+import type { Best, Row, Value } from './parser.ts';
+import type { BoundAtom, Operand } from './resolve.ts';
+import { noInteger } from './resolve.ts';
 import type { Plan, Schedule } from './plan.ts';
+import { PATIENCE, endless, originsOf } from './origins.ts';
+import type { Origin } from './origins.ts';
 import { Relation } from './relation.ts';
 
 export type Frontier = Map<number, Relation>;
@@ -9,9 +12,9 @@ export function emptyWork() {
 }
 export type Work = ReturnType<typeof emptyWork>;
 
-export function relationOf(frontier: Frontier, id: number): Relation {
+export function relationOf(frontier: Frontier, id: number, best?: Best): Relation {
   let relation = frontier.get(id);
-  if (!relation) frontier.set(id, relation = new Relation());
+  if (!relation) frontier.set(id, relation = new Relation(best));
   return relation;
 }
 
@@ -21,21 +24,32 @@ function equal(left: Value, right: Value) {
 
 // A slot has a unique first writer in this plan. After backtracking, another
 // candidate overwrites every newly bound slot before any downstream read.
-function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, work: Work) {
+function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, work: Work, origins?: Map<Row, Origin>) {
   const slots: Value[] = [];
   const read = (op: Operand) => typeof op === 'number' ? slots[op] : op;
-  const { head } = plan.rule;
+  const { head: { predicate, args }, sum } = plan.rule, { id: target, best } = predicate;
+  const free = (absent: readonly BoundAtom[]) => absent.every(a => !current[a.predicate.id].has(a.args.map(read)));
   // A row of a delta is the same object as in its table. So a set of objects finds it, and no text key is built per candidate.
   const recent = new Map<number, ReadonlySet<Row>>();
   for (const { atom, view } of plan.steps) if (view === 'old') recent.set(atom.predicate.id, new Set(delta.get(atom.predicate.id)?.rows()));
+  const passed: Row[] = [];                                           // for each goal of plan.passes, its row
   function visit(pc: number) {
     if (pc === plan.steps.length) {
       work.attempts++;
-      const id = head.predicate.id, row = head.args.map(read);
-      if (!current[id].has(row) && relationOf(next, id).add(row)) work.novel++;
+      if (sum) slots[sum.slot] = sum.of.reduce((total: bigint, x) => {
+        const value = read(x);
+        if (typeof value !== 'bigint') throw noInteger(predicate, value);
+        return total + value;
+      }, 0n);
+      const row = args.map(read);
+      if (current[target].covers(row) || !relationOf(next, target, best).add(row)) return;
+      work.novel++;
+      // The pivot is a new row. If its value is not in the sum, another new row may pass its value on. Old rows alone do
+      // so only when a key or a plain row is new, and that ends.
+      if (origins && best) origins.set(row, { predicate, row, from: origins.get(passed.find((r, k) => plan.passes[k] === plan.pivot || delta.get(plan.passes[k].predicate.id)?.has(r))!) });
       return;
     }
-    const { atom, view, key, writes } = plan.steps[pc];
+    const { atom, view, key, writes, absent } = plan.steps[pc], passing = plan.passes.indexOf(atom);
     const id = atom.predicate.id;
     const source = view === 'delta' ? delta.get(id)! : current[id];
     const except = view === 'old' ? recent.get(id) : undefined;
@@ -52,10 +66,11 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, 
         if (writes[i] && typeof op === 'number') slots[op] = row[i];
         else if (!equal(read(op), row[i])) continue rows;
       }
-      visit(pc + 1);
+      if (passing >= 0) passed[passing] = row;
+      if (free(absent)) visit(pc + 1);
     }
   }
-  visit(0);
+  if (free(plan.absent)) visit(0);
 }
 
 export type Mode = 'initial' | 'insert' | 'rebuild';
@@ -66,10 +81,11 @@ export interface ComponentWork extends Work {
 }
 
 // Tables contain the completed prior round. Only next is writable while one
-// round runs. An old view is current minus that predicate's delta.
-export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, inserted: Frontier) {
-  const work = emptyWork();
-  const added: Frontier = new Map();
+// round runs. An old view is current minus that predicate's delta. A rule can fail in any round. So `added` and `lost`
+// belong to the caller, who can then take back what has been done.
+export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, inserted: Frontier, added: Frontier, lost: Frontier): ComponentWork {
+  const work = emptyWork(), { improves, recursive, predicates } = schedule.component;
+  let origins: Map<Row, Origin> | undefined, patience = PATIENCE;
   let delta = inserted, rounds = 0;
   let phase: Plan['phase'] = mode === 'insert' ? 'insert' : 'seed';
   for (;;) {
@@ -77,19 +93,26 @@ export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, ins
     for (const variant of schedule.variants) {
       if (variant.phase !== phase) continue;
       if (variant.pivot && !delta.get(variant.pivot.predicate.id)?.size) continue;
-      join(variant, tables, delta, next, work);
+      join(variant, tables, delta, next, work, origins);
     }
     if (phase === 'round') rounds++;
     if (!next.size) break;
-    for (const [id, rows] of next) for (const row of rows.rows()) {
-      tables[id].add(row);
-      relationOf(added, id).add(row);
+    if (improves && rounds === PATIENCE / 2) origins = new Map();
+    if (improves && rounds === patience) {
+      const last = [...next.values()].map(rows => origins!.get([...rows.rows()].at(-1)!)).find(o => o), error = endless(originsOf(last));
+      if (error) throw error;
+      patience *= 2;
     }
-    if (!schedule.component.recursive) break;
+    for (const [id, rows] of next) for (const row of rows.rows()) {
+      // For everybody who has read the relation before this batch, a row that a better one replaces is lost.
+      const holder = tables[id].holder(row);
+      if (holder && !added.get(id)?.has(holder)) relationOf(lost, id).add(holder);
+      tables[id].add(row);
+      relationOf(added, id, tables[id].best).add(row);
+    }
+    if (!recursive) break;
     delta = next;
     phase = 'round';
   }
-  const stats: ComponentWork = { ...work, mode, rounds,
-    predicates: Object.freeze(schedule.component.predicates.map(p => p.name)) };
-  return { added, stats: Object.freeze(stats) };
+  return Object.freeze({ ...work, mode, rounds, predicates: Object.freeze(predicates.map(p => p.name)) });
 }

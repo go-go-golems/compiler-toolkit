@@ -1,64 +1,202 @@
-// Random programs and batches: a database in linear memory beside new databases, and beside one that src/incremental.ts updates.
+// Random programs and batches: databases that are updated beside new ones, and beside the textbook's evaluator. Linear
+// memory beside both.
 import assert from 'node:assert/strict';
 import { mid } from '@go-go-golems/ctk-mid';
 import { instantiate } from '@go-go-golems/ctk-run';
 import { Constants } from '../src/constants.ts';
+import { answersOf, withQuestion } from '../src/demand.ts';
 import { datalog } from '../src/index.ts';
-import type { Database, Row, Value } from '../src/index.ts';
+import type { Changes, Database, Insertions, Snapshot, Value } from '../src/index.ts';
 import { open, withMid } from '../src/mid.ts';
-import type { Lowered } from '../src/mid.ts';
+import type { LinearDatabase, Lowered } from '../src/mid.ts';
 import { tupleKey } from '../src/relation.ts';
-import { random } from './random.ts';
+import { INPUTS, inputs, print, random } from './random.ts';
+import type { Edit, Features } from './random.ts';
+import { reference, refuses, sorted } from './reference.ts';
 
-export const sorted = (rows: readonly Row[]) => rows.map(tupleKey).sort();
-type Edit = { name: string; row: readonly Value[] };
+export { sorted } from './reference.ts';
 
 /** The module by itself on the interpreter. Each batch returns its number of matches: how often a rule called an `insert`. */
 export function matches({ program, relations, constants }: Lowered) {
   const vm = instantiate(program), words = new Constants(constants), call = vm.call.bind(vm);
   const inserts = new Set(relations.map(r => program.module.exports.find(e => e.name === 'insert ' + r.name)!.index));
-  let n = 0;
+  let n = 0, version = 0;
   vm.call = (f, args) => { if (inserts.has(f)) n++; return call(f, args); };
   return (batch: readonly Edit[]) => {
-    vm.invoke('begin', []);
+    vm.invoke('begin', [version++ ? 0 : 1]);
     for (const { name, row } of batch) vm.invoke('insert ' + name, row.map(v => words.word(v)));
     n = 0;
-    vm.invoke('update', []);
+    vm.invoke('update', [2 ** 31 - 1]);
     return n;
   };
 }
-const attempts = (db: Database) => db.report.components.reduce((n, c) => n + c.attempts, 0);
+export const attempts = (db: Database) => db.report.components.reduce((n, c) => n + c.attempts, 0);
+const insert = (batch: readonly Edit[]) => (b: Insertions) => { for (const { name, row } of batch) b.insert(name, ...row); };
+const keyOf = ({ name, row }: Edit) => name + tupleKey(row);
 
-export function compare(seed: number, programs: number) {
-  const r = random(seed), done = { programs, batches: 0, added: 0, matches: 0, restarts: 0 };
+/** Rows, additions and removals of each relation, sorted. */
+type State = Record<string, readonly [rows: string[], added: string[], removed: string[]]>;
+interface Observed { relation(name: string): Snapshot; changes(name: string): Changes }
+const stateOf = (db: Observed, names: readonly string[]): State =>
+  Object.fromEntries(names.map(n => { const { added, removed } = db.changes(n); return [n, [sorted(db.relation(n).rows()), sorted(added), sorted(removed)]]; }));
+/** What an updated database should say, from the rows of a new one before and after the batch. */
+function change(before: State, now: State): State {
+  return Object.fromEntries(Object.entries(now).map(([n, [rows]]) => {
+    const old = before[n]?.[0] ?? [], was = new Set(old), is = new Set(rows);
+    return [n, [rows, rows.filter(x => !was.has(x)), old.filter(x => !is.has(x))]];
+  }));
+}
+/** Errors that random programs may end with. Only linear memory says that something is too large. */
+const expected = /without end|needs integers|too large/;
+function attempt<T>(work: () => T): T | Error {
+  try { return work(); } catch (error) { if (error instanceof Error && expected.test(error.message)) return error; throw error; }
+}
+/** Did the compiler refuse the program? Then the textbook has to refuse it, too. */
+export function refused(compile: () => unknown, rules: string): boolean {
+  try { compile(); return false; } catch (error) {
+    if (!/can still change|its own negation/.test(String(error))) throw error;
+    assert.ok(refuses(rules), `only we refuse this: ${error}\n${rules}`);
+    return true;
+  }
+}
+
+/** With every strategy: batches with insertions and removals. */
+export function maintain(seed: number, programs: number, features: Features = {}) {
+  const r = random(seed), done = { programs: 0, refused: 0, endless: 0, failed: 0, batches: 0, rows: 0, added: 0, removed: 0, 'started again': 0, improved: 0, 'not in the textbook': 0 };
   for (let i = 0; i < programs; i++) {
-    const { source, constants } = r.program(), strategy = r.pick(Object.values(datalog.strategies));
-    const g = withMid(datalog.compiler(source, s => s.input('e', 2).input('f', 1).input('g', 3)), { rows: 1024 }).set('strategy', strategy);
+    const { source, rules, facts, constants } = r.program({ ...features, wild: features.best && i % 5 === 0 }), g = datalog.compiler(source, inputs);
+    if (refused(() => g.get('program'), rules)) { done.refused++; continue; }
+    const names = g.get('bound').predicates.map(p => p.name), compiled = Object.values(datalog.strategies).map(s => g.set('strategy', s).get('program'));
+    const evaluate = (facts: Iterable<Edit>): Database | Error => attempt(() => datalog.open(datalog.compiler(print(facts) + rules, inputs).get('program')));
+    const first = evaluate(facts), databases = compiled.map(p => attempt(() => datalog.open(p)));
+    if (first instanceof Error) {
+      assert.ok(databases.every(db => db instanceof Error), source);
+      done.endless++;
+      continue;
+    }
+    done.programs++;
+    let now = new Map(facts.map(f => [keyOf(f), f])), state = change({}, stateOf(first, names));
+    for (let k = 0; k < 5; k++) {
+      const known = [...now.values()], next = new Map(now), batch = k ? [
+        ...r.batch(constants, { wrong: features.best }).map(e => ({ ...e, present: true })),
+        ...k % 2 ? r.list(r.int(4), () => ({ ...r.pick(known), present: false })) : [],
+      ] : [];
+      for (const { present, ...e } of batch) if (present) next.set(keyOf(e), e); else next.delete(keyOf(e));
+      const what = `after batch ${k} ${batch.map(e => (e.present ? '+' : '-') + keyOf(e))}\n${source}`;
+      const fresh: Database | Error = k ? evaluate(next.values()) : first;
+      if (!(fresh instanceof Error)) {
+        const rows = stateOf(fresh, names);
+        const book = k % 2 ? undefined : reference(rules, [...next.values()]);
+        if (book) for (const n of names) assert.deepEqual(rows[n][0], book(n), `${n} in the textbook ${what}`);
+        else if (k % 2 === 0) done['not in the textbook']++;
+        [state, now] = [change(k ? state : {}, rows), next];
+        if (k) done.batches++;
+      } else done.failed++;
+      for (const [j, db] of (databases as Database[]).entries()) {
+        const { version } = db.report;
+        if (k) {
+          const error = attempt(() => db.apply(b => { for (const { name, row, present } of batch) b[present ? 'insert' : 'remove'](name, ...row); }));
+          assert.equal(error instanceof Error, fresh instanceof Error, `${error} ${what}`);
+        }
+        assert.equal(db.report.version, version + (k && !(fresh instanceof Error) ? 1 : 0));
+        assert.deepEqual(stateOf(db, names), state, `strategy ${j} ${what}`);
+        assert.equal(db.report.rows, Object.values(state).reduce((n, [rows]) => n + rows.length, 0));
+      }
+      for (const [rows, added, removed] of Object.values(state)) { done.rows += rows.length; if (k) { done.added += added.length; done.removed += removed.length; } }
+      const { components } = (databases[0] as Database).report;
+      if (k) for (const { mode, predicates } of components) {
+        if (mode === 'rebuild') done['started again']++;
+        else if (predicates.some(p => state[p][2].length)) done.improved++;
+      }
+    }
+  }
+  return done;
+}
+
+/** Linear memory after batches of insertions, on both engines, and with so little room that relations grow. */
+export function compare(seed: number, programs: number, features: Features = {}) {
+  const r = random(seed), done = { programs: 0, batches: 0, added: 0, removed: 0, matches: 0, 'more matches': 0, 'only gained': 0, restarts: 0, snapshots: 0, endless: 0, failed: 0, 'too large': 0 };
+  for (let i = 0; i < programs; i++) {
+    const { source, rules, facts, constants } = r.program(features), strategy = r.pick(Object.values(datalog.strategies));
+    const g = withMid(datalog.compiler(source, inputs), { rows: 1024 }).set('strategy', strategy);
     const program = g.get('program'), lowered = g.get('mid'), names = program.bound.predicates.map(p => p.name);
-    const options = { engine: i % 4 ? 'wasm' : 'mid', plan: i % 2 ? mid.standard : undefined } as const;
-    // `small` builds a module for each growth, which is cheap on the interpreter.
-    const updated = datalog.open(program), linear = open(lowered, options), small = open(lowered.resized(4), i % 6 ? { engine: 'mid' } : options), count = matches(lowered);
-    const all: Edit[] = [];
-    let before = datalog.open(program);
+    // Making a WebAssembly module takes longer than running all batches. `small` makes one for each growth.
+    const options = { engine: i % 4 ? 'mid' : 'wasm', plan: i % 8 > 3 && i % 4 < 2 ? mid.standard : undefined } as const;
+    const first = attempt(() => datalog.open(program)), linear = attempt(() => open(lowered, options)), small = attempt(() => open(lowered.resized(8), i % 16 ? { engine: 'mid' } : options));
+    if (first instanceof Error || linear instanceof Error || small instanceof Error) {
+      for (const error of [first, linear, small]) assert.match(String(error), /without end/, source);
+      done.endless++;
+      continue;
+    }
+    const updated = first, both: readonly LinearDatabase[] = [linear, small], count = matches(lowered);
+    const all: Edit[] = [...facts];
+    const snapshots: { snapshot: Snapshot; rows: string[]; what: string }[] = [];
+    let state: State = {}, failed = 0;
+    done.programs++;
     for (let k = 0; k < 5; k++) {                                    // batch 0 has the facts of the program
-      const batch = k ? r.batch(constants) : program.bound.facts.map(f => ({ name: f.predicate.name, row: f.row }));
-      const edit = (b: { insert(name: string, ...row: Value[]): unknown }) => { for (const { name, row } of batch) b.insert(name, ...row); };
-      const what = `batch ${k} ${batch.map(e => e.name + tupleKey(e.row))}, ${strategy.name}, ${options.engine}\n${source}`;
-      if (k) { updated.apply(edit); linear.apply(edit); small.apply(edit); all.push(...batch); done.batches++; }
-      const fresh = datalog.open(program).apply(b => { for (const { name, row } of all) b.insert(name, ...row); });
-      const n = count(batch);
-      assert.equal(n, attempts(updated), 'matches of ' + what);
+      const batch = k ? r.batch(constants, { wrong: features.best }) : facts, what = `after batch ${k} ${batch.map(keyOf)}, ${strategy.name}, ${options.engine}\n${source}`;
+      if (k) {
+        const errors: string[] = [updated, ...both].map(db => attempt(() => db.apply(insert(batch)))).map(x => x instanceof Error ? x.message : '');
+        if (errors[1]) {
+          assert.ok(errors[2] && (errors[0] || /too large/.test(errors[1])), `${errors.join(' / ')} ${what}`);
+          for (const db of both) assert.deepEqual([stateOf(db, names), db.report.version], [state, k - 1 - failed], what);
+          done.failed++;
+          failed++;
+          if (errors[0]) continue;
+          done['too large']++;                                       // the database goes on without the others
+          break;
+        }
+        assert.deepEqual(errors, ['', '', ''], what);
+        all.push(...batch);
+        done.batches++;
+      }
+      state = change(state, stateOf(datalog.open(datalog.compiler(print(all) + rules, inputs).get('program')), names));
+      // The one case with more matches: a relation has started again and only gained rows. Its readers take all of it as new.
+      const n = count(batch), m = attempts(updated), gained = updated.report.components.some(c => c.mode === 'rebuild' && c.predicates.some(p => state[p][1].length && !state[p][2].length));
+      if (gained) done['only gained']++;
+      if (n !== m) { assert.ok(n > m && gained, `${n} matches, not ${m} ${what}`); done['more matches']++; }
       done.matches += n;
       done.restarts += small.report.restarts;
+      assert.deepEqual(stateOf(linear, names), state, what);
+      assert.deepEqual(stateOf(updated, names), state, what);
       for (const name of names) {
-        const rows = sorted(fresh.relation(name).rows()), old = new Set(k ? sorted(before.relation(name).rows()) : []);
-        assert.deepEqual(sorted(linear.relation(name).rows()), rows, `${name} after ${what}`);
-        assert.deepEqual(sorted(linear.changes(name).added), rows.filter(x => !old.has(x)), `added to ${name} by ${what}`);
-        assert.deepEqual(small.relation(name).rows(), linear.relation(name).rows(), `${name} has another order after ${what}`);
+        assert.deepEqual(small.relation(name).rows(), linear.relation(name).rows(), `${name} has another order ${what}`);
         assert.deepEqual(small.changes(name), linear.changes(name));
-        if (k) done.added += linear.changes(name).added.length;
+        if (k) { done.added += state[name][1].length; done.removed += state[name][2].length; }
+        for (const db of both) snapshots.push({ snapshot: db.relation(name), rows: state[name][0], what: `${name} ${what}` });
       }
-      before = fresh;
+    }
+    for (const { snapshot, rows, what } of snapshots) { assert.deepEqual([snapshot.size, sorted(snapshot.rows())], [rows.length, rows], 'old snapshot of ' + what); done.snapshots++; }
+  }
+  return done;
+}
+
+/** Two questions for each program, before and after a batch. The rows of the whole program that fit are the answers. */
+export function questions(seed: number, programs: number, features: Features = {}) {
+  const r = random(seed), done = { programs: 0, asked: 0, answered: 0 };
+  for (let i = 0; i < programs; i++) {
+    const { source, relations, constants } = r.program(features), all = attempt(() => datalog.open(datalog.compiler(source, inputs).get('program')));
+    if (all instanceof Error) continue;                              // no end
+    const derived = Object.keys(relations).filter(n => !(n in INPUTS)), batch = r.batch(constants);
+    const asked = r.list(2, () => {
+      const name = r.pick(r.next() < .9 ? derived : Object.keys(INPUTS)), { arity, number } = relations[name];
+      const args = r.list(arity, (): Value | null => r.next() < .6 ? r.pick(constants) : null);
+      if (number) args[arity - 1] = r.next() < .3 ? BigInt(r.int(5)) : null;
+      const g = withMid(withQuestion(datalog.compiler(source, inputs), { name, args }), { rows: 256 }), database = datalog.open(g.get('program'));
+      // Making the module takes most of the time, and the plans are the same.
+      return { name, args, databases: i % 10 ? [database] : [database, open(g.get('mid'), { engine: 'mid' })] };
+    });
+    done.programs++;
+    for (const edit of [undefined, insert(batch)]) {
+      if (edit && attempt(() => all.apply(edit)) instanceof Error) break;
+      for (const { name, args, databases } of asked) {
+        const answers = (db: Observed, name: string) => sorted(db.relation(name).rows().filter(row => row.every((x, k) => args[k] === null || args[k] === x))), want = answers(all, name);
+        for (const db of databases) {
+          if (edit) db.apply(edit);
+          assert.deepEqual(answers(db, answersOf({ name, args })), want, `${name}(${args.map(a => a ?? '?')})${edit ? ` after ${batch.map(keyOf)}` : ''}\n${source}`);
+        }
+        if (edit) { done.asked++; if (want.length) done.answered++; }
+      }
     }
   }
   return done;

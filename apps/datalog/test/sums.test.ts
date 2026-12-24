@@ -91,9 +91,11 @@ test('a match that two new rows give, or a new row and one that has come back, c
 });
 
 test('without repairs, a relation that starts again has all its rows at the end: a sum over it must not add them once more', () => {
-  const d = all('w(a, x, 1). w(b, x, 1). w(b, y, 1). f(u). p(X) :- w(X, Y, C), not c(Y). n(X, count(Y)) :- p(X), f(Y).');
+  const d = all('w(a, x, 1). w(b, x, 1). w(b, y, 1). f(u). p(X) :- w(X, Y, C), not c(Y). n(X, count(Y)) :- p(X), f(Y). one(X) :- n(X, 1).');
   d.apply(b => b.insert('c', 'y').insert('w', 'd', 'x', 1n));                            // a and b stay in p, and d is new
   assert.deepEqual([d.says('p'), d.says('n')], [['a b d', 'd', ''], ['a1 b1 d1', 'd1', '']]);
+  d.apply(b => b.insert('f', 'v'));                                                      // what followed from the old sums has to go
+  assert.deepEqual([d.says('n'), d.says('one')], [['a2 b2 d2', 'a2 b2 d2', 'a1 b1 d1'], ['', '', 'a b d']]);
   assert.equal(d.memory[0].report.groups, undefined);                                    // still the module without repairs
 });
 

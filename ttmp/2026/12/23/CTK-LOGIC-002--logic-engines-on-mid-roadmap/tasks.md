@@ -21,8 +21,8 @@
 
 ## Phase 2: robust core
 
-- [ ] D3 Negation (CTK-DATALOG-003)
-- [ ] D4 min and max (CTK-DATALOG-003)
+- [x] D3 Negation (CTK-DATALOG-003)
+- [x] D4 min and max (CTK-DATALOG-003)
 - [ ] P7 Garbage collection (CTK-PROLOG-002)
 - [ ] P4 throw, catch/3, arithmetic errors, findall/3 (CTK-PROLOG-002)
 

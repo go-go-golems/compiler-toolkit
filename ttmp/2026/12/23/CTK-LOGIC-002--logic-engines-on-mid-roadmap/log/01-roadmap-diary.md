@@ -448,3 +448,17 @@ The report on phase 2 as a whole is published in the vault: "How long a note abo
 ### What I learned
 
 - For each word in memory, a design should say what it states, when that becomes false, and who reads it. I ask for this in the reviews of phase 4.
+
+## Step 21: The design for removals in linear memory is accepted
+
+D6 (CTK-DATALOG-005, `b70f6ee`) keeps the old version readable during a repair: a row that goes out gets a number that is dead for all later views and alive for the version before. Giving up then needs no undoing. I accepted it with one open point.
+
+### What I found
+
+- The number for "came back unchanged" (`end + 2`) can also be written by a better value in a batch that loses nothing. It can also become false, if a still better value is found later in the batch. I asked that `settle` decides from the state at the end of the group, and for a test of each case.
+- One sentence about negated goals was the wrong way round. The JavaScript code has it right.
+- A failed batch leaves words behind, but the next batch moves to a fresh instance (`#clean` in `linear.ts`), so nobody reads them as current.
+
+### The rule for large batches
+
+`246a1f5` counts work as soon as it is certain to come. The same repairs give up as before, only sooner. Removing all edges of a random graph costs 3 to 4 times a restart instead of 14 to 16 (laptop, the ticket's own measurement). The timing on uu comes at the end of the ticket.

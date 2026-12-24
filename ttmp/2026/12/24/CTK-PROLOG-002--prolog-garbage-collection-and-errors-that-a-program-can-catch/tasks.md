@@ -22,10 +22,10 @@ The steps are described in Section 20 of the design guide.
 
 ## P4: errors that a program can catch
 
-- [ ] 8 `$copy`, `$fetch`, `throw/1` on the side area
-- [ ] 9 `catch/3`
-- [ ] 10 Errors of arithmetic
-- [ ] 11 `findall/3`
+- [x] 8 `$copy`, `$fetch`, `throw/1` on the side area
+- [x] 9 `catch/3`
+- [x] 10 Errors of arithmetic
+- [x] 11 `findall/3`
 - [ ] 12 Random generator, conformance table
 - [ ] 13 Size and speed, planted mistakes on the finished code, README, number of tests in `.gate.d`, the parent ticket
 

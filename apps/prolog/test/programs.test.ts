@@ -82,34 +82,35 @@ test('a long list in a head is matched, bound and compared', () => {
   }
 });
 
-test('arithmetic gives the exact number or stops the run', () => {
+test('arithmetic gives the exact number, or the error of the first part that has none', () => {
   const next = numbers(5), int = (n: number) => Math.floor(next() * n);
   const atoms = [0, 1, 2, 7, -1, -7, 1000, 46341, 2 ** 26, 2 ** 27 - 1, -(2 ** 27)];
+  type Value = bigint | 'zero_divisor' | 'int_overflow';
   /** an expression over X and Y, and its value if every step of it fits in 32 bits */
-  const expression = (d: number, x: number, y: number): [string, bigint | null] => {
+  const expression = (d: number, x: number, y: number): [string, Value] => {
     if (d === 0 || int(4) === 0) { const k = int(3), v = k === 0 ? x : k === 1 ? y : atoms[int(atoms.length)]; return [k === 0 ? 'X' : k === 1 ? 'Y' : `(${v})`, BigInt(v)]; }
-    const op = ['+', '-', '*', '//', 'mod'][int(5)], [l, a] = expression(d - 1, x, y), [r, b] = expression(d - 1, x, y);
-    let v: bigint | null = null;
-    if (a !== null && b !== null) v = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : b === 0n ? null : op === '//' ? a / b : ((a % b) + b) % b;
-    return [`(${l} ${op} ${r})`, v !== null && v === BigInt.asIntN(32, v) ? v : null];
+    const op = ['+', '-', '*', '//', 'mod', 'rem'][int(6)], [l, a] = expression(d - 1, x, y), [r, b] = expression(d - 1, x, y);
+    const v: Value = typeof a === 'string' ? a : typeof b === 'string' ? b : op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : b === 0n ? 'zero_divisor' : op === '//' ? a / b : op === 'rem' ? a % b : ((a % b) + b) % b;
+    return [`(${l} ${op} ${r})`, typeof v === 'string' || v === BigInt.asIntN(32, v) ? v : 'int_overflow'];
   };
-  let exact = 0, stopped = 0;
+  const seen = { exact: 0, zero_divisor: 0, int_overflow: 0 };
   for (let i = 0; i < 300; i++) {
     const x = atoms[int(atoms.length)], y = atoms[int(atoms.length)], [e, v] = expression(3, x, y);
     const { clauses, goals } = load(`v(X, Y, Z) :- Z is ${e}.`, `v(${x}, ${y}, Z)`), c = compile(clauses, goals, { ...small, collect: false });
     if (i % 2) optimize(c);
-    const engine = engines.wasm(c.program, c.at.end), fits = v !== null && v >= -(2n ** 27n) && v < 2n ** 27n;
-    if (fits) { exact++; assert.equal(text(answers(c, engine)[0].slice(-1)), String(v), `${x} ${y} ${e}`); }
-    else { stopped++; assert.throws(() => engine.start(), /unreachable|divide/, `${x} ${y} ${e}`); }
+    const engine = engines.wasm(c.program, c.at.end), want = typeof v === 'string' || v >= -(2n ** 27n) && v < 2n ** 27n ? v : 'int_overflow';
+    seen[typeof want === 'string' ? want : 'exact']++;
+    let got: string;
+    try { got = text(answers(c, engine)[0].slice(-1)); } catch (e) { got = e instanceof Uncaught ? text([e.term]) : String(e); }
+    assert.equal(got, typeof want === 'string' ? `error(evaluation_error(${want}),_0)` : String(want), `${x} ${y} ${e}`);
   }
-  assert.ok(exact > 60 && stopped > 60, `${exact} ${stopped}`);
+  assert.ok(seen.exact > 60 && seen.zero_divisor > 20 && seen.int_overflow > 20, JSON.stringify(seen));
 });
 
 test('what the experiment does not do is refused when the program is compiled', () => {
   const p = 'q(1).\nq(2).\n';
   for (const [program, query, message] of [
     ["'$query'(1).", 'X = 1', /belong to the compiler/],
-    [p, 'q(X), X is foo + 1', /foo\/0 is not a function/],
     [p, 'q(X), X = 1.5', /only 28-bit integers/],
     [p, 'X is 134217728', /only 28-bit integers/],
     [p, `q(X), Y = [${Array(9000).fill('a')}]`, /more than the heap test keeps free/],

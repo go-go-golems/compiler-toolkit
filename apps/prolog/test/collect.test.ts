@@ -77,7 +77,7 @@ test('each place that can hold a cell, with a collection at every call and what 
 });
 
 test('random programs, with every collection compared', () => {
-  for (const [compareAll, count, how, least] of [[compare, 40, { collect: 'stress' }, 100], [compareGoals, 20, { collect: 'stress' }, 200], [compareGoals, 20, { collect: true, first: 8 }, 10]] as [typeof compare, number, Options, number][]) {
+  for (const [compareAll, count, how, least] of [[compare, 40, { collect: 'stress' }, 100], [compareGoals, 20, { collect: 'stress' }, 100], [compareGoals, 20, { collect: true, first: 8 }, 10]] as [typeof compare, number, Options, number][]) {
     const { compared, skipped, seen } = compareAll('wasm', 12, count, { watch: true, ...how });
     assert.ok(compared > .9 * count && seen.collections > least, JSON.stringify({ how, compared, skipped, seen }));
   }

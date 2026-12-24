@@ -25,10 +25,10 @@ test('a million steps through goals that are terms need no stack and leave no ch
 
 test('arguments behind the seventh', () => agree(MANY.program, MANY.goals));
 
-test('the symbols need their room only if a goal can be a term', () => {
+test('the symbols need their room only if a goal can be a term, or an error of arithmetic can name one', () => {
   const at = (goal: string, options: Options = {}) => prolog.open('p(1).', { compile: { ...small, ...options } }).compile(goal).at;
   assert.equal(at('p(X)').heap, at('p(X)').symbols);
-  assert.equal(at('G = p(X), G').heap - at('G = p(X), G').symbols, 1 << 20);
+  for (const goal of ['G = p(X), G', 'X is 1', 'p(X), X < 2']) assert.equal(at(goal).heap - at(goal).symbols, 1 << 20);
   const names = Array.from({ length: 5000 }, (_, i) => `n${i}`);
   assert.throws(() => at(`G = f(${names.slice(0, 200)}, [${names}]), G`, { symbolBytes: 1 << 16 }), /names: more than symbolBytes has room for/);
 });

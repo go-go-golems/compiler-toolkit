@@ -71,8 +71,7 @@ test('what the compiler has no code for is refused with the place of its clause,
   const at = { line: 7, column: 3 };
   const X = variable('X'), body = (g: Term) => ({ head: cmp('p', X), body: [g], at }), many = (n: number) => Array.from({ length: n }, () => con('a'));
   for (const [clause, message] of [
-    [body(cmp('is', X, cmp('foo', X))), /line 7, column 3: foo\/1 is not a function here/], [body(cmp('<', X, con('a'))), /a\/0 is not a function/],
-    [{ head: cmp('p', con(134217728)), body: [], at }, /only 28-bit integers/], [body(cmp('=', X, cmp('f', X, con(.5)))), /0\.5: only 28-bit integers/],
+    [{ head: cmp('p', con(134217728)), body: [], at }, /line 7, column 3: .*only 28-bit integers/], [body(cmp('=', X, cmp('f', X, con(.5)))), /0\.5: only 28-bit integers/],
     [body(cmp('=', X, cmp('f', ...many(256)))), /f\/256: at most 255 arguments/], [body(cmp('=', X, many(9000).reduce<Term>((t, x) => cmp('.', x, t), con('[]')))), /more than the heap test keeps free/],
   ] as [Clause, RegExp][]) {
     assert.throws(() => compile([clause], goals('p(_)'), small), (e: unknown) => e instanceof SourceError && e.at === at && message.test(e.message), String(message));

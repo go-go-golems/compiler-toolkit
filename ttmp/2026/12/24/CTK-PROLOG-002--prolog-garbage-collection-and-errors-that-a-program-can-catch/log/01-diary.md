@@ -467,3 +467,53 @@ The collector is complete. The second pass of `npm test`, with `TK_CHECKS=1`, no
 
 ### Technical details
 - Time of building, 60 programs `v(X, Y, Z) :- Z is X + 2`: compile 1.25 ms and Wasm 4.26 ms without the collector; 2.74 and 12.65 ms with it.
+
+## Step 10: Errors that a program can catch, and `findall/3` (design steps 8 to 11)
+
+`catch/3`, `findall/3`, errors of arithmetic and `rem` work on all engines. The conformance table has 132 right outcomes of 210, and it had 114.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 6)
+
+**Assistant interpretation:** (see Step 6)
+
+**Inferred user intent:** (see Step 6)
+
+**Commit (code):** with this step
+
+### What I did
+- `src/side.ts`: `$copy`, `$throw` with the search for the catcher, `$full`, `$error`, `$push`, `$fetch`, `$partial`. The loops use `Emit.loop`.
+- `src/library.ts`: the clauses of `catch/3` and `findall/3`. `src/compile.ts`: their goals in line, `number` with a cold block for each expression, `ask`.
+- `src/goals.ts`: `$eval` with the errors of the standard. `src/clauses.ts`: `bounds`.
+- `rem`: one line in `fast`, one in `$eval`, one name in `FUNCTIONS`. Division by zero is tested in one place for `//`, `rem` and `mod`.
+- `test/errors.test.ts`: 117 goals that are compared with the textbook on three engines; 15 results at the limits of 28 and 32 bits; loops with an error in each step; copies that are shared, deep, long or contain themselves; full areas that the program catches twice in a row; 8 fixed programs in which every collection is compared.
+- The expectations of the tests that the guide lists in Section 21.4.
+
+### Why
+- The four design steps are one commit. The prototype had them together, and taking them apart by hand would have made versions that nobody has tested.
+
+### What worked
+- 160 random programs with errors agree with the textbook, without the corrections that the adapter of the prototype had: step 7 was enough.
+
+### What didn't work
+- `findall(X-f(X, Y, Y), n, [Z])`: my expected text had spaces around the minus sign.
+- The test of full areas ran for more than a minute. The interpreter collects a full heap of 1 MB for seconds, again and again. It now runs the three areas that are not the heap; its test for a full heap is in `programs.test.ts`, with a smaller heap.
+
+### What I learned
+- The symbol table does not have to be there always, as the prototype had it. It is there if a goal can be a term or if the program computes. So the old test "the symbols need their room only if …" stays, with one more case.
+
+### What was tricky to build
+- An error in a test in front of a cut: `inline` has two labels, `fail` for "no answer" and `thrown` for "error". In a clause that is tried without a choice point the first one is the next clause, and the second one is the newest choice point.
+
+### What warrants a second pair of eyes
+- `number` in `src/compile.ts`: `before` is the state from before the fast code. The cold block builds the expression at that heap top, so what it writes is overwritten later.
+- `frame` in `compile`: the word of the environment of `'$catch'/4` that has the choice point is found by the name of its variable in `src/library.ts`, `Frame`.
+
+### What should be done in the future
+- P5: `^`, `max` and the other functions. Each needs a line in `fast` or only one in `$eval`.
+
+### Code review instructions
+- `src/side.ts` next to Sections 9 and 10, then `'$catch'` in `src/library.ts`.
+
+### Technical details
+- `for t in errors control link; …`: 12, 6 and 8 tests pass, with and without `TK_CHECKS=1`.

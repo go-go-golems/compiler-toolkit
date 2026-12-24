@@ -1,36 +1,185 @@
-// Terms outside of the heap: they stay when the program goes back. The error for full memory is written here, because the heap
-// may have no room for it.
+// Terms outside of the heap: they stay when the program goes back. The answers of findall/3 and the term that is thrown stand
+// in the side area. A copy there leads to nothing outside of itself, so the collector does not look at it, and it comes
+// back into the heap by adding one number to each address.
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { STR } from './cells.ts';
+import { IMM, LIS, REF, STR } from './cells.ts';
 import type { Symbols } from './cells.ts';
-import { CHOICE, G, library } from './machine.ts';
+import { CHOICE, ENV, G, library, unboxed } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
 
 export interface Side {
+  /** (term) -> the address of a list cell [Copy], at the end of the side area; or 0 if there is no room */
+  copy: number;
   /** (term) -> 0. The run goes on in the choice point that is the newest one then */
   throw: number;
   /** () -> 0: throw the error for full memory */
   full: number;
+  /** (formal) -> 0: throw error(Formal, _) */
+  error: number;
+  /** (term, S) -> 1: the answer is the last one in the list at S; or 0 if there is no room, and the error is thrown */
+  push: number;
+  /** (from, S) -> what stands from `from` to the end of the side area is in the heap now, at the old top, and the area ends at S */
+  fetch: number;
+  /** (term) -> is it a list, or could it become one? */
+  partial: number;
 }
+/** words that are always free behind the side area, for the error that it is full */
+const LAST = 64;
 
-export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols): Side {
-  const { f, define } = library<Side>(p, rt, { throw: ['$throw', 1], full: ['$full', 0] });
+/** `catcher`: the table slot of the code behind the goal of catch/3, and the word of its environment that has the choice point */
+export function side(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, catcher?: { slot: number; word: number }): Side {
+  const { f, define } = library<Side>(p, rt, { copy: ['$copy', 1], throw: ['$throw', 1], full: ['$full', 0], error: ['$error', 1], push: ['$push', 2], fetch: ['$fetch', 2], partial: ['$partial', 1] });
+  const NIL = symbols.constant('[]');
 
-  /** Go back to the first choice point, which ends the run. */
+  // Copy breadth first, without a stack: `scan` runs over the cells that are copied and not yet corrected. A block or a variable
+  // that has been copied leads to its copy until the end, so what is there twice is copied once, and a term that contains itself
+  // becomes one that contains itself. The notes behind the trail say what stood there.
+  define('copy', (c, x0) => {
+    const { b } = c, start = c.word(at.side), limit = c.i(at.bits - LAST), base = c.get(G.tr);
+    const above = (x: V) => b['i32.ge_u'](x, c.i(at.sides)), isMoved = (x: V, tag: number) => b['i32.and'](c.eq(c.tag(x), tag), above(x));
+    const full = c.cold(() => c.label('full', ['i32']));
+    c.branchOut(b['i32.gt_u'](c.add(start, 8), limit), full, base);
+    c.store(start, x0);
+    c.store(start, c.i(NIL), 4);
+    /** put back what stood there, the last note first */
+    const back = (notes: V) => c.loop('note', [notes], ([n], out) => {
+      c.branchOut(c.eq(n, base), out);
+      c.store(c.load(n, -8), c.load(n, -4));
+      return [c.add(n, -8)];
+    });
+    const [end, , notes] = c.loop('cell', [start, c.add(start, 8), base], ([scan, top, notes], out) => {
+      c.branchOut(c.eq(scan, top), out);
+      c.branchOut(b['i32.ge_u'](c.add(notes, 8), c.i(at.end)), full, notes);
+      const next = c.label('next', ['i32', 'i32']), known = c.label('known', ['i32']), take = c.label('take', ['i32', 'i32', 'i32']);
+      const [ref, other, free, bound, follow, moved, block, list, str] = ['reference', 'other', 'free', 'bound', 'follow', 'moved', 'block', 'list', 'structure'].map(n => c.label(n));
+      const value = c.label('value', ['i32'], true);
+      c.goto(value, c.load(scan));
+      const [x] = c.bind(value);
+      c.branch(c.tag(x), other, ref);
+      c.bind(ref);                                        // x is an address
+      c.branchOut(above(x), known, x);                    // the copy of a variable
+      const y = c.load(x);
+      c.branch(c.eq(x, y), free, bound);
+      c.bind(free);                                       // the variable lives in this cell from now on
+      c.store(scan, scan);
+      c.store(notes, x); c.store(notes, y, 4);
+      c.store(x, scan);
+      c.goto(next, top, c.add(notes, 8));
+      c.bind(bound);
+      c.branch(isMoved(y, LIS), moved, follow);
+      c.bind(moved);                                      // x is the first cell of a list cell that has been copied
+      c.goto(known, c.add(y, -LIS));
+      c.bind(follow);
+      c.goto(value, y);
+      c.seal(value);
+      c.bind(other);
+      c.branchOut(c.eq(c.tag(x), IMM), known, x);
+      c.goto(block);
+      c.bind(block);
+      c.branch(c.eq(c.tag(x), LIS), list, str);
+      c.bind(list);
+      const l = c.add(x, -LIS), first = c.load(l);
+      c.branchOut(isMoved(first, LIS), known, first);
+      c.goto(take, l, c.i(8), c.i(LIS));
+      c.bind(str);
+      const s = c.add(x, -STR), functor = c.load(s);
+      c.branchOut(c.eq(c.tag(functor), STR), known, functor);
+      c.goto(take, s, c.add(b['i32.and'](b['i32.shr_u'](functor, c.i(2)), c.i(255 << 2)), 4), c.i(STR));
+      const [from, bytes, tag] = c.bind(take), after = c.add(top, bytes);
+      c.branchOut(b['i32.gt_u'](after, limit), full, notes);
+      c.loop('word', [c.i(0)], ([o], out) => { c.branchOut(c.eq(o, bytes), out); c.store(c.add(top, o), c.load(c.add(from, o))); return [c.add(o, 4)]; });
+      const to = c.add(top, tag);
+      c.store(notes, from); c.store(notes, c.load(from), 4);
+      c.store(from, to);
+      c.store(scan, to);
+      c.goto(next, after, c.add(notes, 8));
+      const [k] = c.bind(known);
+      c.store(scan, k);
+      c.goto(next, top, notes);
+      const [top1, notes1] = c.bind(next);
+      return [c.add(scan, 4), top1, notes1];
+    });
+    back(notes);
+    c.setWord(at.side, end);
+    c.ret(start);
+    back(c.bind(full)[0]);
+    c.ret(c.i(0));
+  });
+
+  /** Go back to the catch/3 that still runs and began last: the one whose rest is next in the chain of continuations. */
   const unwind = (c: Emit, ball: V) => {
-    const oldest = c.i(at.choice);
+    const found = c.label('catcher', ['i32']);
     c.setWord(at.error, ball);
-    c.set(G.b, oldest);
-    c.set(G.hb, c.load(oldest, CHOICE.h));
+    if (catcher) {
+      const here = c.label('here'), [, e] = c.loop('frame', [c.get(G.cp), c.get(G.e)], ([cp, e], out) => {
+        c.branchOut(c.eq(e, at.env), out);
+        c.branchOut(c.eq(cp, catcher.slot), here);
+        return [c.load(e, ENV.cp), c.load(e, ENV.prev)];
+      });
+      c.goto(found, c.i(at.choice));
+      c.bind(here);
+      c.goto(found, unboxed(c, c.load(e, -4 * (catcher.word + 1))));
+    } else c.goto(found, c.i(at.choice));
+    const [choice] = c.bind(found);
+    c.set(G.b, choice);
+    c.set(G.hb, c.load(choice, CHOICE.h));
     c.ret(c.i(0));
   };
-  define('throw', unwind);
-  define('full', c => {                                   // error(resource_error(memory), _), behind what is there
-    const s = c.word(at.side), words = [c.add(s, 4 + STR), c.i(symbols.functor('error', 2)), c.add(s, 16 + STR), c.add(s, 12), c.i(symbols.functor('resource_error', 1)), c.i(symbols.constant('memory'))];
+  define('throw', (c, x) => {
+    const ball = c.call(f.copy, x), full = c.cold(() => c.label('full'));
+    c.need(ball, full);
+    unwind(c, ball);
+    c.bind(full);
+    c.ret(c.call(f.full));
+  });
+  define('full', c => {                                   // [error(resource_error(memory), _)], behind what is there
+    const s = c.word(at.side), words = [c.add(s, 8 + STR), c.i(NIL), c.i(symbols.functor('error', 2)), c.add(s, 20 + STR), c.add(s, 16), c.i(symbols.functor('resource_error', 1)), c.i(symbols.constant('memory'))];
     words.forEach((x, i) => c.store(s, x, 4 * i));
     c.setWord(at.side, c.add(s, 4 * words.length));
     unwind(c, s);
+  });
+  define('error', (c, formal) => {
+    const h = c.get(G.h);
+    c.store(h, c.i(symbols.functor('error', 2)));
+    c.store(h, formal, 4);
+    c.store(h, c.add(h, 8), 8);
+    c.ret(c.call(f.throw, c.add(h, STR)));
+  });
+
+  // Two words stand at S: where the end of the list has to be written, and the list.
+  define('push', (c, x, s) => {
+    const cell = c.call(f.copy, x), full = c.cold(() => c.label('full'));
+    c.need(cell, full);
+    c.store(c.load(s), c.add(cell, LIS));
+    c.store(s, c.add(cell, 4));
+    c.ret(c.i(1));
+    c.bind(full);
+    c.ret(c.call(f.full));
+  });
+  define('fetch', (c, from, s) => {
+    const { b } = c, to = c.get(G.h), end = c.word(at.side), by = b['i32.sub'](to, from);
+    c.loop('cell', [from], ([a], out) => {
+      c.branchOut(c.eq(a, end), out);
+      const x = c.load(a);
+      c.store(c.add(a, by), b.select(x, c.add(x, by), c.eq(c.tag(x), IMM)));
+      return [c.add(a, 4)];
+    });
+    c.set(G.h, c.add(end, by));
+    c.setWord(at.side, s);
+    c.ret(to);
+  });
+  // A list in the heap has no more cells than the heap: one that seems to have more contains itself.
+  define('partial', (c, x0) => {
+    const { b } = c, no = c.label('no');
+    const [last] = c.loop('list', [c.deref(x0), b['i32.shr_u'](b['i32.sub'](c.get(G.h), c.i(at.heap)), c.i(3))], ([x, left], out) => {
+      c.need(c.eq(c.tag(x), LIS), out);
+      c.branchOut(b['i32.lt_s'](left, c.i(0)), no);
+      return [c.deref(c.load(x, 4 - LIS)), c.add(left, -1)];
+    });
+    c.ret(b['i32.or'](c.eq(c.tag(last), REF), c.eq(last, NIL)));
+    c.bind(no);
+    c.ret(c.i(0));
   });
   return f;
 }

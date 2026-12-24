@@ -1,7 +1,6 @@
 // Goals that are terms, compared with the textbook's complete system.
-import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agree, ask } from './conform.ts';
+import { agree } from './conform.ts';
 
 const P = `p(1). p(2).
   map(_, [], []).  map(G, [X|Xs], [Y|Ys]) :- call(G, X, Y), map(G, Xs, Ys).
@@ -26,7 +25,5 @@ test('a goal is read as a whole before it runs, and a variable in it is a goal o
   'r(Y, !)', 'r(3, 1)', 's(Y, !)', 's(Y, true)', 'v(Y, !)', 'v(Y, true)', 'n(1)', 'n(true)', 'X = !, call((p(Y), X))', 'X = 1, once((fail, X))', 'call((fail, \\+ 1))']));
 test('errors of goals that are terms', () => agree(P, ['call(nosuch, 7)', 'call(nosuch, 7, 8)', 'G = nosuch, G', 'G = nosuch(1), G', 'call((fail, 1))', 'call(1)', 'call(X)', 'call(X, 1)', 'call(1, 2)', '\\+ 1', '\\+ X', 'once(X)', '\\+ (fail, 1)',
   'call([a])', 'call(call)', 'call(-)', 'G = -(3), G', 'X = p, call(X, 1, 2)', "G = '$cut'(5), call(G)", "G = '$goal'(true, 0), G", "X = '$none'(1), call(X)", 'p(X), G = throw(f(X, Y)), G', 'G = throw(_), G', 'G = (p(X), nosuch), G']));
-test('arithmetic in goals that are terms', () => {
-  agree(P, ['call(X is 1 + 2)', 'G = (X is (7 - 2) * 3 // 2 mod 4), G', 'G = (X is -(5) mod 3, Y is 5 mod -(3)), G', 'G = (1 + 1 =:= 2, 1 =\\= 2, 1 =< 1, 2 >= 1, 2 > 1), G', 'G = (X = 4, Y is X * X), G']);
-  for (const goal of ['G = (X is 1 // 0), G', 'G = (X is foo + 1), G', 'G = (X is Y), G', 'G = (X is 134217727 + 1), G']) assert.match(ask(P, goal).got, /^refused: the run was stopped: unreachable/, goal);
-});
+test('arithmetic in goals that are terms', () => agree(P, ['call(X is 1 + 2)', 'G = (X is (7 - 2) * 3 // 2 mod 4), G', 'G = (X is -(5) mod 3, Y is 5 mod -(3)), G', 'G = (1 + 1 =:= 2, 1 =\\= 2, 1 =< 1, 2 >= 1, 2 > 1), G', 'G = (X = 4, Y is X * X), G',
+  'G = (X is 1 // 0), G', 'G = (X is foo + 1), G', 'G = (X is Y), G']));

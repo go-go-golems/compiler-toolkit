@@ -89,7 +89,7 @@ export function compare(engine: keyof typeof engines, seed: number, count: numbe
 }
 
 // ---------------------------------------------------------------------------------------------------- goals that are terms
-/** Programs in layers again, as texts, with goals that are terms, call/N, missing predicates, throw/1, and a recursion r/3. */
+/** Programs in layers again, as texts, with goals that are terms, call/N, missing predicates, errors, catch/3, findall/3, and a recursion r/3. */
 export function sources(next: () => number): () => { source: string; goal: string } {
   const int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]): T => xs[int(xs.length)];
   const list = (n: number, f: () => string) => Array.from({ length: n }, f);
@@ -103,12 +103,23 @@ export function sources(next: () => number): () => { source: string; goal: strin
   };
   const simple = [() => `${pick(vs)} = ${term(2)}`, () => '!', () => '!', () => `( integer(X) -> ${pick(vs)} is X + 1 ; true )`, () => '( integer(Y), Y > 1 ; atom(Y) )', () => 'fail',
     ...[0, 1].map(() => () => `${pick(['var', 'nonvar', 'atom', 'integer', 'atomic'])}(${pick(vs)})`)];
+  const expression = (d: number): string => {
+    const x = next();
+    if (!d || x < .4) return pick(['0', '1', '2', '3', '40', ...vs, ...vs]);
+    return x < .47 ? pick(['a', 'foo(1, 2)', '- a', '(9999 * 9999)', 'f(X)', '- X']) : `(${expression(d - 1)} ${pick(['+', '-', '*', '//', 'mod', 'rem'])} ${expression(d - 1)})`;
+  };
+  const comparison = () => `${expression(1)} ${pick(['<', '=:=', '>=', '=\\='])} ${expression(1)}`;
   /** a goal of layer l with at most d constructs around each other */
   const goal = (l: number, d: number): string => {
     const x = next(), g = () => goal(l, d - 1), v = 'G' + ++fresh;
     /** a goal whose cuts are local: often with something behind the cut */
     const own = () => next() < .4 ? `${next() < .4 ? '!' : g()}, ${g()}` : g();
-    if (x < .2) return pick(simple)();
+    if (x < .13) return pick(simple)();
+    if (x < .16) return next() < .5 ? `${pick(vs)} is ${expression(2)}` : comparison();
+    if (x < .18) return `throw(${pick(['a', term(1), term(2)])})`;
+    // The goal of a catch/3 is often a plain call, which leaves choices open, and what stands behind it throws, too.
+    if (d && x < .22) return `catch(( ${next() < .4 ? goal(l, 0) : own()} ), ${pick(['a', term(1), 'error(E, _)', 'E', '_'])}, ( ${g()} ))${next() < .3 ? `, ${goal(l, 0)}` : ''}`;
+    if (d && x < .25) return `findall(${term(1)}, ( ${own()} ), ${pick([...vs, 'L', term(1)])})`;
     if (d && x < .28) return `( ${g()} ; ${g()} )`;
     if (d && x < .36) return `( ${own()} -> ${g()} ; ${g()} )`;
     if (d && x < .39) return `( ${own()} -> ${g()} )`;
@@ -133,7 +144,7 @@ export function sources(next: () => number): () => { source: string; goal: strin
       // First a clause that calls something and fails: only the clauses behind it read what it leaves alone.
       if (next() < .25) out.push(`${p + l}(${list(n, () => pick(['_', '_', ...vs])).join(', ')}) :- ${list(1 + int(3), () => goal(l, 1)).join(', ')}, fail.`);
       for (let j = 1 + int(3); j > 0; j--)
-        out.push(`${p + l}(${list(n, () => term(2)).join(', ')})${next() < .25 ? '' : ' :- ' + list(1 + int(l ? 4 : 2), () => goal(l, 3)).join(', ')}.`);
+        out.push(`${p + l}(${list(n, () => term(2)).join(', ')})${next() < .25 ? '' : ' :- ' + [...next() < .15 ? [comparison(), '!'] : [], ...list(1 + int(l ? 4 : 2), () => goal(l, 3))].join(', ')}.`);
     }
     // Most of the recursion only builds terms, on the way down and on the way back, so that it seldom fails at once.
     const some = (n: number) => list(int(n), () => next() < .3 ? goal(2, 1) : `${pick(vs)} = ${term(2)}`), head = (x: string) => next() < .8 ? x : term(1);
@@ -157,7 +168,8 @@ export function expected(p: Program): string[] | string {
   if (run.end === 'stopped') return 'no end';
   const values = run.answers.map(a => a.filter(([name]) => name === 'R').map(([, t]) => t));
   if (values.flat().some(hasCycle)) return 'a term that contains itself';
-  return [...values.map(text), ...run.end === 'error' ? ['error ' + text([run.error])] : []];
+  const error = run.end === 'error' ? ['error ' + text([run.error])] : [];
+  return error.some(e => e.includes('…')) ? 'a term that contains itself' : [...values.map(text), ...error];
 }
 /** what the compiled program answers, `trap` at the end if the engine stops it, or a reason why there is nothing to compare */
 export function found(p: Program, engine: string, options: Options, optimized: boolean, seen?: Seen): string[] | string {

@@ -2,10 +2,10 @@
 // compute expressions, and the symbol table that they read. The walk through control constructs is library.ts.
 import type { AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { FUN, INT, LIS, REF, STR } from './cells.ts';
+import { FUN, IMM, INT, LIS, REF, STR } from './cells.ts';
 import type { Symbols } from './cells.ts';
 import { split } from './link.ts';
-import { areas, Emit, G, MARGIN, modulo } from './machine.ts';
+import { areas, Emit, G, library, MARGIN, modulo } from './machine.ts';
 import type { Runtime } from './machine.ts';
 
 /**
@@ -24,19 +24,19 @@ export interface Goals {
   extend: number;
   /** (goal, k, h) -> the term Name / (number of arguments + k), written at h */
   indicator: number;
-  /** (term) -> the value of an expression. What has none of 32 bits stops the run */
+  /** (term) -> the value of an expression. If it has none of 32 bits, the error is thrown, and the word at.error says so. New cells come from G.h */
   eval: number;
+  /** () -> 0: throw the error for a result that is too large */
+  overflow: number;
 }
 export const arityOf = (c: Emit, functor: V): V => c.b['i32.and'](c.b['i32.shr_u'](functor, c.i(4)), c.i(255));
 
-export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols): Goals {
-  const declare = (name: string, params: number) => p.declare(name, Array(params).fill('i32'), ['i32']);
-  const f: Goals = { body: declare('$body', 2), row: declare('$row', 1), extend: declare('$extend', 3), indicator: declare('$indicator', 3), eval: declare('$eval', 1) };
-  const define = (func: number, body: (c: Emit, ...xs: V[]) => void) => p.define(func, (b, ...xs) => body(new Emit(b, rt), ...xs));
+export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols, side: { readonly error: number }): Goals {
+  const { f, define } = library<Goals>(p, rt, { body: ['$body', 2], row: ['$row', 1], extend: ['$extend', 3], indicator: ['$indicator', 3], eval: ['$eval', 1], overflow: ['$overflow', 0] });
   const isFunctor = (c: Emit, cell: V) => c.eq(c.b['i32.and'](cell, c.i(15)), FUN);
 
   // A control construct is copied, with call(X) for a variable X in the place of a goal. New cells come from G.h.
-  define(f.body, (c, x0, dest0) => {
+  define('body', (c, x0, dest0) => {
     const { b } = c, loop = c.label('goal', ['i32', 'i32'], true), full = c.cold(() => c.label('full'));
     const variable = c.label('variable'), str = c.label('structure'), control = c.label('control'), other = c.label('other'), no = c.label('no');
     const take = (words: number) => { const h = c.get(G.h); c.branchOut(b['i32.gt_u'](h, c.i(at.env - MARGIN)), full); c.set(G.h, c.add(h, 4 * words)); return h; };
@@ -71,7 +71,7 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.bind(full); c.ret(c.i(2));
   });
 
-  define(f.row, (c, x) => {
+  define('row', (c, x) => {
     const { b } = c, list = c.label('list'), str = c.label('structure'), atom = c.label('atom');
     c.branchOut(c.eq(c.tag(x), LIS), list);
     c.branch(c.eq(c.tag(x), STR), str, atom);
@@ -80,7 +80,7 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.bind(atom); c.ret(c.add(b['i32.and'](x, c.i(-16)), at.symbols));
   });
 
-  define(f.extend, (c, x, k, h) => {
+  define('extend', (c, x, k, h) => {
     const { b } = c, row = c.call(f.row, x), own = c.load(row, SYM.cell), have = b.select(arityOf(c, own), c.i(0), isFunctor(c, own)), n = c.add(k, have);
     const rows = c.label('rows', ['i32'], true), none = c.label('none'), found = c.label('found');
     c.goto(rows, c.load(c.add(b['i32.and'](c.load(row, SYM.name), c.i(-16)), at.symbols), SYM.next));
@@ -104,7 +104,7 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.ret(cell);
   });
 
-  define(f.indicator, (c, x, k, h) => {
+  define('indicator', (c, x, k, h) => {
     const { b } = c, row = c.call(f.row, x), own = c.load(row, SYM.cell), n = c.add(k, b.select(arityOf(c, own), c.i(0), isFunctor(c, own)));
     c.store(h, c.i(symbols.functor('/', 2)));
     c.store(h, c.load(row, SYM.name), 4);
@@ -112,29 +112,63 @@ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof area
     c.ret(c.add(h, STR));
   });
 
-  define(f.eval, (c, x0) => {
-    const { b } = c, x = c.deref(x0), int = c.label('integer'), wrong = c.cold(() => c.label('error'));
-    c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), int);
-    c.need(c.eq(c.tag(x), STR), wrong);
-    const functor = c.load(x, -STR), l = c.call(f.eval, c.load(x, 4 - STR));
-    const exact = (op: 'add' | 'sub' | 'mul', x: V, y: V) => { c.branchOut(b[`i32.${op}_overflow`](x, y), wrong); return b[`i32.${op}`](x, y); };
-    const when = (name: string, n: number, value: () => V) => {
+  // The arguments from left to right, and the first error counts.
+  define('eval', (c, x0) => {
+    const { b } = c, x = c.deref(x0), int = c.label('integer'), out = c.cold(() => c.label('thrown'));
+    const [free, unknown, overflow, zero] = ['instantiation', 'no_function', 'overflow', 'zero'].map(n => c.cold(() => c.label(n)));
+    const [str, atom, constant, unary, binary] = ['structure', 'atom', 'constant', 'unary', 'binary'].map(n => c.label(n));
+    c.branch(c.eq(c.tag(x), IMM), constant, atom);
+    c.bind(constant);
+    c.branch(c.eq(b['i32.and'](x, c.i(15)), INT), int, unknown);
+    c.bind(atom);
+    c.branchOut(c.eq(c.tag(x), REF), free);
+    c.branch(c.eq(c.tag(x), STR), str, unknown);
+    c.bind(str);
+    const functor = c.load(x, -STR), is = (name: string, n: number) => c.eq(functor, symbols.functor(name, n));
+    const other = c.label('other');
+    c.branch(is('-', 1), unary, other);
+    c.bind(other);
+    c.need(['+', '-', '*', '//', 'rem', 'mod'].map(n => is(n, 2)).reduce((x, y) => b['i32.or'](x, y)), unknown);
+    c.goto(binary);
+    const value = (offset: number) => { const v = c.call(f.eval, c.load(x, offset - STR)); c.branchOut(c.word(at.error), out); return v; };
+    const exact = (op: 'add' | 'sub' | 'mul', x: V, y: V) => { c.branchOut(b[`i32.${op}_overflow`](x, y), overflow); return b[`i32.${op}`](x, y); };
+    c.bind(unary);
+    c.ret(exact('sub', c.i(0), value(4)));
+    c.bind(binary);
+    const l = value(4), r = value(8);
+    const when = (name: string, value: () => V) => {
       const yes = c.label('is'), no = c.label('not');
-      c.branch(c.eq(functor, symbols.functor(name, n)), yes, no);
+      c.branch(is(name, 2), yes, no);
       c.bind(yes); c.ret(value()); c.bind(no);
     };
-    when('-', 1, () => exact('sub', c.i(0), l));
-    c.need(c.eq(arityOf(c, functor), 2), wrong);
-    const r = c.call(f.eval, c.load(x, 8 - STR));
-    when('+', 2, () => exact('add', l, r));
-    when('-', 2, () => exact('sub', l, r));
-    when('*', 2, () => exact('mul', l, r));
-    c.need(r, wrong);
-    when('//', 2, () => b['i32.div_s'](l, r));
-    when('mod', 2, () => modulo(c, l, r));
-    c.goto(wrong);
-    c.bind(wrong); b.unreachable();
+    when('+', () => exact('add', l, r));
+    when('-', () => exact('sub', l, r));
+    when('*', () => exact('mul', l, r));
+    c.need(r, zero);
+    when('//', () => { c.branchOut(b['i32.and'](c.eq(l, -0x80000000), c.eq(r, -1)), overflow); return b['i32.div_s'](l, r); });
+    when('rem', () => b['i32.rem_s'](l, r));
+    c.ret(modulo(c, l, r));
     c.bind(int); c.ret(b['i32.shr_s'](x, c.i(4)));
+    c.bind(out); c.ret(c.i(0));
+    // the error's first argument, built at the top of the heap
+    const raise = (formal: (h: V) => [V, number]) => { const h = c.get(G.h), [cell, words] = formal(h); c.set(G.h, c.add(h, 4 * words)); c.ret(c.call(side.error, cell)); };
+    const one = (name: string, x: string) => (h: V): [V, number] => { c.store(h, c.i(symbols.functor(name, 1))); c.store(h, c.i(symbols.constant(x)), 4); return [c.add(h, STR), 2]; };
+    c.bind(free); raise(() => [c.i(symbols.constant('instantiation_error')), 0]);
+    c.bind(unknown); raise(h => {
+      c.store(h, c.i(symbols.functor('type_error', 2)));
+      c.store(h, c.i(symbols.constant('evaluable')), 4);
+      c.store(h, c.call(f.indicator, x, c.i(0), c.add(h, 12)), 8);
+      return [c.add(h, STR), 6];
+    });
+    c.bind(overflow); c.ret(c.call(f.overflow));
+    c.bind(zero); raise(one('evaluation_error', 'zero_divisor'));
+  });
+  define('overflow', c => {
+    const h = c.get(G.h);
+    c.store(h, c.i(symbols.functor('evaluation_error', 1)));
+    c.store(h, c.i(symbols.constant('int_overflow')), 4);
+    c.set(G.h, c.add(h, 8));
+    c.ret(c.call(side.error, c.add(h, STR)));
   });
   return f;
 }
@@ -145,7 +179,7 @@ export function table(symbols: Symbols, slots: ReadonlyMap<string, number>, at: 
   for (const key of slots.keys()) { const { name, arity } = split(key); symbols.intern(name, arity); }
   for (const { name } of names) symbols.intern(name);     // the list grows while it is read: a name without a row gets one
   if (row(names.length) > at.heap) throw Error(`the program has ${names.length} names: more than symbolBytes has room for`);
-  const words = new Int32Array(names.length * SYM.size / 4), last = new Map<string, number>(), none = slots.get('$none/1')!;
+  const words = new Int32Array(names.length * SYM.size / 4), last = new Map<string, number>(), none = slots.get('$none/1') ?? 0;
   names.forEach(({ name, arity }, n) => words.set([slots.get(`${name}/${arity}`) ?? none, symbols.atom(name), 0, arity ? symbols.functor(name, arity) : symbols.atom(name)], 4 * n));
   names.forEach(({ name, arity }, n) => {
     if (!arity) return;

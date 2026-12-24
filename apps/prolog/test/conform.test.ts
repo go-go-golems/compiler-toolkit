@@ -13,13 +13,8 @@ const { TABLE } = Prolog;
 
 /** the questions that have another outcome so far, with the package that will change it */
 const LATER: Record<string, readonly string[]> = {
-  'P4, errors and findall/3': [
-    'findall(X-Y, (q(X), X > 1), L)', 'findall(X, r(5), L)', 'findall(X, q(X), [A|B])', 'findall(X, G, L)', 'findall(X, fail, a)', 'total([3, 4], S)', 'total([3, abc, 4], S)', 'total([3, N, 4], S)',
-    'catch(throw(oops), X, true)', 'catch((X = 1, throw(bad(X))), bad(Y), true)', 'catch(throw(a), b, true)', 'catch(member(X, [1, 2]), _, true), X > 1, throw(late)', 'catch(( q(X), X > 1, throw(big) ), big, X = 0)',
-    'X is Y + 1', 'X is foo + 1', 'X is foo(1)', 'X is 1 // 0',
-  ],
   'P5, built-in predicates and functions': [
-    'X is 2 ^ 3 ^ 2', 'X is -7 rem 2', 'X is max(2, 3)', "write('Hello'), nl", 'write(a), fail', 'q(X), write(X), fail', 'set_prolog_flag(double_quotes, maybe)', 'set_prolog_flag(max_arity, 3)',
+    'X is 2 ^ 3 ^ 2', 'X is max(2, 3)', "write('Hello'), nl", 'write(a), fail', 'q(X), write(X), fail', 'set_prolog_flag(double_quotes, maybe)', 'set_prolog_flag(max_arity, 3)',
     "atom_length('ab c', N)", 'atom_length(X, N)', 'atom_length(X, foo)', 'atom_length(3, N)', 'atom_length(ab, foo)', 'atom_length(ab, -1)', 'atom_length(ab, 3)',
     "atom_chars(X, [a, '1'])", 'atom_chars(ab, L), atom_codes(ab, C)', 'atom_chars(X, [a, B])', 'atom_chars(X, [a, f(b)])', 'char_code(C, 98)', "number_chars(N, ['3', x])",
     'z @< a(z)', 'b(1) @< a(1, 1)', 'a == b', 'X == X', 'X == Y', 'compare(O, 3, 3)', 'compare(O, f(a, c), f(b, a))', 'compare(1, a, b)', 'compare(less, a, b)', 'sort([c, a|_], L)', 'sort([1, 1], L)',

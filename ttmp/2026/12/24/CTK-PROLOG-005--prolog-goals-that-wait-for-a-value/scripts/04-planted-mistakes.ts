@@ -15,7 +15,6 @@ const MISTAKES: [string, Change[]][] = [
   ['moment: what `$unify` binds is not counted', [['machine.ts', 'if (f === this.rt.unify) this.binds++; ', '']]],
   ['moment: no test behind a head', [['compile.ts', 'if (waits && c.binds !== before) wake(c, s, r, 0, 0, full);', 'void before;']]],
   ['moment: no test at the end of a clause', [['compile.ts', 'if (waits && c.binds !== before && wake(', 'if (waits && c.binds !== before && j + 1 < chunk.length && wake(']]],
-  ['moment: a function that goes on does not test the heap at its end', [['compile.ts', 'if ((k > 0 || s.resumed) && s.h !== h0)', 'if (k > 0 && s.h !== h0)']]],
   ['moment: `$undo` leaves the register', [['wait.ts', "      c.set(G.tr, mark);\n      c.set(G.woken, c.i(0));\n", "      c.set(G.tr, mark);\n"]]],
   // the trail
   ['trail: a value is noted only for an old variable', [['machine.ts', "this.branch(this.eq(was, r), plain, goals);", "this.branch(this.b['i32.or'](this.eq(was, r), this.b['i32.ge_u'](r, this.get(G.hb))), plain, goals);"]]],

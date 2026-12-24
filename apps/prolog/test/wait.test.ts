@@ -213,11 +213,13 @@ test('random programs beside the textbook: the same answers in the same order, a
 });
 
 const GOALS = ['freeze(X, X =\\= 5), step(4, X)', 'freeze(X, p(Y)), kept(X, R)', 'freeze(X, p(A)), freeze(Y, p(B)), freeze(Z, B > 1), three(X, Y, Z, R)', 'freeze(X, A = 1), ( freeze(X, B = 2), freeze(X, C = 3), X = a ; freeze(X, B = 4), X = b ; X = c )',
-  'freeze(X, A = 1), freeze(Y, B = 2), n, ( X = Y, n, fail ; n, X = 1, n, fail ; freeze(X, n), n, X = 2, n )', 'dif(X, Y), dif(Y, Z), dif(X, Z), p(X), p(Y), p(Z)', 'when(ground(f(X, Y)), Z = done), n, X = 1, n, Y = g(W), n, W = 2', 'freeze(L, nat(0, L)), take(30, L)', 'L = [_, _, _], apart(L), each(L)'];
+  'freeze(X, A = 1), freeze(Y, B = 2), n, ( X = Y, n, fail ; n, X = 1, n, fail ; freeze(X, n), n, X = 2, n )', 'dif(X, Y), dif(Y, Z), dif(X, Z), p(X), p(Y), p(Z)', 'when(ground(f(X, Y)), Z = done), n, X = 1, n, Y = g(W), n, W = 2', 'freeze(L, nat(0, L)), take(30, L)', 'L = [_, _, _], apart(L), each(L)',
+  // going back gives up the record of Y, to which the one of X leads as long as both have values
+  'freeze(X, true), n, ( freeze(Y, true), f(X, Y) = f(1, 2), n, fail ; n, take(3, L), n, n, X = 3, n )'];
 test('a collection leaves what the host\'s collector leaves', () => {
   const seen: Seen = { collections: 0, cells: 0, kept: 0 }, own: Options = { ...small, collect: 'stress', watch: true, heapTop: CHECKS ? 'global' : 'argument' };
   const c = prolog.open(`${PROGRAM} n. ${GOALS.map((g, i) => `go(${i}) :- ${g}.`).join('\n')}`, { compile: own }).compile('go(N)');
-  assert.deepEqual(answers(c, watched(c, seen)).map(([n]) => (n as { value: number }).value).join(' '), '0 1 2 3 3 3 4 5 5 5 5 5 5 6 7 8 8 8 8 8 8');
+  assert.deepEqual(answers(c, watched(c, seen)).map(([n]) => (n as { value: number }).value).join(' '), '0 1 2 3 3 3 4 5 5 5 5 5 5 6 7 8 8 8 8 8 8 9');
   assert.ok(seen.collections > 1000, JSON.stringify(seen));
 });
 test('goals that have run take no memory', () => {

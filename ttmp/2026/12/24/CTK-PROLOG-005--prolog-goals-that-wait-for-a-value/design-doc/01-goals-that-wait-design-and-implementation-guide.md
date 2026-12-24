@@ -291,7 +291,7 @@ The rest of a chunk is compiled once more for each place in it that can wake goa
 
 ### 7.4 Room
 
-The heap test at a call guarantees room for what one clause can write, 60 KB, and some more (`MARGIN`). The function `@j` begins without a test, like every continuation. If it ends in a call, the test of this call follows. If the clause ends there, it has to test itself, because many of them can end one after the other. `body` does that today for chunks behind a call. The condition becomes "behind a call, or behind woken goals".
+The heap test at a call guarantees room for what one clause can write, 60 KB, and some more (`MARGIN`). The function `@j` begins without a test, like every continuation. If it ends in a call, the test of this call follows. If the clause ends there, it needs no test of its own. `'$wake'` has tested when it began, for its last record, too, and since then only this clause has written. That is the situation of a clause without calls, which does not test at its end either. Only a chunk behind a call does, as before: many of them can end one after the other.
 
 `$ask` and `$room` make the call directly behind them collect. They bind nothing, so no test comes between them and the call.
 
@@ -429,7 +429,19 @@ Tables of answers (CTK-PROLOG-004) are built at the same time and know nothing o
 
 A program without the names has no test, no new register that is read, and the same functions `$deref`, `$undo`, `$unify`, `$copy` and `$collect` as before: each of them asks while it is built whether goals can wait. `scripts/01-programs-without-waiting.ts` compares nine programs with the commit before. The code of the seven programs of the benchmark, and of one that calls terms as goals, is the same byte for byte. Each has one more global variable. A program that changes clauses has a few instructions more, because `retract/1` hands on a constant (Section 9.4).
 
-A program with the names pays, in clauses that never wake a goal: a load and a comparison in each `assign`, and a load of `woken` and a branch behind each head and each goal in line that can bind. COSTS
+A program with the names pays, in clauses that never wake a goal: a load and a comparison in each `assign`, and a load of `woken` and a branch behind each head and each goal in line that can bind. These are the times for the seven programs of the benchmark, on a reserved CPU of the machine for timing (`scripts/02-speed.ts time`, `sources/prolog-005-waiting.md`). The second number is for the same program with one more clause that contains `freeze/2`, so the tests are there, but no variable has goals:
+
+| Program | native, µs | with the tests | | WebAssembly, µs | with the tests | |
+|---|---:|---:|---:|---:|---:|---:|
+| nrev | 1.69 | 1.89 | 1.12 | 2.05 | 2.41 | 1.17 |
+| tak | 602 | 581 | 0.97 | 994 | 1070 | 1.08 |
+| qsort | 3.30 | 3.42 | 1.03 | 4.19 | 4.83 | 1.15 |
+| queens | 381 | 398 | 1.05 | 556 | 586 | 1.05 |
+| deriv | 0.651 | 0.663 | 1.02 | 0.889 | 0.989 | 1.11 |
+| zebra | 516 | 495 | 0.96 | 594 | 633 | 1.06 |
+| primes | 5.85 | 6.31 | 1.08 | 9.24 | 9.52 | 1.03 |
+
+A difference of a few percent can come from the place of a function in memory alone (CTK-PROLOG-002), so the two ratios below 1 say nothing. What goals that wait can save is seen with eight queens: the tests behind all places take 6.2 ms natively and 9.1 ms as WebAssembly, the same tests in front of them with `freeze/2` 1.7 and 2.3 ms. What it costs to wait is seen with a list of 10,000 elements. If each element is made when somebody reads it, one takes 0.11 µs natively and 0.14 µs as WebAssembly, instead of 0.02.
 
 **`dif/2` on long terms is quadratic.** `$unifier` begins at the front each time. For two lists of N variables that become equal one pair after the other, the goal is woken N times, and each time all N pairs are looked at. In millions of instructions, as WebAssembly (`scripts/03-many-dif.ts`):
 
@@ -444,7 +456,7 @@ The first column has an error of about 30, from the work of the JavaScript engin
 
 **Goals that have run stay in the lists of other variables.** `dif(X, Y)` waits for both variables, and `when/2` for several. When one of them wakes the goal, a new goal is made with a new D, and the old one stays with the other variables until those get a value. It takes four cells, three more in the list of each variable, and what its terms keep. When it is woken it is passed over. So a variable that lives long and takes part in many comparisons collects them, one for each time that a goal was woken. They are given up when the variable gets a value.
 
-Two savings are possible and not done. The tests behind several unifications in a row could be one, because nothing between them can cut. And if a call follows directly, its test of the heap could find the woken goals, too: `assign` would set the limit of the heap to 0. That would need a second way to stop a clause, in front of a call with its arguments. The numbers will say whether it is worth it.
+Two savings are possible and not done. The tests behind several unifications in a row could be one, because nothing between them can cut. And if a call follows directly, its test of the heap could find the woken goals, too: `assign` would set the limit of the heap to 0. That would need a second way to stop a clause, in front of a call with its arguments. With at most 17% on a program without any goal that waits, neither was built.
 
 **Attributed variables for programs** (`put_attr/3`, `get_attr/3`) stay out. A program that can replace the value of an attribute needs an entry of two words with the old content, which is a root, and hooks that are called by name. The design leaves room: the fourth kind of entry, `| 3`, is free, the cell for the goals can hold a list of attributes, and the test, the way out of the clause and the collector's marking stay as they are. **Finite domains** are a library on top of attributes that change all the time, so they wait for those.
 

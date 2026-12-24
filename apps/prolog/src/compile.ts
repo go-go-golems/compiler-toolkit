@@ -537,9 +537,9 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     } else if (r.size >= 0) leave(c);
     if (!threaded) c.set(G.h, s.h);
     if (!call) {
-      // Many clauses can end one after the other without a call between them. So one that went on behind a call or behind woken goals tests the heap
+      // Many clauses can end one after the other without a call between them. So one that went on behind a call tests the heap
       // for the cells that it has written. The code at CP is entered then like a predicate without arguments.
-      if ((k > 0 || s.resumed) && s.h !== h0) test(c, s.h, [], full, () => c.get(G.cp));
+      if (k > 0 && s.h !== h0) test(c, s.h, [], full, () => c.get(G.cp));
       jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
     } else if (keyOf(call) === '$run/1') {
       const goal = c.deref(xs[0]);

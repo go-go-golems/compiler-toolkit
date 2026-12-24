@@ -1,0 +1,13 @@
+$ npm run -s fuzz -w apps/sqlite -- values 1500 2026
+┌───────────────────────┬────────┐
+│ (index)               │ Values │
+├───────────────────────┼────────┤
+│ as SQL                │ 2688   │
+│ as bytecode           │ 4500   │
+│ both 3 and 3.0        │ 972    │
+│ compiled with indexes │ 4011   │
+│ compiled              │ 4017   │
+│ not one SQL statement │ 1812   │
+│ programs              │ 1500   │
+└───────────────────────┴────────┘
+exit 0

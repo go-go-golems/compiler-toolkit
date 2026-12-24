@@ -119,8 +119,10 @@ fields:
 |---|---|
 | `args` | the number of arguments, or `'*'` for any number; default 0 |
 | `attrs` | `{ name: type }`: the op's attributes and their types; a trailing `?` on the type makes one optional |
-| `eval(args, attrs, ctx)` | the op's meaning: its result from its arguments' values, its attributes, and a context the caller passes |
+| `eval(args, attrs, ctx, v)` | the op's meaning: its result from its arguments' values, its attributes, and a context the caller passes; `v` is the value itself |
 | `effect` | any truthy value (`'read'`, `'write'`, `'call'`): the op has a side effect, so `dce` keeps it and `fold` leaves it |
+| `into` | the index of the argument that names the object the effect is on (a register, a local slot): `sweep` keeps the value only while something reads that object (section 11) |
+| `commutative` | `true`, for an op with two arguments that may be exchanged: a rule's pattern matches both orders (section 7), and `cse` takes both as equal (section 11) |
 | `terminator` | `true`: the op ends a block |
 | `control(args, targets, ctx, value)` | for a terminator: where execution goes (a block, an edge index, or `{ ret: value }`) |
 | `result` | whether a value of the op defines a result: `false`, or a function of the attributes, for one that defines none (a store); such values take no id. Default: `true`, except for terminators |
@@ -180,6 +182,27 @@ const Calc = tk.ir('calc')
   .op('add', { args: 2, eval: ([a, b]) => a + b });
 const c = Calc.builder();
 Calc.eval(c.add(c.input('x'), c.num(0.5)), { x: 2 }); // 2.5
+```
+
+The fourth parameter is the value that is being computed. An op needs it when its meaning depends on what it is connected
+to, and not only on the numbers that arrive. Here `next` writes the register that its first argument reads, so the name of
+the register is written in one place only. A run of the function is one step of a machine:
+
+```js
+const Step = tk.ir('step').use(tk.frag.cfg)
+  .op('const', { attrs: { value: 'i32' }, eval: (_, { value }) => value })
+  .op('reg', { attrs: { reg: 'str' }, eval: (_, { reg }, m) => m.now[reg] ?? 0 })
+  .op('next', { args: 2, effect: 'write', into: 0, result: false, eval: ([, d], _, m, v) => { m.next[v.arg(0).reg] = d; } })
+  .op('add', { args: 2, commutative: true, eval: ([x, y]) => (x + y) | 0 });
+const machine = Step.module();
+machine.fn('step', [], b => {
+  const n = b.reg('n');
+  b.next(n, b.add(b.const(3), n));
+  b.ret(n);
+});
+const m = { now: {}, next: {} };
+for (let i = 0; i < 4; i++) { machine.run('step', [], m); m.now = { ...m.next }; }
+m.now; // { n: 12 }
 ```
 
 `v.apply(pass)` runs a pass on the expression `v` is the root of, and returns the root afterwards, which may be a new
@@ -794,6 +817,25 @@ The pattern language:
   read the attributes of the values it matched: `s@select(j@join(E, F))` binds the selection, the join and both
   inputs.
 
+The arguments of an op declared `commutative: true` match in either order, at every depth of the pattern. The order as
+written is tried first. If the rest of the pattern or the condition turns it down, the other order is tried, so one rule
+is enough for `x and 1` and `1 and x`:
+
+```js
+const Logic = tk.ir('logic')
+  .op('const', { attrs: { value: 'u8' }, eval: (_, { value }) => value })
+  .op('in', { attrs: { pin: 'str' } })
+  .op('and', { args: 2, commutative: true, eval: ([x, y]) => x & y })
+  .op('not', { args: 1, eval: ([x]) => x ^ 1 });
+const tidy = tk.pass('tidy').rules(tk.rules('tidy', Logic)
+  .rule('and-one').match('and(x, const 1)').to(({ x }) => x)
+  .rule('and-not').match('and(x, not(x))').to((_, b) => b.const(0)));
+const lb = Logic.builder(), x = lb.in('x');
+String(lb.and(lb.const(1), x).apply(tidy)); // 'in "x"'
+const lc = Logic.builder(), y = lc.in('y');
+String(lc.and(lc.not(y), y).apply(tidy)); // 'const 0'
+```
+
 The pattern is parsed against the IR when the rule is defined, so a misspelled op fails there. The condition and the
 replacement receive the bindings, an object whose properties are the pattern's names; reading another name throws,
 in both check modes. `.to((bindings, b, matched) => value)` returns the replacement: a bound value, or a value built
@@ -881,7 +923,7 @@ fn h(%a, %c) {
 The driver, `tk.pass(name).rules(...sets)`, works in rounds. In a round it visits every value in order and fires the
 first rule, in the order of the sets and of their rules, that matches it and whose condition holds; the replacement
 then replaces the value. It stops after a round in which no rule fired. Rules that never settle, such as
-commutativity, would run forever; the driver stops after 10,000 firings in one function:
+commutativity, would run forever; the driver stops after 10,000 firings in one function (or 20 for each value, in a function of more than 500 values):
 
 ```js
 const algebra = tk.rules('algebra', Mini).rule('add-comm').match('add(x, y)').to(({ x, y }, b) => b.add(y, x));
@@ -920,7 +962,7 @@ combinators return. The combinators:
 | Combinator | Applies |
 |---|---|
 | `tk.seq(...passes)` | the passes in order |
-| `tk.fixpoint(pass, { max })` | the pass again until the target's revision stops changing; after `max` rounds (default 100), it throws |
+| `tk.fixpoint(pass, { max })` | the pass again until the target's revision stops changing; after `max` rounds (default 100), it throws. It takes one pass: use `tk.fixpoint(tk.seq(a, b))` for two |
 | `tk.when(fn => bool, pass)` | the pass to the functions the predicate accepts |
 | `tk.ifChanged(pass, then)` | `then` when `pass` changed the target: by the pass's own answer, or the revision (section 14) |
 | `tk.choose(alternatives, cost, { per })` | each alternative to its own clone of a module, then keeps the clone with the lowest `cost(module)`; with `per: 'fn'`, for each function the clone's function with the lowest `cost(fn)` |
@@ -1218,6 +1260,47 @@ select.run(mod); // TkError: select has no case for mini op 'mul' (1 value in m)
 mod.apply(select); // TypeError: select makes a new rv32 module: call .run(module), not apply
 ```
 
+When both IRs have the same op, for example from a fragment they share, `.same(...kinds)` copies it with its attributes
+and saves the case.
+
+### One value for several: `{ many: true }`
+
+A lowering can break values into smaller ones: a word into its bits, a 32-bit number into two halves, a structure into its
+fields. `tk.lower(from, to, name, { many: true })` makes such a lowering. Every source value stands for a list of target
+values, so a case gets a list for each argument and returns a list. A single value counts as a list of one. `.params(p =>
+n)` says how many parameters a parameter becomes. A `phi` case only makes the phis; the lowering connects their inputs.
+
+```js
+const Wide = tk.ir('wide').use(tk.frag.cfg)
+  .op('const', { attrs: { value: 'i32' }, eval: (_, { value }) => value })
+  .op('add', { args: 2, eval: ([a, b]) => (a + b) | 0 })
+  .op('shr', { args: 1, attrs: { by: 'u5' }, eval: ([a], { by }) => a >>> by });
+const Half = tk.ir('half').use(tk.frag.cfg)
+  .op('const', { attrs: { value: 'u16' }, eval: (_, { value }) => value })
+  .op('add', { args: 2, eval: ([a, b]) => (a + b) & 0xffff })
+  .op('carry', { args: 2, eval: ([a, b]) => (a + b) >>> 16 });
+const halves = tk.lower(Wide, Half, 'halves', { many: true })
+  .params(() => 2)
+  .op('const', (v, b) => [b.const(v.value & 0xffff), b.const(v.value >>> 16)])
+  .op('add', (v, b, [x, y]) => [b.add(x[0], y[0]), b.add(b.add(x[1], y[1]), b.carry(x[0], y[0]))])
+  .op('shr', (v, b, [x]) => {
+    if (v.by !== 16) throw new Error('only shifts by 16');
+    return [x[1], b.const(0)];                         // no op at all: another choice of halves
+  })
+  .op('ret', (v, b, [x]) => { b.ret(x[0]); });         // the lower half of the result
+
+const wide = Wide.module();
+wide.fn('mid', ['a'], (b, a) => b.ret(b.shr(b.add(a, b.const(0x1ffff)), { by: 16 })));
+wide.run('mid', [0x12345678]) & 0xffff; // 4662
+const half = halves.run(wide).apply(tk.std.sweep);
+half.run('mid', [0x5678, 0x1234]); // 4662
+half.fn('mid').params.map(p => p.name); // ['a.0', 'a.1']
+half.fn('mid').values('carry').length; // 1
+```
+
+Every target value has the source value as its origin, so a trace leads from one bit back to the line of the word. The page
+[Compiling circuits](circuits.md) lowers a counter to gates in this way.
+
 `tk.std.asm(module)` prints a machine IR's assembly. An op's template is its `asm`, else the IR's `machine.asm` entry
 for its kind; an array makes several lines. In a template, `{d}` is the value's register, `{0}`, `{1}`, … its
 arguments' registers, `{t0}`, `{t1}`, … its target blocks (as `.name`), and `{name}` an attribute. A phi prints as a
@@ -1226,7 +1309,7 @@ or 0 when none matches), and `line(n)` returns that line with a `trace()` back t
 
 ## 11. The standard library
 
-### Passes: `fold`, `dce`, `verifySSA`
+### Passes: `fold`, `dce`, `sweep`, `cse`, `verifySSA`
 
 `tk.std.fold` evaluates, with its `eval` lambda, each pure value whose arguments are all constants, and replaces it
 with a constant. The constant op is the IR's op named `const`, or the one declared `constant: true`; it must take no
@@ -1246,7 +1329,37 @@ String(hb.half(hb.num(7)).apply(tk.std.fold)); // 'half(num 7)'
 `3.5` is not an `int`, so `half(num 7)` stays.
 
 `tk.std.dce` erases pure values and phis that nothing uses, until none is left. An expression's root counts as used.
-Values that only use each other stay; `fn.eraseAll` removes them (section 5).
+Values that only use each other stay; `sweep` or `fn.eraseAll` (section 5) removes them.
+
+`tk.std.sweep` works the other way round. It starts from what has an effect (and from terminators and an expression's
+root), marks what these need, and erases the rest, with cycles of phis. An op with `into: i` has its effect on the object
+that argument `i` names. It is kept only if something that is kept reads this object. So a register that only feeds itself
+goes, together with the logic in front of it:
+
+```js
+const two = Step.module();
+two.fn('step', [], b => {
+  const n = b.reg('n'), dead = b.reg('dead');
+  b.next(n, b.add(n, b.const(1)));
+  b.next(dead, b.add(dead, n));
+  b.ret(n);
+});
+two.apply(tk.std.dce).fn('step').values('reg').length; // 2: next has an effect
+two.apply(tk.std.sweep).fn('step').values('reg').length; // 1
+```
+
+`tk.std.cse` computes every pure value once. A value with the same op, the same attributes and the same arguments as one
+that dominates it is replaced by it. For a `commutative` op the order of the arguments does not matter.
+
+```js
+const Bool = tk.ir('bool')
+  .op('in', { attrs: { pin: 'str' } })
+  .op('and', { args: 2, commutative: true })
+  .op('xor', { args: 2, commutative: true });
+const bb = Bool.builder(), p1 = bb.in('p'), q1 = bb.in('q');
+const e1 = bb.xor(bb.and(p1, q1), bb.and(q1, p1)).apply(tk.std.cse);
+e1.arg(0) === e1.arg(1); // true
+```
 
 `tk.std.verifySSA` throws unless the function is well-formed SSA: every block ends with a terminator and has no other;
 phis come first and have one input per predecessor; use lists agree with arguments; no value uses an erased one; and
@@ -1776,6 +1889,26 @@ build.get('rv').run('sum', [10]); // 45
 build.names; // ['step', 'mini', 'opt', 'rv', 'asm']
 ```
 
+### A stage that keeps its old value: `{ same }`
+
+A small change of the input often makes no difference a few stages later. A remark in a program changes the syntax tree and
+nothing behind it. With `.node(name, deps, f, { same })`, the stage compares: `same(old, now)` returns true when the new
+value is as good as the old one. The stage then keeps the old one, and the stages after it have nothing to do.
+
+```js
+const words = tk.graph('words')
+  .node('text', () => 'a  b')
+  .node('tokens', ['text'], t => t.trim().split(/\s+/), { same: (x, y) => x.join() === y.join() })
+  .node('count', ['tokens'], t => t.length);
+words.get('count'); // 2
+words.set('text', ' a b ');
+words.get('count'); // 2
+words.runs('tokens'); // 2
+words.runs('count'); // 1: the tokens are the same
+```
+
+Whatever `same` does not compare is lost when it answers true. If values carry line numbers, compare those, too.
+
 ### Declare and inspect compiler outputs
 
 The graph and its stage handles inherit `Documented`. Import that class from the toolkit to give your own definitions
@@ -2053,14 +2186,14 @@ Every public function, member and option, by object. "Throws" names the errors r
 | `tk.when` | `(fn => bool, pass)` | a pass that applies `pass` to the functions the predicate accepts |
 | `tk.ifChanged` | `(pass, then)` | a pass that applies `then` when `pass` changed the target (its body's boolean or count, else the revision; a skipped pass did not) |
 | `tk.choose` | `(alternatives, module => cost)`, `(alternatives, fn => cost, { per: 'fn' })` | a pass, for modules only, that keeps the cheapest alternative, of the module or of each function |
-| `tk.lower` | `(from, to, name)` | a new lowering between two IRs; `name` defaults to `'<from>-><to>'` |
+| `tk.lower` | `(from, to, name, { many: false })` | a new lowering between two IRs; `name` defaults to `'<from>-><to>'`; with `many`, a source value stands for a list of target values |
 | `tk.instrument` | `(inst \| [inst, …], f)` | `f()`, with the instruments' `before(e)` and `after(e)` called around every step it runs; throws for an object that is no instrument |
 | `tk.stage` | `(name, f, target = null)` | `f()`, with `name` as the actor and as a step of kind `'stage'` |
 | `tk.instruments` | | `trace({ fns, print, same })`, `time()`, `verify(check)`, `skip(names)`, `only([lo, hi] \| fn => bool)`, `fuel(n)` (section 14) |
 | `tk.attr` | `(name, { follows: 'replace' })` | a new side table; `follows` is `'replace'` or absent |
 | `tk.graph` | `(name)` | a new stage graph |
 | `tk.view.graph` | `({ nodes, succ, entry })` | a graph view for `tk.std`; `entry` defaults to `nodes[0]` |
-| `tk.std` | | `fold`, `dce`, `verifySSA`, `depthFirst`, `dominators`, `loops`, `scc`, `dataflow`, `asm` |
+| `tk.std` | | `fold`, `dce`, `sweep`, `cse`, `verifySSA`, `depthFirst`, `dominators`, `loops`, `scc`, `dataflow`, `asm` |
 | `tk.lattice` | | `sets`, `constants`, `TOP` |
 | `tk.regs` | `WeakMap` | value to physical register name, read by `v.reg` and `tk.std.asm` |
 | `tk.checks` | `(on?)` | whether checks are on; with an argument, sets the mode for objects made from then on |
@@ -2070,7 +2203,7 @@ Every public function, member and option, by object. "Throws" names the errors r
 
 | Member | What it does |
 |---|---|
-| `op(name, spec)` | adds an op (spec fields in section 2); returns the IR. Throws for a name that is not an identifier, a name defined already, an `args` that is not a count or `'*'`, an unknown attribute type, an attribute that would hide a value member, an `eval` that is not a function |
+| `op(name, spec)` | adds an op (spec fields in section 2); returns the IR. Throws for a name that is not an identifier or that is a method of the builder (`at`, `before`, `block`, `id`, `loc`, `origin`), a name defined already, an `args` that is not a count or `'*'`, an unknown attribute type, an attribute that would hide a value member, an `eval` that is not a function |
 | `use(...fragments)` | applies fragments (each once); returns the IR |
 | `extend(names, fragmentOrFields)` | applies a fragment, or plain spec fields, to the named ops (a name or an array); returns the IR |
 | `builder()` | a builder of free expressions |
@@ -2219,9 +2352,11 @@ its JavaScript name and with an optional `on` property.
 
 | Member | What it does |
 |---|---|
-| `op(kind, (v, b, args, blocks) => value)` | the case for a source op (section 10); throws for an op the source IR does not have |
+| `op(kind, (v, b, args, blocks) => value)` | the case for a source op (section 10); throws for an op the source IR does not have. In a lowering made with `{ many: true }`, each argument is a list, and so is the result |
+| `same(...kinds)` | ops of both IRs that carry over with their attributes; throws for an op that one of them does not have |
+| `params(p => count)` | with `{ many: true }`: how many parameters a parameter becomes (default 1) |
 | `run(module)` | a new module of the target IR; throws for a module of another IR, for a source op without a case, and for a value used before it is lowered |
-| `from`, `to`, `name`, `cases` | the IRs, its name, a `Map` of its cases |
+| `from`, `to`, `name`, `many`, `cases` | the IRs, its name, whether values become lists, a `Map` of its cases |
 
 ### Side table (`tk.attr(name, { follows })`)
 
@@ -2232,7 +2367,7 @@ object). Entries are held weakly. Clones copy the entries of values and blocks; 
 
 | Member | What it does |
 |---|---|
-| `node(name, deps, f)`, `node(name, f)` | defines a stage. Redeclaring the same name with the same result type replaces the computation and dependencies, drops any assigned value, and preserves the live handle and run count. Consumers update on demand. Dependencies must already exist |
+| `node(name, deps, f, { same })`, `node(name, f, { same })` | defines a stage. If `same(old, now)` is true, the stage keeps its old value and the stages after it keep theirs. Redeclaring the same name with the same result type replaces the computation and dependencies, drops any assigned value, and preserves the live handle and run count. Consumers update on demand. Dependencies must already exist |
 | `get(name)` | the stage's value, computed if missing or out of date; throws for an unknown name and for a cycle |
 | `set(name, value)` | gives a stage a value of its own; the stages after it are recomputed when read |
 | `invalidate(name)` | releases the stage’s own reference to its value, including a value supplied by `set`. Consumers still hold their results until invalidated or recomputed |
@@ -2274,7 +2409,7 @@ pass; for a lowering or stage that throws a `TkError`.
 
 | Member | Signature | Returns |
 |---|---|---|
-| `fold`, `dce`, `verifySSA` | passes | section 11 |
+| `fold`, `dce`, `sweep`, `cse`, `verifySSA` | passes | section 11 |
 | `depthFirst` | `(view)` | `{ postorder, rpo, retreating: [{ from, to }] }` |
 | `dominators` | `(view, { root })` | `{ idom, rpo, dominates(a, b), children(n), idomOf(n) }`; `on = 'cfg'` |
 | `loops` | `(view)` | `{ all, innermostFirst(), of(block), depthOf(block) }`; each loop `{ header, latches, body, exits, preheader, depth, contains(x), values() }`; `on = 'cfg'` |

@@ -202,8 +202,12 @@ export const seq = (...passes: Applicable[]): Combinator => {
 };
 
 /** repeat until the target stops changing */
-export const fixpoint = (pass: Applicable, { max = 100 }: { max?: number } = {}): Combinator => {
+export const fixpoint = (pass: Applicable, options: { max?: number } = {}): Combinator => {
   check(pass, 'tk.fixpoint(…)');
+  // the other combinators take many passes; a second one here would be read as the options and never run
+  if (options === null || typeof options !== 'object' || 'applyTo' in options)
+    throw new TypeError(`tk.fixpoint(…) takes one pass and { max }, got ${describe(options)}: use tk.fixpoint(tk.seq(a, b))`);
+  const { max = 100 } = options;
   return new Combinator(`fixpoint(${pass.name})`, target => {
     for (let n = 0; ; n++) {
       if (n === max)

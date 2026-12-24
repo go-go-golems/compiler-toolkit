@@ -110,19 +110,23 @@ function vars(p: Pattern, out: Set<string> = new Set()): Set<string> {
   return out;
 }
 
-/** match a parsed pattern at a value; returns a Map of bindings, or null */
-export function match(p: Pattern, v: Value<any>, env: Map<string, unknown> = new Map()): Map<string, unknown> | null {
+type Env = Map<string, unknown>;
+
+/**
+ * Search for bindings that make the pattern match and that `accept` takes. The arguments of a commutative op are tried in
+ * both orders; whatever follows (the rest of the pattern, then `accept`) decides which order holds.
+ */
+function search(p: Pattern, v: Value<any>, env: Env, accept: (env: Env) => Env | null): Env | null {
   if (p.var) {
-    if (p.var === '_') return env;
-    if (env.has(p.var)) return env.get(p.var) === v ? env : null;
-    env.set(p.var, v);
-    return env;
+    if (p.var === '_') return accept(env);
+    if (env.has(p.var)) return env.get(p.var) === v ? accept(env) : null;
+    return accept(new Map(env).set(p.var, v));
   }
   if (v.kind !== p.op) return null;
   if (p.as) {
     if (env.has(p.as)) {
       if (env.get(p.as) !== v) return null;
-    } else env.set(p.as, v);
+    } else env = new Map(env).set(p.as, v);
   }
   if (p.attr) {
     const a = v.attrs[v.op.attrNames[0]];
@@ -130,13 +134,24 @@ export function match(p: Pattern, v: Value<any>, env: Map<string, unknown> = new
       if (a !== p.attr.lit) return null;
     } else if (env.has(p.attr.bind)) {
       if (env.get(p.attr.bind) !== a) return null;
-    } else env.set(p.attr.bind, a);
+    } else env = new Map(env).set(p.attr.bind, a);
   }
-  if (p.args) {
-    if (p.args.length !== v.args.length) return null;
-    for (let k = 0; k < p.args.length; k++) if (!match(p.args[k], v.args[k], env)) return null;
-  }
-  return env;
+  const ps = p.args;
+  if (!ps) return accept(env);
+  if (ps.length !== v.args.length) return null;
+  const inOrder = (args: readonly Value<any>[]): Env | null => {
+    const rest = (k: number, e: Env): Env | null => (k === ps.length ? accept(e) : search(ps[k], args[k], e, f => rest(k + 1, f)));
+    return rest(0, env);
+  };
+  const out = inOrder(v.args);
+  if (out || !v.spec.commutative || ps.length !== 2 || v.args[0] === v.args[1]) return out;
+  return inOrder([v.args[1], v.args[0]]);
+}
+
+/** match a parsed pattern at a value; returns a Map of bindings, or null. `accept` can turn a match down, so that another is looked for */
+export function match(p: Pattern, v: Value<any>, env: Env = new Map(), accept: (env: Env) => boolean = () => true): Env | null {
+  if (p.op && v.kind !== p.op) return null;
+  return search(p, v, env, e => (accept(e) ? e : null));
 }
 
 /**
@@ -258,10 +273,10 @@ export class RuleSet<S extends Shape = any> extends Documented {
 /** try a rule at a value; returns the value to put in its place, or null */
 export function fire<S extends Shape>(rule: Rule<S>, v: Value<S>, by: string): Val<S> | null {
   if (!rule.pattern || !rule.to) throw new TkError(`rule ${rule.name} is incomplete: it needs .match(…) and .to(…)`);
-  const env = match(rule.pattern, v);
+  const when = rule.when;
+  const env = match(rule.pattern, v, undefined, when ? e => !!when(bindingsOf(rule, e), v as Val<S>) : undefined);
   if (!env) return null;
   const b = bindingsOf(rule, env);
-  if (rule.when && !rule.when(b, v as Val<S>)) return null;
   const out: unknown = withBy(by, () =>
     rule.to!(b, makeBuilder(v.ir, v.fn, v.block, { before: v, origin: [v], by }) as BuilderOf<S>, v as Val<S>),
   );
@@ -270,8 +285,16 @@ export function fire<S extends Shape>(rule: Rule<S>, v: Value<S>, by: string): V
   return out as Val<S>;
 }
 
-/** apply rule sets greedily, at every value, until none fires (or `max` firings) */
-export function rewriteGreedy(fn: Fn<any>, sets: RuleSet<any>[], passName: string, max = 10_000): number {
+/**
+ * apply rule sets greedily, at every value, until none fires. Rules that undo each other would never end, so the number of
+ * firings has a limit; it grows with the function, because a netlist has tens of thousands of values and each may fire.
+ */
+export function rewriteGreedy(
+  fn: Fn<any>,
+  sets: RuleSet<any>[],
+  passName: string,
+  max = Math.max(10_000, 20 * fn.values().length),
+): number {
   const rules = sets.flatMap(s => s.list);
   let fired = 0;
   for (let changed = true; changed; ) {

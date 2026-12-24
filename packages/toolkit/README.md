@@ -562,19 +562,21 @@ mod.fn('scale').values().filter(isConst).map(v => v.value); // [3]
 | `src/std/graph.ts` | `depthFirst`, `dominators`, `loops`, `scc` |
 | `src/std/dataflow.ts` | the worklist solver |
 | `src/std/lattice.ts` | `sets`, `constants` |
-| `src/std/passes.ts` | `fold`, `dce`, `verifySSA` |
+| `src/std/passes.ts` | `fold`, `dce`, `sweep`, `cse`, `verifySSA` |
 | `src/std/asm.ts` | assembly text from a machine IR, with traceable lines |
 | `dist/` | built by `npm run build` (and before packing): the JavaScript and the declarations; not in git |
 | `test/examples.test.ts` | the design doc's examples, as tests |
 | `test/more.test.ts` | errors a pass author meets, regressions, and 300 random programs through optimization and lowering |
 | `test/blocks.test.ts` | editing existing functions: builders on them, adding, removing and ordering blocks, `moveTo`, `setAttr` |
 | `test/instrument.test.ts` | instruments: the events, skipping, `ifChanged`, and each built-in |
+| `test/circuits.test.ts` | a small hardware compiler: commutative patterns, `sweep`, `cse`, lowerings from words to bits |
 | `test/types.test.ts` | what the types say: typed builders and values, narrowing, fragments, passes, lowerings, stage graphs |
 | `scripts/quickjs-check.mjs` | the tests under QuickJS |
 | `scripts/checks-cost.bench.ts` | what the checks mode costs |
 | `scripts/doc-outputs.ts` | the design doc's example 14 listings |
 | `tsconfig.json`, `tsconfig.build.json`, `tsconfig.dist.json` | the type check of everything; the build; the tests checked against `dist/` |
 | `docs/guide.md` | the manual |
+| `docs/circuits.md` | how to build a hardware compiler with the toolkit |
 | `docs/design.md` | the design document |
 
 ## Testing
@@ -602,7 +604,13 @@ The commands below describe the package scripts, run from `packages/toolkit`. Fo
 
 The API can change between 0.x minor versions. The [manual](docs/guide.md) describes the sources in this checkout.
 
-**Unreleased changes.** Replace `pass.about(text)` with `pass.doc({ summary: text })` and read `pass.help().summary` in place of `pass.text`. Pipeline builders mutate. Derive a preset before editing it, assign IDs with `step(id, pass)` and select the occurrence to edit with `plan.steps().get(id)`. Replay uses those IDs. See [pipeline editing](docs/guide.md#8-combining-passes) and [API design](docs/api-design.md).
+**Unreleased changes.** `eval` receives the value as its fourth argument. Ops can be `commutative` (rules match both orders) and can name the object of their effect (`into`). `tk.std.cse` and `tk.std.sweep` are new. A lowering made with `{ many: true }` turns a value into a list of values, and `.same(...)` copies ops that both IRs have. A stage with `{ same }` can keep its old value. See [Compiling circuits](docs/circuits.md).
+
+Two mistakes are errors now. An op cannot be called like a method of the builder (`at`, `before`, `block`, `id`, `loc`,
+`origin`), because `b.before(…)` would not make it: rename the op. And `tk.fixpoint(a, b)`, which never ran `b`, asks for
+`tk.fixpoint(tk.seq(a, b))`.
+
+Replace `pass.about(text)` with `pass.doc({ summary: text })` and read `pass.help().summary` in place of `pass.text`. Pipeline builders mutate. Derive a preset before editing it, assign IDs with `step(id, pass)` and select the occurrence to edit with `plan.steps().get(id)`. Replay uses those IDs. See [pipeline editing](docs/guide.md#8-combining-passes) and [API design](docs/api-design.md).
 
 **Version 0.3.** `Value.uses` can appear in any creation order and `Block.preds` can appear in any block order. Changing only a terminator's operands or attributes leaves `cfgRevision` unchanged. See [analysis caching](docs/guide.md#9-analyses-and-the-revision-cache).
 
@@ -626,6 +634,8 @@ The toolkit started in [compiler-workbench](https://github.com/wesen/2026-11-24-
 
 - [The guide](docs/guide.md), the toolkit's manual: each part of the toolkit by task, with runnable examples, and a
   reference of every public function and option.
+- [Compiling circuits](docs/circuits.md) builds a small hardware compiler: words, a pass for clock enables, a lowering to
+  gates, and a check after every pass.
 - [The design doc](docs/design.md) presents the API in fourteen examples, from simple to complex, with the reasons for each decision.
 - [API design](docs/api-design.md) demonstrates composing, documenting and inspecting a compiler.
 - [Optimization studies](docs/optimization-studies.md) explains how to compare pass activity and replay across modules.

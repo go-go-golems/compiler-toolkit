@@ -79,7 +79,7 @@ First build what every later package is tested with: the conformance adapter for
 | 1,000 random insertion batches in the Mid program | 7,604 batches of 1,901 programs agree with a naive evaluator that shares no code with the app ([script](scripts/03-naive-check.mjs)) |
 | 30 insertions in the graph with 1,000 nodes, less than 10 ms | Median 3.95 ms on uu, 44 of 45 runs below 10 ms ([output](sources/timing/logic-datalog-1.md)) |
 | `prolog.open(text).query(goal)` | Works on the interpreter, Wasm, native code and RV32 |
-| `call/1` to `call/8`, cuts in control constructs | 2,843 random programs agree with the textbook's system, and 58 goals with the standard ([script](scripts/05-iso-goals.mjs)) |
+| `call/1` to `call/8`, cuts in control constructs | 2,843 random programs agree with the textbook's system, and 54 goals written by hand have the outcome that the standard gives them ([script](scripts/05-iso-goals.mjs)) |
 | Conformance table | 114 of 210 rows, 66 of them on the engine |
 | Speed of the seven Prolog programs on uu | Wasm between 0.996 and 1.009 of the time before; native between 0.988 and 1.036, the largest for `tak` |
 | Tests | Datalog 28 → 40, Prolog 16 → 82, both with checks off and on |

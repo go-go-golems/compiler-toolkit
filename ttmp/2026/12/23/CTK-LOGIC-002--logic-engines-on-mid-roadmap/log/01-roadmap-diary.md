@@ -197,7 +197,7 @@ Part B and the merge of both Prolog parts came back finished. I read the compile
 
 ### What I did
 
-- `scripts/05-iso-goals.mjs`: 58 goals whose outcome follows from the standard, on the interpreter, Wasm and native code. No difference.
+- `scripts/05-iso-goals.mjs`: 58 goals on the interpreter, Wasm and native code. 54 have an outcome that follows from the standard, and all 54 agree. The other four are only printed, and I looked at them. Two with long loops do not run on the interpreter. (Corrected 2026-12-24: this entry first claimed all 58.)
 - Merged `ctk/prolog-001` (`efb4b95`). One conflict, in the test counts of `.gate.d/10-suites-packages.ts`: both new counts are kept.
 - On the merged tree: Prolog's type check and 82 of 82 with checks off, Datalog 40 of 40 in both modes, `npm run rv32` 11 of 11, `tools/gate` 292 of 292. Prolog with checks on ran in the lane before the merge, and runs again in the gate.
 

@@ -27,7 +27,7 @@ export const strategies = {
   delta: new Strategy('delta', ({ atom, view, key }) => view === 'delta' ? Infinity
     : key.length + (key.length && atom.predicate.input ? .5 : 0)).doc({
     summary: 'Begin with the new rows. Then prefer the most bound columns, and an input relation on a tie.',
-    detail: 'An update costs what it adds. A first evaluation can visit more rows than with `indexed`.',
+    detail: 'An update reads little more than the matches of its new rows. A first evaluation can visit more rows than with `indexed`.',
   }),
 };
 

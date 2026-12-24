@@ -82,7 +82,7 @@ Inspecting a handle or requesting help runs no compiler stage. A strategy callba
 | `indexed` | The most bound columns |
 | `source` | The order of the source |
 
-With `delta` an update costs what it adds. In a graph with 105,376 paths, one more edge visits 328 rows, and 106,357 with `indexed`. A first evaluation can be dearer: up to 41% more visited rows in four larger programs that we measured, and four times as many in a small one whose rule has a constant that few rows match. If you evaluate a program once, compare it with `indexed`. The choice never changes a result.
+With `delta` an update reads little more than the matches that its new rows take part in, however large the relations are. In a graph with 105,376 paths, one more edge visits 328 rows, and 106,357 with `indexed`. A first evaluation can be dearer: up to 41% more visited rows in four larger programs that we measured, and four times as many in a small one whose rule has a constant that few rows match. If you evaluate a program once, compare it with `indexed`. The choice never changes a result.
 
 Setting another strategy invalidates `plans` and `program`. Previously opened instances keep their original plans.
 

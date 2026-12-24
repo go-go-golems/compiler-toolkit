@@ -59,7 +59,7 @@ To brief an agent, give it the package below, the guide sections it names, the r
 | --- | --- | --- | --- | --- |
 | Medium | 1 | D1 | §4, §6 | Yes, agreed on 1,600 batches. Growing a full relation was not tried |
 
-**Goal.** An open program in Mid takes batches of facts, and each batch costs what it adds.
+**Goal.** An open program in Mid takes batches of facts, and the cost of a batch follows the matches that its new rows take part in, not the size of the relations.
 
 **Files.** `apps/datalog/src/mid.ts` (`lower`, `evaluate`), `test/mid.test.ts`
 

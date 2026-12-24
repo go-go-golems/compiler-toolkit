@@ -115,6 +115,8 @@ export const OPS: Record<string, OpDesc> = {
   gload: { args: 0, attrs: { off: 'int', ty: 'str', ind: 'bool', add: 'int' }, cls: v => LOAD_OPS[v.attrs.ty].cls, effect: true },
   gstore: { args: 1, attrs: { off: 'int', ty: 'str', ind: 'bool', add: 'int' }, cls: null, effect: true },
   ctxaddr: { args: 0, attrs: { off: 'int' }, cls: 'x' }, // s9 + off
+  codeaddr: { args: 0, attrs: { case: 'int' }, cls: 'x' }, // the code address of this case of the function's jreg
+  codeof: { args: 1, attrs: { tab: 'str', size: 'int' }, cls: 'x' }, // that of the function at an index of a code table
   // calls: arguments precolored (a0-a7, fa0-fa7) or stored with outarg; results read with resreg/resload right after
   call: { args: '*', attrs: { sym: 'str' }, cls: null, clobbers: CALLER_SAVED, effect: true }, // a function of the module, a helper or a runtime function
   calli: { args: '*', attrs: { k: 'int' }, cls: null, clobbers: CALLER_SAVED, effect: true }, // import k (through its function object)
@@ -134,6 +136,11 @@ export const OPS: Record<string, OpDesc> = {
   // terminators (jump, switch, ret come from tk.frag.edges)
   brc: { args: '*', attrs: { cc: 'str' }, cls: null, terminator: true }, // b<cc> a, b → then
   brc0: { args: '*', attrs: { cc: 'str' }, cls: null, terminator: true }, // b<cc> a, zero → then
+  // tail calls: arguments precolored as a call's, the frame given back, and a jump. tailjmpr: [index, args…] through the
+  // code table `tab`, `size` to test the index against (common/tables.ts); without `tab`, [codeof address, args…]
+  tailjmp: { args: '*', attrs: { sym: 'str' }, cls: null, terminator: true },
+  tailjmpr: { args: '*', attrs: { tab: 'str?', size: 'int?' }, cls: null, terminator: true },
+  jreg: { args: '*', attrs: { cases: 'any' }, cls: null, terminator: true }, // jr a: to the edge whose code address a is
   trapc: { args: 0, attrs: { code: 'int' }, cls: null, terminator: true }, // trap with a code
 };
 

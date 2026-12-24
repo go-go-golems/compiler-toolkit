@@ -28,7 +28,10 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { WasmRv32 } from './legal/ir.ts';
+import { UnsupportedError } from '@go-go-golems/ctk-mid';
 import type { ModuleMeta } from '@go-go-golems/ctk-mid';
+import { mostOf } from '../common/tables.ts';
+import type { CodeTables } from '../common/tables.ts';
 import { CTX32, RT, TRAP } from './abi.ts';
 import type { Layout32 } from './abi.ts';
 import { ARG_CLASS, FARGS, RV32, XARGS, clsOf } from './ir.ts';
@@ -94,6 +97,8 @@ export interface SelectContext {
   layout: Layout32;
   /** the assembler symbol of function index i (defined functions only) */
   sym(i: number): string;
+  /** how indirect tail calls find their targets */
+  codes: CodeTables;
   /** memory 0's declared minimum in bytes (0 without a memory) */
   minBytes: number;
   /** the bounds-check optimization ran (opt/checks.ts): an access need not have its check in its block */
@@ -192,7 +197,15 @@ export function makeSelect(ctx: SelectContext) {
     const cases: number[] = v.attrs.cases;
     b.switch(args[0], cases.map((k, i) => [k, es[i]]), es[es.length - 1]);
   });
-  op('ret', (v, b, args) => void b.ret(...args));
+  op('goto', (v, b, args, bmap) => void b.branch('jreg', [args[0]], edges(v, args, bmap), { cases: v.attrs.cases }));
+  op('goto.label', (v, b) => b.codeaddr({ case: v.attrs.case }));
+  // tail calls: a tail.call and the ret after it are one terminator, which has the arguments in their registers
+  const transfers = new Map<object, (b: B) => void>();
+  op('ret', (v, b, args) => {
+    const transfer = transfers.get(v.block!);
+    if (transfer) transfer(b);
+    else b.ret(...args);
+  });
   op(['unreachable', 'trap'], (v, b) => void b.trapc({ code: TRAP.unreachable }));
   op('trap_if', (v, b, [lc]) => {
     const code = TRAP_CODE[v.attrs.msg];
@@ -448,6 +461,34 @@ export function makeSelect(ctx: SelectContext) {
     const n = args.length - 1;
     const [c, rs] = call(b, 'callr', { table: v.attrs.table, sig: v.attrs.sig }, args.slice(0, n), argClasses(v, n), tyClasses(v.attrs.ty), args[n]);
     return callValue(c, rs);
+  });
+  /** the arguments of a tail call in their registers: the caller's own stack arguments are no place for others */
+  const tailArgs = (b: B, v: V, args: V[]): V[] => {
+    if (v.block!.terminator?.kind !== 'ret') throw new Error(`select-rv32: ${v.fn.name}: ${v.kind} is not followed by a ret`);
+    const at = assign(argClasses(v, args.length));
+    if (at.some(l => typeof l === 'number')) throw new UnsupportedError(`${v.fn.name}: a tail call on RV32 passes its arguments in registers, and these do not fit`);
+    return at.map((l, i) => fixed(b, args[i], l as string));
+  };
+  op('tail.call', (v, b, args) => {
+    const f = v.attrs.func;
+    if (f < layout.nImportFuncs) throw new UnsupportedError(`${v.fn.name}: a tail call of an imported function on RV32`);
+    transfers.set(v.block!, out => void out.tailjmp(...tailArgs(out, v, args), { sym: ctx.sym(f) }));
+  });
+  const tailIndirect = (v: V, args: V[], through: () => object | null): void => {
+    const n = args.length - 1, via = through();
+    if (!via) throw new UnsupportedError(`${v.fn.name}: an indirect tail call on RV32 goes through a table of the module's own functions that never changes`);
+    transfers.set(v.block!, out => {
+      const x = out.copy(args[n]);
+      out.tailjmpr(x, ...tailArgs(out, v, args.slice(0, n)), via);
+    });
+  };
+  op('tail.call_indirect', (v, b, args) => tailIndirect(v, args, () => ctx.codes.through(v.attrs.table, v.attrs.sig, mostOf(v.args[args.length - 1]))));
+  // by address (mid's goto.ts)
+  op('tail.goto', (v, b, args) => tailIndirect(v, args, () => ctx.codes.of(v.attrs.table, v.attrs.sig) && {}));
+  op('tail.label', (v, b, [i]) => {
+    const via = ctx.codes.label(v.attrs.table, v.attrs.sig);
+    if (!via) throw new UnsupportedError(`${v.fn.name}: tail.label on RV32 reads a table of the module's own functions that never changes`);
+    return b.codeof(i, via);
   });
   op('helper', (v, b, args) => {
     const [c, rs] = call(b, 'call', { sym: v.attrs.sym }, args, argClasses(v, args.length), tyClasses(v.attrs.ty));

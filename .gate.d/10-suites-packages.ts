@@ -59,8 +59,9 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/scheme', expect: { 'checks-off': at(100), 'checks-on': at(100) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/jvm', expect: { 'checks-off': at(5), 'checks-on': at(5) } },
   { ws: 'packages/jvm', expect: { 'checks-off': at(7), 'checks-on': at(7) } },
-  // meanings of ops (mid's words) and the checks of rules, lowerings and passes; its guides' examples are tests too
-  { ws: 'packages/meaning', expect: { 'checks-off': at(56), 'checks-on': at(56) }, minutes: 0.5 },
+  // meanings of ops (mid's words) and the checks of rules, lowerings and passes; its guides' examples are tests too, and
+  // those of mid's guides to computed goto. CTK-GOTO-001: its interpreters on four engines, native code among them
+  { ws: 'packages/meaning', expect: { 'checks-off': at(70), 'checks-on': at(70) }, minutes: 0.5, inputs: { paths: ['packages/mid/docs/**'], tools: NATIVE_TOOLS }, typecheck: {} },
   { ws: 'apps/scx', expect: { 'checks-off': at(4), 'checks-on': at(4) }, inputs: { tools: ['node', 'cc'] } },
   { ws: 'apps/elixir', expect: { 'checks-off': at(26), 'checks-on': at(26) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/evm', expect: { 'checks-off': at(27), 'checks-on': at(27) }, arch: ['x64', 'arm64'] },

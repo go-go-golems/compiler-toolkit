@@ -24,6 +24,8 @@ test('builders, attributes and meanings are typed', () => {
     expect<Equal<typeof attrs, { by: number }>>();
     return i32.rotl(x, attrs.by);
   });
+  const spec = means({ wordAttrs: true, attrs: { value: 'i32' } }, (_, __, { value }) => value);
+  expect<Equal<typeof spec.wordAttrs, boolean | undefined>>();
   // @ts-expect-error Wasm has no i32.power
   means({ args: 2 }, ({ i32 }, [x, y]) => i32.power(x, y));
   // @ts-expect-error clz takes one argument

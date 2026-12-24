@@ -13,6 +13,7 @@
 // by itself, for any split type T:
 //   - parameters, block parameters, edge arguments, `ret` operands: flattened (a T becomes its words);
 //   - `call`, `call_indirect`, `helper`: arguments flattened, results expanded (`ty` rewritten), a proj per result;
+//     the tail calls: arguments flattened;
 //   - `select` of a T: a select per word; `T.const`: two i32.const (i64, f64); `global.get`/`global.set` of a T
 //     global: global.get_pair / global.set_pair (i64, f64), global.get_v128 / global.set_v128; `T.load` / `T.store`:
 //     pair.load / pair.store (i64, f64);
@@ -52,6 +53,7 @@ export interface SplitSpec {
 }
 
 const CALLS = new Set(['call', 'call_indirect', 'helper']);
+const TAIL_CALLS = new Set(['tail.call', 'tail.call_indirect', 'tail.goto']);
 /** the result types of a value with several results */
 function tupleTypes(v: AnyValue): string[] {
   if (CALLS.has(v.kind)) return (v.attrs.ty as string).split(',');
@@ -168,6 +170,9 @@ function rebuild(f: any, out: AnyModule, spec: SplitSpec, keepOrigins: boolean):
         );
         return;
       }
+      case 'goto':
+        b.branch('goto', [one(v.own[0])], edges.map((_: unknown, i: number) => edge(i)), { cases: v.attrs.cases });
+        return;
       case 'ret':
         b.ret(...flatArgs(v.args));
         return;
@@ -260,7 +265,7 @@ function rebuild(f: any, out: AnyModule, spec: SplitSpec, keepOrigins: boolean):
         continue;
       }
       const c = spec.cases[v.kind] as Case | undefined;
-      const r = c ? c(v, b, cx) : CALLS.has(v.kind) ? callLike(v, b) : (generic(v, b) ?? copy(v, b));
+      const r = c ? c(v, b, cx) : CALLS.has(v.kind) ? callLike(v, b) : TAIL_CALLS.has(v.kind) ? (b[v.kind](...flatArgs(v.args), { ...v.attrs }), []) : (generic(v, b) ?? copy(v, b));
       if (v.type === 'tuple' && (c || CALLS.has(v.kind) || r.length !== 1)) {
         // one list per result: as many values as each result's type has parts
         const per: AnyValue[][] = [];

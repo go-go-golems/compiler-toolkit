@@ -38,6 +38,7 @@ import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/comp
 import { typedParams, ARG_TYPE, COLD } from '../ir.ts';
 import type { ValType } from '../module.ts';
 import { directCall, tailCall } from '../functions.ts';
+import { hasGoto } from '../goto.ts';
 import { copyTerminator, copyValue } from './util.ts';
 
 type V = AnyValue;
@@ -247,6 +248,10 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
       const candidate = self ? body : snapshot(g);
       if (candidate.blocks.some(b => candidate.values.get(b)!.some(tailCall))) {
         if (always) refuse(g, 'its body contains a tail call');
+        continue;
+      }
+      if (hasGoto(g)) {
+        if (always) refuse(g, 'its body contains a computed goto');
         continue;
       }
       copies.push(copyCallee(f, c, g, candidate));

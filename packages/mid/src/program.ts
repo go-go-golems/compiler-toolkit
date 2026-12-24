@@ -74,10 +74,12 @@ export function describeModule(ir: ModuleOf<MidIR>, d: Description): WasmModule 
 
 export interface ProgramOptions extends Layout {
   features?: Features;
+  /** a Mid of the front end's own (`createMid().use(…)`), such as one with computed goto (goto.ts); default: standard Mid */
+  ir?: { module(): unknown };
 }
 
 export class ProgramBuilder extends FunctionTypes {
-  readonly ir = Mid.module();
+  readonly ir: ModuleOf<MidIR>;
   readonly imports: { module: string; name: string }[] = [];
   readonly table: string[] = [];
   readonly datas: Description['datas'] = [];
@@ -91,6 +93,7 @@ export class ProgramBuilder extends FunctionTypes {
 
   constructor(opts: ProgramOptions = {}) {
     super();
+    this.ir = (opts.ir ?? Mid).module() as ModuleOf<MidIR>;
     this.features = opts.features ?? WASM3;
     this.layout = opts;
   }

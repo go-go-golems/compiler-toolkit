@@ -7,7 +7,8 @@
 
 import { Fn, tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Block } from '@go-go-golems/compiler-toolkit';
-import { entering, typesOf } from './flow.ts';
+import { computing, endOf, entering, typesOf } from './flow.ts';
+import { meaningOf, onNumbers } from './means.ts';
 import { meet } from './range.ts';
 import type { Range } from './range.ts';
 import { ranges } from './ranges.ts';
@@ -62,8 +63,12 @@ export function compare(before: Code, after: Code, options: CompareOptions = {})
   const types = parametersOf(before);
   // with loops: try to show that the two stay in step for any number of turns, before counting turns
   if (!loopy(before) || !loopy(after)) return attemptAt(options);
-  const matched = attemptAt(options, pairLoops(before as Fn<any>, after as Fn<any>));
+  const loops = [before, after] as [Fn<any>, Fn<any>];
+  let matched = attemptAt(options, pairLoops(...loops));
   if (matched.verdict === 'equal') return matched;
+  const again = attemptAt(options, pairLoops(...loops, sameValues(...loops)));
+  if (again.verdict === 'equal') return again;
+  if (/their loops$/.test((matched as { reason?: string }).reason ?? '')) matched = again;
   const r = attemptAt(options);
   if (r.verdict === 'unknown' && matched.verdict === 'unknown') return { verdict: 'unknown', reason: `${r.reason} (${matched.reason})` };
   return r;
@@ -224,13 +229,10 @@ const unequal = (T: Terms, xs: Term[], ys: Term[]): Term =>
  * its name and a parameter's origin is the one it copies. Otherwise they go by their order. Two parameters with one name
  * are equal as long as the functions are in step, so what the ranges of either say holds for both.
  */
-function pairLoops(before: Fn<any>, after: Fn<any>): [LoopNames, LoopNames] {
-  const headsOf = (fn: Fn<any>) => {
-    const { all } = fn.get(tk.std.loops);
-    return fn.get(tk.std.depthFirst).rpo.filter(b => all.some(l => l.header === b));
-  };
+function pairLoops(before: Fn<any>, after: Fn<any>, guess?: Pairs): [LoopNames, LoopNames] {
   const [ours, theirs] = [headsOf(before), headsOf(after)], known = new Map(ours.map(b => [b.name, b]));
-  const byName = theirs.every(b => known.has(b.name)), partner = new Map(theirs.map((b, k) => [b, byName ? known.get(b.name) : ours[k]]));
+  const byName = theirs.every(b => known.has(b.name));
+  const partner = guess?.heads ?? new Map(theirs.map((b, k) => [b, byName ? known.get(b.name) : ours[k]]));
   const names = new Map<AnyValue, { name: string; range: Range }>(), [r, s] = [before.get(ranges), after.get(ranges)];
   ours.forEach((b, k) => entering(b).forEach((p, i) => names.set(p, { name: `loop ${k} value ${i}`, range: r.of(p, b) })));
   theirs.forEach((b, k) => {
@@ -238,7 +240,8 @@ function pairLoops(before: Fn<any>, after: Fn<any>): [LoopNames, LoopNames] {
     const copied = params.map(p => p.origin()[0] as AnyValue);
     const byOrigin = copied.some(o => from.includes(o));
     params.forEach((p, i) => {
-      const o = byOrigin ? copied[i] : from[i], same = o && from.includes(o) ? names.get(o)! : undefined, range = s.of(p, b);
+      const o = guess ? guess.values.get(p) : byOrigin ? copied[i] : from[i];
+      const same = o && from.includes(o) ? names.get(o)! : undefined, range = s.of(p, b);
       if (same) same.range = meet(same.range, range) ?? range;
       names.set(p, same ?? { name: `loop ${k} value ${i} of the second`, range });
     });
@@ -250,6 +253,75 @@ function pairLoops(before: Fn<any>, after: Fn<any>): [LoopNames, LoopNames] {
     { head: b => name(partner.get(b), `a loop of the second, ${b.name}`), value },
   ];
 }
+const headsOf = (fn: Fn<any>): Block<any>[] => {
+  const { all } = fn.get(tk.std.loops);
+  return fn.get(tk.std.depthFirst).rpo.filter(b => all.some(l => l.header === b));
+};
+
+/** which loop of the first a loop of the second belongs to, and which of its parameters is which: no two the same one */
+interface Pairs {
+  heads: Map<Block<any>, Block<any> | undefined>;
+  values: Map<AnyValue, AnyValue>;
+}
+/**
+ * A guess for functions that carry the same values in another order, as a code generator's loop does: both run on some
+ * inputs, and what takes the same values, turn by turn, belongs together. The proof does not rely on it: a wrong guess
+ * only leaves the comparison open.
+ */
+function sameValues(before: Fn<any>, after: Fn<any>): Pairs {
+  const pick = random(3), types = parametersOf(before);
+  const samples = Array.from({ length: 12 }, (_, k) => types.map(t => carried(t, k < 8 ? pick(12) : (sample(t, pick) as number))));
+  const [ours, theirs] = [before, after].map(fn => {
+    const seen = new Map<unknown, string[]>(headsOf(fn).flatMap(b => [b, ...entering(b)].map(x => [x, []])));
+    for (const xs of samples) {
+      let turns = 40; // of all loops together: the two may take a different number of steps for one
+      follow(fn, xs, (b, at) => {
+        if (!seen.has(b)) return true;
+        seen.get(b)!.push('.');
+        for (const p of entering(b)) seen.get(p)!.push(String(at.get(p)));
+        return --turns > 0;
+      });
+      for (const said of seen.values()) said.push('|');
+    }
+    return new Map([...seen].map(([x, said]) => [x, said.join(' ')]));
+  });
+  const heads: Pairs['heads'] = new Map(), values: Pairs['values'] = new Map(), free = new Set(headsOf(before));
+  for (const b of headsOf(after)) {
+    const shared = (h: Block<any>) => entering(b).filter(p => entering(h).some(q => ours.get(q) === theirs.get(p))).length;
+    const [mine] = [...free].filter(h => ours.get(h) === theirs.get(b)).sort((x, y) => shared(y) - shared(x));
+    heads.set(b, mine);
+    if (!mine) continue;
+    free.delete(mine);
+    const left = new Set(entering(mine));
+    for (const p of entering(b)) {
+      const q = [...left].find(x => ours.get(x) === theirs.get(p));
+      if (q) values.set(p, q), left.delete(q);
+    }
+  }
+  return { heads, values };
+}
+/** run a function by its meanings while `see` says so, block by block, until it ends, traps, or meets what has no meaning */
+function follow(fn: Fn<any>, inputs: Carried[], see: (b: Block<any>, at: Map<AnyValue, Carried>) => boolean, fuel = 20_000): void {
+  const at = new Map((fn.params as AnyValue[]).map((p, i) => [p, inputs[i]]));
+  for (let b: Block<any> = fn.entry; see(b, at); ) {
+    for (const v of computing(b)) {
+      const o = meaningOf(v.op);
+      if (!o || --fuel < 0) return;
+      try {
+        at.set(v, onNumbers(o, v.args.map((a: AnyValue) => at.get(a)!), v.attrs));
+      } catch {
+        return;
+      }
+    }
+    const end = endOf(b);
+    if (!('ways' in end) || --fuel < 0) return;
+    const taken = end.ways.find(({ when }) => !when || ('yes' in when ? !!at.get(when.on) === when.yes : !('is' in when) || when.is === at.get(when.on)))!;
+    const given = taken.gives.map(([to, from]) => [to, at.get(from)!] as const);
+    for (const [to, x] of given) at.set(to, x);
+    b = taken.to;
+  }
+}
+
 /** whether two functions could leave step at a loop: get there on other inputs, or with other values for what they share */
 function headsDiffer(T: Terms, f: Outcome, g: Outcome): Term[] {
   const never: Pass = { when: T.no, values: new Map(), memory: '' };

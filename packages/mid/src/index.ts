@@ -38,6 +38,7 @@ export * from './values.ts';
 export * from './verify.ts';
 export * from './ssa.ts';
 export * from './serial.ts';
+export * from './goto.ts';
 export * from './legalize.ts';
 export * from './opt/ranges.ts';
 export * from './opt/clone.ts';

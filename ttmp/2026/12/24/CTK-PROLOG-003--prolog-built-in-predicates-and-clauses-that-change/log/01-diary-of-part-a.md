@@ -171,7 +171,7 @@ Step 6 of the guide: `bagof/3`, `setof/3`, `forall/2`, `between/3` and the usual
 ### Prompt Context
 **User prompt (summary, from the coordinator):** Step 6 of the design: these predicates, small, tested with the examples of the standard; "a program's own definition wins" for everything that is not in the standard; the cost of programs that make names and call them; a query that is given up during a pause; and who may write the first word of a row, for part B.
 
-**Commit (code):** the commit of this diary entry
+**Commit (code):** 21f7b03
 
 ### What I did
 - 24 predicates in `library.ts`. `EXTRAS` holds those that a program can define itself, with `msort/2` and `print/1`, which are not in the standard either. `prolog.library` says which ones are `replaceable`.
@@ -206,7 +206,7 @@ One `npm test` with checks off and on, random programs for some minutes, planted
 ### Prompt Context
 **User prompt (from the brief):** "At the end: one `npm test` of `apps/prolog` with checks off and on, one minute of random programs, a handful of planted mistakes where the argument is subtle (room, symbols, order), the README, the test counts [...], and one `timing` request on uu for the seven programs."
 
-**Commit (code):** 65de418, and the commit of this diary entry
+**Commit (code):** 65de418 and 33a2b47
 
 ### What I did
 - `batch npm test -w apps/prolog`: 119 tests, 2 failed (below). Then the second half by itself, `TK_CHECKS=1 node … --test test/*.test.ts`: 119 pass.
@@ -232,3 +232,13 @@ One `npm test` with checks off and on, random programs for some minutes, planted
 - `:- use_module(library(lists)).` could be accepted.
 - Escapes such as `0'\n` in `number_chars/2`.
 - A library that is compiled once.
+
+## Step 7: The report for the vault
+
+`Projects/2026/12/24/PROJECT REPORT - CTK-PROLOG-003 Part A - What a compiled Prolog program can still ask about its own terms.md` in the vault go-go-parc, for revision 33a2b47. It is not committed there; that is the coordinator's step. The listings come from `scripts/06-report-values.mjs`.
+
+### What I did
+- Checked the numbers in the text against the code. Four were wrong in my first version: the allowance between two tests of the heap (128 KB), the number of buckets (16,384), the functions behind the goals (22), and the size of a row before this ticket (four words).
+
+### What was tricky to build
+- (nothing)

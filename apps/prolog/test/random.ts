@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
-import { answers, compile, engines, optimize, Uncaught } from '../src/index.ts';
+import { answers, compile, engines, optimize, readProgram, Uncaught, writeq } from '../src/index.ts';
 import type { Clause, Options, Term, Var } from '../src/index.ts';
 import { cmp, con } from '../src/cells.ts';
 import { vars } from '../src/clauses.ts';
-import { hasCycle, reference, show, text } from './reference.ts';
+import { small } from './conform.ts';
+import { hasCycle, Prolog, reference, show, text } from './reference.ts';
 import { smaller } from './smaller.ts';
 import type { Program } from './smaller.ts';
-import { library, Prolog, read } from './solve.ts';
-
-const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
 
 /** mulberry32. (seed * 1103515245 + 12345 in doubles loses low bits, and soon repeats 10,466 numbers.) */
 export function numbers(seed: number): () => number {
@@ -131,8 +129,7 @@ const conjunction = (goals: Term[]): Term => goals.length ? goals.reduceRight((y
 /** the goals, and the values of all their variables in one term, because the reference leaves unbound variables out of its answers */
 const collected = (goals: Term[]): Term[] => [...goals, cmp('=', { type: 'var', name: 'R', ref: null }, cmp('r', ...new Set(goals.flatMap(g => [...vars(g)]))))];
 export function written({ clauses, goals }: Program): string {
-  const { writeq } = Prolog, name = { name: (v: Var) => v.name };
-  return [...clauses.map(c => writeq(c.body.length ? cmp(':-', c.head, conjunction(c.body)) : c.head, name) + '.'), '?- ' + writeq(conjunction(goals), name) + '.'].join('\n');
+  return [...clauses.map(c => writeq(c.body.length ? cmp(':-', c.head, conjunction(c.body)) : c.head) + '.'), '?- ' + writeq(conjunction(goals)) + '.'].join('\n');
 }
 const most = 30;
 /** what the textbook's complete system answers, or a reason why there is nothing to compare */
@@ -147,7 +144,7 @@ export function expected(p: Program): string[] | string {
 }
 /** what the compiled program answers, `trap` at the end if the engine stops it, or a reason why there is nothing to compare */
 export function found(p: Program, engine: string, options: Options, optimized: boolean): string[] | string {
-  const c = compile(p.clauses, collected(p.goals), { ...small, ...options, library }), last = (xs: Term[]) => text(xs.slice(-1));
+  const c = compile(p.clauses, collected(p.goals), { ...small, ...options }), last = (xs: Term[]) => text(xs.slice(-1));
   if (optimized) optimize(c);
   const e = engines[engine](c.program, c.at.end);
   try { return answers(c, e, most).map(last); }
@@ -164,7 +161,7 @@ const same = (xs: string[]) => xs.map(x => x.replace(/^error error\((.*),[^,]*\)
 export function compareGoals(engine: string, seed: number, count: number): { compared: number; answers: number; errors: number; skipped: Record<string, number> } {
   const next = numbers(seed), program = sources(next), out = { compared: 0, answers: 0, errors: 0, skipped: {} as Record<string, number> };
   for (let i = 0; i < count; i++) {
-    const { source, goal } = program(), p: Program = { clauses: read(source).clauses, goals: read(`q :- ${goal}.`).clauses[0].body };
+    const { source, goal } = program(), p: Program = { clauses: readProgram(source).clauses, goals: readProgram(`q :- ${goal}.`).clauses[0].body };
     const options = [{}, { heapTop: 'global' }, { index: false }, { shallow: false }][Math.floor(4 * next())] as Options, optimized = next() < .5;
     const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized);
     if (typeof want === 'string' || typeof got === 'string') { out.skipped[got as string] = (out.skipped[got as string] ?? 0) + 1; continue; }

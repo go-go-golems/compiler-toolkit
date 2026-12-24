@@ -4,16 +4,15 @@ import { test } from 'node:test';
 import { prolog } from '../src/index.ts';
 import type { Term } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
-import { ask, TABLE } from './conform.ts';
-import type { Outcome, Row } from './conform.ts';
-import { load, text } from './reference.ts';
+import { ask } from './conform.ts';
+import type { Outcome } from './conform.ts';
+import { load, Prolog, text } from './reference.ts';
+import type { Row } from './reference.ts';
+
+const { TABLE } = Prolog;
 
 /** the questions that have another outcome so far, with the package that will change it */
 const LATER: Record<string, readonly string[]> = {
-  'P3, the other part of this ticket': [
-    'p(X)', 't(X)', 'q(X), !', 'q(X), call(!)', 'call((q(X), !))', '( q(X), X > 1 -> true ; X = 9 )', '( fail -> X = 1 ; q(X) )', '( q(X), X > 5 -> true )', '( q(X), ! ; X = 9 )', 'once(q(X))', '\\+ q(X), X = 7', '\\+ \\+ q(X)',
-    'G = (q(X), X > 1), G', 'call((fail, 1))', 'call((write(a), 1))', 'call(1)', 'call(X)', 'call((fail, call(1)))', '\\+ no_such', 'append(X, [Y], [a, b])', 'append(X, Y, [a])', 'map(size, [7, 50, 300], L)', 'throw(X)', 'no_such(1)',
-  ],
   'P4, errors and findall/3': [
     'findall(X-Y, (q(X), X > 1), L)', 'findall(X, r(5), L)', 'findall(X, q(X), [A|B])', 'findall(X, G, L)', 'findall(X, fail, a)', 'total([3, 4], S)', 'total([3, abc, 4], S)', 'total([3, N, 4], S)',
     'catch(throw(oops), X, true)', 'catch((X = 1, throw(bad(X))), bad(Y), true)', 'catch(throw(a), b, true)', 'catch(member(X, [1, 2]), _, true), X > 1, throw(late)', 'catch(( q(X), X > 1, throw(big) ), big, X = 0)',

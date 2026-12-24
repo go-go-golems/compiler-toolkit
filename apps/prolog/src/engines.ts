@@ -7,7 +7,17 @@ import { nativeInstance } from '@go-go-golems/ctk-run/instance';
 import type { Compiled } from './compile.ts';
 
 /** A compiled program that can run. `start` and `redo` return 1 for an answer, 0 at the end, 2 for an uncaught error. */
-export interface Engine { start(): number; redo(): number; bench(n: number): number; heap(): number; memory(): DataView; close(): void }
+export interface Engine {
+  start(): number;
+  redo(): number;
+  /** the first answer n times over */
+  bench(n: number): number;
+  /** bytes of the heap in use */
+  heap(): number;
+  /** The memory of the run, in which an answer stands. Read the answer before the next `start` or `redo`: a view that is kept shows what comes later. */
+  memory(): DataView;
+  close(): void;
+}
 
 /** Make a program runnable. `bytes`: the size of its memory, `at.end` of the compiled program. */
 export type EngineFactory = (program: MidProgram, bytes: number) => Engine;
@@ -34,7 +44,7 @@ export const engines: Record<string, EngineFactory> = {
 };
 
 const PAGE = 65536;
-/** The memory of another process at this moment. A page of it is copied when it is read for the first time: an answer needs two or three of a thousand. */
+/** The memory of machine code. A page of it is copied when it is read for the first time: an answer needs two or three of a thousand. What the page holds then stays in the view. */
 function paged(bytes: number, copy: (offset: number, length: number) => DataView): DataView {
   const view = new DataView(new ArrayBuffer(bytes)), here = new Set<number>();
   const need = (page: number) => {

@@ -12,7 +12,7 @@ import { verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
 import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
-import { analyse, args, cells, check, checkArithmetic, checkGoals, COMPARE, isCall, isList, keyOf, refusal, TESTS, vars } from './clauses.ts';
+import { analyse, args, cells, check, checkArithmetic, checkGoals, COMPARE, isCall, isList, keyOf, parts, refusal, TESTS, vars } from './clauses.ts';
 import type { Rule } from './clauses.ts';
 import { SourceError } from './errors.ts';
 import { arityOf, goals as goalFunctions, SYM, table } from './goals.ts';
@@ -64,10 +64,9 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   /** Everything that can be wrong with a clause is found here, because here its place in the text is known. */
   function prepare(c: Clause, n: number): Rule {
     const terms = [c.head, ...c.body], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
-    const intern = (t: Term): void => { if (t.type === 'con') constant(t); else if (t.type === 'cmp') { functor(t); t.args.forEach(intern); } };
     try {
       if (4 * words > MARGIN) throw new SourceError(`a clause of ${keyOf(c.head)} can write ${words} cells: more than the heap test keeps free`);
-      terms.flatMap(args).forEach(intern);
+      for (const t of terms.flatMap(args)) for (const x of parts(t)) if (x.type === 'con') constant(x); else if (x.type === 'cmp') functor(x);
       checkArithmetic(c);
     } catch (e) { throw e instanceof SourceError && c.at ? new SourceError(e.message, c.at) : e; }
     return analyse(c, n);

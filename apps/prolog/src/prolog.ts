@@ -8,6 +8,7 @@ import type { Compiled } from './compile.ts';
 import { engines, optimize } from './engines.ts';
 import type { Engine, EngineFactory } from './engines.ts';
 import { Uncaught } from './errors.ts';
+import { SUMMARIES } from './library.ts';
 import type { Options } from './machine.ts';
 import { conjuncts, readGoal, readProgram } from './reader.ts';
 import type { Operator, Operators } from './reader.ts';
@@ -54,7 +55,12 @@ export interface Answers extends IterableIterator<Answer> {
   close(): void;
 }
 
+/** a predicate that every program can call */
+export interface LibraryInfo { readonly summary: string }
+
 export const prolog = {
+  /** What a program can call without defining it, by functor. It cannot define these itself. */
+  library: new Map(Object.entries(SUMMARIES).map(([key, summary]) => [key, { summary }])) as ReadonlyMap<string, LibraryInfo>,
   /** Read a program. A mistake in the text is a SourceError with its place. */
   open(text: string, { engine = 'wasm', plan, compile: options = {} }: OpenOptions = {}): Program {
     const make = typeof engine === 'string' ? engines[engine] : engine;

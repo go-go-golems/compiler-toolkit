@@ -1,9 +1,9 @@
 // The reader against the textbook's, and the place and the words of every error.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Operators, readGoal, readProgram, tokenize } from '../src/reader.ts';
 import { SourceError } from '../src/index.ts';
+import { LIBRARY } from '../src/library.ts';
 import type { Position, Term } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
 import { numbers } from './random.ts';
@@ -11,9 +11,6 @@ import { text } from './reference.ts';
 
 const { Prolog } = globalThis as unknown as { Prolog: any };
 const TABLE: { group: string; goal: string; program?: string }[] = Prolog.TABLE;
-/** the library of package P3, until library.ts brings it */
-const patch = readFileSync(new URL('../../../ttmp/2026/12/23/CTK-PROLOG-001--prolog-from-text-with-call-n-on-every-engine/sources/02-prototype.patch', import.meta.url), 'utf8');
-const LIBRARY = patch.slice(patch.indexOf('+export const LIBRARY')).split('\n').slice(1).map(l => l.slice(1)).join('\n').split('`;')[0];
 const programs = [...new Set([...Object.values(PROGRAMS).map(p => p.p), ...TABLE.map(r => r.program ?? ''), LIBRARY])];
 const goals = [...Object.values(PROGRAMS).map(p => p.q), ...TABLE.map(r => r.goal)];
 

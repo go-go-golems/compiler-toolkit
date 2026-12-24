@@ -25,7 +25,7 @@ export interface Options {
   dynamic?: readonly string[];
   /** note this many calls, for `trace` */
   trace?: number;
-  /** clauses that are compiled with the program, whose names may begin with $ */
+  /** the clauses behind call/N, once/1, throw/1 and so on. Their names may begin with $. Default: library.ts */
   library?: readonly Clause[];
 }
 

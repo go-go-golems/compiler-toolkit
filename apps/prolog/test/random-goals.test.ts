@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { read } from './solve.ts';
+import { readProgram } from '../src/index.ts';
 import { compareGoals, expected, found, written } from './random.ts';
 import { smaller } from './smaller.ts';
 
@@ -11,11 +11,11 @@ for (const [engine, seed, count] of [['mid', 1, 150], ['wasm', 2, 50], ['native'
   });
 
 test('a failing program is made small', () => {
-  const { clauses } = read(`p(1). p(2). p(3).
+  const { clauses } = readProgram(`p(1). p(2). p(3).
     q(X, Y) :- p(X), r(Y, [X, a|_]), \\+ ( X = 2, s(Y) ), t(f(X, g(Y))).
     r(Y, L) :- L = [_|_], ( p(Y), Y > 1, ! ; s(Y) ).
     s(b) :- p(_), call(( p(_), p(_) )).
-    t(_) :- once(p(_)). t(X) :- s(X).`), goals = read('goal :- q(X, Y), p(Z).').clauses[0].body;
+    t(_) :- once(p(_)). t(X) :- s(X).`), goals = readProgram('goal :- q(X, Y), p(Z).').clauses[0].body;
   const least = smaller({ clauses, goals }, p => {        // the "failure": some clause still has a cut inside a choice, and there is an answer
     const run = expected(p);
     return typeof run !== 'string' && run.length > 0 && !run[0].startsWith('error') && / ;.*!|!.* ;|!;|;!/.test(written(p));

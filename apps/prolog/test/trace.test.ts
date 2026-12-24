@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { engines, optimize, trace } from '../src/index.ts';
+import { engines, optimize, prolog, trace } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
-import { build } from './solve.ts';
+import { small } from './conform.ts';
 
 const run = (goal: string, options: Options, { optimized = false, engine = 'wasm', steps = 1 } = {}) => {
-  const { c } = build(':- op(700, xfx, likes).\nann likes tea.\nbob likes milk.\nbob likes tea.\nfirst(G, X) :- ( call(G, X), ! ; X = none ).', goal, options);
+  const c = prolog.open(':- op(700, xfx, likes).\nann likes tea.\nbob likes milk.\nbob likes tea.\nfirst(G, X) :- ( call(G, X), ! ; X = none ).', { compile: { ...small, ...options } }).compile(goal);
   if (optimized) optimize(c);
   const e = engines[engine](c.program, c.at.end);
   try {
@@ -27,7 +27,7 @@ test('a retry has the heap of its choice point, and the log stops when it is ful
 });
 test('without the option there are no notes and no code for them', () => {
   assert.throws(() => run('X likes tea', {}), /compile the program with the option trace/);
-  const words = (options: Options) => build('p(1).', 'p(X)', options).c.program.ir.fns.reduce((n, f) => n + f.size, 0);
+  const words = (options: Options) => prolog.open('p(1).', { compile: options }).compile('p(X)').program.ir.fns.reduce((n, f) => n + f.size, 0);
   assert.equal(words({}), words({ trace: 0 }));
   assert.ok(words({}) < words({ trace: 1 }));
 });

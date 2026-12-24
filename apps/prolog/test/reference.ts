@@ -3,11 +3,20 @@ import { createRequire } from 'node:module';
 import type { Clause, Term, Var } from '../src/index.ts';
 
 createRequire(import.meta.url)('@go-go-golems/ctk-logic-textbook/engines')(9);
+interface System { load(text: string): void; ask(goal: string, opts: { answers: number }): { answers: [string, Term][][]; end: 'stopped' | 'error' | 'no'; error: Term } }
 interface Machine { next(): boolean; values(vars: Var[]): Term[] }
 interface Loaded { clauses: Clause[]; goals: Term[]; vars: Var[]; machine: Machine }
-const { Index, Prolog, L } = globalThis as unknown as {
+export interface Row { group: string; goal: string; expect: string; program?: string }
+export const { Index, Prolog, L } = globalThis as unknown as {
   Index: { load(program: string, query: string, opts?: object): Loaded; Machine: new (clauses: object[], goals: Term[], opts: object) => Machine };
-  Prolog: { canonical(t: Term, opts: { name(v: Var): string }): string };
+  Prolog: {
+    canonical(t: Term, opts: { name(v: Var): string }): string;
+    /** the complete system of Chapter 5 */
+    System: new (opts: { limit: number }) => System;
+    /** the outcome of a goal on that system as a line of text, such as `X = 1 ; X = 2` or `error a` */
+    runner(): (program: string, goal: string) => string;
+    TABLE: readonly Row[];
+  };
   L: { hasCycle(t: Term): boolean; showClause(c: object): string };
 };
 

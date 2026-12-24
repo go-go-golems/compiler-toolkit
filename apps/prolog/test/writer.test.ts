@@ -7,11 +7,11 @@ import type { OperatorType } from '../src/reader.ts';
 import { cmp, con, variable } from '../src/cells.ts';
 import type { Term, Var } from '../src/index.ts';
 import { PROGRAMS } from '../bench/programs.mjs';
-import { TABLE } from './conform.ts';
 import { numbers } from './random.ts';
 import { text } from './reference.ts';
+import type { Row } from './reference.ts';
 
-const { Prolog } = globalThis as unknown as { Prolog: any };
+const { Prolog } = globalThis as unknown as { Prolog: any }, TABLE: readonly Row[] = Prolog.TABLE;
 const named = (v: Var) => v.name;
 const flags = { double_quotes: 'chars' } as const;
 

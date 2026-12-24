@@ -1,12 +1,12 @@
 // Errors that end a run, and terms that are hard to read back.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answers, engines, solutions, Uncaught } from '../src/index.ts';
+import { answers, engines, prolog, solutions, Uncaught } from '../src/index.ts';
 import type { Options } from '../src/index.ts';
+import { ask, small } from './conform.ts';
 import { text } from './reference.ts';
-import { build, solve } from './solve.ts';
 
-const run = (program: string, goal: string, engine = 'wasm', options: Options = {}) => { const { c } = build(program, goal, options); return { c, e: engines[engine](c.program, c.at.end) }; };
+const run = (program: string, goal: string, engine = 'wasm', options: Options = {}) => { const c = prolog.open(program, { compile: { ...small, ...options } }).compile(goal); return { c, e: engines[engine](c.program, c.at.end) }; };
 
 test('throw/1 ends the run with 2 from any depth, and the engine can begin again', () => {
   const program = 'p(1).\np(2).\np(3).\ndeep(0, X) :- throw(found(X, Y, [Y])).\ndeep(N, X) :- N > 0, M is N - 1, deep(M, X), true.';
@@ -24,10 +24,8 @@ test('throw/1 ends the run with 2 from any depth, and the engine can begin again
 });
 
 test('the outcomes of throw/1', () => {
-  assert.equal(solve('', 'X = 1 ; throw(a) ; X = 2'), 'X = 1 ; error a');
-  assert.equal(solve('', 'throw(X)'), 'error error(instantiation_error,_0)');
-  assert.equal(solve('p :- throw(p), q.\nq.', '( p ; true )'), 'error p');
-  assert.equal(solve('p(1).', '\\+ p(2), throw(e(1))'), 'error e(1)');
+  for (const [program, goal, want] of [['', 'X = 1 ; throw(a) ; X = 2', 'X = 1 ; error a'], ['', 'throw(X)', 'error instantiation_error'], ['p :- throw(p), q.\nq.', '( p ; true )', 'error p'], ['p(1).', '\\+ p(2), throw(e(1))', 'error e(1)']])
+    assert.equal(ask(program, goal).got, want);
 });
 
 test('a long list and a deep term are read back, and a term that contains itself is an error', () => {

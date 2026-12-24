@@ -21,12 +21,21 @@ export const keyOf = (t: Term) => t.type === 'cmp' ? `${t.name}/${t.args.length}
 export const args = (t: Term): Term[] => t.type === 'cmp' ? t.args : [];
 export const isList = (t: Term) => t.type === 'cmp' && t.name === '.' && t.args.length === 2;
 export const isCall = (g: Term) => !INLINE.has(keyOf(g));
-export function* vars(t: Term): Generator<Var> {
-  if (t.type === 'var') yield t; else for (const a of args(t)) yield* vars(a);
+/** the term itself and everything inside it, from left to right */
+export function* parts(t: Term): Generator<Term> {
+  for (const rest = [t]; rest.length;) {
+    const next = rest.pop()!;
+    yield next;
+    for (let xs = args(next), i = xs.length; i--;) rest.push(xs[i]);
+  }
 }
+export function* vars(t: Term): Generator<Var> { for (const x of parts(t)) if (x.type === 'var') yield x; }
 /** the cells of a term's blocks: the term itself and everything inside it */
-export const cells = (t: Term): number =>
-  t.type !== 'cmp' ? 0 : t.args.length + (isList(t) ? 0 : 1) + t.args.reduce((n, a) => n + cells(a), 0);
+export function cells(t: Term): number {
+  let n = 0;
+  for (const x of parts(t)) if (x.type === 'cmp') n += x.args.length + (isList(x) ? 0 : 1);
+  return n;
+}
 
 /** Why a program cannot define this predicate, or undefined. */
 export const refusal = (key: string): string | undefined =>
@@ -46,7 +55,7 @@ export function check(clauses: readonly Clause[]): void {
 export function checkGoals(goals: readonly Term[], at?: Position): void {
   for (const g of goals) {
     if (!isBody(g)) throw new SourceError('a number cannot be a goal', at);
-    for (const t of inside(g).flatMap(g => [g, ...expressions(g).flatMap(parts)])) if (keyOf(t).startsWith('$')) throw new SourceError(`${keyOf(t)}: ${refusal('$')}`, at);
+    for (const t of inside(g).flatMap(g => [g, ...expressions(g).flatMap(e => [...parts(e)])])) if (keyOf(t).startsWith('$')) throw new SourceError(`${keyOf(t)}: ${refusal('$')}`, at);
   }
 }
 /** Refuse arithmetic that has no code. */
@@ -57,7 +66,6 @@ export function checkArithmetic({ body }: Clause): void {
   };
   body.flatMap(expressions).forEach(expression);
 }
-const parts = (t: Term): Term[] => [t, ...args(t).flatMap(parts)];
 /** the constructs that a cut reaches through, up to the clause around them */
 const OPEN = new Set([',/2', ';/2', '->/2']);
 /** Can the term be run as a goal? A number inside a control construct is found here, a variable is a goal for later. */

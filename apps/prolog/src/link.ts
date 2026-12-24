@@ -2,8 +2,10 @@
 // about the code that is made from them.
 import { cmp, con, variable } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
-import { args, isCall, keyOf, plain, vars } from './clauses.ts';
+import { args, isCall, keyOf, parts, plain, vars } from './clauses.ts';
+import { LIBRARY } from './library.ts';
 import type { Options } from './machine.ts';
+import { readProgram } from './reader.ts';
 
 export interface Linked {
   /** the query as a clause `$query`, what it calls, and so on, in the order in which they were reached. No body has a control construct */
@@ -16,15 +18,18 @@ export interface Linked {
   readonly unknown: ReadonlySet<string>;
 }
 
+let read: readonly Clause[] | undefined;
+/** the clauses of library.ts, read when they are needed for the first time */
+export const library = (): readonly Clause[] => read ??= readProgram(LIBRARY).clauses;
 export const split = (key: string) => { const i = key.lastIndexOf('/'); return { name: key.slice(0, i), arity: Number(key.slice(i + 1)) }; };
 
-export function link(clauses: readonly Clause[], goals: readonly Term[], { library = [], dynamic = [] }: Pick<Options, 'library' | 'dynamic'> = {}): Linked {
+export function link(clauses: readonly Clause[], goals: readonly Term[], { library: standard = library(), dynamic = [] }: Pick<Options, 'library' | 'dynamic'> = {}): Linked {
   const query = [...new Set(goals.flatMap(g => [...vars(g)]))].filter(v => !v.name.startsWith('_'));
   const $query = cmp('$query', ...query), sources = new Map<string, Clause[]>(dynamic.map(key => [key, []]));
   const source = (c: Clause) => { const key = keyOf(c.head), list = sources.get(key); if (list) list.push(c); else sources.set(key, [c]); };
   clauses.forEach(source);
   const program = new Set(sources.keys());                // a definition of the program replaces that of the library
-  library.filter(c => !program.has(keyOf(c.head))).forEach(source);
+  standard.filter(c => !program.has(keyOf(c.head))).forEach(source);
   source({ head: $query, body: [...goals] });
 
   const predicates = new Map<string, Clause[]>(), unknown = new Set<string>(), work: string[] = [];
@@ -34,10 +39,11 @@ export function link(clauses: readonly Clause[], goals: readonly Term[], { libra
   const callable = new Set<string>(), named = new Set<string>(), keys = new Map<string, string[]>();
   for (const key of sources.keys()) { const { name } = split(key); keys.set(name, [...keys.get(name) ?? [], key]); }
   const offer = (name: string) => { if (callable.size && !name.startsWith('$')) for (const key of keys.get(name) ?? []) { callable.add(key); reach(key); } };
-  const mention = (t: Term): void => {
-    const name = t.type === 'cmp' ? t.name : t.type === 'con' && typeof t.value === 'string' ? t.value : undefined;
-    if (name !== undefined && !named.has(name)) { named.add(name); offer(name); }
-    args(t).forEach(mention);
+  const mention = (term: Term): void => {
+    for (const t of parts(term)) {
+      const name = t.type === 'cmp' ? t.name : t.type === 'con' ? t.value : undefined;
+      if (typeof name === 'string' && !named.has(name)) { named.add(name); offer(name); }
+    }
   };
   /** the goal as it is compiled */
   const follow = (g: Term): Term => {

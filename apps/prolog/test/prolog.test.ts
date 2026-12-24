@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { engines, optimize, prolog, solutions, SourceError, Uncaught, writeq } from '../src/index.ts';
+import { engines, optimize, prolog, readGoal, solutions, SourceError, Uncaught, writeq } from '../src/index.ts';
 import type { EngineFactory } from '../src/index.ts';
+import type { Cmp } from '../src/cells.ts';
 
 const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
 const LIKES = `
@@ -71,6 +72,17 @@ test('machine code: an answer copies the pages that it stands on, and no more', 
   assert.deepEqual(run.query('p(X)').all(3).map(String), ['X = 0', 'X = 1', 'X = 2']);
   const { bindings } = run.query('long(3000, L), long(20000, _)').first()!;          // 24 KB, in a memory of 104 MB
   assert.match(writeq(bindings.get('L')!), /^\[3000,2999,.*,2,1\]$/);
+});
+
+test('a long list is read back, written, and read as a goal', () => {
+  const program = prolog.open('long(N, [N,_|L]) :- N > 0, !, M is N - 1, long(M, L).\nlong(0, []).'), answer = program.query('long(10000, L)').first()!;
+  let n = 0;
+  for (let l = answer.bindings.get('L')!; l.type === 'cmp'; l = l.args[1]) n++;
+  assert.equal(n, 20000);
+  assert.match(String(answer), /^L = \[10000,_A,9999,_B,.*,1,_[A-Z]+\d*\]$/);
+  const { args: [, list] } = readGoal(String(answer)) as Cmp;
+  assert.equal(writeq(list), writeq(answer.bindings.get('L')!));
+  assert.throws(() => program.query(`X = 1, ${answer}`).first(), /a clause of \$query\/2 can write \d+ cells: more than the heap test keeps free/);    // no text can hold it
 });
 
 test('looking at a program compiles nothing', () => {
@@ -144,7 +156,7 @@ test('mistakes in a text are reported before anything is compiled', () => {
   assert.throws(() => program.compile('X likes'), at(1, 8));
   assert.equal(count.made, 0);
 });
-test('a number as a goal is reported when the goal is read', { todo: 'check refuses numbers as goals in part B' }, () => {
+test('a number as a goal is reported when the goal is read', () => {
   const program = prolog.open(LIKES, { compile: small });
   assert.throws(() => program.query('X likes tea, 1'), SourceError);
   assert.throws(() => prolog.open('p :- q, 1.'), SourceError);

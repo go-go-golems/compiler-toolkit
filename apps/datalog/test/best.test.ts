@@ -6,7 +6,7 @@ import { Constants, LEAST, MOST } from '../src/constants.ts';
 import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase } from '../src/mid.ts';
 import { compile, databases, message, text } from './directed.ts';
-import { endless, origins, shortest } from './endless.ts';
+import { endless, lines, origins, shortest } from './endless.ts';
 import { random } from './random.ts';
 import { attempts, matches } from './updates.ts';
 
@@ -256,4 +256,9 @@ test('random graphs: each value is the sum of the value it comes from and a weig
 test('random graphs, all distances: those of three loops, through batches that add and remove edges', () => {
   const done = shortest(47, 60);
   assert.ok(done['negative weights'] > 200 && done.better > 200 && done.removed > 200, JSON.stringify(done));
+});
+
+test('random graphs that improve for hundreds of rounds in relations that take turns: the values of Bellman and Ford', () => {
+  const done = lines(53, 12);
+  assert.ok(done['over 64 rounds'] > 5 && done['over 128'] > 2 && done.endless > 1, JSON.stringify(done));
 });

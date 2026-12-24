@@ -160,13 +160,15 @@ export class IR<S extends Shape = BaseShape> extends Documented {
     self._defineOp('param', { attrs: { index: 'int' } });
     return self;
   }
-  /** define an op: { args: count | '*', attrs: { name: type }, eval(args, attrs, ctx), effect, terminator, … } */
+  /** define an op: { args: count | '*', attrs: { name: type }, eval(args, attrs, ctx, v), effect, terminator, … } */
   op<const N extends string, const A extends AttrDecl = {}, const C extends number | '*' = 0>(
     name: N,
     spec: OpSpec<A, C> & { attrs?: NoReservedAttrs<A> } = {},
   ): IR<WithOp<S, N, { args: C; attrs: A }>> {
     if (typeof name !== 'string' || !/^[A-Za-z_][\w.]*$/.test(name))
       throw new TypeError(`op name ${describe(name)} is not an identifier`);
+    if (name in Builder.prototype)
+      throw new TypeError(`op name '${name}' is a method of the builder, so b.${name}(…) would not make this op: choose another name`);
     if (this.registry.has(name)) throw new TypeError(`${this.name} already has op '${name}': use .extend('${name}', { … })`);
     this._defineOp(name, spec as OpSpec);
     return this as any;
@@ -185,7 +187,7 @@ export class IR<S extends Shape = BaseShape> extends Documented {
         throw new TypeError(`op ${name}: attr '${a}' would hide the value member '${a}'`);
     }
     if (spec.eval !== undefined && typeof spec.eval !== 'function')
-      throw new TypeError(`op ${name}: eval is a function (args, attrs, ctx) => value, got ${describe(spec.eval)}`);
+      throw new TypeError(`op ${name}: eval is a function (args, attrs, ctx, v) => value, got ${describe(spec.eval)}`);
     const op = new Op(this, name, spec);
     this.registry.set(name, op);
     if (name !== 'param' && !(name in Builder.prototype))
@@ -237,7 +239,7 @@ export class IR<S extends Shape = BaseShape> extends Documented {
       if (memo.has(x)) return memo.get(x);
       const f = x.op.spec.eval;
       if (!f) throw new TkError(`${this.name} op '${x.kind}' has no eval: give it one to run it`);
-      const r = f(x.args.map(go), x.attrs as any, ctx);
+      const r = f(x.args.map(go), x.attrs as any, ctx, x as any);
       memo.set(x, r);
       return r;
     };

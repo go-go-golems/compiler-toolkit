@@ -1,0 +1,30 @@
+== test/compile.test.ts, first version of the prototype
+✖ failing tests:
+
+test at test/compile.test.ts:149:1
+✖ for a small signal, a stage is linear around its rest (5973.787318ms)
+  AssertionError [ERR_ASSERTION]: two field-effect stages: 0.00014647339171188574
+      at TestContext.<anonymous> (…/circuit/test/compile.test.ts:195:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+== test/circuits.test.ts, first version of the prototype
+✖ failing tests:
+
+test at test/circuits.test.ts:148:3
+✖ two field-effect stages, over frequency (213.318459ms)
+  AssertionError [ERR_ASSERTION]: {"drain":4700,"source":1000}: 0.0036891362137652073
+      at …/circuit/test/circuits.test.ts:173:14
+      at Array.map (<anonymous>)
+      at TestContext.<anonymous> (…/circuit/test/circuits.test.ts:159:22)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+== test/random.test.ts, first version of the prototype
+✖ failing tests:
+
+test at test/random.test.ts:26:3
+✖ random stages, around the point where they rest (7085.019261ms)
+  AssertionError [ERR_ASSERTION]: seed 48: 0.03519453041465091
+      at TestContext.<anonymous> (…/circuit/test/random.test.ts:30:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)

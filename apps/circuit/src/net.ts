@@ -2,18 +2,34 @@
 // can share a compiled kernel. No compiler in here: a page can tell
 // that it already has the right kernel without loading one.
 
+import type { Law } from './laws/law.ts';
+
 export const VT = 0.025693;
-export type Kind = 'R' | 'C' | 'L' | 'V' | 'I' | 'D' | 'OA';
+export type Kind =
+  | 'R' | 'C' | 'L' | 'V' | 'I' | 'D' | 'OA'
+  // an ideal transformer: v turns from a to b for one from p to m
+  | 'X'
+  // three ends: a, b and the control g (laws/devices.ts)
+  | 'Q' | 'J' | 'T' | 'P';
 /** a part between the nodes a and b, by number: 0 is ground */
 export interface Part {
-  kind: Kind;
+  /** one of these, or the name of the part's own law */
+  kind: Kind | (string & {});
   a: number;
   b: number;
   p?: number;
   m?: number;
+  /** the control of a part with three ends: base, gate, grid */
+  g?: number;
+  /**
+   * the law of a part with three ends, if it is not one of the four
+   * above: one of the laws that parseLaws (laws/index.ts) returns
+   */
+  law?: Law;
   /**
    * a number, a function of time or 'signal' for a value that
-   * arrives sample by sample, or a diode's { Is, n }
+   * arrives sample by sample, a diode's { Is, n }, or the values
+   * of a part with three ends
    */
   v?: any;
   /**
@@ -39,7 +55,10 @@ export interface Part {
    * rail to rail over a few steps. 0 or absent without feedback
    */
   lag?: number;
-  /** where a saturating op amp's output is before the first step */
+  /**
+   * where a saturating op amp's output is before the first step.
+   * Default: halfway between the rails
+   */
   start?: number;
 }
 export interface Net {
@@ -114,10 +133,13 @@ export function structure(net: Net, opts: PlaneOptions): string {
       e.b,
       e.p,
       e.m,
+      e.g,
       sig ? 'f' : '',
       e.kind === 'D'
         ? `${e.v.Is},${e.v.n}`
-        : live || sig || e.kind === 'OA'
+        : e.g !== undefined
+          ? (e.v.p ? 'p' : 'n') + (live ? '' : JSON.stringify(e.v))
+          : live || sig || e.kind === 'OA'
           ? ''
           : e.v,
       e.rails ? (live ? 'r' : e.rails.join()) : '',
@@ -131,6 +153,10 @@ export function structure(net: Net, opts: PlaneOptions): string {
       e.kind === 'OA' ? (e.A ?? '') : '',
       e.kind === 'R' && (e.lo ?? 0) >= 1e-3 ? 'p' : '',
       opts.named ? (e.as ?? '') : '',
+      // its formulas, wherever they stood in their text
+      e.law
+        ? JSON.stringify(e.law, (k, x) => (k === 'at' ? undefined : x))
+        : '',
       opts.currents?.(e) ? 'i' : '',
     ].join(':');
   });
@@ -154,11 +180,11 @@ export const portable = (net: Net): Net => ({
   names: net.names.slice(),
   parts: net.parts.map((e) => {
     const {
-      kind, a, b, p, m, v, as, lo, v0, i0, ac, rails, A, finite,
-      gbw, lag, start,
+      kind, a, b, p, m, g, law, v, as, lo, v0, i0, ac, rails, A,
+      finite, gbw, lag, start,
     } = e;
     return {
-      kind, a, b, p, m,
+      kind, a, b, p, m, g, law,
       v: isSignal(v) ? 'signal' : v,
       as, lo, v0, i0, ac, rails, A, finite, gbw, lag, start,
     };

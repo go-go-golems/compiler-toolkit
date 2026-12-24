@@ -82,15 +82,11 @@ src/netlist.ts a diode without its saturation current
 --
               s.sub(ex, s.mul(g, v0)),
 ====
-src/netlist.ts a step up a diode's curve taken at its voltage
+src/netlist.ts a diode takes the full step
 --
-                  s.op('lt', from, v),
-                  s.add(from, rise),
-                  v
+s.name(climb(v, v0, vt), `v1_${nm}`)
 --
-                  s.op('lt', from, v),
-                  v,
-                  v
+s.name(v, `v1_${nm}`)
 ====
 src/netlist.ts an op amp's rails are 1% too high
 --
@@ -236,12 +232,194 @@ src/front.ts odd powers of negative numbers come out positive
 ====
 src/net.ts the key forgets the folded step rate
 --
-    fixed?.fs, fixed?.q, leak, named, source, axis, !!currents,
+    fixed?.fs, fixed?.q, leak, named, sourceOf(net, opts), axis, !!currents,
 --
-    fixed?.q, leak, named, source, axis, !!currents,
+    fixed?.q, leak, named, sourceOf(net, opts), axis, !!currents,
 ====
 src/net.ts the key forgets the gain of an op amp
 --
       e.kind === 'OA' ? (e.A ?? '') : '',
 --
       '',
+====
+src/devices.ts a transistor without its Early effect
+--
+      [
+        s.mul(net, more),
+--
+      [
+        net,
+====
+src/devices.ts a transistor's slope without its Early effect
+--
+s.name(s.mul(gF, more), `gm_${nm}`)
+--
+s.name(gF, `gm_${nm}`)
+====
+src/devices.ts forward and reverse current gain exchanged
+--
+    const ibf = s.inv(par('bf'));
+--
+    const ibf = s.inv(par('br'));
+====
+src/devices.ts a JFET that conducts below pinch-off at its drain
+--
+    const D = s.name(pos(s.sub(w, Vp)), `w_${nm}`);
+--
+    const D = s.name(s.sub(w, Vp), `w_${nm}`);
+====
+src/devices.ts a JFET whose slope is signed
+--
+s.mul(la, s.op('abs', uw))
+--
+s.mul(la, uw)
+====
+src/devices.ts a tube whose grid takes no current
+--
+    s.mul(s.mul(s.k(VT), ig), soft(q)),
+--
+    s.mul(s.k(0), soft(q)),
+====
+src/devices.ts a triode whose slope with the grid is half as large
+--
+s.name(s.mul(d, at), `gm_${nm}`)
+--
+s.name(s.mul(s.k(0.5), s.mul(d, at)), `gm_${nm}`)
+====
+src/devices.ts a triode that conducts backwards
+--
+  const v = s.name(pos(s.sub(u, w)), `vp_${nm}`);
+--
+  const v = s.name(s.op('abs', s.sub(u, w)), `vp_${nm}`);
+====
+src/netlist.ts a p part keeps the voltages of an n part
+--
+                  turn(s.sub(V_(c), V_(node))),
+--
+                  s.sub(V_(c), V_(node)),
+====
+src/netlist.ts a transistor's junctions take the full step
+--
+                : [climb(u, u0, VT), climb(w, w0, VT)];
+--
+                : [u, w];
+====
+src/netlist.ts the slopes of the control's currents exchanged
+--
+              ['gb', 'control to b', c, e.b, e.b],
+              ['ga', 'control to a', c, e.a, e.a],
+--
+              ['ga', 'control to b', c, e.b, e.b],
+              ['gb', 'control to a', c, e.a, e.a],
+====
+src/net.ts the key forgets where the control goes
+--
+      e.m,
+      e.g,
+--
+      e.m,
+====
+src/net.ts the key forgets which way round a transistor is
+--
+(e.v.p ? 'p' : 'n')
+--
+'n'
+====
+src/net.ts a request to a worker loses the control
+--
+      kind, a, b, p, m, g,
+      v: isSignal(v)
+--
+      kind, a, b, p, m,
+      v: isSignal(v)
+====
+src/run.ts the slopes of a p part taken at the voltages of an n part
+--
+    const at = slopesAt(e.kind, e.v, c - v(e.b), c - v(e.a));
+--
+    const at = slopesAt(e.kind, { ...e.v, p: false }, c - v(e.b), c - v(e.a));
+====
+src/run.ts a capacitor starts empty at any voltage
+--
+    if (e.kind === 'C') state.push(volts ? v : (e.v0 ?? 0), 0);
+--
+    if (e.kind === 'C') state.push(e.v0 ?? 0, 0);
+====
+src/devices.ts a pentode whose plate takes current from below the cathode
+--
+        s.op('lt', s.k(0), v),
+        s.op('div', s.mul(top, s.mul(r, s.mul(r, r))), kvb),
+--
+        s.op('lt', s.k(0), s.k(1)),
+        s.op('div', s.mul(top, s.mul(r, s.mul(r, r))), kvb),
+====
+src/netlist.ts a tube takes the full step across its knee
+--
+[u, s.sub(u, knee(u, w))]
+--
+[u, w]
+====
+src/netlist.ts only a pentode has a knee
+--
+[u, s.sub(u, knee(u, w))]
+--
+[u, e.kind === 'P' ? s.sub(u, knee(u, w)) : w]
+====
+src/netlist.ts rounding holds a tube at the last stop above 0 V
+--
+s.op('lt', s.k(2e-3), old)
+--
+s.op('lt', s.k(1e-3), old)
+====
+src/netlist.ts a transformer whose second winding takes no current
+--
+            put(S, e.p! - 1, row, s.neg(n));
+            put(S, e.m! - 1, row, n);
+            put(S, row, e.a - 1, one);
+--
+            put(S, row, e.a - 1, one);
+====
+src/netlist.ts a transformer turned around for a plane
+--
+            const less = re(s.neg(n));
+--
+            const less = re(n);
+====
+src/passes.ts signs pile up until the next round
+--
+  .rule('neg-neg')
+  .match('neg(neg(x))')
+  .to(({ x }: any) => x)
+  .rule('mul-out')
+--
+  .rule('mul-out')
+====
+src/netlist.ts a small signal finds no way into the control
+--
+              ['gb', 'control to b', c, e.b, e.b],
+--
+              
+====
+src/run.ts a diode at rest has the slope of 0 V
+--
+      const rise = Math.exp((v(e.a) - v(e.b)) / vt);
+--
+      const rise = 1;
+====
+src/compile.ts the key plane asks for a plane kernel, whatever it holds
+--
+        : s.plane
+--
+        : 'plane' in s
+====
+src/run.ts a saturating op amp starts nowhere unless it says where
+--
+      guess.push(volts ? o : (e.start ?? (lo + hi) / 2));
+--
+      guess.push(volts ? o : e.start!);
+====
+src/netlist.ts a part may lack its numbers
+--
+      if (!number(e.v?.[k]))
+--
+      if (false)

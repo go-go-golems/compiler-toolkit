@@ -18,7 +18,7 @@ RelatedFiles:
       Note: The simulator that every target is compared with
 ExternalSources: []
 Summary: apps/circuit compiles circuits and audio kernels to arithmetic without a solver, for WebAssembly, SIMD, GLSL, WGSL and JavaScript.
-LastUpdated: 2026-12-23T23:03:03.168241483Z
+LastUpdated: 2026-12-24T04:52:55.468254000Z
 WhatFor: Finding the decisions and the evidence behind apps/circuit
 WhenToUse: Before changing the order of elimination, the levels, or what the targets are compared with
 ---

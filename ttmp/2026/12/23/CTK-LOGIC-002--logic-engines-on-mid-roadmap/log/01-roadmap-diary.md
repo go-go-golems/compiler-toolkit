@@ -549,3 +549,22 @@ The built-in predicates are finished, with a published report and a guide as bui
 - `npm test` of `apps/prolog` takes 6 CPU minutes instead of 60. For that it runs 150 random programs in both modes together, where it was 540 in each. `npm run fuzz` makes up for it in the big round. None of the 150 runs as machine code any more, so the gate would compare no random program on AArch64. A few native ones come back after the merge of part B (`random.test.ts`, `random-goals.test.ts`, and the counts in `.gate.d`).
 - The pull request 143 (regions in the toolkit) is open and changes shared passes. It is not part of this work. If it reaches `main` before the big round, the round includes it.
 
+## Step 26: The design for goals that wait is accepted
+
+`c618a45` on `ctk/prolog-005`. It departs from the guide of this ticket in three places, and I agree with all of them: `deref` returns a plain reference and only the variable's own cell has the new form, a goal that is added needs no old content on the trail, and the rest of a clause is a function that goes on, as behind a call, and not a term.
+
+### What I checked
+
+- The collector's early reset against both new kinds of entries, and a record of which only the value is still needed.
+- What a goal in line leaves behind when it fails or throws after it has bound something.
+- The chain of environments when the clause has one of its own already.
+
+### What the guides do not say: the packages meet
+
+- **`retract/1` and goals that wait.** For the last clause that fits, `retract/1` opens no reader, because nothing could run between reading the clause and removing it. A woken goal can. If it removes the same clause, the block is given back and used again, and `retract/1` removes another clause by its address. Settled in CTK-PROLOG-005 when it merges the clauses.
+- **Tables and goals that wait.** The clauses of a table run with the caller's variables. A goal on one of them would reject rows inside of the evaluation, and the table would be complete without them. The evaluation needs a copy of the question. Both agents know it. To be settled when the two branches are combined, with a test: `freeze(X, X > 1), path(a, X)`, and then `path(a, Y)`.
+
+### What I learned
+
+- Each package was right alone. Both problems come from an assumption that was true when the code was written: that no goal runs between two steps of the library. Whoever adds a place where goals can run has to look for all code that relies on this.
+

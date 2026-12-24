@@ -49,6 +49,7 @@
 - [x] Vault reports for CTK-DATALOG-005 (two parts)
 - [ ] P9 Tables of answers (CTK-PROLOG-004)
 - [ ] P8 Goals that wait for a value (CTK-PROLOG-005)
+- [ ] Tables and goals that wait together: a table is evaluated on a copy of the question; `$number`, `$suspend` and frames know a variable with goals
 
 ## Phase 5: on demand
 

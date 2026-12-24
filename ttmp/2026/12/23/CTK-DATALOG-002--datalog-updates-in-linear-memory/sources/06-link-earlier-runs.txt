@@ -1,0 +1,45 @@
+run 1: the timer covers the evaluation only, the facts were loaded before it
+path, linear, 1000 nodes, most known columns (today), 32 runs, alternately
+   first evaluation (best): today 54.2, in insert 52.1, before reading 61.8, when hi moves 60.4 ms, (median): today 73.0, in insert 71.2, before reading 78.7, when hi moves 77.3 ms
+    first inserted edge (best): in insert 2.352, before reading 2.282, when hi moves 1.440 ms, the next 14, each (median): in insert 2.084, before reading 2.004, when hi moves 2.119 ms
+path, linear, 1000 nodes, delta first in both, 32 runs, alternately
+   first evaluation (best): today 63.6, in insert 75.8, before reading 69.0, when hi moves 72.9 ms, (median): today 74.8, in insert 92.4, before reading 85.0, when hi moves 90.3 ms
+    first inserted edge (best): in insert 0.132, before reading 3.139, when hi moves 0.099 ms, the next 14, each (median): in insert 0.119, before reading 0.129, when hi moves 0.106 ms
+same generation, 1000 nodes, most known columns (today), 16 runs, alternately
+   first evaluation (best): today 97.8, in insert 99.8, before reading 95.2, when hi moves 94.4 ms, (median): today 117.8, in insert 120.4, before reading 116.8, when hi moves 125.8 ms
+    first inserted edge (best): in insert 7.626, before reading 7.384, when hi moves 6.346 ms, the next 14, each (median): in insert 6.910, before reading 6.645, when hi moves 6.699 ms
+same generation, 1000 nodes, delta first in both, 16 runs, alternately
+   first evaluation (best): today 84.4, in insert 107.3, before reading 82.9, when hi moves 95.4 ms, (median): today 122.4, in insert 145.2, before reading 109.8, when hi moves 114.6 ms
+    first inserted edge (best): in insert 0.186, before reading 5.940, when hi moves 0.191 ms, the next 14, each (median): in insert 0.197, before reading 0.215, when hi moves 0.192 ms
+path, two recursive goals, 200 nodes, most known columns (today), 32 runs, alternately
+   first evaluation (best): today 25.2, in insert 24.9, before reading 22.8, when hi moves 21.9 ms, (median): today 33.0, in insert 34.0, before reading 28.0, when hi moves 31.2 ms
+    first inserted edge (best): in insert 0.218, before reading 0.183, when hi moves 0.181 ms, the next 14, each (median): in insert 0.246, before reading 0.236, when hi moves 0.250 ms
+path, two recursive goals, 200 nodes, delta first in both, 32 runs, alternately
+   first evaluation (best): today 31.1, in insert 32.5, before reading 25.9, when hi moves 23.5 ms, (median): today 39.8, in insert 41.8, before reading 37.0, when hi moves 30.9 ms
+    first inserted edge (best): in insert 0.048, before reading 0.053, when hi moves 0.028 ms, the next 14, each (median): in insert 0.126, before reading 0.128, when hi moves 0.116 ms
+
+run 2: loading the facts included, as in 06-link.txt (which is run 3); the machine was busier
+path, linear, 1000 nodes, most known columns (today), 32 runs, alternately
+   first evaluation (best): today 84.7, in insert 72.6, before reading 80.6, when hi moves 81.3 ms, (median): today 100.0, in insert 93.0, before reading 96.7, when hi moves 100.3 ms
+    first inserted edge (best): in insert 2.889, before reading 2.681, when hi moves 2.780 ms, the next 14, each (median): in insert 2.544, before reading 2.194, when hi moves 2.300 ms
+path, linear, 1000 nodes, delta first in both, 32 runs, alternately
+   first evaluation (best): today 81.1, in insert 85.7, before reading 77.8, when hi moves 94.3 ms, (median): today 141.0, in insert 138.2, before reading 136.1, when hi moves 142.6 ms
+    first inserted edge (best): in insert 0.148, before reading 4.374, when hi moves 0.162 ms, the next 14, each (median): in insert 0.149, before reading 0.166, when hi moves 0.150 ms
+same generation, 1000 nodes, most known columns (today), 16 runs, alternately
+   first evaluation (best): today 130.1, in insert 125.1, before reading 125.0, when hi moves 135.2 ms, (median): today 168.1, in insert 156.4, before reading 150.0, when hi moves 154.2 ms
+    first inserted edge (best): in insert 9.495, before reading 9.417, when hi moves 8.517 ms, the next 14, each (median): in insert 8.301, before reading 8.119, when hi moves 7.991 ms
+same generation, 1000 nodes, delta first in both, 16 runs, alternately
+   first evaluation (best): today 124.6, in insert 201.1, before reading 139.9, when hi moves 162.1 ms, (median): today 200.5, in insert 257.3, before reading 174.5, when hi moves 211.1 ms
+    first inserted edge (best): in insert 0.351, before reading 9.564, when hi moves 0.334 ms, the next 14, each (median): in insert 0.360, before reading 0.355, when hi moves 0.345 ms
+path, two recursive goals, 200 nodes, most known columns (today), 32 runs, alternately
+   first evaluation (best): today 29.4, in insert 30.7, before reading 27.0, when hi moves 28.6 ms, (median): today 40.3, in insert 40.0, before reading 35.0, when hi moves 37.0 ms
+    first inserted edge (best): in insert 0.239, before reading 0.224, when hi moves 0.239 ms, the next 14, each (median): in insert 0.263, before reading 0.251, when hi moves 0.258 ms
+path, two recursive goals, 200 nodes, delta first in both, 32 runs, alternately
+   first evaluation (best): today 33.0, in insert 33.6, before reading 29.9, when hi moves 26.9 ms, (median): today 36.7, in insert 36.2, before reading 32.8, when hi moves 29.1 ms
+    first inserted edge (best): in insert 0.062, before reading 0.056, when hi moves 0.056 ms, the next 14, each (median): in insert 0.125, before reading 0.125, when hi moves 0.105 ms
+triangles, 4000 nodes, most known columns (today), 16 runs, alternately
+   first evaluation (best): today 68.0, in insert 62.6, before reading 65.2, when hi moves 61.1 ms, (median): today 106.6, in insert 113.3, before reading 103.8, when hi moves 100.2 ms
+    first inserted edge (best): in insert 23.881, before reading 26.097, when hi moves 23.695 ms, the next 14, each (median): in insert 28.328, before reading 29.460, when hi moves 29.281 ms
+triangles, 4000 nodes, delta first in both, 16 runs, alternately
+   first evaluation (best): today 79.0, in insert 79.8, before reading 58.8, when hi moves 81.6 ms, (median): today 140.9, in insert 122.2, before reading 120.5, when hi moves 127.8 ms
+    first inserted edge (best): in insert 0.097, before reading 2.904, when hi moves 0.104 ms, the next 14, each (median): in insert 0.004, before reading 0.004, when hi moves 0.004 ms

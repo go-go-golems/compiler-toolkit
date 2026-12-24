@@ -1,0 +1,9 @@
+hit(X,Z) :- ask(X,Z), path(X,Y), edge(Y,Z). source order on a tie: 325 rows visited for one question (median of 15)
+hit(X,Z) :- ask(X,Z), path(X,Y), edge(Y,Z). input on a tie: 4 rows visited for one question (median of 15)
+hit(X,Z) :- ask(X,Z), path(X,Y), edge(Y,Z). input on a tie of known goals: 4 rows visited for one question (median of 15)
+hit(X,Z) :- ask(X,Z), edge(Y,Z), path(X,Y). source order on a tie: 4 rows visited for one question (median of 15)
+hit(X,Z) :- ask(X,Z), edge(Y,Z), path(X,Y). input on a tie: 4 rows visited for one question (median of 15)
+hit(X,Z) :- ask(X,Z), edge(Y,Z), path(X,Y). input on a tie of known goals: 4 rows visited for one question (median of 15)
+400 random programs, source order on a tie: 6251 rows visited at first, 6761 in 1600 batches; 0 programs with other plans
+400 random programs, input on a tie: 6351 rows visited at first, 6831 in 1600 batches; 192 programs with other plans
+400 random programs, input on a tie of known goals: 6272 rows visited at first, 6776 in 1600 batches; 104 programs with other plans

@@ -1,0 +1,44 @@
+path, linear: 400 nodes, 800 edges
+strategy                     first: visited      ms  insert: visited     most      ms
+most known columns (today)           316861     479           106357   108324   42.16
+delta first when inserting           316861     479              328     2290    0.40
+delta first in rounds                316861     449           106357   108324   42.18
+delta first in both                  316861     527              328     2290    0.39
+both, input on a tie                 316861     549              328     2290    0.38
+rows of path before and after the 15 edges: 105376 106682
+
+path, edge first: 400 nodes, 800 edges
+strategy                     first: visited      ms  insert: visited     most      ms
+most known columns (today)           228783     552              327    12785    0.42
+delta first when inserting           228783     488              327    12785    0.37
+delta first in rounds                318159     469              327     2592    0.38
+delta first in both                  318159    1081              327     2592    0.42
+both, input on a tie                 318159     857              327     2592    0.43
+rows of path before and after the 15 edges: 105376 106682
+
+path, two recursive goals: 200 nodes, 400 edges
+strategy                     first: visited      ms  insert: visited     most      ms
+most known columns (today)          2859431    1732            66684   266195   42.57
+delta first when inserting          2859431    1623            66684   266195   45.72
+delta first in rounds               4032869    2578            17561   190444    8.67
+delta first in both                 4032869    2295            17561   190444    9.11
+both, input on a tie                4032869    2138            17561   190444    8.48
+rows of path before and after the 15 edges: 23417 26283
+
+same generation: 400 nodes, 800 edges
+strategy                     first: visited      ms  insert: visited     most      ms
+most known columns (today)           639023     671           215907   217888   94.14
+delta first when inserting           639023     692             1972     5050    1.42
+delta first in rounds                734741     770           215907   217888  102.52
+delta first in both                  734741     701             1972     4891    1.45
+both, input on a tie                 734741     774             1972     4891    1.52
+rows of sg before and after the 15 edges: 104518 105832
+
+path to a marked node: 400 nodes, 800 edges
+strategy                     first: visited      ms  insert: visited     most      ms
+most known columns (today)              823       2               13       13    0.01
+delta first when inserting              823       2               10       10    0.01
+delta first in rounds                  3246       4                8       11    0.01
+delta first in both                    3246       4                5        8    0.01
+both, input on a tie                   3246       4                5        8    0.01
+rows of path before and after the 15 edges: 807 822

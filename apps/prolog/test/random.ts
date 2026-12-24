@@ -128,6 +128,12 @@ export function sources(next: () => number): () => { source: string; goal: strin
     () => { const t = term(2); return when(`ground(${t})`, `${pick(['write', 'writeq', 'print', 'write_canonical'])}(${t})`); },
     () => { const x = v(); return sure(`integer(${x})`, `${v()} is ${pick(['abs', 'sign', '+'])}(${x}) ${pick(['+', '*', 'div'])} ${pick([`min(${x}, 3)`, `max(${x}, 1)`, '2'])}`); },
   ];
+  /** Predicates of a library in the textbook's system. A list without an end can have endless answers, so only one argument is unknown. */
+  const lists = [
+    () => next() < .5 ? `append(${v()}, ${v()}, ${items()})` : `append(${items()}, ${items()}, ${v()})`,
+    () => `member(${term(1)}, ${items()})`, () => `length(${items()}, ${pick([v(), '2'])})`, () => `reverse(${items()}, ${pick([v(), items()])})`, () => `select(${term(1)}, ${items()}, ${v()})`,
+    () => `maplist(${pick(['atom', 'var', '=(X)', 'p0', 'q0'])}, ${items()})`, () => `maplist(${pick(['=', 'compare(<)', 'p0', 'copy_term'])}, ${items()}, ${v()})`,
+  ];
   /** A program with one of these can make every name. If it also runs terms as goals, all of the library is compiled with it, which takes time. */
   const texts = [
     () => { const x = v(); return sure(`atom(${x})`, pick([`atom_length(${x}, ${pick([v(), '1'])})`, `atom_chars(${x}, ${pick([v(), items()])})`, `atom_codes(${x}, ${v()})`, `char_code(${x}, ${v()})`])); },
@@ -167,7 +173,7 @@ export function sources(next: () => number): () => { source: string; goal: strin
   };
   return () => {
     const out: string[] = [];
-    some = [pick(builtins), pick(builtins), pick(next() < .1 ? texts : builtins)];
+    some = [pick(builtins), pick(next() < .5 ? builtins : lists), pick(next() < .1 ? texts : builtins)];
     for (let l = 0; l < 4; l++) for (const p of ['p', 'q']) {
       const n = arity[p + l] = 1 + int(3);
       // First a clause that calls something and fails: only the clauses behind it read what it leaves alone.
@@ -195,7 +201,7 @@ const most = 30;
 /** what the textbook's complete system answers and writes, or a reason why there is nothing to compare */
 export function expected(p: Program): string[] | string {
   const system = new Prolog.System({ limit: 20000 }), goals = collected(p.goals), lines = written({ ...p, goals }).split('\n?- ');
-  try { system.load(p.clauses.length ? lines[0] : ''); } catch { return 'refused by the reference'; }
+  try { system.load(':- use_module(library(lists)).\n' + (p.clauses.length ? lines[0] : '')); } catch { return 'refused by the reference'; }
   let run: ReturnType<typeof system.ask>;
   try { run = system.ask(lines.at(-1)!, { answers: most }); } catch (e) { if (!/cyclic term/.test((e as Error).message)) throw e; return 'a term that contains itself'; }
   if (run.end === 'stopped') return 'no end';

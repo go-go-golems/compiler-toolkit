@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { check, compile, prolog, readProgram, SourceError } from '../src/index.ts';
 import { cmp, con, variable } from '../src/cells.ts';
 import type { Clause, Term } from '../src/cells.ts';
-import { keyOf, refusal } from '../src/clauses.ts';
+import { args, keyOf, refusal } from '../src/clauses.ts';
 import { SUMMARIES } from '../src/library.ts';
 import { library, link } from '../src/link.ts';
 import { ask, small } from './conform.ts';
@@ -48,14 +48,16 @@ test('a program that makes names and calls terms can reach every predicate', () 
 });
 
 test('the library can be looked at', () => {
-  assert.deepEqual(prolog.library.get('call/2'), { summary: 'Run a goal with one more argument.' });
-  assert.deepEqual(['is/2', 'once/1', ';/2', '$goal/2', 'append/3'].map(k => prolog.library.has(k)), [true, true, true, false, false]);
+  assert.deepEqual(prolog.library.get('call/2'), { summary: 'Run a goal with one more argument.', replaceable: false });
+  assert.equal(prolog.library.get('append/3')!.replaceable, true);
+  assert.deepEqual(['is/2', 'once/1', ';/2', '$goal/2', 'append/3'].map(k => prolog.library.has(k)), [true, true, true, false, true]);
 });
 
 test('the library is complete, and calls nothing that a program can define', () => {
   const heads = new Set(library().map(c => keyOf(c.head))), syntax = [',/2', ';/2', '->/2', '!/0'];
   assert.deepEqual([...heads].filter(k => !k.startsWith('$')).sort(), Object.keys(SUMMARIES).filter(k => !syntax.includes(k)).sort());
-  for (const { body } of library()) for (const g of body) assert.ok(refusal(keyOf(g)), keyOf(g));
+  const inside = (g: Term): Term[] => ['->/2', ';/2', ',/2', '\\+/1', 'call/1'].includes(keyOf(g)) ? args(g).flatMap(inside) : [g];
+  for (const { head, body } of library()) for (const g of body.flatMap(inside)) assert.ok(g.type === 'var' || refusal(keyOf(g)) || keyOf(g) === keyOf(head), `${keyOf(head)} calls ${keyOf(g)}`);
 });
 
 test('a dynamic predicate without clauses fails', () => {

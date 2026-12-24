@@ -3,7 +3,7 @@ import { cmp, con, variable } from './cells.ts';
 import type { Clause, Position, Term, Var } from './cells.ts';
 import { DIRECT } from './direct.ts';
 import { SourceError } from './errors.ts';
-import { SUMMARIES } from './library.ts';
+import { EXTRAS, SUMMARIES } from './library.ts';
 
 export const COMPARE: Readonly<Record<string, string>> = {
   '<': 'i32.lt_s', '>': 'i32.gt_s', '=<': 'i32.le_s', '>=': 'i32.ge_s', '=:=': 'i32.eq', '=\\=': 'i32.ne',
@@ -44,7 +44,7 @@ export function cells(t: Term): number {
 /** Why a program cannot define this predicate, or undefined. */
 export const refusal = (key: string): string | undefined =>
   key.startsWith('$') ? 'names that begin with $ belong to the compiler'
-    : key in SUMMARIES || key === ':-/2' ? 'is built in and cannot be defined again' : undefined;
+    : key in SUMMARIES && !(key in EXTRAS) || key === ':-/2' ? 'is built in and cannot be defined again' : undefined;
 
 /** Refuse, with its place, a clause that a program cannot have. */
 export function check(clauses: readonly Clause[]): void {

@@ -163,3 +163,38 @@ A goal that writes ends the run with the result 3, and `resume` goes on behind i
 | write/1 | 23 | 3,451 | 4,580 | 15 | 21 | 28 |
 | names are made, no goal is a term | 61 | 10,728 | 13,658 | 24 | 59 | 69 |
 | names are made, and a goal is a term | 406 | 81,164 | 93,846 | 132 | 325 | 414 |
+
+## Step 5: What ordinary programs use all the time
+
+Step 6 of the guide: `bagof/3`, `setof/3`, `forall/2`, `between/3` and the usual predicates on lists. All of them are clauses, and none needed a new mechanism. A program's own definition takes the place of those that are not in the standard.
+
+### Prompt Context
+**User prompt (summary, from the coordinator):** Step 6 of the design: these predicates, small, tested with the examples of the standard; "a program's own definition wins" for everything that is not in the standard; the cost of programs that make names and call them; a query that is given up during a pause; and who may write the first word of a row, for part B.
+
+**Commit (code):** the commit of this diary entry
+
+### What I did
+- 25 predicates in `library.ts`. `EXTRAS` holds those that a program can define itself, with `msort/2` and `print/1`, which are not in the standard either. `prolog.library` says which ones are `replaceable`.
+- The test that the library calls nothing a program can define looks into control constructs now, and lets a predicate call itself.
+- The guide: Sections 3.3, 3.4, 4.1 (who writes word 0), 4.5, 4.7 (cost), 8.5 (a run that is given up), 11, 14, 15.
+- Lists in the random programs. The reference gets `:- use_module(library(lists))` in front of each program.
+
+### What worked
+- All goals of `scripts/02-goals-step-6.txt` had the outcome that I expected at the first run, and the same outcome with a collection at every call.
+- 100 random programs on Wasm and 95 on the interpreter with lists: no difference.
+
+### What didn't work
+- The new test file took 95 seconds, because each goal is a program that is compiled, and most ran in two ways. The three ways take the goals in turns now; in the second run of `npm test` all goals run with a collection at every call.
+
+### What I learned
+- `bagof(X, member(X-Y, [1-f(_), 2-f(_)]), L)` has two answers, not one. The two `_` in the goal are free variables as well. The example of the standard has the terms in facts, and there it is one answer.
+
+### What was tricky to build
+- Solutions of `bagof/3` that belong together do not always stand next to each other after sorting: `f(_)-1`, `f(_)-2`, `f(_)-1` are sorted by the age of their variables. If the witness has variables, the whole rest is searched.
+
+### What should be done in the future
+- A program that makes names and calls terms takes 1.3 seconds until its first answer, because the whole library is compiled with it (Section 4.7 of the guide). A library that is compiled once would remedy this.
+- Many programs begin with `:- use_module(library(lists)).` That is still refused, though the predicates are there.
+
+### Code review instructions
+- `library.ts` from `bagof` on, `EXTRAS`, and `refusal` in `clauses.ts`.

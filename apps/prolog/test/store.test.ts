@@ -148,11 +148,9 @@ test('a clause with names that the run has made is read back, also after more na
 
 test('a stored clause and the built-in predicates', () => {
   const program = `:- dynamic(p/1).  p(1).  p(2).  p(3).  all(L) :- findall(X, p(X), L).  :- dynamic(append/3).  append(a, b, c).
-    :- dynamic(f/1).  f(max(1, 2)).  f(X) :- X is min(7, 4) + 1.
     :- dynamic(foo/1).  foo(X) :- X == 1, atom_length(abc, N), N @> 2, X =.. L, L = [_|_].`;
   const body = 'A==1,atom_length(abc,_A),_A@>2,A=.._B,_B=[_C|_D]';
-  // A stored clause is the only place with these functions: they are compiled for it. Without `retractall/1` the program would have no store
-  for (const [goal, want] of [['f(E), X is E, retractall(p(0))', 'E = max(1,2), X = 2 ; E = 5, X = 5'],
+  for (const [goal, want] of [
     // goals of the clause that would be code in line if it were compiled
     ['clause(foo(A), B)', `B = (${body})`], ['retract((foo(A) :- B)), \\+ foo(1)', `B = (${body})`], ['foo(1), retractall(p(0))', 'yes'], ['foo(2), retractall(p(0))', 'no'],
     ['assertz((g(X) :- X @< b, functor(X, N, 0), atom_length(N, 1))), g(a), clause(g(Y), B)', 'B = (Y@<b,functor(Y,_A,0),atom_length(_A,1))'],
@@ -160,6 +158,9 @@ test('a stored clause and the built-in predicates', () => {
     ['append(X, Y, Z), retract(append(X, Y, Z)), assertz(append(1)), \\+ append(_, _, _)', 'X = a, Y = b, Z = c'], ['assertz(member(1, 2))', 'error permission_error(modify,static_procedure,member/2)'],
     ['p(X), write(X), assertz(p(9)), fail ; all(L)', 'writes 123 ; L = [1,2,3,9,9,9]'], ['setof(X, p(X), L), retract(p(2)), bagof(X, p(X), M)', 'L = [1,2,3], M = [1,3]'], ['forall(p(X), retract(p(X))), all(L)', 'L = []'],
     ['p(X), copy_term(p(X), G), assertz(G), all(L)', 'X = 1, G = p(1), L = [1,2,3,1] ; X = 2, G = p(2), L = [1,2,3,1,2] ; X = 3, G = p(3), L = [1,2,3,1,2,3]']]) for (const engine of ['mid', 'wasm'] as const) assert.equal(ask(program, goal, { engine }).got, want, `${goal} ${engine}`);
+  // A stored clause is the only place with these functions, so they are compiled for it. Without `retractall/1` this program would have no
+  // store, and with `functor/3` or `=..` it would have all functions.
+  for (const engine of ['mid', 'wasm'] as const) assert.equal(ask(':- dynamic(f/1).  f(max(1, 2)).  f(X) :- X is min(7, 4) + 1.', 'f(E), X is E, retractall(f(0))', { engine }).got, 'E = max(1,2), X = 2 ; E = 5, X = 5');
 });
 
 for (const [engine, seed, count] of [['mid', 1, 100], ['wasm', 2, 20], ['native', 3, 20]] as const)

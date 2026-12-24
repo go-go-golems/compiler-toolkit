@@ -211,6 +211,20 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
   });
   // @ts-expect-error mini has no op 'mul'
   assert.throws(() => tk.lower(Mini, RV).op('mul', () => undefined), /mini has no op 'mul'/);
+  // with { many: true } a source value stands for a list of target values, in the arguments and in the result
+  const halves = tk
+    .lower(Mini, RV, 'halves', { many: true })
+    .op('const', () => [])
+    .op('add', (v, b, args) => {
+      expect<Equal<typeof v, ValueOfOp<typeof Mini, 'add'>>>();
+      expect<Equal<typeof args, ValueOf<typeof RV>[][]>>();
+      return [b.add(args[0][0], args[1][0]), b.add(args[0][1], args[1][1])];
+    });
+  assert.equal(halves.many, true);
+  // @ts-expect-error a lowering to one value takes one value from each case
+  tk.lower(Mini, RV).op('add', (v, b, [x, y]) => [b.add(x, y)]);
+  // @ts-expect-error both languages need the op
+  assert.throws(() => tk.lower(Mini, RV).same('phi2'));
   const rv = lower.run(mod);
   expect<Equal<typeof rv, ModuleOf<typeof RV>>>();
   assert.equal(rv.run('f', [1]), 3);

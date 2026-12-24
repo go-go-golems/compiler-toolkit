@@ -1,0 +1,13 @@
+# 14-changing-clauses-beside-a-model.mjs, on 71e88b6 (ctk/prolog-003-clauses)
+seed 2: 26 rounds on wasm, native, 208 goals, up to 1154 steps, 0 left out as too long: 0 differences
+  what ran: {"storm":363,"first":230,"add":626,"wipe":286,"read":404,"all":164,"found":90,"note":141,"rule":96,"reads":133,"take":901,"thrown":118,"once":72,"either":86,"not":94,"unrule":11,"forget":11}
+seed 3: 2 rounds on wasm-stress, stress, 16 goals, up to 128 steps, 0 left out as too long: 0 differences
+  what ran: {"found":9,"storm":24,"read":22,"wipe":22,"take":85,"first":17,"add":42,"not":10,"once":6,"all":8,"thrown":9,"rule":10,"reads":5,"either":3,"note":4}
+seed 4: 50 rounds on wasm-stress, 400 goals, up to 584 steps, 4 left out as too long: 0 differences
+  what ran: {"rule":245,"all":358,"add":1306,"take":1602,"either":161,"first":487,"thrown":213,"read":895,"wipe":716,"storm":773,"once":221,"reads":264,"not":203,"note":325,"found":201,"forget":96,"unrule":9}
+
+# The check itself, with one mistake planted in store.ts at a time, seed 1. All four are noticed within three rounds:
+a  a removed clause is gone at once for calls that read      (wasm)
+b  a removed clause is given back at once                    (wasm-stress)
+c  a call also sees clauses that were added after it began   (wasm)
+d  a removed clause waits for the newest reader, not the oldest (wasm-stress)

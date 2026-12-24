@@ -2,7 +2,7 @@
 // GNU as + ld, a decoder and disassembler, an emulator with exact binary32 arithmetic, and code images.
 export * from './isa.ts';
 export { form, expand, branchBase, cj, cjal, cbeqz, cbnez, cjOk, cbOk, isC, type Piece, type Base } from './rvc.ts';
-export { assemble, type Func, type Line, type Label, type Table, type Reloc, type RelocKind, type AsmOptions, type Assembled } from './asm.ts';
+export { assemble, type Func, type Line, type Label, type Table, type FuncTable, type Reloc, type RelocKind, type AsmOptions, type Assembled } from './asm.ts';
 export { printAs, printInst, registers, linkerScript } from './print.ts';
 export { crc32 } from './crc32.ts';
 export { decode32, decodeC, expandC, decodeAt, disasm, format, branchOffset, jalOffset, type Decoded } from './decode.ts';

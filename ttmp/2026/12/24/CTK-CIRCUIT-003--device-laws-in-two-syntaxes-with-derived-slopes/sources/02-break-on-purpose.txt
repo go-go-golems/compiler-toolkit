@@ -1,0 +1,44 @@
+noticed   laws/arith.ts: a product forgets the slope of its right side. By laws: a MOSFET, both ways up, over time and over frequency
+noticed   laws/arith.ts: a quotient uses its numerator for the slope of its divisor. By laws: every operation and function has the slope of its value
+noticed   laws/arith.ts: 0 minus a slope keeps its sign. By laws: a control that takes a part of the main current, over time and over frequency
+noticed   laws/arith.ts: the slope of a whole power has the wrong factor. By laws: a MOSFET, both ways up, over time and over frequency
+noticed   laws/arith.ts: an odd power loses a factor. By laws: a power has the value of a power
+noticed   laws/arith.ts: a negative power is a positive one. By laws: a power has the value of a power
+noticed   laws/arith.ts: the slope of a general power is not divided by its base. By laws: every operation and function has the slope of its value
+noticed   laws/arith.ts: a choice between slopes is the wrong way round. By laws: every operation and function has the slope of its value
+noticed   laws/arith.ts: a slope of zero is taken for none. By laws: every operation and function has the slope of its value
+noticed   laws/functions.ts: abs has the slope of -abs. By laws: a MOSFET, both ways up, over time and over frequency
+noticed   laws/functions.ts: pos has a slope below 0. By laws: the four devices, from closed to wide open
+noticed   laws/functions.ts: softplus has its slope mirrored. By laws: a control that takes a part of the main current, over time and over frequency
+noticed   laws/functions.ts: level has the wrong power in its slope. By laws: a control that takes a part of the main current, over time and over frequency
+noticed   laws/functions.ts: sqrt has twice its slope. By laws: every operation and function has the slope of its value
+noticed   laws/derive.ts: the slope with V(a, b) is missing in the slope with u. By laws: a MOSFET, both ways up, over time and over frequency
+noticed   laws/derive.ts: the slope with V(a, b) has the wrong sign in the slope with w. By laws: a MOSFET, both ways up, over time and over frequency
+noticed   laws/derive.ts: no trace of slope. By laws: and where a voltage is negative
+noticed   laws/derive.ts: a function sees the arguments of its caller. By laws: a function sees its own arguments, not those of its caller
+noticed   laws/derive.ts: a negative exponent loses its sign. By laws: a power has the value of a power
+noticed   laws/derive.ts: the control current has one slope twice. By laws: a control that takes a part of the main current, over time and over frequency
+noticed   laws/derive.ts: a slope belongs to the wrong end. By laws: a control that takes a part of the main current, over time and over frequency
+noticed   laws/derive.ts: a P-channel part is measured the wrong way up. By laws: a MOSFET, both ways up, over time and over frequency
+noticed   laws/derive.ts: a slope that is 0 at rest gets no knob. By laws: a control that takes a part of the main current, over time and over frequency
+noticed   laws/check.ts: an exponential does not ask for small steps. By laws: steps follow from the law, unless it says so
+noticed   laws/check.ts: an exponent may depend on a voltage. By laws: what a law gets wrong is refused where it stands
+noticed   laws/check.ts: a parameter that nothing uses is accepted. By laws: what a law gets wrong is refused where it stands
+noticed   laws/check.ts: the limit on the size counts no copies. By laws: steps follow from the law, unless it says so
+noticed   laws/infix.ts: a minus reaches over a product. By laws: a law and its text say the same, in both syntaxes
+noticed   laws/scheme.ts: a list works from the right. By laws: a list works from the left
+noticed   laws/print.ts: a - (b - c) loses its parentheses. By laws: a law and its text say the same, in both syntaxes
+noticed   laws/devices.ts: the Early effect has the wrong sign. By laws: the four devices are the same in both syntaxes
+noticed   laws/devices.ts: the pentode has no knee. By laws: the four devices are the same in both syntaxes
+noticed   laws/devices.ts: a tube takes full steps. By laws: the four devices are the same in both syntaxes
+noticed   netlist.ts: the current from the control to a goes to b. By laws: a control that takes a part of the main current, over time and over frequency
+noticed   netlist.ts: a junction takes full steps. By laws: steps suit the law: a gate that jumps does not creep
+noticed   netlist.ts: full steps are small ones. By laws: steps suit the law: a gate that jumps does not creep
+noticed   netlist.ts: the trials of a law are not used. By the rest: a transistor that clips in its own feedback, over time
+MISSED    netlist.ts: the trial slope with V(g, a) has the usual sign.
+noticed   netlist.ts: a law may have another name than its part. By laws: a law and its part have to agree
+noticed   run.ts: a start is held at a junction where there is none. By laws: a run can start where such a part works
+noticed   net.ts: the key of a kernel ignores the law. By laws: both syntaxes ask for the same kernel, another law for another
+noticed   net.ts: the key of a kernel knows where its law stood. By laws: both syntaxes ask for the same kernel, another law for another
+noticed   net.ts: a law does not cross to a worker. By laws: a netlist with its laws crosses to a worker
+43 places, 1 not noticed

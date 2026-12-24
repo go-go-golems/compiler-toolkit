@@ -94,3 +94,74 @@ export function constOf(b: AnyBuilder, t: MidType): Value {
   }
   throw new Error(`no zero of type ${t}`);
 }
+
+/**
+ * Give values further definitions. `others` lists, for a value x, the values that also stand for it: a reload after a
+ * call that moved its object (opt/gcroots.ts), the parameter that carries it into a function entered in the middle
+ * (opt/continue.ts). Every use of x then reads the definition that reaches it, with block parameters where paths with
+ * different definitions meet. A function's parameter counts as defined where its entry begins.
+ */
+export function repairUses(fn: Fn<any>, others: ReadonlyMap<Value, readonly Value[]>): void {
+  const s = SsaBuilder.updater(fn);
+  // a value's place in its block, from a map made once per block (M4: not an indexOf per query). The repair adds only
+  // block parameters, which come first: the order of the other values does not change.
+  const at = new Map<Value, number>();
+  const indexed = new Set<Block>();
+  const pos = (v: Value): number => {
+    if (v.kind === 'arg' || !v.block) return -1;
+    const b = v.block as Block;
+    if (!indexed.has(b)) {
+      indexed.add(b);
+      (b.values() as Value[]).forEach((x, i) => at.set(x, i));
+    }
+    return at.get(v)!;
+  };
+  for (const [x, rs] of others) {
+    const ty = (x.type === 'ptr' ? 'ptr' : x.type) as 'i32' | 'i64' | 'ptr';
+    const k = s.addVar(ty as never);
+    // the definitions of each block, in order
+    const defs = new Map<Block, Value[]>();
+    for (const d of [x, ...rs]) {
+      // a function's parameter is defined where its entry begins
+      const blk = (d.block ?? fn.entry) as Block;
+      const list = defs.get(blk) ?? [];
+      list.push(d);
+      defs.set(blk, list);
+    }
+    for (const [blk, list] of defs) {
+      list.sort((a, b) => pos(a) - pos(b));
+      s.writeVar(k, blk, list[list.length - 1]);
+    }
+    /** the variable's value where a block begins: memoized for a block that defines it (others the builder memoizes) */
+    const entryValues = new Map<Block, Value>();
+    const atEntry = (blk: Block): Value => {
+      if (!defs.has(blk)) return s.readVar(k, blk);
+      let v = entryValues.get(blk);
+      if (v) return s.resolve(v);
+      v = s.readIncoming(k, blk, p => entryValues.set(blk, p));
+      entryValues.set(blk, v);
+      return v;
+    };
+    /** the definition that reaches value u (a use in its block) */
+    const reaching = (u: Value): Value => {
+      const blk = u.block as Block;
+      if (u.spec.terminator) return s.readVar(k, blk);
+      const list = defs.get(blk);
+      if (list) {
+        const at = pos(u);
+        let best: Value | null = null;
+        for (const d of list) if (pos(d) < at) best = d;
+        if (best) return best;
+      }
+      return atEntry(blk);
+    };
+    for (const u of [...(x.uses as Value[])]) {
+      if (u.erased || rs.includes(u)) continue;
+      const r = s.resolve(reaching(u));
+      if (r === x) continue;
+      (u.args as Value[]).forEach((a, i) => {
+        if (a === x) u.setArg(i, r);
+      });
+    }
+  }
+}

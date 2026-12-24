@@ -37,7 +37,7 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
   { ws: 'packages/run', expect: { 'checks-off': at(5), 'checks-on': at(5) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
-  { ws: 'packages/mid', expect: { 'checks-off': at(55), 'checks-on': at(55) } },
+  { ws: 'packages/mid', expect: { 'checks-off': at(116), 'checks-on': at(116) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },
   // CTK-021: the backends of mid, out of apps/wasm; their tests that need no Wasm front end came with them
   // (rv32-riscv.test.ts's 6, a64.test.ts's 4 immediate tests)
@@ -49,16 +49,33 @@ const TESTS: TestSpec[] = [
   // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
   { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/hm', expect: { 'checks-off': at(33), 'checks-on': at(33) }, arch: ['x64', 'arm64'] },
-  { ws: 'apps/datalog', expect: { 'checks-off': at(20), 'checks-on': at(20) }, arch: ['x64', 'arm64'] },
+  // CTK-DATALOG-002: the default strategy and updates (3), a database in linear memory (9)
+  // CTK-DATALOG-003: negated goals (8), best values (18), both in random programs (4), dead rows (1), questions (3); the
+  // random ones also against the logic textbook's evaluator
+  // CTK-DATALOG-004: taking rows out by height (8)
+  { ws: 'apps/datalog', expect: { 'checks-off': at(83), 'checks-on': at(83) }, arch: ['x64', 'arm64'], minutes: 2 },
+  // all answers and errors against the logic textbook's systems, on Mid, as Wasm and natively; CTK-PROLOG-002: garbage collection, catch/3 and findall/3 (18);
+  // CTK-PROLOG-003: built-in predicates and output (17), clauses that change (13). A compiled program answers many questions: 9 minutes of a laptop's
+  // CPU for both modes with a process for each file (5 minutes with two at a time), 8 with one for all (`npm test`). Five tests that
+  // TK_CHECKS cannot change run once
+  { ws: 'apps/prolog', expect: { 'checks-off': at(130), 'checks-on': at(122) }, arch: ['x64', 'arm64'], minutes: 5, inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/match', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
+  // CTK-CIRCUIT-001: every target against a reference simulator, and the interpreter, the JavaScript text, Wasm and SIMD
+  // lanes against each other bit for bit; the shaders need a browser (npm run test:gpu) and are not a suite
+  { ws: 'apps/circuit', expect: { 'checks-off': at(134), 'checks-on': at(134) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
+  // CTK-ASK-001: half of its time are random queries at every stage, and in the engine with pauses and saves
+  { ws: 'apps/ask', expect: { 'checks-off': at(31), 'checks-on': at(31) }, arch: ['x64', 'arm64'], minutes: 2 },
   { ws: 'apps/minikanren', expect: { 'checks-off': at(50), 'checks-on': at(50) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/egraph', expect: { 'checks-off': at(16), 'checks-on': at(16) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/common-lisp', expect: { 'checks-off': at(62), 'checks-on': at(62) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/scheme', expect: { 'checks-off': at(100), 'checks-on': at(100) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/jvm', expect: { 'checks-off': at(5), 'checks-on': at(5) } },
   { ws: 'packages/jvm', expect: { 'checks-off': at(7), 'checks-on': at(7) } },
+  // meanings of ops (mid's words) and the checks of rules, lowerings and passes; its guides' examples are tests too, and
+  // those of mid's guides to computed goto. CTK-GOTO-001: its interpreters on four engines, native code among them
+  { ws: 'packages/meaning', expect: { 'checks-off': at(70), 'checks-on': at(70) }, minutes: 0.5, inputs: { paths: ['packages/mid/docs/**'], tools: NATIVE_TOOLS }, typecheck: {} },
   { ws: 'apps/scx', expect: { 'checks-off': at(4), 'checks-on': at(4) }, inputs: { tools: ['node', 'cc'] } },
   { ws: 'apps/elixir', expect: { 'checks-off': at(26), 'checks-on': at(26) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/evm', expect: { 'checks-off': at(27), 'checks-on': at(27) }, arch: ['x64', 'arm64'] },
@@ -109,9 +126,25 @@ const TESTS: TestSpec[] = [
   // pipelines); its tests build QuickJS (about a minute, cached in the job's work) from 47-qjs.ts's qjs-quickjs; checks
   // off only (its npm test runs them once: they compile QuickJS, and the toolkit's own suites cover TK_CHECKS)
   { ws: 'apps/qjs', expect: { 'checks-off': at(7) }, minutes: 3, data: [WASI_LIBC], fetch: ['qjs-quickjs'], inputs: { tools: NATIVE_TOOLS }, typecheck: { tools: NATIVE_TOOLS } },
+  // CTK-SQLITE-001: apps/sqlite, programs for SQLite's virtual machine: the IR in JavaScript (7), and inside the SQLite
+  // that its tests build with ctk-c (14; half a minute, cached in the job's copy of the tree) from 48-sqlite.ts's sqlite-vdbe
+  // CTK-DATALOG-003: rules of apps/datalog that it refuses (1)
+  { ws: 'apps/sqlite', expect: { 'checks-off': at(22), 'checks-on': at(22) }, minutes: 3, data: [WASI_LIBC], fetch: ['sqlite-vdbe'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-WB-002: shared IR listing and origin rendering, two JS capture and import cases and the 20 guided programs.
   { ws: 'packages/workbench', expect: { 'checks-off': at(15), 'checks-on': at(15) } },
   { ws: 'apps/workbench', expect: { 'checks-off': at(42), 'checks-on': at(42) }, minutes: 6, data: [WASI_LIBC, 'sqlite-3.54.1', 'doom-e257a09-freedoom-0.13.0'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'packages/continuations', expect: { 'checks-off': at(4), 'checks-on': at(4) } },
+  // CTK-OS-002: compiled programs stopped, moved between native code and WebAssembly at every request and compared at
+  // each stop. Check both architectures. The two-host ticket experiment also moves the actual image.
+  { ws: 'os/courier', expect: { 'checks-off': at(107), 'checks-on': at(107) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'os/glass', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/keys', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/continuum', expect: { 'checks-off': at(2), 'checks-on': at(2) }, arch: ['x64', 'arm64'],
+    inputs: { paths: ['os/courier/examples/**'] } },
+  { ws: 'os/garden', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'] },
+  { ws: 'os/postbox', expect: { 'checks-off': at(6), 'checks-on': at(6) }, arch: ['x64', 'arm64'] },
   { ws: 'tools/bench', expect: { 'checks-off': at(4) }, inputs: { tools: NATIVE_TOOLS } },
   // CTK-JS-008: the JS benchmarks' options and reports, and the JS kernel fib on every build (node 22.23.5's)
   { ws: 'tools/bench-js', expect: { 'checks-off': at(5) }, fetch: ['node-22.23.5'], inputs: { tools: NATIVE_TOOLS } },

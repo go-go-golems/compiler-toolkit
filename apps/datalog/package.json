@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-datalog",
   "version": "0.1.0",
   "private": true,
-  "description": "Compile positive Datalog to indexed semi-naive plans and maintain derived facts across updates",
+  "description": "Compile Datalog with negation and best values to indexed semi-naive plans, and maintain derived facts across updates",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -11,16 +11,25 @@
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
-    "example": "node --conditions=ctk-source examples/paths.ts"
+    "fuzz": "node --conditions=ctk-source test/fuzz.ts",
+    "example": "node --conditions=ctk-source examples/paths.ts",
+    "example:distances": "node --conditions=ctk-source examples/distances.ts",
+    "speed": "node --conditions=ctk-source examples/speed.ts"
   },
   "dependencies": {
-    "@go-go-golems/compiler-toolkit": "^0.3.0"
+    "@go-go-golems/compiler-toolkit": "^0.3.0",
+    "@go-go-golems/ctk-backend": "0.1.0",
+    "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-run": "0.1.0"
   },
   "devDependencies": {
+    "@go-go-golems/ctk-logic-textbook": "0.1.0",
     "@types/node": "24.19.4",
     "typescript": "7.0.2"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./demand": "./src/demand.ts",
+    "./mid": "./src/mid.ts"
   }
 }

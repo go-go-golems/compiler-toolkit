@@ -1,11 +1,12 @@
-// std/passes.ts — passes every IR gets for free from its ops' declarations: fold uses the eval lambdas, dce the
-// effect flags, verifySSA the block structure. Each is an ordinary tk.pass.
+// std/passes.ts — passes every IR gets for free from its ops' declarations: fold uses the eval lambdas, dce and sweep
+// the effect flags, cse the commutative flags, verifySSA the block structure. Each is an ordinary tk.pass.
 
 import { TkError } from '../diag.ts';
 import { ATTR_TYPES } from '../attributes.ts';
 import { Pass } from '../pass.ts';
 import { dominators } from './graph.ts';
 import type { Block } from '../function.ts';
+import type { Value } from '../value.ts';
 
 /** evaluate pure ops whose arguments are all constants, with the ops' own eval lambdas */
 export const fold: Pass = new Pass('fold')
@@ -18,6 +19,7 @@ export const fold: Pass = new Pass('fold')
       v.args.map(a => a.attrs[k]),
       v.attrs,
       {},
+      v,
     );
     if (!ATTR_TYPES[c.attrs[k]](r)) return;
     v.replaceWith(b => b[c.name](r));
@@ -34,6 +36,90 @@ export const dce: Pass = new Pass('dce').doc({ summary: 'erase pure values and p
       }
   }
 });
+
+/** replace a pure value by an equal one that dominates it: the same op, attributes and arguments (in either order, if the op is commutative) */
+export const cse: Pass = new Pass('cse')
+  .doc({ summary: 'compute every pure value once: reuse an equal value that dominates it' })
+  .run(fn => {
+    // values, and attributes that are objects, functions or symbols, compare by identity: a number for each
+    const ids = new Map<unknown, number>();
+    const id = (x: unknown): number => {
+      let n = ids.get(x);
+      if (n === undefined) ids.set(x, (n = ids.size));
+      return n;
+    };
+    const attr = (x: unknown): string => {
+      if (typeof x === 'string') return JSON.stringify(x);
+      if (typeof x === 'bigint') return `${x}n`;
+      if ((typeof x === 'object' && x !== null) || typeof x === 'function' || typeof x === 'symbol') return `#${id(x)}`;
+      return Object.is(x, -0) ? '-0' : String(x);
+    };
+    const seen = new Map<string, Value<any>>();
+    let count = 0;
+    /** the values of one block; returns the keys it added, which only the blocks below it may use */
+    const values = (list: Value<any>[]): string[] => {
+      const added: string[] = [];
+      for (const v of list) {
+        if (!v.pure || !v.hasResult || v === fn.root) continue;
+        const args = v.args.map(id);
+        if (v.spec.commutative) args.sort((a, b) => a - b);
+        const key = `${v.kind}(${args})${v.op.attrNames.map(k => attr(v.attrs[k])).join('|')}`;
+        const w = seen.get(key);
+        if (w) {
+          v.replaceWith(w);
+          count++;
+        } else {
+          seen.set(key, v);
+          added.push(key);
+        }
+      }
+      return added;
+    };
+    if (fn.expr) {
+      values(fn.values());
+      return count;
+    }
+    const tree = dominators(fn);
+    const stack: { block: Block<any> | null; undo: string[] }[] = [{ block: fn.entry, undo: [] }];
+    while (stack.length) {
+      const { block, undo } = stack.pop()!;
+      for (const k of undo) seen.delete(k);
+      if (!block) continue;
+      stack.push({ block: null, undo: values(block.values()) });
+      for (const c of tree.children(block)) stack.push({ block: c, undo: [] });
+    }
+    return count;
+  });
+
+/**
+ * erase what no effect and no terminator needs, values that only use each other included. An op with `into: i` writes to
+ * the object its argument i names: it is kept only while something that is kept reads that object.
+ */
+export const sweep: Pass = new Pass('sweep')
+  .doc({ summary: 'erase everything that no effect needs, cycles included' })
+  .run(fn => {
+    const all = fn.values();
+    const live = new Set<Value<any>>();
+    const work: Value<any>[] = [];
+    const into = new Map<Value<any>, Value<any>[]>();
+    const mark = (v: Value<any>): void => {
+      if (live.has(v)) return;
+      live.add(v);
+      work.push(v);
+    };
+    if (fn.root) mark(fn.root);
+    for (const v of all) {
+      const at = v.spec.into;
+      if (at !== undefined && v.args[at]) into.set(v.args[at], [...(into.get(v.args[at]) ?? []), v]);
+      else if (!v.pure && v.kind !== 'phi') mark(v);
+    }
+    while (work.length) {
+      const v = work.pop()!;
+      v.args.forEach(mark);
+      into.get(v)?.forEach(mark);
+    }
+    return fn.eraseAll(all.filter(v => !live.has(v)));
+  });
 
 /** throw if the function is not well formed SSA: terminators last, phis first and per predecessor, defs dominate uses */
 export const verifySSA: Pass = new Pass('verify-ssa')

@@ -1,0 +1,57 @@
+refused by the compiler
+  not p(a).
+    a head cannot be negated at offset 4
+  not p(X) :- f(X).
+    a head cannot be negated at offset 4
+  p(X) :- not f(X).
+    X occurs only under not, in a rule of p: another goal must give it a value
+  p(X) :- f(X), not w(X, Y, Z).
+    Y occurs only under not, in a rule of p: another goal must give it a value
+  win(X) :- w(X, Y, C), not win(Y).
+    win depends on its own negation, through not win
+  p(min(C), X) :- w(X, Y, C).
+    min(…) must be the last column at offset 10
+  p(X) :- w(X, Y, min(C)).
+    min(…) belongs in the head of a rule at offset 19
+  p(a, min(1)).
+    a fact has no min(…) at offset 12
+  p(X, min(C)) :- w(X, Y, C). p(X, C) :- w(X, Y, C).
+    the rules of p disagree about its last column: min(…) and a plain column
+  p(X, min(C)) :- w(X, Y, C). p(X, max(C)) :- w(X, Y, C).
+    the rules of p disagree about its last column: min(…) and max(…)
+  p(X, min(none)) :- f(X).
+    p: min needs integers, and none is none
+  p(X, min(C)) :- w(X, Y, C). q(X) :- p(X, C), q(X). p(X, min(C)) :- q(X), p(X, C), w(X, Y, C).
+    a rule of p uses the value to find other rows, while the min of p can still change
+  p(X, min(C)) :- w(X, Y, C). p(X, min(C)) :- p(X, 3), w(X, Y, C).
+    a rule of p asks for one exact value, while the min of p can still change
+  p(X, min(C)) :- w(X, Y, C). q(C) :- p(X, C). p(X, min(C)) :- q(X), w(X, Y, C).
+    a rule of q keeps the value, while the min of p can still change
+  p(X, min(C)) :- w(X, Y, C). p(X, min(C)) :- q(X, C). q(X, max(C)) :- p(X, C).
+    a rule of p takes the min of the value, while the max of q can still change
+accepted
+  7 programs, 3 engines
+a negated best relation is tested for exactly the row
+  other(b,2) other(b,5)
+a group starts again, and a relation of it was empty
+two values that improve each other, each behind a goal whose value is ignored; then with a value that stays in each sum
+  db: the min improves without end, each time around n(a) -> m(a) -> n(a)
+  db: the min improves without end, each time around n(a) -> m(a) -> n(a)
+  linear: the min improves without end, each time around n(a) -> m(a) -> n(a)
+  linear: the min improves without end, each time around n(a) -> m(a) -> n(a)
+a batch that fails changes nothing, and the next one is right
+  a symbol in a sum, database: dist: min needs integers, and x is none
+  a symbol in a sum, linear memory: dist: min needs integers, and x is none
+  a quoted string, database: dist: min needs integers, and "x" is none
+  a quoted string, linear memory: dist: min needs integers, and "x" is none
+  an integer that does not fit, database: accepted
+  an integer that does not fit, linear memory: dist: 1099511627776 is too large for linear memory, which computes with integers from -1073741824 to 1073741823
+  a sum that does not fit, database: accepted
+  a sum that does not fit, linear memory: dist: a sum is too large for linear memory, which computes with integers from -1073741824 to 1073741823
+  a circle, database: the min improves without end, each time around dist(b) -> dist(c) -> dist(b)
+  a circle, linear memory: the min improves without end, each time around dist(b) -> dist(c) -> dist(b)
+an integer that does not fit can be a name
+  p: linear memory computes with integers from -1073741824 to 1073741823, and not with 5000000000
+a negated relation loses a row, by an insertion
+questions about best values and negated relations
+all as expected

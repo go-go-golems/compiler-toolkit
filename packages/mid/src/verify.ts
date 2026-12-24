@@ -32,6 +32,7 @@ const OPERANDS: Record<string, readonly string[]> = {
   'mem.checks': [ADDR],
   'mem.inbounds': [ADDR],
   'table.get': ['i32'],
+  'tail.label': [ADDR],
   'frame.leave': ['ptr'],
   'stack.slot': ['ptr'],
   'i32.add_overflow': ['i32', 'i32'],
@@ -50,10 +51,10 @@ const isPow2 = (n: number): boolean => Number.isInteger(n) && n > 0 && (n & (n -
 /** Consumers of the standard instruction set can take an append-only private
  * definition after projection. Check live instructions, not registered names.
  * This does not authorize changing the semantics of a standard operation. */
-export function requireStandardMid(fn: Fn<any>): void {
+export function requireStandardMid(fn: Fn<any>, also?: ReadonlySet<string>): void {
   if (fn.ir === Mid) return;
   for (const v of fn.values()) {
-    if (!Mid.ops().has(v.kind)) throw new Error(`${fn.name}: lower private operation ${v.kind} before consuming standard Mid`);
+    if (!Mid.ops().has(v.kind) && !also?.has(v.kind)) throw new Error(`${fn.name}: lower private operation ${v.kind} before consuming standard Mid`);
   }
 }
 
@@ -125,6 +126,7 @@ export function midProblems(fn: any): string[] {
         break;
       }
       case 'tail.call_indirect':
+      case 'tail.goto': // goto.ts
       case 'call_indirect': {
         operand(v, v.args.length - 1, ADDR);
         const t = meta.types?.[v.attrs.sig];

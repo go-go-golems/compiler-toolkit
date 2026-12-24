@@ -1,0 +1,9 @@
+# npm run -s speed -w apps/prolog, with SWI-Prolog 10.1.21 (swipl-wasm 8.3.1). Microseconds for one run.
+# 6bfbe1df, Node v22.24.0, Intel(R) Xeon(R) Processor @ 2.10GHz, 2 shared cores, 2026-12-23T23:05:46Z
+nrev     calls 497 | book 184 | wasm plain 2.79 | wasm 1.69 | wasm, H global 1.77 | wasm, no index 5.44 | wasm, no shallow 1.68 | native plain 1.99 | native 1.71 | native, H global 1.78 | swi 18
+tak      calls 63610 | book 40655 | wasm plain 920 | wasm 603 | wasm, H global 618 | wasm, no index 597 | wasm, no shallow 803 | native plain 689 | native 466 | native, H global 464 | swi 3692
+qsort    calls 377 | book 352 | wasm plain 4.86 | wasm 3.47 | wasm, H global 3.61 | wasm, no index 5.42 | wasm, no shallow 3.49 | native plain 3.35 | native 3.04 | native, H global 3.05 | swi 28
+queens   calls 28892 | book 19553 | wasm plain 648 | wasm 487 | wasm, H global 506 | wasm, no index 535 | wasm, no shallow 493 | native plain 454 | native 343 | native, H global 352 | swi 2678
+deriv    calls 71 | book 205 | wasm plain 0.80 | wasm 0.70 | wasm, H global 0.74 | wasm, no index 3.58 | wasm, no shallow 0.70 | native plain 0.59 | native 0.55 | native, H global 0.60 | swi 6.07
+zebra    calls 15239 | book 7754 | wasm plain 812 | wasm 687 | wasm, H global 709 | wasm, no index 685 | wasm, no shallow 676 | native plain 594 | native 506 | native, H global 501 | swi 1752
+primes   calls 559 | book 991 | wasm plain 11 | wasm 7.90 | wasm, H global 7.85 | wasm, no index 8.02 | wasm, no shallow 7.80 | native plain 7.41 | native 5.13 | native, H global 5.20 | swi 52

@@ -1,0 +1,708 @@
+diff --git a/apps/prolog/src/clauses.ts b/apps/prolog/src/clauses.ts
+index f84d1c0..8499e2a 100644
+--- a/apps/prolog/src/clauses.ts
++++ b/apps/prolog/src/clauses.ts
+@@ -6,10 +6,16 @@ export const COMPARE: Readonly<Record<string, string>> = {
+ };
+ /** goals that only look */
+ export const TESTS = new Set(['var/1', 'nonvar/1', 'atom/1', 'integer/1', 'atomic/1', ...Object.keys(COMPARE).map(o => o + '/2')]);
+-/** goals that are not calls */
+-const INLINE = new Set([...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0']);
++/** goals that are not calls, for programs and for the library. `$add` takes one argument more than the goal that it extends gets */
++const PUBLIC = [...TESTS, '=/2', 'is/2', '!/0', 'true/0', 'fail/0'];
++const INLINE = new Set([...PUBLIC, '$barrier/1', '$newest/1', '$cut/1', '$body/2', '$indicator/2', '$throw/1', ...[3, 4, 5, 6, 7, 8, 9].map(n => '$add/' + n)]);
++/** What a program cannot define: control constructs and goals in line. The library's own predicates join them (compile.ts). */
++export const RESERVED: ReadonlySet<string> = new Set([',/2', ';/2', '->/2', ':-/2', ...PUBLIC]);
+ 
+ export const keyOf = (t: Term) => t.type === 'cmp' ? `${t.name}/${t.args.length}` : t.type === 'con' ? `${t.value}/0` : 'call/1';
++export const con = (value: string | number): Term => ({ type: 'con', value });
++export const cmp = (name: string, ...args: Term[]): Term => args.length ? { type: 'cmp', name, args } : con(name);
++export const variable = (name: string): Var => ({ type: 'var', name, ref: null });
+ export const args = (t: Term): Term[] => t.type === 'cmp' ? t.args : [];
+ export const isList = (t: Term) => t.type === 'cmp' && t.name === '.' && t.args.length === 2;
+ export const isCall = (g: Term) => !INLINE.has(keyOf(g));
+@@ -36,31 +42,61 @@ export interface Rule extends Clause {
+   next: number[];
+ }
+ 
++/** the constructs that a cut reaches through, up to the clause around them. The condition of `->` keeps its cuts */
++const OPEN = new Set([',/2', ';/2', '->/2']);
++/** Can the term be run as a goal? A number inside a control construct is found here, a variable is a goal for later. */
++export const isBody = (t: Term): boolean => t.type === 'var' || (OPEN.has(keyOf(t)) ? args(t).every(isBody) : t.type === 'cmp' || typeof t.value === 'string');
++/** Is every goal of the body known? `call`, `once` and `\\+` convert their argument when they run, with the values its variables have then. */
++const closed = (t: Term): boolean => t.type !== 'var' && (OPEN.has(keyOf(t)) ? args(t).every(closed) : isBody(t));
++const hasCut = (t: Term): boolean => keyOf(t) === '!/0' || OPEN.has(keyOf(t)) && args(t).slice(keyOf(t) === '->/2' ? 1 : 0).some(hasCut);
++/** the same goal, but its cuts go to the barrier b, which is a value */
++function cutsTo(b: Var, t: Term): Term {
++  const key = keyOf(t);
++  if (key === '!/0') return cmp('$cut', b);
++  if (key === '->/2') return cmp('->', args(t)[0], cutsTo(b, args(t)[1]));
++  return t.type === 'cmp' && OPEN.has(key) ? cmp(t.name, ...t.args.map(a => cutsTo(b, a))) : t;
++}
++const conjuncts = (t: Term): Term[] => keyOf(t) === ',/2' ? args(t).flatMap(conjuncts) : [t];
++
+ /**
+- * `;`, `->` and `\+` become predicates of their own, whose clauses are added to `out`. The cut that ends a condition is
+- * the ordinary cut of such a clause. A cut of the program inside one of these constructs would have to reach further
+- * out: this experiment refuses it.
++ * The goals of a body without control constructs. `;`, `->`, `\+`, and `once/1` and `call/1` of a known goal become
++ * predicates of their own, whose clauses are added to `out`. The cut that ends a condition is the ordinary cut of such a
++ * clause. A cut of the program that has to reach further out gets its barrier as an argument.
+  */
+ export function plain(body: Term[], out: Clause[], fresh: () => string): Term[] {
+-  const cut: Term = { type: 'con', value: '!' }, fail: Term = { type: 'con', value: 'fail' };
+-  return body.flatMap((g): Term[] => {
++  const cut = con('!');
++  let goals = body.flatMap(conjuncts);
++  const first = goals.findIndex(g => keyOf(g) !== '!/0' && hasCut(g));
++  if (first >= 0) {
++    const b = variable('_B');
++    goals = [...goals.slice(0, first), cmp('$barrier', b), ...goals.slice(first).map(g => keyOf(g) === '!/0' ? g : cutsTo(b, g))];
++  }
++  /** a goal whose cuts are its own: they go back to the choice points there are when it begins */
++  const alone = (t: Term): Term[] => {
++    const b = variable('_B');
++    return hasCut(t) ? [cmp('$newest', b), cutsTo(b, t)] : [t];
++  };
++  const argument = (t: Term): Term[] => closed(t) ? alone(t) : [cmp('call', t)];
++  return goals.flatMap((g): Term[] => {
+     const key = keyOf(g);
+-    if (key === ',/2') return plain(args(g), out, fresh);
+-    if (key !== ';/2' && key !== '->/2' && key !== '\\+/1') return [g];
+-    if (hasCut(g)) throw Error('a cut inside ; -> or \\+ is not supported here');
+-    const own = [...new Set(vars(g))], value = fresh();
+-    const head: Term = own.length ? { type: 'cmp', name: value, args: own } : { type: 'con', value };
++    if (g.type === 'var') return [cmp('call', g)];
++    if (!isBody(g)) throw Error('a number cannot be a goal');
++    if (key === 'call/1' && closed(args(g)[0]) && !hasCut(args(g)[0])) return plain(args(g), out, fresh);
++    const choice = key === ';/2' || key === '->/2' || key === '\\+/1', known = (key === 'call/1' || key === 'once/1') && closed(args(g)[0]);
++    if (!choice && !known) return [g];
++    const head = cmp(fresh(), ...new Set(vars(g))) as Clause['head'];
+     const add = (...goals: Term[]) => { out.push({ head, body: plain(goals, out, fresh) }); };
+-    const one = (t: Term) => { if (keyOf(t) === '->/2') add(args(t)[0], cut, args(t)[1]); else add(t); };
+-    if (key === '\\+/1') { add(args(g)[0], cut, fail); add(); return [head]; }
++    const one = (t: Term) => { if (keyOf(t) === '->/2') add(...alone(args(t)[0]), cut, args(t)[1]); else add(t); };
++    if (key === '\\+/1') { add(...argument(args(g)[0]), cut, con('fail')); add(); return [head]; }
++    if (key === 'once/1') { add(...argument(args(g)[0]), cut); return [head]; }
++    if (key === 'call/1') { add(args(g)[0]); return [head]; }
+     // The cut of a condition ends this choice only, so a choice inside the left branch stays a goal.
+-    let t = g;
++    let t: Term = g;
+     for (; keyOf(t) === ';/2'; t = args(t)[1]) one(args(t)[0]);
+     one(t);
+     return [head];
+   });
+ }
+-const hasCut = (t: Term): boolean => keyOf(t) === '!/0' || [',/2', ';/2', '->/2'].includes(keyOf(t)) && args(t).some(hasCut);
+ 
+ export function analyse({ head, body }: Clause, n: number): Rule {
+   const chunks: Term[][] = [[]];
+@@ -77,6 +113,6 @@ export function analyse({ head, body }: Clause, n: number): Rule {
+   chunks.forEach((goals, k) => goals.forEach(g => see(g, k)));
+   const slots = new Map<Var, number>();
+   for (const [v, k] of first) if (last.get(v) !== k) slots.set(v, slots.size);
+-  const level = chunks.slice(1).flat().some(g => keyOf(g) === '!/0') ? slots.size : undefined;
++  const level = chunks.slice(1).flat().some(g => keyOf(g) === '!/0' || keyOf(g) === '$barrier/1') ? slots.size : undefined;
+   return { head, body, n, chunks, slots, level, uses, next: [], size: chunks.length > 1 ? slots.size + (level === undefined ? 0 : 1) : -1 };
+ }
+diff --git a/apps/prolog/src/compile.ts b/apps/prolog/src/compile.ts
+index f260661..0f2f0ab 100644
+--- a/apps/prolog/src/compile.ts
++++ b/apps/prolog/src/compile.ts
+@@ -12,10 +12,11 @@ import { verifyMid } from '@go-go-golems/ctk-mid';
+ import type { Label } from '@go-go-golems/ctk-mid';
+ import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
+ import type { Clause, Term, Var } from './cells.ts';
+-import { analyse, args, cells, COMPARE, isCall, isList, keyOf, plain, TESTS, vars } from './clauses.ts';
++import { analyse, args, cells, cmp, COMPARE, con, isCall, isList, keyOf, plain, RESERVED, TESTS, variable, vars } from './clauses.ts';
+ import type { Rule } from './clauses.ts';
+-import { CHOICE, Emit, ENV, G, integer, MARGIN, program } from './machine.ts';
+-import type { Options } from './machine.ts';
++import { arity as arityOf, boxed, CHOICE, Emit, ENV, G, goals as goalFunctions, integer, MARGIN, modulo, NOTE, program, SYM, unboxed } from './machine.ts';
++import type { Goals, Options } from './machine.ts';
++import { BOUND } from './library.ts';
+ 
+ interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
+ /** what the switch on A1 has found out about it */
+@@ -30,6 +31,10 @@ const LARGE = 32;
+ /** the machine at one point of the code: the heap's top, the values of the clause's variables, the cut barrier */
+ interface At { h: V; vals: Map<Var, V>; b0: V }
+ 
++const split = (key: string) => { const i = key.lastIndexOf('/'); return { name: key.slice(0, i), arity: Number(key.slice(i + 1)) }; };
++/** the goals that a body runs, also those inside control constructs */
++const inside = (g: Term): Term[] => [',/2', ';/2', '->/2', '\\+/1', 'once/1', 'call/1'].includes(keyOf(g)) ? args(g).flatMap(inside) : [g];
++
+ export function compile(clauses: Clause[], goals: Term[], options: Options = {}) {
+   const { heapTop = 'argument', index = true, shallow = true } = options;
+   const { p, at, rt } = program(options), symbols = new Symbols(), preds = new Map<string, Predicate>();
+@@ -37,21 +42,71 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+ 
+   // The query is a clause, and its variables are the arguments of `$query`.
+   const query = [...new Set(goals.flatMap(g => [...vars(g)]))].filter(v => !v.name.startsWith('_'));
+-  const $query: Term = query.length ? { type: 'cmp', name: '$query', args: query } : { type: 'con', value: '$query' };
+-  let auxiliaries = 0;
+-  for (const { head } of clauses) if (keyOf(head).startsWith('$')) throw Error(`${keyOf(head)}: names that begin with $ belong to the compiler`);
+-  for (const c of [...clauses, { head: $query, body: goals }]) {
+-    const more: Clause[] = [], own = { head: c.head, body: plain(c.body, more, () => '$or' + ++auxiliaries) };
+-    for (const c of [own, ...more]) {
+-      const key = keyOf(c.head), arity = args(c.head).length;
+-      let pred = preds.get(key);
+-      if (!pred) {
+-        const func = p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']);
+-        preds.set(key, pred = { key, arity, rules: [], retries: new Map(), func });
++  const $query = cmp('$query', ...query);
++  const { library = [], dynamic = [], trace = 0 } = options;
++  const own = new Set(library.map(c => keyOf(c.head)));
++  const refuse = (key: string, why: string) => { throw Error(`${key}: ${why}`); };
++  for (const { head, body } of [...clauses, { head: $query, body: goals }]) {
++    const key = keyOf(head);
++    if (head !== $query && key.startsWith('$')) refuse(key, 'names that begin with $ belong to the compiler');
++    if (RESERVED.has(key) || own.has(key)) refuse(key, 'is built in and cannot be defined again');
++    for (const g of body.flatMap(inside)) if (g.type !== 'var' && keyOf(g).startsWith('$')) refuse(keyOf(g), 'names that begin with $ belong to the compiler');
++  }
++
++  // Only what the query can reach is compiled. A goal that comes as a term can reach every predicate of the program.
++  const sources = new Map<string, Clause[]>(dynamic.map(key => [key, []]));
++  for (const c of [...clauses, { head: $query, body: goals }, ...library]) {
++    const key = keyOf(c.head), list = sources.get(key);
++    if (list) list.push(c); else sources.set(key, [c]);
++  }
++  // A goal that comes as a term has a name that occurs in a term of the program: nothing makes a new name at run time.
++  const work = [keyOf($query)], reached = new Set(work), named = new Set<string>(), callable = new Set<string>();
++  let auxiliaries = 0, running = false;
++  const reach = (key: string) => { if (!reached.has(key)) { reached.add(key); work.push(key); } };
++  const byName = new Map<string, string[]>();
++  for (const key of sources.keys()) { const { name } = split(key), list = byName.get(name); if (list) list.push(key); else byName.set(name, [key]); }
++  const offer = (name: string) => { if (!name.startsWith('$')) for (const key of byName.get(name) ?? []) { callable.add(key); reach(key); } };
++  const mention = (t: Term): void => {
++    const name = t.type === 'cmp' ? t.name : t.type === 'con' ? String(t.value) : '';
++    if (name && !named.has(name)) { named.add(name); if (running) offer(name); }
++    args(t).forEach(mention);
++  };
++  /** a goal as it is compiled: a call to a predicate that does not exist throws the error for it */
++  const link = (g: Term): Term => {
++    const key = keyOf(g);
++    if (key === '$run/1' && !running) {
++      running = true;
++      callable.add('$none/1').add('call/1');
++      reach('$none/1');
++      named.forEach(offer);
++    } else if (isCall(g) && key !== '$run/1') {
++      if (!sources.has(key)) {
++        reach('throw/1');
++        const { name, arity } = split(key);
++        return cmp('throw', cmp('error', cmp('existence_error', con('procedure'), cmp('/', con(name), con(arity))), variable('_')));
++      }
++      reach(key);
++    }
++    return g;
++  };
++  const declare = (key: string): Predicate => {
++    let pred = preds.get(key);
++    if (!pred) {
++      const { arity } = split(key);
++      preds.set(key, pred = { key, arity, rules: [], retries: new Map(), func: p.declare(key, [...head, ...Array(arity).fill('i32')], ['i32']) });
++    }
++    return pred;
++  };
++  for (let origin = work.shift(); origin !== undefined; origin = work.shift()) {
++    declare(origin);
++    for (const c of sources.get(origin)!) {
++      const more: Clause[] = [], body = plain(c.body, more, () => '$or' + ++auxiliaries), local = new Set(more.map(c => keyOf(c.head)));
++      for (const { head, body: goals } of [{ head: c.head, body }, ...more]) {
++        if (!own.has(origin) && !origin.startsWith('$') || origin === keyOf($query)) for (const t of [head, ...goals]) args(t).forEach(mention);
++        const key = keyOf(head), pred = declare(key), terms = [head, ...goals], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
++        if (4 * words > MARGIN) throw Error(`a clause of ${key} can write ${words} cells: more than the heap test keeps free`);
++        pred.rules.push(analyse({ head, body: goals.map(g => local.has(keyOf(g)) ? g : link(g)) }, pred.rules.length));
+       }
+-      const terms = [c.head, ...c.body], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
+-      if (4 * words > MARGIN) throw Error(`a clause of ${key} can write ${words} cells: more than the heap test keeps free`);
+-      pred.rules.push(analyse(c, pred.rules.length));
+     }
+   }
+   const continuation = (pred: Predicate, r: Rule, k: number) => `${pred.key} ${r.n + 1}.${k}`;
+@@ -60,6 +115,11 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     r.next.push(p.tableIndex(continuation(pred, r, k)));
+   }
+ 
++  // For goals that come as terms: the functions behind them, and one function with the same parameters for each predicate.
++  const rows = [...preds.values()].some(p => p.rules.some(r => r.body.some(g => /^\$(run|add|body|indicator)\//.test(keyOf(g)))));
++  const lib: Goals | undefined = running || rows ? goalFunctions(p, rt, at, symbols) : undefined;
++  const goalSlots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));
++
+   // -------------------------------------------------------------------------------------------------- transfers
+   const contSig = p.typeIndex([...head], ['i32']), retrySig = p.typeIndex([], ['i32']);
+   const lead = (h: V) => threaded ? [h] : [];
+@@ -73,6 +133,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+   function define(func: number, body: (c: Emit, fail: Label, full: Label, params: V[]) => void) {
+     p.define(func, (b: AnyBuilder, ...params: V[]) => {
+       const c = new Emit(b, rt), fail = c.label('fail'), full = c.cold(() => c.label('full'));
++      if (trace) note(c, func, params);
+       body(c, fail, full, params);
+       c.bind(fail);
+       jumpTo(c, c.load(c.get(G.b), CHOICE.alt), retrySig);
+@@ -81,6 +142,17 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     });
+   }
+ 
++  /** the function that begins, and the registers */
++  function note(c: Emit, func: number, params: V[]) {
++    const at0 = c.load(c.i(at.noted)), room = c.label('room'), done = c.label('noted');
++    c.branch(c.b['i32.lt_u'](at0, c.i(at.log + NOTE * trace)), room, done);
++    c.bind(room);
++    [c.i(func), c.get(G.e), c.get(G.cp), c.get(G.b), c.get(G.tr), params[0] && threaded ? params[0] : c.load(c.get(G.b), CHOICE.h)].forEach((x, k) => c.store(at0, x, 4 * k));
++    c.store(c.i(at.noted), c.add(at0, NOTE));
++    c.goto(done);
++    c.bind(done);
++  }
++
+   // -------------------------------------------------------------------------------------------------- terms
+   const constant = (t: Term) => symbols.constant((t as { value: string | number }).value);
+   const functor = (t: Term) => symbols.functor((t as { name: string }).name, args(t).length);
+@@ -176,6 +248,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     const b = c.b;
+     if (t.type === 'con' && typeof t.value === 'number') { constant(t); return c.i(t.value); }
+     if (t.type === 'var') return integer(c, build(c, s, t), wrong);
++    if (keyOf(t) === '$eval/1') return c.call(lib!.eval, build(c, s, args(t)[0]));
+     const [x, y] = args(t).map(a => number(c, s, a, wrong));
+     // Intermediate results may have 32 bits. The optimizer drops the tests that the operands' ranges answer.
+     const exact = (op: 'add' | 'sub' | 'mul', x: V, y: V) => { c.branchOut(b[`i32.${op}_overflow`](x, y), wrong); return b[`i32.${op}`](x, y); };
+@@ -187,8 +260,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+       case '///2': c.need(y, wrong); return b['i32.div_s'](x, y);
+       case 'mod/2': {                                     // the sign of the result is that of y
+         c.need(y, wrong);
+-        const m = b['i32.rem_s'](x, y), other = b['i32.lt_s'](b['i32.xor'](m, y), c.i(0));
+-        return b.select(b['i32.add'](m, y), m, b['i32.and'](b['i32.ne'](m, c.i(0)), other));
++        return modulo(c, x, y);
+       }
+     }
+     throw Error(keyOf(t) + ' is not a function here');
+@@ -206,6 +278,32 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+         const [t, v] = x.type === 'var' && !(y.type === 'var' && !s.vals.has(y)) ? [y, x] : [x, y];
+         return match(c, s, r, t, build(c, s, v), fail);
+       }
++      case '$barrier/1': return match(c, s, r, x, boxed(c, s.b0), fail);
++      case '$newest/1': return match(c, s, r, x, boxed(c, c.get(G.b)), fail);
++      case '$cut/1': {
++        const b0 = unboxed(c, build(c, s, x));
++        c.set(G.b, b0);
++        c.set(G.hb, c.load(b0, CHOICE.h));
++        return;
++      }
++      case '$body/2': {                                   // what is no body becomes '$wrong'(Goal)
++        const goal = build(c, s, y), h = s.h, done = c.label('body', ['i32']), wrong = c.label('wrong');
++        c.set(G.h, c.add(h, 12));
++        c.need(c.call(lib!.body, goal, h), wrong);
++        c.goto(done, c.load(h));
++        c.bind(wrong);
++        c.store(h, c.i(symbols.functor('$wrong', 1)), 4);
++        c.store(h, goal, 8);
++        c.goto(done, c.add(h, 4 + STR));
++        const [t] = c.bind(done);
++        s.h = c.get(G.h);
++        return match(c, s, r, x, t, fail);
++      }
++      case '$indicator/2': {
++        const goal = c.deref(build(c, s, y)), h = s.h;
++        s.h = c.add(h, 12);
++        return match(c, s, r, x, c.call(lib!.indicator, goal, c.i(0), h), fail);
++      }
+       case 'is/2': {
+         const n = number(c, s, y, wrong), up = b['i32.shl'](n, c.i(4));
+         c.need(c.eq(b['i32.shr_s'](up, c.i(4)), n), wrong);
+@@ -220,6 +318,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+         return;
+       }
+     }
++    if (g.type === 'cmp' && g.name === '$add') return extended(c, s, r, x, args(g).slice(1), fail);
+     if (g.type === 'cmp' && COMPARE[g.name]) {
+       return c.need(b[COMPARE[g.name]](number(c, s, x, wrong), number(c, s, y, wrong)), fail);
+     }
+@@ -231,6 +330,27 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     c.need(holds[key](), fail);
+   }
+ 
++  /** The goal f with more arguments. What is no goal stays as it is, and call/1 finds the error. */
++  function extended(c: Emit, s: At, r: Rule, to: Term, [f, ...more]: Term[], fail: Label) {
++    const { b } = c, xs = more.map(t => build(c, s, t)), x = c.deref(build(c, s, f)), h = s.h, k = c.i(more.length);
++    const done = c.label('goal', ['i32', 'i32']), missing = c.label('missing'), other = c.label('no_goal');
++    c.branchOut(c.eq(c.tag(x), REF), other);
++    c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), other);
++    const cell = c.call(lib!.extend, x, k, h), n = arityOf(c, cell), end = c.add(h, b['i32.shl'](n, c.i(2)));
++    c.need(cell, missing);
++    xs.forEach((x, i) => c.store(end, x, 4 * (i + 1 - more.length)));
++    c.goto(done, c.add(end, 4), b.select(c.add(h, 4 + LIS), c.add(h, STR), c.eq(cell, symbols.functor('.', 2))));
++    c.bind(missing);                                      // '$unknown'(Name / N)
++    c.store(h, c.i(symbols.functor('$unknown', 1)));
++    c.store(h, c.call(lib!.indicator, x, k, c.add(h, 8)), 4);
++    c.goto(done, c.add(h, 20), c.add(h, STR));
++    c.bind(other);
++    c.goto(done, h, x);
++    const [top, goal] = c.bind(done);
++    s.h = top;
++    match(c, s, r, to, goal, fail);
++  }
++
+   // -------------------------------------------------------------------------------------------------- bodies
+   /** the first word behind the newest environment and everything that the newest choice point protects */
+   function room(c: Emit): V {
+@@ -247,6 +367,13 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     const end = () => { c.bind(wrong); c.b.unreachable(); };
+     for (const g of (call ? chunk.slice(0, -1) : chunk).slice(from)) {
+       if (keyOf(g) === 'fail/0') { c.goto(fail); return end(); }          // nothing behind it is ever reached
++      if (keyOf(g) === '$throw/1') {                      // the run is over: every call is a tail transfer, so this returns to the host
++        c.store(c.i(at.error), build(c, s, args(g)[0]));
++        c.set(G.h, s.h);
++        c.set(G.b, c.i(at.choice));
++        c.ret(c.i(2));
++        return end();
++      }
+       inline(c, s, r, g, fail, wrong);
+     }
+     const xs = args(call ?? { type: 'con', value: '' }).map(a => build(c, s, a));
+@@ -270,11 +397,11 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     }
+     if (!threaded) c.set(G.h, s.h);
+     if (!call) jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
+-    else {
+-      const target = preds.get(keyOf(call));
+-      if (!target) throw Error('no clauses for ' + keyOf(call));
+-      jump(c, target.func, ...lead(s.h), ...xs);
+-    }
++    else if (keyOf(call) === '$run/1') {
++      const goal = c.deref(xs[0]);
++      c.set(G.goal, goal);
++      jumpTo(c, c.load(c.call(lib!.row, goal), SYM.slot), contSig, ...lead(s.h));
++    } else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...xs);
+     end();
+   }
+   const continuations = (pred: Predicate) => pred.rules.forEach(r => r.next.forEach((_, i) => {
+@@ -391,7 +518,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+       c.bind(list);
+       go({ kind: 'list' });
+       c.bind(variable);
+-      go({ kind: 'variable' });
++      if (BOUND.has(pred.key)) c.b.unreachable(); else go({ kind: 'variable' });
+       const among = (kind: 'constant' | 'structure', x: V, found: number[]) => {
+         for (const cell of new Set(found)) {
+           const yes = c.label('is'), no = c.label('not');
+@@ -411,6 +538,10 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+   for (const pred of preds.values()) entry(pred);
+   while (later.length) later.shift()!();
+   for (const pred of preds.values()) continuations(pred);
++  for (const key of goalSlots.keys()) p.define(p.index(key + ' *'), (b, ...h) => {
++    const c = new Emit(b, rt), goal = c.get(G.goal), { func, arity } = preds.get(key)!, first = key === './2' ? -LIS : 4 - STR;
++    jump(c, func, ...h, ...key === '$none/1' ? [goal] : Array.from({ length: arity }, (_, k) => c.load(goal, first + 4 * k)));
++  });
+ 
+   // -------------------------------------------------------------------------------------------------- the host's side
+   const answer = p.declare('$answer', [...head], ['i32']), noMore = p.declare('$no_more', [], ['i32']);
+@@ -427,6 +558,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     for (const [offset, x] of [[CHOICE.alt, p.tableIndex('$no_more')], [CHOICE.h, at.heap], [CHOICE.tr, at.trail], [CHOICE.env, at.env + ENV.size]])
+       c.store(bottom, c.i(x), offset);
+     for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
++    if (trace) c.store(c.i(at.noted), c.i(at.log));
+     for (const x of xs) c.store(x, x);
+     c.set(G.h, h);
+     return c.call(preds.get(keyOf($query))!.func, ...lead(h), ...xs);
+@@ -445,7 +577,24 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+     return sum;
+   });
+ 
++  if (lib) p.datas.push({ at: at.symbols, bytes: table() });
+   const { module, ir, features } = p.finish();
+   ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+   return { program: { module, ir, features }, symbols, query, at };
++
++  /** the rows of all symbols, in the order of their numbers */
++  function table(): Uint8Array {
++    const { names } = symbols, row = (n: number) => at.symbols + SYM.size * n;
++    for (const key of goalSlots.keys()) { const { name, arity } = split(key); symbols.intern(name, arity); }
++    for (const { name } of names) symbols.atom(name);     // the list may grow while it is read: a name without a row gets one
++    if (row(names.length) > at.heap) throw Error(`${names.length} symbols: more than symbolBytes has room for`);
++    const words = new Int32Array(names.length * SYM.size / 4), last = new Map<string, number>(), none = goalSlots.get('$none/1') ?? 0;
++    names.forEach(({ name, arity }, n) => words.set([goalSlots.get(`${name}/${arity}`) ?? none, symbols.atom(name), 0, arity ? symbols.functor(name, arity) : symbols.atom(name)], 4 * n));
++    names.forEach(({ name, arity }, n) => {
++      if (!arity) return;
++      words[4 * (last.get(name) ?? symbols.intern(name)) + SYM.next / 4] = row(n);
++      last.set(name, n);
++    });
++    return new Uint8Array(words.buffer);
++  }
+ }
+diff --git a/apps/prolog/src/index.ts b/apps/prolog/src/index.ts
+index 84cb66b..f64d5fd 100644
+--- a/apps/prolog/src/index.ts
++++ b/apps/prolog/src/index.ts
+@@ -34,11 +34,18 @@ export const engines: Record<string, (p: MidProgram, bytes: number) => Engine> =
+   },
+ };
+ 
++/** An error that nothing in the program has caught: a term, and the answers in front of it. */
++export class Uncaught extends Error {
++  readonly term: Term;
++  readonly found: Term[][];
++  constructor(term: Term, found: Term[][]) { super('uncaught'); this.term = term; this.found = found; }
++}
+ /** Up to `limit` answers, each as the values of the query's variables. Nothing is searched behind the last of them. */
+ export function answers(c: Compiled, e: Engine, limit = 1000): Term[][] {
+   const out: Term[][] = [];
+   for (let more = limit > 0 && e.start(); more; more = out.length < limit && e.redo()) {
+     const dv = e.memory();
++    if (more === 2) throw new Uncaught(c.symbols.read(dv, dv.getInt32(c.at.error, true)), out);
+     out.push(c.query.map((_, i) => c.symbols.read(dv, c.at.heap + 4 * i)));
+   }
+   return out;
+diff --git a/apps/prolog/src/library.ts b/apps/prolog/src/library.ts
+new file mode 100644
+index 0000000..543f433
+--- /dev/null
++++ b/apps/prolog/src/library.ts
+@@ -0,0 +1,52 @@
++// The control predicates, written in Prolog. A name with $ is a goal in line of compile.ts, or a predicate of this file
++// that no program can name. A clause here calls only those and reserved predicates, so a program cannot change it.
++/** predicates whose first argument always has a value */
++export const BOUND: ReadonlySet<string> = new Set(['$goal/2', '$or/3']);
++export const LIBRARY = String.raw`
++call(G) :- nonvar(G), !, '$barrier'(B), '$body'(H, G), '$goal'(H, B).
++call(_) :- throw(error(instantiation_error, _)).
++call(F, A) :- '$add'(G, F, A), call(G).
++call(F, A, B) :- '$add'(G, F, A, B), call(G).
++call(F, A, B, C) :- '$add'(G, F, A, B, C), call(G).
++call(F, A, B, C, D) :- '$add'(G, F, A, B, C, D), call(G).
++call(F, A, B, C, D, E) :- '$add'(G, F, A, B, C, D, E), call(G).
++call(F, A, B, C, D, E, H) :- '$add'(G, F, A, B, C, D, E, H), call(G).
++call(F, A, B, C, D, E, H, I) :- '$add'(G, F, A, B, C, D, E, H, I), call(G).
++once(G) :- call(G), !.
++\+ G :- call(G), !, fail.
++\+ _.
++
++'$goal'(!, B) :- !, '$cut'(B).
++'$goal'((X , Y), B) :- !, '$goal'(X, B), '$goal'(Y, B).
++'$goal'((X ; Y), B) :- !, '$or'(X, Y, B).
++'$goal'((C -> T), B) :- !, '$once'(C), '$goal'(T, B).
++'$goal'('$unknown'(I), _) :- !, throw(error(existence_error(procedure, I), _)).
++'$goal'('$wrong'(G), _) :- !, throw(error(type_error(callable, G), _)).
++'$goal'(G, _) :- '$run'(G).
++'$once'(C) :- '$barrier'(B), '$goal'(C, B), !.
++'$or'((C -> T), E, B) :- !, '$ite'(C, T, E, B).
++'$or'(X, _, B) :- '$goal'(X, B).
++'$or'(_, Y, B) :- '$goal'(Y, B).
++'$ite'(C, T, _, B) :- '$once'(C), !, '$goal'(T, B).
++'$ite'(_, _, E, B) :- '$goal'(E, B).
++'$none'(G) :- '$indicator'(I, G), throw(error(existence_error(procedure, I), _)).
++
++throw(E) :- nonvar(E), !, '$throw'(E).
++throw(_) :- '$throw'(error(instantiation_error, _)).
++
++X = X.
++true.
++fail :- fail.
++X is E :- X is '$eval'(E).
++X < Y :- '$eval'(X) < '$eval'(Y).
++X > Y :- '$eval'(X) > '$eval'(Y).
++X =< Y :- '$eval'(X) =< '$eval'(Y).
++X >= Y :- '$eval'(X) >= '$eval'(Y).
++X =:= Y :- '$eval'(X) =:= '$eval'(Y).
++X =\= Y :- '$eval'(X) =\= '$eval'(Y).
++var(X) :- var(X).
++nonvar(X) :- nonvar(X).
++atom(X) :- atom(X).
++integer(X) :- integer(X).
++atomic(X) :- atomic(X).
++`;
+diff --git a/apps/prolog/src/machine.ts b/apps/prolog/src/machine.ts
+index 86d83da..39a21b4 100644
+--- a/apps/prolog/src/machine.ts
++++ b/apps/prolog/src/machine.ts
+@@ -4,7 +4,8 @@
+ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
+ import { mid, MidControl } from '@go-go-golems/ctk-mid';
+ import type { Label, ProgramBuilder } from '@go-go-golems/ctk-mid';
+-import { IMM, INT, LIS, REF, STR } from './cells.ts';
++import { FUN, IMM, INT, LIS, REF, STR } from './cells.ts';
++import type { Clause, Symbols } from './cells.ts';
+ 
+ const PAGE = 65536;
+ export interface Options {
+@@ -18,10 +19,24 @@ export interface Options {
+   index?: boolean;
+   /** run the tests in front of a cut before a choice point is made */
+   shallow?: boolean;
++  /** room for the symbol table: 16 bytes for each name and number of arguments */
++  symbolBytes?: number;
++  /** predicates such as `p/2` that may have no clauses: a call to them fails */
++  dynamic?: readonly string[];
++  /** the clauses behind call/N, once/1, throw/1 and the like (library.ts) */
++  library?: readonly Clause[];
++  /** note this many calls (trace.ts) */
++  trace?: number;
+ }
+ 
+ // Machine registers that stay in globals.
+-export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5 };
++export const G = { h: 0, hb: 1, tr: 2, e: 3, b: 4, cp: 5, goal: 6 };
++/** Words in the first page. `error` holds the term of an error, `noted` the end of the notes in the log. */
++export const WORDS = { error: 16, noted: 20 };
++/** A row of the symbol table: the table slot that runs such a goal, the cell of the name, the next row with this name and more than zero arguments, and the row's own cell. */
++export const SYM = { slot: 0, name: 4, next: 8, cell: 12, size: 16 };
++/** bytes of one note: the function and E, CP, B, TR and H */
++export const NOTE = 24;
+ /** An environment: its Yi below, two words at E. */
+ export const ENV = { prev: 0, cp: 4, size: 8 };
+ /** A choice point: the arguments below, these words at B. */
+@@ -29,9 +44,11 @@ export const CHOICE = { alt: 0, e: 4, cp: 8, tr: 12, h: 16, env: 20, size: 24 };
+ 
+ export function areas(o: Options) {
+   const round = (n: number) => Math.ceil(n / PAGE) * PAGE;
+-  const heap = PAGE, env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
+-  const trail = choice + round(o.choiceBytes ?? 16 << 20), end = trail + round(o.trailBytes ?? 8 << 20);
+-  return { heap, env, choice, trail, end };
++  const symbols = PAGE, heap = symbols + round(o.symbolBytes ?? 1 << 20), env = heap + round(o.heapBytes ?? 64 << 20), choice = env + round(o.envBytes ?? 16 << 20);
++  const log = choice + round(o.choiceBytes ?? 16 << 20), trail = log + round(NOTE * (o.trace ?? 0)), end = trail + round(o.trailBytes ?? 8 << 20);
++  // An address has to fit into an integer of the program: see `boxed`.
++  if (end > 2 ** 30) throw Error('the areas are larger than 1 GB together');
++  return { ...WORDS, symbols, heap, env, choice, log, trail, end };
+ }
+ /** what may be written between two tests of an area. The trail lies at the end of memory, where a store traps. */
+ export const MARGIN = 65536;
+@@ -78,6 +95,9 @@ export class Emit extends MidControl {
+ }
+ 
+ export interface Runtime { deref: number; unify: number; undo: number }
++/** An address as an integer of the program, and back. It is a multiple of 4 below 2 ** 30, so nothing is lost. */
++export const boxed = (c: Emit, a: V): V => c.b['i32.or'](c.b['i32.shl'](a, c.i(2)), c.i(INT));
++export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x, c.i(2)), c.i(-4));
+ 
+ export function program(o: Options) {
+   const at = areas(o);
+@@ -182,3 +202,129 @@ export function integer(c: Emit, x: V, otherwise: Label): V {
+   c.need(c.eq(c.b['i32.and'](y, c.i(15)), INT), otherwise);
+   return c.b['i32.shr_s'](y, c.i(4));
+ }
++
++/** the functions behind goals that come as terms */
++export interface Goals { body: number; row: number; extend: number; indicator: number; eval: number }
++export const arity = (c: Emit, functor: V): V => c.b['i32.and'](c.b['i32.shr_u'](functor, c.i(4)), c.i(255));
++export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols): Goals {
++  const f = { body: p.declare('$body', ['i32', 'i32'], ['i32']), row: p.declare('$row', ['i32'], ['i32']), extend: p.declare('$extend', ['i32', 'i32', 'i32'], ['i32']), indicator: p.declare('$indicator', ['i32', 'i32', 'i32'], ['i32']), eval: p.declare('$eval', ['i32'], ['i32']) };
++  const define = (func: number, body: (c: Emit, ...xs: V[]) => void) => p.define(func, (b, ...xs) => body(new Emit(b, rt), ...xs));
++
++  // Read the term x as a body and write the result to the cell at `dest`: its control constructs again, with call(X) for a
++  // variable X between them. 0 if there is a number in the place of a goal. New cells are taken from G.h.
++  define(f.body, (c, x0, dest0) => {
++    const { b } = c, loop = c.label('goal', ['i32', 'i32'], true), full = c.cold(() => c.label('full'));
++    const variable = c.label('variable'), str = c.label('structure'), control = c.label('control'), plain = c.label('plain'), no = c.label('no');
++    const take = (words: number) => { const h = c.get(G.h); c.branchOut(b['i32.gt_u'](h, c.i(at.env - MARGIN)), full); c.set(G.h, c.add(h, 4 * words)); return h; };
++    c.goto(loop, x0, dest0);
++    const [x1, dest] = c.bind(loop), x = c.deref(x1);
++    c.branchOut(c.eq(c.tag(x), REF), variable);
++    c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), no);
++    c.branch(c.eq(c.tag(x), STR), str, plain);
++    c.bind(str);
++    const functor = c.load(x, -STR);
++    for (const name of [',', ';', '->']) c.branchOut(c.eq(functor, symbols.functor(name, 2)), control);
++    c.goto(plain);
++    c.bind(plain); c.store(dest, x); c.ret(c.i(1));
++    c.bind(control);
++    const pair = take(3);
++    c.store(pair, functor);
++    c.store(dest, c.add(pair, STR));
++    c.need(c.call(f.body, c.load(x, 4 - STR), c.add(pair, 4)), no);
++    c.goto(loop, c.load(x, 8 - STR), c.add(pair, 8));
++    c.seal(loop);
++    c.bind(variable);
++    const call = take(2);
++    c.store(call, c.i(symbols.functor('call', 1)));
++    c.store(call, x, 4);
++    c.store(dest, c.add(call, STR));
++    c.ret(c.i(1));
++    c.bind(no); c.ret(c.i(0));
++    c.bind(full); b.unreachable();
++  });
++
++  // The address of the row of a goal, which is an atom or a structure.
++  define(f.row, (c, x) => {
++    const { b } = c, list = c.label('list'), str = c.label('structure'), other = c.label('other');
++    c.branchOut(c.eq(c.tag(x), LIS), list);
++    c.branch(c.eq(c.tag(x), STR), str, other);
++    c.bind(list); c.ret(c.i(at.symbols + SYM.size * symbols.intern('.', 2)));
++    c.bind(str); c.ret(c.add(b['i32.shl'](b['i32.shr_u'](c.load(x, -STR), c.i(12)), c.i(4)), at.symbols));
++    c.bind(other); c.ret(c.add(b['i32.and'](x, c.i(-16)), at.symbols));
++  });
++
++  // The goal x with k more arguments, begun at h: its old arguments are copied, the new ones are for the caller to store
++  // behind them. The result is the functor for it, or 0 if no row has this name and number of arguments.
++  define(f.extend, (c, x, k, h) => {
++    const { b } = c, row = c.call(f.row, x), own = c.load(row, SYM.cell), str = c.label('structure'), search = c.label('search', ['i32', 'i32']);
++    const loop = c.label('family', ['i32'], true), none = c.label('none'), found = c.label('found');
++    c.branchOut(c.eq(b['i32.and'](own, c.i(15)), FUN), str);
++    c.goto(search, k, c.i(0));
++    c.bind(str); c.goto(search, c.add(k, arity(c, own)), arity(c, own));
++    const [n, have] = c.bind(search);
++    c.goto(loop, c.load(c.add(b['i32.and'](c.load(row, SYM.name), c.i(-16)), at.symbols), SYM.next));
++    const [r] = c.bind(loop);
++    c.need(r, none);
++    const cell = c.load(r, SYM.cell);
++    c.branchOut(c.eq(arity(c, cell), n), found);
++    c.goto(loop, c.load(r, SYM.next));
++    c.seal(loop);
++    c.bind(none); c.ret(c.i(0));
++    c.bind(found);
++    const copy = c.label('copy', ['i32'], true), out = c.label('copied'), from = c.label('from', ['i32']), pair = c.label('pair'), tree = c.label('tree');
++    c.branch(c.eq(c.tag(x), LIS), pair, tree);
++    c.bind(pair); c.goto(from, c.add(x, -LIS));
++    c.bind(tree); c.goto(from, c.add(x, 4 - STR));
++    const [args] = c.bind(from);
++    c.goto(copy, c.i(0));
++    const [i] = c.bind(copy), o = b['i32.shl'](i, c.i(2));
++    c.branchOut(b['i32.ge_u'](i, have), out);
++    c.store(c.add(h, o), c.load(c.add(args, o)), 4);
++    c.goto(copy, c.add(i, 1));
++    c.seal(copy);
++    c.bind(out);
++    c.store(h, cell);
++    c.ret(cell);
++  });
++
++  // Name / number of arguments for the goal x with k more arguments, in three cells at h.
++  define(f.indicator, (c, x, k, h) => {
++    const { b } = c, row = c.call(f.row, x), own = c.load(row, SYM.cell);
++    c.store(h, c.i(symbols.functor('/', 2)));
++    c.store(h, c.load(row, SYM.name), 4);
++    c.store(h, b['i32.or'](b['i32.shl'](c.add(k, b.select(arity(c, own), c.i(0), c.eq(b['i32.and'](own, c.i(15)), FUN))), c.i(4)), c.i(INT)), 8);
++    c.ret(c.add(h, STR));
++  });
++
++  // The value of an expression that came as a term. What has no value of 32 bits stops the run.
++  define(f.eval, (c, x0) => {
++    const { b } = c, x = c.deref(x0), int = c.label('integer'), wrong = c.cold(() => c.label('error'));
++    c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), int);
++    c.need(c.eq(c.tag(x), STR), wrong);
++    const functor = c.load(x, -STR), l = c.call(f.eval, c.load(x, 4 - STR));
++    const exact = (op: 'add' | 'sub' | 'mul', x: V, y: V) => { c.branchOut(b[`i32.${op}_overflow`](x, y), wrong); return b[`i32.${op}`](x, y); };
++    const when = (name: string, n: number, body: () => V) => {
++      const yes = c.label('is'), no = c.label('not');
++      c.branch(c.eq(functor, symbols.functor(name, n)), yes, no);
++      c.bind(yes); c.ret(body()); c.bind(no);
++    };
++    when('-', 1, () => exact('sub', c.i(0), l));
++    c.need(c.eq(arity(c, functor), 2), wrong);
++    const r = c.call(f.eval, c.load(x, 8 - STR));
++    when('+', 2, () => exact('add', l, r));
++    when('-', 2, () => exact('sub', l, r));
++    when('*', 2, () => exact('mul', l, r));
++    c.need(r, wrong);
++    when('//', 2, () => b['i32.div_s'](l, r));
++    when('mod', 2, () => modulo(c, l, r));
++    c.goto(wrong);
++    c.bind(wrong); b.unreachable();
++    c.bind(int); c.ret(b['i32.shr_s'](x, c.i(4)));
++  });
++  return f;
++}
++/** the remainder with the sign of the divisor */
++export function modulo(c: Emit, x: V, y: V): V {
++  const { b } = c, m = b['i32.rem_s'](x, y), other = b['i32.lt_s'](b['i32.xor'](m, y), c.i(0));
++  return b.select(b['i32.add'](m, y), m, b['i32.and'](b['i32.ne'](m, c.i(0)), other));
++}

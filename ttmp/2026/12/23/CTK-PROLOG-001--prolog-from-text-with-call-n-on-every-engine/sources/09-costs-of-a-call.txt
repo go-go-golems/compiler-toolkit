@@ -1,0 +1,17 @@
+11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz, Node v24.18.0
+
+nanoseconds for one step of loop(N) :- GOAL, M is N - 1, loop(M), the best of 40 runs of 300,000 steps
+
+| Goal | Wasm | Native |
+|---|---:|---:|
+| `true` | 2.4 | 2.3 |
+| `p(N)` | 4.7 | 6.2 |
+| `call(p(N))` | 4.5 | 6.1 |
+| `G = p(N), call(G)` | 20.9 | 11.5 |
+| `G = p, call(G, N)` | 28.7 | 20.2 |
+| `G = (p(N), p(N)), call(G)` | 38.6 | 21.1 |
+| `G = (p(N) -> true ; fail), call(G)` | 44.9 | 31.4 |
+
+steps of a loop with a cut in it, by the size of the trail
+65536 bytes: 16384 steps run, 16385 stop with "the run was stopped: memory access out of bounds. It can be ..."
+131072 bytes: 32768 steps run, 32769 stop with "the run was stopped: memory access out of bounds. It can be ..."

@@ -1,0 +1,85 @@
+# logic/textbook/harness/oracle/programs.mjs 4000 0
+--- layers
+:-(p0(V0,V1,f(V1,V2)),true)
+:-(p0(V0,V0,V1),true)
+:-(q0(V0,V1,f(V2,V2)),==(a,V3))
+:-(p1(V0),','(p0([1|2],f(V0,V1),V1),','(q0(2,V2,1),','(q0(V0,V0,V0),call(p0(V2,V1,V2))))))
+:-(p1(1),','(','(q0([V0|a],[V1|V2],f(a,V3)),;(throw(b([V2|a])),==(V0,2))),','(;(p0(V4,f(V4,1),V3),p0(V0,a,1)),','(p0(V4,[1|1],[2|V4]),q0(V0,1,V2)))))
+:-(q1(V0,V1),','(=(f(V2,V3),1),','(p0(V2,V1,f(V2,2)),throw(b(V3)))))
+:-(q1(V0,V1),true)
+:-(q1(V0,V1),','(catch(;(->(throw(b(2)),var(V2)),p0([1|V2],V2,V3)),a,q0(f(a,V1),V2,V0)),','(!,','(p0(V0,a,V0),','(;(->(q0(V2,V0,V0),==([V0|V4],V4)),throw(b(V3))),;(throw(b(f(V4,1))),q0(V3,V2,f(2,2))))))))
+:-(p2(f(V0,2),V1),','(p0(V0,2,V1),','(true,','(p0(2,V2,V0),;(\+(p1(1)),==(f(2,V1),V2))))))
+:-(q2(2),true)
+:-(p3(f(f(2,V0),V0),V1),','(q0(1,f(V2,V2),V3),','(q0(V3,V1,a),','(p1(f(1,1)),;(->(q1(1,1),;(throw(b([V3|V0])),p0(1,a,[V1|V2]))),p2(V0,V1))))))
+:-(p3(1,V0),','(catch(p1(f(V1,a)),V0,q1(f(V2,V2),V3)),','(once(;(->(==(V1,V2),q0(V0,1,V1)),var(V4))),once(catch(throw(b(V3)),f(2,V2),p0(1,V2,V3))))))
+:-(q3([1|V0]),','(p2(f(2,V1),1),','(p2(1,f(V1,2)),','(p1(f(a,1)),p0(f(V0,V0),a,V2)))))
+:-(q3(V0),','(;(p0(V1,V0,[a|V2]),;(throw(b(f(V0,a))),q1(1,f(a,V2)))),','(q0(f(1,V3),V4,V2),q1(V0,V3))))
+?- q(p3(V0,V1),a(V1,V0))
+book  (0) 
+SWI   (0) ball('b(_)')
+14453 programs, and 1547 endless ones left out {
+  'control: same': 2589,
+  'control: same until one side gave up': 36,
+  'layers: same': 7258,
+  'layers: same until one side gave up': 740,
+  'layers: DIFFERENT': 1,
+  'changing: same': 3760,
+  'changing: same until one side gave up': 69
+}
+
+real	0m28.681s
+user	0m32.540s
+sys	0m0.747s
+
+# logic/textbook/harness/oracle/programs.mjs 4000 50
+--- layers
+:-(p0(V0,V1,V2),true)
+:-(p0(V0,2,V1),true)
+:-(p0(V0,V1,V2),true)
+:-(q0(V0,V1),true)
+:-(q0(V0,f(V1,f(V2,V0))),=(V3,2))
+:-(q0(V0,V1),true)
+:-(p1(V0,V0,a),true)
+:-(q1(a),','(\+(call(q0(f(1,V0),V1))),p0(V2,f(1,1),V1)))
+:-(q1(f(V0,V1)),q0(V2,2))
+:-(p2(2,2,V0),q1([V1|1]))
+:-(p2(f(V0,a),[V1|1],[1,V2|1]),q1(V0))
+:-(q2(a),','(;(->(q0(V0,V1),;(throw(b(V2)),p0(2,V3,V4))),p0(f(a,1),2,V3)),','(call(p1(1,[2|V1],V3)),catch(p1([V3|2],1,V4),V1,once(q1(V1))))))
+:-(q2(V0),','(throw(b(V1)),','(p1(a,V0,f(V1,2)),call(p1(f(V2,V2),V2,a)))))
+:-(p3(V0,V1),true)
+:-(p3(V0,V1),','(;(->(p2(V2,f(V0,V2),V1),q0(a,V3)),q0(V1,V4)),p2(V1,V2,V2)))
+:-(q3(V0,V1,V2),true)
+?- q(p3(1,V0),a(V0,V1))
+book a(_,_) (1) 
+SWI  a(_,_) a(f(f(_,_),a),_) a(f(f(_,_),a),_) (3) finished
+--- layers
+:-(p0(f(a,V0),V1,2),var(V1))
+:-(p0(V0,V1,V2),true)
+:-(q0([[V0|V1]|f(V2,V3)],V1,V4),true)
+:-(p1(a),true)
+:-(p1(V0),','(','(p0(V1,V2,V0),q0(V2,V3,f(V1,1))),','(q0(a,V2,f(2,V3)),q0(V1,[2|2],2))))
+:-(q1(2),call(q0(f(1,a),V0,[V0|V1])))
+:-(q1(V0),','(call(q0([a|a],V1,2)),','(call(p0(V1,f(1,2),V1)),','(p0(V0,f(V2,a),V3),;(p0(1,V2,V4),\+(p0(1,2,[V2|a])))))))
+:-(q1(V0),q0(f(1,V1),V2,V3))
+:-(p2(V0,V1,[V2|V2]),;(q0(V3,V1,V2),;(->(p0(V4,V0,2),q0(V4,[V4|V2],V2)),throw(b(V4)))))
+:-(q2(V0),q1(f(2,1)))
+:-(p3(V0,V0,V1),','(p0(V0,V2,V0),catch(;(p2(V1,[V0|V3],V2),q0(V4,V4,2)),V5,var(V3))))
+:-(p3([V0,2|2],[[2|V1]|V1],V2),','(once(q0(f(V3,V2),f(V4,V3),[a|V1])),q0(V0,V0,V1)))
+:-(p3(V0,V1,f(V2,f(V1,V1))),','(q1(2),','(q1(V1),;(p2(V3,V2,V1),p1(V0)))))
+:-(q3(f(a,a),a),','(call(p1(V0)),q1([a|V0])))
+?- q(p3(1,V0,1),a(V0,V1))
+book a(1,_) a(1,_) a(1,_) (3) 
+SWI  a(1,_) a(1,_) (2) finished
+14436 programs, and 1564 endless ones left out {
+  'control: same': 2535,
+  'control: same until one side gave up': 44,
+  'layers: same': 7186,
+  'layers: same until one side gave up': 806,
+  'layers: DIFFERENT': 2,
+  'changing: same': 3809,
+  'changing: same until one side gave up': 54
+}
+
+real	0m25.901s
+user	0m29.953s
+sys	0m0.636s

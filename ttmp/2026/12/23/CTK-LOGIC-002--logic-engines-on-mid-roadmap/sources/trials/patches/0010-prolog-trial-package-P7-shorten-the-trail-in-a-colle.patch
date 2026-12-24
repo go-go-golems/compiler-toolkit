@@ -1,0 +1,72 @@
+From ad0f514476ba3554ef8e8ffd0ded3e4f339eebc4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:24:51 +0000
+Subject: [PATCH 10/11] prolog trial, package P7: shorten the trail in a
+ collection
+
+A cut leaves entries behind. Without this step a program that cuts in every round fills the trail.
+Guide, Section 15.
+---
+ apps/prolog/src/collect.ts | 41 +++++++++++++++++++++++++++++---------
+ 1 file changed, 32 insertions(+), 9 deletions(-)
+
+diff --git a/apps/prolog/src/collect.ts b/apps/prolog/src/collect.ts
+index f97a18c0..424d46eb 100644
+--- a/apps/prolog/src/collect.ts
++++ b/apps/prolog/src/collect.ts
+@@ -171,20 +171,43 @@ export function collector(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof
+     c.goto(sum, c.add(w, 4), c.add(n, b['i32.popcnt'](c.load(w))));
+     c.seal(sum);
+     c.bind(counted);
++    // The trail. An entry is needed if its cell is, and is older than the choice point in front of the entry. A cut leaves
++    // entries behind that nobody needs. Those that stay move to the upper end first, and then down as a whole.
++    const tr0 = c.get(G.tr), trails = c.label('trail', ['i32', 'i32', 'i32'], true), entry = c.label('entry', ['i32', 'i32'], true), kept = c.label('kept');
++    c.goto(trails, newest, tr0, tr0);
++    const [x0, src0, dst0] = c.bind(trails), mark = c.load(x0, CHOICE.tr), old = c.load(x0, CHOICE.h);
++    c.goto(entry, src0, dst0);
++    const [src, dst] = c.bind(entry), segment = c.label('segment');
++    c.branchOut(b['i32.le_u'](src, mark), segment);
++    const r = c.load(src, -4), below = c.add(src, -4), keep = c.label('keep'), older = c.label('older'), drop = c.label('drop');
++    c.branch(b['i32.lt_u'](r, old), older, drop);
++    c.bind(older);
++    const [rw, rm] = bit(c, r);
++    c.branch(b['i32.and'](c.load(rw), rm), keep, drop);
++    c.bind(keep);
++    c.store(dst, c.call(f.forward, r), -4);
++    c.goto(entry, below, c.add(dst, -4));
++    c.bind(drop);
++    c.goto(entry, below, dst);
++    c.seal(entry);
++    c.bind(segment);
++    c.store(x0, dst, CHOICE.tr);
++    c.branchOut(c.eq(x0, at.choice), kept);
++    const size0 = b['i32.shl'](c.load(c.add(b['i32.shl'](c.load(x0, CHOICE.alt), c.i(2)), t.info)), c.i(2));
++    c.goto(trails, c.add(b['i32.sub'](x0, size0), -CHOICE.size), src, dst);
++    c.seal(trails);
++    c.bind(kept);
++    const shift = b['i32.sub'](dst, c.i(at.trail));
++    each('lower', dst, tr0, a => c.store(b['i32.sub'](a, shift), c.load(a)));
++    c.set(G.tr, b['i32.sub'](tr0, shift));
++    c.store(c.i(at.choice), c.i(at.trail), CHOICE.tr);
++    choices(x => c.store(x, b['i32.sub'](c.load(x, CHOICE.tr), shift), CHOICE.tr));
++
+     choices((x, arity) => {
+       each('move_argument', b['i32.sub'](x, arity), x, a => c.store(a, c.call(f.moved, c.load(a))));
+       c.call(f.moveFrames, c.load(x, CHOICE.cp), c.load(x, CHOICE.e));
+       c.store(x, c.call(f.forward, c.load(x, CHOICE.h)), CHOICE.h);
+     });
+-    // A note about a cell that nobody needs leads to a word outside the heap instead.
+-    each('trail', c.i(at.trail), c.get(G.tr), a => {
+-      const r = c.load(a), next = c.label('noted');
+-      c.branchOut(b['i32.lt_u'](r, c.i(at.heap)), next);  // an earlier collection has done so
+-      const [w, m] = bit(c, r);
+-      c.store(a, b.select(c.call(f.forward, r), c.i(at.heap - 4), b['i32.and'](c.load(w), m)));
+-      c.goto(next);
+-      c.bind(next);
+-    });
+     // Slide: the target is never above the source.
+     const slide = c.label('slide', ['i32', 'i32', 'i32'], true), done = c.label('slid'), step = c.label('step'), cell = c.label('cell');
+     c.goto(slide, c.i(at.bits), c.load(c.i(at.bits)), c.i(at.heap));
+-- 
+2.43.0
+

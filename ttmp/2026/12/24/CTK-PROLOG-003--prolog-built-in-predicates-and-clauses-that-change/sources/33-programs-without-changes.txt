@@ -1,0 +1,7 @@
+nrev       7014   7014 bytes  the same  5df254084da4
+tak        7951   7958 bytes  different  849186403c10
+qsort     11488  11495 bytes  different  1fe6760cae9d
+queens    11953  11960 bytes  different  c9a7c2c5489c
+deriv     26060  26067 bytes  different  36fedf555f89
+zebra      9792   9792 bytes  the same  936faf9f6287
+primes    10752  10759 bytes  different  6dbc27d768d6

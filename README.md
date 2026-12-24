@@ -2,7 +2,7 @@
 
 Build a compiler in TypeScript or JavaScript. Define the operations of an intermediate representation (IR), give them executable semantics, then run the same function before and after an optimization. A value's trace shows which rule produced it and where it came from in the source.
 
-[**Toolkit tutorial**](packages/toolkit/README.md#quick-start) · [Manual](packages/toolkit/docs/guide.md) · [API reference](packages/toolkit/docs/guide.md#19-reference) · [Compilers](apps/README.md) · [Workbench](apps/workbench/README.md) · [Operating systems](os/README.md) · [Contributing](CONTRIBUTING.md)
+[**Toolkit tutorial**](packages/toolkit/README.md#quick-start) · [Manual](packages/toolkit/docs/guide.md) · [API reference](packages/toolkit/docs/guide.md#19-reference) · [Compilers](apps/README.md) · [Workbench](apps/workbench/README.md) · [Operating systems](os/README.md) · [Logic engines](logic/README.md) · [Contributing](CONTRIBUTING.md)
 
 ## Try it
 
@@ -56,6 +56,7 @@ Open `apps/workbench/dist/workbench-languages.html` directly. Choose **Halide ·
 
 | If you want to… | Start here | Follow the implementation |
 | --- | --- | --- |
+| Compile a clocked circuit | [Extract shared gates and remove unused registers](packages/toolkit/README.md#which-gates-and-writes-survive) | [Lower a four-bit counter to wires and check its outputs](packages/toolkit/docs/circuits.md) |
 | Define a language with its own execution model | [Regular languages](apps/automata/README.md) | Token expressions → automata → a recognizer |
 | Experiment with competing optimizations | [Equality saturation](apps/egraph/README.md) | Compare rewrite orders and extract a low-cost expression |
 | Reuse machine targets | [C](apps/c/README.md) or [WebAssembly](apps/wasm/README.md) | Frontend → [Mid](packages/mid/README.md) → [backend](packages/backend/README.md) → [runtime](packages/run/README.md) |
@@ -63,7 +64,10 @@ Open `apps/workbench/dist/workbench-languages.html` directly. Choose **Halide ·
 | Build a specialized target | [Yul and the EVM](apps/evm/README.md) | Yul → a 256-bit IR → stack instructions → bytecode |
 | Specialize polymorphic code | [Hindley–Milner](apps/hm/README.md) | Inference → checked Core → instances → closure bytecode |
 | Maintain recursive queries | [Datalog](apps/datalog/README.md) | Dependency components → indexed joins → incremental updates |
+| Stop a compiled program while it waits | [SQL with slow functions](apps/ask/README.md) | A plan that asks late → one row, cut at every question → Mid → WebAssembly that can be saved |
+| Put a compiler inside a system that has its own bytecode | [SQLite](apps/sqlite/README.md) | Rules or SQLite's own plan → cursors and blocks → bytecode, or WebAssembly made while a statement runs |
 | Compile ordered patterns | [Pattern matching](apps/match/README.md) | Checked matrix → coverage witnesses and decision graphs |
+| Generate numerical code for audio and shaders | [Circuits](apps/circuit/README.md) | A netlist → values placed by how often they change → WebAssembly, SIMD, GLSL and WGSL |
 | Measure which passes do useful work | [Optimization studies](packages/toolkit/docs/optimization-studies.md) | Run a baseline, edit one pass occurrence and compare the results |
 
 Mid is one IR built with the toolkit. A compiler can use it for shared targets, keep a domain-specific IR throughout, or expose both routes in a [stage graph](packages/toolkit/docs/guide.md#15-the-stage-graph).

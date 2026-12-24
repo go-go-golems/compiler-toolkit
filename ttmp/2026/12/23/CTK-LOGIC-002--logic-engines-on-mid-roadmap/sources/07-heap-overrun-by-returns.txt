@@ -1,0 +1,29 @@
+scripts/08-heap-overrun-by-returns.mjs, 2026-12-24. The right outcome is yes, or an error for full memory.
+
+ctk/logic-002 at 86832aa (pull request 141):
+1 MB heap, 5 numbers, N = 20000: yes
+1 MB heap, 5 numbers, N = 31000: unreachable
+1 MB heap, 5 numbers, N = 35000: table index is out of bounds
+1 MB heap, 5 numbers, N = 40000: no
+1 MB heap, 5 numbers, N = 60000: memory access out of bounds
+default areas, 5 numbers, N = 500000: yes
+default areas, 5 numbers, N = 800000: yes
+default areas, 5 numbers, N = 1000000: unreachable
+default areas, 20 numbers, N = 500000: yes
+default areas, 20 numbers, N = 700000: yes
+default areas, 20 numbers, N = 800000: no
+default areas, 40 numbers, N = 380000: unreachable
+default areas, 40 numbers, N = 400000: table index is out of bounds
+default areas, 40 numbers, N = 420000: table index is out of bounds
+default areas, 40 numbers, N = 500000: table index is out of bounds
+
+main at 7bb2556, before phase 1, with the same program built through logic/textbook's reader:
+1 MB heap, 5 numbers, N = 20000: yes
+1 MB heap, 5 numbers, N = 31000: unreachable
+1 MB heap, 5 numbers, N = 40000: no
+1 MB heap, 5 numbers, N = 60000: memory access out of bounds
+default areas, 20 numbers, N = 500000: yes
+default areas, 20 numbers, N = 700000: yes
+default areas, 20 numbers, N = 750000: table index is out of bounds
+default areas, 20 numbers, N = 800000: no
+default areas, 40 numbers, N = 400000: table index is out of bounds

@@ -1,0 +1,94 @@
+the unchanged prototype
+    NOT NOTICED
+the check for circles after 2 rounds
+    NOT NOTICED
+only the first relation of a group says whether it started again
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+no origin if the value of the pivot is ignored
+    10-directed.ts: does not end
+an old row as the origin
+    10-directed.ts: does not end
+a replaced row is not counted
+    02-random.ts: AssertionError [ERR_ASSERTION]: size of m in linear after batch 0 es1:as1:b,es1:as1:c,es1:cs1:a,es1:cs1:b,es1:
+a replaced row does not count as lost
+    02-random.ts: AssertionError [ERR_ASSERTION]: 39 matches, not 49: batch 2 gs1:bs1:b,ups1:bs1:hi1:4,ups1:as1:hi1:6, delta, wa
+dead rows are read
+    10-directed.ts: AssertionError [ERR_ASSERTION]: nearb,
+a row is dead as soon as it has an heir
+    02-random.ts: AssertionError [ERR_ASSERTION]: 109 matches, not 110: batch 0 es1:as1:b,es1:as1:c,es1:cs1:a,es1:cs1:b,es1:cs1:
+the old view keeps rows that the delta replaced
+    02-random.ts: AssertionError [ERR_ASSERTION]: 249 matches, not 243: batch 0 es1:as1:a,es1:cs1:h,es1:as1:h,fs1:c,fs1:c,gs1:is
+a visible row is improved in place
+    10-directed.ts: AssertionError [ERR_ASSERTION]: The input did not match the regular expression /without end/. Input:
+settle does not compare best values
+    02-random.ts: AssertionError [ERR_ASSERTION]: 24 matches, not 133: batch 4 gs1:bs1:b,gs3:news1:d,downs3:news1:bi2:-6, source
+settle takes the first heir for the last
+    02-random.ts: AssertionError [ERR_ASSERTION]: 236 matches, not 230: batch 1 ups1:ds1:di1:3,ups1:ds1:di1:1, delta, wasm
+settle counts rows that were dead before
+    02-random.ts: AssertionError [ERR_ASSERTION]: 235 matches, not 230: batch 1 ups1:ds1:di1:3,ups1:ds1:di1:1, delta, wasm
+a relation with the same rows looks new
+    02-random.ts: AssertionError [ERR_ASSERTION]: 99 matches, not 90: batch 3 gs1:ds1:i, indexed, mid
+a group that starts again reads only what is new
+    10-directed.ts: AssertionError [ERR_ASSERTION]: The input did not match the regular expression /x is none/. Input:
+the marks of the inputs stay moved
+    02-random.ts: AssertionError [ERR_ASSERTION]: 151 matches, not 149: batch 4 gs1:ds1:a,ups1:ds1:hi1:1, indexed, mid
+a new row in a negated relation is no reason
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+a lost row in an input is no reason
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+not finds rows from before
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+not looks only for the key of a best value
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+an old row is known to insert
+    10-directed.ts: AssertionError [ERR_ASSERTION]: The input did not match the regular expression /x is none/. Input:
+a row that is found again leaves no heir
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+lost is not cleared
+    02-random.ts: AssertionError [ERR_ASSERTION]: 16 matches, not 0: batch 4 downs3:news1:ci2:-5, delta, wasm
+a sum wraps around
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+the word of a symbol is added
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+rules with only negated goals run once
+    02-random.ts: AssertionError [ERR_ASSERTION]: 1 matches, not 2: batch 3 downs3:news1:bi2:-2, delta, mid
+a later heir makes a row of a snapshot dead
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+changes does not follow the heirs
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+changes forgets that values differ
+    02-random.ts: AssertionError [ERR_ASSERTION]: changes of n in linear by batch 4 downs1:cs1:bi2:-3,gs1:bs1:b, delta, wasm
+dead rows are copied
+    02-random.ts: AssertionError [ERR_ASSERTION]: m in small after batch 4 downs1:bs3:newi2:-3,downs1:cs1:bi2:-6, indexed, wasm
+database: a replaced row is not lost
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+database: a row that was new in this batch is lost
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+database: no origin if the value of the pivot is ignored
+    10-directed.ts: does not end
+database: a change of a negated relation is no reason
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+database: replaced rows are not passed on
+    02-random.ts: AssertionError [ERR_ASSERTION]: 49 matches, not 39: batch 2 gs1:bs1:b,ups1:bs1:hi1:4,ups1:as1:hi1:6, delta, wa
+database: a failed batch leaves its rows
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+database: a failed batch leaves an empty group
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+an equal value is better
+    02-random.ts: AssertionError [ERR_ASSERTION]: 16 matches, not 22: batch 1 es1:ds1:a,downs1:cs1:ci2:-1,ups1:as1:ai1:1, indexe
+one exact value may be asked for while it changes
+    10-directed.ts: AssertionError [ERR_ASSERTION]: p(X, min(C)) :- w(X, Y, C). p(X, min(C)) :- p(X, 3), w(X, Y, C).
+a changing value may find other rows
+    10-directed.ts: AssertionError [ERR_ASSERTION]: p(X, min(C)) :- w(X, Y, C). q(X) :- p(X, C), q(X). p(X, min(C)) :- q(X), p(X, 
+a changing value may be kept
+    10-directed.ts: AssertionError [ERR_ASSERTION]: p(X, min(C)) :- w(X, Y, C). q(C) :- p(X, C). p(X, min(C)) :- q(X), w(X, Y, C).
+the max of a min that changes
+    10-directed.ts: AssertionError [ERR_ASSERTION]: p(X, min(C)) :- w(X, Y, C). p(X, min(C)) :- q(X, C). q(X, max(C)) :- p(X, C).
+a group may negate itself
+    10-directed.ts: AssertionError [ERR_ASSERTION]: win(X) :- w(X, Y, C), not win(Y).
+the best value of what was asked for
+    10-directed.ts:       throw new TypeError(
+a negated relation holds what was asked for
+    10-directed.ts: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+integers with 32 bits
+    10-directed.ts: AssertionError [ERR_ASSERTION]: The input did not match the regular expression /too large/. Input:

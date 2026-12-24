@@ -1,0 +1,290 @@
+From 0636e3b79638d6ace496086e1245f55ee512c642 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:24:50 +0000
+Subject: [PATCH 03/11] datalog trial, package D5: removal by height in the
+ database
+
+A row stays if a match from lower rows gives it. db.removal = 'restart' is the old way.
+Guide, Section 8. Not covered: the limit that falls back to starting again.
+---
+ apps/datalog/src/execute.ts     | 90 ++++++++++++++++++++++++++-------
+ apps/datalog/src/incremental.ts | 29 +++++++++--
+ apps/datalog/src/plan.ts        | 24 +++++----
+ 3 files changed, 110 insertions(+), 33 deletions(-)
+
+diff --git a/apps/datalog/src/execute.ts b/apps/datalog/src/execute.ts
+index f3dae7d6..a881c795 100644
+--- a/apps/datalog/src/execute.ts
++++ b/apps/datalog/src/execute.ts
+@@ -1,7 +1,7 @@
+-import type { Value } from './parser.ts';
++import type { Row, Value } from './parser.ts';
+ import type { Operand } from './resolve.ts';
+ import type { Plan, Schedule } from './plan.ts';
+-import { Relation } from './relation.ts';
++import { Relation, tupleKey } from './relation.ts';
+ 
+ export type Frontier = Map<number, Relation>;
+ export function emptyWork() {
+@@ -19,20 +19,18 @@ function equal(left: Value, right: Value) {
+   return left === right || (typeof left === 'object' && typeof right === 'object' && left.text === right.text);
+ }
+ 
+-// A slot has a unique first writer in this plan. After backtracking, another
+-// candidate overwrites every newly bound slot before any downstream read.
+-function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, work: Work) {
++/** For each derived row: one more than the highest row, of the same group, in the match that found it. Rows from outside count as 0. */
++export type Heights = Map<number, Map<string, number>>;
++const heightOf = (heights: Heights, id: number, row: Row) => heights.get(id)?.get(tupleKey(row)) ?? 0;
++
++/** Every match of a plan: `found` gets the row of the head and the height of the match, and says whether to stop. */
++function match(plan: Plan, current: Relation[], delta: Frontier, heights: Heights, work: Work, found: (row: Row, height: number) => boolean, { limit = Infinity, dropped, head: wanted }: { limit?: number; dropped?: Frontier; head?: Row } = {}): boolean {
+   const slots: Value[] = [];
+   const read = (op: Operand) => typeof op === 'number' ? slots[op] : op;
+   const { head } = plan.rule;
+   const holds = (absent: Plan['absent']) => absent.every(a => !current[a.predicate.id].has(a.args.map(read)));
+-  function visit(pc: number) {
+-    if (pc === plan.steps.length) {
+-      work.attempts++;
+-      const id = head.predicate.id, row = head.args.map(read);
+-      if (!current[id].has(row) && relationOf(next, id).add(row)) work.novel++;
+-      return;
+-    }
++  function visit(pc: number, height: number): boolean {
++    if (pc === plan.steps.length) return found(head.args.map(read), height);
+     const { atom, view, key, writes } = plan.steps[pc];
+     const id = atom.predicate.id;
+     const source = view === 'delta' ? delta.get(id)! : current[id];
+@@ -44,19 +42,74 @@ function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier,
+       : source.rows();
+     rows: for (const row of candidates) {
+       work.visited++;
+-      if (except?.has(row)) continue;
++      if (except?.has(row) || dropped?.get(id)?.has(row)) continue;
++      const h = heightOf(heights, id, row);
++      if (h >= limit) continue;
+       for (let i = 0; i < row.length; i++) {
+         const op = atom.args[i];
+         if (writes[i] && typeof op === 'number') slots[op] = row[i];
+         else if (!equal(read(op), row[i])) continue rows;
+       }
+-      if (holds(plan.steps[pc].absent)) visit(pc + 1);
++      if (holds(plan.steps[pc].absent) && visit(pc + 1, Math.max(height, h))) return true;
++    }
++    return false;
++  }
++  // a check: the head's variables get their values from the row that is asked about
++  if (wanted) for (const [i, op] of head.args.entries()) {
++    if (typeof op === 'number' && slots[op] === undefined) slots[op] = wanted[i]; else if (!equal(read(op), wanted[i])) return false;
++  }
++  return holds(plan.absent) && visit(0, 0);
++}
++function join(plan: Plan, current: Relation[], delta: Frontier, next: Frontier, heights: Heights, work: Work) {
++  const { id } = plan.rule.head.predicate;
++  match(plan, current, delta, heights, work, (row, height) => {
++    work.attempts++;
++    if (!current[id].has(row) && relationOf(next, id).add(row)) { work.novel++; heights.get(id)!.set(tupleKey(row), height + 1); }
++    return false;
++  });
++}
++/** The height of a match that gives this row from rows below `limit`, or -1. */
++function support({ checks }: Schedule, tables: Relation[], heights: Heights, id: number, row: Row, limit: number, dropped: Frontier | undefined, work: Work): number {
++  let height = -1;
++  for (const plan of checks) if (plan.rule.head.predicate.id === id && match(plan, tables, new Map(), heights, work, (_, h) => { height = h; return true; }, { limit, dropped, head: row })) return height;
++  return -1;
++}
++
++/**
++ * Take out the rows that the lost rows of other groups carried (textbook, Chapter 19). A row stays if a match from lower
++ * rows gives it, so rows of a cycle cannot support each other. Returns the rows that are out, and those with another match.
++ */
++export function retract(schedule: Schedule, tables: Relation[], heights: Heights, removed: Frontier) {
++  const work = emptyWork(), { dependencies } = schedule.component, dropped: Frontier = new Map(), gone: { id: number; row: Row }[] = [];
++  const lost = dependencies.filter(p => removed.get(p.id)?.size);
++  // The lost rows take part once more, as the delta: a match can have used two of them.
++  for (const { id } of lost) for (const row of removed.get(id)!.rows()) { tables[id].add(row); relationOf(dropped, id).add(row); }
++  let delta: Frontier = new Map(dropped), phase: Plan['phase'] = 'insert', searches = 0;
++  for (;;) {
++    const next: Frontier = new Map();
++    for (const plan of schedule.variants) if (plan.phase === phase && delta.get(plan.pivot!.predicate.id)?.size) {
++      const { id } = plan.rule.head.predicate;
++      match(plan, tables, delta, heights, work, row => {
++        work.attempts++;
++        if (!tables[id].has(row) || dropped.get(id)?.has(row) || next.get(id)?.has(row)) return false;
++        searches++;
++        if (support(schedule, tables, heights, id, row, heightOf(heights, id, row), dropped, work) < 0) relationOf(next, id).add(row);
++        return false;
++      });
+     }
++    if (phase === 'round') for (const [id, rows] of delta) for (const row of rows.rows()) tables[id].remove(row);
++    if (!next.size) break;
++    for (const [id, rows] of next) for (const row of rows.rows()) { relationOf(dropped, id).add(row); gone.push({ id, row }); }
++    delta = next;
++    phase = 'round';
+   }
+-  if (holds(plan.absent)) visit(0);
++  for (const { id } of lost) for (const row of removed.get(id)!.rows()) tables[id].remove(row);
++  for (const { id, row } of gone) heights.get(id)!.delete(tupleKey(row));
++  const back = gone.flatMap(({ id, row }) => { searches++; const height = support(schedule, tables, heights, id, row, Infinity, undefined, work); return height < 0 ? [] : [{ id, row, height: height + 1 }]; });
++  return { gone, back, work, searches };
+ }
+ 
+-export type Mode = 'initial' | 'insert' | 'rebuild';
++export type Mode = 'initial' | 'insert' | 'rebuild' | 'repair';
+ export interface ComponentWork extends Work {
+   readonly predicates: readonly string[];
+   readonly mode: Mode;
+@@ -65,7 +118,7 @@ export interface ComponentWork extends Work {
+ 
+ // Tables contain the completed prior round. Only next is writable while one
+ // round runs. An old view is current minus that predicate's delta.
+-export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, inserted: Frontier) {
++export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, inserted: Frontier, heights: Heights, back: { id: number; row: Row; height: number }[] = []) {
+   const work = emptyWork();
+   const added: Frontier = new Map();
+   let delta = inserted, rounds = 0;
+@@ -75,8 +128,9 @@ export function evaluate(schedule: Schedule, tables: Relation[], mode: Mode, ins
+     for (const variant of schedule.variants) {
+       if (variant.phase !== phase) continue;
+       if (variant.pivot && !delta.get(variant.pivot.predicate.id)?.size) continue;
+-      join(variant, tables, delta, next, work);
++      join(variant, tables, delta, next, heights, work);
+     }
++    for (const { id, row, height } of back.splice(0)) if (!tables[id].has(row) && relationOf(next, id).add(row)) heights.get(id)!.set(tupleKey(row), height);
+     if (phase === 'round') rounds++;
+     if (!next.size) break;
+     for (const [id, rows] of next) for (const row of rows.rows()) {
+diff --git a/apps/datalog/src/incremental.ts b/apps/datalog/src/incremental.ts
+index 3916980b..fc520a66 100644
+--- a/apps/datalog/src/incremental.ts
++++ b/apps/datalog/src/incremental.ts
+@@ -3,8 +3,8 @@ import type { Row, Value } from './parser.ts';
+ import type { Predicate } from './resolve.ts';
+ import type { Program } from './plan.ts';
+ import { Relation, difference, tupleKey } from './relation.ts';
+-import { evaluate, relationOf } from './execute.ts';
+-import type { ComponentWork, Frontier } from './execute.ts';
++import { evaluate, relationOf, retract } from './execute.ts';
++import type { ComponentWork, Frontier, Heights } from './execute.ts';
+ 
+ export interface Batch {
+   insert(name: string, ...row: Value[]): this;
+@@ -33,6 +33,9 @@ export class Database {
+   readonly #program: Program;
+   readonly #tables: Relation[];
+   readonly #names = new Map<string, Predicate>();
++  readonly #heights: Heights = new Map();
++  /** `restart`: empty the group, as before */
++  removal: 'height' | 'restart' = 'height';
+   #inserted: Frontier = new Map();
+   #removed: Frontier = new Map();
+   #report: Report;
+@@ -45,6 +48,7 @@ export class Database {
+       return new Relation();
+     });
+     for (const { predicate, row } of program.bound.facts) this.#tables[predicate.id].add(row);
++    for (const { id, input } of program.bound.predicates) if (!input) this.#heights.set(id, new Map());
+     this.#report = this.#materialize(0);
+   }
+   #lookup(name: string): Predicate {
+@@ -125,15 +129,32 @@ export class Database {
+     for (const [i, schedule] of plans.entries()) {
+       if (edits && !pending.has(i)) continue;
+       const { predicates, dependencies, negated } = schedule.component;
+-      const rebuild = dependencies.some(p => removed.has(p.id)) || negated.some(p => added.has(p.id));
++      const lost = dependencies.some(p => removed.has(p.id)), reread = negated.some(p => added.has(p.id) || removed.has(p.id));
++      if (lost && !reread && this.removal === 'height') {
++        const { gone, back, work } = retract(schedule, tables, this.#heights, removed);
++        const result = evaluate(schedule, tables, 'insert', added, this.#heights, back);
++        components.push(Object.freeze({ ...result.stats, mode: 'repair' as const, attempts: result.stats.attempts + work.attempts, visited: result.stats.visited + work.visited, probes: result.stats.probes + work.probes, scans: result.stats.scans + work.scans }));
++        for (const { id } of predicates) {
++          const out = gone.filter(g => g.id === id), minus = new Relation(), was = new Set(out.map(g => tupleKey(g.row))), plus = new Relation();
++          for (const { row } of out) if (!tables[id].has(row)) minus.add(row);
++          for (const row of result.added.get(id)?.rows() ?? []) if (!was.has(tupleKey(row))) plus.add(row);
++          count += plus.size - minus.size;
++          if (plus.size) added.set(id, plus);
++          if (minus.size) removed.set(id, minus);
++          if (plus.size || minus.size) changes(id);
++        }
++        continue;
++      }
++      const rebuild = lost || reread;
+       // Clear every member of the affected SCC together. Keeping even one
+       // stale relation could supply a seed for a cycle with no external proof.
+       const prior = new Map<number, Relation>();
+       if (rebuild) for (const { id } of predicates) {
+         prior.set(id, tables[id]);
+         tables[id] = new Relation();
++        this.#heights.get(id)!.clear();
+       }
+-      const result = evaluate(schedule, tables, !edits ? 'initial' : rebuild ? 'rebuild' : 'insert', added);
++      const result = evaluate(schedule, tables, !edits ? 'initial' : rebuild ? 'rebuild' : 'insert', added, this.#heights);
+       components.push(result.stats);
+       count += result.stats.novel;
+       peak = Math.max(peak, count);
+diff --git a/apps/datalog/src/plan.ts b/apps/datalog/src/plan.ts
+index 5e316295..6b03fa18 100644
+--- a/apps/datalog/src/plan.ts
++++ b/apps/datalog/src/plan.ts
+@@ -34,7 +34,7 @@ export interface JoinStep extends Candidate {
+ }
+ export interface Plan {
+   readonly rule: Rule;
+-  readonly phase: 'seed' | 'insert' | 'round';
++  readonly phase: 'seed' | 'insert' | 'round' | 'check';
+   readonly pivot?: BoundAtom;
+   readonly steps: readonly JoinStep[];
+   /** negated goals without variables: tests before the first step */
+@@ -43,12 +43,14 @@ export interface Plan {
+ export interface Schedule {
+   readonly component: Component;
+   readonly variants: readonly Plan[];
++  /** for each rule: is there a match that gives this row? The variables of the head are known from the start */
++  readonly checks: readonly Plan[];
+ }
+ 
+-function variants(rule: Rule, component: Component, strategy: Strategy): Plan[] {
++function variants(rule: Rule, component: Component, strategy: Strategy): { plans: Plan[]; check: Plan } {
+   const internal = (a: BoundAtom) => component.predicates.includes(a.predicate);
+-  function compile(pivot?: BoundAtom): Plan {
+-    const phase = !pivot ? 'seed' : internal(pivot) ? 'round' : 'insert';
++  function compile(pivot?: BoundAtom, check = false): Plan {
++    const phase = check ? 'check' : !pivot ? 'seed' : internal(pivot) ? 'round' : 'insert';
+     // Partition witnesses in logical order, before choosing a physical order.
+     function view(atom: BoundAtom): View {
+       if (!pivot || internal(atom) !== internal(pivot)) return 'current';
+@@ -56,7 +58,7 @@ function variants(rule: Rule, component: Component, strategy: Strategy): Plan[]
+       return atom.occurrence < pivot.occurrence ? 'old' : 'current';
+     }
+     const remaining = rule.body.filter(a => !a.negated), negated = rule.body.filter(a => a.negated);
+-    const bound = new Set<number>();
++    const bound = new Set<number>(check ? rule.head.args.filter(x => typeof x === 'number') : []);
+     const ready = () => Object.freeze(negated.filter(a => a.args.every(x => typeof x !== 'number' || bound.has(x))).map(a => negated.splice(negated.indexOf(a), 1)[0]));
+     const absent = ready();
+     const steps: JoinStep[] = [];
+@@ -80,16 +82,16 @@ function variants(rule: Rule, component: Component, strategy: Strategy): Plan[]
+   }
+   // Seed rules run once for initial builds and recomputations. Each body
+   // occurrence supplies a distinct insertion or recursive delta variant.
+-  const plans = rule.body.filter(a => !a.negated).map(compile);
++  const plans = rule.body.filter(a => !a.negated).map(a => compile(a));
+   if (!rule.body.some(internal)) plans.unshift(compile());
+-  return plans;
++  return { plans, check: compile(undefined, true) };
+ }
+ 
+ export function plan(components: readonly Component[], strategy: Strategy): readonly Schedule[] {
+-  return Object.freeze(components.filter(c => c.rules.length).map(component => Object.freeze({
+-    component,
+-    variants: Object.freeze(component.rules.flatMap(r => variants(r, component, strategy))),
+-  })));
++  return Object.freeze(components.filter(c => c.rules.length).map(component => {
++    const made = component.rules.map(r => variants(r, component, strategy));
++    return Object.freeze({ component, variants: Object.freeze(made.flatMap(m => m.plans)), checks: Object.freeze(made.map(m => m.check)) });
++  }));
+ }
+ 
+ export interface Program {
+-- 
+2.43.0
+

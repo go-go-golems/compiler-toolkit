@@ -37,6 +37,10 @@ export function R(reg: string, w: number): string {
   if (!n) throw new Error(`not a general register: ${reg}`);
   return n[w === 64 ? 0 : w === 32 ? 1 : w === 16 ? 2 : 3];
 }
+/** the start of the module's code: a code address (codeaddr, jreg) is an offset from it */
+export const TEXT_SYMBOL = '__ctkw_text_start';
+/** the longest block that ends in a computed goto and is copied to where it is jumped to: a fetch and its bounds check */
+const COPIED = 12;
 const PTR: Record<number, string> = { 8: 'BYTE PTR', 16: 'WORD PTR', 32: 'DWORD PTR', 64: 'QWORD PTR' };
 
 /** what the module emitter gives each function */
@@ -157,6 +161,20 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     return `.L${sym}_trap${code}`;
   };
 
+  // Computed goto (mid's goto.ts). The function has one jreg; a block that jumps to it gets the block that ends in it
+  // instead, in line: registers are assigned, so the copy finds every value where the block does.
+  const gotos = (f.blocks as AnyBlock[]).filter(b => (b.terminator as V | null)?.kind === 'jreg');
+  const copied = gotos.length === 1 && gotos[0] !== wrap?.P && gotos[0].values().length <= COPIED ? gotos[0] : null;
+  /** where each case of the goto is, as a table of offsets from the start of the text, which `codeaddr` reads */
+  let labelTable: string | null = null;
+  const labelAt = (k: number): string => {
+    if (gotos.length !== 1) throw new Error(`${sym}: ${gotos.length} computed gotos: a code address needs one`);
+    const g = gotos[0].terminator as V, at = (g.attrs.cases as number[]).indexOf(k);
+    if (at < 0) throw new Error(`${sym}: no case ${k} of its goto`);
+    if (!labelTable) m.rodata.push('  .p2align 2', `${(labelTable = m.label())}:`, ...(g.targets as AnyBlock[]).map(b => `  .long ${lab(b)} - ${TEXT_SYMBOL}`));
+    return `DWORD PTR [rip + ${labelTable} + ${4 * at}]`;
+  };
+
   const prologue = () => {
     for (const r of saved) emit(`push ${r}`);
     if (frame.size) emit(`sub rsp, ${frame.size}`);
@@ -197,6 +215,11 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       if ((t.targets as AnyBlock[]).length > 1 && edgeCopyPlace(t.block!, incoming, k) === 'start')
         edgeCopies(blk, (t.edges as { args: V[] }[])[k].args);
     }
+    body(blk, next);
+  });
+
+  /** a block's instructions and its terminator */
+  function body(blk: AnyBlock, next: AnyBlock | undefined) {
     let prev: V | null = null;
     for (const v of blk.values() as V[]) {
       if (v.kind === 'arg') continue;
@@ -210,11 +233,11 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       } else instr(v);
       if (fo.origins && v.kind !== 'ret') {
         for (let j = firstLine; j < out.length; j++)
-          if (out[j].startsWith('  ') && !out[j].startsWith('  .')) fo.origins[j] = v;
+          if (out[j].startsWith('  ') && !out[j].startsWith('  .')) fo.origins[j] ??= v; // a copied block's lines have theirs
       }
       prev = v;
     }
-  });
+  }
 
   function jumpTo(target: AnyBlock, next: AnyBlock | undefined) {
     if (resolve(target) !== next) emit(`jmp ${lab(target)}`);
@@ -251,14 +274,32 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     }
     switch (v.kind) {
       case 'jump':
+        if (copied && resolve(t![0]) === copied && copied !== next) return body(copied, undefined);
         return jumpTo(t![0], next);
+      case 'jreg':
+        emit(`lea r11, [rip + ${TEXT_SYMBOL}]`);
+        emit(`add r11, ${reg(v.args[0])}`);
+        return emit('jmp r11');
       case 'ret':
         return epilogue(blk);
       case 'tailjmp':
         return epilogue(blk, `jmp ${v.attrs.sym}`);
       case 'tailjmpr':
-        checkTarget(v);
-        return epilogue(blk, `jmp QWORD PTR [rax + ${FUNC.code}]`);
+        if (v.attrs.addr) {
+          emit(`lea r11, [rip + ${TEXT_SYMBOL}]`);
+          emit('add r11, rax');
+          return epilogue(blk, 'jmp r11');
+        }
+        if (v.attrs.tab === undefined) {
+          checkTarget(v);
+          return epilogue(blk, `jmp QWORD PTR [rax + ${FUNC.code}]`);
+        }
+        if (v.attrs.size !== undefined) {
+          emit(`cmp eax, ${v.attrs.size}`);
+          emit(`jae ${trapLabel(TRAP.undefinedElement)}`);
+        }
+        emit(`lea r11, [rip + ${v.attrs.tab}]`);
+        return epilogue(blk, 'jmp QWORD PTR [r11 + rax*8]');
       case 'trapc':
         return emit(`jmp ${trapLabel(v.attrs.code)}`);
       case 'brt': {
@@ -489,6 +530,14 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return emit(`lea ${d()}, [rip + ${a.sym}]`);
       case 'ctxaddr':
         return emit(`lea ${d()}, [rip + ${m.ctx} + ${a.off}]`);
+      case 'codeaddr':
+        return emit(`mov ${R(d(), 32)}, ${labelAt(a.case)}`);
+      case 'codeof':
+        emit(`mov r11d, ${a.size}`);
+        emit(`cmp ${R(x(0), 32)}, r11d`);
+        emit(`cmovb r11d, ${R(x(0), 32)}`);
+        emit(`lea ${d()}, [rip + ${a.tab}_at]`);
+        return emit(`mov ${R(d(), 32)}, DWORD PTR [${d()} + r11*4]`);
       case 'fop':
         return emitFop(v);
       case 'fopm':

@@ -1,0 +1,20 @@
+{
+  "name": "@go-go-golems/ctk-logic-textbook",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Building Logic Engines: an executable textbook on Prolog and Datalog engines, and the reference that the logic compilers are checked against",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "build": "node harness/build.js",
+    "claims": "node --test --test-concurrency=${CTK_TEST_JOBS:-1} checks/*.js",
+    "test": "npm run build && npm run claims",
+    "print": "npm run build && node harness/makepdf.mjs"
+  },
+  "exports": {
+    "./engines": "./harness/load.js",
+    "./package.json": "./package.json"
+  },
+  "devDependencies": { "playwright": "^1.56.0" }
+}

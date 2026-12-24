@@ -22,8 +22,9 @@ export const NATIVE_TOOLS: Tool[] = ['node', 'cc', 'clang', 'gcc', 'make'];
 
 /** what reading this repository's gate configuration reads beyond .gate.d/: the real-world manifests and patches (the
  * suites and the data's pins) and the files that pin the other data (02-data.ts), apps/js's test262 pin
- * (46-js-front-end.ts), and apps/qjs's QuickJS manifest, patch and test262 pin (47-qjs.ts) */
-export const GATE_READS = ['apps/jvm/conformance/jtreg.json', 'apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts', 'apps/wasm/src/spec/ehdata.ts', 'apps/js/tools/node22.json', 'apps/js/tools/test262-pin.ts', 'apps/js/ladder/manifest.json', 'tools/bench-js/programs/octane.ts', 'apps/qjs/quickjs/manifest.json', 'apps/qjs/quickjs/*.patch', 'apps/qjs/tools/test262-pin.ts'];
+ * (46-js-front-end.ts), apps/qjs's QuickJS manifest, patch and test262 pin (47-qjs.ts), and apps/sqlite's SQLite manifest
+ * and patch (48-sqlite.ts) */
+export const GATE_READS = ['apps/jvm/conformance/jtreg.json', 'apps/c/realworld/*/manifest.json', 'apps/c/realworld/*/**/*.patch', 'apps/c/libc/fetch.ts', 'apps/wasm/src/spec/data.ts', 'apps/wasm/src/spec/ehdata.ts', 'apps/js/tools/node22.json', 'apps/js/tools/test262-pin.ts', 'apps/js/ladder/manifest.json', 'tools/bench-js/programs/octane.ts', 'apps/qjs/quickjs/manifest.json', 'apps/qjs/quickjs/*.patch', 'apps/qjs/tools/test262-pin.ts', 'apps/sqlite/sqlite/manifest.json', 'apps/sqlite/sqlite/*.patch'];
 
 /** the runner of a workspace's tests per file and checks mode, the node:test reporter it loads, and the package.json node
  * reads beside them for their module type (tools/gate/node-tests.ts, CTK-JS-010): what a test/<ws> job runs from its
@@ -31,7 +32,7 @@ export const GATE_READS = ['apps/jvm/conformance/jtreg.json', 'apps/c/realworld/
 export const TEST_RUNNER = ['tools/gate/node-tests.ts', 'tools/gate/reporter.ts', 'tools/gate/package.json'];
 
 /** every workspace's package.json: the gate reads the workspace graph */
-export const WORKSPACE_PACKAGES = ['apps/*/package.json', 'os/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
+export const WORKSPACE_PACKAGES = ['apps/*/package.json', 'os/*/package.json', 'logic/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
 
 /** ctk-c as its runners read it: the compiler, its headers and its C library (the WASI host and the native runtime are
  * packages/run's since CTK-MID-001, read as a dependency) */

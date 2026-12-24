@@ -1,0 +1,10 @@
+First evaluation in the JavaScript database, three versions in turns in one process, on the laptop, 2026-12-24, before e1483fe.
+"delta, identity" is the prototype of e1483fe. The program of the prototype was temporary; scripts/18-first-evaluation.ts of
+CTK-DATALOG-002 measures the committed code. Output as printed:
+
+path, two recursive goals 200 indexed          median 1716 ms (2545 3321 1716 1374 1366) visited 2859431
+path, two recursive goals 200 delta            median 2450 ms (5591 2396 2746 2070 2450) visited 4032869
+path, two recursive goals 200 delta, identity  median 1764 ms (4243 1836 1475 1472 1764) visited 4032869
+path, linear 400             indexed          median 451 ms (463 405 451 412 587) visited 316861
+path, linear 400             delta            median 449 ms (449 406 451 410 768) visited 316861
+path, linear 400             delta, identity  median 507 ms (435 507 454 695 597) visited 316861

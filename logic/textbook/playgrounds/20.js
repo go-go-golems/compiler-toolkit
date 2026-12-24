@@ -1,0 +1,65 @@
+// The equality bench: programs with relations, equations and rewrite rules; their classes, cheapest terms, rows and rounds.
+Book.playground('equal', {
+  ch: 20, title: 'Equality bench', short: 'Equality',
+  examples: {
+    'simplify a term': { q: 'a*2 = a+a', t: 'Open Terms to see the cheapest term of each class. Then change `/2` in the first line to `/c`. Which rules have no effect now?', p: '% the term in expr is the one to simplify\nexpr((a*2)/2).\n\nX*2     -> X+X.\n(X*Y)/Z -> X*(Y/Z).\n2/2     -> 1.\nX*1     -> X.\n' },
+    'three and five': { q: 'f(a) = a', t: 'Remove one `f` from the first equation. Ask whether `f(a) = a` still follows, and predict the number of classes.', p: 'f(f(f(a))) = a.\nf(f(f(f(f(a))))) = a.\n' },
+    'a common factor': { q: '(a*b)+(c*a) = a*(b+c)', t: 'Take out the first rule. Why does the second one fit nowhere then?', p: 'expr((a*b)+(c*a)).\n\nX*Y         -> Y*X.\n(X*Y)+(X*Z) -> X*(Y+Z).\n' },
+    'computing with numbers': { q: '2*3 = 6', t: 'The body `Z is X*Y` holds only if both classes contain a number. Add a rule for `X-Y`, and a difference to the term.', p: 'expr(((2*3)+(x*0))+(y*1)).\n\nX+Y -> Z :- Z is X+Y.\nX*Y -> Z :- Z is X*Y.\nX*0 -> 0.\nX*1 -> X.\nX+0 -> X.\n' },
+    'merged pointers': { q: 'pt(head) = pt(cur)', t: 'Ask `pt(head) = pt(log)`. Then add `copy(log,cur).` and ask again.', p: '% let head = new Node();   let tail = head;\nnew(head,n0).  copy(tail,head).\n% const item = new Node();  tail.next = item;  tail = item;\nnew(item,n1).  store(tail,next,item).  copy(tail,item).\n% const cur = head.next;   const log = new Log();\nload(cur,head,next).  new(log,n2).\n\npt(P) = obj(O)         :- new(P,O).\npt(P) = pt(Q)          :- copy(P,Q).\npt(P) = field(pt(Q),F) :- load(P,Q,F).\nfield(pt(P),F) = pt(Q) :- store(P,F,Q).\n' },
+    'two names for one place': { q: 'b = d', t: 'Open Rows. Then take out the equation `b = d`. Which rows of `dist` were merged?', p: 'link(a,b,1).  link(b,c,2).  link(c,a,1).\nlink(c,d,1).  link(a,c,5).\nb = d.\n\ndist(a,0).\ndist(Y, min(C+W)) :- dist(X,C), link(X,Y,W).\n' },
+    'unification as rules': { q: 'y = g(a)', t: 'Change the first line to `f(x,2) = f(1,x).` and read the message.', p: 'f(x,g(x)) = f(a,y).\n\nA = C :- f(A,B) = T, f(C,D) = T.\nB = D :- f(A,B) = T, f(C,D) = T.\nA = C :- g(A) = T, g(C) = T.\n' },
+    'a run without an end': { q: 'a*b = (a*2)*(b/2)', t: 'Open Rounds and look at the number of classes. Then add the rule `(X*2)*(Y/2) -> X*Y.` Does the run end now?', p: 'expr(a*b).\n\nX*Y -> (X*2)*(Y/2).\n' },
+    empty: { q: '', t: 'Your own program. `l -> r` adds r to the class of l, `s = t` unites two classes, and all other clauses are rules as in Datalog. A name inside a term is a function.', p: '' },
+  },
+  goals: [
+    { t: 'Write a program with two equations in which `f(a) = a` follows from congruence, although `f(a)` is not one side of an equation.', run: ({ r, same }) => same('f(a)', 'a') === true && r.program.facts.length === 2 && !r.program.rules.length && r.program.facts.every((f) => f.head.left && ![f.head.left, f.head.right].some((t) => Equal.show(t) === 'f(a)')) },
+    { t: 'Simplify `expr(((a*4)/2)/2)` to `a`. No rule may mention a.', run: ({ r, term }) => term === 'a' && r.program.facts.some((f) => f.head.rel === 'expr' && Equal.show(f.head.args[0]) === '((a*4)/2)/2') && r.program.rules.every((q) => !/\ba\b/.test(q.text)) },
+    { t: 'Write a rule with a compound term inside its right side that is not on its left side and contains a variable. The rule must fit somewhere, and the run must end.', run: ({ r }) => { const subs = (t) => t.type === 'cmp' ? [Equal.show(t), ...t.args.flatMap(subs)] : []; return r.why === 'saturated' && r.program.rules.some((q, i) => q.left && q.right.type === 'cmp' && q.right.args.flatMap(subs).some((s) => /[A-Z]/.test(s) && !subs(q.left).includes(s)) && r.rounds.some((n) => n.by[i])); } },
+    { t: 'In *merged pointers*, define `alias(P,Q)`: P and Q can refer to the same object.', run: ({ r }) => { const t = r.store.tables.get('alias'); if (!t || t.fun || !r.store.tables.get('new')) return false; const has = (a, b) => t.rows.has(JSON.stringify([a, b])); return has('head', 'tail') && has('cur', 'item') && !has('head', 'log') && has('log', 'log'); } },
+    { t: 'Give the function `pair/2` the rules of unification: from `pair(a,2) = pair(1,b).` both `a = 1` and `b = 2` must follow, and the same for any other pairs.', run: ({ text, same }) => { if (!(same('a', '1') && same('b', '2'))) return false; const r = Equal.run(text + '\npair(q9,r9) = pair(s9,t9).', { rounds: 12, nodes: 800 }); return Equal.same(r.store, 'q9', 's9') === true && Equal.same(r.store, 'r9', 't9') === true && Equal.same(r.store, 'q9', 'r9') !== true; } },
+  ],
+  // everything the views need, or a Problem; also used by checks/20.js
+  study(text) {
+    const r = Equal.run(text, { rounds: 24, nodes: 1500, matches: 12000, work: 1500000 }), best = Equal.cheapest(r.store), fact = r.program.facts.find((f) => f.head.rel === 'expr'), root = fact ? r.store.find([...r.store.tables.get('expr').rows.values()][0]?.[0]) : undefined;
+    const termOf = (x) => Equal.show(Equal.extract(x, best)); return { r, text, best, root, graph: r.store.graph(), termOf, term: root === undefined ? null : termOf(root), same: (a, b) => Equal.same(r.store, a, b) };
+  },
+  mount(root) {
+    const { el, editor, debounce, seg, store, mini, svg } = UI, E = Equal, ex = this.examples, goals = this.goals, study = this.study, first = 'simplify a term', won = new Set(store.get('equal-goals') || []), it = (s) => mini(s).replace(/\*([^*`<]+)\*(?![^<]*<\/code>)/g, '<i>$1</i>'), num = (n) => n.toLocaleString('en-US'), shipped = new Set(Object.values(ex).map((e) => e.p.trim())), many = (n, w, p = w + 's') => `${num(n)} ${n === 1 ? w : p}`;
+    let view = 'Classes', cur = null; const msg = el('div', { class: 'msg', role: 'status' }), reply = el('div', { class: 'msg', role: 'status' }), res = el('div', { class: 'res' }), hint = el('div', { class: 'try' }), ed = editor('', { change: debounce(() => go(), 250) });
+    const sel = el('select', { class: 'field', id: 'eq-ex', on: { change: (e) => load({ ex: e.target.value }) } }, Object.keys(ex).map((k) => el('option', {}, k))), tabs = seg(['Classes', 'Terms', 'Rows', 'Rounds', 'Goals'], view, (v) => { view = v; paint(); });
+    const q = el('input', { class: 'field code', id: 'eq-q', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: 'f(a) = a', on: { input: () => { save(); ask(); } } });
+    root.append(el('div', { class: 'row' }, el('label', { for: 'eq-ex' }, 'Example'), el('span', { class: 'grow' }, sel)), hint, ed.box, msg, el('div', { class: 'row' }, el('label', { for: 'eq-q' }, 'Equal?'), el('span', { class: 'grow' }, q)), reply, el('div', { class: 'row' }, tabs), res);
+    const save = () => store.set('equal', { ex: sel.value, p: ed.value, q: q.value }), say = (e) => { hint.innerHTML = '<b>Try it.</b> ' + it(e.t); };
+    function load({ ex: name }) { const k = ex[name] ? name : first; sel.value = k; ed.value = ex[k].p; q.value = ex[k].q; say(ex[k]); go(); }
+    function go() {
+      save();
+      try {
+        cur = study(ed.value); ed.error(0); msg.className = 'msg'; const { r, graph, term } = cur, n = graph.reduce((a, g) => a + g.nodes.length, 0), boxes = graph.filter((g) => g.nodes.length).length;
+        msg.innerHTML = `<span class="stats"><span><b>${num(boxes)}</b> class${boxes === 1 ? '' : 'es'} with nodes</span><span><b>${num(n)}</b> node${n === 1 ? '' : 's'}</span><span><b>${r.rounds.length}</b> round${r.rounds.length === 1 ? '' : 's'}</span><span>${r.why === 'saturated' ? 'nothing changes any more' : `<b class="bad">stopped: ${r.why}</b>`}</span></span>` + (term === null ? '' : `<div>cheapest term for <code>expr</code>: <code>${UI.esc(term.length > 120 ? term.slice(0, 119) + '…' : term)}</code>, cost ${E.costOf(E.extract(cur.root, cur.best))}</div>`);
+      } catch (e) { if (!(e instanceof Error)) throw e; cur = null; ed.error(e.line); msg.className = 'msg bad'; msg.textContent = (e.line ? `Line ${e.line}: ` : '') + e.message; }
+      if (cur) check(); ask(); paint();
+    }
+    function ask() {
+      reply.className = 'msg'; const s = q.value.trim().replace(/\.$/, ''); if (!s || !cur) { reply.textContent = s ? '' : 'Write an equation between two terms to ask whether it holds.'; return; }
+      try { const { term: t } = L.parseTerm(s); if (t.type !== 'cmp' || t.name !== '=') throw new Error('Write two terms with = between them.'); const y = cur.same(t.args[0], t.args[1]); reply.innerHTML = y === undefined ? 'One of the terms is not in the store, so nothing is known about it.' : y ? '<b>Yes.</b> Both are in one class.' : `<b>No.</b> They are in different classes${cur.r.why === 'saturated' ? '.' : ' so far. The run was stopped before its end.'}`; } catch (e) { reply.className = 'msg bad'; reply.textContent = e.message; }
+    }
+    function check() { goals.forEach((g, i) => { if (won.has(i) || shipped.has(cur.text.trim())) return; try { if (g.run(cur)) { won.add(i); store.set('equal-goals', [...won]); UI.toast('Goal reached. See the Goals tab.'); } } catch { /* not yet */ } }); }
+    const dim = (t) => el('p', { class: 'dim' }, t), table = (head, rows) => el('table', { class: 't' }, el('thead', {}, el('tr', {}, head.map((h) => el('th', {}, h)))), el('tbody', {}, rows.map((r) => el('tr', {}, r.map((c) => el('td', { style: 'overflow-wrap:anywhere' }, String(c)))))));
+    const short = (s, n = 70) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+    function paint() {
+      if (view === 'Goals') { res.replaceChildren(el('p', {}, 'Five tasks. Each is ticked when your program does it.'), el('ul', { class: 'goals' }, goals.map((g, i) => el('li', { class: won.has(i) ? 'ok' : '', html: `<span>${it(g.t)}</span>` })))); return; }
+      if (!cur) { res.replaceChildren(dim('Change the program to see results.')); return; } const out = [], { r, graph, best } = cur, boxes = graph.filter((g) => g.nodes.length), nodes = boxes.reduce((a, g) => a + g.nodes.length, 0);
+      if (view === 'Classes') {
+        if (!boxes.length) out.push(dim('There is no term with a function yet.'));
+        else if (boxes.length > 16 || nodes > 44) out.push(dim(`${many(boxes.length, 'class', 'classes')} with ${many(nodes, 'node')} are too many to draw. Here are the first 40.`), table(['class', 'nodes'], boxes.slice(0, 40).map((g) => [E.show(E.asTerm(g.id)), short([...g.constants.map((c) => E.show(L.con(c))), ...g.nodes.map(E.showNode)].join('   '), 160)])));
+        else { const d = EQ20.draw(graph, { root: cur.root, best, W: Math.max(300, Math.min(520, (res.clientWidth || 520) - 44)) }), pic = svg(V.svg(d.h, d.svg, d.w)); pic.firstChild.style.width = `${d.w}px`; pic.firstChild.style.maxWidth = 'none'; pic.style.overflowX = 'auto'; out.push(pic, dim(cur.root === undefined ? 'Filled: the cheapest node of each class.' : 'Filled: the cheapest term for expr. Shaded: the cheapest nodes of the other classes.')); }
+      } else if (view === 'Terms') { if (!boxes.length) out.push(dim('There is no term with a function yet.')); else out.push(table(['class', 'nodes', 'cheapest term', 'cost'], boxes.slice(0, 60).map((g) => [E.show(E.asTerm(g.id)), g.nodes.length, short(cur.termOf(g.id)), E.isNumbered(g.id) ? best.get(g.id).cost : 0]))); if (boxes.length > 60) out.push(dim(`and ${num(boxes.length - 60)} more classes`)); }
+      else if (view === 'Rows') { for (const [name, t] of r.store.tables) { const rows = [...t.rows.values()]; if (!rows.length) continue; out.push(el('h4', {}, `${name}, ${t.fun ? 'a function' : 'a relation'}: ${many(rows.length, 'row')}`), el('div', { class: 'facts' }, rows.slice(0, 40).map((w) => el('span', { class: 'fact' }, t.fun ? E.showRow(name, w, t) : short(`${name}${w.length ? `(${w.map(cur.termOf).join(',')})` : ''}`))), rows.length > 40 ? el('span', { class: 'fact' }, `and ${num(rows.length - 40)} more`) : null)); } if (!out.length) out.push(dim('There are no rows yet.')); else out.push(dim('In the rows of relations, a class is written as its cheapest term.')); }
+      else { if (!r.rounds.length || !r.program.rules.length) out.push(dim('There are no rules. The equations are carried out before the first round.')); else out.push(table(['round', 'matches', 'merges', 'nodes', 'classes'], r.rounds.map((w) => [w.n, num(w.matches), num(w.unions), num(w.nodes), num(w.classes)])), dim(r.why === 'saturated' ? 'The last round changed nothing. Classes that hold only a constant are counted too.' : `The run was stopped: ${r.why}. All equations found so far are right if the rules are.`)); out.push(el('h4', {}, 'Matches of each rule'), r.program.rules.length ? table(['rule', 'matches'], r.program.rules.map((w, i) => [w.text, num(r.rounds.reduce((a, x) => a + x.by[i], 0))])) : dim('none')); }
+      res.replaceChildren(...out);
+    }
+    const kept = store.get('equal'); if (kept?.p) { const k = ex[kept.ex] ? kept.ex : first; sel.value = k; say(ex[k]); ed.value = kept.p; q.value = kept.q || ''; go(); } else load({ ex: first });
+    return { load };
+  },
+});

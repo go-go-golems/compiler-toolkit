@@ -1,0 +1,4 @@
+400 nodes, 800 edges, 105376 paths, default: median 48.40 ms, 106357 rows visited, for one inserted edge (15 inserts)
+400 nodes, 800 edges, 105376 paths, delta first: median 0.40 ms, 328 rows visited, for one inserted edge (15 inserts)
+1000 nodes, 2000 edges, 671577 paths, default: median 423.04 ms, 693165 rows visited, for one inserted edge (15 inserts)
+1000 nodes, 2000 edges, 671577 paths, delta first: median 1.47 ms, 827 rows visited, for one inserted edge (15 inserts)

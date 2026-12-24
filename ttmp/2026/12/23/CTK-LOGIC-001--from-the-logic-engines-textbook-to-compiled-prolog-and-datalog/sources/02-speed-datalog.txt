@@ -1,0 +1,6 @@
+# npm run -s speed -w apps/datalog
+# Node v22.24.0, 2026-12-23T23:49:10Z
+path, linear, 400 nodes, 800 edges: 105376 rows, executor 439 ms, Wasm 12.2 ms, with everything around it 64 ms
+path, linear, 1000 nodes, 2000 edges: 671577 rows, executor 3956 ms, Wasm 60.2 ms, with everything around it 375 ms
+path, two recursive goals, 200 nodes, 400 edges: 23417 rows, executor 984 ms, Wasm 21.1 ms, with everything around it 58 ms
+same generation, 400 nodes, 800 edges: 104518 rows, executor 661 ms, Wasm 18.5 ms, with everything around it 70 ms

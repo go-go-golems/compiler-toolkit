@@ -558,7 +558,7 @@ export class Module<S extends Shape = any> {
           break;
         }
         if (!v.op.spec.eval) throw new TkError(`${this.ir.name} op '${v.kind}' has no eval: give it one to run it`);
-        env.set(v, v.op.spec.eval(a, v.attrs as any, ctx));
+        env.set(v, v.op.spec.eval(a, v.attrs as any, ctx, v as any));
       }
       if (!next) throw new TkError(`block ${blk.name} of ${name} has no terminator`);
       prev = blk;

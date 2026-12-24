@@ -90,7 +90,7 @@ import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
 import { ROOT_SLOT_BYTES } from '../trace.ts';
 import { COLD } from '../ir.ts';
 import type { MidIR, ModuleMeta } from '../ir.ts';
-import { SsaBuilder } from '../ssa.ts';
+import { repairUses } from '../ssa.ts';
 import { directCall, indirectCall } from '../functions.ts';
 import { removeDeadParams } from './util.ts';
 import { assignSlots } from './slots.ts';
@@ -266,7 +266,7 @@ export function keepGcRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions = {}): GcR
 // ---------------------------------------------------------------- the precise mode
 
 /** the exits of a function, before which its root-stack words are given back */
-const EXITS = new Set(['ret', 'tail.call', 'tail.call_indirect', 'exn.propagate']);
+const EXITS = new Set(['ret', 'tail.call', 'tail.call_indirect', 'tail.goto', 'exn.propagate']);
 const CONSTANT = new Set(['i32.const', 'i64.const']);
 
 /** the roots of a function: the values `isRoot` accepts, then every block parameter that receives a root on some edge
@@ -510,74 +510,5 @@ function dropRedundantSaves(fn: AnyFn, calls: Set<V>, saves: Map<V, number>, loa
     r.erase();
     if (ld && !ld.uses.length) ld.erase();
     loaded.delete(r);
-  }
-}
-
-/**
- * The SSA repair: every use of a saved value reads its latest definition (the value or a reload) on the path to it,
- * with block parameters where paths with different definitions meet (mid's SsaBuilder as an updater).
- */
-function repairUses(fn: AnyFn, reloads: Map<V, V[]>): void {
-  const s = SsaBuilder.updater(fn);
-  // a value's place in its block, from a map made once per block (M4: not an indexOf per query). The repair adds only
-  // block parameters, which come first: the order of the other values does not change.
-  const at = new Map<V, number>();
-  const indexed = new Set<AnyBlock>();
-  const pos = (v: V): number => {
-    if (v.kind === 'arg' || !v.block) return -1;
-    const b = v.block as AnyBlock;
-    if (!indexed.has(b)) {
-      indexed.add(b);
-      (b.values() as V[]).forEach((x, i) => at.set(x, i));
-    }
-    return at.get(v)!;
-  };
-  for (const [x, rs] of reloads) {
-    const ty = (x.type === 'ptr' ? 'ptr' : x.type) as 'i32' | 'i64' | 'ptr';
-    const k = s.addVar(ty as never);
-    // the definitions of each block, in order
-    const defs = new Map<AnyBlock, V[]>();
-    for (const d of [x, ...rs]) {
-      // a function's parameter is defined where its entry begins
-      const blk = (d.block ?? fn.entry) as AnyBlock;
-      const list = defs.get(blk) ?? [];
-      list.push(d);
-      defs.set(blk, list);
-    }
-    for (const [blk, list] of defs) {
-      list.sort((a, b) => pos(a) - pos(b));
-      s.writeVar(k, blk, list[list.length - 1]);
-    }
-    /** the variable's value where a block begins: memoized for a block that defines it (others the builder memoizes) */
-    const entryValues = new Map<AnyBlock, V>();
-    const atEntry = (blk: AnyBlock): V => {
-      if (!defs.has(blk)) return s.readVar(k, blk);
-      let v = entryValues.get(blk);
-      if (v) return s.resolve(v);
-      v = s.readIncoming(k, blk, p => entryValues.set(blk, p));
-      entryValues.set(blk, v);
-      return v;
-    };
-    /** the definition that reaches value u (a use in its block) */
-    const reaching = (u: V): V => {
-      const blk = u.block as AnyBlock;
-      if (u.spec.terminator) return s.readVar(k, blk);
-      const list = defs.get(blk);
-      if (list) {
-        const at = pos(u);
-        let best: V | null = null;
-        for (const d of list) if (pos(d) < at) best = d;
-        if (best) return best;
-      }
-      return atEntry(blk);
-    };
-    for (const u of [...(x.uses as V[])]) {
-      if (u.erased || rs.includes(u)) continue;
-      const r = s.resolve(reaching(u));
-      if (r === x) continue;
-      (u.args as V[]).forEach((a, i) => {
-        if (a === x) u.setArg(i, r);
-      });
-    }
   }
 }

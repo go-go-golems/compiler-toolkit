@@ -1,0 +1,37 @@
+
+1. `not` on a relation with best values: dist(b) is 3, so not dist(b,5) holds, and not dist(b,3) does not
+  expected                                      (b,2) (b,5)
+  database                                      (b,2)
+  Mid                                           (b,2) (b,3) (b,5)
+
+2. a value that is no number arrives in a batch, together with a good row
+  the batch edge(a,c,1), edge(a,d,far)          Error: a sum with a value that is no number, for dist
+  version                                       0
+  edge after the failure                        (a,b,7) (a,c,1) (a,d,far)
+  the next batch, edge(b,e,1)                   dist (a,0) (b,7) (e,8)
+
+3. a constant that is no number is accepted by the compiler
+  p(X, min(a)) :- f(X).                         accepted; database: (b,a)
+  the same with two rows for one key            Error: min of a value that is no number
+
+4. an integer that is only a name, in the Mid version
+  id(5000000000). p(X) :- id(X).                Error: 5000000000: only 31-bit integers here
+
+5. the Mid version after an update of a negated relation
+  at first                                      (a)
+  after closed(a), expected: none               (a)
+
+6. the Mid version after an update that improves a value which another group has read
+  far at first                                  (b)
+  far after edge(a,b,2), expected: none         (b)
+
+7. questions about a relation with best values
+  dist(b,?)                                     (b,undefined)
+  near(?)                                       none
+
+8. a cycle that always improves, stopped after a second
+  Mid, room for 64 rows                         RuntimeError: unreachable
+  database                                      still running after 3 s (SIGTERM)
+
+9. matches in both engines, 300 random graphs, first evaluation
+  graphs with different numbers of matches      163 of 300; database 30340, Mid 28922

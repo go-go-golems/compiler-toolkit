@@ -1,0 +1,41 @@
+run 1: each of the 20 evaluations in a new module
+path, linear 1000 today            million instructions    54.6  million cycles   265.0
+path, linear 1000 insert           million instructions    86.6  million cycles   369.3
+path, linear 1000 before           million instructions   100.6  million cycles   353.0
+path, linear 1000 advance          million instructions   138.7  million cycles   391.0
+same generation 1000 today         million instructions    76.3  million cycles   415.8
+same generation 1000 insert        million instructions   270.5  million cycles   672.8
+same generation 1000 before        million instructions   243.8  million cycles   535.6
+same generation 1000 advance       million instructions   228.3  million cycles   510.4
+path, two recursive goals 200 today  million instructions   197.8  million cycles    81.9
+path, two recursive goals 200 insert  million instructions   204.9  million cycles    82.6
+path, two recursive goals 200 before  million instructions   205.0  million cycles    85.6
+path, two recursive goals 200 advance  million instructions   131.8  million cycles    62.1
+
+run 2: the first module stays alive, so later ones share its optimized code
+path, linear 1000 today            million instructions    57.8  million cycles   189.8
+path, linear 1000 insert           million instructions    89.5  million cycles   230.4
+path, linear 1000 before           million instructions    99.2  million cycles   192.6
+path, linear 1000 advance          million instructions   137.2  million cycles   205.5
+same generation 1000 today         million instructions    82.9  million cycles   316.3
+same generation 1000 insert        million instructions   273.5  million cycles   614.8
+same generation 1000 before        million instructions   241.6  million cycles   494.8
+same generation 1000 advance       million instructions   218.5  million cycles   484.2
+path, two recursive goals 200 today  million instructions   193.1  million cycles   127.8
+path, two recursive goals 200 insert  million instructions   205.0  million cycles   110.0
+path, two recursive goals 200 before  million instructions   207.1  million cycles   118.8
+path, two recursive goals 200 advance  million instructions   131.9  million cycles    79.0
+
+run 3: as run 2, FLAGS="--no-liftoff --no-wasm-lazy-compilation" (optimized code only)
+path, linear 1000 today            million instructions    27.8  million cycles   125.4
+path, linear 1000 insert           million instructions    59.6  million cycles   160.2
+path, linear 1000 before           million instructions    75.8  million cycles   131.0
+path, linear 1000 advance          million instructions   133.1  million cycles   146.0
+same generation 1000 today         million instructions    75.4  million cycles   346.1
+same generation 1000 insert        million instructions   207.5  million cycles   448.6
+same generation 1000 before        million instructions   244.5  million cycles   383.5
+same generation 1000 advance       million instructions   222.4  million cycles   340.3
+path, two recursive goals 200 today  million instructions   133.6  million cycles    54.7
+path, two recursive goals 200 insert  million instructions   194.2  million cycles    65.6
+path, two recursive goals 200 before  million instructions   159.3  million cycles    32.9
+path, two recursive goals 200 advance  million instructions   133.6  million cycles    68.3

@@ -1,0 +1,915 @@
+From 3ef8522dde24af7111e4fbc859fbb64e6e525c08 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:44:38 +0000
+Subject: [PATCH 11/11] logic trials: the scripts that check and measure them
+
+---
+ trials/README.md                      | 68 +++++++++++++++++++++++++++
+ trials/datalog/best-values-mid.ts     | 30 ++++++++++++
+ trials/datalog/best-values.ts         | 45 ++++++++++++++++++
+ trials/datalog/delta-first.ts         | 10 ++++
+ trials/datalog/examples.ts            | 13 +++++
+ trials/datalog/negation.ts            | 47 ++++++++++++++++++
+ trials/datalog/removal.ts             | 45 ++++++++++++++++++
+ trials/datalog/update-example.ts      | 13 +++++
+ trials/datalog/updates.ts             | 42 +++++++++++++++++
+ trials/prolog/collector-random.ts     |  6 +++
+ trials/prolog/collector-speed.ts      | 25 ++++++++++
+ trials/prolog/collector.ts            | 17 +++++++
+ trials/prolog/conformance.ts          | 46 ++++++++++++++++++
+ trials/prolog/control-random.ts       | 66 ++++++++++++++++++++++++++
+ trials/prolog/control.ts              | 16 +++++++
+ trials/prolog/generated-code.ts       | 11 +++++
+ trials/prolog/long-loops.ts           | 18 +++++++
+ trials/prolog/memory.ts               | 11 +++++
+ trials/prolog/programs.ts             | 27 +++++++++++
+ trials/prolog/rv32.ts                 | 24 ++++++++++
+ trials/prolog/stored-clauses.ts       | 18 +++++++
+ trials/prolog/trace.ts                | 20 ++++++++
+ trials/prolog/what-stays.ts           | 15 ++++++
+ trials/scratch/best-values-removal.ts |  8 ++++
+ trials/scratch/collector-1.ts         | 12 +++++
+ trials/scratch/collector-2.ts         | 17 +++++++
+ trials/scratch/collector-3.ts         | 18 +++++++
+ 27 files changed, 688 insertions(+)
+ create mode 100644 trials/README.md
+ create mode 100644 trials/datalog/best-values-mid.ts
+ create mode 100644 trials/datalog/best-values.ts
+ create mode 100644 trials/datalog/delta-first.ts
+ create mode 100644 trials/datalog/examples.ts
+ create mode 100644 trials/datalog/negation.ts
+ create mode 100644 trials/datalog/removal.ts
+ create mode 100644 trials/datalog/update-example.ts
+ create mode 100644 trials/datalog/updates.ts
+ create mode 100644 trials/prolog/collector-random.ts
+ create mode 100644 trials/prolog/collector-speed.ts
+ create mode 100644 trials/prolog/collector.ts
+ create mode 100644 trials/prolog/conformance.ts
+ create mode 100644 trials/prolog/control-random.ts
+ create mode 100644 trials/prolog/control.ts
+ create mode 100644 trials/prolog/generated-code.ts
+ create mode 100644 trials/prolog/long-loops.ts
+ create mode 100644 trials/prolog/memory.ts
+ create mode 100644 trials/prolog/programs.ts
+ create mode 100644 trials/prolog/rv32.ts
+ create mode 100644 trials/prolog/stored-clauses.ts
+ create mode 100644 trials/prolog/trace.ts
+ create mode 100644 trials/prolog/what-stays.ts
+ create mode 100644 trials/scratch/best-values-removal.ts
+ create mode 100644 trials/scratch/collector-1.ts
+ create mode 100644 trials/scratch/collector-2.ts
+ create mode 100644 trials/scratch/collector-3.ts
+
+diff --git a/trials/README.md b/trials/README.md
+new file mode 100644
+index 00000000..0a82fa54
+--- /dev/null
++++ b/trials/README.md
+@@ -0,0 +1,68 @@
++# Trials for "Logic engines on Mid: an implementation guide"
++
++These are the trial implementations behind the [guide](https://claude.ai/artifact/H9JAkUrroZdcnhQ7cYgZff). Each one shows that an approach from the guide works, and what it costs. They are for reading, running and taking apart, and none of them is finished: the gaps are listed below.
++
++The zip holds two things:
++
++- `compiler-toolkit/` is the workspace, `main` at `7bb25562` (with #137) and all trials on top. The scripts that check and measure them are in `compiler-toolkit/trials/`. Left out: `node_modules`, and `ttmp` except for the ticket CTK-LOGIC-001.
++- `patches/` holds the same changes as commits, one for each trial and a last one for the scripts.
++
++## Run a trial
++
++This needs Node 22.18 or newer.
++
++```sh
++cd compiler-toolkit
++npm ci
++node --stack-size=4000 --conditions=ctk-source trials/datalog/examples.ts
++```
++
++Most scripts take less than half a minute. These take one to two minutes: `updates`, `removal`, `best-values-mid`, `conformance`, `rv32`, `control-random`, `collector-random`.
++
++## What is where
++
++Every script begins with a comment that says what it does and which section of the guide it belongs to.
++
++| Package | Guide | Changed in `apps/` | Scripts in `trials/` |
++|---|---|---|---|
++| D1 delta first | 6 | nothing, the strategy is in the script | `datalog/delta-first` |
++| D2 updates in Mid | 6 | `datalog/src/mid.ts` | `datalog/updates`, `datalog/update-example` |
++| D3 negation | 7 | parser, resolve, plan, execute, incremental, demand, components, mid | `datalog/negation`, `datalog/examples` |
++| D4 min and max | 7 | parser, resolve, relation, execute, incremental, components, mid | `datalog/best-values`, `datalog/best-values-mid` |
++| D5 removal by height | 8 | plan, execute, incremental | `datalog/removal`, `datalog/examples` |
++| P1 RV32 engine | 12 | nothing, the engine is in the script | `prolog/rv32` |
++| P3 and P4 `call/N`, `catch/3`, `findall/3`, errors | 13 | `prolog/src/library.ts`, clauses, compile, machine | `prolog/control`, `prolog/control-random`, `prolog/conformance`, `prolog/long-loops` |
++| P6 clauses that change | 14 | `prolog/src/library.ts`, clauses, compile, machine | `prolog/stored-clauses`, `prolog/control`, `prolog/control-random` |
++| P7 garbage collection | 15 | `prolog/src/collect.ts`, compile, machine | `prolog/collector`, `prolog/collector-random`, `prolog/collector-speed`, `prolog/what-stays` |
++| trace of the calls | 10, 11 | compile, machine (option `trace`) | `prolog/trace`, `prolog/memory`, `prolog/generated-code` |
++
++`prolog/programs.ts` is the shared part of the Prolog scripts. `scratch/` holds four throwaway scripts from the search for two mistakes.
++
++Not tried at all: D6, D7, P2, P5, P8, P9 and P10.
++
++## What is missing
++
++- **D1:** the strategy is not in `plan.ts`, so the database still uses the old one.
++- **D2:** a full relation stops the program, and a removal needs a new start.
++- **D4:** questions about such a relation are refused. In Mid there is no update when a later group has read a value that then improves.
++- **D5:** there is no limit after which it gives up and starts again.
++- **P1:** in `apps/prolog/src` the engine would make `tsc` complain about two unused names in `packages/backend/src/rv32`.
++- **P3:** only `call/1` to `call/3`. `call(1)` and `call((fail, 1))` are not type errors yet.
++- **P4:** copying a term that contains itself fills the side area and stops the program.
++- **P6:** no `asserta/1`. Clauses written in the program for a dynamic predicate are not put into the store. Removed clauses stay in the list, so long runs get slower.
++- **P7:** the marking stack has a fixed size, and there is no resource error. `findall/3` and stored clauses copy without collecting first.
++- The scripts use the textbook's reader. The trials add no tests to the two apps.
++
++## Three tests of the apps fail
++
++Each one expects something that a trial changes, so they need new expectations, not a fix:
++
++- `incremental.test.ts`, two tests: they expect a removal to be a `rebuild`. With D5 it is a `repair`.
++- `programs.test.ts`, "what the experiment does not do is refused…": one of its nine examples is a cut inside `( ; )`. With P3 it compiles.
++
++## Take the changes into a checkout
++
++```sh
++git switch -c trials 7bb25562
++git am /path/to/logic-engine-trials/patches/*.patch
++```
+diff --git a/trials/datalog/best-values-mid.ts b/trials/datalog/best-values-mid.ts
+new file mode 100644
+index 00000000..1bc2407a
+--- /dev/null
++++ b/trials/datalog/best-values-mid.ts
+@@ -0,0 +1,30 @@
++// Package D4: min and max in the Mid version, against the database. Guide, Section 7.
++// Then the time for all distances in two graphs.
++import { mid } from '@go-go-golems/ctk-mid';
++import { datalog } from '../../apps/datalog/src/index.ts';
++import { evaluate, lower } from '../../apps/datalog/src/mid.ts';
++import { tupleKey } from '../../apps/datalog/src/relation.ts';
++import { numbers } from '../../apps/datalog/test/random.ts';
++const sorted = (rows: Iterable<readonly any[]>) => [...rows].map(tupleKey).sort().join();
++const rules = `dist(X, min(C)) :- source(X, C). dist(Y, min(C + W)) :- dist(X, C), edge(X, Y, W).
++near(X) :- dist(X, C), limit(C). hop(X, Y, max(W)) :- edge(X, Y, W).
++all(X, Y, min(W)) :- edge(X, Y, W). all(X, Z, min(C + D)) :- all(X, Y, C), all(Y, Z, D).`;
++const compile = (text: string, strategy?: any) => { const c = datalog.compiler(text, s => s.input('edge', 3).input('source', 2).input('limit', 1)); if (strategy) c.set('strategy', strategy); return c.get('program'); };
++const next = numbers(8), int = (n: number) => Math.floor(next() * n);
++let rows = 0;
++for (let i = 0; i < 400; i++) {
++  const n = 3 + int(7), edges = new Set(Array.from({ length: n + int(3 * n) }, () => `n${int(n)},n${int(n)},${int(9) - 1}`));
++  const text = [...edges].map(e => `edge(${e.replace('-1', i % 4 ? '5' : '0')}).`).join(' ') + 'source(n0,0). limit(3). limit(5).' + rules, program = compile(text), db = datalog.open(program);
++  for (const engine of ['mid', 'wasm'] as const) {
++    const run = evaluate(lower(program, { rows: 1 << 10 }), { engine, ...i % 2 && { plan: mid.standard as any } });
++    for (const name of ['dist', 'near', 'hop', 'all']) { const want = db.relation(name).rows(); rows += want.length; if (sorted(run.rows(name)) !== sorted(want)) throw Error(name + ' ' + engine + '\n' + text + '\n' + run.rows(name).join(' ') + '\n' + want.join(' ')); }
++  }
++}
++console.log('400 weighted graphs, the interpreter and Wasm:', rows, 'rows as in the database');
++for (const [nodes, count] of [[200, 2000], [400, 4000]]) {
++  const g = numbers(1), es = new Set<string>(); while (es.size < count) es.add(`n${Math.floor(g() * nodes)},n${Math.floor(g() * nodes)},${1 + Math.floor(g() * 100)}`);
++  const program = compile([...es].map(e => `edge(${e}).`).join(' ') + 'all(X, Y, min(W)) :- edge(X, Y, W). all(X, Z, min(C + W)) :- all(X, Y, C), edge(Y, Z, W).');
++  let t = performance.now(); const db = datalog.open(program); const slow = performance.now() - t;
++  const lowered = lower(program, { rows: 1 << 21 }), runs = Array.from({ length: 5 }, () => evaluate(lowered, { plan: mid.standard as any })), ms = runs.map(r => r.ms).sort((a, b) => a - b)[2];
++  console.log(`all shortest distances, ${nodes} nodes, ${count} edges: ${db.relation('all').size} rows, ${db.report.components[0].attempts} matches; database ${slow.toFixed(0)} ms, Wasm ${ms.toFixed(1)} ms, same: ${sorted(runs[0].rows('all')) === sorted(db.relation('all').rows())}`);
++}
+diff --git a/trials/datalog/best-values.ts b/trials/datalog/best-values.ts
+new file mode 100644
+index 00000000..32c463d1
+--- /dev/null
++++ b/trials/datalog/best-values.ts
+@@ -0,0 +1,45 @@
++// Package D4: min and max in the database. Guide, Section 7.
++// Shortest distances against a loop in this file, through updates, and the rules that must be refused.
++import { datalog } from '../../apps/datalog/src/index.ts';
++import { tupleKey } from '../../apps/datalog/src/relation.ts';
++import { numbers } from '../../apps/datalog/test/random.ts';
++const sorted = (rows: Iterable<readonly any[]>) => [...rows].map(tupleKey).sort().join();
++const rules = `dist(X, min(C)) :- source(X, C). dist(Y, min(C + W)) :- dist(X, C), edge(X, Y, W).
++near(X) :- dist(X, C), limit(C). hop(X, Y, max(W)) :- edge(X, Y, W).
++all(X, Y, min(W)) :- edge(X, Y, W). all(X, Z, min(C + D)) :- all(X, Y, C), all(Y, Z, D).`;
++const open = (text: string) => datalog.open(datalog.compiler(text, s => s.input('edge', 3).input('source', 2).input('limit', 1)).get('program'));
++{
++  const db = open('edge(a,b,7). edge(a,c,1). edge(c,b,2). edge(b,d,1). source(a,0). limit(4). limit(8).' + rules);
++  console.log(db.relation('dist').rows().map(r => r.join(' ')).join(' | '), '|| near', db.relation('near').rows().join(' '), JSON.stringify(db.report.components.map(c => [c.predicates[0], c.attempts, c.rounds])));
++  db.apply(b => b.insert('edge', 'a', 'd', 1n));
++  console.log('added', db.changes('dist').added.join(' '), 'removed', db.changes('dist').removed.join(' '), 'near', JSON.stringify(db.changes('near')), db.report.components.map(c => c.predicates[0] + ' ' + c.mode + ' ' + c.attempts).join(', '));
++}
++for (const bad of ['p(X, min(C)) :- e(X, C). p(X, min(C)) :- p(Y, C), p(Y, D), f(X, D).', 'p(X, min(C)) :- e(X, C). p(C, min(C)) :- p(X, C).', 'p(X, min(C)) :- e(X, C). p(X, max(C)) :- p(X, C).', 'p(X, min(C)) :- e(X, C). p(X, C) :- f(X, C).', 'q(X) :- p(X, C), f(C). p(X, min(C)) :- e(X, C). p(X, min(0)) :- q(X).'])
++  try { open(bad); console.log('accepted', bad); } catch (e) { console.log('refused:', (e as Error).message); }
++const next = numbers(5), int = (n: number) => Math.floor(next() * n);
++let steps = 0, rows = 0;
++for (let i = 0; i < 300; i++) {
++  const n = 3 + int(6), edge = () => `n${int(n)},n${int(n)},${int(9)}`, edges = new Set(Array.from({ length: n + int(2 * n) }, edge));
++  const text = () => [...edges].map(e => `edge(${e}).`).join(' ') + 'source(n0,0). limit(3). limit(5).' + rules, db = open(text());
++  let before = open(text());
++  for (let k = 0; k < 5; k++) {
++    // Dijkstra's answer, by relaxation
++    const d = new Map([['n0', 0]]); for (let r = 0; r < n; r++) for (const e of edges) { const [x, y, w] = e.split(','); if (d.has(x) && d.get(x)! + +w < (d.get(y) ?? Infinity)) d.set(y, d.get(x)! + +w); }
++    const want = [...d].map(([x, c]) => [x, BigInt(c)] as const);
++    if (sorted(db.relation('dist').rows()) !== sorted(want)) throw Error('dist ' + text() + '\n' + db.relation('dist').rows().join(' ') + '\n' + want.join(' '));
++    rows += want.length;
++    const add = Array.from({ length: 1 + int(3) }, edge), out = next() < .4 ? [...edges].filter(() => next() < .1) : [];
++    db.apply(b => { const v = (e: string) => { const [x, y, w] = e.split(','); return [x, y, BigInt(w)] as const; }; for (const e of out) b.remove('edge', ...v(e)); for (const e of add) b.insert('edge', ...v(e)); });
++    for (const e of out) edges.delete(e); for (const e of add) edges.add(e);
++    const fresh = open(text());
++    for (const name of ['dist', 'near', 'hop', 'all']) {
++      const now = fresh.relation(name).rows(), was = before.relation(name).rows(), a = new Set(was.map(tupleKey)), b = new Set(now.map(tupleKey));
++      if (sorted(db.relation(name).rows()) !== sorted(now)) throw Error(name + ' differs from a fresh start: ' + db.relation(name).rows().join(' ') + ' / ' + now.join(' ') + ' edges ' + [...edges].join(' ') + ' -' + out.join(' ') + ' +' + add.join(' ') + JSON.stringify(db.report.components.map(c => [c.predicates[0], c.mode])));
++      const { added, removed } = db.changes(name);
++      if (sorted(added) !== sorted(now.filter(r => !a.has(tupleKey(r)))) || sorted(removed) !== sorted(was.filter(r => !b.has(tupleKey(r))))) throw Error('changes of ' + name + ' ' + added.join(' ') + ' / ' + removed.join(' '));
++    }
++    if (db.report.rows !== fresh.report.rows) throw Error('count ' + db.report.rows + ' ' + fresh.report.rows);
++    before = fresh; steps++;
++  }
++}
++console.log(steps, 'updates of 300 weighted graphs: shortest distances right, changes as from a fresh start', rows);
+diff --git a/trials/datalog/delta-first.ts b/trials/datalog/delta-first.ts
+new file mode 100644
+index 00000000..3ec1dd55
+--- /dev/null
++++ b/trials/datalog/delta-first.ts
+@@ -0,0 +1,10 @@
++// Package D1: what it saves to begin an insertion with the new rows. Guide, Section 6.
++// The strategy is only here. The default one in apps/datalog/src/plan.ts is unchanged.
++import { datalog } from '../../apps/datalog/src/index.ts';
++import { numbers } from '../../apps/datalog/test/random.ts';
++const g = numbers(1), es = new Set<string>(); while (es.size < 800) { const a = Math.floor(g() * 400), b = Math.floor(g() * 400); if (a !== b) es.add(`edge(n${a},n${b}).`); }
++const c = datalog.compiler([...es].join('\n') + 'path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).');
++for (const [name, s] of [['indexed', datalog.strategies.indexed], ['delta first', datalog.strategy('delta first', x => x.view === 'delta' ? Infinity : x.key.length)]] as const) {
++  c.set('strategy', s); const db = datalog.open(c.get('program'));
++  db.apply(b => b.insert('edge', 'n1', 'fresh')); console.log(name, db.relation('path').size, db.report.components);
++}
+diff --git a/trials/datalog/examples.ts b/trials/datalog/examples.ts
+new file mode 100644
+index 00000000..e0c9aacb
+--- /dev/null
++++ b/trials/datalog/examples.ts
+@@ -0,0 +1,13 @@
++// The small examples of Sections 7 and 8: unreachable nodes, two refused programs, three removals.
++import { datalog } from '../../apps/datalog/src/index.ts';
++const open = (text: string, inputs: [string, number][] = []) => datalog.open(datalog.compiler(text, s => { for (const [n, a] of inputs) s.input(n, a); }).get('program'));
++const g = 'node(a). node(b). node(c). node(d). edge(a,b). edge(b,c). edge(c,a). edge(c,d). path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).';
++const db = open(g + 'unreachable(X,Y) :- node(X), node(Y), not path(X,Y).');
++console.log(db.relation('unreachable').rows().join(' '), JSON.stringify(db.report.components.map(c => [c.predicates[0], c.attempts])));
++for (const bad of ['win(X) :- move(X,Y), not win(Y).', 'p(X) :- not q(X), r(Y).']) try { open(bad, [['move', 2], ['q', 1], ['r', 1]]); } catch (e) { console.log((e as Error).message); }
++const r = 'reach(X) :- start(X). reach(Y) :- reach(X), edge(X,Y).';
++for (const [name, edges, out] of [['cycle', 'ab bc cb', 'ab'], ['longer way', 'ab ax xb', 'ab'], ['longer way with a tail', 'ab ax xy yb bc', 'ab']] as const) {
++  const d = open('start(a). ' + edges.split(' ').map(e => `edge(${e[0]},${e[1]}).`).join(' ') + r);
++  d.apply(b => b.remove('edge', out[0], out[1]));
++  console.log(name, 'left', d.relation('reach').rows().join(' '), JSON.stringify(d.changes('reach')), JSON.stringify(d.report.components.map(c => [c.mode, c.attempts, c.rounds])));
++}
+diff --git a/trials/datalog/negation.ts b/trials/datalog/negation.ts
+new file mode 100644
+index 00000000..d95c3d5e
+--- /dev/null
++++ b/trials/datalog/negation.ts
+@@ -0,0 +1,47 @@
++// Package D3: random programs with "not", against the textbook's evaluator (Chapter 15). Guide, Section 7.
++// Also the Mid version, questions, updates, and the programs that must be refused.
++import { createRequire } from 'node:module';
++import { mid } from '@go-go-golems/ctk-mid';
++import { datalog } from '../../apps/datalog/src/index.ts';
++import { answersOf, withQuestion } from '../../apps/datalog/src/demand.ts';
++import { evaluate, withMid } from '../../apps/datalog/src/mid.ts';
++import { tupleKey } from '../../apps/datalog/src/relation.ts';
++import { numbers } from '../../apps/datalog/test/random.ts';
++createRequire(import.meta.url)('../../logic/textbook/harness/load.js')(15);
++const { Strata, Datalog: Book } = globalThis as any;
++const next = numbers(5), int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]) => xs[int(xs.length)], list = <T>(n: number, f: () => T) => Array.from({ length: n }, f);
++const sorted = (rows: Iterable<readonly any[]>) => [...rows].map(r => r.join()).sort().join(' ');
++function program() {
++  const arity: Record<string, number> = { e: 2, f: 1, g: 2, p: 1 + int(2), q: 1 + int(2), s: 1 + int(2) }, constants = ['a', 'b', 'c', 'd'].slice(0, 2 + int(3)), layer: Record<string, string[]> = { p: ['e', 'f', 'g'], q: ['e', 'f', 'g', 'p'], s: ['e', 'f', 'g', 'p', 'q'] }, lines: string[] = [];
++  for (const n of ['e', 'f', 'g']) for (const row of list(1 + int(5), () => list(arity[n], () => pick(constants)))) lines.push(`${n}(${row}).`);
++  let negated = 0;
++  for (const n of ['p', 'q', 's']) for (let k = 1 + int(3); k > 0;) {
++    const goals = list(1 + int(2), () => { const m = pick([...layer[n], n]); return `${m}(${list(arity[m], () => next() < .9 ? pick(['X', 'Y', 'Z']) : pick(constants))})`; });
++    const seen = [...new Set(goals.join().match(/\b[XYZ]\b/g) ?? [])]; if (!seen.length) continue;
++    const no = list(int(3), () => { const m = pick(layer[n]); return `not ${m}(${list(arity[m], () => next() < .85 ? pick(seen) : pick(constants))})`; }); negated += no.length;
++    const body = [...goals, ...no].sort(() => next() - .5);
++    lines.push(`${n}(${list(arity[n], () => pick(seen))}) :- ${body.join(', ')}.`); k--;
++  }
++  return { source: lines.join('\n'), arity, constants, negated };
++}
++let count = 0, neg = 0, rows = 0, updates = 0;
++for (let i = 0; i < 1500; i++) {
++  const { source, arity, constants, negated } = program(); neg += negated;
++  const names = Object.keys(arity).filter(n => new RegExp(`\\b${n}\\(`).test(source)), g = withMid(datalog.compiler(source), { rows: 256 }), db = datalog.open(g.get('program'));
++  const book = Strata.evaluate(Strata.program(source.replace(/not /g, '\\+ ')));
++  for (const n of names) { const want = sorted(book.get(n) ?? []), got = sorted(db.relation(n).rows() as any); rows += db.relation(n).size; if (want !== got) throw Error(`${n}: book ${want}\nhere ${got}\n${source}`); }
++  if (i % 3 === 0) { const run = evaluate(g.get('mid'), { plan: i % 2 ? mid.standard : undefined, engine: i % 9 ? 'wasm' : 'mid' }); for (const n of names) if (sorted(run.rows(n) as any) !== sorted(db.relation(n).rows() as any)) throw Error('mid: ' + n + '\n' + source); }
++  const n = pick(names), q = { name: n, args: list(arity[n], () => next() < .6 ? pick(constants) : null) }, fits = (r: readonly unknown[]) => r.every((x, k) => q.args[k] === null || q.args[k] === x);
++  const asked = datalog.open(withQuestion(datalog.compiler(source), q).get('program')).relation(answersOf(q)).rows().filter(fits);
++  if (sorted(asked as any) !== sorted(db.relation(n).rows().filter(fits) as any)) throw Error('question ' + JSON.stringify(q) + '\n' + source);
++  let facts = source.split('\n').filter(l => !l.includes(':-')); const rules = source.split('\n').filter(l => l.includes(':-'));
++  for (let k = 0; k < 3; k++) {
++    const add = next() < .5, m = pick(['e', 'f', 'g'].filter(x => names.includes(x))), row = list(arity[m], () => pick(constants)), fact = `${m}(${row}).`;
++    if (add) { db.apply(b => b.insert(m, ...row)); if (!facts.includes(fact)) facts.push(fact); } else { db.apply(b => b.remove(m, ...row)); facts = facts.filter(f => f !== fact); }
++    const fresh = datalog.open(datalog.compiler([...facts, ...rules].join('\n'), s => { for (const x of ['e', 'f', 'g']) if (names.includes(x)) s.input(x, arity[x]); }).get('program')); updates++;
++    for (const x of names) if (sorted(db.relation(x).rows() as any) !== sorted(fresh.relation(x).rows() as any)) throw Error(`update ${add ? '+' : '-'}${fact}: ${x}\n${source}`);
++  }
++  count++;
++}
++console.log(`${count} programs with ${neg} negated goals and ${rows} rows: database = textbook, Mid = database, questions agree, ${updates} updates = fresh`);
++for (const bad of ['p(a). q(X) :- r(X), not q(X). r(a).', 'q(X) :- p(X), not s(X). s(X) :- p(X), not q(X). p(a).', 'p(X) :- not e(X). e(a).']) try { datalog.compiler(bad).get('program'); console.log('accepted', bad); } catch (e) { console.log('refused:', (e as Error).message); }
+diff --git a/trials/datalog/removal.ts b/trials/datalog/removal.ts
+new file mode 100644
+index 00000000..5ad2e38f
+--- /dev/null
++++ b/trials/datalog/removal.ts
+@@ -0,0 +1,45 @@
++// Package D5: removal by height, against a new database, on graphs with cycles. Guide, Section 8.
++// Then the time for one removed edge, by height and by starting again.
++import { datalog } from '../../apps/datalog/src/index.ts';
++import { tupleKey } from '../../apps/datalog/src/relation.ts';
++import { numbers } from '../../apps/datalog/test/random.ts';
++const next = numbers(11), int = (n: number) => Math.floor(next() * n);
++const sorted = (rows: Iterable<readonly any[]>) => [...rows].map(tupleKey).sort().join();
++const RULES = ['path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).', 'path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), path(Y,Z).', 'path(X,Y) :- edge(X,Y). path(X,Z) :- edge(X,Y), path(Y,Z). both(X,Y) :- path(X,Y), path(Y,X). odd(X,Y) :- edge(X,Y). odd(X,Z) :- even(X,Y), edge(Y,Z). even(X,Z) :- odd(X,Y), edge(Y,Z).'];
++let steps = 0, changed = 0;
++for (let i = 0; i < 300; i++) {
++  const rules = RULES[i % 3], n = 3 + int(6), edges = new Set<string>(); for (let k = int(2 * n) + n; k > 0; k--) edges.add(`n${int(n)},n${int(n)}`);
++  const text = (es: Iterable<string>) => [...es].map(e => `edge(${e}).`).join(' ') + rules, make = (es: Iterable<string>) => datalog.open(datalog.compiler(text(es), s => s.input('edge', 2)).get('program'));
++  const db = make(edges); let before = make(edges);
++  for (let k = 0; k < 6; k++) {
++    const out = [...edges].filter(() => next() < .15), add = Array.from({ length: int(3) }, () => `n${int(n)},n${int(n)}`).filter(e => !out.includes(e));
++    db.apply(b => { for (const e of out) b.remove('edge', ...e.split(',')); for (const e of add) b.insert('edge', ...e.split(',')); });
++    for (const e of out) edges.delete(e); for (const e of add) edges.add(e);
++    const fresh = make(edges);
++    for (const name of ['edge', 'path', ...rules.includes('both') ? ['both', 'odd', 'even'] : []]) {
++      const now = fresh.relation(name).rows(), was = before.relation(name).rows(), ks = (rs: readonly any[]) => new Set(rs.map(tupleKey)), a = ks(was), b = ks(now);
++      if (sorted(db.relation(name).rows()) !== sorted(now)) throw Error(`${name} after -${out} +${add}\n${text(edges)}`);
++      const { added, removed } = db.changes(name);
++      if (sorted(added) !== sorted(now.filter(r => !a.has(tupleKey(r)))) || sorted(removed) !== sorted(was.filter(r => !b.has(tupleKey(r))))) throw Error('changes of ' + name);
++      changed += added.length + removed.length;
++    }
++    if (db.report.rows !== fresh.report.rows) throw Error('row count'); before = fresh; steps++;
++  }
++}
++console.log(steps, 'batches with removals on cyclic graphs: rows and changes are those of a fresh start,', changed, 'changed rows');
++const deltaFirst = datalog.strategy('delta first, then small', c => c.view === 'delta' ? Infinity : c.key.length === c.atom.args.length ? 1000 : 2 * c.key.length + Number(c.atom.predicate.input));
++for (const [nodes, count] of [[400, 800], [1000, 2000]]) {
++  const g = numbers(1), es = new Set<string>(); while (es.size < count) { const a = Math.floor(g() * nodes), b = Math.floor(g() * nodes); if (a !== b) es.add(`n${a},n${b}`); }
++  const c = datalog.compiler([...es].map(e => `edge(${e}).`).join(' ') + RULES[0]); c.set('strategy', deltaFirst); const p = c.get('program');
++  const height = datalog.open(p), restart = datalog.open(p); restart.removal = 'restart';
++  const list = [...es], times: number[][] = [[], []], work: number[][] = [[], []], lost: number[] = [];
++  for (let k = 0; k < (nodes === 400 ? 20 : 8); k++) {
++    const e = list.splice(Math.floor(g() * list.length), 1)[0].split(',');
++    [height, restart].forEach((db, i) => { const t = performance.now(); db.apply(b => b.remove('edge', ...e)); times[i].push(performance.now() - t); work[i].push(db.report.components[0]?.attempts ?? 0); });
++    lost.push(height.changes('path').removed.length);
++    if (height.relation('path').size !== restart.relation('path').size) throw Error('sizes');
++  }
++  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
++  console.log(`${nodes} nodes, ${count} edges, ${restart.relation('path').size} paths left, ${times[0].length} removals, each loses ${mean(lost).toFixed(0)} paths on average (${Math.min(...lost)} to ${Math.max(...lost)}) | by height ${mean(times[0]).toFixed(1)} ms (${Math.min(...times[0]).toFixed(1)} to ${Math.max(...times[0]).toFixed(1)}) | restart ${mean(times[1]).toFixed(1)} ms | matches ${mean(work[0]).toFixed(0)} (${Math.max(...work[0])}) against ${mean(work[1]).toFixed(0)}`);
++  console.log(times[0].map((t, i) => t.toFixed(0) + 'ms/' + work[0][i] + 'm').join(' '));
++}
+diff --git a/trials/datalog/update-example.ts b/trials/datalog/update-example.ts
+new file mode 100644
+index 00000000..84d484f2
+--- /dev/null
++++ b/trials/datalog/update-example.ts
+@@ -0,0 +1,13 @@
++// Package D2: the example of Section 6, edge(d,e) and then edge(e,a), and the generated function "update".
++import { datalog } from '../../apps/datalog/src/index.ts';
++import { lower, open } from '../../apps/datalog/src/mid.ts';
++const source = 'edge(a,b). edge(b,c). edge(c,a). edge(c,d). path(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).';
++const lowered = lower(datalog.compiler(source).get('program'), { rows: 1 << 10 });
++console.log(lowered.program.ir.fns.map(f => f.name));
++const db = open(lowered);
++console.log(db.size('edge'), db.size('path'));
++db.insert([['edge', 'd', 'e']], ['path']);
++console.log(db.added('path'), db.size('path'));
++db.insert([['edge', 'e', 'a']], ['path']);
++console.log(db.added('path').join(' '), db.size('path'));
++console.log(String(lowered.program.ir.fn('update')));
+diff --git a/trials/datalog/updates.ts b/trials/datalog/updates.ts
+new file mode 100644
+index 00000000..9de62c28
+--- /dev/null
++++ b/trials/datalog/updates.ts
+@@ -0,0 +1,42 @@
++// Package D2: batches of new facts in the Mid version, against the database. Guide, Section 6.
++// Random programs first, then the time for one new edge in a graph with 682,323 paths.
++import { mid } from '@go-go-golems/ctk-mid';
++import { datalog } from '../../apps/datalog/src/index.ts';
++import { open, withMid } from '../../apps/datalog/src/mid.ts';
++import { tupleKey } from '../../apps/datalog/src/relation.ts';
++import { numbers, random } from '../../apps/datalog/test/random.ts';
++const sorted = (rows: Iterable<readonly any[]>) => [...rows].map(tupleKey).sort().join();
++const deltaFirst = datalog.strategy('delta first', c => c.view === 'delta' ? Infinity : c.key.length);
++// random programs, random insertions
++const r = random(78); let batches = 0, addedRows = 0;
++for (let i = 0; i < 100; i++) {
++  const { source, arity, constants } = r.program(), g = withMid(datalog.compiler(source), { rows: 1024 });
++  g.set('strategy', r.pick([...Object.values(datalog.strategies), deltaFirst]));
++  const db = datalog.open(g.get('program')), one = open(g.get('mid'), { plan: i % 2 ? mid.standard : undefined });
++  const names = Object.keys(arity).filter(n => new RegExp(`\\b${n}\\(`).test(source));
++  for (let k = 0; k < 4; k++) {
++    const facts = r.list(1 + r.int(3), () => { const n = r.pick(['e', 'f', 'g']); return [n, ...r.list(arity[n], () => r.pick([...constants, 'new' + r.int(2)]))] as [string, ...string[]]; }).filter(f => names.includes(f[0]));
++    db.apply(b => { for (const [n, ...row] of facts) b.insert(n, ...row); });
++    one.insert(facts, names); batches++;
++    for (const n of names) {
++      if (sorted(one.rows(n)) !== sorted(db.relation(n).rows())) throw Error(`${n} differs after batch ${k}\n${source}\n${JSON.stringify(facts)}`);
++      if (sorted(one.added(n)) !== sorted(db.changes(n).added)) throw Error(`${n}: other changes`);
++      addedRows += one.added(n).length;
++    }
++  }
++}
++console.log(batches, 'batches,', addedRows, 'added rows: the same rows and the same changes');
++// speed of one insertion
++const next = numbers(1), text = (() => { const f = new Set<string>(); while (f.size < 2000) { const a = Math.floor(next() * 1000), b = Math.floor(next() * 1000); if (a !== b) f.add(`edge(n${a},n${b}).`); } return [...f].join('\n'); })();
++for (const s of [datalog.strategies.indexed, deltaFirst]) {
++  const g = withMid(datalog.compiler(text + '\npath(X,Y) :- edge(X,Y). path(X,Z) :- path(X,Y), edge(Y,Z).')); g.set('strategy', s);
++  const edges = numbers(99), db = datalog.open(g.get('program')), one = open(g.get('mid'), { plan: mid.standard }), times: number[][] = [[], []]; let added = 0;
++  for (let k = 0; k < 30; k++) {
++    const e = ['edge', 'n' + Math.floor(edges() * 1000), 'n' + Math.floor(edges() * 1000)] as [string, string, string];
++    let t = performance.now(); db.apply(b => b.insert(...e)); times[0].push(performance.now() - t);
++    t = performance.now(); one.insert([e]); times[1].push(performance.now() - t); added += db.changes('path').added.length;
++    if (one.size('path') !== db.relation('path').size) throw Error('sizes');
++  }
++  const mean = (xs: number[]) => xs.reduce((a, b) => a + b) / xs.length;
++  console.log(s.name, 'rows', one.size('path'), '| 30 insertions, each adds', (added / 30).toFixed(0), 'paths | database', mean(times[0]).toFixed(2), 'ms, Wasm', mean(times[1]).toFixed(3), 'ms');
++}
+diff --git a/trials/prolog/collector-random.ts b/trials/prolog/collector-random.ts
+new file mode 100644
+index 00000000..834941f2
+--- /dev/null
++++ b/trials/prolog/collector-random.ts
+@@ -0,0 +1,6 @@
++// Package P7: the app's random programs with a collection at every call. Guide, Section 15.
++// Arguments: number of programs, and seeds. The guide's number comes from: 250 41 42 43 44 45 46
++import { compare } from '../../apps/prolog/test/random.ts';
++process.env['STRESS'] = '1';
++const [count = '250', ...seeds] = process.argv.slice(2);
++for (const seed of seeds.length ? seeds.map(Number) : [41]) console.log('seed', seed, compare('wasm', seed, Number(count)), 'of', count, 'the same with a collection at every call');
+diff --git a/trials/prolog/collector-speed.ts b/trials/prolog/collector-speed.ts
+new file mode 100644
+index 00000000..9ec72362
+--- /dev/null
++++ b/trials/prolog/collector-speed.ts
+@@ -0,0 +1,25 @@
++// Package P7: what the collector costs when it is not needed, and three loops that need it. Guide, Section 15.
++import { compile, engines, optimize } from '../../apps/prolog/src/index.ts';
++import { PROGRAMS } from '../../apps/prolog/bench/programs.mjs';
++import { load } from '../../apps/prolog/test/reference.ts';
++const med = (xs: number[]) => xs.sort((a, b) => a - b)[xs.length >> 1];
++for (const [name, { p, q }] of Object.entries(PROGRAMS) as [string, { p: string; q: string }][]) {
++  const { clauses, goals } = load(p, q);
++  const es = [{}, { collect: true }].map(o => { const c = compile(clauses, goals, o); optimize(c); return engines.wasm(c.program, c.at.end); });
++  const reps = es.map(e => { let n = 1; for (;;) { const t = performance.now(); e.bench(n); const d = performance.now() - t; if (d > 25) return Math.max(1, Math.round(n * 25 / d)); n *= 2; } });
++  const times: number[][] = [[], []];
++  for (let k = 0; k < 11; k++) es.forEach((e, i) => { const t = performance.now(); e.bench(reps[i]); times[i].push((performance.now() - t) * 1000 / reps[i]); });
++  es[1].start();
++  console.log(name, times.map(t => med(t).toPrecision(3)).join(' µs / '), 'µs with a collector,', es[1].collections(), 'collections');
++}
++{
++  const p = 'app([], L, L). app([X|T], L, [X|R]) :- app(T, L, R). nrev([], []). nrev([X|T], R) :- nrev(T, S), app(S, [X], R). range(N, N, [N]) :- !. range(M, N, [M|T]) :- K is M + 1, range(K, N, T). loop(0, _). loop(N, L) :- N > 0, nrev(L, _), M is N - 1, loop(M, L).';
++  for (const [heapBytes, collect] of [[1 << 26, false], [1 << 20, true], [1 << 22, true], [1 << 26, true]] as const) {
++    const { clauses, goals } = load(p, 'range(1, 30, L), loop(100000, L)'), c = compile(clauses, goals, { heapBytes, collect }); optimize(c);
++    const e = engines.wasm(c.program, c.at.end), t = performance.now();
++    try { e.start(); console.log('100,000 times nrev of 30 elements in', heapBytes >> 20, 'MB:', (performance.now() - t).toFixed(0), 'ms', e.collections(), 'collections, heap', e.heap()); } catch (x) { console.log('without a collector in', heapBytes >> 20, 'MB:', (x as Error).message); }
++  }
++  const q = 'build(0, []). build(N, [N|T]) :- N > 0, M is N - 1, build(M, T). keep(L, 0, L). keep(L, N, R) :- N > 0, build(100, _), M is N - 1, keep(L, M, R).';
++  const { clauses, goals } = load(q, 'build(100000, L), keep(L, 100000, _)'), c = compile(clauses, goals, { heapBytes: 1 << 23, envBytes: 1 << 23, collect: true }); optimize(c);
++  const e = engines.wasm(c.program, c.at.end), t = performance.now(); e.start(); console.log('a list of 100,000 kept while 80 MB are built:', (performance.now() - t).toFixed(0), 'ms', e.collections(), 'collections');
++}
+diff --git a/trials/prolog/collector.ts b/trials/prolog/collector.ts
+new file mode 100644
+index 00000000..bcad4bad
+--- /dev/null
++++ b/trials/prolog/collector.ts
+@@ -0,0 +1,17 @@
++// Package P7: the programs of the benchmark with a collection at every call, and with many collections. Guide, Section 15.
++import { answers, compile, engines, optimize } from '../../apps/prolog/src/index.ts';
++import { PROGRAMS } from '../../apps/prolog/bench/programs.mjs';
++import { load, text } from '../../apps/prolog/test/reference.ts';
++const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
++for (const [name, { p, q }] of Object.entries(PROGRAMS) as [string, { p: string; q: string }][]) {
++  const { clauses, goals, vars, machine } = load(p, q), want: string[] = [];
++  while (want.length < 100 && machine.next()) want.push(text(machine.values(vars)));
++  for (const opt of [false, true]) for (const [mode, options] of [['stress', { collect: 'stress' }], ['often', { collect: true, first: 200 }]] as const) {
++    if (name === 'tak' && mode === 'stress' && !opt) continue;
++    const c = compile(clauses, goals, { ...small, ...options });
++    if (opt) optimize(c);
++    const e = engines.wasm(c.program, c.at.end), t = performance.now();
++    let got; try { got = answers(c, e, 100).map(text); } catch (x) { console.log(name, mode, opt, String((x as Error).message).slice(0, 200)); continue; }
++    console.log(name, mode, opt ? 'optimized' : '', got.join() === want.join() ? 'same' : `DIFFERENT ${got.slice(0, 3)} instead of ${want.slice(0, 3)}`, e.collections(), 'collections', (performance.now() - t).toFixed(0), 'ms');
++  }
++}
+diff --git a/trials/prolog/conformance.ts b/trials/prolog/conformance.ts
+new file mode 100644
+index 00000000..6934acf3
+--- /dev/null
++++ b/trials/prolog/conformance.ts
+@@ -0,0 +1,46 @@
++// The textbook's table of 210 questions with standard answers, on the trial with the textbook's reader. Guide, Section 13.
++// Prints the number of right rows for each group, and the rows that are wrong for another reason than a missing built-in.
++import { answers, compile, engines, optimize, Uncaught } from '../../apps/prolog/src/index.ts';
++import type { Clause, Term, Var } from '../../apps/prolog/src/index.ts';
++import { LIBRARY } from '../../apps/prolog/src/library.ts';
++import { read } from './programs.ts';
++import { isCall, keyOf } from '../../apps/prolog/src/clauses.ts';
++const { Prolog } = globalThis as any;
++const library = read(LIBRARY).clauses, own = new Set(library.map(c => keyOf(c.head)));
++const v = (name: string): Var => ({ type: 'var', name, ref: null }), con = (value: string | number): Term => ({ type: 'con', value }), cmp = (name: string, ...args: Term[]): Term => ({ type: 'cmp', name, args });
++/** predicates that are called and do not exist: they get a clause that says so */
++function missing(clauses: Clause[], goals: Term[]): Clause[] {
++  const have = new Set([...own, ...clauses.map(c => keyOf(c.head))]), out = new Map<string, Clause>();
++  const see = (g: Term): void => {
++    const key = keyOf(g);
++    if (g.type === 'cmp' && [',/2', ';/2', '->/2', '\\+/1'].includes(key)) return g.args.forEach(see);
++    if (g.type === 'var' || !isCall(g) || have.has(key) || out.has(key)) return;
++    const n = g.type === 'cmp' ? g.args.length : 0, name = g.type === 'cmp' ? g.name : (g as { value: string }).value, xs = Array.from({ length: n }, (_, i) => v('A' + i));
++    out.set(key, { head: n ? cmp(name, ...xs) : con(name), body: [cmp('throw', cmp('error', cmp('existence_error', con('procedure'), cmp('/', con(name), con(n))), v('_')))] });
++  };
++  for (const c of clauses) c.body.forEach(see);
++  goals.forEach(see);
++  return [...out.values()];
++}
++const wrap = (t: Term): Term => t.type === 'var' ? cmp('call', t) : t.type === 'cmp' && [',', ';', '->', '\\+'].includes(t.name) ? cmp(t.name, ...t.args.map(wrap)) : t;
++const system = new Prolog.System();
++function ask(program: string, goal: string): string {
++  let clauses: Clause[], query: any;
++  try { clauses = read(program).clauses.map(c => ({ head: c.head, body: c.body.map(wrap) })); query = new Prolog.Reader(goal).query(); }
++  catch (e: any) { return 'error syntax_error'; }
++  const c = compile([...clauses, ...missing(clauses, [wrap(query.term)])], [wrap(query.term)], { heapBytes: 1 << 22, envBytes: 1 << 20, choiceBytes: 1 << 20, trailBytes: 1 << 20, sideBytes: 1 << 20, storeBytes: 1 << 20, library, collect: true });
++  optimize(c);
++  const e = engines.wasm(c.program, c.at.end), shown = (values: Term[]) => { const same = new Map<string, Var>(), one = (t: Term): Term => { if (t.type === 'var') { if (!same.has(t.name)) same.set(t.name, t); return same.get(t.name)!; } return t.type === 'cmp' ? { ...t, args: t.args.map(one) } : t; }; return system.text(Prolog.bindings(c.query, values.map(one))); };
++  let found: Term[][] = [], end = 'finished', error;
++  try { found = answers(c, e, 7); if (found.length > 6) { found.length = 6; end = 'more'; } }
++  catch (x) { if (!(x instanceof Uncaught)) { end = 'stopped'; } else { found = x.found; end = 'error'; const t: any = x.term; error = Prolog.writeq(t.type === 'cmp' && t.name === 'error' ? t.args[0] : t, { name: Prolog.naming?.() }); } }
++  return Prolog.outcome({ answers: found.map(shown), end, error });
++}
++const rows = Prolog.TABLE.map((r: any) => { let got; try { got = ask(r.program || '', r.goal); } catch (e) { got = 'compiler: ' + (e as Error).message; } return { ...r, got, ok: got === r.expect }; });
++const groups = [...new Set(rows.map((r: any) => r.group))];
++for (const g of groups) console.log(String(g).padEnd(14), rows.filter((r: any) => r.group === g && r.ok).length, 'of', rows.filter((r: any) => r.group === g).length);
++console.log('all', rows.filter((r: any) => r.ok).length, 'of', rows.length);
++const why: Record<string, number> = {};
++for (const r of rows) if (!r.ok) { const k = r.got.startsWith('compiler') ? r.got.slice(0, 50) : r.got.startsWith('error existence') ? 'missing built-in' : 'other'; why[k] = (why[k] ?? 0) + 1; }
++console.log(why);
++for (const r of rows) if (!r.ok && !r.got.startsWith('compiler') && !r.got.startsWith('error existence') || !r.ok && r.group === 'control') console.log(`${r.group}: ${(r.program ?? '').replace(/\n/g, ' ')} ?- ${r.goal} | want ${r.expect} | got ${r.got}`);
+diff --git a/trials/prolog/control-random.ts b/trials/prolog/control-random.ts
+new file mode 100644
+index 00000000..ebd2e025
+--- /dev/null
++++ b/trials/prolog/control-random.ts
+@@ -0,0 +1,66 @@
++// Packages P3, P4 and P6: random programs with errors, catch/3, call/N, findall/3, cuts inside control constructs
++// and changing clauses, against the textbook's machine. Guide, Section 13.
++// Arguments: seed, number of programs, engine (wasm, mid, native), and "stress" to collect at every call.
++// SHOW=1 prints the programs that stop. They copy a term that contains itself.
++import { compile, engines, optimize, answers, Uncaught } from '../../apps/prolog/src/index.ts';
++import { numbers } from '../../apps/prolog/test/random.ts';
++import { load, text } from '../../apps/prolog/test/reference.ts';
++import { LIBRARY } from '../../apps/prolog/src/library.ts';
++import { read } from './programs.ts';
++const { Prolog } = globalThis as any;
++const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16, sideBytes: 1 << 18, storeBytes: 1 << 18 };
++const library = read(LIBRARY).clauses;
++const [seed = '1', count = '200', engine = 'wasm', stress = ''] = process.argv.slice(2);
++const next = numbers(Number(seed)), int = (n: number) => Math.floor(next() * n), pick = <T>(xs: readonly T[]) => xs[int(xs.length)];
++function program(changing: boolean) {
++  const out: string[] = [], arity: Record<string, number> = { d: 1, e: 2 };
++  if (changing) out.push(':- dynamic(d/1).', ':- dynamic(e/2).');
++  const vs = ['X', 'Y', 'Z', 'U'];
++  const term = (d: number): string => { const x = next(); if (x < .45) return pick(vs); if (x < .75 || !d) return pick(['1', '2', 'a', 'b']); return x < .9 ? `f(${term(d - 1)}, ${term(d - 1)})` : `[${term(d - 1)}|${term(d - 1)}]`; };
++  const expr = (d: number): string => { const x = next(); if (x < .35 || !d) return pick(['1', '2', '3', '0', '40', ...vs, ...vs]); if (x < .42) return pick(['a', 'foo(1, 2)', '- a']); return `(${expr(d - 1)} ${pick(['+', '-', '*', '//', 'mod'])} ${expr(d - 1)})`; };
++  for (let l = 0; l < 4; l++) for (const p of ['p', 'q']) {
++    const n = arity[p + l] = 1 + int(2);
++    const atom = (l: number): string => { const q = changing && next() < .3 ? pick(['d', 'e']) : pick(['p', 'q']) + int(l); return `${q}(${Array.from({ length: arity[q] }, () => term(1)).join(', ')})`; };
++    const goal = (d: number): string => {
++      const x = next(), g = () => goal(d - 1);
++      if (x < .16) return pick([() => `${pick(vs)} = ${term(2)}`, () => '!', () => `${pick(vs)} is ${expr(2)}`, () => `${expr(1)} ${pick(['<', '=:=', '>=', '=\\='])} ${expr(1)}`, () => `throw(${pick(['a', term(1), term(1)])})`, () => `${pick(['var', 'nonvar', 'atom'])}(${pick(vs)})`])();
++      if (d && x < .24) return `( ${g()} ; ${g()} )`;
++      if (d && x < .32) return `( ${g()} -> ${g()} ; ${g()} )`;
++      if (d && x < .36) return `\\+ ( ${g()} )`;
++      if (d && x < .42) return `( ${g()}, ${g()} )`;
++      if (d && x < .52) return `catch(( ${g()} ), ${pick(['a', term(1), 'error(E, _)', 'E'])}, ( ${g()} ))`;
++      if (d && x < .58) return `findall(${term(1)}, ( ${g()} ), ${pick(vs)})`;
++      if (d && x < .63) return `call(( ${g()} ))`;
++      if (d && x < .66) return `( G = ( ${g()} ), call(G) )`;
++      if (l && x < .69) { const q = pick(['p', 'q']) + int(l); return `call(${q}${arity[q] === 2 ? `(${term(1)})` : ''}, ${term(1)})`; }
++      if (changing && x < .75) return `assertz(${pick([() => atom(0).replace(/^[pq]0.*$/, `d(${term(1)})`), () => `d(${term(1)})`, () => `(d(${pick(vs)}) :- ${pick(['true', `${pick(vs)} = ${term(1)}`, `e(${pick(vs)}, ${pick(vs)}), !`])})`, () => `e(${term(1)}, ${term(1)})`])()})`;
++      if (changing && x < .8) return `retract(${pick([`d(${term(1)})`, `e(${term(1)}, ${pick(vs)})`])})`;
++      return l ? atom(l) : pick(['true', `${pick(vs)} = ${term(1)}`]);
++    };
++    for (let j = 1 + int(3); j > 0; j--) out.push(`${p + l}(${Array.from({ length: n }, () => term(2)).join(', ')})${next() < .25 ? '' : ' :- ' + Array.from({ length: 1 + int(l ? 4 : 2) }, () => goal(2)).join(', ')}.`);
++  }
++  return { source: out.join('\n'), query: `p3(${Array.from({ length: arity.p3 }, (_, i) => ['A', 'B'][i]).join(', ')})` };
++}
++let collections = 0, compared = 0, errors = 0, found = 0, skipped: Record<string, number> = {};
++const skip = (why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
++for (let i = 0; i < Number(count); i++) {
++  const { source, query } = program(i % 3 === 0);
++  let want: string[] = [], r;
++  try { r = load(source, query); } catch (e) { skip('load ' + String((e as Error).message).slice(0, 40)); continue; }
++  try {
++    while (want.length < 30 && r.machine.next()) want.push(text(r.machine.values(r.vars)));
++  } catch (e: any) { if (!e.term) { skip('reference ' + String(e.message).slice(0, 30)); continue; } want.push('error ' + text([e.term])); }
++  const { clauses, dynamic } = read(source), q = new Prolog.Reader(query).query();
++  const options = { ...pick([{}, { heapTop: 'global' as const }, { index: false }, { shallow: false }]), ...stress && { collect: 'stress' as const } };
++  let c;
++  try { c = compile(clauses, [q.term], { ...small, ...options, library, dynamic }); } catch (e) { if (/no clauses for|28-bit/.test((e as Error).message)) { skip('compile'); continue; } console.log(source); throw e; }
++  if (next() < .5) optimize(c);
++  const e = engines[engine](c.program, c.at.end); let got: string[];
++  try { got = answers(c, e, 30).map(text); }
++  catch (x) { if (x instanceof Uncaught) got = [...x.found.map(text), 'error ' + text([x.term])]; else if (/deep|call stack|out of bounds|unreachable/.test((x as Error).message)) { skip('run ' + (x as Error).message.slice(0, 30)); if (process.env['SHOW']) console.log(`${source}\n?- ${query}\nwant ${want.join(' ; ').slice(0, 300)}\n----`); continue; } else { console.log(source, '\n?-', query); throw x; } }
++  finally { collections += e.collections(); e.close(); }
++  const norm = (xs: string[]) => xs.map(x => x.replace(/^error error\((.*),[^,]*\)$/, 'error error($1)')).join(' ; ');
++  if (norm(got) !== norm(want)) { console.log(`${source}\n?- ${query}\nwant ${norm(want).slice(0, 600)}\ngot  ${norm(got).slice(0, 600)}\n${JSON.stringify(options)} program ${i}`); process.exit(1); }
++  compared++; found += got.length; if (got.at(-1)?.startsWith('error')) errors++;
++}
++console.log(`${compared} of ${count} programs compared on ${engine}: ${found} answers, ${errors} runs end with an error, ${collections} collections`, skipped);
+diff --git a/trials/prolog/control.ts b/trials/prolog/control.ts
+new file mode 100644
+index 00000000..1a0670d0
+--- /dev/null
++++ b/trials/prolog/control.ts
+@@ -0,0 +1,16 @@
++// Packages P3, P4 and P6: call/N, catch/3, errors, findall/3, cuts, changing clauses. Guide, Sections 13 and 14.
++// Each query runs four ways: Wasm, optimized Wasm, the interpreter, and with the top of the heap in a global.
++import { solve } from './programs.ts';
++for (const [p, q] of [
++  ['p(1). p(2). p(3).', 'call(p, X)'], ['p(1). p(2). p(3).', 'G = p(X), call((G, X > 1))'], ['p(1). p(2). p(3).', 'call((p(X), !))'], ['', 'call(X)'], ['', 'call(foo(1))'],
++  ['p(1). p(2).', 'catch(p(X), _, true)'], ['', 'catch(throw(a), X, true)'], ['', 'catch(throw(a), b, true)'], ['', 'catch(catch(throw(a), b, true), X, Y = 1)'],
++  ['p(1). p(2). q :- p(X), X > 1, throw(found(X)).', 'catch(q, found(Y), true)'], ['p(1). p(2).', 'catch(p(X), _, true), X > 1, throw(late)'], ['p(1). p(2).', 'catch((catch(p(X), _, true), X > 1, throw(late)), E, true)'],
++  ['', 'X is 1 + a'], ['', 'catch(X is 1 + Y, E, true)'], ['', 'catch(X is 1 // 0, error(E, _), true)'], ['', 'E = 2 * 3, X is E + 1'], ['', 'catch(X is foo(1, 2), error(E, _), true)'], ['', 'X = 100000, catch(Y is X * X, error(E, _), true)'],
++  ['p(1). p(2). p(3).', 'findall(X, p(X), L)'], ['p(1). p(2). p(3).', 'findall(X-Y, (p(X), findall(Z, (p(Z), Z < X), Y)), L)'], ['', 'findall(X, fail, L)'], ['p(1). p(2).', 'findall(f(X, Y, X), p(Y), L)'], ['p(1). p(2).', 'catch(findall(X, (p(X), X > 1, throw(stop(X))), _), stop(Z), findall(X, p(X), L))'],
++  ['p(1). p(2). p(3). t(X) :- ( p(X), X > 1, ! ; X = 9 ). t(10).', 't(X)'], ['p(1). p(2). t(X) :- ( p(X), ! -> true ; X = 7 ).', 't(X)'], ['t(X) :- ( ( !, fail ) -> X = 1 ; X = 2 ).', 't(X)'], ['p(1). p(2). t(X) :- \\+ \\+ ( p(X), ! ), p(X).', 't(X)'],
++  [':- dynamic(n/1).', 'assertz(n(1)), assertz(n(2)), n(X)'], [':- dynamic(n/1).', 'assertz(n(1)), assertz(n(2)), n(X), assertz(n(X))'], [':- dynamic(n/1).', 'assertz(n(1)), assertz(n(2)), retract(n(1)), n(X)'], [':- dynamic(n/1).', 'n(X)'],
++  [':- dynamic(f/2). f(0, 1).', 'true'], [':- dynamic(len/2).', 'assertz(len([], 0)), assertz((len([_|T], N) :- len(T, M), N is M + 1)), len([a,b,c], N)'], [':- dynamic(c/1).', 'assertz((c(X) :- X = 1, !)), assertz(c(2)), c(X)'], [':- dynamic(n/1).', 'assertz(n(1)), assertz(n(2)), findall(X, retract(n(X)), L), findall(Y, n(Y), M)'],
++]) {
++  const outs = [solve(p, q), solve(p, q, { opt: true }), solve(p, q, { engine: 'mid' }), solve(p, q, { options: { heapTop: 'global' } })];
++  console.log(`${p}\n  ?- ${q}\n     ${outs[0]}${new Set(outs).size > 1 ? '  DIFFERENT ' + outs.slice(1).join(' | ') : ''}`);
++}
+diff --git a/trials/prolog/generated-code.ts b/trials/prolog/generated-code.ts
+new file mode 100644
+index 00000000..784e17a2
+--- /dev/null
++++ b/trials/prolog/generated-code.ts
+@@ -0,0 +1,11 @@
++// How the second clause of nrev/2 is cut, and the code of "nrev/2 2.1" and "append/3". Guide, Section 11.
++import { compile, optimize } from '../../apps/prolog/src/index.ts';
++import { analyse } from '../../apps/prolog/src/clauses.ts';
++import { load } from '../../apps/prolog/test/reference.ts';
++const N = 'nrev([], []). nrev([H|T], R) :- nrev(T, S), append(S, [H], R). append([], L, L). append([H|T], L, [H|R]) :- append(T, L, R).';
++const { clauses, goals } = load(N, 'nrev([1,2], R)'), c = compile(clauses, goals);
++const r = analyse(clauses[1], 1);
++console.log('chunks', r.chunks.map(g => g.map((t: any) => t.name)), 'slots', [...r.slots].map(([v, k]) => v.name + ':' + k), 'size', r.size);
++console.log(c.program.ir.fns.map(f => `${f.name} ${f.size}`).join(' | '));
++console.log(String(c.program.ir.fn('nrev/2 2.1')));
++optimize(c); console.log(String(c.program.ir.fn('nrev/2 2.1'))); console.log(String(c.program.ir.fn('append/3')));
+diff --git a/trials/prolog/long-loops.ts b/trials/prolog/long-loops.ts
+new file mode 100644
+index 00000000..f2391239
+--- /dev/null
++++ b/trials/prolog/long-loops.ts
+@@ -0,0 +1,18 @@
++// Packages P4, P6 and P7: long loops with catch/3, throw/1, findall/3 and changing clauses in 1 MB. Guide, Sections 13 to 15.
++// The last one becomes slower with each step, because removed clauses stay in the list.
++import { compile, engines, optimize } from '../../apps/prolog/src/index.ts';
++import { LIBRARY } from '../../apps/prolog/src/library.ts';
++import { read } from './programs.ts';
++const { Prolog } = globalThis as any;
++const library = read(LIBRARY).clauses;
++for (const [name, p, q] of [
++  ['catch in each step', 'loop(0). loop(N) :- N > 0, catch(true, _, true), M is N - 1, loop(M).', 'loop(1000000)'],
++  ['throw in each step', 'loop(0). loop(N) :- N > 0, catch(throw(a), a, true), M is N - 1, loop(M).', 'loop(300000)'],
++  ['findall in each step', 'p(1). p(2). loop(0). loop(N) :- N > 0, findall(X, p(X), _), M is N - 1, loop(M).', 'loop(300000)'],
++  ['assertz and retract in each step', ':- dynamic(n/1). loop(0). loop(N) :- N > 0, assertz(n(N)), retract(n(N)), M is N - 1, loop(M).', 'loop(50000)'],
++] as const) {
++  const { clauses, dynamic } = read(p), g = new Prolog.Reader(q).query();
++  const c = compile(clauses, [g.term], { library, dynamic, collect: true, heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 18, sideBytes: 1 << 18, storeBytes: 1 << 24 }); optimize(c);
++  const e = engines.wasm(c.program, c.at.end), t = performance.now();
++  try { console.log(name, e.start(), (performance.now() - t).toFixed(0), 'ms', e.collections(), 'collections'); } catch (x) { console.log(name, (x as Error).message, e.collections()); }
++}
+diff --git a/trials/prolog/memory.ts b/trials/prolog/memory.ts
+new file mode 100644
+index 00000000..8aaa3f4b
+--- /dev/null
++++ b/trials/prolog/memory.ts
+@@ -0,0 +1,11 @@
++// The memory after T = point(X, 7, [a|X]): the table of Section 10.
++import { compile, engines } from '../../apps/prolog/src/index.ts';
++import { load } from '../../apps/prolog/test/reference.ts';
++const { clauses, goals } = load('p(a).', 'T = point(X, 7, [a|X])'), c = compile(clauses, goals), e = engines.wasm(c.program, c.at.end);
++console.log(e.start(), c.query.map(v => v.name), c.at);
++const dv = e.memory(), kind: Record<number, string> = { 3: 'atom', 7: 'integer', 11: 'functor' };
++for (let a = c.at.heap; a < c.at.heap + e.heap(); a += 4) {
++  const x = dv.getInt32(a, true), t = x & 3;
++  const what = t === 0 ? (x === a ? 'variable without a value' : `reference to ${x}`) : t === 1 ? `structure at ${x - 1}` : t === 2 ? `list cell at ${x - 2}` : `${kind[x & 15]} ${(x & 15) === 7 ? x >> 4 : (x & 15) === 11 ? c.symbols.names[x >>> 12].name + '/' + (x >>> 4 & 255) : c.symbols.names[x >>> 4].name}`;
++  console.log(a, '0x' + (x >>> 0).toString(16).padStart(8, '0'), (x & 15).toString(2).padStart(4, '0'), what);
++}
+diff --git a/trials/prolog/programs.ts b/trials/prolog/programs.ts
+new file mode 100644
+index 00000000..da526e3b
+--- /dev/null
++++ b/trials/prolog/programs.ts
+@@ -0,0 +1,27 @@
++// For the scripts beside this file: read a program with the textbook's reader, and solve a query with the trial's library.
++import { answers, compile, engines, optimize, Uncaught } from '../../apps/prolog/src/index.ts';
++import type { Clause, Term, Var } from '../../apps/prolog/src/index.ts';
++import { LIBRARY } from '../../apps/prolog/src/library.ts';
++import { text } from '../../apps/prolog/test/reference.ts';
++const { Prolog } = globalThis as any;
++const small = { heapBytes: 1 << 22, envBytes: 1 << 20, choiceBytes: 1 << 20, trailBytes: 1 << 20, sideBytes: 1 << 20, storeBytes: 1 << 20 };
++export function read(source: string) {
++  const r = new Prolog.Reader(source), clauses: Clause[] = [], dynamic: string[] = [];
++  const conj = (t: any): Term[] => t.type === 'cmp' && t.name === ',' ? t.args.flatMap(conj) : [t];
++  for (let c = r.clause(); c; c = r.clause()) {
++    const t = c.term;
++    if (t.type === 'cmp' && t.name === ':-' && t.args.length === 1) { for (const d of conj(t.args[0].args[0])) dynamic.push(`${(d as any).args[0].value}/${(d as any).args[1].value}`); continue; }
++    clauses.push(t.type === 'cmp' && t.name === ':-' ? { head: t.args[0], body: conj(t.args[1]) } : { head: t, body: [] });
++  }
++  return { clauses, dynamic };
++}
++export const library = read(LIBRARY).clauses;
++export function solve(program: string, query: string, { engine = 'wasm', opt = false, limit = 20, options = {} as object } = {}) {
++  const { clauses, dynamic } = read(program), q = new Prolog.Reader(query).query();
++  const c = compile(clauses, [q.term], { ...small, ...options, library, dynamic });
++  if (opt) optimize(c);
++  const e = engines[engine](c.program, c.at.end), show = (ts: Term[]) => c.query.map((v, i) => `${v.name} = ${text([ts[i]])}`).join(', ') || 'yes';
++  try { return (answers(c, e, limit).map(show).join(' ; ') || 'no'); }
++  catch (x) { if (x instanceof Uncaught) return [...x.found.map(show), 'error ' + text([x.term])].join(' ; '); throw x; }
++  finally { e.close(); }
++}
+diff --git a/trials/prolog/rv32.ts b/trials/prolog/rv32.ts
+new file mode 100644
+index 00000000..deae1999
+--- /dev/null
++++ b/trials/prolog/rv32.ts
+@@ -0,0 +1,24 @@
++// Package P1: the RV32 emulator as an engine, with everything that the other trials add. Guide, Section 12.
++// The engine is only here: in apps/prolog/src it would need two unused names in packages/backend/src/rv32 to be removed.
++import { compileRv32Mid, EmuRuntime } from '@go-go-golems/ctk-backend/rv32';
++import { answers, compile, engines, optimize } from '../../apps/prolog/src/index.ts';
++import { PROGRAMS } from '../../apps/prolog/bench/programs.mjs';
++import { load, text } from '../../apps/prolog/test/reference.ts';
++import { compare } from '../../apps/prolog/test/random.ts';
++engines.rv32 = p => {
++  const rt = new EmuRuntime({ checks: true }), inst = rt.instantiate(compileRv32Mid(p.module, p.ir.clone()).image, () => undefined);
++  const u8 = inst.mem!.region.bytes;
++  const call = (f: string, ...args: number[]) => Number(BigInt.asIntN(32, rt.call((inst.exports.get(f) as any).value, args.map(a => BigInt(a >>> 0)))[0] ?? 0n));
++  return { start: () => call('start'), redo: () => call('redo'), ball: () => call('ball'), collections: () => call('collections'), bench: n => call('bench', n), heap: () => call('heap'), memory: () => new DataView(u8.buffer, u8.byteOffset), close() {} };
++};
++const { solve } = await import('./programs.ts');
++for (const [p, q] of [['p(1). p(2). p(3).', 'findall(X-Y, (p(X), findall(Z, (p(Z), Z < X), Y)), L)'], ['', 'catch(X is foo(1, 2), error(E, _), true)'], [':- dynamic(n/1).', 'assertz(n(1)), assertz(n(2)), findall(X, retract(n(X)), L), findall(Y, n(Y), M)']])
++  console.log(q, '|', solve(p, q, { engine: 'rv32' }), '|', solve(p, q, { engine: 'rv32', opt: true, options: { collect: 'stress' } }));
++const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
++for (const [name, { p, q }] of Object.entries(PROGRAMS) as [string, { p: string; q: string }][]) {
++  if (name === 'tak') continue;
++  const { clauses, goals, vars, machine } = load(p, q), want: string[] = [], most = name === 'queens' ? 2 : 100;
++  while (want.length < most && machine.next()) want.push(text(machine.values(vars)));
++  for (const options of [{}, { collect: 'stress' as const }]) { const c = compile(clauses, goals, { ...small, ...options }); optimize(c); const got = answers(c, engines.rv32(c.program, c.at.end), most).map(text); console.log(name, JSON.stringify(options), got.join() === want.join() ? 'same' : 'DIFFERENT'); }
++}
++console.log(compare('rv32', 21, 60), 'of 60 random');
+diff --git a/trials/prolog/stored-clauses.ts b/trials/prolog/stored-clauses.ts
+new file mode 100644
+index 00000000..d95c2ba7
+--- /dev/null
++++ b/trials/prolog/stored-clauses.ts
+@@ -0,0 +1,18 @@
++// Package P6: reversing 30 elements with compiled clauses and with stored ones. Guide, Section 14.
++// FIRST=1000000 lets the first collection come later.
++import { compile, engines, optimize } from '../../apps/prolog/src/index.ts';
++import { LIBRARY } from '../../apps/prolog/src/library.ts';
++import { read } from './programs.ts';
++const { Prolog } = globalThis as any;
++const library = read(LIBRARY).clauses;
++const base = 'range(N, N, [N]) :- !. range(M, N, [M|T]) :- K is M + 1, range(K, N, T). loop(0, _). loop(N, L) :- N > 0, nrev(L, _), M is N - 1, loop(M, L). ';
++const run = (p: string, q: string) => {
++  const { clauses, dynamic } = read(p), g = new Prolog.Reader(q).query();
++  const c = compile(clauses, [g.term], { library, dynamic, collect: true, first: Number(process.env.FIRST ?? 16384), storeBytes: 1 << 24 }); optimize(c);
++  const e = engines.wasm(c.program, c.at.end); let t = performance.now(); const r = e.start(); t = performance.now() - t; return [r, t, e.collections()];
++};
++for (let k = 0; k < 3; k++) {
++  const a = run(base + 'app([], L, L). app([X|T], L, [X|R]) :- app(T, L, R). nrev([], []). nrev([X|T], R) :- nrev(T, S), app(S, [X], R).', 'range(1, 30, L), loop(2000, L)');
++  const b = run(':- dynamic(app/3). :- dynamic(nrev/2). ' + base, 'assertz(app([], L1, L1)), assertz((app([X|T], L2, [X|R]) :- app(T, L2, R))), assertz(nrev([], [])), assertz((nrev([X3|T3], R3) :- nrev(T3, S3), app(S3, [X3], R3))), range(1, 30, L), loop(2000, L)');
++  console.log('compiled', a, 'stored', b, 'per run', (a[1] / 2).toFixed(2), 'µs', (b[1] / 2).toFixed(1), 'µs');
++}
+diff --git a/trials/prolog/trace.ts b/trials/prolog/trace.ts
+new file mode 100644
+index 00000000..04e39f0a
+--- /dev/null
++++ b/trials/prolog/trace.ts
+@@ -0,0 +1,20 @@
++// The calls of nrev([1,2], R) and of append/3, with the registers: the tables of Sections 10 and 11.
++// E, B, trail and H count words from the start of their areas.
++import { answers, compile, engines } from '../../apps/prolog/src/index.ts';
++import { load, text } from '../../apps/prolog/test/reference.ts';
++const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
++function trace(p: string, q: string, limit = 10, o: object = {}) {
++  const { clauses, goals } = load(p, q), c = compile(clauses, goals, { ...small, trace: true, ...o }), e = engines.wasm(c.program, c.at.end);
++  const byIndex = new Map(c.program.ir.fns.map(f => [f.meta.index, f.name])), slots = (c.program.module as any).elems[0], name = (n: number) => byIndex.get(n);
++  const got = answers(c, e, limit).map(text), dv = e.memory(), at = c.at;
++  console.log(`?- ${q}   ${got.join(' ; ')}`);
++  const cont = (s: number) => name((slots.funcs ?? slots.init ?? slots.elems)[s] ?? -1) ?? s;
++  for (let a = at.store; dv.getInt32(a, true); a += 24) {
++    const [f, E, cp, b, tr, h] = [0, 1, 2, 3, 4, 5].map(k => dv.getInt32(a + 4 * k, true));
++    console.log(`${String(name(f)).padEnd(22)} E ${String((E - at.env) / 4).padEnd(4)} CP ${String(cont(cp)).padEnd(14)} B ${String((b - at.choice) / 4).padEnd(4)} trail ${String((tr - at.trail) / 4).padEnd(3)} H ${(h - at.heap) / 4}`);
++  }
++}
++const N = 'nrev([], []). nrev([H|T], R) :- nrev(T, S), append(S, [H], R). append([], L, L). append([H|T], L, [H|R]) :- append(T, L, R).';
++trace(N, 'nrev([1,2], R)');
++trace(N, 'append(X, Y, [1,2])');
++trace(N, 'append(X, [3], [1,2,3])');
+diff --git a/trials/prolog/what-stays.ts b/trials/prolog/what-stays.ts
+new file mode 100644
+index 00000000..9bd00a36
+--- /dev/null
++++ b/trials/prolog/what-stays.ts
+@@ -0,0 +1,15 @@
++// Package P7: the size of the heap, the choice points, the trail and the environments after 0 to 1,000 rounds with stored
++// clauses. Without the shortened trail it had 496,001 entries at the end. Guide, Section 15.
++import { compile, engines, optimize } from '../../apps/prolog/src/index.ts';
++import { LIBRARY } from '../../apps/prolog/src/library.ts';
++import { read } from './programs.ts';
++const { Prolog } = globalThis as any;
++const library = read(LIBRARY).clauses;
++const base = 'range(N, N, [N]) :- !. range(M, N, [M|T]) :- K is M + 1, range(K, N, T). loop(0, _). loop(N, L) :- N > 0, nrev(L, _), M is N - 1, loop(M, L). ';
++const S = 'assertz(app([], L1, L1)), assertz((app([X|T], L2, [X|R]) :- app(T, L2, R))), assertz(nrev([], [])), assertz((nrev([X3|T3], R3) :- nrev(T3, S3), app(S3, [X3], R3))), ';
++for (const n of [0, 1, 10, 100, 1000]) {
++  const { clauses, dynamic } = read(':- dynamic(app/3). :- dynamic(nrev/2). ' + base), g = new Prolog.Reader(S + `range(1, 30, L), loop(${n}, L)`).query();
++  const c = compile(clauses, [g.term], { library, dynamic, collect: true, first: 100, storeBytes: 1 << 24 }); optimize(c);
++  const e = engines.wasm(c.program, c.at.end); e.start();
++  console.log(n, 'steps: heap in use', e.heap() / 4, 'cells', e.collections(), 'collections', 'choice area', (e.state!(0) - c.at.choice) / 4, 'trail', (e.state!(1) - c.at.trail) / 4, 'envs', (e.state!(2) - c.at.env) / 4);
++}
+diff --git a/trials/scratch/best-values-removal.ts b/trials/scratch/best-values-removal.ts
+new file mode 100644
+index 00000000..299e0166
+--- /dev/null
++++ b/trials/scratch/best-values-removal.ts
+@@ -0,0 +1,8 @@
++// Written while a removal gave wrong distances. This small program was right: the mistake was in a relation that reads dist.
++import { datalog } from '../../apps/datalog/src/index.ts';
++const rules = 'dist(X, min(C)) :- source(X, C). dist(Y, min(C + W)) :- dist(X, C), edge(X, Y, W).';
++const open = (text: string) => datalog.open(datalog.compiler(text, s => s.input('edge', 3).input('source', 2)).get('program'));
++const db = open('source(a,0). edge(a,b,0). edge(a,b,6). edge(a,c,3). edge(c,b,1).' + rules);
++console.log(db.relation('dist').rows().join(' '));
++db.apply(b => b.remove('edge', 'a', 'b', 0n));
++console.log(db.relation('dist').rows().join(' '), db.changes('dist'), db.report.components);
+diff --git a/trials/scratch/collector-1.ts b/trials/scratch/collector-1.ts
+new file mode 100644
+index 00000000..b6997216
+--- /dev/null
++++ b/trials/scratch/collector-1.ts
+@@ -0,0 +1,12 @@
++// Written while the collector stopped on qsort: four small programs that all work.
++import { answers, compile, engines } from '../../apps/prolog/src/index.ts';
++import { load, text } from '../../apps/prolog/test/reference.ts';
++const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
++const run = (p: string, q: string) => {
++  const { clauses, goals } = load(p, q), c = compile(clauses, goals, { ...small, collect: 'stress' }), e = engines.mid(c.program, c.at.end);
++  try { console.log(q, answers(c, e, 5).map(text).join(' ; ')); } catch (x) { console.log(q, String((x as Error).message).slice(0, 300), String((x as Error).stack).split('\n').slice(1, 6).join('\n')); }
++};
++run('part([], _, [], []). part([X|L], Y, [X|A], B) :- X =< Y, !, part(L, Y, A, B). part([X|L], Y, A, [X|B]) :- part(L, Y, A, B).', 'part([1], 2, A, B)');
++run('p(1). p(2). q(X) :- p(X), r(X). r(2).', 'q(X)');
++run('p(1). p(2).', 'p(X)');
++run('p(1). p(2). r(X) :- s(X), !. s(1).', 'p(X), r(X)');
+diff --git a/trials/scratch/collector-2.ts b/trials/scratch/collector-2.ts
+new file mode 100644
+index 00000000..0623425d
+--- /dev/null
++++ b/trials/scratch/collector-2.ts
+@@ -0,0 +1,17 @@
++// Written while the collector stopped on qsort: qsort([2,1], R, []) was the smallest list that failed.
++import { answers, compile, engines } from '../../apps/prolog/src/index.ts';
++import { load, text } from '../../apps/prolog/test/reference.ts';
++const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
++const run = (p: string, q: string, o: object = {}) => {
++  const { clauses, goals } = load(p, q), c = compile(clauses, goals, { ...small, collect: 'stress', ...o }), e = engines.mid(c.program, c.at.end);
++  try { console.log(q, answers(c, e, 5).map(text).join(' ; ')); } catch (x) { console.log(q, String((x as Error).message).slice(0, 300)); }
++};
++const Q = `qsort([], R, R).
++qsort([X|L], R, R0) :- partition(L, X, L1, L2), qsort(L2, R1, R0), qsort(L1, R, [X|R1]).
++partition([], _, [], []).
++partition([X|L], Y, [X|L1], L2) :- X =< Y, !, partition(L, Y, L1, L2).
++partition([X|L], Y, L1, [X|L2]) :- partition(L, Y, L1, L2).`;
++for (const l of ['[1]', '[2,1]', '[1,2]', '[2,3,1]', '[4,2,1,3]']) run(Q, `qsort(${l}, R, [])`);
++run(Q, `partition([2,3,1], 2, R, S)`); run(Q, `partition([2,3,1], 2, R, S)`, { shallow: false });
++run('p([X|L], Y) :- X =< Y, !, q(L). p([_|_], _). q([]).', 'p([1], 2)');
++run('p([X|L], Y) :- X =< Y, !. p([_|_], _). q([]).', 'p([1], 2)');
+diff --git a/trials/scratch/collector-3.ts b/trials/scratch/collector-3.ts
+new file mode 100644
+index 00000000..ce6bb101
+--- /dev/null
++++ b/trials/scratch/collector-3.ts
+@@ -0,0 +1,18 @@
++// Written while the collector stopped on qsort: names the function that stops, and prints the heap.
++import { compile } from '../../apps/prolog/src/index.ts';
++import { load } from '../../apps/prolog/test/reference.ts';
++import { instantiateWeb } from '@go-go-golems/ctk-run/web';
++import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
++const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, trailBytes: 1 << 16 };
++const Q = `qsort([], R, R).
++qsort([X|L], R, R0) :- partition(L, X, L1, L2), qsort(L2, R1, R0), qsort(L1, R, [X|R1]).
++partition([], _, [], []).
++partition([X|L], Y, [X|L1], L2) :- X =< Y, !, partition(L, Y, L1, L2).
++partition([X|L], Y, L1, [X|L2]) :- partition(L, Y, L1, L2).`;
++const { clauses, goals } = load(Q, 'qsort([2,1], R, [])'), c = compile(clauses, goals, { ...small, collect: 'stress' });
++const names = c.program.ir.fns.map(f => f.name);
++const { exports } = instantiateWeb(wasmBinary(c.program)) as { exports: any };
++try { exports.start(); } catch (e) { console.log(String((e as Error).stack).split('\n').slice(0, 8).join('\n').replace(/wasm-function\[(\d+)\]/g, (_, n) => names[+n] ?? n)); }
++const dv = new DataView(exports.memory.buffer), at = c.at, h = (a: number) => dv.getInt32(a, true);
++console.log('collections', exports.collections());
++for (let i = 0; i < 40; i++) { const v = h(at.heap + 4 * i); console.log(i, v & 3 ? ['', 'STR', 'LIS', 'IMM'][v & 3] + ((v & 3) === 3 ? ' ' + (v >> 4) : ' ' + (((v & ~3) - at.heap) / 4)) : 'REF ' + (v - at.heap) / 4); if (v === -1) break; }
+-- 
+2.43.0
+

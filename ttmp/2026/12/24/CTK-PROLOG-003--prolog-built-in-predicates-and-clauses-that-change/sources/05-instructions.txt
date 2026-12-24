@@ -1,0 +1,16 @@
+| Engine | Program | instructions before | now | now / before |
+|---|---:|---:|---:|---:|
+| native | nrev | 29884 | 29673 | 0.993 |
+| native | tak | 8534103 | 8277534 | 0.970 |
+| native | qsort | 50057 | 49699 | 0.993 |
+| native | queens | 5590525 | 5557114 | 0.994 |
+| native | deriv | 9037 | 8760 | 0.969 |
+| native | zebra | 5854708 | 5951409 | 1.017 |
+| native | primes | 98419 | 98418 | 1.000 |
+| wasm | nrev | 31357 | 27504 | 0.877 |
+| wasm | tak | 9933745 | 9789488 | 0.985 |
+| wasm | qsort | 53048 | 52523 | 0.990 |
+| wasm | queens | 6091661 | 6207575 | 1.019 |
+| wasm | deriv | 9850 | 9393 | 0.954 |
+| wasm | zebra | 6736234 | 6530987 | 0.970 |
+| wasm | primes | 108058 | 105770 | 0.979 |

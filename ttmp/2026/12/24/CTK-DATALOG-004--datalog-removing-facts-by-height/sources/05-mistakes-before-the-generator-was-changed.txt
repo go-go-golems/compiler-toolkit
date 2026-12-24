@@ -1,0 +1,44 @@
+follow: goals after the pivot do not see removed rows                       noticed: matches; 370 wrong
+follow: goals before the pivot see removed rows too                         noticed: matches; 1266 wrong
+follow: new rows of this batch count as old ones                            noticed: matches; 694 wrong
+follow: rows that are out are still read before the pivot                   noticed: matches; 139 wrong
+follow: rows followed before are read again                                 noticed: matches; 35 wrong
+follow: a negated goal is tested in the new version                         noticed: matches; 156 wrong
+follow: a negated goal before the pivot is not tested again                 noticed: matches; 84 wrong
+follow: new rows of a negated relation lose nothing                         noticed: rows, matches; 122 wrong
+stays: a row may stand on a row of the same height                          noticed: rows, height N; 158 wrong
+stays: a row may stand on any row                                           noticed: rows, height N; 309 wrong
+stays: rows that are out count                                              noticed: rows; 147 wrong
+stays: another value is enough                                              noticed: rows; 70 wrong
+stays: only the first rule is asked                                         noticed: rows; 156 wrong
+lower rows are looked at too                                                NOT NOTICED
+a row of the next height is not looked at                                   noticed: rows; 70 wrong
+the highest rows first                                                      noticed: height N, N heights for N rows; 26 wrong
+back: no search                                                             noticed: rows; 96 wrong
+back: the first value instead of the best                                   noticed: rows; 35 wrong
+back: the worst value                                                       noticed: rows; 54 wrong
+back: rows get in without a round of their own                              noticed: rows; 83 wrong
+heights: all rows of a table have the same                                  noticed: height N, N heights for N rows; 2629 wrong
+heights: a group of several relations is numbered one after another         noticed: height N; 130 wrong
+heights: new rows get the height of the round before                        noticed: height N; 130 wrong
+heights: the clock starts again with each batch                             noticed: height N, N heights for N rows; 646 wrong
+heights: kept for rows that are gone                                        noticed: N heights for N rows; 1838 wrong
+heights: thrown away before the batch has succeeded                         noticed: height undefined, N heights for N rows; 7 wrong
+heights: a failed batch leaves those of its rows                            noticed: N heights for N rows; 43 wrong
+heights: a failed batch that improved a row leaves the order                NOT NOTICED
+heights: a failed batch leaves its rounds                                   NOT NOTICED
+heights: a group with two relations and a best value uses the order         noticed: height N, N heights for N rows; 48 wrong
+heights: a replaced row of the same batch keeps its height                  noticed: N heights for N rows; 124 wrong
+a group that ignores its own best value is repaired                         noticed: height N, N heights for N rows; 37 wrong
+matches: lost ones are not taken off                                        noticed: matches; 3686 wrong
+matches: a failed batch keeps the count                                     noticed: fewer matches than there are; 72 wrong
+insert: a goal after a negated pivot sees the old version                   noticed: matches; 58 wrong
+insert: a negated goal before the pivot is tested in the new version only   noticed: matches; 37 wrong
+insert: lost rows of a negated relation add nothing                         noticed: matches; 192 wrong
+a repair gives up after it has changed the tables                           noticed: rows, changes, count; 475 wrong
+a failed batch does not put the rows back                                   noticed: rows; 12 wrong
+changes: rows that came back are reported                                   noticed: changes, matches; 180 wrong
+changes: rows that came back are new                                        noticed: changes, matches; 180 wrong
+a new row in a negated relation is no loss                                  noticed: rows; 94 wrong
+cost: never give up                                                         NOT NOTICED
+cost: a budget that ends after one row                                      NOT NOTICED

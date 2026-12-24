@@ -6,6 +6,7 @@ import { Mid } from './ir.ts';
 import type { MidIR, MidType, ModuleMeta } from './ir.ts';
 import { WASM3 } from './module.ts';
 import type { Features, FuncType, ValType, WasmModule } from './module.ts';
+import { internType } from './functions.ts';
 import type { ProfileLayout } from './instrument/read.ts';
 
 export interface MidProgram {
@@ -72,12 +73,37 @@ export function describeModule(ir: ModuleOf<MidIR>, d: Description): WasmModule 
   };
 }
 
+/**
+ * Add a function to a finished module, after those it defines, so that no function index moves. `body` builds it from
+ * its parameters, as `ProgramBuilder.define` does. Returns its function index.
+ */
+export function appendFunction(
+  module: WasmModule, ir: ModuleOf<MidIR>, name: string, type: { params: MidType[]; results: MidType[] },
+  body: (builder: AnyBuilder, ...args: AnyValue[]) => void,
+): number {
+  const meta = ir.meta as ModuleMeta;
+  if (meta.fnNames.includes(name)) throw new Error(`appendFunction: ${name} exists already`);
+  const external = (ty: MidType): ValType => ty === 'ptr' ? 'i32' : ty;
+  const signature = { params: type.params.map(external), results: type.results.map(external) };
+  const t = internType(module, ir, signature);
+  const index = meta.fnNames.push(name) - 1;
+  meta.funcTypes.push(module.types[t]);
+  module.funcs.push(t);
+  module.codes.push({ type: t, locals: [], body: [] });
+  module.names.set(index, name);
+  const fn = ir.fn(name, type.params.map(() => null), (b, ...args) => body(b as AnyBuilder, ...args));
+  Object.assign(fn.meta, { index, params: type.params, results: type.results, locals: [] });
+  return index;
+}
+
 export interface ProgramOptions extends Layout {
   features?: Features;
+  /** a Mid of the front end's own (`createMid().use(…)`), such as one with computed goto (goto.ts); default: standard Mid */
+  ir?: { module(): unknown };
 }
 
 export class ProgramBuilder extends FunctionTypes {
-  readonly ir = Mid.module();
+  readonly ir: ModuleOf<MidIR>;
   readonly imports: { module: string; name: string }[] = [];
   readonly table: string[] = [];
   readonly datas: Description['datas'] = [];
@@ -91,6 +117,7 @@ export class ProgramBuilder extends FunctionTypes {
 
   constructor(opts: ProgramOptions = {}) {
     super();
+    this.ir = (opts.ir ?? Mid).module() as ModuleOf<MidIR>;
     this.features = opts.features ?? WASM3;
     this.layout = opts;
   }

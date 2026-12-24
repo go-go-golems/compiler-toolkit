@@ -152,3 +152,31 @@ test('redeclaring a stage preserves its handle and invalidates downstream cache 
   assert.equal(g.get('z'), 6);
   assert.equal(g.runs('z'), 4);
 });
+
+test('a stage graph: a stage whose new value is the same keeps the old one, and nothing after it runs', () => {
+  const g = tk
+    .graph('early')
+    .node('text', () => 'a  b')
+    .node('words', ['text'], text => text.split(/\s+/), { same: (old, now) => old.join() === now.join() })
+    .node('count', ['words'], words => words.length);
+  assert.equal(g.get('count'), 2);
+  const words = g.get('words');
+  g.set('text', 'a b');
+  assert.equal(g.get('count'), 2);
+  assert.equal(g.get('words'), words, 'the old value stays');
+  assert.deepEqual([g.runs('words'), g.runs('count')], [2, 1]);
+  assert.equal(g.get('count'), 2);
+  assert.equal(g.runs('words'), 2, 'the comparison is not repeated');
+  g.set('text', 'a b c');
+  assert.equal(g.get('count'), 3);
+  assert.deepEqual([g.runs('words'), g.runs('count')], [3, 2]);
+  // a stage without dependencies, computed again on request
+  let clock = 0;
+  const h = tk.graph('clock').node('hour', () => Math.floor(clock++ / 2), { same: (old, now) => old === now }).node('text', ['hour'], hour => `${hour} h`);
+  assert.equal(h.get('text'), '0 h');
+  h.invalidate('hour');
+  assert.equal(h.get('text'), '0 h');
+  assert.equal(h.runs('text'), 2, 'invalidate forgets the value, so there is nothing to compare with');
+  // @ts-expect-error same is a function
+  assert.throws(() => tk.graph('bad').node('a', () => 1, { same: true }), /same needs a function/);
+});

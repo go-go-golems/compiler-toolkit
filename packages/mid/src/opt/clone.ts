@@ -5,6 +5,7 @@
 // outside it then have two definitions; `cloneLoop` makes them parameters of the loop's single exit block (each edge
 // passes its own copy), which is possible when every predecessor of that block is in the loop. Otherwise it refuses.
 
+import { endsInGoto } from '../goto.ts';
 import type { AnyBuilder, AnyValue, Block, Fn, Loop } from '@go-go-golems/compiler-toolkit';
 import { ARG_TYPE, typedParams } from '../ir.ts';
 import type { ValType } from '../module.ts';
@@ -56,6 +57,7 @@ function usedOutside(L: Loop<AnyBlock>): V[] {
 
 /** whether cloneLoop can copy this loop (see the file's header) */
 export function canClone(L: Loop<AnyBlock>): boolean {
+  if (L.body.some(endsInGoto)) return false; // a label is one place in the code (goto.ts)
   const outside = usedOutside(L);
   if (!outside.length) return true;
   if (L.exits.length !== 1) return false;

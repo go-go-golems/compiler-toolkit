@@ -1,0 +1,7 @@
+nothing broken: NOT NOTICED
+an insert variant reads the last round instead of the batch: noticed (Error [ERR_ASSERTION]: matches of the first evaluation)
+a round variant reads the whole batch: noticed (Error [ERR_ASSERTION]: matches of the first evaluation)
+begin does not move start: noticed (Error [ERR_ASSERTION]: matches of batch 0)
+an old view reads the delta too: noticed (Error [ERR_ASSERTION]: matches of the first evaluation)
+input relations do not advance: noticed (Error [ERR_ASSERTION]: matches of the first evaluation)
+the insert variants do not run: noticed (Error [ERR_ASSERTION]: matches of the first evaluation)

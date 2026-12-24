@@ -1,0 +1,24 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 45-os.ts, 46-js-front-end.ts, 46-logic.ts, 47-qjs.ts, 48-sqlite.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/circuit-syntax for circuit-syntax on tree 1e58bc98f8f11267 (HEAD 38784cc + changes): 5 demands, 5 items before listing
+  required    test/apps/circuit                   x64
+  required    test/apps/circuit                   arm64
+  required    test/tools/gate                     x64
+  required    typecheck/apps/circuit              x64
+  required    typecheck/tools/gate                x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 1e58bc98f8f11267 in 26.6 s
+bling: copied tree 1e58bc98f8f11267 in 26.6 s
+submitted r12461: checkpoint ctk/circuit-syntax: 59 items, expected about 1 min (measured times)
+  listed 2 of 2 suites' items on uu in 0.5 s
+[1:00] r12461: 30 of 59 items have an outcome; 1 job running, 0 queued, 29 provisional item reports in running jobs; under a minute more (measured times)
+PASS  checkpoint ctk/circuit-syntax (r12461) on tree 1e58bc98f8f11267 after 1:00: 59 items, 59 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/circuit,typecheck/apps/circuit,test/tools/gate,typecheck/tools/gate: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config ea4974a550f3; this checkout is tree f37b4819087d3a07)
+pass  test/apps/circuit @x64               uu        checks-off 127, checks-on 127
+pass  test/apps/circuit @arm64             bling     checks-off 127, checks-on 127
+pass  test/tools/gate @x64                 uu        checks-off 287 (5 skipped)
+pass  typecheck/apps/circuit @x64          uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+
+[exited with code 0]

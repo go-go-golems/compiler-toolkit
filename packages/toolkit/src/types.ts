@@ -189,13 +189,17 @@ export interface OpSpec<A extends AttrDecl = AttrDecl, C extends number | '*' = 
   args?: C;
   /** the attributes and their types */
   attrs?: A;
-  /** the op's meaning: its result from its arguments' values and its attributes (fold and run use it) */
-  eval?: (args: any[], attrs: AttrValues<A>, ctx: any) => any;
+  /** the op's meaning: its result from its arguments' values and its attributes (fold and run use it); `v` is the value itself (code that calls `eval` directly may leave it out) */
+  eval?: (args: any[], attrs: AttrValues<A>, ctx: any, v?: any) => any;
   /** a terminator's meaning: where control goes */
   control?: (args: any[], targets: Block<any>[], ctx: any, v: AnyValue) => Control;
   terminator?: boolean;
   /** a side effect: the value is not pure (dce keeps it, licm does not move it) */
   effect?: string | boolean;
+  /** the effect is on the object this argument names (a register, a local slot), and matters only while that object does (sweep) */
+  into?: number;
+  /** swapping the two arguments changes nothing: a rule's pattern matches both orders, and cse finds both */
+  commutative?: boolean;
   /** whether a value defines a result (default: not a terminator) */
   result?: boolean | ((attrs: AttrValues<A>) => boolean);
   /** the op is the IR's constant (fold makes constants with it) */

@@ -1,0 +1,145 @@
+Laptop with other work running, load 6 to 10. Runs 1 and 2 overlapped by mistake and disturbed each other. During runs 1 to 3 a stray
+process of this ticket used one more core. Run 4 was made because of
+that, and has neither problem. A short check of the README ran beside it.
+
+== run 1
+default strategy before: indexed, after: delta. Medians, in brackets the best, in ms; 5 runs with 15 edges each
+
+path, linear, 400 nodes, 800 edges, 106682 rows of path at the end
+  database first   before    654.80 (571.39)   after    681.94 (584.19)
+  database edge    before      55.69 (45.44)   after        0.56 (0.03)
+  Wasm first       before      23.86 (14.12)   after      17.88 (17.58)
+  Wasm open        before      45.23 (27.09)   after      56.53 (46.22)
+  Wasm edge        before      52.10 (42.02)   after        0.05 (0.01)
+  rows visited     first 316861 -> 316861, one edge 106357 -> 328
+
+path, linear, 1000 nodes, 2000 edges, 692339 rows of path at the end
+  database first   before  6278.88 (4203.73)   after  5636.89 (4928.65)
+  database edge    before    529.79 (319.82)   after        2.04 (0.03)
+  Wasm first       before     126.37 (93.50)   after    170.06 (113.66)
+  Wasm open        before    302.15 (119.58)   after    208.83 (141.92)
+  Wasm edge        before    193.50 (120.54)   after        0.18 (0.01)
+  rows visited     first 2019704 -> 2019704, one edge 693165 -> 827
+
+path, two recursive goals, 200 nodes, 400 edges, 26283 rows of path at the end
+  database first   before  2836.89 (2471.92)   after  5878.40 (4052.08)
+  database edge    before       83.39 (0.01)   after       18.55 (0.02)
+  Wasm first       before      37.51 (28.30)   after      51.91 (33.65)
+  Wasm open        before      76.17 (39.84)   after      81.17 (58.90)
+  Wasm edge        before      65.80 (46.58)   after        0.16 (0.01)
+  rows visited     first 2859431 -> 4032869, one edge 66684 -> 17561
+
+same generation, 400 nodes, 800 edges, 105832 rows of sg at the end
+  database first   before  1521.70 (1051.92)   after  1677.43 (1338.80)
+  database edge    before    198.57 (124.69)   after        3.27 (0.07)
+  Wasm first       before      35.76 (32.81)   after      31.46 (26.47)
+  Wasm open        before      61.37 (53.57)   after      73.39 (53.90)
+  Wasm edge        before      90.77 (67.25)   after        0.08 (0.01)
+  rows visited     first 639023 -> 734741, one edge 215907 -> 1972
+
+[exited with code 0]
+
+== run 2
+default strategy before: indexed, after: delta. Medians, in brackets the best, in ms; 5 runs with 15 edges each
+
+path, linear, 400 nodes, 800 edges, 106682 rows of path at the end
+  database first   before    629.87 (604.77)   after    675.10 (544.90)
+  database edge    before      55.88 (48.13)   after        0.63 (0.03)
+  Wasm first       before      21.48 (14.58)   after      21.26 (16.63)
+  Wasm open        before      49.93 (31.71)   after      77.76 (52.33)
+  Wasm edge        before      75.63 (34.06)   after        0.05 (0.01)
+  rows visited     first 316861 -> 316861, one edge 106357 -> 328
+
+path, linear, 1000 nodes, 2000 edges, 692339 rows of path at the end
+  database first   before  6891.90 (5881.78)   after  5745.80 (5638.70)
+  database edge    before    655.07 (357.70)   after        2.52 (0.03)
+  Wasm first       before    111.11 (100.10)   after    121.37 (113.31)
+  Wasm open        before    139.96 (124.14)   after    159.63 (136.70)
+  Wasm edge        before    349.25 (132.63)   after        0.14 (0.01)
+  rows visited     first 2019704 -> 2019704, one edge 693165 -> 827
+
+path, two recursive goals, 200 nodes, 400 edges, 26283 rows of path at the end
+  database first   before  2968.42 (2752.10)   after  5583.05 (3739.86)
+  database edge    before       85.48 (0.01)   after       13.83 (0.01)
+  Wasm first       before      47.12 (34.78)   after      66.03 (43.23)
+  Wasm open        before      75.73 (48.41)   after     107.61 (61.56)
+  Wasm edge        before      85.91 (65.82)   after        0.22 (0.01)
+  rows visited     first 2859431 -> 4032869, one edge 66684 -> 17561
+
+same generation, 400 nodes, 800 edges, 105832 rows of sg at the end
+  database first   before  1657.74 (1156.85)   after  1580.28 (1274.21)
+  database edge    before    244.76 (142.44)   after        3.42 (0.06)
+  Wasm first       before      40.26 (26.39)   after      44.20 (29.49)
+  Wasm open        before      68.39 (55.28)   after     106.82 (66.78)
+  Wasm edge        before      71.44 (56.40)   after        0.12 (0.01)
+  rows visited     first 639023 -> 734741, one edge 215907 -> 1972
+
+== run 3
+default strategy before: indexed, after: delta. Medians, in brackets the best, in ms; 5 runs with 15 edges each
+
+path, linear, 400 nodes, 800 edges, 106682 rows of path at the end
+  database first   before   1147.79 (925.00)   after   1007.17 (799.76)
+  database edge    before     101.85 (63.23)   after        0.70 (0.04)
+  Wasm first       before      33.21 (17.89)   after      34.34 (20.59)
+  Wasm open        before      62.54 (37.70)   after     117.83 (63.01)
+  Wasm edge        before      67.19 (43.20)   after        0.07 (0.01)
+  rows visited     first 316861 -> 316861, one edge 106357 -> 328
+
+path, linear, 1000 nodes, 2000 edges, 692339 rows of path at the end
+  database first   before  5242.63 (4833.18)   after  4886.54 (4792.63)
+  database edge    before    387.92 (284.72)   after        1.82 (0.04)
+  Wasm first       before      73.82 (67.04)   after      90.20 (84.00)
+  Wasm open        before    186.45 (103.99)   after    114.34 (103.69)
+  Wasm edge        before      92.38 (84.98)   after        0.12 (0.01)
+  rows visited     first 2019704 -> 2019704, one edge 693165 -> 827
+
+path, two recursive goals, 200 nodes, 400 edges, 26283 rows of path at the end
+  database first   before  2479.24 (1976.50)   after  3544.48 (2770.68)
+  database edge    before       63.57 (0.01)   after       11.02 (0.01)
+  Wasm first       before      44.41 (23.56)   after      49.10 (29.09)
+  Wasm open        before      61.83 (39.67)   after      83.74 (41.64)
+  Wasm edge        before      68.09 (39.06)   after        0.14 (0.01)
+  rows visited     first 2859431 -> 4032869, one edge 66684 -> 17561
+
+same generation, 400 nodes, 800 edges, 105832 rows of sg at the end
+  database first   before   1066.34 (894.98)   after  1148.06 (1004.56)
+  database edge    before     132.62 (91.86)   after        1.93 (0.05)
+  Wasm first       before      28.74 (22.26)   after      27.32 (21.40)
+  Wasm open        before      43.70 (36.49)   after      74.29 (45.04)
+  Wasm edge        before      65.44 (41.53)   after        0.07 (0.01)
+  rows visited     first 639023 -> 734741, one edge 215907 -> 1972
+
+== run 4
+default strategy before: indexed, after: delta. Medians, in brackets the best, in ms; 5 runs with 15 edges each
+
+path, linear, 400 nodes, 800 edges, 106682 rows of path at the end
+  database first   before    926.60 (671.65)   after   1144.07 (772.07)
+  database edge    before      82.24 (51.14)   after        0.66 (0.04)
+  Wasm first       before      23.82 (18.98)   after      24.75 (20.72)
+  Wasm open        before      49.76 (39.46)   after     104.63 (42.52)
+  Wasm edge        before      57.35 (44.69)   after        0.06 (0.01)
+  rows visited     first 316861 -> 316861, one edge 106357 -> 328
+
+path, linear, 1000 nodes, 2000 edges, 692339 rows of path at the end
+  database first   before  5648.11 (5461.27)   after  5427.06 (5112.27)
+  database edge    before    444.77 (367.74)   after        2.33 (0.03)
+  Wasm first       before      95.67 (71.26)   after     128.48 (86.56)
+  Wasm open        before     237.41 (92.28)   after    152.51 (112.07)
+  Wasm edge        before    110.33 (106.73)   after        0.16 (0.01)
+  rows visited     first 2019704 -> 2019704, one edge 693165 -> 827
+
+path, two recursive goals, 200 nodes, 400 edges, 26283 rows of path at the end
+  database first   before  2520.29 (2198.11)   after  3687.30 (3481.01)
+  database edge    before       76.92 (0.01)   after       12.22 (0.01)
+  Wasm first       before      39.95 (31.20)   after      45.89 (36.43)
+  Wasm open        before      67.95 (48.72)   after      64.30 (63.28)
+  Wasm edge        before      68.19 (50.84)   after        0.14 (0.01)
+  rows visited     first 2859431 -> 4032869, one edge 66684 -> 17561
+
+same generation, 400 nodes, 800 edges, 105832 rows of sg at the end
+  database first   before  1464.24 (1352.04)   after  1521.50 (1008.29)
+  database edge    before    227.88 (105.96)   after        3.49 (0.05)
+  Wasm first       before      57.44 (26.11)   after      43.34 (27.73)
+  Wasm open        before      88.07 (45.68)   after     106.37 (82.73)
+  Wasm edge        before     103.52 (63.73)   after        0.15 (0.01)
+  rows visited     first 639023 -> 734741, one edge 215907 -> 1972

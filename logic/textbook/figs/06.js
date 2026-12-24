@@ -1,0 +1,53 @@
+// figs/06.js: the static figures and printed traces of Chapter 6, from the cells themselves.
+const C = Cells, v = C.valueOf, APP6 = 'append([], L, L).\nappend([H|T], L, [H|R]) :- append(T, L, R).\n', seq = (n) => `[${Array.from({ length: n }, (_, i) => i + 1).join(', ')}]`;
+const REV6 = APP6 + 'reverse([], []).\nreverse([H|T], R) :- reverse(T, S), append(S, [H], R).\n';
+const PATH6 = 'edge(a,b).\nedge(a,c).\nedge(b,d).\nedge(c,d).\npath(X,Y) :- edge(X,Y).\npath(X,Y) :- edge(X,Z), path(Z,Y).';
+const MAP6 = 'next(red, green).\nnext(red, blue).\nnext(green, red).\nnext(green, blue).\nnext(blue, red).\nnext(blue, green).\nmap(A,B,C,D,E) :- next(A,B), next(A,C), next(B,C), next(B,D), next(C,D), next(D,E).';
+const CLOTHES6 = 'shirt(red).\nshirt(blue).\ntrousers(blue).\ntrousers(black).\nfits(red, black).\nfits(blue, black).\noutfit(S,T) :- shirt(S), trousers(T), fits(S,T).';
+const WORK = [['path(a,Q), no cycle', PATH6, 'path(a,Q)'], ['colour the map', MAP6, 'map(A,B,C,D,E)'], ['join 50 items and 1', APP6, `append(${seq(50)}, [x], Z)`], ['reverse 20 items', REV6, `reverse(${seq(20)}, R)`]];
+const f = (n, w) => n.toLocaleString('en-US').padStart(w);
+module.exports = {
+  cellsWork: () => ({ WORK, APP6, REV6, PATH6, MAP6, CLOTHES6 }),                              // the programs, for the checks
+  cellsLayout: () => {
+    const t = L.parseTerm('f(X, g(X, a), b)').term, mem = new C.Memory(), at = new Map(), root = mem.build(t, at), tree = V.termTree(t, L, { x: 28, y: 44, gapY: 44 }), W = 62, X = 214, Y = 78, H = 28; let o = V.label(28, 20, 'the term') + tree.svg + V.label(X, 20, 'its cells');
+    o += V.text(X, 44, 'the cell that stands for it:', 'mut') + V.rect(X + 150, 29, W, 22, 'f-paper ink') + V.code(X + 150 + W / 2, 44, mem.say(root), '', { a: 'middle' }) + V.path(`M${X + 150},40 h-6 v12 H${X + W / 2} V${Y - 2}`, 'mut', { arrow: 'arm' });
+    for (let i = 0; i < mem.top; i++) { const x = X + i * W; o += V.rect(x, Y, W, H, i < 4 ? 'f-paper ink' : 'f-fill2 ink') + V.text(x + 3, Y + H + 12, i, 'mut', { size: 10 }) + V.code(x + W / 2, Y + 18, mem.say(mem.cells[i]), '', { a: 'middle', size: 11 }); }
+    const mid = (i) => X + i * W + W / 2; o += V.path(`M${mid(2)},${Y} v-14 H${mid(4)} V${Y - 2}`, 'acc', { arrow: 'ara', sw: 1.5 }) + V.path(`M${mid(1) - 6},${Y + H} v10 h16 V${Y + H + 2}`, 'ink', { arrow: true }) + V.path(`M${mid(5)},${Y + H} v26 H${mid(1) + 18} V${Y + H + 2}`, 'ink', { arrow: true });
+    return V.svg(156, o + V.text(X, 150, 'Cells 0 to 3 are the block of f, cells 4 to 6 the block of g.', 'mut'));
+  },
+  cellsList: () => {
+    const mem = new C.Memory(), root = mem.build(L.parseTerm('[1, 2|T]').term), W = 74, X = 214, Y = 24, H = 28, at = (i) => X + i * W + (i > 1 ? 22 : 0), mid = (i) => at(i) + W / 2; let o = V.code(28, Y + 18, '[1, 2|T]', 'b', { size: 13 }) + V.rect(114, Y, W, H, 'f-paper ink') + V.code(114 + W / 2, Y + 18, mem.say(root), '', { a: 'middle', size: 11.5 }) + V.path(`M${114 + W},${Y + H / 2} H${X - 2}`, 'acc', { arrow: 'ara', sw: 1.5 });
+    for (let i = 0; i < mem.top; i++) o += V.rect(at(i), Y, W, H, i > 1 ? 'f-fill2 ink' : 'f-paper ink') + V.text(at(i) + 3, Y - 4, i, 'mut', { size: 10 }) + V.code(mid(i), Y + 18, mem.say(mem.cells[i]), '', { a: 'middle', size: 11.5 }) + V.text(mid(i), Y + H + 30, i % 2 ? 'the rest' : 'first item', 'mut', { a: 'middle', size: 10.5 });
+    return V.svg(90, o + V.path(`M${mid(1)},${Y + H} v10 H${mid(2)} V${Y + H + 2}`, 'acc', { arrow: 'ara', sw: 1.5 }) + V.path(`M${mid(3) - 6},${Y + H} v10 h18 V${Y + H + 2}`, 'ink', { arrow: true }));
+  },
+  cellsShared: () => {                                                 // two uses of the second clause, both ways, from the two small machines of Section 6.10
+    const P = L.parseProgram(APP6), goals = () => L.parseQuery('append([1, 2], [3], Z)').goals, twice = (Kind) => { const m = new Kind(P, goals()), g = m.try(m.clauses[1], m.goals, null); m.try(m.clauses[1], g, null); return m; }, a = twice(C.CopyOnBind), b = twice(C.Share), z = [...a.vars.values()][0], mem = a.mem, W = 58, H = 26; let o = V.label(22, 18, 'copying') + V.label(290, 18, 'sharing') + V.line(268, 8, 268, 196, 'hair');
+    const c1 = mem.cells[z], p1 = v(c1), p2 = v(mem.cells[p1 + 1]), box = (x, y, t, cls = 'f-paper ink', w = W) => V.rect(x, y, w, H, cls) + V.code(x + w / 2, y + 17, t, '', { a: 'middle', size: 11 }); o += V.text(22, 56, 'Z', 'b', { size: 12 }) + box(42, 39, mem.say(c1)); [[p1, 88], [p2, 148]].forEach(([p, y], i) => { o += [0, 1].map((k) => V.text(118 + k * W + 3, y - 4, p + k, 'mut', { size: 10 }) + box(118 + k * W, y, mem.say(mem.cells[p + k]), i ? 'f-fill2 ink' : 'f-paper ink')).join(''); });
+    o += V.path(`M71,65 V101 H116`, 'acc', { arrow: 'ara', sw: 1.5 }) + V.path(`M${118 + W * 1.5},114 v12 H${118 + W / 2} V146`, 'acc', { arrow: 'ara', sw: 1.5 });
+    const names = ['H', 'T', 'L', 'R'], slot = (s) => { if (!s) return 'unbound'; const [t, e] = s; return t.type === 'cmp' && e ? null : L.show(t); }, X = 356, Wd = 74; if (b.slots.length !== 9 || b.slots[0][1] !== 1 || b.slots[4][1] !== 5) throw new Error('unexpected slots');
+    o += V.text(290, 38, 'the stored clause', 'mut') + V.code(290, 57, 'append([H|T], L,') + V.rect(408, 42, 48, 21, 'f-sel ink') + V.code(414, 57, '[H|R]', 'b') + V.code(458, 57, ') :- append(T, L, R).');
+    o += V.text(290, 105, 'Z', 'b', { size: 12 }) + V.rect(306, 88, 15, H, 'f-paper ink') + V.rect(321, 88, 15, H, 'f-paper ink'); const row = (y, from) => names.map((n, i) => { const x = X + i * Wd, t = slot(b.slots[from + i]); return V.text(x + 3, y - 4, n, 'mut', { size: 10 }) + (t !== null ? box(x, y, t, from > 4 ? 'f-fill2 ink' : 'f-paper ink', Wd) : V.rect(x, y, Wd / 2, H, 'f-paper ink') + V.rect(x + Wd / 2, y, Wd / 2, H, 'f-paper ink')); }).join('');
+    o += row(88, 1) + row(148, 5) + V.path('M313,88 V72 H428 V65', 'acc', { arrow: 'ara', sw: 1.5 }) + V.path('M336,101 H354', 'acc', { arrow: 'ara', sw: 1.5 }); const rx = X + 3 * Wd; o += V.path(`M${rx + Wd / 4},88 V72 H448 V65`, 'ink', { arrow: true }) + V.path(`M${rx + Wd * .75},114 v12 H${X + 20} V146`, 'acc', { arrow: 'ara', sw: 1.5 });
+    return V.svg(204, o + V.text(118, 194, 'each pair is two cells', 'mut') + V.text(X, 194, 'each row holds the four variables of one use', 'mut'));
+  },
+  cellsClause: () => {
+    const c = C.store(L.parseProgram(APP6)[1]), mem = new C.Memory(), base = 30; mem.reserve(base); mem.copy(c.cells); const X = 22; let o = V.text(X, 18, 'append([H|T], L, [H|R]) :- append(T, L, R).', 'mono b', { size: 12.5 });
+    const wide = 58, slim = (636 - 2 * wide) / 12, fun = (i) => i === 0 || i === 10, left = (i) => X + (i > 0 ? wide + (i - 1) * slim : 0) + (i > 10 ? wide - slim : 0);
+    const row = (y, title, get, off) => { o += V.label(X, y, title); c.cells.forEach((_, i) => { const x = left(i), w = fun(i) ? wide : slim, hole = i === c.hole, moved = off && C.isAddress(c.cells[i]) && !hole; o += V.rect(x, y + 22, w, 26, hole ? 'f-fill2 ink' : moved ? 'f-sel ink' : 'f-paper ink') + V.text(x + 3, y + 18, i + off, 'mut', { size: 10 }) + V.code(x + w / 2, y + 39, hole ? 'rest' : fun(i) ? 'append/3' : mem.say(get(i)), hole ? 'b' : '', { a: 'middle', size: 10 }); }); };
+    const heads = (y, d) => { const t = (x, n, q) => { o += V.text(x, y, n, 'mut') + V.rect(x + 30, y - 13, 50, 18, 'f-paper ink') + V.code(x + 55, y, mem.say(q), '', { a: 'middle', size: 10.5 }); }; t(490, 'head', C.shift(c.head, d)); t(578, 'body', C.shift(c.body, d)); }; heads(43, 0); heads(111, base);
+    row(44, 'stored once, with addresses that start at 0', (i) => c.cells[i], 0); row(112, 'copied to a heap whose top was 30', (i) => mem.cells[base + i], base); return V.svg(172, o);
+  },
+  cellsHeight: () => {
+    const F = C.trace(CLOTHES6, 'outfit(S,T)', { answers: 9 }).frames, n = F.length - 1, X = (i) => 62 + i * 34, H = 118, Y = 28, k = H / 30; let o = V.label(20, 16, 'cells in use');
+    for (const t of [0, 10, 20, 30]) o += V.line(X(0) - 16, Y + H - t * k, X(n) + 16, Y + H - t * k, t ? 'hair' : 'ink') + V.text(X(0) - 22, Y + H - t * k + 4, t, 'mut', { a: 'end', size: 10 });
+    F.forEach((q, i) => { if (q.was) o += V.rect(X(i) - 12, Y + H - q.was * k, 24, (q.was - q.top) * k, 'f-paper mut dash'); o += V.rect(X(i) - 12, Y + H - q.top * k, 24, q.top * k, 'f-ink') + V.text(X(i), Y + H - 7, q.top, 'f-paper b', { a: 'middle', size: 10 }); q.choices.forEach((c) => { o += V.line(X(i) - 14, Y + H - c.top * k, X(i) + 14, Y + H - c.top * k, 'acc', { sw: 2 }); }); o += V.text(X(i), Y + H + 14, i, 'mut', { a: 'middle', size: 10 }); if (q.event === 'answer') o += V.text(X(i), Y + H + 28, 'found', 'b', { a: 'middle', size: 10 }); if (q.event === 'fail' || q.event === 'resume') o += V.text(X(i), Y + H + 28, 'back', '', { a: 'middle', size: 10 }); if (q.event === 'end') o += V.text(X(i), Y + H + 28, 'end', '', { a: 'middle', size: 10 }); });
+    return V.svg(Y + H + 38, o + V.text(20, Y + H + 14, 'step', 'mut', { size: 10 }));
+  },
+  cellsBefore: () => ['query                  head attempts   objects   per attempt', ...WORK.map(([n, p, q]) => { const a = C.countObjects(p, q); return n.padEnd(23) + f(a.attempts, 13) + f(a.total, 10) + (a.total / a.attempts).toFixed(1).padStart(14); })].join('\n'),
+  cellsAfter: () => ['                        objects of   objects on     cells   most cells', 'query                    Chapter 3        cells   written       in use', ...WORK.map(([n, p, q]) => { const a = C.countObjects(p, q), b = C.countCells(p, q); return n.padEnd(24) + f(a.total, 10) + f(b.choices, 13) + f(b.written, 10) + f(b.peak, 13); })].join('\n'),
+  cellsUnifyRun: () => {
+    const mem = new C.Memory(), vars = new Map(), [a, b] = L.parseTerm("'='(p(X, f(X, Y)), p(g(Z), f(W, W)))").term.args; mem.names = new Map(); const x = mem.build(a, vars), y = mem.build(b, vars), out = [], hold = [], show = (n) => Array.from(mem.cells.subarray(0, n)).map((c, i) => `${i}: ${mem.say(c)}`);
+    const cells = show(mem.top), n = mem.top; mem.log = (p, q) => hold.push([p, q, mem.cells.slice(0, n)]); mem.unify(x, y); const end = mem.cells.slice(0, n);
+    for (let i = 0; i < cells.length; i += 7) out.push(cells.slice(i, i + 7).map((c) => c.padEnd(12)).join('').trimEnd()); out.push('', 'step  pair, dereferenced    what happens'); hold.forEach(([p, q, was], i) => { const now = hold[i + 1] ? hold[i + 1][2] : end, k = [...now.keys()].find((j) => now[j] !== was[j]); out.push(`${String(i + 1).padEnd(6)}${`${mem.say(p)}, ${mem.say(q)}`.padEnd(22)}${k !== undefined ? `cell ${k} becomes ${mem.say(now[k])}` : p === q ? 'equal already' : 'same functor: the pairs of arguments go on the stack'}`); }); out.push('', `both terms: ${mem.show(x)}`); return out.join('\n');
+  },
+};

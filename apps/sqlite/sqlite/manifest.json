@@ -1,0 +1,55 @@
+{
+ "name": "sqlite",
+ "rung": 5,
+ "title": "SQLite, as apps/sqlite builds it",
+ "version": "3.54.1",
+ "licence": "public domain",
+ "homepage": "https://sqlite.org",
+ "archives": [
+  {
+   "url": "https://sqlite.org/2026/sqlite-amalgamation-3540100.zip",
+   "sha256": "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9"
+  }
+ ],
+ "root": "sqlite-amalgamation-3540100",
+ "patches": [
+  "ours:ctk-sqlite.patch"
+ ],
+ "include": [
+  "."
+ ],
+ "defines": {
+  "SQLITE_OS_OTHER": "1",
+  "SQLITE_THREADSAFE": "0",
+  "SQLITE_TEMP_STORE": "3",
+  "SQLITE_DQS": "0",
+  "SQLITE_DEFAULT_MEMSTATUS": "0",
+  "SQLITE_OMIT_LOAD_EXTENSION": "1",
+  "SQLITE_OMIT_DEPRECATED": "1",
+  "SQLITE_OMIT_PROGRESS_CALLBACK": "1",
+  "SQLITE_OMIT_SHARED_CACHE": "1"
+ },
+ "programs": [
+  {
+   "name": "sqlite",
+   "sources": [
+    "ours:../c/ctk-sqlite.c",
+    "ours:../c/ctk-sqlite-vfs.c"
+   ],
+   "stackSize": 1048576,
+   "runs": [
+    {
+     "name": "none",
+     "check": {
+      "exit": 0
+     }
+    }
+   ]
+  }
+ ],
+ "notes": [
+  "The archive and its sha256 are apps/c/realworld/sqlite's (rung 5 there). apps/sqlite reads this manifest with apps/c's loadProject and fetchProject and builds the module itself (src/build.ts). The run is there because loadProject requires one.",
+  "c/ctk-sqlite.c includes sqlite3.c, so the entry points are in its translation unit. The patch adds one operation to the interpreter. Databases and temporary B-trees live in memory (c/ctk-sqlite-vfs.c, SQLITE_TEMP_STORE=3).",
+  "SQLite's planner has large stack frames. 64 KiB of shadow stack is not enough for a join of three tables with a recursive table expression: it overflows into the static data without a trap."
+ ]
+}

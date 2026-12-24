@@ -1,0 +1,7 @@
+# Tasks
+
+- [x] Separate portable replay and passive decision reads from the worker.
+- [x] Reconstruct recorded stops and fork one reply on a fresh engine.
+- [x] Export a self-contained inspector with recordings and portable replay.
+- [x] Verify the bundle, browser interactions and both checks modes.
+- [x] Document use, scope and the Courier PR receipt.

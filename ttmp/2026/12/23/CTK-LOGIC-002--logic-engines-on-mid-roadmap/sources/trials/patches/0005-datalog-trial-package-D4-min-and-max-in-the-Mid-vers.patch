@@ -1,0 +1,140 @@
+From 073a9df1767c3dc266627fab086ca881c4988ee8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 04:24:50 +0000
+Subject: [PATCH 05/11] datalog trial, package D4: min and max in the Mid
+ version
+
+A better row is appended and the old one is marked as dead. Integers have odd words now.
+Guide, Section 7. Not covered: an update that improves a value which a later group has read.
+---
+ apps/datalog/src/mid.ts | 49 ++++++++++++++++++++++++++++++++---------
+ 1 file changed, 38 insertions(+), 11 deletions(-)
+
+diff --git a/apps/datalog/src/mid.ts b/apps/datalog/src/mid.ts
+index 2663ebc1..aed01d1a 100644
+--- a/apps/datalog/src/mid.ts
++++ b/apps/datalog/src/mid.ts
+@@ -19,7 +19,7 @@ import type { Row, Value } from './parser.ts';
+ import { tupleKey } from './relation.ts';
+ 
+ interface Index { columns: readonly number[]; heads: number; next: number }
+-interface Table { id: number; arity: number; rows: number; slots: number; indexes: Map<string, Index>; insert: number; has: number }
++interface Table { merge?: 'min' | 'max' | undefined; dead: number; id: number; arity: number; rows: number; slots: number; indexes: Map<string, Index>; insert: number; has: number }
+ const access = { offset: 0, align: 2 };
+ 
+ class Emit extends MidControl {
+@@ -46,9 +46,9 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+   const mask = 2 * capacity - 1;
+   let end = 65536;
+   const take = (words: number) => { const at = end; end += 4 * words; return at; };
+-  // four marks for each relation: lo, hi, n, and where the batch began
+-  const lo = (id: number) => 4 * id, hi = (id: number) => 4 * id + 1, count = (id: number) => 4 * id + 2, start = (id: number) => 4 * id + 3;
+-  const tables: Table[] = bound.predicates.map(({ id, arity }) => ({ id, arity, rows: take(capacity * arity), slots: take(2 * capacity), indexes: new Map(), insert: 0, has: 0 }));
++  // five marks for each relation: lo, hi, n, where the batch began, and the number of rows that better ones have replaced
++  const lo = (id: number) => 5 * id, hi = (id: number) => 5 * id + 1, count = (id: number) => 5 * id + 2, start = (id: number) => 5 * id + 3, gone = (id: number) => 5 * id + 4;
++  const tables: Table[] = bound.predicates.map(({ id, arity, merge }) => ({ id, arity, merge, dead: merge ? take(capacity) : 0, rows: take(capacity * arity), slots: take(2 * capacity), indexes: new Map(), insert: 0, has: 0 }));
+   const used = plans.flatMap(s => s.variants);
+   for (const { steps } of used) for (const { atom, key } of steps) {
+     const t = tables[atom.predicate.id];
+@@ -58,10 +58,16 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+   if (pages > 65536) throw Error(`${tables.length} relations with ${capacity} rows each need more than 4 GB: ask for fewer rows`);
+   const p = mid.program({
+     mems: [{ limits: { min: pages, max: pages } }], exports: [{ name: 'memory', kind: 'memory', index: 0 }],
+-    globals: Array.from({ length: 4 * tables.length }, () => ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: 0 }] })) as any,
++    globals: Array.from({ length: 5 * tables.length }, () => ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: 0 }] })) as any,
+   });
+   const numbers = new Map<string, number>(), values: Value[] = [];
+-  const number = (v: Value) => { const k = tupleKey([v]); let n = numbers.get(k); if (n === undefined) { numbers.set(k, n = values.length); values.push(v); } return n; };
++  // An integer is its own number, shifted and odd. Everything else gets an even one.
++  const number = (v: Value) => {
++    if (typeof v === 'bigint') { if (v !== BigInt.asIntN(31, v)) throw Error(`${v}: only 31-bit integers here`); return Number(v) << 1 | 1; }
++    return 2 * place(v);
++  };
++  const decode = (n: number): Value => n & 1 ? BigInt(n >> 1) : values[n >> 1];
++  const place = (v: Value) => { const k = tupleKey([v]); let n = numbers.get(k); if (n === undefined) { numbers.set(k, n = values.length); values.push(v); } return n; };
+ 
+   // insert(row) -> 1 if it is new. Slots hold row numbers from 1, so that empty memory is an empty table.
+   // The names of functions that belong to a relation contain a space. So none is `memory` or `evaluate`, which a relation may be called.
+@@ -70,12 +76,22 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+     t.insert = p.declare(name, Array(t.arity).fill('i32'), ['i32']);
+     p.define(t.insert, (b: AnyBuilder, ...xs: V[]) => {
+       const c = new Emit(b), probe = c.label('probe', ['i32'], true), known = c.label('known'), fresh = c.label('fresh'), other = c.label('other');
+-      c.goto(probe, c.hash(xs, mask));
++      // A merging relation has one row for each key, all columns but the last. `slots` leads to the newest.
++      const keys = t.merge ? xs.slice(0, -1) : xs, value = xs.at(-1)!;
++      if (t.merge) { const no = c.label('no_number'), ok = c.label('number'); c.branch(b['i32.and'](value, c.i(1)), ok, no); c.bind(no); b.unreachable(); c.bind(ok); }
++      c.goto(probe, c.hash(keys, mask));
+       const [h] = c.bind(probe), slot = c.word(t.slots, h), r = c.load(slot);
+       c.branchOut(b['i32.eqz'](r), fresh);
+       const row = c.add(b['i32.mul'](c.add(r, -1), c.i(4 * t.arity)), t.rows);
+-      xs.forEach((x, k) => c.branchOut(b['i32.ne'](c.load(c.add(row, 4 * k)), x), other));
+-      c.goto(known);
++      keys.forEach((x, k) => c.branchOut(b['i32.ne'](c.load(c.add(row, 4 * k)), x), other));
++      if (t.merge) {
++        const better = c.label('better');
++        c.branch(b[t.merge === 'min' ? 'i32.lt_s' : 'i32.gt_s'](value, c.load(c.add(row, 4 * keys.length))), better, known);
++        c.bind(better);
++        c.store(c.word(t.dead, c.add(r, -1)), c.i(1));
++        c.set(gone(t.id), c.add(c.get(gone(t.id)), 1));
++        c.goto(fresh);
++      } else c.goto(known);
+       c.bind(other);
+       c.goto(probe, b['i32.and'](c.add(h, 1), c.i(mask)));
+       c.seal(probe);
+@@ -126,10 +142,17 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+     rules.set(plan, f);
+     p.define(f, b => {
+       const c = new Emit(b), slots: V[] = [];
++      let wrong: Label | undefined;
+       const read = (op: Operand): V => typeof op === 'number' ? slots[op] : c.i(number(op));
+       const test = (absent: Plan['absent'], otherwise: Label) => { for (const a of absent) c.branchOut(b.call(...a.args.map(read), { func: tables[a.predicate.id].has, ty: 'i32' }), otherwise); };
+       const step = (k: number) => {
+         if (k === plan.steps.length) {
++          const { set } = plan.rule;
++          if (set) {                                      // odd numbers: the sum of two is one too much
++            const [first, ...others] = set.sum.map(read), bad = wrong ??= c.label('no_sum');
++            c.branchOut(b['i32.eqz'](b['i32.and'](set.sum.map(read).reduce((x, y) => b['i32.and'](x, y)), c.i(1))), bad);
++            slots[set.slot] = others.reduce((x, y) => { const z = c.add(y, -1); c.branchOut(b['i32.add_overflow'](x, z), bad); return b['i32.add'](x, z); }, first);
++          }
+           b.call(...plan.rule.head.args.map(read), { func: tables[plan.rule.head.predicate.id].insert, ty: 'i32' });
+           return;
+         }
+@@ -142,6 +165,7 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+         const [at] = c.bind(loop), r = c.add(at, -1);
+         c.branchOut(b['i32.le_u'](at, from), out);
+         if (index) c.branchOut(b['i32.ge_u'](r, to), skip);              // found in this round: not part of the view yet
++        if (t.merge) c.branchOut(c.load(c.word(t.dead, r)), skip);
+         const row = c.add(b['i32.mul'](r, c.i(4 * t.arity)), t.rows);
+         atom.args.forEach((op, i) => {
+           const x = c.load(c.add(row, 4 * i));
+@@ -161,6 +185,7 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+       c.goto(never);
+       c.bind(never);
+       c.ret();
++      if (wrong) { c.bind(wrong); b.unreachable(); }
+     });
+   }
+ 
+@@ -205,7 +230,7 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+   p.exportFunction('begin', begin);
+   for (const { id, name } of bound.predicates) {
+     const f = p.declare('size of ' + name, [], ['i32']);
+-    p.define(f, b => { const c = new Emit(b); c.ret(c.get(count(id))); });
++    p.define(f, b => { const c = new Emit(b); c.ret(b['i32.sub'](c.get(count(id)), c.get(gone(id)))); });
+     p.exportFunction('size of ' + name, f);
+   }
+   const program: MidProgram = p.finish();
+@@ -216,7 +241,9 @@ export function lower({ bound, plans }: Program, { rows: capacity = 1 << 20 }: L
+     /** the rows of a relation, read from the program's memory */
+     rows(memory: DataView, name: string, size: number): Row[] {
+       const t = tables[bound.predicates.find(q => q.name === name)!.id];
+-      return Array.from({ length: size }, (_, r) => Array.from({ length: t.arity }, (_, k) => values[memory.getInt32(t.rows + 4 * (r * t.arity + k), true)]));
++      const out: Row[] = [];
++      for (let r = 0; out.length < size; r++) if (!t.merge || !memory.getInt32(t.dead + 4 * r, true)) out.push(Array.from({ length: t.arity }, (_, k) => decode(memory.getInt32(t.rows + 4 * (r * t.arity + k), true))));
++      return out;
+     },
+   };
+ }
+-- 
+2.43.0
+

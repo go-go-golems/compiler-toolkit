@@ -1,0 +1,7 @@
+{
+  "name": "@go-go-golems/ctk-seed",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A freestanding capability kernel with a cooperative task machine",
+  "scripts": { "demo": "make run" }
+}

@@ -4,7 +4,7 @@
 
 Each directory is a private npm workspace. Run `npm ci` once at the repository root with Node.js 22.18 or newer. The commands below run from that root. With `npm run … -w apps/name -- file`, the program resolves `file` inside its workspace.
 
-## Seven experiments you can run immediately
+## Eight experiments you can run immediately
 
 Each one prints the intermediate decisions. Open the source next to the output to see which parts of the compiler the example builds.
 
@@ -17,6 +17,7 @@ Each one prints the intermediate decisions. Open the source next to the output t
 | `npm run -s example -w apps/hm` | Follow calls to a polymorphic function through unification, specialization and execution. | [Function instances](hm/src/example.ts) · [Optimize the bytecode with match and Datalog](hm/README.md#reuse-local-slots-with-two-other-compilers) |
 | `npm run -s example -w apps/datalog` | Close a cycle in a graph and remove it. The number of reachable pairs goes from six to sixteen and back. | [Path maintenance](datalog/examples/paths.ts) |
 | `npm run -s example -w apps/match` | Compare the number of discriminant tests under two column choices on every Boolean input. | [Clause selection](match/src/example.ts) |
+| `npm run -s example -w apps/ask` | A SQL query with slow functions stops after twelve answers, is written to a file, and finishes in a second process. | [Saved query](ask/examples/reviews.ts) |
 
 For an interactive version of the image and relational experiments, [build the Workbench](workbench/README.md). Its language laboratory includes Halide and miniKanren alongside Scheme, Common Lisp and Elixir. The JavaScript, Typed and C pages have their own examples.
 
@@ -26,9 +27,10 @@ For an interactive version of the image and relational experiments, [build the W
 | --- | --- | --- |
 | [C](c/README.md) | C11 and GNU extensions through Mid to several targets | [Frontend, linking and lowering](c/src/) |
 | [Common Lisp](common-lisp/README.md) | A live Lisp world with closures, multiple values, object dispatch, verified bytecode and [resumable native code](common-lisp/README.md#selecting-a-second-backend) | [Live counter](common-lisp/examples/counter.lisp) |
-| [Datalog](datalog/README.md) | Positive rules with recursive joins and incremental materialization | [Allocation, store and load analysis](datalog/test/analysis.test.ts) |
+| [Datalog](datalog/README.md) | Recursive rules with negation and best values, and incremental materialization | [Distances](datalog/examples/distances.ts) · [Allocation, store and load analysis](datalog/test/analysis.test.ts) |
 | [Hindley–Milner](hm/README.md) | Rank-one polymorphism, specialization and lexical closures | [Runtime tests](hm/test/runtime.test.ts) |
 | [Pattern matching](match/README.md) | Ordered, guarded clauses over products and recursive variants | [Recursive patterns](match/test/recursive.test.ts) |
+| [Prolog](prolog/README.md) | An experiment: clauses to Mid, compared with the [logic textbook's](../logic/textbook/README.md) engines | [Append, run backwards](prolog/examples/splits.mjs) · [The shape of the code](prolog/README.md#the-shape-of-the-code) |
 | [Elixir](elixir/README.md) | Sequential modules through pattern decisions, Ex IR and Mid | [Source](elixir/examples/demo.ex) or [saved parser output](elixir/examples/demo.json) without an Elixir install |
 | [JavaScript](js/README.md) | JavaScript source and bytecode, with an interpreter and optimizing compiler | [Guided programs](workbench/projects/js/README.md) · [Language coverage and roadmap](js/ROADMAP.md) |
 | [QuickJS](qjs/README.md) | The QuickJS C interpreter and versions specialized for individual functions | [Specialization code](qjs/src/) |
@@ -43,6 +45,7 @@ For an interactive version of the image and relational experiments, [build the W
 | [Game Boy](gb/README.md) | SM83 binary translation to RV32 code images for the ESP32-P4 | [Design notes](gb/docs/) · ROMs are external |
 | [JVM](jvm/README.md) | A verified Java 21 class using the supported integer bytecode subset to Mid | [Separate class file emitter](../packages/jvm/README.md) |
 | [sched_ext](scx/README.md) | Restricted JavaScript scheduling policies through Mid to BPF C and eBPF objects | [Weighted policy](scx/examples/weighted.js) · try the interpreter before building an object |
+| [SQLite](sqlite/README.md) | Datalog rules and SQLite's own plans to bytecode for its virtual machine, or to WebAssembly that the bytecode calls | [One question at every level](sqlite/examples/reach.ts) · SQLite's source is a pinned download |
 | [WebAssembly](wasm/README.md) | Binary modules through decoding, validation and translation to Mid | [Frontend entry points](wasm/src/compile.ts) · [Wasm output](../packages/backend/README.md#run-a-generated-webassembly-function) |
 
 ## Domain-specific compilers
@@ -50,9 +53,11 @@ For an interactive version of the image and relational experiments, [build the W
 | Guide | Compiler question |
 | --- | --- |
 | [Automata](automata/README.md) | Can two recognizers be distinguished by any input word? |
+| [Circuits and audio kernels](circuit/README.md) | How often can each value of a [simulated circuit](circuit/src/example.ts) change, and what is left to compute for every sample? |
 | [Equality saturation](egraph/README.md) | Which equivalent expression should the compiler extract under a given cost model? |
 | [Halide](halide/README.md) | How much temporary storage does a schedule trade for less recomputation? |
 | [miniKanren](minikanren/README.md) | Which checks are necessary for a bounded search to produce the same answers? |
+| [Ask](ask/README.md) | How can SQL with functions that take seconds ask as little as possible, and [stop half way](ask/examples/reviews.ts)? |
 | [Q1 SQL](query/README.md) | How do statistics and join order change the physical plan for [these queries](query/examples/tour.sql)? |
 | [Tix tensors](tensor/README.md) | How does [matrix multiplication](tensor/corpus/matmul.tix) in index notation become a CUDA kernel? |
 

@@ -1,0 +1,15 @@
+| Planted | Tests | that fail | s |
+|---|---:|---|---:|
+| room: copy_term/2 does not ask for room | 2 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 32 |
+| nothing | 6 | none | 36 |
+| room: a walk through two terms does not see the trail | 2 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 19 |
+| room: term_variables/2 does not ask for room | 2 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 37 |
+| room: a walk through one term does not see the trail | 2 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 17 |
+| symbols: a new text is in no bucket | 2 | a name that is made while the program runs is the same atom as everywhere else: `Expected values to be strictly deep-equal:` | 24 |
+| symbols: a new functor is not in the chain of its name | 2 | a name that is made while the program runs is the same atom as everywhere else: `Expected values to be strictly deep-equal:` | 25 |
+| symbols: the names of the program are in no bucket | 2 | atoms and numbers as texts; a name that is made while the program runs is the same atom as everywhere else: `Expected values to be strictly deep-equal:` | 16 |
+| symbols: no room is kept for names that exist | 1 | room: lists that are longer than a chunk may write, in a heap that is too small for much garbage, and full tables of names, texts and terms: `Expected values to be strictly deep-equal:` | 15 |
+| symbols: a new row has no function | 1 | a name that is made while the program runs is the same atom as everywhere else: `Expected values to be strictly deep-equal:` | 26 |
+| order: names before the number of arguments | 1 | the order of terms, and terms that are the same: `Expected values to be strictly deep-equal:` | 26 |
+| order: a list is smaller than every structure | 1 | the order of terms, and terms that are the same: `Expected values to be strictly deep-equal:` | 29 |
+| variables: they keep the marks | 1 | terms and their parts: `Expected values to be strictly deep-equal:` | 25 |

@@ -3,6 +3,7 @@
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { FuncType, MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { tailAdapterSymbol } from '../abi.ts';
+import { CodeTables } from './tables.ts';
 
 export class NativeEntries {
   readonly tails = new Set<number>();
@@ -16,6 +17,8 @@ export class NativeEntries {
   // return address for any successor's stack arguments. Register-only chains
   // don't need any additional space. Streamed functions lack this proof.
   jumps = false;
+  /** with jumps: how an indirect one finds its target (common/tables.ts) */
+  codes: CodeTables | null = null;
   readonly outgoing = new Map<number, number>();
 
   planJumps(m: WasmModule, ir: ModuleOf<MidIR>, integerArgs: number, vectorArgs: number): void {
@@ -34,7 +37,8 @@ export class NativeEntries {
     // on just one edge of a cycle would violate bounded stack usage.
     for (const f of ir.fns) for (const v of f.values()) {
       if (v.kind === 'ref.func' || v.kind.startsWith('table.')) tableAccess = true;
-      if (v.kind !== 'tail.call' && v.kind !== 'tail.call_indirect') continue;
+      const kind: string = v.kind;
+      if (kind !== 'tail.call' && kind !== 'tail.call_indirect' && kind !== 'tail.goto') continue;
       if (v.block?.terminator?.kind !== 'ret') return;
       const direct = v.kind === 'tail.call';
       if (direct && v.attrs.func < this.meta.imports) return;
@@ -64,6 +68,7 @@ export class NativeEntries {
           this.outgoing.set(f.meta.index as number, area);
     }
     this.jumps = true;
+    this.codes = new CodeTables(m, ir);
   }
 
   reference(index: number): void {

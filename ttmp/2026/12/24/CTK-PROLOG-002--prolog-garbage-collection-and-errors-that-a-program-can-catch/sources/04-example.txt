@@ -1,0 +1,215 @@
+
+== one collection
+go(Z) :- swap(p(1, 2), X), swap(X, Y), pick(Y, _, Z).
+swap(p(A, B), p(B, A)).
+pick(Y, K, Z) :- K = tried(Y), Z = r(V), step, end(Y, V).
+pick(_, K, Z) :- K = none, Z = K.
+step.
+end(Y, Y). 
+?- go(Z).
+symbols 65536  heap 131072  env 327680  choice 458752  log 589824  sides 589824  bits 720896  counts 731140  trail 786432  end 1179648  info 1114112
+
+collection 1, before: arguments 0  H heap 17  E env 4  CP pick/3 1.1  B choice 9  TR trail 2
+  heap   0     131133  STR heap 15
+  heap   1         43  functor p/2
+  heap   2         23  integer 1
+  heap   3         39  integer 2
+  heap   4     131093  STR heap 5
+  heap   5         43  functor p/2
+  heap   6         39  integer 2
+  heap   7         23  integer 1
+  heap   8     131109  STR heap 9
+  heap   9         43  functor p/2
+  heap  10         23  integer 1
+  heap  11         39  integer 2
+  heap  12     131125  STR heap 13
+  heap  13       4123  functor tried/1
+  heap  14     131104  REF heap 8
+  heap  15       8219  functor r/1
+  heap  16     131136  REF heap 16
+  env   0          0  slot 0 go/1 1.1
+  env   1          0  slot 0 go/1 1.1
+  env   2     131136  REF heap 16
+  env   3     131104  REF heap 8
+  env   4     327680  REF env 0
+  env   5          5  STR 4
+  choice   0          4  slot 4 $no_more
+  choice   1          0  slot 0 go/1 1.1
+  choice   2          0  slot 0 go/1 1.1
+  choice   3     786432  REF trail 0
+  choice   4     131072  REF heap 0
+  choice   5     327688  REF env 2
+  choice   6     131072  REF heap 0
+  choice   7     131120  REF heap 12
+  choice   8     131104  REF heap 8
+  choice   9          3  atom p
+  choice  10     327680  REF env 0
+  choice  11          5  STR 4
+  choice  12     786432  REF trail 0
+  choice  13     131124  REF heap 13
+  choice  14     327688  REF env 2
+  trail   0     131120  REF heap 12
+  trail   1     131072  REF heap 0
+
+collection 1, after marking and the trail: arguments 0  H heap 17  E env 4  CP pick/3 1.1  B choice 9  TR trail 2
+  heap   0 *      131133  STR heap 15
+  heap   1            43  functor p/2
+  heap   2            23  integer 1
+  heap   3            39  integer 2
+  heap   4        131093  STR heap 5
+  heap   5            43  functor p/2
+  heap   6            39  integer 2
+  heap   7            23  integer 1
+  heap   8 *      131109  STR heap 9
+  heap   9 *          43  functor p/2
+  heap  10 *          23  integer 1
+  heap  11 *          39  integer 2
+  heap  12 *      131120  REF heap 12
+  heap  13          4123  functor tried/1
+  heap  14        131104  REF heap 8
+  heap  15 *        8219  functor r/1
+  heap  16 *      131136  REF heap 16
+  the word of bits: 11001111100000001
+  trail   0          0  slot 0 go/1 1.1
+  trail   1     131072  REF heap 0
+  trail   2     131109  STR heap 9
+  choice points: TR 1
+
+collection 1, after it: arguments 0  H heap 8  E env 4  CP pick/3 1.1  B choice 9  TR trail 1
+  heap   0     131097  STR heap 6
+  heap   1     131081  STR heap 2
+  heap   2         43  functor p/2
+  heap   3         23  integer 1
+  heap   4         39  integer 2
+  heap   5     131092  REF heap 5
+  heap   6       8219  functor r/1
+  heap   7     131100  REF heap 7
+  env   0          0  slot 0 go/1 1.1
+  env   1          0  slot 0 go/1 1.1
+  env   2     131100  REF heap 7
+  env   3     131076  REF heap 1
+  env   4     327680  REF env 0
+  env   5          5  STR 4
+  choice   0          4  slot 4 $no_more
+  choice   1          0  slot 0 go/1 1.1
+  choice   2          0  slot 0 go/1 1.1
+  choice   3     786432  REF trail 0
+  choice   4     131072  REF heap 0
+  choice   5     327688  REF env 2
+  choice   6     131072  REF heap 0
+  choice   7     131092  REF heap 5
+  choice   8     131104  REF heap 8
+  choice   9          3  atom p
+  choice  10     327680  REF env 0
+  choice  11          5  STR 4
+  choice  12     786432  REF trail 0
+  choice  13     131096  REF heap 6
+  choice  14     327688  REF env 2
+  trail   0     131072  REF heap 0
+
+answers r(p(1,2)) ; none
+
+== the table of live words of this program
+  slot  0  record at 1114152  [0, 4, 8, 0]  go/1 1.1
+  slot  1  record at 1114168  [0, 4, 12, 0]  go/1 1.2
+  slot  2  record at 1114152  [0, 4, 8, 0]  pick/3 1.1
+  slot  3  record at 1114136  [12, 8, 12, 0]  pick/3 or 2 #0
+  slot  4  no record                         $no_more
+  slot  5  record at 1114184  [0, 0]  $answer
+
+== the copy of a term that is shared and contains itself: ?- L = [V, f(V, T), f(V, T)], T = g(T), findall(L, true, [_])
+answers 1
+  sides   0     589836  REF sides 3
+  sides   1     589834  LIS sides 2
+  sides   2     589842  LIS sides 4
+  sides   3         19  atom []
+  sides   4     589840  REF sides 4
+  sides   5     589850  LIS sides 6
+  sides   6     589857  STR sides 8
+  sides   7     589870  LIS sides 11
+  sides   8       8235  functor f/2
+  sides   9     589840  REF sides 4
+  sides  10     589877  STR sides 13
+  sides  11     589848  REF sides 6
+  sides  12         19  atom []
+  sides  13      12315  functor g/1
+  sides  14     589877  STR sides 13
+
+== catch/3: the calls, the newest environment, the newest choice point
+
+m(1). m(2). late(X) :- X > 1, throw(late).
+?- catch(m(X), E, true), late(X)
+error late
+  $query/2                     E 0   CP $answer        B 0   trail 0  H 2
+  catch/3                      E 3   CP $query/2 1.1   B 0   trail 0  H 4
+  $catch/4                     E 3   CP $query/2 1.1   B 0   trail 0  H 4
+  call/1                       E 7   CP $catch/4 1.1   B 10  trail 0  H 4
+  $goal/2                      E 7   CP $catch/4 1.1   B 10  trail 0  H 7
+  m/1                          E 7   CP $catch/4 1.1   B 10  trail 0  H 7
+  $catch/4 1.1                 E 7   CP $catch/4 1.1   B 17  trail 1  H 7
+  $query/2 1.1                 E 3   CP $query/2 1.1   B 17  trail 1  H 7
+  late/1                       E 0   CP $answer        B 17  trail 1  H 7
+  m/1 or 2 #0                  E 0   CP $answer        B 17  trail 1  H 7
+  $catch/4 1.1                 E 7   CP $catch/4 1.1   B 10  trail 1  H 7
+  $query/2 1.1                 E 3   CP $query/2 1.1   B 0   trail 1  H 7
+  late/1                       E 0   CP $answer        B 0   trail 1  H 7
+  throw/1                      E 0   CP $answer        B 0   trail 1  H 7
+
+m(1). m(2). bad(2) :- throw(oops). bad(1).
+?- catch((m(X), bad(X), X > 1), E, true)
+_G131072, oops
+  $query/2                     E 0   CP $answer        B 0   trail 0  H 2
+  catch/3                      E 0   CP $answer        B 0   trail 0  H 15
+  $catch/4                     E 0   CP $answer        B 0   trail 0  H 15
+  call/1                       E 4   CP $catch/4 1.1   B 10  trail 0  H 15
+  $goal/2                      E 4   CP $catch/4 1.1   B 10  trail 0  H 24
+  $goal/2                      E 8   CP $goal/2 2.1    B 10  trail 0  H 24
+  m/1                          E 8   CP $goal/2 2.1    B 10  trail 0  H 24
+  $goal/2 2.1                  E 8   CP $goal/2 2.1    B 17  trail 1  H 24
+  $goal/2                      E 4   CP $catch/4 1.1   B 17  trail 1  H 24
+  $goal/2                      E 12  CP $goal/2 2.1    B 17  trail 1  H 24
+  bad/1                        E 12  CP $goal/2 2.1    B 17  trail 1  H 24
+  $goal/2 2.1                  E 12  CP $goal/2 2.1    B 17  trail 1  H 24
+  $goal/2                      E 4   CP $catch/4 1.1   B 17  trail 1  H 24
+  >/2                          E 4   CP $catch/4 1.1   B 17  trail 1  H 24
+  m/1 or 2 #0                  E 4   CP $catch/4 1.1   B 17  trail 1  H 24
+  $goal/2 2.1                  E 8   CP $goal/2 2.1    B 10  trail 1  H 24
+  $goal/2                      E 4   CP $catch/4 1.1   B 10  trail 1  H 24
+  $goal/2                      E 8   CP $goal/2 2.1    B 10  trail 1  H 24
+  bad/1                        E 8   CP $goal/2 2.1    B 10  trail 1  H 24
+  throw/1                      E 8   CP $goal/2 2.1    B 10  trail 1  H 24
+  $catch/4 or 2 #0             E 8   CP $goal/2 2.1    B 10  trail 1  H 15
+  $caught/3                    E 0   CP $answer        B 0   trail 0  H 15
+  $handle/3                    E 0   CP $answer        B 0   trail 0  H 17
+  call/1                       E 0   CP $answer        B 0   trail 1  H 17
+  $goal/2                      E 0   CP $answer        B 0   trail 1  H 20
+  true/0                       E 0   CP $answer        B 0   trail 1  H 20
+
+one(1).
+?- catch(one(X), E, true), throw(late)
+error late
+  $query/2                     E 0   CP $answer        B 0   trail 0  H 2
+  catch/3                      E 2   CP $query/2 1.1   B 0   trail 0  H 4
+  $catch/4                     E 2   CP $query/2 1.1   B 0   trail 0  H 4
+  call/1                       E 6   CP $catch/4 1.1   B 10  trail 0  H 4
+  $goal/2                      E 6   CP $catch/4 1.1   B 10  trail 0  H 7
+  one/1                        E 6   CP $catch/4 1.1   B 10  trail 0  H 7
+  $catch/4 1.1                 E 6   CP $catch/4 1.1   B 10  trail 1  H 7
+  $query/2 1.1                 E 2   CP $query/2 1.1   B 0   trail 1  H 7
+  throw/1                      E 0   CP $answer        B 0   trail 1  H 7
+
+m(1). m(2).
+?- catch(m(X), _, true), !, throw(late)
+error late
+  $query/1                     E 0   CP $answer        B 0   trail 0  H 1
+  catch/3                      E 3   CP $query/1 1.1   B 0   trail 0  H 4
+  $catch/4                     E 3   CP $query/1 1.1   B 0   trail 0  H 4
+  call/1                       E 7   CP $catch/4 1.1   B 10  trail 0  H 4
+  $goal/2                      E 7   CP $catch/4 1.1   B 10  trail 0  H 7
+  m/1                          E 7   CP $catch/4 1.1   B 10  trail 0  H 7
+  $catch/4 1.1                 E 7   CP $catch/4 1.1   B 17  trail 1  H 7
+  $query/1 1.1                 E 3   CP $query/1 1.1   B 17  trail 1  H 7
+  throw/1                      E 0   CP $answer        B 0   trail 1  H 7
+
+== the area behind a call: how many bytes the areas have with the default sizes
+symbols 65536  heap 1114112  env 68222976  choice 85000192  log 101777408  sides 101777408  bits 118554624  counts 121176068  trail 123338752  end 212926464  info 212860928

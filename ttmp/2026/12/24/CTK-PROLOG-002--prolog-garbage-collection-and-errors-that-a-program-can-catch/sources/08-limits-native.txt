@@ -1,0 +1,29 @@
+native
+
+| Program | Outcome | Collections | ms |
+|---|---|---:|---:|
+| a list of a million elements | yes | 9 | 68 |
+| a million pairs with variables | yes | 10 | 127 |
+| a term nested a million deep in its last argument | yes | 10 | 117 |
+| a term nested a million deep in its first argument | yes | 10 | 153 |
+| a copy of a list of a million elements | yes | 8 | 48 |
+| a copy of the term nested a million deep in its first argument | yes | 10 | 123 |
+| a list of 100,000 elements in a heap of 1 MB | yes | 10 | 10 |
+| a list that does not fit | E = resource_error(memory) | 5 | 6 |
+| the same without catch/3 | error error(resource_error(memory),_) | 5 | 5 |
+| environments without an end | E = resource_error(memory) | 0 | 23 |
+| choice points without an end | E = resource_error(memory) | 0 | 10 |
+| garbage before a large findall/3 | yes | 1 | 2 |
+| findall/3 of 10,000 times 1 KB in a heap of 1 MB | E = resource_error(memory) | 1 | 22 |
+| answers beyond the side area | A = _, B = _, C = _, D = _, E = _, F = _, X = resource_error(memory) | 0 | 4 |
+| findall/3 with a term that contains itself | yes | 0 | 1 |
+| throw/1 with a term that contains itself | E = a-a | 0 | 4 |
+| findall/3 whose result is a list that contains itself | E = list | 0 | 2 |
+| a term that is shared 40 times over | yes | 0 | 1 |
+| a goal with a million parts | yes | 9 | 99 |
+| a goal that needs a collection | yes | 1 | 3 |
+| a million steps with a cut | yes | 122 | 23 |
+| a million steps with catch/3 | yes | 244 | 34 |
+| 300,000 steps with throw/1 | yes | 128 | 37 |
+| 300,000 steps with findall/3 | yes | 164 | 53 |
+| 300,000 errors of arithmetic | yes | 347 | 80 |

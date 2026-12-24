@@ -1,8 +1,10 @@
 // Each part of the collector and of catch/3 that could be missing, or done in the wrong order, is left out in a copy of the
 // prototype. How many random programs, and which of the fixed programs below, show it? In the copy that 00-prototype.sh makes:
-//   node --conditions=ctk-source --stack-size=4000 p7/07-planted-mistakes.ts [COUNT] [name]
+//   node --conditions=ctk-source --stack-size=4000 p7/07-planted-mistakes.ts [COUNT] [PART/PARTS]
+// A mistake can make a program run forever. A program that says nothing for 6 seconds is
+// stopped, and counts as one that shows it. After three such programs the rest of the kind is left out: `5 of 9` in the table.
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 type Change = [file: string, from: string, to: string];
@@ -29,6 +31,7 @@ const MISTAKES: [string, Change[]][] = [
   ['HB stays', [['collect.ts', '    c.set(G.hb, c.load(newest, CHOICE.h));\n', '']]],
   ['TR of the choice points stays', [['collect.ts', "      c.store(x, k1, CHOICE.tr);                          // for now: how many entries stay behind it\n", ''], ['collect.ts', "      c.store(x, b['i32.sub'](end, b['i32.shl'](c.load(x, CHOICE.tr), c.i(2))), CHOICE.tr);\n", '']]],
   ['a word of an environment is moved once for each way to it', [['collect.ts', 'c.branch(clear(c, a), move, skip);', 'c.branch(c.i(1), move, skip);']]],
+  ['the heap is tested only where a predicate is called', [['compile.ts', 'if (k > 0 && s.h !== h0) {', 'if (false) {']]],
   // errors
   ['catch/3: the newest choice point of a catch/3 counts, even if it has been left', [['side.ts', "      const [cp, e] = c.bind(loop);\n", "      const [cp, e] = c.bind(loop); void cp;\n"], ['side.ts', 'c.branchOut(c.eq(cp, catcher.slot), here);', 'c.goto(here);']]],
   ['catch/3: its choice point stays when the goal has no other answer', [['compile.ts', "c.bind(last); cut(c, unboxed(c, build(c, s, y))); c.goto(done);", 'c.bind(last); c.goto(done);']]],
@@ -38,8 +41,8 @@ const MISTAKES: [string, Change[]][] = [
   ['a copy leaves its marks in the term', [['side.ts', "    back(c.bind(done)[0]);\n", "    c.bind(done);\n"]]],
   ['arithmetic: an error in a test tries the next clause', [['compile.ts', 'inline(c, s, r, t, next, fail);', 'inline(c, s, r, t, next, next);']]],
 ];
-/** name, program, query, answers. Every program runs with a collection at every call */
-const FIXED: [string, string, string, string, object?][] = [
+/** name, program, query, answers. Every program runs with a collection at every call, compared with the host's, or as its options say */
+const FIXED: [string, string, string, string, { watch?: boolean; [option: string]: unknown }?][] = [
   ['query', 'n.', 'X = f(a), n, n', 'f(a)'],
   ['arguments', 'p(X) :- q(f(X)). q(T) :- r(T). r(f(a)).', 'p(X)', 'a'],
   ['environment', 'p(Y) :- X = f(b), n, X = f(Y). n.', 'p(Y)', 'b'],
@@ -53,7 +56,11 @@ const FIXED: [string, string, string, string, object?][] = [
   ['bound since', 'p(Y) :- X = f(Z), c, Z = k, n, X = f(Y). c. c. n.', 'p(Y)', 'k ; k'],
   ['reset', 'p(X) :- X = 1, n, fail. p(2). n.', 'p(X)', '2'],
   ['reset, seen only from the choice point', 't(Y) :- p(_X, Y). p(X, _) :- X = 1, n, n, fail. p(X, Y) :- X = 2, Y = X. n.', 't(Y)', '2'],
+  ['early reset', 'go(Z) :- swap(p(1, 2), X), swap(X, Y), pick(Y, _, Z). swap(p(A, B), p(B, A)). pick(Y, K, Z) :- K = tried(Y), Z = r(V), step, end(Y, V). pick(_, K, Z) :- K = none, Z = K. step. end(Y, Y).', 'go(Z)', 'r(p(1,2)) ; none'],
+  ['an entry whose choice point is cut', 't(V) :- a, s(W), q(W), n, V = W. s(_). q(V) :- b, V = 1, !. a. a. b. b. n.', 't(V)', '1 ; 1'],
+  ['an entry dropped in front of a choice point', 't(Y) :- a, s(W), q(W), c(Y), n(g(1, 2, 3, 4, 5, 6)). s(_). q(V) :- b, V = 1, !. a. a. b. b. c(1). c(2). n(_).', 't(Y)', '1 ; 2 ; 1 ; 2', { first: 5, collect: true, watch: true }],
   ['long loop with cuts', 'p(1). p(2). f(_, _). l(0) :- !. l(N) :- p(Y), !, f(_, Y), M is N - 1, l(M).', 'l(400000), X = 1', '1', { collect: true }],
+  ['a deep recursion that writes terms while it ends', 'f(0, a) :- !. f(N, X) :- M is N - 1, f(M, Y), X = g(Y, N, N, N, N, N).', 'catch((f(40000, X), X = a), error(E, _), true)', '_, resource_error(memory)', { collect: true, envBytes: 1 << 21 }],
   ['left catch/3', 'm(1). m(2).', 'catch((catch(m(X), _, true), X > 1, throw(late)), E, true)', '_, late'],
   ['catch/3 with two answers', 'm(1). m(2).', 'catch(m(X), _, true)', '1 ; 2'],
   ['catch/3 in a loop', 'l(0) :- !. l(N) :- catch(true, _, true), M is N - 1, l(M).', 'l(100000), X = 1', '1', { collect: true }],
@@ -62,43 +69,65 @@ const FIXED: [string, string, string, string, object?][] = [
   ['a copied term', '', 'X = f(Y), findall(X, true, _), X = f(Z), Z = 1', 'f(1), 1, 1'],
   ['error in a test', 'k(X) :- X > 1, !. k(_).', 'k(a)', 'error error(type_error(evaluable,a/0),_)'],
 ];
-const root = fileURLToPath(new URL('../apps/prolog/', import.meta.url)), [count = '60', only] = process.argv.slice(2);
-if (process.env['PLANTED']) await one(process.env['PLANTED']);
+const root = fileURLToPath(new URL('../apps/prolog/', import.meta.url)), [count = '25', part = '0/1'] = process.argv.slice(2), KINDS = ['plain', 'goals', 'compared', 'fixed'];
+if (process.env['PLANTED']) await one(process.env['PLANTED'], process.argv[2], +process.argv[3], +process.argv[4]);
 else {
-  console.log(`| Left out or changed | Random programs of ${count} without goals as terms | of ${count} with them | the same, each collection compared with the host's | Fixed programs |\n|---|---:|---:|---:|---|`);
+  const [k, parts] = part.split('/').map(Number);
+  if (!k) console.log(`| Left out or changed | Random programs of ${count} without goals as terms | of ${count} with them | the same, each collection compared with the host's | Fixed programs |\n|---|---:|---:|---:|---|`);
   for (const [i, [name, changes]] of MISTAKES.entries()) {
-    if (only && !name.includes(only)) continue;
+    if (i % parts !== k) continue;
     const copy = `${root}planted-${process.pid}-${i}/`;
     for (const dir of ['src', 'test']) cpSync(root + dir, copy + dir, { recursive: true });
     for (const [file, from, to] of changes) { const s = readFileSync(`${copy}src/${file}`, 'utf8'); if (s.split(from).length !== 2) throw Error(`${name}: ${s.split(from).length - 1} times ${from}`); writeFileSync(`${copy}src/${file}`, s.replace(from, () => to)); }
-    const r = spawnSync(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', fileURLToPath(import.meta.url), count], { env: { ...process.env, PLANTED: copy }, encoding: 'utf8', timeout: 600000 });
+    const row: string[] = [];
+    for (const kind of KINDS) {
+      const n = kind === 'fixed' ? FIXED.length : +count, shown: number[] = [];
+      let next = 0;
+      for (let runs = 0; next < n && (runs < 3 || kind === 'fixed'); runs++) next = await run(copy, kind, next, n, shown);
+      row.push(kind === 'fixed' ? shown.map(i => FIXED[i][0]).join(', ') || 'none' : next < n ? `${shown.length} of ${next}` : String(shown.length));
+    }
     rmSync(copy, { recursive: true, force: true });
-    console.log(`| ${name} | ${r.stdout.trim() || `the script stopped: ${r.stderr.slice(0, 300)}`} |`);
+    console.log(`| ${name} | ${row.join(' | ')} |`);
   }
 }
 
-async function one(copy: string) {
-  const { sources, numbers, expected, found, compare, compareGoals } = await import(copy + 'test/random.ts'), { readProgram, compile, engines, answers, Uncaught, readGoal, writeq } = await import(copy + 'src/index.ts'), { conjuncts } = await import(copy + 'src/reader.ts');
-  const same = (xs: string[]) => xs.map(x => x.replace(/^error error\((.*),[^,]*\)$/, 'error error($1)')).join(' ; ');
-  let plain = 0, goals = 0, seen = 0;
-  for (let i = 0; i < +count; i++) try { compare('wasm', 1000 + i, 1, { collect: 'stress' }); } catch { plain++; }
-  const program = sources(numbers(77));
-  for (let i = 0; i < +count; i++) {
-    const p = program(), read = { clauses: readProgram(p.source).clauses, goals: readProgram(`q :- ${p.goal}.`).clauses[0].body }, want = expected(read);
-    if (typeof want === 'string') continue;
-    let got: string[] | string;
-    try { got = found(read, 'wasm', { collect: 'stress' }, false); } catch (e) { got = [String(e)]; }
-    if (typeof got === 'string' ? !/contains itself/.test(got) : same(got) !== same(want)) goals++;
+/** Run the programs from `next` on in a process of their own. The result is the first one that has not run. */
+function run(copy: string, kind: string, next: number, n: number, shown: number[]): Promise<number> {
+  return new Promise(done => {
+    const child = spawn(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', fileURLToPath(import.meta.url), kind, String(next), String(n)], { env: { ...process.env, PLANTED: copy }, stdio: ['ignore', 'pipe', 'ignore'] });
+    const stop = () => child.kill('SIGKILL');
+    let timer = setTimeout(stop, 15000), text = '';
+    child.stdout.on('data', d => { clearTimeout(timer); timer = setTimeout(stop, 6000); text += d; });
+    child.on('close', () => {
+      clearTimeout(timer);
+      for (const line of text.split('\n').slice(0, -1)) { const [i, bad] = line.split(' ').map(Number); if (bad) shown.push(i); next = i + 1; }
+      if (next < n) shown.push(next++);                   // it was stopped, or the process ended in the middle
+      done(next);
+    });
+  });
+}
+
+async function one(copy: string, kind: string, from: number, to: number) {
+  const { sources, numbers, expected, found, compare, compareGoals } = await import(copy + 'test/random.ts'), { readProgram, compile, engines, answers, Uncaught, readGoal, writeq } = await import(copy + 'src/index.ts'), { conjuncts } = await import(copy + 'src/reader.ts'), { watched } = await import(copy + 'test/collector.ts');
+  const same = (xs: string[]) => xs.map(x => x.replace(/^error error\((.*),[^,]*\)$/, 'error error($1)')).join(' ; '), stress = { collect: 'stress' };
+  const fails = (f: () => void) => { try { f(); return false; } catch { return true; } }, program = sources(numbers(77));
+  for (let i = 0; i < to; i++) {
+    const p = kind === 'goals' ? program() : undefined;
+    if (i < from) continue;
+    const bad = kind === 'plain' ? fails(() => compare('wasm', 1000 + i, 1, stress)) : kind === 'compared' ? fails(() => compareGoals('wasm', 1000 + i, 1, { ...stress, watch: true })) : kind === 'fixed' ? fixed(FIXED[i]) : (() => {
+      const read = { clauses: readProgram(p!.source).clauses, goals: readProgram(`q :- ${p!.goal}.`).clauses[0].body }, want = expected(read);
+      if (typeof want === 'string') return false;
+      try { const got = found(read, 'wasm', stress, false); return typeof got === 'string' ? !/contains itself/.test(got) : same(got) !== same(want); } catch { return true; }
+    })();
+    console.log(`${i} ${+bad}`);
   }
-  for (let i = 0; i < +count; i++) try { compareGoals('wasm', 1000 + i, 1, { collect: 'stress', watch: true }); } catch { seen++; }
-  const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, sideBytes: 1 << 18, collect: 'stress' }, shown: string[] = [];
-  for (const [name, p, q, want, options] of FIXED) {
+  function fixed([, p, q, want, options]: typeof FIXED[number]): boolean {
+    const small = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, sideBytes: 1 << 18, ...stress };
     let got: string;
     try {
-      const c = compile(readProgram(p).clauses, conjuncts(readGoal(q)), { ...small, ...options }), e = engines.wasm(c.program, c.at.end);
-      try { got = answers(c, e, 9).map((ts: any[]) => ts.map(t => writeq(t)).join(', ').replace(/_G\d+/g, '_')).join(' ; '); } catch (x) { got = x instanceof Uncaught ? 'error ' + writeq(x.term).replace(/_G\d+/g, '_') : String(x); }
+      const c = compile(readProgram(p).clauses, conjuncts(readGoal(q)), { ...small, watch: !options, ...options }), e = options && !options.watch ? engines.wasm(c.program, c.at.end) : watched(c), show = (all: any[][]) => all.map(ts => ts.map(t => writeq(t)).join(', ').replace(/_G\d+/g, '_'));
+      try { got = show(answers(c, e, 9)).join(' ; '); } catch (x) { got = x instanceof Uncaught ? [...show((x as any).found), 'error ' + show([[(x as any).term]])[0]].join(' ; ') : String(x); }
     } catch (e) { got = String(e); }
-    if (got !== want) shown.push(name);
+    return got !== want;
   }
-  console.log(`${plain} | ${goals} | ${seen} | ${shown.join(', ') || 'none'}`);
 }

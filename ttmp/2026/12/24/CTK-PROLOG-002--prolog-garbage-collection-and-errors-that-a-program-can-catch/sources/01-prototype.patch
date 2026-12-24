@@ -48,7 +48,7 @@ index 05c1731..c8c249d 100644
  /** Can the term be run as a goal? A number inside a control construct is found here, a variable is a goal for later. */
 diff --git a/apps/prolog/src/collect.ts b/apps/prolog/src/collect.ts
 new file mode 100644
-index 0000000..a2b9707
+index 0000000..dc39a64
 --- /dev/null
 +++ b/apps/prolog/src/collect.ts
 @@ -0,0 +1,277 @@
@@ -210,7 +210,7 @@ index 0000000..a2b9707
 +  define(collect, (c, n) => {
 +    const { b } = c, zero = c.i(0), top = c.get(G.h), newest = c.get(G.b), args = c.i(at.args), argsEnd = c.add(args, b['i32.shl'](n, c.i(2)));
 +    const e8 = c.add(c.get(G.e), ENV.size), be = c.load(newest, CHOICE.env), envTop = b.select(e8, be, b['i32.gt_u'](e8, be));
-+    const show = (phase: number) => { if (watch !== undefined) c.call(watch, c.i(phase), n, c.get(G.e), c.get(G.cp), c.get(G.b), c.get(G.tr)); };
++    const show = (phase: number) => { if (watch !== undefined) c.call(watch, c.i(phase), n, c.get(G.e), c.get(G.cp), c.get(G.b), c.get(G.tr), c.get(G.hb)); };
 +    /** the bit word for an address */
 +    const word = (a: V) => c.add(b['i32.shl'](b['i32.shr_u'](c.add(a, -at.heap), c.i(7)), c.i(2)), at.bits);
 +    const last = word(top);
@@ -330,10 +330,10 @@ index 0000000..a2b9707
 +}
 +const POISON = 0x7ffffffc;                                // a reference far outside of the memory
 diff --git a/apps/prolog/src/compile.ts b/apps/prolog/src/compile.ts
-index 5474a48..b341fb5 100644
+index 5474a48..ae3c996 100644
 --- a/apps/prolog/src/compile.ts
 +++ b/apps/prolog/src/compile.ts
-@@ -12,8 +12,10 @@ import { verifyMid } from '@go-go-golems/ctk-mid';
+@@ -12,15 +12,18 @@ import { verifyMid } from '@go-go-golems/ctk-mid';
  import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
  import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
  import type { Clause, Term, Var } from './cells.ts';
@@ -345,9 +345,10 @@ index 5474a48..b341fb5 100644
  import { SourceError } from './errors.ts';
  import { arityOf, goals as goalFunctions, SYM, table } from './goals.ts';
  import type { Goals } from './goals.ts';
-@@ -21,6 +23,7 @@ import { BOUND } from './library.ts';
+ import { BOUND } from './library.ts';
  import { link, split } from './link.ts';
- import { areas, boxed, CHOICE, Emit, ENV, G, integer, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
+-import { areas, boxed, CHOICE, Emit, ENV, G, integer, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
++import { areas, boxed, CHOICE, CLAUSE, Emit, ENV, G, integer, MARGIN, modulo, NOTE, program, unboxed } from './machine.ts';
  import type { Options } from './machine.ts';
 +import { side } from './side.ts';
  
@@ -368,9 +369,12 @@ index 5474a48..b341fb5 100644
    const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
    /** A transfer on RV32 has eight registers for its arguments. The arguments of a predicate that are left go through memory. */
    const most = 8 - head.length;
-@@ -69,7 +72,6 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+@@ -67,9 +70,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+   function prepare(c: Clause, n: number): Rule {
+     const terms = [c.head, ...c.body], words = terms.reduce((n, t) => n + cells(t), new Set(terms.flatMap(t => [...vars(t)])).size);
      try {
-       if (4 * words > MARGIN) throw new SourceError(`a clause of ${keyOf(c.head)} can write ${words} cells: more than the heap test keeps free`);
+-      if (4 * words > MARGIN) throw new SourceError(`a clause of ${keyOf(c.head)} can write ${words} cells: more than the heap test keeps free`);
++      if (4 * words > CLAUSE) throw new SourceError(`a clause of ${keyOf(c.head)} can write ${words} cells: more than the heap test keeps free`);
        for (const t of terms.flatMap(args)) for (const x of parts(t)) if (x.type === 'con') constant(x); else if (x.type === 'cmp') functor(x);
 -      checkArithmetic(c);
      } catch (e) { throw e instanceof SourceError && c.at ? new SourceError(e.message, c.at) : e; }
@@ -568,12 +572,12 @@ index 5474a48..b341fb5 100644
    /** `$add`: the goal f with more arguments. What is no goal stays as it is, and call/1 finds the error. */
    function add(c: Emit, s: At, r: Rule, result: Term, [f, ...more]: Term[], fail: Label) {
      const { b } = c, xs = more.map(t => build(c, s, t)), x = c.deref(build(c, s, f)), h = s.h, k = c.i(more.length);
-@@ -319,19 +405,12 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+@@ -319,25 +405,18 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
  
    /** the goals of chunk k from number `from` on, and the transfer at its end */
    function body(c: Emit, s: At, r: Rule, k: number, fail: Label, full: Label, from = 0) {
 -    const chunk = r.chunks[k], last = k === r.chunks.length - 1, wrong = c.cold(() => c.label('error'));
-+    const chunk = r.chunks[k], last = k === r.chunks.length - 1;
++    const chunk = r.chunks[k], last = k === r.chunks.length - 1, h0 = s.h;
      const goal = chunk.at(-1), call = goal && isCall(goal) ? goal : undefined;
 -    const end = () => { c.bind(wrong); c.b.unreachable(); };
      for (const g of (call ? chunk.slice(0, -1) : chunk).slice(from)) {
@@ -592,7 +596,37 @@ index 5474a48..b341fb5 100644
      }
      const xs = args(call ?? { type: 'con', value: '' }).map(a => build(c, s, a));
      if (!last) {
-@@ -359,10 +438,15 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+       if (k === 0) {                                      // the environment is made as late as possible
+         const e = c.add(room(c), 4 * r.size);
+-        c.branchOut(c.b['i32.gt_u'](e, c.i(at.choice - MARGIN)), full);
++        c.branchOut(c.b['i32.gt_u'](e, c.i(at.choice - CLAUSE)), full);
+         c.store(e, c.get(G.e), ENV.prev);
+         c.store(e, c.get(G.cp), ENV.cp);
+         c.set(G.e, e);
+@@ -353,16 +432,37 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+       c.set(G.e, c.load(e, ENV.prev));
+     }
+     if (!threaded) c.set(G.h, s.h);
+-    if (!call) jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
++    if (!call) {
++      // Many clauses can end one after the other without a call between them. So one that went on behind a call tests the heap for
++      // the cells that it has written. The code at CP is then entered like a predicate without arguments.
++      if (k > 0 && s.h !== h0) {
++        const h = s.h, slow = c.cold(() => c.label('collect'));
++        c.branchOut(c.b['i32.gt_u'](h, collect ? c.get(G.max) : c.i(at.env - MARGIN)), slow);
++        cold.push(() => {
++          c.bind(slow);
++          if (!collect) return c.goto(full);
++          if (threaded) c.set(G.h, h);
++          c.need(c.call(reclaim, c.i(0)), fail);
++          if (collect === 'stress') c.set(G.max, c.i(0));
++          jumpTo(c, c.get(G.cp), contSig, ...lead(c.get(G.h)));
++        });
++      }
++      jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
++    }
+     else if (keyOf(call) === '$run/1') {
+       const goal = c.deref(xs[0]);
        c.set(G.goal, goal);
        jumpTo(c, c.load(c.call(lib.row, goal), SYM.slot), contSig, ...lead(s.h));
      } else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...given(c, xs));
@@ -609,7 +643,7 @@ index 5474a48..b341fb5 100644
      define(p.index(continuation(pred, r, k)), (c, fail, full, params) => {
        const e = c.get(G.e), b0 = r.level === undefined ? c.i(0) : c.load(e, -4 * (r.level + 1));
        const s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(), b0 };
-@@ -404,13 +488,11 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+@@ -404,13 +504,11 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
        const heads = (fail: Label) => args(r.head).forEach((t, k) => match(c, s, r, t, xs[k], fail, k === 0 ? known : undefined));
        stored = new Set();
        if (g) {
@@ -626,7 +660,16 @@ index 5474a48..b341fb5 100644
          if (g === 1) return;                              // no test in front of the cut: the others are never tried
          c.bind(next);
          continue;
-@@ -444,6 +526,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+@@ -426,7 +524,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+   }
+   function save(c: Emit, { pred, xs, h }: Call, alt: V, full: Label) {
+     const b = c.add(c.get(G.b), CHOICE.size + 4 * pred.arity), env = room(c);
+-    c.branchOut(c.b['i32.gt_u'](b, c.i(at.log - MARGIN)), full);
++    c.branchOut(c.b['i32.gt_u'](b, c.i(at.log - CLAUSE)), full);
+     xs.forEach((x, k) => c.store(b, x, -4 * (k + 1)));
+     c.store(b, alt, CHOICE.alt);
+     c.store(b, c.get(G.e), CHOICE.e);
+@@ -444,6 +542,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
      if (slot !== undefined) return slot;
      const name = `${pred.key} or ${rules.map(r => r.n + 1)} #${pred.retries.size}`, func = p.declare(name, [], ['i32']);
      pred.retries.set(key, slot = p.tableIndex(name));
@@ -634,7 +677,7 @@ index 5474a48..b341fb5 100644
      later.push(() => define(func, (c, fail, full) => {
        const b = c.get(G.b), h = c.load(b, CHOICE.h), size = CHOICE.size + 4 * pred.arity;
        c.set(G.e, c.load(b, CHOICE.e));
-@@ -461,7 +544,19 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+@@ -461,7 +560,19 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
        const [h, ...xs] = threaded ? params : [c.get(G.h), ...params], b0 = c.get(G.b), { rules } = pred;
        for (let k = most; k < pred.arity; k++) xs.push(c.load(c.i(at.args), 4 * (k - most)));
        // One test for each call. A collection, woken goals and an interrupt can all enter here (Chapters 10 and 11).
@@ -655,7 +698,7 @@ index 5474a48..b341fb5 100644
        const firsts = rules.map(r => args(r.head)[0]);
        const go = (known?: Known) => choose(c, rules.filter(r => fits(r, known)), { pred, xs, known, h, b0 }, false, fail, full);
        if (!index || rules.length < 2 || !pred.arity || firsts.every(t => t.type === 'var')) return go();
-@@ -501,7 +596,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+@@ -501,7 +612,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
    // -------------------------------------------------------------------------------------------------- the host's side
    const answer = p.declare('$answer', [...head], ['i32']), noMore = p.declare('$no_more', [], ['i32']);
    p.define(answer, (b, h) => { const c = new Emit(b, rt); if (threaded) c.set(G.h, h); c.ret(c.i(1)); });
@@ -664,7 +707,7 @@ index 5474a48..b341fb5 100644
    const exported = (name: string, params: 'i32'[], body: (c: Emit, ...xs: V[]) => V) => {
      const f = p.declare(name, params, ['i32']);
      p.define(f, (b, ...xs) => { const c = new Emit(b, rt); c.ret(body(c, ...xs)); });
-@@ -514,6 +609,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+@@ -514,6 +625,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
        c.store(bottom, c.i(x), offset);
      for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
      if (trace) c.store(c.i(at.noted), c.i(at.log));
@@ -673,7 +716,7 @@ index 5474a48..b341fb5 100644
      for (const x of xs) c.store(x, x);
      c.set(G.h, h);
      return c.call(preds.get('$query/' + query.length)!.func, ...lead(h), ...given(c, xs));
-@@ -532,7 +629,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
+@@ -532,7 +645,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
      return sum;
    });
  
@@ -906,7 +949,7 @@ index 763eac2..facd5aa 100644
  true.
  fail :- fail.
 diff --git a/apps/prolog/src/machine.ts b/apps/prolog/src/machine.ts
-index b191dca..0494f32 100644
+index b191dca..cd4b7c3 100644
 --- a/apps/prolog/src/machine.ts
 +++ b/apps/prolog/src/machine.ts
 @@ -12,7 +12,14 @@ export interface Options {
@@ -925,7 +968,7 @@ index b191dca..0494f32 100644
    /** where the top of the heap is between two functions */
    heapTop?: 'argument' | 'global';
    /** choose clauses by the first argument */
-@@ -30,26 +37,33 @@ export interface Options {
+@@ -30,27 +37,36 @@ export interface Options {
  }
  
  // Machine registers that stay in globals.
@@ -963,11 +1006,15 @@ index b191dca..0494f32 100644
 +  return { ...WORDS, symbols, heap, env, choice, log, sides, bits, counts, trail, end, info: end };
  }
 -/** what may be written between two tests of an area. The trail lies at the end of memory, where a store traps. */
-+/** what may be written between two tests of an area */
- export const MARGIN = 65536;
+-export const MARGIN = 65536;
++/** the most bytes that one clause may write */
++export const CLAUSE = 60 << 10;
++/** What may be written between two tests of the heap: two clauses, one that is called and the rest of one, and what the machine's own functions add. */
++export const MARGIN = 128 << 10;
  
  export class Emit extends MidControl {
-@@ -58,6 +72,8 @@ export class Emit extends MidControl {
+   readonly rt: Runtime;
+@@ -58,6 +74,8 @@ export class Emit extends MidControl {
    i(n: number): V { return this.b['i32.const'](n | 0); }
    get(g: number): V { return this.b['global.get']({ global: g, ty: 'i32' }); }
    set(g: number, v: V) { this.b['global.set'](v, { global: g }); }
@@ -976,7 +1023,7 @@ index b191dca..0494f32 100644
    load(p: V, offset = 0): V {
      return offset < 0 ? this.b['i32.load'](this.add(p, offset), { offset: 0, align: 2 }) : this.b['i32.load'](p, { offset, align: 2 });
    }
-@@ -100,14 +116,17 @@ export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x,
+@@ -100,14 +118,17 @@ export const unboxed = (c: Emit, x: V): V => c.b['i32.and'](c.b['i32.shr_u'](x,
  export interface Runtime { deref: number; unify: number; undo: number }
  
  export function program(o: Options, terms: boolean) {
@@ -990,14 +1037,14 @@ index b191dca..0494f32 100644
      globals: Object.keys(G).map(() => zero) as any,
    });
 -  return { p, at, rt: runtime(p) };
-+  const watch = o.watch ? p.importFunction('prolog', 'watch', Array(6).fill('i32'), ['i32']) : undefined;
++  const watch = o.watch ? p.importFunction('prolog', 'watch', Array(7).fill('i32'), ['i32']) : undefined;
 +  /** the tables of the collector stand behind the areas, and their size is known when all code is made */
 +  const close = (bytes: Uint8Array) => { p.datas.push({ at: at.info, bytes }); at.end = at.info + Math.ceil(bytes.length / PAGE) * PAGE; mems[0].limits = { min: at.end / PAGE, max: at.end / PAGE }; };
 +  return { p, at, rt: runtime(p), watch, close };
  }
  
  function runtime(p: ProgramBuilder): Runtime {
-@@ -207,3 +226,16 @@ export function modulo(c: Emit, x: V, y: V): V {
+@@ -207,3 +228,16 @@ export function modulo(c: Emit, x: V, y: V): V {
    const { b } = c, m = b['i32.rem_s'](x, y), other = b['i32.lt_s'](b['i32.xor'](m, y), c.i(0));
    return b.select(b['i32.add'](m, y), m, b['i32.and'](b['i32.ne'](m, c.i(0)), other));
  }
@@ -1238,10 +1285,10 @@ index b3705ed..6b2347a 100644
      calls.push({ name: names.functions[word(a)], cp: names.slots[word(a + 8)], e: (word(a + 4) - at.env) / 4, b: (word(a + 12) - at.choice) / 4, tr: (word(a + 16) - at.trail) / 4, h: (word(a + 20) - at.heap) / 4 });
 diff --git a/apps/prolog/test/collector.ts b/apps/prolog/test/collector.ts
 new file mode 100644
-index 0000000..95a829a
+index 0000000..e550700
 --- /dev/null
 +++ b/apps/prolog/test/collector.ts
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,75 @@
 +// The collector once more, as simply as it can be said, on a copy of the memory. `watched` is an engine that stops before
 +// and after each collection and compares every address and every cell.
 +import assert from 'node:assert/strict';
@@ -1295,7 +1342,7 @@ index 0000000..95a829a
 +
 +export function watched(c: Compiled, seen: { collections: number; cells: number; kept: number } = { collections: 0, cells: 0, kept: 0 }): Engine {
 +  let want: ReturnType<typeof collected> | undefined, before = 0;
-+  const watch = (phase: number, n: number, e: number, cp: number, b: number, tr: number) => {
++  const watch = (phase: number, n: number, e: number, cp: number, b: number, tr: number, hb: number) => {
 +    const m = new DataView(exports.memory.buffer), { at } = c, word = (a: number) => m.getInt32(a, true), h = at.heap + exports.heap();
 +    if (phase === 0) { want = collected(c, m, { n, e, cp, b, tr, h }); before = h; seen.collections++; seen.cells += (h - at.heap) / 4; seen.kept += want.needed.size; return 0; }
 +    if (phase === 1) {
@@ -1310,6 +1357,7 @@ index 0000000..95a829a
 +    for (const [a, v] of outside) assert.equal(word(a), v, `the word at ${a}`);
 +    assert.equal((tr - at.trail) / 4, trail.length, 'the length of the trail');
 +    trail.forEach((r, i) => assert.equal(word(at.trail + 4 * i), r, `entry ${i} of the trail`));
++    assert.equal(hb, word(b + 16), 'HB');
 +    for (const x of choices) assert.deepEqual({ b: x.b, h: word(x.b + 16), tr: word(x.b + 12) }, x);
 +    return 0;
 +  };

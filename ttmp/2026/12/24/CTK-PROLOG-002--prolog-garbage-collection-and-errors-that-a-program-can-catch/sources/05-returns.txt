@@ -1,0 +1,10 @@
+f(N, X), ok(X, N) in a heap of 1 MB. The term needs 32 bytes for each step.
+
+| N | Before | Prototype |
+|---:|---|---|
+| 1000 | yes | yes |
+| 20000 | yes | yes |
+| 28000 | yes | yes |
+| 31000 | unreachable | error error(resource_error(memory),_) |
+| 40000 | no | error error(resource_error(memory),_) |
+| 60000 | memory access out of bounds | error error(resource_error(memory),_) |

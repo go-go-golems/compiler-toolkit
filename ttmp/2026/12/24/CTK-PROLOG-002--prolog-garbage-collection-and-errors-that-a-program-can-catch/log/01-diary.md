@@ -124,3 +124,56 @@ The prototype corrects both in `test/reference.ts`. The right place is the textb
 
 ### Technical details
 - Command, in the copy: `node --conditions=ctk-source --stack-size=4000 p7/06-random.ts watch 1 200`. An earlier version of this step said 7,110 collections. That number was the sum of two lines of a counter that never went back to 0.
+
+## Step 3: What the cold paths cost, and a defect on `main`
+
+The prototype was correct in all comparisons, and slower than before in arithmetic. I looked for the reason in the machine code. While I wrote down what `MARGIN` promises, I found that the promise does not hold, neither in the prototype nor on `main`.
+
+### Prompt Context
+**User prompt (verbatim):** (see Step 1)
+
+**Assistant interpretation:** Answer the brief's question how the cold path is kept out of the hot code, with measurements, and state the limits of the memory exactly.
+
+**Inferred user intent:** (see Step 1)
+
+**Commit (code):** the prototype and its scripts, `docs(prolog): prototype of the collector and of catch/3, with its experiments`
+
+### What I did
+- Read the assembly of `tak/4` in both versions. Measured with `scripts/05-cost.ts`, which builds each version at four places in memory.
+- `bounds(term)`: a test for 32 bits only where the operands allow such a result.
+- `scripts/10-rv32.ts`: random programs with a collection at every call on the RV32 emulator, and cycles on the model of the ESP32-P4.
+- Tried two changes that take work out of the hot path (`sources/02-frames-aside.patch`), and left them out.
+- `scripts/11-returns.ts`, and the heap test in front of returns.
+
+### Why
+- "Errors cost nothing, the tests were there before" was my first assumption. It is wrong: the values that live across a cold call need registers which every function saves.
+
+### What worked
+- `bounds`: the instructions of `queens` go from 5,697 to 5,573 thousand without a collector (before the ticket: 5,432).
+- The two changes of the patch help on RV32 (`qsort` from 1.081 to 1.027 of the old cycles, `primes` from 1.169 to 1.110). On x86-64, storing the values in memory changed `tak` from 1.104 to 1.110, `queens` from 1.085 to 1.081 and `primes` from 1.053 to 1.047 of the old cycles, which is noise.
+
+### What didn't work
+- `bounds` broke the compiler for expressions that need no test at all. `Z is 9999 * 9999` led to `verify-ssa: q0/2: 5 problems, jump (jump) in ok38 uses %151, which does not dominate it`: the cold block had no way into it. My first correction asked for the predecessors of the block after it was made: `slow13 has no terminator`. Now it is decided before any block exists. The first run of `10-rv32.ts` found this, because its random programs contain `9999 * 9999`.
+- **The heap runs over on returns.** `f(N, X) :- M is N - 1, f(M, Y), X = g(Y, N, N, N, N, N)` writes a term in each return and calls nothing. In a heap of 1 MB: `N = 31000` ends with `unreachable`, `N = 40000` answers `no`, which is wrong, `N = 60000` ends with `memory access out of bounds`. `main`, the trial and my prototype did the same. All random programs had missed it, because they are not deep.
+- `rm -rf` with a variable in the path was refused by the safety check of the shell. I kept the old copies and used new directories.
+- A planted mistake can make a program run forever, and my script waited ten minutes for it. The script now runs the programs in a process of their own and stops it after 6 seconds of silence.
+- Cycles measured while three other jobs ran were useless: one version of `nrev` needed between 8,197 and 10,737 cycles. I repeated these runs alone.
+
+### What I learned
+- The tests of a limit have to be checked from the side of the promise ("between two tests at most …"), not from the side of the tests that exist.
+- On RV32 many predicates have no frame. One ordinary call in a cold block gives them one: a test of the stack, and the return address stored and loaded.
+
+### What was tricky to build
+- The return test needs no new kind of root. Before a return, `cp` and `e` have already been set back to the clause outside. This is the state of a call without arguments.
+
+### What warrants a second pair of eyes
+- The two places that test the heap now, entry and return, and the claim that at most two clauses lie between them.
+
+### What should be done in the future
+- A ticket for the backends: store values that live only across cold calls inside of the cold blocks, and make the frame there.
+
+### Code review instructions
+- `scripts/11-returns.ts`, then `body` in `src/compile.ts` of the prototype.
+
+### Technical details
+- `bounds` before and after, laptop, `05-cost.ts native 5 tak,queens,primes`, instructions without a collector: `tak` 8,524,397 and 8,428,119, `queens` 5,697,252 and 5,573,420, `primes` 98,183 and 97,890.

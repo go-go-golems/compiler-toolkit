@@ -7,7 +7,7 @@ import { conjuncts } from '../apps/prolog/src/reader.ts';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 
-const small = { heapBytes: 65536 * 2, envBytes: 65536 * 2, choiceBytes: 65536 * 2, sideBytes: 65536 * 2, symbolBytes: 65536 };
+const small = { heapBytes: 65536 * 3, envBytes: 65536 * 2, choiceBytes: 65536 * 2, sideBytes: 65536 * 2, symbolBytes: 65536 };
 const make = (p: string, q: string, options: object) => compile(readProgram(p).clauses, conjuncts(readGoal(q)) as any, { ...small, ...options });
 const title = (s: string) => console.log('\n== ' + s);
 /** a word with its meaning */

@@ -17,3 +17,4 @@
 | a wrong end of the list for the answers | _0, type_error(list,[_1\|b]) (0 collections) | E = type_error(list,[_A\|b]) |
 | a goal that is a number | existence_error(procedure,/(-,0)) (0 collections) | E = type_error(callable,1) |
 | a loop that cuts in each step | STOPS: memory access out of bounds (1 collections) | yes |
+| terms written while a recursion of 40,000 steps ends | no (2 collections) | E = resource_error(memory) |

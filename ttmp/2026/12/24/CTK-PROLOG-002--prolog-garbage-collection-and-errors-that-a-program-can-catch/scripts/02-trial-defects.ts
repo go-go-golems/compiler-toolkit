@@ -35,6 +35,7 @@ const rows: [string, string, string, string, object?][] = [
   ['a wrong end of the list for the answers', '', 'catch(findall(X, true, [_|b]), error(E, _), true)', 'E = type_error(list,[_A|b])'],
   ['a goal that is a number', '', 'catch(call(1), error(E, _), true)', 'E = type_error(callable,1)'],
   ['a loop that cuts in each step', 'p(1). p(2). f(_, _). loop(0) :- !. loop(N) :- X = Y, p(Y), !, f(X, Y), M is N - 1, loop(M).', 'loop(1000000)', 'yes', { heapBytes: MB, trailBytes: 1 << 16 }],
+  ['terms written while a recursion of 40,000 steps ends', 'f(0, a) :- !. f(N, X) :- M is N - 1, f(M, Y), X = g(Y, N, N, N, N, N). ok(a, _) :- !. ok(g(Y, N, N, N, N, N), N) :- M is N - 1, ok(Y, M). t :- f(40000, X), ok(X, 40000).', 'catch(t, error(E, _), true)', 'E = resource_error(memory)', { heapBytes: MB }],
 ];
 console.log('| Program | Trial | Should be |\n|---|---|---|');
 for (const [what, p, q, want, options] of rows) console.log(`| ${what} | ${trial(p, q, options).replace(/\|/g, '\\|')} | ${want.replace(/\|/g, '\\|')} |`);

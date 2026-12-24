@@ -1,0 +1,25 @@
+## The design
+a collection at every call: 39 of 40 programs with clauses and 40 of 40 with goals as terms agree (47 answers, 21 errors)
+
+a loop that makes garbage: yes (6 collections)
+a full heap: yes (5 collections)
+
+| Program | Cycles before | Now | | Bytes of code before | Now |
+|---|---:|---:|---:|---:|---:|
+| nrev | 31860 | 32573 | 1.022 | 7596 | 15700 |
+| qsort | 66032 | 71374 | 1.081 | 12088 | 23916 |
+| deriv | 17681 | 17828 | 1.008 | 49552 | 63272 |
+| primes | 115810 | 135415 | 1.169 | 9740 | 22996 |
+
+## With `sources/02-frames-aside.patch`
+a collection at every call: 39 of 40 programs with clauses and 40 of 40 with goals as terms agree (47 answers, 21 errors)
+
+a loop that makes garbage: yes (6 collections)
+a full heap: yes (5 collections)
+
+| Program | Cycles before | Now | | Bytes of code before | Now |
+|---|---:|---:|---:|---:|---:|
+| nrev | 31860 | 32383 | 1.016 | 7596 | 15904 |
+| qsort | 66032 | 67832 | 1.027 | 12088 | 24344 |
+| deriv | 17681 | 17773 | 1.005 | 49552 | 63484 |
+| primes | 115810 | 128517 | 1.110 | 9740 | 23452 |

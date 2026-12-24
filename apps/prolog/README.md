@@ -53,4 +53,26 @@ SWI-Prolog does everything that the first section lists as missing, and this pro
 
 The same script turns the design decisions off one at a time. The switch on A1 makes the derivatives five times, nrev three times and qsort one and a half times faster. Tests in front of a cut take a quarter off tak's time. Whether the heap's top travels as an argument or lives in a global makes no difference that this machine can show.
 
-`npm run -s targets -w apps/prolog` prints sizes and build times: 0.05 to 0.3 seconds for each program, and 2 to 20 KB of Wasm. AArch64 assembly is generated but was not run. The RV32 backend refuses the program, because its legalized IR has no tail transfers yet.
+`npm run -s targets -w apps/prolog` prints sizes and build times: 0.05 to 0.3 seconds for each program, 2 to 20 KB of Wasm and 3 to 50 KB of RISC-V code. AArch64 assembly is generated but was not run.
+
+## Engines
+
+An engine is a function from a compiled program to an object with `start()`, `redo()` and the program's memory. `answers` and `solutions` work with every one of them.
+
+| Engine | Runs the program as | Good for |
+| --- | --- | --- |
+| `engines.mid` | Mid, in its interpreter | finding out whether a backend or the program is wrong |
+| `engines.wasm` | WebAssembly in Node | most uses: it starts fast and needs no tools |
+| `engines.native` | machine code in a shared library, which needs a C compiler | speed |
+| `rv32` from `@go-go-golems/ctk-prolog/rv32` | RISC-V code on an emulator | testing the code for the ESP32-P4 |
+
+`rv32` is a module of its own, so that nobody loads the backend and the emulator without asking for them. `rv32Model` from the same module runs the code on a model of the ESP32-P4's processor and also has `cycles()`. The model has 48 MB for the areas of a program, so the options have to make them smaller than they are by default.
+
+`npm run -s rv32 -w apps/prolog` compares the emulator with Wasm on six of the seven programs, and with the book's machine on 100 random ones. It takes about a minute and is not a part of `npm test`. It also prints the cycles of one run with full caches:
+
+| Program | Cycles, `heapTop: 'argument'` | Cycles, `heapTop: 'global'` | Code |
+| --- | ---: | ---: | ---: |
+| nrev, 30 elements | 31,860 | 31,890 | 7,600 B |
+| qsort, 50 elements | 66,032 | 66,185 | 12,088 B |
+| four derivatives | 17,681 | 17,784 | 49,556 B |
+| primes to 98 | 115,810 | 116,083 | 9,720 B |

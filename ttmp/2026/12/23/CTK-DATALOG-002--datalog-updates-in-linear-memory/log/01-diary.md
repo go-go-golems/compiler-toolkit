@@ -355,3 +355,41 @@ See steps 1 and 7.
 ### Code review instructions
 - The guide's Section 18, then the README section *Updates in linear memory*.
 - `npm run -s fuzz -w apps/datalog`, and `node --conditions=ctk-source $T/scripts/17-thirty.ts` from the root
+
+## Step 11: The coordinator's review, and the first evaluation gets its time back
+
+The coordinator read the code and compared both databases with an evaluator that shares no code with the app. No result differed. The slower first evaluation with two recursive goals turned out to come from a text key per candidate row, and not from the new order.
+
+### What I did
+- `scripts/03-naive-check.mjs` of CTK-LOGIC-002: random programs, small relations that must grow, batches whose callback throws, snapshots that are read later. Five seeds of 40 s: 1,901 programs, 7,604 batches, 1,952 growths, 1,892 batches that threw. No difference. Seeds 1 to 3 ran before the change below, seeds 4 and 5 after it.
+- `src/execute.ts`: `join` finds the rows of a delta by identity, in a set that is made once for each run of a variant.
+- `scripts/18-first-evaluation.ts` with its output in `sources/21-first-evaluation.txt`.
+
+### Why
+- A prototype with three versions in turns gave medians of 1,716 ms (old order), 2,450 ms (new order) and 1,764 ms (new order, identity) for two recursive goals over 200 nodes. All three visit as many rows as before the change.
+
+### What worked
+- apps/datalog 40 of 40 with checks off and on, apps/hm 33 of 33, apps/sqlite 21 of 21, in both modes.
+- A planted mistake, a delta whose rows are copies, fails two tests: "external occurrences partition simultaneous inserts within a self join" and "random batches".
+
+### What didn't work
+- The first version of the naive check wrote integers as numbers: `Error: expected symbol, quoted string or bigint`. This app takes integers as `bigint`.
+
+### What I learned
+- The number of rows visited explained 41% of the extra time, and the reported medians were up to 107% higher. What a visit costs had changed as well.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The rule that a delta shares its row objects with the tables. `Relation.add` keeps the object that it gets, and a row enters a delta only if the table did not have it.
+
+### What should be done in the future
+- The condition of 30 insertions in 10 ms is measured on uu's timing processor.
+- D5 gives each row a height. If it copies rows, the check by identity must change with it.
+
+### Code review instructions
+- `join` in `src/execute.ts`.
+
+### Technical details
+- "Same generation" visits 15% more rows with the new order. Its medians were 705 and 817 ms, and single runs differ by more than that.

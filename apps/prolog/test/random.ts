@@ -3,6 +3,8 @@ import { answers, compile, engines, optimize, readProgram, Uncaught, writeq } fr
 import type { Clause, Options, Term, Var } from '../src/index.ts';
 import { cmp, con } from '../src/cells.ts';
 import { vars } from '../src/clauses.ts';
+import { watched } from './collector.ts';
+import type { Seen } from './collector.ts';
 import { small } from './conform.ts';
 import { hasCycle, Prolog, reference, show, text } from './reference.ts';
 import { smaller } from './smaller.ts';
@@ -56,25 +58,32 @@ function random(seed: number) {
   return { next, pick, program };
 }
 
-/** Compare `count` programs with the book's machine: all answers, in order. Returns how many could be compared. */
-export function compare(engine: keyof typeof engines, seed: number, count: number): number {
-  const r = random(seed);
-  let compared = 0;
+/** What an engine may say if the run has built a term that contains itself. Nothing else is a reason to leave a program out: `out of bounds` is what a freed cell leads to. */
+const CYCLE = /contains itself|call stack/;
+/** what was compared, why other programs were left out, and the collections of an engine that compares them, too (the option `watch`) */
+export interface Compared { compared: number; answers: number; errors: number; skipped: Record<string, number>; seen: Seen }
+const nothing = (): Compared => ({ compared: 0, answers: 0, errors: 0, skipped: {}, seen: { collections: 0, cells: 0, kept: 0 } });
+const skip = ({ skipped }: Compared, why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
+
+/** Compare `count` programs with the book's machine: all answers, in order. */
+export function compare(engine: keyof typeof engines, seed: number, count: number, more: Options = {}): Compared {
+  const r = random(seed), out = nothing();
   for (let i = 0; i < count; i++) {
     const { clauses, goals, vars } = r.program(), want = reference(clauses, goals, vars, 40);
     const options = r.pick<Options>([{}, { heapTop: 'global' }, { index: false }, { shallow: false }]), optimized = r.next() < .6;
-    if (!want) continue;
-    const c = compile(clauses, goals, { ...small, ...options });
+    if (!want) { skip(out, 'the reference gives up'); continue; }
+    const c = compile(clauses, goals, { ...small, ...options, ...more });
     if (optimized) optimize(c);
-    const e = engines[engine](c.program, c.at.end);
+    const e = more.watch ? watched(c, out.seen) : engines[engine](c.program, c.at.end);
     let got: string[];
     try { got = answers(c, e, 40).map(text); }
-    catch (x) { if (/contains itself|call stack|out of bounds/.test((x as Error).message)) continue; throw x; }         // the run built a term that contains itself
+    catch (x) { const { message } = x as Error; if (!CYCLE.test(message)) throw x; skip(out, message); continue; }
     finally { e.close(); }
     assert.deepEqual(got, want, `${engine} ${JSON.stringify(options)}${optimized ? ' optimized' : ''}\n${show(clauses)}`);
-    compared++;
+    out.compared++;
+    out.answers += got.length;
   }
-  return compared;
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------- goals that are terms
@@ -143,28 +152,28 @@ export function expected(p: Program): string[] | string {
   return [...values.map(text), ...run.end === 'error' ? ['error ' + text([run.error])] : []];
 }
 /** what the compiled program answers, `trap` at the end if the engine stops it, or a reason why there is nothing to compare */
-export function found(p: Program, engine: string, options: Options, optimized: boolean): string[] | string {
+export function found(p: Program, engine: string, options: Options, optimized: boolean, seen?: Seen): string[] | string {
   const c = compile(p.clauses, collected(p.goals), { ...small, ...options }), last = (xs: Term[]) => text(xs.slice(-1));
   if (optimized) optimize(c);
-  const e = engines[engine](c.program, c.at.end);
+  const e = options.watch ? watched(c, seen) : engines[engine](c.program, c.at.end);
   try { return answers(c, e, most).map(last); }
   catch (x) {
     if (x instanceof Uncaught) return [...x.found.map(last), 'error ' + text([x.term])];
     const { message } = x as Error;
-    return /contains itself|call stack|out of bounds/.test(message) ? message : ['trap ' + message];
+    return CYCLE.test(message) ? message : ['trap ' + message];
   } finally { e.close(); }
 }
 /** the outcome without the second argument of error/2, which the standard leaves open */
 const same = (xs: string[]) => xs.map(x => x.replace(/^error error\((.*),[^,]*\)$/, 'error error($1)')).join(' ; ');
 
 /** Compare `count` programs with the textbook's complete system: all answers in order, and the error. A difference is reported with a small program. */
-export function compareGoals(engine: string, seed: number, count: number): { compared: number; answers: number; errors: number; skipped: Record<string, number> } {
-  const next = numbers(seed), program = sources(next), out = { compared: 0, answers: 0, errors: 0, skipped: {} as Record<string, number> };
+export function compareGoals(engine: string, seed: number, count: number, more: Options = {}): Compared {
+  const next = numbers(seed), program = sources(next), out = nothing();
   for (let i = 0; i < count; i++) {
     const { source, goal } = program(), p: Program = { clauses: readProgram(source).clauses, goals: readProgram(`q :- ${goal}.`).clauses[0].body };
-    const options = [{}, { heapTop: 'global' }, { index: false }, { shallow: false }][Math.floor(4 * next())] as Options, optimized = next() < .5;
-    const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized);
-    if (typeof want === 'string' || typeof got === 'string') { out.skipped[got as string] = (out.skipped[got as string] ?? 0) + 1; continue; }
+    const options: Options = { ...[{}, { heapTop: 'global' }, { index: false }, { shallow: false }][Math.floor(4 * next())] as Options, ...more }, optimized = next() < .5;
+    const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized, out.seen);
+    if (typeof want === 'string' || typeof got === 'string') { skip(out, got as string); continue; }
     if (same(got) !== same(want)) {
       const trapped = (xs: string[]) => !!xs.at(-1)?.startsWith('trap'), both = (p: Program) => {
         const want = expected(p), got = typeof want === 'string' ? want : found(p, engine, options, optimized);

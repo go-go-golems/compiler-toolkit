@@ -14,7 +14,7 @@ import { ATOM, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
 import { analyse, args, cells, check, checkArithmetic, checkGoals, COMPARE, isCall, isList, keyOf, parts, refusal, TESTS, vars } from './clauses.ts';
 import type { Rule } from './clauses.ts';
-import { slotTable } from './collect.ts';
+import { collector, slotTable } from './collect.ts';
 import type { Slot } from './collect.ts';
 import { SourceError } from './errors.ts';
 import { arityOf, goals as goalFunctions, SYM, table } from './goals.ts';
@@ -52,12 +52,12 @@ export interface Compiled {
 }
 
 export function compile(clauses: readonly Clause[], goals: Term[], options: Options = {}): Compiled {
-  const { heapTop = 'argument', index = true, shallow = true, trace = 0 } = options;
+  const { heapTop = 'argument', index = true, shallow = true, trace = 0, collect = true, first = 16384 } = options, stress = collect === 'stress';
   check(clauses);
   checkGoals(goals);
   for (const key of options.dynamic ?? []) if (refusal(key)) throw new SourceError(`${key}: ${refusal(key)}`);
   const { predicates, callable, query, unknown } = link(clauses, goals, options);
-  const { p, at, rt, close } = program(options, callable.size > 0), symbols = new Symbols(), preds = new Map<string, Predicate>();
+  const { p, at, rt, watch, close } = program(options, callable.size > 0), symbols = new Symbols(), preds = new Map<string, Predicate>();
   const threaded = heapTop === 'argument', head = threaded ? ['i32'] as const : [] as const;
   /** A transfer on RV32 has eight registers for its arguments. The arguments of a predicate that are left go through memory. */
   const most = 8 - head.length;
@@ -86,7 +86,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   // the same parameters for all predicates and takes the arguments out of the goal.
   const out = side(p, rt, at, symbols);
   /** what the code behind a table slot reads: for the collector */
-  const live = new Map<number, Slot>();
+  const live = new Map<number, Slot>(), reclaim = p.declare('$collect', ['i32'], ['i32']);
   const lib = callable.size ? goalFunctions(p, rt, at, symbols) : {} as Goals;
   const slots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));
 
@@ -101,17 +101,34 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     c.b['tail.call_indirect'](...xs, slot, { sig, table: 0 });
     c.ret(c.i(0));
   };
+  /** the rare paths of the function that is being built. They come at its end */
+  const cold: (() => void)[] = [];
   /** a function in which `fail` goes back to the newest choice point, and `full` throws the error for full memory. A retry has no parameters */
   function define(func: number, body: (c: Emit, fail: Label, full: Label, params: V[]) => void, again = false) {
     p.define(func, (b: AnyBuilder, ...params: V[]) => {
       const c = new Emit(b, rt), fail = c.label('fail'), full = c.cold(() => c.label('full'));
       if (trace) note(c, func, again ? c.load(c.get(G.b), CHOICE.h) : threaded ? params[0] : c.get(G.h));
       body(c, fail, full, params);
+      for (let f = cold.shift(); f; f = cold.shift()) f();
       c.bind(full);
       c.call(out.full);
       c.goto(fail);
       c.bind(fail);
       jumpTo(c, c.load(c.get(G.b), CHOICE.alt), retrySig);
+    });
+  }
+
+  /** The test of the heap. If there is no room, the collector runs, `xs` are the cells that it has to keep, and `again` goes on with what they are then. */
+  function test(c: Emit, h: V, xs: readonly V[], fail: Label, full: Label, again: (xs: V[]) => void) {
+    if (!collect) return c.branchOut(c.b['i32.gt_u'](h, c.i(at.env - MARGIN)), full);
+    const slow = c.cold(() => c.label('collect'));
+    c.branchOut(c.b['i32.gt_u'](h, c.get(G.max)), slow);
+    cold.push(() => {
+      c.bind(slow);
+      xs.forEach((x, k) => c.store(c.i(at.args), x, 4 * k));
+      c.set(G.h, h);
+      c.need(c.call(reclaim, c.i(xs.length)), fail);
+      again(xs.map((_, k) => c.load(c.i(at.args), 4 * k)));
     });
   }
 
@@ -359,10 +376,11 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     }
     if (!threaded) c.set(G.h, s.h);
     if (!call) {
+      const leave = (h: V) => jumpTo(c, c.get(G.cp), contSig, ...lead(h));
       // Many clauses can end one after the other without a call between them. So one that went on behind a call tests the heap
-      // for the cells that it has written.
-      if (k > 0 && s.h !== h0) c.branchOut(c.b['i32.gt_u'](s.h, c.i(at.env - MARGIN)), full);
-      jumpTo(c, c.get(G.cp), contSig, ...lead(s.h));
+      // for the cells that it has written. The code at CP is entered then like a predicate without arguments.
+      if (k > 0 && s.h !== h0) test(c, s.h, [], fail, full, () => { if (stress) c.set(G.max, c.i(0)); leave(c.get(G.h)); });
+      leave(s.h);
     } else if (keyOf(call) === '$run/1') {
       const goal = c.deref(xs[0]);
       c.set(G.goal, goal);
@@ -377,7 +395,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
   }
   const continuations = (pred: Predicate) => pred.rules.forEach(r => r.next.forEach((slot, i) => {
     const k = i + 1;
-    live.set(slot, { arity: 0, live: alive(r, k) });
+    live.set(slot, { arity: 0, live: alive(r, k), raw: r.level === undefined ? [] : [4 * (r.level + 1)] });
     define(p.index(continuation(pred, r, k)), (c, fail, full, params) => {
       const e = c.get(G.e), b0 = r.level === undefined ? c.i(0) : c.load(e, -4 * (r.level + 1));
       const s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(), b0 };
@@ -460,7 +478,7 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     const name = `${pred.key} or ${rules.map(r => r.n + 1)} #${pred.retries.size}`, func = p.declare(name, [], ['i32']);
     pred.retries.set(key, slot = p.tableIndex(name));
     const used = Array.from({ length: pred.arity }, (_, k) => k).filter(k => rules.some(r => !unused(r, args(r.head)[k])));
-    live.set(slot, { arity: pred.arity, live: used.map(k => 4 * (k + 1)) });
+    live.set(slot, { arity: pred.arity, live: used.map(k => 4 * (k + 1)), raw: [] });
     later.push(() => define(func, (c, fail, full) => {
       const b = c.get(G.b), h = c.load(b, CHOICE.h), size = CHOICE.size + 4 * pred.arity;
       c.set(G.e, c.load(b, CHOICE.e));
@@ -478,7 +496,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       const [h, ...xs] = threaded ? params : [c.get(G.h), ...params], b0 = c.get(G.b), { rules } = pred;
       for (let k = most; k < pred.arity; k++) xs.push(c.load(c.i(at.args), 4 * (k - most)));
       // One test for each call. A collection, woken goals and an interrupt can all enter here (Chapters 10 and 11).
-      c.branchOut(c.b['i32.gt_u'](h, c.i(at.env - MARGIN)), full);
+      test(c, h, [...xs], fail, full, xs => jump(c, pred.func, ...lead(c.get(G.h)), ...given(c, xs)));
+      if (stress) c.set(G.max, c.i(0));                   // the next call collects again
       const firsts = rules.map(r => args(r.head)[0]);
       const go = (known?: Known) => choose(c, rules.filter(r => fits(r, known)), { pred, xs, known, h, b0 }, false, fail, full);
       if (!index || rules.length < 2 || !pred.arity || firsts.every(t => t.type === 'var')) return go();
@@ -531,8 +550,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       c.store(bottom, c.i(x), offset);
     for (const [g, x] of [[G.b, at.choice], [G.hb, at.heap], [G.tr, at.trail], [G.e, at.env], [G.cp, p.tableIndex('$answer')]]) c.set(g, c.i(x));
     if (trace) c.setWord(at.noted, c.i(at.log));
-    c.setWord(at.error, c.i(0));
-    c.setWord(at.side, c.i(at.sides));
+    for (const [word, x] of [[at.error, 0], [at.side, at.sides], [at.want, 0], [at.collections, 0]]) c.setWord(word, c.i(x));
+    c.set(G.max, c.i(stress ? 0 : Math.min(at.env - MARGIN, at.heap + 4 * first)));
     for (const x of xs) c.store(x, x);
     c.set(G.h, h);
     return c.call(preds.get('$query/' + query.length)!.func, ...lead(h), ...given(c, xs));
@@ -554,9 +573,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     return sum;
   });
 
-  live.set(p.tableIndex('$answer'), { arity: 0, live: [] });
+  if (collect) collector(p, rt, at, { collect: reclaim, query: query.length, full: out.full, first, stress, watch }); else p.define(reclaim, b => b.ret(b['i32.const'](0)));
+  live.set(p.tableIndex('$answer'), { arity: 0, live: [], raw: [] });
   if (callable.size) p.datas.push({ at: at.symbols, bytes: table(symbols, slots, at) });
-  close(slotTable(live, p.table.length, at.info));
+  close(slotTable(live, p.table.length, at.info, stress));
   const { module, ir, features, names } = p.finish();
   ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
   return { program: { module, ir, features }, symbols, query, unknown: [...unknown], names: { functions: names, slots: p.table }, at };

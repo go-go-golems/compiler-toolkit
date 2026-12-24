@@ -27,8 +27,8 @@ for (const name of names) test(`${name}: all answers of Wasm, in order`, () => {
 });
 
 test('100 random programs: the answers of the book\'s machine', () => {
-  const compared = compare('rv32', 4, 100);
-  assert.ok(compared > 90, `only ${compared} compared`);
+  const { compared, skipped } = compare('rv32', 4, 100);
+  assert.ok(compared > 90, JSON.stringify({ compared, skipped }));
 });
 
 test('50 random programs with goals that are terms: the answers and errors of the book\'s complete system', () => {

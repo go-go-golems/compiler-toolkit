@@ -4,8 +4,5 @@
 import { compare, compareGoals } from '../test/random.ts';
 
 const [engine = 'wasm', seed = 1, count = 1000, kind = 'goals'] = process.argv.slice(2);
-if (kind === 'plain') console.log(`${engine}, seed ${seed}: ${compare(engine, +seed, +count)} of ${count} programs compared, no difference`);
-else {
-  const { compared, answers, errors, skipped } = compareGoals(engine, +seed, +count);
-  console.log(`${engine}, seed ${seed}: ${compared} of ${count} programs compared, no difference; ${answers} answers, ${errors} runs end with an error; not compared: ${JSON.stringify(skipped)}`);
-}
+const { compared, answers, errors, skipped } = (kind === 'plain' ? compare : compareGoals)(engine, +seed, +count);
+console.log(`${engine}, seed ${seed}: ${compared} of ${count} programs compared, no difference; ${answers} answers, ${errors} runs end with an error; not compared: ${JSON.stringify(skipped)}`);

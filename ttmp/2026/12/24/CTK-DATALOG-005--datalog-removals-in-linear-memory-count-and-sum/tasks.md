@@ -12,7 +12,7 @@
 - [x] Weights, limit, report, switch at the first removal, growth and failures in the middle
 - [x] README, tests, counts of the gate
 - [x] Once at the end: `npm test`, random programs, planted mistakes (`sources/08-…`), one `timing` request (`sources/06-…`)
-- [ ] Report for the vault
+- [x] Report for the vault, for the coordinator to read and publish
 
 ## Part B: count and sum (D7)
 
@@ -22,6 +22,6 @@
 - [x] The JavaScript database, with random programs, the naive loop and the textbook
 - [x] Linear memory: `tally`, `finish`, copies of `number`, both modules
 - [x] From the review: README example for joins that multiply, `number` and `total` in the table of words, a test for a sum over best values
-- [ ] README, counts of the gate
-- [ ] Once at the end: `npm test`, random programs, planted mistakes, one `timing` request
-- [ ] Report for the vault
+- [x] README, counts of the gate
+- [x] Once at the end: `npm test`, random programs (`sources/13-…`), planted mistakes (`sources/12-…`), one `timing` request (`sources/11-…`)
+- [x] Report for the vault, for the coordinator to read and publish

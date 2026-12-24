@@ -20,7 +20,7 @@ WhenToUse: ""
 
 This ticket builds packages D6 and D7 of the [roadmap](../../23/CTK-LOGIC-002--logic-engines-on-mid-roadmap/ROADMAP.md), the Datalog half of phase 4. Before it, the database in linear memory could only take new facts, and no Datalog rule could count.
 
-**Status:** part A is finished. Part B is built, and its measurements are missing.
+**Status:** both parts are finished on `ctk/datalog-005`. The branch waits for the pull request of phases 2 and 3.
 
 - [Guide for part A](design-doc/01-datalog-removals-in-linear-memory-design-and-implementation-guide.md)
 - [Guide for part B](design-doc/02-datalog-count-and-sum-design-and-implementation-guide.md)

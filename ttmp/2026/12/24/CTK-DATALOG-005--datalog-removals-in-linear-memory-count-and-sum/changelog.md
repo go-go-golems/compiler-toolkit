@@ -8,3 +8,5 @@
 - Linear memory can take facts away, and repairs groups row by row (part A)
 - Guide for part B, `count` and `sum`
 - The runner for planted mistakes takes the app from a commit and first runs it without a mistake; two mistakes found again by luck only have tests by name
+- `count` and `sum` in both databases, with measurements, random programs and planted mistakes (part B)
+- Both guides describe the finished code

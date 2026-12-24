@@ -137,6 +137,19 @@ This needs each lost and each new match **exactly once**. Everywhere else in thi
 
 **Cost.** One new edge has one match in `degree`, and one key changes. How many rows the key has does not matter. The other possible way computes a changed key again from all its matches. For `all(count(X)) :- edge(X, Y)`, that reads all edges after each batch.
 
+Medians on uu, in a graph with 20,000 nodes and 100,000 edges (`T/sources/11-uu-sums.md`). In linear memory only the generated code is timed:
+
+| Rule | | One edge more | One edge less | One less, starting again |
+|---|---|---:|---:|---:|
+| `degree(X, count(Y)) :- edge(X,Y,W).` | JavaScript | 34 µs | 48 µs | 92.1 ms |
+| | linear memory | 3.3 µs | 0.4 µs | 2.04 ms |
+| `all(count(X)) :- edge(X,Y,W).` | JavaScript | 14 µs | 19 µs | 18.5 ms |
+| | linear memory | 0.3 µs | 0.3 µs | 0.44 ms |
+| `two(X, count(Z)) :- edge(X,Y,V), edge(Y,Z,W).` | JavaScript | 61 µs | 70 µs | 416 ms |
+| | linear memory | 1.7 µs | 0.6 µs | 9.81 ms |
+
+Four programs without sums take the same time as before, within what equal runs differ by.
+
 **Giving up.** Following lost matches is bounded by the same limit as a repair. If most of the facts go, computing the sums again is cheaper. A sum never searches for another match of a row, so it seldom reaches the limit.
 
 ## 5. In the JavaScript database
@@ -147,7 +160,9 @@ What a batch adds to each key is collected in a `Tally`, and nothing else change
 
 ```ts
 class Tally {
-  add(row: Row, by: 1 | -1): void;      // the row that a match gives, with what it adds in the last column
+  add(row: Row, key: string, by: 1 | -1): void;       // the row that a match gives, with what it adds in the last column
+  entries(): Iterator<[key, { row, matches, sum }]>;  // for each key, what the batch has changed
+  count(sums: Map<string, number>, by: 1 | -1): void; // add `matches` to the numbers of the version before, or take them away again
 }
 ```
 
@@ -163,7 +178,7 @@ group with a sum:
     else if the sum has changed:   the new row replaces the old one, which is lost
 ```
 
-`Past`, which keeps heights for other groups, gets the numbers of matches by key. Steps to undo them are noted, because a later group can fail.
+`Past`, which keeps heights for other groups, has the numbers of matches by key in `sums`. If a later group fails, `tally.count(sums, -1)` takes them back.
 
 ## 6. In linear memory
 
@@ -207,8 +222,8 @@ If the sum of a key is the same as before, for example after 5 went and 3 and 2 
 
 - **Naive.** After each batch, a loop over all combinations of rows computes every match again, from it each sum, and compares rows and numbers of matches. The random programs get relations with `count` and `sum`, also with `not` and over best values.
 - **The textbook** computes the same programs with its own evaluator.
-- **By name.** The examples of §2. The two errors. A key whose last match goes and comes back in one batch. A sum that stays the same. A sum that leaves the range on the way, and one that leaves it at the end. One new edge visits one row and changes one key.
-- **Planted mistakes** in `tally`, `finish`, the views and the plain module's extra case.
+- **By name** (`test/sums.test.ts`). The examples of §2. The two errors. A key whose last match goes and comes back in one batch. A sum that stays the same. A sum that leaves the range on the way, and one that leaves it at the end. One new edge visits one row and changes one key. A match that two new rows give. A sum over best values of which one improves and one gets worse. Giving up at 20 different shares.
+- **Planted mistakes** in `Tally`, `tally`, `finish` and the plain module's extra case (`T/scripts/09-mistakes-sums.py`, results in `T/sources/12-…`).
 
 ## 9. Steps
 

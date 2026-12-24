@@ -216,3 +216,50 @@ The guide `design-doc/02-…` answers four questions: what is counted, where a s
 ### What warrants a second pair of eyes
 - The condition in `update` under which a sum starts again in the module without repairs.
 - `tally`: three cases for the row that the hash table finds (from before this computation, from this batch, visible).
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `Tally` in `src/execute.ts`, then `tally` and `finish` in `src/mid.ts`.
+- `node --conditions=ctk-source --test apps/datalog/test/sums.test.ts`
+
+## Step 6: The review of the guide, and the final round of part B
+
+### Prompt Context
+**User prompt (verbatim, through the coordinator, in part):** "the design for `count` and `sum` (133c179) is accepted, go on building. […] README: one example for the reading that surprises people. A join multiplies […] Add `number` and `total` to the table of words in the first guide, or repeat the table in the second one. […] A test by name for a sum over best values […] in a batch in which one value improves and another one gets worse, in both databases."
+
+### What I did
+- The README has the example with roads and tags: two roads to places with three tags give 6, and 2 with a relation of the pairs in between. The language has no `_`, so the rule names the variable `T`.
+- Both tables of words have `number` and `total`.
+- `test/sums.test.ts`: x gets better (9 to 2) and y worse (2 to 4) in one batch. The next batch turns both around, and the sum stays 7.
+- One `timing` request, r12467 (`sources/11-uu-sums.md`), for four programs without sums before and after, and six with sums.
+
+### What worked
+- `npm test` at 81e9e7e: 105 passed, 0 failed, with checks off and with checks on. Two tests came later (107 now), and one of them was extended twice. I ran `sums.test.ts` or the changed test after each change, not all of `npm test` again. `src/` has not changed since 81e9e7e.
+- Random programs: 1,318 batches with removals in linear memory, 431 of them with sums, without a difference (`sources/13-…`).
+- No program without sums is slower. The largest difference is one of two runs of `two goals, memory, plain`, 39.8 against 33.1 ms. The other pair is 30.8 against 30.7 ms.
+
+### What didn't work
+- `gate: wait: unknown option --out (wait takes --json FILE, --as-configured)`. The results of a detached request are in `~/ctk-uu/results` on uu. I fetched them with `scp`.
+- 27 planted mistakes (`sources/12-…`) were all noticed, six of them only by random programs. After part A that was not good enough for me. Five of the six give wrong rows or wrong numbers of matches. Two were not covered although I had written a test for just that case: a sum in the module without repairs. The test had a removal in its batch, so the database had already switched to the module with repairs.
+- The first new test for `the link of a key that comes back leads to a row of this batch` did not notice it either. The mistake only shows in `changes`, for a key whose sum stays the same while the database gives up. The test has such a key now, and I checked it once by hand with the mistake in place.
+
+### What I learned
+- A test for the plain module must not remove a fact. `report.groups` says which module is in use, and the test asserts it now.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- The one mistake that is still found by random programs only is `settle counts no row that is the same as before`. It makes later groups start again for nothing, and no row is wrong.
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- `test/sums.test.ts`, then the table in §4 of the second guide.
+
+### Technical details
+- The coordinator has compared this code with loops of its own, 23,352 comparisons in 973 batches: `scripts/13-sums-beside-javascript.mjs` in CTK-LOGIC-002 on `ctk/logic-phase-2`. No finding.
+

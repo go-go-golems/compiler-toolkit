@@ -30,6 +30,8 @@ This guide is for an engineer who knows TypeScript and has not seen this reposit
 
 Two earlier guides explain the ground at length: CTK-DATALOG-003 describes relations in linear memory (§8 to §13 there), and CTK-DATALOG-004 describes removals by height. §2 repeats what is needed here. `T` stands for `ttmp/2026/12/24/CTK-DATALOG-005--datalog-removals-in-linear-memory-count-and-sum`. A statement that was reasoned and not measured is marked **(reasoned)**.
 
+The package is built. "Today" in this guide means the state before it (047842b).
+
 ## 1. What we build, in one page
 
 `apps/datalog` has two databases for the same compiled program. One keeps its rows in JavaScript maps. The other keeps them in linear memory, and generated code does the joins. The second one is faster, and it can only take new facts:
@@ -214,15 +216,17 @@ A group that reads `path` has to know two things after `path` was repaired: whic
 
 **Lost rows.** Each relation has a list of row numbers. `remove`, a repair, and a better value append to it. When a group that was repaired is finished, `settle R` drops those that came back. In a group that started again, it makes the list from all rows of the version before.
 
-`settle` decides from the state at the end of the group and from nothing that was noted on the way. A row *o* has come back if the slot of its columns leads to a row that is valid now and has the same best value. *o* was the newest row with its columns, so this one is a copy from this batch. A test of its link would find nothing else. A note would not do: a best value can go out with 10, come back with 10, and then a round finds 5.
+`settle` decides from the state at the end of the group and from nothing that was noted on the way. A row *o* has come back if the slot of its columns leads to a row that is valid now and has the same best value or sum. *o* was the newest row with its columns, so this one is a copy from this batch. A test of its link would find nothing else. A note would not do: a best value can go out with 10, come back with 10, and then a round finds 5.
 
 The number of rows then says whether there is anything new: `valid now = valid before - lost + new`. If there is nothing new, `settle` moves `start` up to `n`, and later groups do not look at the copies at all.
+
+The plain module has no lists. There `settle` counts the rows that are really new, and `valid before + new - valid now` says how many are lost. A group that reads such a relation only asks whether that is more than none.
 
 **Links.** Each new row that has the columns of an older row notes that row's number in `link`. If the older row is itself from this batch, it notes the older row's link instead. So a link always leads to the newest such row from before the batch. It is written once and never changed.
 
 ```
 again(r) =  link[r] leads to a row o that was valid in the version before
-            and has the same best value, if there is one
+            and has the same best value or sum, if there is one
 ```
 
 `again(r)` says that a row behind `start` is not new. With it, the views for the first step of a group are:
@@ -301,8 +305,10 @@ if nothing that it reads or negates has changed:          nothing
 if nothing was lost, and nothing negated is new:          insertion
 if the group can be repaired, and `repair G` returns 1:   insertion, with what came back
 else:                                                     start again
-settle the relations of a group that was repaired or started again
+settle the relations of a group that was repaired or started again, or has a sum
 ```
+
+For a group with a sum, `repair G` consists of the first two loops. The second guide of this ticket explains it.
 
 A group cannot be repaired if a rule ignores a best value of its own group (`Component.repairable`). It always starts again.
 
@@ -419,7 +425,7 @@ What is new here is that the old version must stay readable. No step changes the
 - **Snapshots and failed batches.** All old snapshots are read at the end. A batch that fails must leave rows, changes and version as they were.
 - **Two cases by name.** A batch that only inserts and improves two values, whose old rows get the words `end + 1` and `end + 2`, although nothing went out. And a best value that goes out with 10, comes back with 10, and is then improved to 5 in the same batch: later groups must see 10 as lost.
 - **A repair that is cut at every point.** One batch runs with thirty limits, one closer to the other than the cost of one search. The repair gives up while it follows, takes rows out and puts rows back. Rows and match numbers have to be right each time.
-- **Planted mistakes** in the words of §6 and the table of §8 (`T/scripts/04-mistakes.py`).
+- **Planted mistakes** in the words of §6 and the table of §8 (`T/scripts/04-mistakes.py`, results in `T/sources/08-…`). The app comes from a commit and has to pass without a mistake first. The time of that run gives the limit for the others.
 
 ## 14. What else was considered
 

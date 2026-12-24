@@ -484,3 +484,19 @@ P5 (`81c91c8`) is merged into `ctk/logic-phase-2` as `c2f26b7`. D6 (`7abf0a6`) s
 ### What was tricky
 
 - Two of my runs got no slot in `batch` within their time limit and left empty files. An empty file is no result. I ran them again.
+
+## Step 23: The code for `count` and `sum` is accepted
+
+D7 is committed as `81e9e7e` on `ctk/datalog-005`. I read the whole change in both databases and compared it with sums that plain loops compute. No finding. The agent's own final round is still running, so the task stays open until it reports. D6 is finished (`24dfcc2`) and ticked.
+
+### What I did
+
+- Read the change against the guide. Two questions could not be settled by reading alone:
+  - Is the tally of a batch applied twice if the loop in `evaluate` goes round again? No: a relation with a sum cannot be recursive, and the loop ends after the first pass.
+  - What does a fact do that belongs to a relation with a sum? It is refused (`derived predicate cannot be an input`), as beside `min`.
+- Wrote `scripts/13-sums-beside-javascript.mjs`: a join, two rules for one relation, a count of paths, a sum over best values, a negated goal, and sums without a key. In each run one batch per database fails in the middle, and the version before it has to be there afterwards.
+- 973 batches on three databases, 23,352 comparisons of rows and `changes`, 36 batches that failed: nothing wrong (`sources/12-sums-beside-javascript.txt`).
+
+### What I learned
+
+- The agent's first "final" run of planted mistakes was invalid, and looked like a success: `batch` had held it back until the files in the worktree belonged to part B, so the app failed without any mistake. The runner now takes the app from a commit and first runs it without a mistake. The other runners for planted mistakes need the same before the big round.

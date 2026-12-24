@@ -1,7 +1,8 @@
 // A question of the textbook's conformance table, answered by this system: the outcome as one line of text.
 import assert from 'node:assert/strict';
-import { naming, Operators, prolog, readGoal, readProgram, SourceError, Uncaught, writeCanonical, writeq } from '../src/index.ts';
+import { naming, Operators, prolog, readGoal, readProgram, SourceError, Uncaught, writeq } from '../src/index.ts';
 import type { OpenOptions, Options, Term } from '../src/index.ts';
+import { variable } from '../src/cells.ts';
 import { args, keyOf } from '../src/clauses.ts';
 import { Prolog } from './reference.ts';
 
@@ -12,6 +13,8 @@ export interface Outcome { got: string; by: 'engine' | 'host' }
 export const small: Options = { heapBytes: 1 << 20, envBytes: 1 << 18, choiceBytes: 1 << 18, sideBytes: 1 << 18, ...process.env['TK_CHECKS'] === '1' ? { collect: 'stress' } : {} };
 /** The argument of syntax_error says what is wrong, in the words of each system. */
 const kind = (t: Term) => `error ${writeq(keyOf(t) === 'error/2' ? args(t)[0] : t, { name: naming() }).replace(/^syntax_error\(.*/s, 'syntax_error')}`;
+/** The variables in a text are named after their addresses. Here they are _A, _B … in the order in which they appear. */
+const variables = (text: string) => { const name = naming(); return text.replace(/\b_G\d+/g, x => name(variable(x))); };
 const MOST = 6;
 /** what the reader refuses although the standard allows it */
 const OUTSIDE = /is a float|only 28-bit integers|is not a directive/;
@@ -19,7 +22,7 @@ const OUTSIDE = /is a float|only 28-bit integers|is not a directive/;
 /** for programs whose heap grows: a collection at every call would take the square of the time */
 export const large: Options = { ...small, collect: true };
 
-/** Goals that only write or declare an operator are carried out here, until package P5 has predicates for them. */
+/** A goal that only declares an operator is carried out here: the operators belong to the reader and the writer. */
 export function ask(program: string, goal: string, options: OpenOptions = {}): Outcome {
   let source, term: Term;
   try { source = readProgram(program); term = readGoal(goal, source); }
@@ -27,18 +30,14 @@ export function ask(program: string, goal: string, options: OpenOptions = {}): O
     if (!(e instanceof SourceError)) throw e;
     return { got: OUTSIDE.test(e.message) ? `refused: ${e.message}` : 'error syntax_error', by: 'host' };
   }
-  const { operators } = source, name = naming(), [first] = args(term);
-  switch (keyOf(term)) {
-    case 'writeq/1': return { got: `writes ${writeq(first, { operators, name })} ; yes`, by: 'host' };
-    case 'write_canonical/1': return { got: `writes ${writeCanonical(first, { name })} ; yes`, by: 'host' };
-    case 'op/3': { const mistake = new Operators().declare(args(term)); return { got: mistake ? kind(mistake.error) : 'yes', by: 'host' }; }
-  }
+  if (keyOf(term) === 'op/3') { const mistake = new Operators().declare(args(term)); return { got: mistake ? kind(mistake.error) : 'yes', by: 'host' }; }
+  let output = '';
   const found: string[] = [];
   let end = '';
   try {
-    for (const answer of prolog.open(program, { compile: small, ...options }).query(goal)) if (found.push(String(answer)) > MOST) { found[MOST] = '...'; break; }
+    for (const answer of prolog.open(program, { compile: small, write: text => { output += text; }, ...options }).query(goal)) if (found.push(String(answer)) > MOST) { found[MOST] = '...'; break; }
   } catch (e) { end = e instanceof Uncaught ? kind(e.term) : `refused: ${(e as Error).message}`; }
-  return { got: [...found, ...end ? [end] : []].join(' ; ') || 'no', by: 'engine' };
+  return { got: [...output ? [`writes ${variables(output)}`] : [], ...found, ...end ? [end] : found.length ? [] : ['no']].join(' ; '), by: 'engine' };
 }
 
 const ways = [{ engine: 'native' }, { plan: false, compile: { ...small, heapTop: 'global' } }, { plan: false }] satisfies OpenOptions[];

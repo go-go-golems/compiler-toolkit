@@ -2,7 +2,7 @@
 // about the code that is made from them.
 import { cmp, con, variable } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
-import { args, isCall, keyOf, parts, plain, vars } from './clauses.ts';
+import { args, isCall, keyOf, LEAVES, parts, plain, vars } from './clauses.ts';
 import { NAMING } from './direct.ts';
 import { LIBRARY } from './library.ts';
 import type { Options } from './machine.ts';
@@ -57,7 +57,7 @@ export function link(clauses: readonly Clause[], goals: readonly Term[], { libra
       if (naming) keys.forEach((_, name) => offer(name));
     }
     if (NAMING.has(key) && !naming) { naming = true; keys.forEach((_, name) => offer(name)); }
-    if (!isCall(g) || key === '$run/1') return g;
+    if (!isCall(g) || LEAVES.has(key)) return g;
     if (sources.has(key)) { reach(key); return g; }
     const { name, arity } = split(key);
     unknown.add(key);

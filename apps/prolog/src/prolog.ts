@@ -13,7 +13,8 @@ import type { Options } from './machine.ts';
 import { conjuncts, readGoal, readProgram } from './reader.ts';
 import type { Operator, Operators } from './reader.ts';
 import { solutions } from './run.ts';
-import { naming, writeBinding, writeq } from './writer.ts';
+import type { Tell } from './run.ts';
+import { naming, write, writeBinding, writeCanonical, writeq } from './writer.ts';
 
 export interface OpenOptions {
   /** a name in `engines`, or a function that makes an engine. Default: 'wasm' */
@@ -22,6 +23,8 @@ export interface OpenOptions {
   plan?: MidPlan | false;
   /** sizes of the areas and switches of the compiler */
   compile?: Omit<Options, 'dynamic' | 'library'>;
+  /** Gets what a program writes, one text for each goal that writes, before the next goal runs. Default: the standard output of the process */
+  write?: (text: string) => void;
 }
 export interface PredicateInfo {
   readonly key: string;
@@ -62,7 +65,7 @@ export const prolog = {
   /** What a program can call without defining it, by functor. It cannot define these itself. */
   library: new Map(Object.entries(SUMMARIES).map(([key, summary]) => [key, { summary }])) as ReadonlyMap<string, LibraryInfo>,
   /** Read a program. A mistake in the text is a SourceError with its place. */
-  open(text: string, { engine = 'wasm', plan, compile: options = {} }: OpenOptions = {}): Program {
+  open(text: string, { engine = 'wasm', plan, compile: options = {}, write: put = text => { process.stdout.write(text); } }: OpenOptions = {}): Program {
     const make = typeof engine === 'string' ? engines[engine] : engine;
     if (!make) throw Error(`no engine ${engine}: ${Object.keys(engines).join(', ')}`);
     const source = readProgram(text), { clauses, operators } = source, dynamic = [...new Set(source.dynamic.map(d => d.key))];
@@ -78,7 +81,7 @@ export const prolog = {
       compile: goal => build(read(goal)),
       query(goal) {
         const goals = read(goal);
-        return new Run(operators, () => {
+        return new Run(operators, (how, t) => put(how === 'write' ? write(t, { operators }) : how === 'writeq' ? writeq(t, { operators }) : writeCanonical(t)), () => {
           const compiled = build(goals);
           if (plan !== false) optimize(compiled, plan);
           return { compiled, engine: make(compiled.program, compiled.at.end) };
@@ -105,17 +108,18 @@ function predicates({ clauses, dynamic }: ReturnType<typeof readProgram>): Map<s
 const DONE = { done: true, value: undefined } as const;
 class Run implements Answers {
   readonly #operators: Operators;
+  readonly #tell: Tell;
   readonly #begin: () => { compiled: Compiled; engine: Engine };
   #run: { compiled: Compiled; engine: Engine; answers: Iterator<Term[], void> } | undefined;
   #closed = false;
-  constructor(operators: Operators, begin: () => { compiled: Compiled; engine: Engine }) { this.#operators = operators; this.#begin = begin; }
+  constructor(operators: Operators, tell: Tell, begin: () => { compiled: Compiled; engine: Engine }) { this.#operators = operators; this.#tell = (how, t) => { tell(how, t); return !this.#closed; }; this.#begin = begin; }
 
   next(): IteratorResult<Answer, undefined> { const found = this.#next(); return found ? { done: false, value: found.answer } : DONE; }
   #next(): { answer: Answer; terms: Term[] } | undefined {
     if (this.#closed) return undefined;
     let found: Term[] | void;
     try {
-      if (!this.#run) { const { compiled, engine } = this.#begin(); this.#run = { compiled, engine, answers: solutions(compiled, explained(engine)) }; }
+      if (!this.#run) { const { compiled, engine } = this.#begin(); this.#run = { compiled, engine, answers: solutions(compiled, engine, this.#tell) }; }
       found = this.#run.answers.next().value;
     } catch (e) {
       this.close();
@@ -141,15 +145,6 @@ class Run implements Answers {
 }
 /** of the standard's error(Kind, Details) the first part, because this system puts nothing into the second */
 const kindOf = (t: Term) => keyOf(t) === 'error/2' ? args(t)[0] : t;
-
-/** The engine, whose errors say what they can mean: a trap has no more to tell than where it happened. */
-function explained(engine: Engine): Engine {
-  const explain = (run: () => number) => () => {
-    try { return run(); }
-    catch (e) { throw Error(`the run was stopped: ${(e as Error).message}. It can be terms that are nested too deeply`, { cause: e }); }
-  };
-  return { start: explain(() => engine.start()), redo: explain(() => engine.redo()), bench: n => engine.bench(n), heap: () => engine.heap(), memory: () => engine.memory(), close: () => engine.close() };
-}
 
 /**
  * The terms of an answer with one object for each variable. A variable of the goal keeps its name; of several that were

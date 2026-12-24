@@ -1,7 +1,7 @@
 // The writer against the textbook's, and against our own reader: what was written is read as the same term.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { naming, writeCanonical, writeq } from '../src/writer.ts';
+import { naming, write, writeCanonical, writeq } from '../src/writer.ts';
 import { Operators, readGoal, readProgram } from '../src/reader.ts';
 import type { OperatorType } from '../src/reader.ts';
 import { cmp, con, variable } from '../src/cells.ts';
@@ -37,6 +37,7 @@ test('4000 random terms with random operators: the text of the textbook, which r
     const t = term(4), written = writeq(t, { operators, name: named }), about = `${written}\n${JSON.stringify(operators.changed())}`;
     assert.equal(written, Prolog.writeq(t, { ops: theirs, name: named }), about);
     assert.equal(text([readGoal(written, { operators, flags })]), text([t]), about);
+    if (!written.includes("''")) assert.equal(write(t, { operators, name: named }), Prolog.display(t, { ops: theirs, name: named }), about);
     assert.equal(writeCanonical(t, { name: named }), Prolog.canonical(t, { name: named }));
     assert.equal(text([readGoal(writeCanonical(t))]), text([t]));
   }
@@ -81,10 +82,12 @@ test('variables: their names, or _A, _B in the order in which they appear', () =
   assert.equal(many.map(last).slice(-3).join(), '_Z,_A1,_B1');
 });
 
-test('a long list is written without a stack, and a term that is too deep has a message', () => {
+test('a term is written without a stack, however long or deep it is', () => {
   const list = Array.from({ length: 200_000 }, (_, i) => i).reduceRight<Term>((t, i) => cmp('.', con(i), t), con('[]'));
   assert.equal(writeq(list).length, 1_288_891);
-  let deep: Term = con(0);
-  for (let i = 0; i < 1e6; i++) deep = cmp('s', deep);
-  assert.throws(() => writeq(deep), /a term is nested too deeply to be written/);
+  let deep: Term = con(0), left: Term = con(0), minus: Term = con(0);
+  for (let i = 0; i < 1e6; i++) { deep = cmp('s', deep); left = cmp('-', left, con(1)); minus = cmp('-', minus); }
+  assert.equal(writeq(deep), 's('.repeat(1e6) + '0' + ')'.repeat(1e6));
+  assert.equal(writeq(left), '0' + '-1'.repeat(1e6));
+  assert.equal(writeq(minus), '- '.repeat(1e6) + '(0)');
 });

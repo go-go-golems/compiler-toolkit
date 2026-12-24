@@ -64,11 +64,18 @@ export const SUMMARIES: Readonly<Record<string, string>> = {
   'number_codes/2': 'A number as a list of character codes, or the other way round.',
   'atom_concat/3': 'Two atoms put together to a third one, or all ways to take one apart.',
   'sub_atom/5': 'A part of an atom: the characters before it, its length, those after it, and the part.',
+  'write/1': 'Write a term for people: with operators, without quotes.',
+  'print/1': 'The same as writeq/1.',
+  'writeq/1': 'Write a term with operators and quotes, so that it can be read again.',
+  'write_canonical/1': 'Write a term with quotes and without operators.',
+  'nl/0': 'Begin a new line.',
+  'put_char/1': 'Write a character.',
+  'set_prolog_flag/2': 'Set double_quotes to codes, chars or atom. As a directive it says what "abc" stands for behind it. A goal only checks it.',
 };
 
 /** predicates of the library whose first argument always has a value */
 export const BOUND: ReadonlySet<string> = new Set(['$goal/2', '$or/3', '$is/2', '$first/4', '$merge/4', '$with/5', '$rank/4', '$keep/2', '$pick/6', '$fill/3', '$pairs/1',
-  '$put_chars/1', '$put_codes/1', '$chars_codes/2', '$codes_chars/2', '$layout/2', '$signed/2', '$numeral/3', '$folded/5']);
+  '$put_chars/1', '$put_codes/1', '$chars_codes/2', '$codes_chars/2', '$layout/2', '$signed/2', '$numeral/3', '$folded/5', '$allowed/4']);
 
 export const LIBRARY = String.raw`
 call(G) :- nonvar(G), !, '$barrier'(B), '$body'(H, G), '$goal'(H, B).
@@ -223,6 +230,27 @@ copy_term(T, C) :- '$side'(S), '$push'(T, S), '$ask'(S), '$copied'(C, S).
 term_variables(_, L) :- '$no_list'(L), !, throw(error(type_error(list, L), _)).
 term_variables(T, L) :- '$free'(N, T), '$room'(N), '$listed'(T, L).
 '$listed'(T, L) :- '$variables'(R, T), L = R.
+
+write(T) :- '$tell'(write, T).
+print(T) :- '$tell'(writeq, T).
+writeq(T) :- '$tell'(writeq, T).
+write_canonical(T) :- '$tell'(write_canonical, T).
+nl :- '$tell'(write, '\n').
+put_char(C) :- '$text', '$letter'(C), '$tell'(write, C).
+set_prolog_flag(F, V) :- '$must'(atom, F), '$known'(V), '$flag'(F, L), '$allowed'(L, V, F, L).
+'$flag'(double_quotes, [codes, chars, atom]) :- !.
+'$flag'(unknown, [error]) :- !.
+'$flag'(F, []) :- '$constant'(F), !.
+'$flag'(F, _) :- throw(error(domain_error(prolog_flag, F), _)).
+'$constant'(bounded).
+'$constant'(max_integer).
+'$constant'(min_integer).
+'$constant'(integer_rounding_function).
+'$constant'(max_arity).
+'$allowed'([V|_], V, _, _) :- !.
+'$allowed'([_|L], V, F, _) :- !, '$allowed'(L, V, F, any).
+'$allowed'([], _, F, []) :- !, throw(error(permission_error(modify, flag, F), _)).
+'$allowed'([], V, F, _) :- throw(error(domain_error(flag_value, F + V), _)).
 
 atom_length(A, N) :- atom(A), var(N), !, '$length'(L, A), N = L.
 atom_length(A, N) :- '$must'(atom, A), '$may'(integer, N), '$natural'(N), '$length'(L, A), N = L.

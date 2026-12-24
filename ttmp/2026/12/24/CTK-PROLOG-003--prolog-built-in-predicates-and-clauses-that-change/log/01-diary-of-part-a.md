@@ -88,7 +88,7 @@ Steps 1, 2, 3 and the arithmetic of step 5 of the guide are built. The conforman
 
 ### What worked
 - `01-rows.mjs wasm`: 182 of 210. The other 28: 14 have floats, 9 modules, 5 need output or flags.
-- `02-beside-the-textbook.mjs`: the outcomes with a collection at every call are the same as without. Where the textbook's machine has the predicate, five goals of 121 differ, each for a known reason: our integers have 28 bits (three goals), `2 ^ (-1)` is a `type_error(float, 2)` in the standard, and `number_chars(X, ['1', ' '])` is a syntax error in the standard.
+- `02-beside-the-textbook.mjs`: the outcomes with a collection at every call are the same as without. Where the textbook's machine has the predicate, five goals of 86 differ, each for a known reason: our integers have 28 bits (three goals), `2 ^ (-1)` is a `type_error(float, 2)` in the standard, and `number_chars(X, ['1', ' '])` is a syntax error in the standard.
 
 ### What didn't work
 - `X is -100 >> 3` was refused:
@@ -114,3 +114,52 @@ verify-ssa: $query/1: 1 problem
 
 ### Technical details
 - Argument orders that differ from the guide: `'$char'(C, A, I)`, `'$code'(N, A, I)`. The function that finds or makes an atom is `$atom`.
+
+## Step 4: Output, and the run pauses for it
+
+A goal that writes ends the run with the result 3, and `resume` goes on behind it. The writer on the host needs no recursion any more. Every row of the conformance table that needs neither floats nor modules is right now: 187 of 210.
+
+### Prompt Context
+**User prompt (summary, from the coordinator):** the design is accepted with a Step 6 (predicates that ordinary programs use: `bagof/3`, `setof/3`, `forall/2`, `between/3`, lists; a program's own definition wins outside of the standard), and two questions for the guide: what a program costs that makes names and calls them, and what happens to a query that is given up during a pause. Before that: merge `ctk/logic-phase-2`, which has the corrected `findall/3`.
+
+**Commit (code):** the merge is 36bbcff. The output is in the commit of this diary entry.
+
+### What I did
+- Merged `ctk/logic-phase-2`. Three small conflicts; the new words of the first page moved behind the one for `findall/3`. `errors`, `collect` and `random-goals` tests passed behind it.
+- `'$tell'(How, Term)` ends a chunk like `'$run'(G)`. The export `resume` enters the function in CP. `bench` resumes by itself.
+- `solutions(c, e, tell?)`, `OpenOptions.write`, and the command line, which begins a new line in front of an answer if the output has not.
+- `writer.ts`: one loop with a stack of what is still to be written.
+- The view of a native engine's memory copies pages of 4 KB instead of 64 KB, and has one buffer for the whole run.
+- `test/builtins.test.ts`, new cases in `test/prolog.test.ts` and `test/writer.test.ts`, and built-in predicates and output in the random programs.
+- `scripts/03-sizes.mjs`.
+
+### What worked
+- The writer without recursion gives the text of the textbook for 4000 random terms at the first try, also without quotes.
+- 200 random programs on Wasm, 150 on the interpreter and 60 on machine code: no difference.
+
+### What didn't work
+- 40,000 pieces of output on machine code did not end within 100 seconds with pages of 64 KB. Each page crosses a pipe as text. With 4 KB they take 3.2 seconds, 81 µs for each piece; on Wasm it is 7 µs.
+- First version of the random programs: 272 of 300 ended with an error, because the arguments of most predicates have to have a value. There is a test in front of nearly every goal now. And each program took 0.8 seconds to compile, because one `atom_chars/2` in it makes the whole library reachable. A program gets three kinds of built-in goals now, and one in ten a kind that makes names.
+- A test filled the table of names and then used `atom_chars(tea, L)`. That was an error as well, rightly: the atom `e` did not exist. But a similar case was a defect. The last bytes of the area could be too few to write down a name that exists. New names leave 4 KB free now (`SPARE` in `names.ts`), so old ones are still found.
+
+### What I learned
+- The interface for `tell` returns `false` to end the run. The first version replaced the engine by a copy of its methods, which would have lost the methods of an engine that is an instance of a class.
+
+### What was tricky to build
+- Whether `-` in front of its operand needs brackets depends on the first character that the operand writes: `- (1^2)`, but `- -1`. The old writer had the operand's text. The new one marks the operand, and the first token decides.
+
+### Code review instructions
+- `compile.ts`: the branch for `'$tell'/2` in `body`, and `resume`. `run.ts`. Then `writer.ts`.
+
+### Technical details
+- `node --conditions=ctk-source --stack-size=4000 ../../ttmp/2026/12/24/CTK-PROLOG-003*/scripts/03-sizes.mjs`, on the laptop while other work ran, medians of five:
+
+| Program and query | Functions | Wasm bytes | Optimized | Compile, ms | Optimize, ms | Instantiate, ms |
+|---|---:|---:|---:|---:|---:|---:|
+| nrev | 27 | 5,879 | 7,260 | 42 | 61 | 80 |
+| a goal that is a term | 49 | 9,355 | 11,479 | 30 | 51 | 74 |
+| atom_length/2 | 43 | 8,001 | 9,811 | 22 | 38 | 50 |
+| sort/2 | 54 | 12,376 | 15,286 | 32 | 70 | 85 |
+| write/1 | 23 | 3,451 | 4,580 | 15 | 21 | 28 |
+| names are made, no goal is a term | 61 | 10,728 | 13,658 | 24 | 59 | 69 |
+| names are made, and a goal is a term | 406 | 81,164 | 93,846 | 132 | 325 | 414 |

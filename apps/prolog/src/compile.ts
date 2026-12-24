@@ -491,6 +491,10 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
       const goal = c.deref(xs[0]);
       c.set(G.goal, goal);
       jumpTo(c, c.load(c.call(lib.row, goal), SYM.slot), contSig, ...lead(s.h));
+    } else if (keyOf(call) === '$tell/2') {               // the whole state is in memory, as at every call: the run can stop here
+      c.set(G.h, s.h);
+      xs.forEach((x, i) => c.store(c.i(at.args), x, 4 * i));
+      c.ret(c.i(3));
     } else jump(c, preds.get(keyOf(call))!.func, ...lead(s.h), ...given(c, xs));
   }
   /** the words of the environment that hold a value when chunk k begins, and that it or a later one reads */
@@ -664,6 +668,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     c.setWord(at.error, c.i(0));
     return c.b.call_indirect(c.load(c.get(G.b), CHOICE.alt), { sig: retrySig, table: 0, ty: 'i32' });
   });
+  const tells = [...predicates.values()].some(clauses => clauses.some(({ body }) => body.some(g => keyOf(g) === '$tell/2')));
+  const resume = tells ? exported('resume', [], c => c.b.call_indirect(...lead(c.get(G.h)), c.get(G.cp), { sig: contSig, table: 0, ty: 'i32' })) : undefined;
   exported('heap', [], c => c.b['i32.sub'](c.get(G.h), c.i(at.heap)));
   /** the first answer n times over, for measurements */
   exported('bench', ['i32'], (c, n) => {
@@ -671,7 +677,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     c.goto(loop, n, c.i(0));
     const [k, sum] = c.bind(loop);
     c.need(k, out);
-    c.goto(loop, c.add(k, -1), c.add(sum, c.call(start)));
+    const [result] = resume === undefined ? [c.call(start)] : c.loop('piece', [c.call(start)], ([x], done) => { c.need(c.eq(x, 3), done); return [c.call(resume)]; });
+    c.goto(loop, c.add(k, -1), c.add(sum, result));
     c.seal(loop);
     c.bind(out);
     return sum;

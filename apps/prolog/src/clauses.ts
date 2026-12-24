@@ -23,6 +23,8 @@ export const keyOf = (t: Term) => t.type === 'cmp' ? `${t.name}/${t.args.length}
 export const args = (t: Term): Term[] => t.type === 'cmp' ? t.args : [];
 export const isList = (t: Term) => t.type === 'cmp' && t.name === '.' && t.args.length === 2;
 export const isCall = (g: Term) => !INLINE.has(keyOf(g));
+/** Calls that enter no predicate of their own: `$run` runs the goal in its argument, and `$tell` ends the run with 3, until the host resumes it. */
+export const LEAVES = new Set(['$run/1', '$tell/2']);
 /** the term itself and everything inside it, from left to right */
 export function* parts(t: Term): Generator<Term> {
   for (const rest = [t]; rest.length;) {

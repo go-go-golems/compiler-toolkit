@@ -17,6 +17,8 @@ type Areas = ReturnType<typeof areas>;
 export const SYM = { slot: 0, name: 4, next: 8, cell: 12, size: 16 };
 /** The text of an atom: the next one in the same bucket, the atom's cell, the number of characters, and a word for each of them. */
 export const TEXT = { next: 0, cell: 4, length: 8, chars: 12 };
+/** Bytes that no new name can take, so that a name of the program is still found when there is no room for new ones. */
+const SPARE = 4096;
 
 export interface Names {
   /** (atom) -> the address of its text */
@@ -137,6 +139,7 @@ export function names(p: ProgramBuilder, rt: Runtime, at: Areas, symbols: Symbol
       c.bind(other);
       return [c.load(t, TEXT.next)];
     });
+    c.branchOut(b['i32.gt_u'](end, c.i(at.heap - SPARE)), full);
     const r = take(c, full), cell = b['i32.or'](c.add(r, -at.symbols), c.i(ATOM));
     c.store(r, c.i(none()), SYM.slot); c.store(r, cell, SYM.name); c.store(r, c.i(0), SYM.next); c.store(r, text, SYM.cell);
     c.store(text, c.load(bucket), TEXT.next); c.store(text, cell, TEXT.cell);
@@ -213,7 +216,7 @@ export function tables(symbols: Symbols, slots: ReadonlyMap<string, number>, at:
     last.set(name, n);
   });
   const nextText = at.records + 4 * chars.length;
-  if (texts && nextText > at.heap - 2 * TEXT.chars) throw Error('the names of the program are longer than textBytes has room for');
+  if (texts && nextText > at.heap - SPARE) throw Error('the names of the program are longer than textBytes has room for');
   const bytes = (xs: ArrayLike<number>) => new Uint8Array(new Int32Array(xs).buffer);
   return [{ at: at.nextRow, bytes: bytes([row(names.length), nextText]) }, { at: at.symbols, bytes: bytes(words) }, ...texts ? [{ at: at.records, bytes: bytes(chars) }] : []];
 }

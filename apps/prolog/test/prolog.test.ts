@@ -74,6 +74,39 @@ test('machine code: an answer copies the pages that it stands on, and no more', 
   assert.match(writeq(bindings.get('L')!), /^\[3000,2999,.*,2,1\]$/);
 });
 
+test('what a program writes comes in pieces, before the next goal runs', () => {
+  const text = "hello(X) :- write('Hello '), writeq(X), nl. show([]). show([X|L]) :- hello(X), show(L).", pieces: string[] = [], write = (s: string) => { pieces.push(s); };
+  for (const engine of ['mid', 'wasm', 'native'] as const) {
+    pieces.length = 0;
+    const run = prolog.open(text, { engine, compile: small, write }).query("show(['B', c]) ; hello(X), X = 1 ; hello(f(Y, Y)), 1 =:= 1 // 0");
+    assert.equal(String(run.next().value), 'yes');
+    assert.deepEqual(pieces.splice(0), ['Hello ', "'B'", '\n', 'Hello ', 'c', '\n'], engine);
+    assert.equal(String(run.next().value), 'X = 1');
+    assert.match(pieces.splice(0).join(''), /^Hello _G\d+\n$/);
+    assert.throws(() => run.next(), /zero_divisor/);
+    assert.match(pieces.join(''), /^Hello f\((_G\d+),\1\)\n$/);
+  }
+  // Who gets the text can end the run, and an error in it goes to who asked for the answer. The next question begins from the start.
+  const { count, engine } = counted(), left: string[] = [];
+  const program = prolog.open(`p :- write(1), write(2). ${text}`, { engine, compile: small, write: s => { left.push(s); if (s === '1') run.close(); if (s === 'oops') throw Error('the pipe is closed'); } });
+  const run = program.query('p');
+  assert.equal(run.next().done, true);
+  assert.throws(() => program.query('write(oops), write(3)').first(), /the pipe is closed/);
+  assert.equal(String(program.query('hello(c), X = 1').first()), 'X = 1');
+  assert.deepEqual([left, count.open], [['1', 'oops', 'Hello ', 'c', '\n'], 0]);
+});
+
+test('one level below: the terms that a program writes, a run that is given up while it writes, and bench', () => {
+  const c = prolog.open('p(N, S) :- atom_codes(A, [0\'a, N]), write(A), nl, atom_length(A, S).', { compile: small }).compile("p(0'b, S)"), e = engines.wasm(c.program, c.at.end), told: string[] = [];
+  assert.throws(() => [...solutions(c, e)], /the program writes, and nobody listens/);
+  assert.deepEqual([...solutions(c, e, () => false)], []);
+  for (let twice = 0; twice < 2; twice++) assert.deepEqual([...solutions(c, e, (how, t) => { told.push(`${how} ${writeq(t)}`); })].map(ts => writeq(ts[0])), ['2']);
+  assert.deepEqual(told, ['write ab', "write '\\n'", 'write ab', "write '\\n'"]);
+  assert.equal(e.bench(10), 10);
+  const silent = prolog.open('p.').compile('p');
+  assert.equal(engines.wasm(silent.program, silent.at.end).resume, undefined);
+});
+
 test('a long list is read back, written, and read as a goal', () => {
   const program = prolog.open('long(N, [N,_|L]) :- N > 0, !, M is N - 1, long(M, L).\nlong(0, []).'), answer = program.query('long(10000, L)').first()!;
   let n = 0;

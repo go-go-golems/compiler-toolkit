@@ -67,3 +67,17 @@ To see which environments can hold an address, I compiled a program that uses ne
 
 - Begin with Section 3 of the guide, then `copies` in `src/side.ts` and `moved` in `src/tables.ts`.
 - `TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/tables-wait.test.ts` in `apps/prolog`, and `python3 -I scripts/02-planted-mistakes.py APP`.
+
+## Step 5: The checks of the whole of phase 4
+
+One full check on both machines, one timing, one round of long random runs, all on `ctk/logic-phase-4`.
+
+- `r12521`: PASS, 177 items. apps/prolog has 167 tests without the checks of the toolkit and 159 with them, apps/datalog 107 and 107, on x86-64 and AArch64. The first try (`r12503`) had failed in apps/sqlite, see step 29 of the roadmap's diary.
+- `npm run rv32 -w apps/prolog` on the laptop: 11 of 11, and the new test with both features passed on its own.
+- Timing `r12527` (`sources/prolog-006-speed.md`), with the app of phase 3 beside this one: the seven programs take 0.969 to 1.029 times as long.
+- The call of `'$go_on'/3` for each row, which this ticket added, has no cost that this timing can show. Where most rows are handed over, 2,317,499 of them, the times are 233 ms before (`r12481`) and 239 now as WebAssembly, 176 and 182 as machine code. But other rows moved much more between the two requests, in both directions: 485 and 332 ms for all paths with 1,000 nodes in one table, and 20.6 and 28.9 for apps/datalog, whose code is the same. A cost of a few percent would need both versions in one request, in turns, as for the seven programs.
+
+### What didn't work
+
+- `npm run gate -- wait` for a timing that was sent with `--detach` does not bring the results. They were in `~/ctk-uu/results` on uu, and I copied them with `scp`.
+

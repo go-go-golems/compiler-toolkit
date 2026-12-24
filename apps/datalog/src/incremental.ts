@@ -1,16 +1,11 @@
-import { copyValue } from './parser.ts';
-import type { Row, Value } from './parser.ts';
-import type { Predicate } from './resolve.ts';
+import { Editor } from './batch.ts';
+import type { Batch } from './batch.ts';
+import type { Row } from './parser.ts';
 import type { Program } from './plan.ts';
 import { Relation, difference, tupleKey } from './relation.ts';
 import { evaluate, relationOf } from './execute.ts';
 import type { ComponentWork, Frontier } from './execute.ts';
 
-export interface Batch {
-  insert(name: string, ...row: Value[]): this;
-  remove(name: string, ...row: Value[]): this;
-  use(edit: (batch: Batch) => void): this;
-}
 export interface Snapshot {
   readonly name: string;
   readonly size: number;
@@ -32,33 +27,25 @@ type Edits = Map<number, Map<string, { present: boolean; row: Row }>>;
 export class Database {
   readonly #program: Program;
   readonly #tables: Relation[];
-  readonly #names = new Map<string, Predicate>();
+  readonly #editor: Editor;
   #inserted: Frontier = new Map();
   #removed: Frontier = new Map();
   #report: Report;
-  #editing = false;
 
   constructor(program: Program) {
     this.#program = program;
-    this.#tables = program.bound.predicates.map(predicate => {
-      this.#names.set(predicate.name, predicate);
-      return new Relation();
-    });
+    this.#editor = new Editor(program.bound.predicates);
+    this.#tables = program.bound.predicates.map(() => new Relation());
     for (const { predicate, row } of program.bound.facts) this.#tables[predicate.id].add(row);
     this.#report = this.#materialize(0);
   }
-  #lookup(name: string): Predicate {
-    const predicate = this.#names.get(name);
-    if (!predicate) throw Error('unknown predicate ' + name);
-    return predicate;
-  }
   get report() { return this.#report; }
   relation(name: string): Snapshot {
-    const rows = Object.freeze([...this.#tables[this.#lookup(name).id].rows()]);
+    const rows = Object.freeze([...this.#tables[this.#editor.lookup(name).id].rows()]);
     return Object.freeze({ name, size: rows.length, rows: () => rows });
   }
   changes(name: string): Changes {
-    const id = this.#lookup(name).id;
+    const id = this.#editor.lookup(name).id;
     return Object.freeze({
       added: Object.freeze([...(this.#inserted.get(id)?.rows() ?? [])]),
       removed: Object.freeze([...(this.#removed.get(id)?.rows() ?? [])]),
@@ -68,27 +55,12 @@ export class Database {
   // Record the last edit for each input tuple. During the synchronous
   // callback, queries still observe the preceding completed version.
   apply(edit: (batch: Batch) => void): this {
-    if (this.#editing) throw Error('nested update');
     const edits: Edits = new Map();
-    let active = true;
-    const record = (present: boolean, name: string, values: Value[]) => {
-      if (!active) throw Error('batch already closed');
-      const { id, input, arity } = this.#lookup(name);
-      if (!input) throw Error('cannot update derived predicate ' + name);
-      if (values.length !== arity) throw Error('inconsistent arity for ' + name);
-      const row = Object.freeze(values.map(copyValue));
+    this.#editor.run(edit, ({ id }, row, present) => {
       let writes = edits.get(id);
       if (!writes) edits.set(id, writes = new Map());
       writes.set(tupleKey(row), { present, row });
-    };
-    const batch: Batch = {
-      insert(name, ...values) { record(true, name, values); return this; },
-      remove(name, ...values) { record(false, name, values); return this; },
-      use(fragment) { fragment(this); return this; },
-    };
-    this.#editing = true;
-    try { edit(batch); }
-    finally { active = false; this.#editing = false; }
+    });
     this.#report = this.#materialize(this.#report.version + 1, edits);
     return this;
   }

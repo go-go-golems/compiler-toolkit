@@ -24,3 +24,10 @@ apps/prolog at b38e112
 | room: nobody looks whether there is room for its second row | large questions |
 | room: nobody looks whether there is room for a row of a complete table | large questions |
 | room: nobody looks whether there is room for the copy of the question | large questions |
+
+apps/prolog at 7e65759, `02-planted-mistakes.ts 0/1 cut:`
+
+| Left out or changed | The first test that fails |
+|---|---|
+| cut: in a table it is taken for a variable with a number | goal with a cut |
+| cut: a goal of this kind is taken for a name | goal with a cut |

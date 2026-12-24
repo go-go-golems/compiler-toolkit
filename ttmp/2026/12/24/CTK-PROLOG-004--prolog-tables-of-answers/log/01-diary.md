@@ -308,3 +308,52 @@ One `timing` request, r12481: all paths in random graphs beside `apps/datalog`, 
 
 ### Code review instructions
 - Section 7.2 of the guide beside `sources/prolog-004-speed.md`.
+
+## Step 8: The review finds a rest that loses its cut in a table
+
+The coordinator read the code and found a real mistake. If the rest of a goal has a cut that is still to come, and this rest is a row of a table, stands in a question, or is held by a goal that waits, then the cut was lost. The function that brings cells from the store to the heap took the constant CUT for a variable with a number. Both are of the kind `1111`, and it looked at the kind and not at the range.
+
+All tests had passed before. The random programs have tables and cuts and no `reset/3`, and the tests of `reset/3` have no tables.
+
+### Prompt Context
+**User prompt (verbatim excerpt):** (from the coordinating agent) "Defect: `'$bring_cells'` takes `CUT` for a numbered variable. `isNumber` only looks at the four bits of the kind, and `CUT` is number 0 of that kind. […] `isNumber` has to exclude 0. Look for other places that test only the kind. Add the program as a test by name, with a row, a question and a goal that waits."
+
+**Assistant interpretation:** Correct it where the ranges are, look at every use of the kind, and add the test and a planted mistake.
+
+**Inferred user intent:** The rest of a goal is the same thing in a table and outside of one.
+
+**Commit (code):** 7e65759
+
+### What I did
+- Reproduced it with the program of the review before changing anything. `?- t(R), call(R).` and a question with such a rest ended with `null function or function signature mismatch`.
+- `isNumbered` stands beside `isBarrier` in `machine.ts` and tests the range from #0 to the beginning of the heap. `tables.ts` uses it.
+- `isNoName`: `call(C)` and `call(C, X)` with C = CUT took it for the name with the number 0, `call_continuation/1`, and read an argument from the first page of the memory. Both are `type_error(callable, C)` now.
+- My reader of tables in `test/tables.ts` had the same mistake and would have shown `#-1`.
+- `define('call')` in `tables.ts` is `wake` now, and the comment in `$take` says what the code does.
+- The README and Section 10 of the guide say when a forgotten table that is still read gives its memory back.
+- Test: "the rest of a goal with a cut: the same in a row, in a question, and in a goal that waits", in all four ways to run.
+
+### What worked
+- `03-programs-without-tables.ts 1267400`: the sizes and hashes are those of Step 6.
+- `02-planted-mistakes.ts 0/1 cut:` on 7e65759: with either half of the correction taken back, the new test fails.
+- `npm test` in `apps/prolog` on 7e65759: the type check, 144 tests without checks and 138 with them, all pass, 11 minutes on the laptop. It had ended when the coordinator passed on what the user wants from now on: "tell the agents to not over test, no need to run full test suites, only what they care about".
+- Not repeated on 7e65759, and not needed for this correction: the minute of random programs (dc721a5), the 21 other planted mistakes (b38e112), and the times (9d94516).
+
+### What didn't work
+- N/A
+
+### What I learned
+- The guide had the table of the ranges, and an invariant that whoever adds a use adds its range. Nobody was told to *ask* for the range. A table in a document does not stop a function from asking only for the kind; one function beside the other in one file is easier to check.
+- Two features that are tested well apart need one test together, in particular if both use the same free bits.
+
+### What was tricky to build
+- N/A
+
+### What warrants a second pair of eyes
+- A program can build a frame by hand and put another word in the place of CUT. `$resume` checks the form of a frame and not each word, so the run ends with a trap. Section 4.4 of the guide says so.
+
+### What should be done in the future
+- `X is C + 1` with C = CUT names `call_continuation/1` in its error. The error is right, and the name in it is not.
+
+### Code review instructions
+- `git show 7e65759 -- apps/prolog`.

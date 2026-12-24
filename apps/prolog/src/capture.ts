@@ -6,7 +6,7 @@ import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
 import type { Rule } from './clauses.ts';
 import { keyOf } from './clauses.ts';
 import { BAR, CUT, INT, LIS, STR } from './cells.ts';
-import type { Symbols } from './cells.ts';
+import type { Symbols, Var } from './cells.ts';
 import { arityOf, boxed, CLAUSE, ENV, G, isBarrier, library, MARGIN, room, TABLES, unboxed } from './machine.ts';
 import type { areas, Emit, Runtime } from './machine.ts';
 
@@ -19,7 +19,7 @@ export const KIND = {
   catch: 2,
   /** behind the goal of findall/3: it cannot be run again */
   fixed: 3,
-  /** behind the first goal of a conjunction that is a term. `a`: the second one, whose cuts go to the barrier in this environment, if it has some */
+  /** in front of a goal that is a term: the second one of a conjunction, or the body of a stored clause whose head has woken goals. `a`: this goal. Its cuts go to the barrier in this environment, if it has some */
   goal: 4,
   /** the evaluation of a table. `a`: the table, `b`: the list of what will be a row */
   table: 5,
@@ -29,7 +29,7 @@ export const KIND = {
 /** the environments of the library that are not plain: the continuation, and the variables of its clause that are `a` and `b` */
 export const SPECIAL: Readonly<Record<string, readonly [kind: number, a?: string, b?: string]>> = {
   '$reset/3 1.1': [KIND.reset, 'B', 'R'], '$catch/4 1.1': [KIND.catch, 'Frame'], '$findall/4 1.1': [KIND.fixed],
-  '$goal/2 2.1': [KIND.goal, 'Y'], '$goal/2 4.1': [KIND.goal, 'T'], '$asked/3 1.1': [KIND.table, 'T', 'V'], '$hand/5 1.1': [KIND.table, 'I', 'R'],
+  '$goal/2 2.1': [KIND.goal, 'Y'], '$goal/2 4.1': [KIND.goal, 'T'], '$run_clause/5 1.0@2': [KIND.goal, 'Body'], '$run_clause/5 2.0@2': [KIND.goal, 'Body'], '$asked/3 1.1': [KIND.table, 'T', 'V'], '$hand/5 1.1': [KIND.table, 'I', 'R'],
 };
 /** what a record of the slot table has in front if the program can capture (collect.ts). `level` is 0 if no cut is left to do */
 export interface Frame { kind: number; size: number; level: number; a: number; b: number; functor: number }
@@ -38,9 +38,15 @@ export const FRAME = { kind: -24, size: -20, level: -16, a: -12, b: -8, functor:
 
 /** `words`: how many words of the environment the code behind chunk k - 1 reads */
 export function frameOf(name: string, r: Rule, k: number, words: number, symbols: Symbols): Frame {
-  const [kind, ...names] = SPECIAL[name] ?? [KIND.plain], cuts = r.chunks.slice(k).flat().some(g => ['!/0', '$barrier/1'].includes(keyOf(g)));
-  const [a, b] = [0, 1].map(i => { const found = [...r.slots].find(([v]) => v.name === names[i]); return found ? 4 * (found[1] + 1) : 0; });
-  return { kind, size: 4 * r.size, level: cuts ? 4 * (r.level! + 1) : 0, a, b, functor: symbols.functor('$frame', words + 1) };
+  const cuts = r.chunks.slice(k).flat().some(g => ['!/0', '$barrier/1'].includes(keyOf(g)));
+  return frame(name, 4 * r.size, cuts ? 4 * (r.level! + 1) : 0, words, [...r.slots], symbols);
+}
+/** The environment of a function that goes on behind woken goals (compile.ts, `resumed`): these words, and behind them the barrier for a cut that is still to come */
+export const frameOfRest = (name: string, words: readonly Var[], barrier: boolean, symbols: Symbols): Frame =>
+  frame(name, 4 * (words.length + +barrier), barrier ? 4 * (words.length + 1) : 0, words.length, words.map((v, i) => [v, i]), symbols);
+function frame(name: string, size: number, level: number, words: number, slots: readonly (readonly [Var, number])[], symbols: Symbols): Frame {
+  const [kind, ...names] = SPECIAL[name] ?? [KIND.plain], [a, b] = [0, 1].map(i => { const found = slots.find(([v]) => v.name === names[i]); return found ? 4 * (found[1] + 1) : 0; });
+  return { kind, size, level, a, b, functor: symbols.functor('$frame', words + 1) };
 }
 
 export interface Capture {

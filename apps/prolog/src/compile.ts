@@ -13,7 +13,7 @@ import type { Label, MidProgram } from '@go-go-golems/ctk-mid';
 import { ATOM, BAR, IMM, INT, LIS, REF, STR, Symbols } from './cells.ts';
 import type { Clause, Term, Var } from './cells.ts';
 import { compute, isInline, isTotal } from './arithmetic.ts';
-import { capture, frameOf, KIND, READS } from './capture.ts';
+import { capture, frameOf, frameOfRest, READS } from './capture.ts';
 import { ROW, begin as beginTables, TABLE, tables as tableFunctions, WAIT } from './tables.ts';
 import type { Tables } from './tables.ts';
 import { analyse, args, cells, check, checkGoals, COMPARE, expressions, isCall, isList, keyOf, parts, refusal, TABLED, TESTS, vars } from './clauses.ts';
@@ -692,10 +692,8 @@ export function compile(clauses: readonly Clause[], goals: Term[], options: Opti
     if (p.has(name)) return name;
     p.declare(name, [...head], ['i32']);
     const { words, barrier } = rest(r, k, j), slot = p.tableIndex(name);
-    const own = 4 * (words.length + 1);
     if (captures) few(pred, r, words.length);
-    const frame = captures ? { kind: KIND.plain, size: 4 * (words.length + +barrier), level: barrier ? own : 0, a: 0, b: 0, functor: symbols.functor('$frame', words.length + 1) } : undefined;
-    live.set(slot, { arity: 0, live: words.map((_, i) => 4 * (i + 1)), raw: barrier ? [own] : [], frame });
+    live.set(slot, { arity: 0, live: words.map((_, i) => 4 * (i + 1)), raw: barrier ? [4 * (words.length + 1)] : [], frame: captures ? frameOfRest(name, words, barrier, symbols) : undefined });
     later.push(() => define(p.index(name), (c, fail, full, params) => {
       if (stress) c.set(G.max, c.i(0));
       const e = leave(c), s: At = { h: threaded ? params[0] : c.get(G.h), vals: new Map(words.map((v, i) => [v, c.load(e, -4 * (i + 1))])), b0: barrier ? c.load(e, -4 * (words.length + 1)) : c.i(0), resumed: true };

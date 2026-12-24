@@ -161,7 +161,9 @@ If `'$give'` wakes goals, `'$go_on'/3` stops in front of `'$resume'(F)` with F i
 
 This costs one more call for each row that is handed to a goal, also in programs without goals that wait. A program where these exist could have its own version of the clause. Two versions of the most delicate loop are worse than one jump; the time is measured at the end.
 
-**The functions `…@j`** get a record for frames like every other continuation. Their environment consists of the words that the rest of the clause needs, and the choice point for a cut if there is one. So the frame is an ordinary one: `kind` plain, `size` the number of these words, and `level` the place of the choice point if a cut is still to come. None of the special environments (behind the goal of `catch/3`, `findall/3`, `reset/3`, or of an evaluation) belongs to such a function, because each of them begins behind a call.
+**The functions `…@j`** get a record for frames like every other continuation. Their environment consists of the words that the rest of the clause needs, and the choice point for a cut if there is one. So the frame is an ordinary one: `kind` plain, `size` the number of these words, and `level` the place of the choice point if a cut is still to come. None of the environments behind the goal of `catch/3`, `findall/3`, `reset/3`, or of an evaluation belongs to such a function, because each of them begins behind a call.
+
+One special environment does. `'$run_clause'/5` runs a stored clause: it makes the head equal to the goal and then runs the body, which is a term. If the head wakes goals, the body waits in the environment, and the cuts in it are not visible to the compiler. So this frame is of the kind `goal`, whose term says whether a barrier is needed, as behind the first goal of a conjunction that is a term.
 
 ## 7. An answer that holds only under a condition
 

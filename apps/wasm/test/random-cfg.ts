@@ -1,5 +1,6 @@
-// random-cfg.ts — the random CFGs of structurize.test.ts (a generator of mid functions whose blocks branch anywhere),
-// their inputs, mid's results on them, and a module shell for their Wasm. A module of its own so scripts can use it.
+// random-cfg.ts — the random CFGs of structurize.test.ts and goto.test.ts (a generator of mid functions whose blocks
+// branch anywhere), their inputs, mid's results on them, and a module shell for their Wasm. A module of its own so
+// scripts can use it.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, ModuleOf } from '@go-go-golems/compiler-toolkit';
@@ -28,8 +29,12 @@ const BINOPS = ['i32.add', 'i32.sub', 'i32.mul', 'i32.xor', 'i32.and', 'i32.or',
  * A random function f(a, b, fuel) -> i32. Blocks b1…bn take (x, y, fuel); each computes, decrements fuel, leaves for
  * the exit when fuel runs out, else goes on in its decision block d_i, which jumps, branches or switches to any of the
  * b's. Values of dominating blocks are used across blocks, so the irreducibility fixes must repair SSA.
+ *
+ * `into`: a module to add it to, under a name and an index, instead of one of its own. That module's Mid has computed
+ * goto (mid's goto.ts), which then stands for every switch: each goto leads to the targets of all of them, with
+ * arguments of its own, and its address says to which.
  */
-export function randomFunction(seed: number): ModuleOf<MidIR> {
+export function randomFunction(seed: number, into?: { mod: ModuleOf<MidIR>; name: string; index: number }): ModuleOf<MidIR> {
   const r = rng(seed);
   const n = 3 + r.int(8);
   // the skeleton: b0 -> b1; b_i -> d_i, exit; d_i -> targets
@@ -39,21 +44,25 @@ export function randomFunction(seed: number): ModuleOf<MidIR> {
     const k = kind === 'jump' ? 1 : kind === 'br' ? 2 : 2 + r.int(3);
     targets.set(i, { kind, to: Array.from({ length: k }, () => 1 + r.int(n)) });
   }
+  const anywhere = into ? [...new Set([...targets.values()].filter(t => t.kind === 'switch').flatMap(t => t.to))] : [];
   const names = ['b0', ...Array.from({ length: n }, (_, i) => `b${i + 1}`), ...Array.from({ length: n }, (_, i) => `d${i + 1}`), 'exit'];
   const succ = (x: string): string[] => {
     if (x === 'b0') return ['b1'];
     if (x === 'exit') return [];
     const i = Number(x.slice(1));
-    return x[0] === 'b' ? [`d${i}`, 'exit'] : targets.get(i)!.to.map(j => `b${j}`);
+    const t = targets.get(i)!;
+    return x[0] === 'b' ? [`d${i}`, 'exit'] : (into && t.kind === 'switch' ? anywhere : t.to).map(j => `b${j}`);
   };
   const dom = tk.std.dominators({ nodes: names, entry: 'b0', succ });
   const reachable = new Set(dom.rpo);
 
-  const mod = Mid.module();
-  mod.meta.funcTypes = [{ params: ['i32', 'i32', 'i32'], results: ['i32'] }];
-  mod.meta.types = mod.meta.funcTypes;
-  mod.meta.globals = [];
-  const fn = mod.fn('f', [null, null, null], (b0: any, a: V, bb: V, fuel: V) => {
+  const mod = into?.mod ?? Mid.module();
+  if (!into) {
+    mod.meta.funcTypes = [{ params: ['i32', 'i32', 'i32'], results: ['i32'] }];
+    mod.meta.types = mod.meta.funcTypes;
+    mod.meta.globals = [];
+  }
+  const fn = mod.fn(into?.name ?? 'f', [null, null, null], (b0: any, a: V, bb: V, fuel: V) => {
     const b = b0 as B;
     const fnv = b.fn;
     const blocks = new Map<string, Block<any>>([['b0', b.current]]);
@@ -112,7 +121,12 @@ export function randomFunction(seed: number): ModuleOf<MidIR> {
       const sel = r.pick(pool());
       if (t.kind === 'jump') b.jump(edge(t.to[0]));
       else if (t.kind === 'br') b.br(b['i32.and'](sel, b['i32.const'](1 << r.int(4))), edge(t.to[0]), edge(t.to[1]));
-      else {
+      else if (into) {
+        const k = b['i32.and'](b['i32.shr_u'](sel, b['i32.const'](r.int(8))), b['i32.const'](3));
+        const label = (j: number) => b['goto.label']({ case: j });
+        const [last, ...others] = [...t.to].reverse();
+        b.goto(others.reduce((rest, j, c) => b.select(label(j), rest, b['i32.eq'](k, b['i32.const'](c))), label(last)), anywhere.map(j => [j, edge(j)]));
+      } else {
         // cases 0…k-1 (a br_table), from 10 (a br_table after a subtraction) or 1000 apart (a chain of br_if)
         const [base, stride] = r.pick([[0, 1], [10, 1], [-7, 1000]] as const);
         const k = b['i32.and'](b['i32.shr_u'](sel, b['i32.const'](r.int(8))), b['i32.const'](3));
@@ -123,7 +137,7 @@ export function randomFunction(seed: number): ModuleOf<MidIR> {
     }
     void reachable;
   });
-  fn.meta.index = 0;
+  fn.meta.index = into?.index ?? 0;
   fn.meta.params = ['i32', 'i32', 'i32'];
   fn.meta.results = ['i32'];
   return mod;

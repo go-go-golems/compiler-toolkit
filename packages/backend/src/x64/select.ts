@@ -46,6 +46,7 @@ import {
 } from '@go-go-golems/ctk-mid';
 import type { MidIR, FuncType, ModuleMeta, ValType, Range } from '@go-go-golems/ctk-mid';
 import type { NativeEntries } from '../common/entries.ts';
+import { mostOf } from '../common/tables.ts';
 import { exnPayloadOffset, CTX, TRAP } from '../abi.ts';
 import { chooseForms, isAccess } from './forms.ts';
 import type { Forms } from './forms.ts';
@@ -349,6 +350,11 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
     const cases: number[] = v.attrs.cases;
     b.switch(args[0], cases.map((k, i) => [k, es[i]]), es[es.length - 1]);
   });
+  // computed goto, in a program whose Mid has it (mid's goto.ts)
+  if ((source as any).ops().has('goto')) {
+    op('goto', (v, b, args, bmap) => void b.branch('jreg', [args[0]], edges(v, args, bmap), { cases: v.attrs.cases }));
+    op('goto.label', (v, b) => b.codeaddr({ case: v.attrs.case }));
+  }
   // Mid tail transfers precede a placeholder return. Emit a single machine
   // terminator there so the argument registers are live up to the jump.
   const transfers = new Map<object, (b: B) => void>();
@@ -625,16 +631,31 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
     const slots = rtcall(b, 'ctkw_tail_direct', [imm32(b, func), adapter], 'g')!;
     tailArgs(b, slots, args, meta.funcTypes[func].params);
   });
-  op('tail.call_indirect', (v, b, args) => {
+  const tailIndirect = (v: V, b: B, args: V[]): void => {
     const { sig, table } = v.attrs;
     if (ctx.entries.jumps) {
-      transfers.set(v.block!, out => out.tailjmpr(...callArgs(out, args.slice(0, -1), meta.types[sig], args[args.length - 1], true), { sig, table }));
+      const via = ctx.entries.codes!.through(table, sig, mostOf(v.args[v.args.length - 1]));
+      transfers.set(v.block!, out => out.tailjmpr(...callArgs(out, args.slice(0, -1), meta.types[sig], args[args.length - 1], true), { sig, table, ...via }));
       return;
     }
     const adapter = b.symaddr({ sym: ctx.entries.indirect(v.fn.meta.index as number, sig) });
     const slots = rtcall(b, 'ctkw_tail_indirect', [imm32(b, table), imm32(b, sig), args[args.length - 1], adapter], 'g')!;
     tailArgs(b, slots, args.slice(0, -1), meta.types[sig].params);
-  });
+  };
+  op('tail.call_indirect', (v, b, args) => tailIndirect(v, b, args));
+  // tail calls by address (mid's goto.ts). Without a code table for them, the address of element i is i
+  if ((source as any).ops().has('tail.goto')) {
+    op('tail.label', (v, b, [i]) => {
+      const via = ctx.entries.jumps ? ctx.entries.codes!.label(v.attrs.table, v.attrs.sig) : null;
+      return via ? b.codeof(i, via) : b.ext(i, { o: 'u32' });
+    });
+    op('tail.goto', (v, b, args) => {
+      const { sig, table } = v.attrs, x = args[args.length - 1];
+      if (!ctx.entries.jumps) return tailIndirect(v, b, args);
+      const addr = !!ctx.entries.codes!.of(table, sig);
+      transfers.set(v.block!, out => out.tailjmpr(...callArgs(out, args.slice(0, -1), meta.types[sig], x, true), { sig, table, ...(addr ? { addr } : {}) }));
+    });
+  }
   op('table.get', (v, b, [i]) => rtcall(b, 'ctkw_table_get', [imm32(b, v.attrs.table), i], 'g'));
   op('table.set', (v, b, [i, r]) => void rtcall(b, 'ctkw_table_set', [imm32(b, v.attrs.table), i, r], ''));
   op('table.size', (v, b) => rtcall(b, 'ctkw_table_size', [imm32(b, v.attrs.table)], 'g'));

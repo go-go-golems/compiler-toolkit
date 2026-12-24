@@ -62,7 +62,7 @@ export function duplicateReturns(ir: Module<any>): number {
       }
       if (edges.length < 2) continue;
       for (const [bt, k] of edges.slice(1)) {
-        if (bt.kind === 'switch') continue;
+        if (bt.kind === 'switch' || bt.kind === 'goto') continue;
         const C = fn.addBlock(`${R.name}.d`, { after: R });
         const bb = fn.builder(C) as unknown as AnyBuilder;
         const ps = typedParams(bb, C, (R.params as V[]).map(p => ARG_TYPE.get(p) as ValType));

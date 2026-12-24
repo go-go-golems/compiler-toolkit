@@ -182,7 +182,8 @@ test("a rule's condition and replacement receive the matched value, whose attrib
     .to(({ x }, b, v) => {
       const inner = v.arg(0);
       if (!v.is('clamp') || !inner.is('clamp')) return null;
-      return b.clamp(x, { lo: Math.max(v.lo, inner.lo), hi: Math.min(v.hi, inner.hi) });
+      const outer = (n: number) => Math.max(v.lo, Math.min(n, v.hi));
+      return b.clamp(x, { lo: outer(inner.lo), hi: outer(inner.hi) });
     });
   const mod = R.module();
   mod.fn('f', ['x'], (b, x) => b.ret(b.clamp(b.clamp(x, { lo: 0, hi: 10 }), { lo: 5, hi: 20 })));
@@ -190,6 +191,20 @@ test("a rule's condition and replacement receive the matched value, whose attrib
   assert.deepEqual(seen, ['clamp']);
   assert.equal(String(mod.fn('f').values('clamp')[0]), '%3 = clamp %x, lo=5, hi=10');
   assert.deepEqual([0, 7, 30].map(x => mod.run('f', [x])), [5, 7, 10]);
+  // one clamp computes what the two did wherever their ranges lie: inside, across, below or above each other
+  const limits = [0, 5, 10, 20, 30];
+  const ranges = limits.flatMap(lo => limits.filter(hi => lo <= hi).map(hi => ({ lo, hi })));
+  const inputs = limits.flatMap(n => [n - 1, n, n + 1]);
+  for (const inner of ranges)
+    for (const outer of ranges) {
+      const two = R.module();
+      two.fn('f', ['x'], (b, x) => b.ret(b.clamp(b.clamp(x, inner), outer)));
+      const before = inputs.map(x => two.run('f', [x]));
+      two.apply(tk.seq(tk.pass('narrow').rules(narrow), tk.std.dce));
+      const where = `${inner.lo}..${inner.hi} inside ${outer.lo}..${outer.hi}`;
+      assert.equal(two.fn('f').values('clamp').length, 1, where);
+      assert.deepEqual(inputs.map(x => two.run('f', [x])), before, where);
+    }
 });
 
 test('b.origin(...values): block parameters made next name them too', () => {

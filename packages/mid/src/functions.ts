@@ -5,8 +5,8 @@ import type { MidIR, ModuleMeta } from './ir.ts';
 import type { FuncType, WasmModule } from './module.ts';
 
 export const directCall = (v: AnyValue) => v.kind === 'call' || v.kind === 'tail.call';
-export const indirectCall = (v: AnyValue) => v.kind === 'call_indirect' || v.kind === 'tail.call_indirect';
-export const tailCall = (v: AnyValue) => v.kind === 'tail.call' || v.kind === 'tail.call_indirect';
+export const indirectCall = (v: AnyValue) => v.kind === 'call_indirect' || v.kind === 'tail.call_indirect' || v.kind === 'tail.goto';
+export const tailCall = (v: AnyValue) => v.kind === 'tail.call' || v.kind === 'tail.call_indirect' || v.kind === 'tail.goto';
 export const namesFunction = (v: AnyValue) => directCall(v) || v.kind === 'func.addr' || v.kind === 'ref.func';
 
 export function functionConstants(module: WasmModule) {

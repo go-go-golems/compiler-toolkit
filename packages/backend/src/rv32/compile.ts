@@ -7,7 +7,7 @@
 // shrink-wrapping (wrapsplit.ts), allocation, emission, assembly. The result is bytes; loading and running an image is
 // a runtime's job (emu.ts on the host emulator). No node APIs.
 
-import { WASM2, legalizeMid } from '@go-go-golems/ctk-mid';
+import { WASM2, legalizeMidWith } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
@@ -15,6 +15,7 @@ import { legalize } from './legal/legalize.ts';
 import { afterLegalize, prepareRv32 } from './legal/prepare.ts';
 import type { PrepareOptions } from './legal/prepare.ts';
 import { stopwatch } from '../common/stopwatch.ts';
+import { CodeTables } from '../common/tables.ts';
 import { funcSymbol, layout32 } from './abi.ts';
 import { makeSelect } from './select.ts';
 import { nativeAddresses } from './nataddr.ts';
@@ -78,14 +79,15 @@ export function compileRv32Mid(m: WasmModule, ir: ModuleOf<MidIR>, opts: Compile
   const timer = stopwatch(times);
   // each step a toolkit pass, lowering or stage, so the toolkit's instruments (tk.instrument) see them all
   const lap = (stage: string) => timer(stage);
-  ir.apply(legalizeMid);
+  ir.apply(legalizeMidWith({ goto: 'keep' }));
   const prep = prepareRv32(ir, opts);
   lap('ir-passes');
   const legal = tk.stage('legalize', () => legalize(ir, { verify: opts.verify ?? false, keepOrigins: opts.keepOrigins }));
   afterLegalize(legal, opts);
   lap('legalize');
   const layout = layout32(m);
-  const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout, sym: funcSymbol, minBytes: minBytes(m), checkOpt: prep.checkOpt, fold: opts.fold ?? opts.opt !== false });
+  const codes = new CodeTables(m, ir);
+  const sel = makeSelect({ meta: ir.meta as ModuleMeta, layout, sym: funcSymbol, codes, minBytes: minBytes(m), checkOpt: prep.checkOpt, fold: opts.fold ?? opts.opt !== false });
   const mir = sel.run(legal);
   if (opts.natBase ?? opts.opt !== false) mir.apply(nativeBases);
   if (opts.nativ ?? opts.opt !== false) mir.apply(nativeIvs);
@@ -96,7 +98,7 @@ export function compileRv32Mid(m: WasmModule, ir: ModuleOf<MidIR>, opts: Compile
   if (opts.wrapSplit ?? opts.opt !== false) mir.apply(wrapSplit);
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
-  const out = tk.stage('allocate+emit', () => emitModule(m, mir, layout, features, { rvc: opts.rvc, shareChecks: opts.shareChecks ?? opts.opt !== false, keepOrigins: opts.keepOrigins }), mir);
+  const out = tk.stage('allocate+emit', () => emitModule(m, mir, layout, features, { codes, rvc: opts.rvc, shareChecks: opts.shareChecks ?? opts.opt !== false, keepOrigins: opts.keepOrigins }), mir);
   timer('allocate+emit');
   return { ...out, module: m, mir, times };
 }

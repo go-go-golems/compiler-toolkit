@@ -266,7 +266,7 @@ export function keepGcRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions = {}): GcR
 // ---------------------------------------------------------------- the precise mode
 
 /** the exits of a function, before which its root-stack words are given back */
-const EXITS = new Set(['ret', 'tail.call', 'tail.call_indirect', 'exn.propagate']);
+const EXITS = new Set(['ret', 'tail.call', 'tail.call_indirect', 'tail.goto', 'exn.propagate']);
 const CONSTANT = new Set(['i32.const', 'i64.const']);
 
 /** the roots of a function: the values `isRoot` accepts, then every block parameter that receives a root on some edge

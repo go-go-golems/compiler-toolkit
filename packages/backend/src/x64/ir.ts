@@ -153,6 +153,8 @@ export const OPS: Record<string, OpDesc> = {
   hoststore: { args: 2, attrs: { ty: 'str', disp: 'int', base: 'str' }, cls: null, effect: true },
   symaddr: { args: 0, attrs: { sym: 'str' }, cls: 'g' },
   ctxaddr: { args: 0, attrs: { off: 'int' }, cls: 'g' }, // lea d, [rip + ctx + off]
+  codeaddr: { args: 0, attrs: { case: 'int' }, cls: 'g' }, // where this case of the function's jreg is, from the start of the text (32 bits)
+  codeof: { args: 1, attrs: { tab: 'str', size: 'int' }, cls: 'g' }, // the same for the function at an index of a code table
   // floating point
   fopc: { args: 1, attrs: { w: 'int', o: 'str', bits: 'any' }, cls: 'x', tied: 0 }, // add sub mul div with a constant from the pool
   fop: { args: 2, attrs: { w: 'int', o: 'str' }, cls: 'x', tied: 0, commutative: a => a.o === 'add' || a.o === 'mul' }, // add sub mul div min max copysign
@@ -204,8 +206,11 @@ export const OPS: Record<string, OpDesc> = {
   brf: { args: '*', attrs: { w: 'int', cc: 'str' }, cls: null, terminator: true }, // float compare a, b
   bro: { args: '*', attrs: { w: 'int', o: 'str', imm: 'int?' }, cls: null, terminator: true }, // ovf's operation; jo then
   brinb: { args: '*', attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: null, terminator: true }, // address + end <= memory size: then
+  jreg: { args: '*', attrs: { cases: 'any' }, cls: null, terminator: true }, // jmp to the edge whose codeaddr a is
   tailjmp: { args: '*', attrs: { sym: 'str' }, cls: null, terminator: true },
-  tailjmpr: { args: '*', attrs: { table: 'int', sig: 'int' }, cls: null, terminator: true },
+  // [index or address (rax), args…]: through the table; `tab`: through its code table, `size` to test the index against
+  // (common/tables.ts); `addr`: to the codeof address itself
+  tailjmpr: { args: '*', attrs: { table: 'int', sig: 'int', tab: 'str?', size: 'int?', addr: 'bool?' }, cls: null, terminator: true },
   tailarg: { args: 1, attrs: { k: 'int', words: 'int' }, cls: null, effect: true },
   trapc: { args: 0, attrs: { code: 'int' }, cls: null, terminator: true }, // trap with a code
 };

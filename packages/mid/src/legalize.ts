@@ -23,6 +23,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { ARG_TYPE, MULH_OPS, OVERFLOW_OPS, accessWidth } from './ir.ts';
 import { requireStandardMid } from './verify.ts';
+import { GOTO_OPS, hasGoto, joinGotos, lowerGoto, lowerTailGoto } from './goto.ts';
 import type { MidIR, MidType } from './ir.ts';
 import { NUMERIC_FACTS } from './facts.ts';
 import { LOADS, STORES } from './opcodes.ts';
@@ -201,6 +202,11 @@ export interface LegalizeMidOptions {
   overflow?: 'expand' | 'branches';
   /** the high multiplies: expand them (`'expand'`, the default), or keep them, for a backend that selects them */
   mulh?: 'expand' | 'keep';
+  /**
+   * computed goto (goto.ts): written as a switch, and the tail calls by address as plain ones (`'switch'`, the default),
+   * or kept, one goto in each function that has any (`'keep'`), for a backend that jumps to code addresses
+   */
+  goto?: 'switch' | 'keep';
 }
 
 /** mid → the Wasm subset (the header), with options: `legalizeMid` is `legalizeMidWith({})` */
@@ -215,7 +221,9 @@ export const legalizeMid = legalizeMidWith();
 
 function legalizeFunction(fn: unknown, opts: LegalizeMidOptions): void {
   const f = fn as any;
-  requireStandardMid(f);
+  if (hasGoto(f)) (opts.goto === 'keep' ? joinGotos : lowerGoto)(f);
+  if (opts.goto !== 'keep') lowerTailGoto(f);
+  requireStandardMid(f, opts.goto === 'keep' ? GOTO_OPS : undefined);
   const enters = (f.values() as AnyValue[]).filter(v => v.is('frame.enter'));
   if (enters.length) {
     const sp = f.module?.meta.stackPointer;

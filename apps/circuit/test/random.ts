@@ -2,7 +2,7 @@
 // circuit every time, so a failure can be made again. `check` runs
 // one of them compiled and on the reference.
 import * as ck from '../src/index.ts';
-import { circuit } from './reference.ts';
+import { DEVICES, circuit } from './reference.ts';
 
 function generator(start: number) {
   let seed = start | 0;
@@ -58,6 +58,59 @@ export function randomCircuit(seed: number) {
   return c;
 }
 
+/**
+ * transistors, JFETs and tubes between a supply and ground, wired at
+ * random: some amplify, some are upside down or shorted
+ */
+export function randomStages(seed: number) {
+  const r = generator(seed * 104729 + 7);
+  const pick = <T,>(xs: T[]): T => xs[Math.floor(r() * xs.length)];
+  const log = (a: number, b: number) => a * (b / a) ** r();
+  const c = circuit();
+  const f = log(60, 2000);
+  const tubes = r() < 0.3;
+  const level = log(0.01, tubes ? 20 : 3);
+  c.V('in', '0', (t) => level * Math.sin(2 * Math.PI * f * t));
+  c.V('top', '0', tubes ? log(100, 350) : log(3, 20));
+  const at = ['in'];
+  const count = 1 + Math.floor(r() * 4);
+  const size = tubes ? 10 : 1;
+  for (let i = 0; i < count; i++) {
+    const [x, g, y] = [`x${i}`, `g${i}`, `y${i}`];
+    // the control gets a signal through a resistor or a capacitor
+    if (r() < 0.6) c.R(pick(at), g, log(1e3, 1e6));
+    else c.C(pick(at), g, log(1e-9, 1e-6));
+    c.R(g, pick(['0', '0', 'top', x]), log(1e4, 2e6));
+    const n = r();
+    const bjt = { ...DEVICES.npn, bf: log(30, 800) };
+    const flip = !tubes && r() < 0.4;
+    const [up, down] = flip ? ['0', 'top'] : ['top', '0'];
+    c.R(up, x, log(500, 5e4) * size);
+    if (r() < 0.7) c.R(y, down, log(10, 5e3) * size);
+    else c.R(y, down, 1);
+    if (r() < 0.3) c.C(y, down, log(1e-7, 1e-5));
+    if (tubes && r() < 0.4) c.P(x, g, y);
+    else if (tubes) c.T(x, g, y);
+    else if (n < 0.6) c.Q(x, g, y, { ...bjt, p: flip });
+    else if (n < 0.7) c.Q(x, g, y, { ...DEVICES.germanium, p: flip });
+    else c.J(x, g, y, { ...DEVICES.jfet, p: flip });
+    if (r() < 0.25) c.C(x, g, log(1e-12, 1e-9));
+    if (r() < 0.2) {
+      c.D(x, g);
+      c.D(g, x);
+    }
+    at.push(r() < 0.8 ? x : y);
+  }
+  // the last one, without its steady voltage or with it
+  const last = at.at(-1)!;
+  if (r() < 0.6) c.C(last, 'out', log(1e-8, 1e-5));
+  else c.R(last, 'out', log(100, 1e5));
+  c.R('out', '0', log(1e3, 1e6));
+  return c;
+}
+
+export const MAKERS = { mixed: randomCircuit, stages: randomStages };
+
 export interface Verdict {
   /**
    * 'unsettled': the reference itself finds no answer, because
@@ -69,47 +122,97 @@ export interface Verdict {
   tries: number;
 }
 
-export function check(seed: number, n = 2400): Verdict {
-  const c = randomCircuit(seed);
-  const net = c.net();
-  let kernel: ck.Kernel;
-  let low: ck.Lowered;
+/** a kernel and its 64-bit code; null if it is refused */
+function compiled(net: ck.Net, plane: boolean) {
   try {
-    const g = ck.compiler({ net, opts: { probe: ['out'] } });
-    kernel = g.get('opt').kernel;
-    low = g.get('wasm');
+    const opts = { probe: ['out'] };
+    const g = ck.compiler({ net, opts, ...(plane && { plane }) });
+    return new ck.Engine(g.get('opt').kernel, g.get('wasm'));
   } catch (e) {
-    if (e instanceof ck.Singular)
-      return { what: 'refused', off: 0, tries: 0 };
+    if (e instanceof ck.Singular) return null;
     throw e;
   }
+}
+
+/** how far two rows of numbers are apart, against their peak */
+function judge(
+  got: ArrayLike<number>,
+  want: ArrayLike<number>,
+  settled: boolean,
+  { floor, limit, tries }: Record<'floor' | 'limit' | 'tries', number>
+): Verdict {
+  let peak = floor;
+  let off = 0;
+  for (let i = 0; i < want.length; i++) {
+    peak = Math.max(peak, Math.abs(want[i]));
+    const d = Math.abs(got[i] - want[i]);
+    if (!(d <= off)) off = d;
+  }
+  const what = !(settled && peak < 1e6)
+    ? 'unsettled'
+    : off / peak < limit
+      ? 'same'
+      : 'differs';
+  return { what, off: off / peak, tries };
+}
+
+const NOT = { off: 0, tries: 0 };
+
+export function check(
+  seed: number,
+  make: keyof typeof MAKERS = 'mixed',
+  n = 2400
+): Verdict {
+  const c = MAKERS[make](seed);
+  const net = c.net();
+  const engine = compiled(net, false);
+  if (!engine) return { what: 'refused', ...NOT };
   let want: ReturnType<typeof c.run>;
   try {
     want = c.run({ fs: 48000, n, probe: ['out'] });
   } catch {
-    return { what: 'unsettled', off: 0, tries: 0 };
+    return { what: 'unsettled', ...NOT };
   }
-  const got = ck.simulate(
-    new ck.Engine(kernel, low),
+  const { out, tries } = ck.simulate(
+    engine,
     [ck.knobsOf(net.parts)],
     { V0: net.parts[0].v },
     { fs: 48000, n }
   );
-  let peak = 1e-3;
-  let off = 0;
-  want.out.out.forEach((v, i) => {
-    peak = Math.max(peak, Math.abs(v));
-    const d = Math.abs(got.out[0][0][i] - v);
-    if (!(d <= off)) off = d;
+  return judge(out[0][0], want.out.out, !want.stuck, {
+    floor: 1e-3, limit: 1e-3, tries,
   });
-  const settled = peak < 1e6 && !want.stuck;
-  return {
-    what: !settled
-      ? 'unsettled'
-      : off / peak < 1e-3
-        ? 'same'
-        : 'differs',
-    off: off / peak,
-    tries: got.tries,
-  };
+}
+
+const W = Array.from(
+  { length: 13 },
+  (_, i) => 2 * Math.PI * 20 * 1000 ** (i / 12)
+);
+
+/** the same for a small signal, around the point where it rests */
+export function checkSmall(
+  seed: number,
+  make: keyof typeof MAKERS = 'mixed'
+): Verdict {
+  const c = MAKERS[make](seed);
+  const net = c.net();
+  const engine = compiled(net, true);
+  if (!engine) return { what: 'refused', ...NOT };
+  let rest: ReturnType<typeof c.rest>;
+  let want: number[];
+  try {
+    rest = c.rest();
+    want = c.ac(W.map((w) => w / 2 / Math.PI), 'out', rest.volts).flat();
+  } catch {
+    return { what: 'unsettled', ...NOT };
+  }
+  const { volts, settled } = rest;
+  const [[re, im]] = ck.respond(
+    engine,
+    [{ ...ck.knobsOf(net.parts), ...ck.slopesOf(net.parts, volts) }],
+    { re: W.map(() => 0), im: W }
+  );
+  return judge(W.flatMap((_, i) => [re[i], im[i]]), want, settled, {
+    floor: 1e-6, limit: 1e-4, tries: 0,
+  });
 }

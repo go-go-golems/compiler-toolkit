@@ -32,7 +32,7 @@ import { listing, toGLSL, toJS, toWGSL } from './print.ts';
 
 export type Source =
   | { js: string }
-  | { net: Net; opts: NetOptions }
+  | { net: Net; opts: NetOptions; plane?: false }
   | {
       net: Net;
       opts: PlaneOptions;
@@ -57,7 +57,7 @@ export function compiler(source: Source, block = 1024) {
     .node('kernel', ['source'], (s: Source): Kernel =>
       'js' in s
         ? kernelFrom(s.js)
-        : 'plane' in s
+        : s.plane
           ? planeKernel(s.net, s.opts)
           : timeKernel(s.net, s.opts)
     )

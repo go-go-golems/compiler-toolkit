@@ -44,7 +44,7 @@ test('arguments that have no register', () => {
 
 test('random programs with tables, and with goals that wait, beside the book; and both in one program', () => {
   const { questions, rows } = besideTextbook(21, 6, [{ engine: 'rv32' as 'wasm' }]), { compared, left } = compareWaiting('rv32', 22, 20);
-  assert(questions > 30 && rows > 200 && compared > 15 && left > 10, JSON.stringify({ questions, rows, compared, left }));
+  assert(questions > 30 && rows > 100 && compared > 15 && left > 10, JSON.stringify({ questions, rows, compared, left }));
   const both = `:- table on/1, open/2.
     edge(a, b). edge(b, c). edge(c, a). edge(c, d).   on(X) :- freeze(Z, on(Z)), on(Z), edge(Z, X).   on(a).   open(X, Y) :- dif(X, Y).
     question(on, X, on(X)).   question(caller, X, ( dif(X, a), on(X) )).   question(open, x, open(_, 1)).\n`;

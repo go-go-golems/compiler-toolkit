@@ -36,6 +36,27 @@ test('two rows that hold each other: one comes back, then both go', () => {
   }
 });
 
+test('a new row meets old ones that have come back in the same batch, and each match is found once', () => {
+  for (const engine of engines) {
+    // ab goes out and comes back behind the new path xy. Then the new f(v) has to find it among the old paths.
+    const g = from(small + ' f(u). q(X,Y,Z) :- path(X,Y), f(Z).'), db = open(g.get('mid'), { engine, repair: Infinity });
+    db.apply(b => b.remove('edge', 'a', 'b').insert('edge', 'x', 'y').insert('f', 'v'));
+    assert.deepEqual([(work(db)[0][2] as number[]).slice(2), change(db, 'q')], [[1, 1], ['abv acv bbv bcv cbv ccv xyu xyv', '']]);
+    assert.deepEqual([...rememberedInMemory(db, g.get('program'))], []);
+    // p starts again, so that all its rows are copies. q has lost nothing and continues.
+    const h = from('e(a,x). e(a,y). e(b,x). f(u). p(X) :- e(X,Y). q(X,Y) :- p(X), f(Y).'), again = open(h.get('mid'), { engine, repair: 0 });
+    again.apply(b => b.remove('e', 'a', 'x').insert('e', 'd', 'x').insert('f', 'v'));
+    assert.deepEqual([work(again).map(w => w[1]), change(again, 'q')], [['rebuild', 'insert'], ['av bv du dv', '']]);
+    assert.deepEqual([...rememberedInMemory(again, h.get('program'))], []);
+    // A new edge and an opened node give one match, wherever the negated goal stands.
+    for (const body of ['not c(Y), w(X,Y,C)', 'w(X,Y,C), not c(Y)']) {
+      const n = withMid(compile(`w(a,u,1). c(v). q(X,Y) :- ${body}.`), { rows: 16, repairs: true }), opened = open(n.get('mid'), { engine });
+      opened.apply(b => b.remove('c', 'v').insert('w', 'a', 'v', 1n));
+      assert.deepEqual([change(opened, 'q'), opened.past[0].matches, [...rememberedInMemory(opened, n.get('program'))]], [['av', ''], 2, []]);
+    }
+  }
+});
+
 test('the last edit of a fact counts, and facts that are not there can be removed', () => {
   for (const engine of engines) {
     const db = open(from(small).get('mid'), { engine });

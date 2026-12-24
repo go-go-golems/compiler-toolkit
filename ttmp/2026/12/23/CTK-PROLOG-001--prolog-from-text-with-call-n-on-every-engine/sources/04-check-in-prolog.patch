@@ -1,0 +1,137 @@
+diff --git a/apps/prolog/src/compile.ts b/apps/prolog/src/compile.ts
+index 0f2f0ab..8bbc094 100644
+--- a/apps/prolog/src/compile.ts
++++ b/apps/prolog/src/compile.ts
+@@ -16,7 +16,6 @@ import { analyse, args, cells, cmp, COMPARE, con, isCall, isList, keyOf, plain,
+ import type { Rule } from './clauses.ts';
+ import { arity as arityOf, boxed, CHOICE, Emit, ENV, G, goals as goalFunctions, integer, MARGIN, modulo, NOTE, program, SYM, unboxed } from './machine.ts';
+ import type { Goals, Options } from './machine.ts';
+-import { BOUND } from './library.ts';
+ 
+ interface Predicate { key: string; arity: number; rules: Rule[]; func: number; retries: Map<string, number> }
+ /** what the switch on A1 has found out about it */
+@@ -116,7 +115,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+   }
+ 
+   // For goals that come as terms: the functions behind them, and one function with the same parameters for each predicate.
+-  const rows = [...preds.values()].some(p => p.rules.some(r => r.body.some(g => /^\$(run|add|body|indicator)\//.test(keyOf(g)))));
++  const rows = [...preds.values()].some(p => p.rules.some(r => r.body.some(g => /^\$(run|add|indicator)\//.test(keyOf(g)))));
+   const lib: Goals | undefined = running || rows ? goalFunctions(p, rt, at, symbols) : undefined;
+   const goalSlots = new Map([...callable].map(key => { p.declare(key + ' *', [...head], ['i32']); return [key, p.tableIndex(key + ' *')]; }));
+ 
+@@ -286,19 +285,6 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+         c.set(G.hb, c.load(b0, CHOICE.h));
+         return;
+       }
+-      case '$body/2': {                                   // what is no body becomes '$wrong'(Goal)
+-        const goal = build(c, s, y), h = s.h, done = c.label('body', ['i32']), wrong = c.label('wrong');
+-        c.set(G.h, c.add(h, 12));
+-        c.need(c.call(lib!.body, goal, h), wrong);
+-        c.goto(done, c.load(h));
+-        c.bind(wrong);
+-        c.store(h, c.i(symbols.functor('$wrong', 1)), 4);
+-        c.store(h, goal, 8);
+-        c.goto(done, c.add(h, 4 + STR));
+-        const [t] = c.bind(done);
+-        s.h = c.get(G.h);
+-        return match(c, s, r, x, t, fail);
+-      }
+       case '$indicator/2': {
+         const goal = c.deref(build(c, s, y)), h = s.h;
+         s.h = c.add(h, 12);
+@@ -518,7 +504,7 @@ export function compile(clauses: Clause[], goals: Term[], options: Options = {})
+       c.bind(list);
+       go({ kind: 'list' });
+       c.bind(variable);
+-      if (BOUND.has(pred.key)) c.b.unreachable(); else go({ kind: 'variable' });
++      go({ kind: 'variable' });
+       const among = (kind: 'constant' | 'structure', x: V, found: number[]) => {
+         for (const cell of new Set(found)) {
+           const yes = c.label('is'), no = c.label('not');
+diff --git a/apps/prolog/src/library.ts b/apps/prolog/src/library.ts
+index 543f433..3c3075e 100644
+--- a/apps/prolog/src/library.ts
++++ b/apps/prolog/src/library.ts
+@@ -1,9 +1,7 @@
+ // The control predicates, written in Prolog. A name with $ is a goal in line of compile.ts, or a predicate of this file
+ // that no program can name. A clause here calls only those and reserved predicates, so a program cannot change it.
+-/** predicates whose first argument always has a value */
+-export const BOUND: ReadonlySet<string> = new Set(['$goal/2', '$or/3']);
+ export const LIBRARY = String.raw`
+-call(G) :- nonvar(G), !, '$barrier'(B), '$body'(H, G), '$goal'(H, B).
++call(G) :- nonvar(G), !, '$barrier'(B), '$body'(G, H, G), '$goal'(H, B).
+ call(_) :- throw(error(instantiation_error, _)).
+ call(F, A) :- '$add'(G, F, A), call(G).
+ call(F, A, B) :- '$add'(G, F, A, B), call(G).
+@@ -16,12 +14,18 @@ once(G) :- call(G), !.
+ \+ G :- call(G), !, fail.
+ \+ _.
+ 
++'$body'(G, H, _) :- var(G), !, H = call(G).
++'$body'((A , B), H, T) :- !, H = (C , D), '$body'(A, C, T), '$body'(B, D, T).
++'$body'((A ; B), H, T) :- !, H = (C ; D), '$body'(A, C, T), '$body'(B, D, T).
++'$body'((A -> B), H, T) :- !, H = (C -> D), '$body'(A, C, T), '$body'(B, D, T).
++'$body'(G, _, T) :- integer(G), !, throw(error(type_error(callable, T), _)).
++'$body'(G, G, _).
++
+ '$goal'(!, B) :- !, '$cut'(B).
+ '$goal'((X , Y), B) :- !, '$goal'(X, B), '$goal'(Y, B).
+ '$goal'((X ; Y), B) :- !, '$or'(X, Y, B).
+ '$goal'((C -> T), B) :- !, '$once'(C), '$goal'(T, B).
+ '$goal'('$unknown'(I), _) :- !, throw(error(existence_error(procedure, I), _)).
+-'$goal'('$wrong'(G), _) :- !, throw(error(type_error(callable, G), _)).
+ '$goal'(G, _) :- '$run'(G).
+ '$once'(C) :- '$barrier'(B), '$goal'(C, B), !.
+ '$or'((C -> T), E, B) :- !, '$ite'(C, T, E, B).
+diff --git a/apps/prolog/src/machine.ts b/apps/prolog/src/machine.ts
+index 39a21b4..f968f83 100644
+--- a/apps/prolog/src/machine.ts
++++ b/apps/prolog/src/machine.ts
+@@ -204,45 +204,12 @@ export function integer(c: Emit, x: V, otherwise: Label): V {
+ }
+ 
+ /** the functions behind goals that come as terms */
+-export interface Goals { body: number; row: number; extend: number; indicator: number; eval: number }
++export interface Goals { row: number; extend: number; indicator: number; eval: number }
+ export const arity = (c: Emit, functor: V): V => c.b['i32.and'](c.b['i32.shr_u'](functor, c.i(4)), c.i(255));
+ export function goals(p: ProgramBuilder, rt: Runtime, at: ReturnType<typeof areas>, symbols: Symbols): Goals {
+-  const f = { body: p.declare('$body', ['i32', 'i32'], ['i32']), row: p.declare('$row', ['i32'], ['i32']), extend: p.declare('$extend', ['i32', 'i32', 'i32'], ['i32']), indicator: p.declare('$indicator', ['i32', 'i32', 'i32'], ['i32']), eval: p.declare('$eval', ['i32'], ['i32']) };
++  const f = { row: p.declare('$row', ['i32'], ['i32']), extend: p.declare('$extend', ['i32', 'i32', 'i32'], ['i32']), indicator: p.declare('$indicator', ['i32', 'i32', 'i32'], ['i32']), eval: p.declare('$eval', ['i32'], ['i32']) };
+   const define = (func: number, body: (c: Emit, ...xs: V[]) => void) => p.define(func, (b, ...xs) => body(new Emit(b, rt), ...xs));
+ 
+-  // Read the term x as a body and write the result to the cell at `dest`: its control constructs again, with call(X) for a
+-  // variable X between them. 0 if there is a number in the place of a goal. New cells are taken from G.h.
+-  define(f.body, (c, x0, dest0) => {
+-    const { b } = c, loop = c.label('goal', ['i32', 'i32'], true), full = c.cold(() => c.label('full'));
+-    const variable = c.label('variable'), str = c.label('structure'), control = c.label('control'), plain = c.label('plain'), no = c.label('no');
+-    const take = (words: number) => { const h = c.get(G.h); c.branchOut(b['i32.gt_u'](h, c.i(at.env - MARGIN)), full); c.set(G.h, c.add(h, 4 * words)); return h; };
+-    c.goto(loop, x0, dest0);
+-    const [x1, dest] = c.bind(loop), x = c.deref(x1);
+-    c.branchOut(c.eq(c.tag(x), REF), variable);
+-    c.branchOut(c.eq(b['i32.and'](x, c.i(15)), INT), no);
+-    c.branch(c.eq(c.tag(x), STR), str, plain);
+-    c.bind(str);
+-    const functor = c.load(x, -STR);
+-    for (const name of [',', ';', '->']) c.branchOut(c.eq(functor, symbols.functor(name, 2)), control);
+-    c.goto(plain);
+-    c.bind(plain); c.store(dest, x); c.ret(c.i(1));
+-    c.bind(control);
+-    const pair = take(3);
+-    c.store(pair, functor);
+-    c.store(dest, c.add(pair, STR));
+-    c.need(c.call(f.body, c.load(x, 4 - STR), c.add(pair, 4)), no);
+-    c.goto(loop, c.load(x, 8 - STR), c.add(pair, 8));
+-    c.seal(loop);
+-    c.bind(variable);
+-    const call = take(2);
+-    c.store(call, c.i(symbols.functor('call', 1)));
+-    c.store(call, x, 4);
+-    c.store(dest, c.add(call, STR));
+-    c.ret(c.i(1));
+-    c.bind(no); c.ret(c.i(0));
+-    c.bind(full); b.unreachable();
+-  });
+-
+   // The address of the row of a goal, which is an atom or a structure.
+   define(f.row, (c, x) => {
+     const { b } = c, list = c.label('list'), str = c.label('structure'), other = c.label('other');

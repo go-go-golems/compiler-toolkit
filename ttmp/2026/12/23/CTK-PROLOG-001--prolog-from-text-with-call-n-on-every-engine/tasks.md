@@ -1,3 +1,38 @@
 # Tasks
 
-## TODO
+The steps are described in Section 17 of the design guide.
+
+## Design
+
+- [x] Experiments for the design decisions, in `scripts/`
+- [x] Design guide
+- [x] The shared start as a tested patch (`sources/03-shared-start.patch`)
+- [ ] Review by the coordinator
+
+## Shared start
+
+- [ ] Apply and commit `sources/03-shared-start.patch`; both parts begin from it
+
+## Part A: P1 and P2
+
+- [ ] A1 RV32 engine: `src/rv32.ts`, the two unused names in `packages/backend`, `npm run rv32`, cycles, README
+- [ ] A2 Reader with positions, operators and directives
+- [ ] A3 Writer
+- [ ] A4 `prolog.open(text).query(goal)` and the terminal command
+- [ ] A5 Conformance adapter and round-trip tests
+
+## Part B: P3
+
+- [ ] B1 Linking: `src/link.ts`, `check`, positions in errors
+- [ ] B2 Cuts as values, in every position
+- [ ] B3 `throw/1` and the result 2 on all engines
+- [ ] B4 `call/1` to `call/8`: `src/goals.ts`, the symbol table, `src/library.ts`
+- [ ] B5 Trace, shrinker, random generator
+- [ ] B6 Measure size, build time and speed on the finished code
+
+## Together
+
+- [ ] C1 Merge; the library is read by the new reader
+- [ ] C2 `prolog.library`, `dynamic` through `Program.compile`
+- [ ] C3 Conformance table: 110 of 210 rows, each other row with the package that brings it
+- [ ] C4 README, number of tests in `.gate.d`, full `npm test`

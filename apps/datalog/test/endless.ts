@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { datalog } from '../src/index.ts';
 import type { Database, Program, Row } from '../src/index.ts';
+import { instantiate } from '@go-go-golems/ctk-run';
+import { Constants } from '../src/constants.ts';
 import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase } from '../src/mid.ts';
 import { tupleKey } from '../src/relation.ts';
@@ -79,6 +81,33 @@ export function endless(seed: number, programs: number) {
       assert.deepEqual(sorted(db.relation(p.name).rows()), rows, p.name + '\n' + source);
     }
     if (!want) done.endless++;
+  }
+  return done;
+}
+/**
+ * The argument behind the check: each value is the sum of its origin's value and what the rule adds. In linear memory
+ * both can be read. So every row of a graph is a test, and not only the newest one after 64 rounds.
+ */
+export function origins(seed: number, graphs: number) {
+  const { int, list } = random(seed), done = { graphs: 0, rows: 0, 'with an origin': 0 };
+  const lowered = withMid(datalog.compiler('m(X, min(C)) :- s(X, C). m(Y, min(C + W)) :- m(X, C), w(X, Y, W).'), { rows: 1024 }).get('mid');
+  const { arity, rows, origins } = lowered.relations.find(r => r.name === 'm')!, words = new Constants(lowered.constants);
+  for (let i = 0; i < graphs; i++) {
+    const vm = instantiate(lowered.program), memory = vm.mem0().dv, nodes = 4 + int(12), edges = list(4 * nodes, () => [int(nodes), int(nodes), int(40)].map(BigInt));
+    vm.invoke('begin', [1]);
+    vm.invoke('insert s', [0n, 0n].map(v => words.word(v)));
+    for (const e of edges) vm.invoke('insert w', e.map(v => words.word(v)));
+    vm.invoke('update', [2 ** 31 - 1]);
+    const row = (at: number) => list(arity, () => 0).map((_, k) => words.value(memory.getInt32(at + 4 * k, true)) as bigint);
+    for (let r = vm.invoke('size of m', [])[0] as number; r--;) {
+      const [y, value] = row(rows + 4 * arity * r), from = memory.getInt32(origins! + 4 * r, true);
+      done.rows++;
+      if (!from) { assert.deepEqual([y, value], [0n, 0n]); continue; }
+      const [x, before] = row(from);
+      assert.ok(edges.some(e => e[0] === x && e[1] === y && before + e[2] === value), `m(${y},${value}) does not come from m(${x},${before})`);
+      done['with an origin']++;
+    }
+    done.graphs++;
   }
   return done;
 }

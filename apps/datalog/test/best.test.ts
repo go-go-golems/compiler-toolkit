@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { datalog } from '../src/index.ts';
 import type { Database, Value } from '../src/index.ts';
 import { Constants, LEAST, MOST } from '../src/constants.ts';
-import { withMid } from '../src/mid.ts';
+import { open, withMid } from '../src/mid.ts';
 import type { LinearDatabase } from '../src/mid.ts';
 import { compile, databases, message, text } from './directed.ts';
-import { endless } from './endless.ts';
-import { matches } from './updates.ts';
+import { endless, origins } from './endless.ts';
+import { random } from './random.ts';
+import { attempts, matches } from './updates.ts';
 
 test('min and max keep the last column of a head, and take integers', () => {
   const p = 'p(X, min(C)) :- w(X, Y, C). ', refused: [string, string][] = [
@@ -166,6 +168,24 @@ test('a batch in which a rule fails changes nothing, and the next one is right',
     });
 });
 
+test('a sum is computed when all goals hold, so a value that a negated goal excludes may be anything', () => {
+  for (const db of databases('p(X, min(C + 1)) :- not c(Y), w(X, Y, C). w(a,b,none). w(a,d,1). c(b).')) {
+    assert.equal(text(db.relation('p').rows()), 'a2');
+    assert.equal(message(() => db.apply(b => b.insert('w', 'a', 'a', 'none'))), 'p: min needs integers, and none is none');
+  }
+});
+
+test('two goals on a best relation of the same group: a row that a better one has just replaced is not matched again', () => {
+  const r = random(3), facts = r.list(24, () => ({ name: 'w', row: [r.int(8), r.int(8), r.int(20)].map(BigInt) }));
+  for (const strategy of Object.values(datalog.strategies)) {
+    const g = withMid(compile('m(X, Y, min(C)) :- w(X, Y, C). m(X, Z, min(C + D)) :- m(X, Y, C), m(Y, Z, D).'), { rows: 512 }).set('strategy', strategy);
+    const db = datalog.open(g.get('program')), count = matches(g.get('mid'));
+    count([]);
+    db.apply(b => { for (const { name, row } of facts) b.insert(name, ...row); });
+    assert.equal(count(facts), attempts(db), strategy.name);
+  }
+});
+
 test('sums in linear memory: from the least to the greatest integer, and no further. Others are names', () => {
   const L = LEAST, M = MOST;
   for (const [k, db] of databases('p(X, min(C + D)) :- w(X, C, D). q(X, max(C + D + 0)) :- w(X, C, D).').entries()) {
@@ -198,7 +218,26 @@ test('values that improve without end are an error, with the circle, and long li
   for (const db of databases(`m(0, min(0)) :- f(a). f(a). m(Y, min(C + W)) :- m(X, C), w(X, Y, W). ${line}`, 1024)) assert.ok(db.relation('m').rows().some(r => r[0] === 1000n && r[1] === -1000n));
 });
 
+test('a value that is improved in the same step has the origin of the better one, so no circle is seen where none is', () => {
+  // k 10 gives n 11, and o 1 gives n 2 in the same round. Then n gives k 3. The line of k is n, o, and not n, k.
+  const g = withMid(compile('m(a, min(0)) :- f(a). m(Y, min(C + W)) :- m(X, C), w(X, Y, W).'), { rows: 256 });
+  for (let length = 56; length < 72; length++) for (const last of [['o', 1n], ['k', 10n]] as const) {
+    // The check comes after 64 rounds. One of these lines is as long as it has to be.
+    const nodes = ['a', ...Array.from({ length }, (_, i) => 'l' + i)], [first] = [['o', 1n], ['k', 10n]].filter(x => x[0] !== last[0]) as [string, bigint][];
+    const edges: W[] = [...nodes.slice(1).map((y, i): W => [nodes[i], y, 0n]), [nodes[length], ...first], [nodes[length], ...last], ['k', 'n', 1n], ['o', 'n', 1n], ['n', 'k', 1n]];
+    for (const db of [datalog.open(g.get('program')), open(g.get('mid'), { engine: 'mid' })]) {
+      db.apply(b => { b.insert('f', 'a'); for (const e of edges) b.insert('w', ...e); });
+      assert.equal(text(db.relation('m').rows().filter(r => r[1] !== 0n)), 'k3 n2 o1');
+    }
+  }
+});
+
 test('random groups with weights of any sign: the error comes exactly when there is no end', () => {
   const { programs, endless: count, rows } = endless(41, 120);
   assert.ok(programs === 120 && count > 20 && rows > 1000);
+});
+
+test('random graphs: each value is the sum of the value it comes from and a weight', () => {
+  const { rows, 'with an origin': found } = origins(43, 60);
+  assert.ok(found > 500 && rows > found, `${found} of ${rows}`);
 });

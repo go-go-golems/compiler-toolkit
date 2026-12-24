@@ -198,7 +198,8 @@ export function lower(source: Program, { rows: room = {}, limit = 2 ** 32 }: Low
         c.branchOut(b[t.best === 'min' ? 'i32.ge_s' : 'i32.le_s'](value, c.load(place)), known);
         c.branchOut(b['i32.lt_u'](old, c.get(hi(t))), seen);
         c.store(place, value);                                       // no view and no version contains the row yet
-        c.ret(c.i(1));                                               // its origin stays: that value was better than the last version's, too
+        if (t.origins) c.store(c.word(t.origins, old), args[t.arity]);
+        c.ret(c.i(1));
         c.bind(seen);
         c.set(replaced(t), c.add(c.get(replaced(t)), 1));
         c.set(lost(t), b['i32.or'](c.get(lost(t)), b['i32.lt_u'](old, c.get(start(t)))));

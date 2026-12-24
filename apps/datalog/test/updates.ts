@@ -30,7 +30,7 @@ export function matches({ program, relations, constants }: Lowered) {
     return n;
   };
 }
-const attempts = (db: Database) => db.report.components.reduce((n, c) => n + c.attempts, 0);
+export const attempts = (db: Database) => db.report.components.reduce((n, c) => n + c.attempts, 0);
 const insert = (batch: readonly Edit[]) => (b: Insertions) => { for (const { name, row } of batch) b.insert(name, ...row); };
 const keyOf = ({ name, row }: Edit) => name + tupleKey(row);
 
@@ -62,7 +62,7 @@ export function refused(compile: () => unknown, rules: string): boolean {
 
 /** With every strategy: batches with insertions and removals. */
 export function maintain(seed: number, programs: number, features: Features = {}) {
-  const r = random(seed), done = { programs: 0, refused: 0, endless: 0, failed: 0, batches: 0, rows: 0, added: 0, removed: 0, 'started again': 0, improved: 0 };
+  const r = random(seed), done = { programs: 0, refused: 0, endless: 0, failed: 0, batches: 0, rows: 0, added: 0, removed: 0, 'started again': 0, improved: 0, 'not in the textbook': 0 };
   for (let i = 0; i < programs; i++) {
     const { source, rules, facts, constants } = r.program({ ...features, wild: features.best && i % 5 === 0 }), g = datalog.compiler(source, inputs);
     if (refused(() => g.get('program'), rules)) { done.refused++; continue; }
@@ -86,7 +86,9 @@ export function maintain(seed: number, programs: number, features: Features = {}
       const fresh: Database | Error = k ? evaluate(next.values()) : first;
       if (!(fresh instanceof Error)) {
         const rows = stateOf(fresh, names);
-        if (k % 2 === 0) { const book = reference(rules, [...next.values()]); for (const n of names) assert.deepEqual(rows[n][0], book(n), `${n} in the textbook ${what}`); }
+        const book = k % 2 ? undefined : reference(rules, [...next.values()]);
+        if (book) for (const n of names) assert.deepEqual(rows[n][0], book(n), `${n} in the textbook ${what}`);
+        else if (k % 2 === 0) done['not in the textbook']++;
         [state, now] = [change(k ? state : {}, rows), next];
         if (k) done.batches++;
       } else done.failed++;

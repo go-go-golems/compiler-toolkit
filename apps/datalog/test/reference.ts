@@ -18,9 +18,17 @@ const read = (rules: string, facts: readonly Edit[] = []) => Strata.program([
   rules.replaceAll('not ', '\\+ '),
 ].join('\n'));
 
-/** The rows of each relation, sorted as `sorted` does. A quoted string is a symbol there that begins with `text_`. */
-export function reference(rules: string, facts: readonly Edit[]): (name: string) => string[] {
-  const found = Strata.evaluate(read(rules, facts));
+/**
+ * The rows of each relation, sorted as `sorted` does. A quoted string is a symbol there that begins with `text_`.
+ * Undefined if the textbook fails where we do not: it computes a sum before it tests the negated goals of the rule, so it
+ * also adds values of rows that a negated goal excludes.
+ */
+export function reference(rules: string, facts: readonly Edit[]): ((name: string) => string[]) | undefined {
+  let found: ReturnType<typeof Strata.evaluate>;
+  try { found = Strata.evaluate(read(rules, facts)); } catch (error) {
+    if (/needs numbers/.test(String(error)) && rules.split('\n').some(rule => /\(.* \+ .*:-.*not /.test(rule))) return undefined;
+    throw error;
+  }
   return name => sorted(Array.from(found.get(name) ?? [], row => row.map(v => typeof v === 'number' ? BigInt(v) : v.startsWith('text_') ? { text: v.slice(5) } : v)));
 }
 export function refuses(rules: string): boolean {

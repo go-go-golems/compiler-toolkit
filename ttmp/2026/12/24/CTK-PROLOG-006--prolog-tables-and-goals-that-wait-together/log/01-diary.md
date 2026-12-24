@@ -29,7 +29,7 @@ The tables of CTK-PROLOG-004 and the waiting goals of CTK-PROLOG-005 were built 
 
 ### What didn't work
 
-- All 14 programs were wrong or crashed. `freeze(Q, Q \== b), path(a, Q)` gave `Q = '$cut'`, `late(X)` also gave c and d, and with a collection at every call the run ended with `memory access out of bounds`.
+- My script called all 14 wrong. Three of them it had misread (step 2). With the corrected script, 12 of 15 questions fail on the merge, with and without a collection at every call (`sources/01-cases-on-the-merge.txt`). `freeze(Q, Q \== b), path(a, Q)` gave `Q = '$cut'`, `late(X)` also gave c and d, and with a collection at every call the run ended with `memory access out of bounds`.
 - Both halves had a goal `'$wait'/2` and a function `$waiting`. In the merge the tables have `'$await'/2` and `$waiting_goal`.
 
 ### What I did

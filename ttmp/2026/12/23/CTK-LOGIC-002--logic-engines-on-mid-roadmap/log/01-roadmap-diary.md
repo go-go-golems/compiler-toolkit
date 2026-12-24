@@ -615,7 +615,7 @@ The author of the phase 3 report found these: step 22 said 1,020 questions, and 
 ### What didn't work
 
 - `sed 's/\bWAIT\b/BAR/g'` over all sources, to give the kind of cell one name in both halves, also renamed the layout `WAIT` of a waiting goal in `tables.ts`. The type check found it.
-- The merge of the two halves passes the type check, and 14 of my 14 small programs with both features were wrong or crashed. Both had a goal `'$wait'/2` and a function `$waiting` with different meanings.
+- The merge of the two halves passes the type check, and my script called 14 of 14 small programs with both features wrong. (Corrected in step 29: 12 of 15.) Both had a goal `'$wait'/2` and a function `$waiting` with different meanings.
 
 ## Step 29: Tables and goals that wait in one program, and the check of phase 4
 
@@ -631,11 +631,12 @@ The two Prolog halves of phase 4 now work together (CTK-PROLOG-006). The work ha
 ### What didn't work
 
 - `r12487`, the first checkpoint of phases 2 and 3, failed in `test/tools/gate`: `the plans differ from fixtures/plans.json in 1 places: family test/apps/prolog minutes: - 3`. I had raised the time of the suite and not updated the recorded plans (`npm run -w tools/gate plans:update`).
-- `r12503`, the first checkpoint of phase 4, failed in apps/sqlite: `src/lower.ts(73,19): error TS2339: Property 'best' does not exist on type 'Predicate'`. CTK-DATALOG-005 had renamed the property to `aggregate`. This was more than a type error: `notPositive` would have accepted `min`, `max`, `sum` and `count`, and apps/sqlite would have compiled them like ordinary rules. Neither branch had run the type check of apps/sqlite.
+- `r12503`, the first checkpoint of phase 4, failed in apps/sqlite: `src/lower.ts(73,19): error TS2339: Property 'best' does not exist on type 'Predicate'`. CTK-DATALOG-005 had renamed the property to `aggregate`. This was more than a type error: `notPositive` accepted `min`, `max`, `sum` and `count`. The rules then failed later, in lowering, with a message that helps nobody: `has takes * args and the attrs {on}; got undefined after the args`. Neither branch had run the type check of apps/sqlite. (Its test of the refusal would have failed, too.)
 - A program with a table and `atom_codes/2` did not compile since CTK-PROLOG-004. Details are in the diary of CTK-PROLOG-006, step 3.
 
 ### What I learned
 
 - Each of these three was a mistake between two parts that were both tested. What found them: a type check of a third app, random programs with both features, and one program that uses nearly every predicate.
+- The number of failing programs in step 28 was wrong, because I had not run the corrected script on the merge. Now I have: 12 of 15 questions fail, and three were right from the beginning.
 - A renamed property is dangerous where a reader asks whether it is there. `if (best)` is false for ever, and without types nobody would have noticed.
 

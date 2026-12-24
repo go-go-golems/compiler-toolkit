@@ -1,0 +1,75 @@
+# scripts/01-cases.mjs on the merge 17fc56c, before the combination: node … 01-cases.mjs WORKTREE wasm normal|stress
+wasm true ?- freeze(Q, Q \== b), path(a, Q) 
+     is  Q = '$cut' ; yes ; yes ; yes 
+     not Q = c ; Q = a ; Q = d
+wasm true ?- freeze(Q, Q \== b), path(a, Q), path(a, R), R == b 
+     is  Q = '$cut', R = b ; R = b ; R = b ; R = b 
+     not Q = c, R = b ; Q = a, R = b ; Q = d, R = b
+wasm true ?- dif(Q, c), path(Q, Q) 
+     is  Q = '$cut' ; yes ; yes 
+     not Q = b ; Q = a
+wasm true ?- findall(X-Y, same(X,Y), L), length(L, N), findall(X-Y, ( path(X,Y), X \== Y ), K), msort(L, M), msort(K, M) 
+     is  error uncaught error: resource_error(memory) 
+     not N = 9
+wasm true ?- late(X) 
+     is  X = a ; X = b ; X = c ; X = d 
+     not X = a ; X = b
+wasm true ?- two(X,Y), X == b, Y == d 
+     is   
+     not X = b, Y = d
+wasm true ?- chain(X) 
+     is  yes ; yes ; yes ; yes 
+     not 
+wasm true ?- twice(X) 
+     is  X = a ; X = b ; X = c ; X = d 
+     not X = a
+wasm true ?- open(X, Y) 
+     is  yes 
+     not error conditional_answer
+wasm true ?- open(1, Y), Y = 2 
+     is  yes 
+     not error conditional_answer
+wasm true ?- freeze(X, X \== 5), cut(X) 
+     is  X = 5 
+     not X = none
+wasm true ?- freeze(R, R == none), rest(X, R) 
+     is   
+     not R = none, X = 1
+12 wrong (15 questions, wasm, with and without a collection at every call)
+wasm stress ?- freeze(Q, Q \== b), path(a, Q) 
+     is  error memory access out of bounds 
+     not Q = c ; Q = a ; Q = d
+wasm stress ?- freeze(Q, Q \== b), path(a, Q), path(a, R), R == b 
+     is  error memory access out of bounds 
+     not Q = c, R = b ; Q = a, R = b ; Q = d, R = b
+wasm stress ?- dif(Q, c), path(Q, Q) 
+     is  error memory access out of bounds 
+     not Q = b ; Q = a
+wasm stress ?- findall(X-Y, same(X,Y), L), length(L, N), findall(X-Y, ( path(X,Y), X \== Y ), K), msort(L, M), msort(K, M) 
+     is  error memory access out of bounds 
+     not N = 9
+wasm stress ?- late(X) 
+     is  X = a ; X = b ; X = c ; X = d 
+     not X = a ; X = b
+wasm stress ?- two(X,Y), X == b, Y == d 
+     is   
+     not X = b, Y = d
+wasm stress ?- chain(X) 
+     is  error memory access out of bounds 
+     not 
+wasm stress ?- twice(X) 
+     is  X = a ; X = b ; X = c ; X = d 
+     not X = a
+wasm stress ?- open(X, Y) 
+     is  yes 
+     not error conditional_answer
+wasm stress ?- open(1, Y), Y = 2 
+     is  yes 
+     not error conditional_answer
+wasm stress ?- freeze(X, X \== 5), cut(X) 
+     is  X = 5 
+     not X = none
+wasm stress ?- freeze(R, R == none), rest(X, R) 
+     is   
+     not R = none, X = 1
+12 wrong (15 questions, wasm, with and without a collection at every call)

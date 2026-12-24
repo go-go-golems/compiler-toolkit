@@ -31,7 +31,7 @@ WhenToUse: Before changing how terms go into the store of a table, or where a go
 
 Analysis, design and implementation guide for ticket CTK-PROLOG-006, the last part of phase 4 of the roadmap CTK-LOGIC-002.
 
-`apps/prolog` got two features at the same time, on two branches: tables of answers (CTK-PROLOG-004) and goals that wait for a value (CTK-PROLOG-005). Each branch passed its tests. The merged compiler passes the type check, and all 14 small programs that use both features gave wrong answers or crashed (`scripts/01-cases.mjs`). This guide explains why, and what has to change. Sections 1 and 2 repeat what you need of the two features. Section 3 lists the places where they meet. Sections 4 to 8 settle one place each. The end is reference: words in memory, invariants, alternatives, steps and tests.
+`apps/prolog` got two features at the same time, on two branches: tables of answers (CTK-PROLOG-004) and goals that wait for a value (CTK-PROLOG-005). Each branch passed its tests. The merged compiler passes the type check, and 12 of 15 small programs that use both features gave wrong answers or crashed (`scripts/01-cases.mjs`, `sources/01-cases-on-the-merge.txt`). This guide explains why, and what has to change. Sections 1 and 2 repeat what you need of the two features. Section 3 lists the places where they meet. Sections 4 to 8 settle one place each. The end is reference: words in memory, invariants, alternatives, steps and tests.
 
 ## 1. A table, as far as it matters here
 
@@ -163,7 +163,7 @@ This costs one more call for each row that is handed to a goal, also in programs
 
 **The functions `…@j`** get a record for frames like every other continuation. Their environment consists of the words that the rest of the clause needs, and the choice point for a cut if there is one. So the frame is an ordinary one: `kind` plain, `size` the number of these words, and `level` the place of the choice point if a cut is still to come. None of the environments behind the goal of `catch/3`, `findall/3`, `reset/3`, or of an evaluation belongs to such a function, because each of them begins behind a call.
 
-One special environment does. `'$run_clause'/5` runs a stored clause: it makes the head equal to the goal and then runs the body, which is a term. If the head wakes goals, the body waits in the environment, and the cuts in it are not visible to the compiler. So this frame is of the kind `goal`, whose term says whether a barrier is needed, as behind the first goal of a conjunction that is a term.
+One special environment does. `'$run_clause'/5` runs a stored clause: it makes the head equal to the goal and then runs the body, which is a term. If the head wakes goals, the body waits in the environment, and the cuts in it are not visible to the compiler. So this frame is of the kind `goal`, whose term says whether a barrier is needed, as behind the first goal of a conjunction that is a term. This case needs a predicate that the program really changes: with `:- dynamic` alone, its clauses are compiled like any others.
 
 ## 7. An answer that holds only under a condition
 
